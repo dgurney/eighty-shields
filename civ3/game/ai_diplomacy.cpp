@@ -69,9 +69,6 @@ constexpr uint32_t contact_new = 4;
 // The diplomacy screen's modes: the warning about a unit near a city, and
 // the threat.
 constexpr uint32_t screen_warning = 7, screen_threat = 8;
-// The unit abilities: hidden nationality, [guess: a bombard of no harm] and
-// [guess: a unit that counts as military].
-constexpr int32_t hidden_nationality = 0x11, harmless_bombard = 3, military_ability = 0x10;
 // The meeting's: the contact's bit of a meeting it holds at the start of
 // its turn, and the wait before the next meeting with a person.
 constexpr uint32_t contact_meeting = 2;
@@ -343,7 +340,7 @@ void warn_intruder(Cpu& c, Player p, int32_t q) {
 			if (!u || !direct<units::is_visible_to>(c, u, p.id(), 0)) continue;
 			const int32_t id = p.id();
 			const int32_t owner =
-				direct<units::has_ability>(c, u, hidden_nationality) && id != -1 && id != 0 && id != u.owner() ? 0 : u.owner();
+				direct<units::has_ability>(c, u, biq::UnitType::hidden_nationality) && id != -1 && id != 0 && id != u.owner() ? 0 : u.owner();
 			if (owner != q) continue;
 			const Map map = the_map(c);
 			const Tile tile = direct<map::tile>(c, map, static_cast<int32_t>(tile_index(map, u.x(), u.y())));
@@ -352,14 +349,14 @@ void warn_intruder(Cpu& c, Player p, int32_t q) {
 			                              {u32(u.x()), u32(u.y()), u32(p.id()), 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0});
 			if (!nearest) continue;
 			int32_t distance = Field<int32_t>(c.mem, globals::nearest_city_distance);
-			// A bombard counts whether or not it is harmless, but the original
-			// asks which before and after the ability of military units.
-			const auto bombards = [&](bool harmless) {
+			// A bombard counts whether or not it is a cruise missile, but the
+			// original asks which before and after a nuclear weapon's ability.
+			const auto bombards = [&](bool missile) {
 				return type_of(c, u.type()).bombard_strength() > 0 &&
-				       direct<units::has_ability>(c, u, harmless_bombard) == harmless;
+				       direct<units::has_ability>(c, u, biq::UnitType::cruise_missile) == missile;
 			};
 			const bool military = direct<units::attack_strength>(c, u) > 0 || direct<units::defence_strength>(c, u) > 0 ||
-			                      bombards(false) || direct<units::has_ability>(c, u, military_ability) || bombards(true);
+			                      bombards(false) || direct<units::has_ability>(c, u, biq::UnitType::nuclear) || bombards(true);
 			if (!military) distance = static_cast<int32_t>(u32(distance) << civilian_shift);
 			if (distance < best) {
 				best = distance;

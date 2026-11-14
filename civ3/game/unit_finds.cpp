@@ -124,8 +124,6 @@ constexpr int32_t map_tiles = 0x4d, coast = 0xb;
 constexpr int32_t city_unknown_least = 4, barbarian_city_distance = 2;
 // The barbarians' units a hut may spawn, and their directions.
 constexpr int32_t barbarian_units = 4;
-// The ability of a unit that keeps barbarians in its hut [guess: what it is].
-constexpr int32_t no_barbarians = 4;
 // The hut's techs: the eras it gives, the depth of their prerequisites.
 constexpr int32_t most_tech_era = 1, most_depth = 4, least_depth = -9999;
 // A player's research slot of its AI's liking of a tech (vtable slot 0x54).
@@ -135,12 +133,6 @@ constexpr uint32_t tech_liking = 0x54;
 // craters; the river's bits (land improvements).
 constexpr uint32_t hut_bit = 0x20, camp_bit = 0x80, pillaged = 0xf000001f, pillageable = 0x1000001f, land_improvements = 0xf,
                    barricade_bit = 0x10000000, fortress_bit = 0x10, railroad_bit = 2, craters_bit = 0x100;
-// The abilities a capture asks of the units on the tile: a flag's, two
-// that keep the unit from being captured or from its death being shown
-// [guess: what 0x10 is], the army's, a great leader's and a tactical
-// missile's.
-constexpr int32_t flag_ability = 0xd, leader_ability_10 = 0x10, great_leader = 0x13, tactical_missile = 0x17;
-constexpr int32_t army = UnitType::army;
 // The game's flags of the flag games (Game::flags): capture the flag,
 // return it.
 constexpr uint32_t capture_the_flag = 0x4000, return_the_flag = 0x20000;
@@ -149,8 +141,6 @@ constexpr uint32_t capture_the_flag = 0x4000, return_the_flag = 0x20000;
 constexpr uint32_t kind_captured = 10, kind_death = 6, watch_captures = 0x400;
 // The replay's kind of a flag's return.
 constexpr uint32_t replay_flag = 10;
-// The ability a unit that has attacked needs to pillage (blitz).
-constexpr int32_t blitz = 2;
 constexpr uint32_t has_attacked = 4;
 // The air class, whose bombards are bombings.
 constexpr int32_t air = 2;
@@ -451,7 +441,7 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 		}
 		case barbarians: {
 			if (has_trait(c, depth, p, trait_2) || Field<int32_t>(c.mem, globals::nearest_city_steps) < barbarian_city_distance ||
-			    p.city_count() == 0 || p.military_unit_count() == 0 || (u && direct_at<units::has_ability>(c, depth, u, no_barbarians))) {
+			    p.city_count() == 0 || p.military_unit_count() == 0 || (u && direct_at<units::has_ability>(c, depth, u, UnitType::all_terrain_as_roads))) {
 				again();
 				break;
 			}
@@ -588,7 +578,7 @@ int32_t tech_chain_depth(rc::Cpu& c, Player p, int32_t tech, int32_t depth) {
 namespace civ3::units {
 
 bool can_pillage(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
-	if (u.status() & has_attacked && !type_or_army_has(c, 0, u, blitz)) return false;
+	if (u.status() & has_attacked && !type_or_army_has(c, 0, u, UnitType::blitz)) return false;
 	if (direct<tile::has_city>(c, tile_there(c, 0, x, y))) return false;
 	if (direct<tile::has_colony>(c, tile_there(c, 0, x, y))) return false;
 	// The buildings alone (airfield, radar tower, outpost) leave nothing to pillage.
@@ -703,7 +693,7 @@ void attack_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool bombard) {
 	// It spends all its moves on a barricade and a road move's elsewhere; an
 	// army spends them only on a barricade.
 	const auto barricade = [&] { return static_cast<uint8_t>(tile_call(c, depth, t, Tile::has_barricade, {0})) != 0; };
-	if (!type_has(c, depth, u.type(), army) || barricade()) {
+	if (!type_has(c, depth, u.type(), UnitType::army) || barricade()) {
 		u.status() |= has_attacked;
 		if (barricade())
 			u.moves_used() = direct_at<max_move_points>(c, depth, u);
@@ -739,7 +729,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 	const auto captive_player = [&](const Unit& v) {
 		return v.captive_race() == -1 ? -1 : int32_t{static_cast<int8_t>(race_player(v.captive_race()))};
 	};
-	const auto flag = [&](const Unit& v) { return direct_at<has_ability>(c, depth, v, flag_ability); };
+	const auto flag = [&](const Unit& v) { return direct_at<has_ability>(c, depth, v, UnitType::flag_unit); };
 	const auto spawn = [&](int32_t owner, int32_t type, int32_t race) {
 		return method_at(c, depth, civ3_player_spawn_unit, player_of(c, owner).addr,
 		                 {u32(type), u32(x), u32(y), none, none, 1, 0, u32(race)});
@@ -877,8 +867,8 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 			if (!static_cast<uint8_t>(method_at(c, depth, civ3_player_can_build_unit, player_of(c, u.owner()).addr,
 			                                    {u32(v.type()), 1, 0})))
 				return;
-			if (type_or_army_has(c, depth, v, leader_ability_10) || type_has(c, depth, v.type(), army) ||
-			    direct_at<has_ability>(c, depth, v, great_leader))
+			if (type_or_army_has(c, depth, v, UnitType::nuclear) || type_has(c, depth, v.type(), UnitType::army) ||
+			    direct_at<has_ability>(c, depth, v, UnitType::great_leader))
 				return;
 			capture(true);
 		}();
@@ -894,8 +884,8 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 			several_destroyed = true;
 		}
 		const bool shown = screen_sees(c, depth, v.x(), v.y()) && captured == -1 &&
-		                   !type_or_army_has(c, depth, v, leader_ability_10) &&
-		                   !type_or_army_has(c, depth, v, tactical_missile) &&
+		                   !type_or_army_has(c, depth, v, UnitType::nuclear) &&
+		                   !type_or_army_has(c, depth, v, UnitType::tactical_missile) &&
 		                   method_at(c, depth, civ3_game_preferences_for, globals::game,
 		                             {u32(type_of(c, u.type()).unit_class())}) & watch_captures;
 		if (multiplayer(c, depth)) {

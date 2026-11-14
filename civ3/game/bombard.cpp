@@ -54,8 +54,6 @@ using civ3::Unit;
 using civ3::biq::UnitType;
 using rc::Cpu;
 
-// The abilities of lethal land and sea bombardment.
-constexpr int32_t lethal_land = 0x1b, lethal_sea = 0x1c;
 // The special action of collateral damage (UnitType::actions[1]), whose
 // bombarders' failures the screen does not report.
 constexpr uint32_t collateral_damage_action = 0x10080000;
@@ -297,8 +295,8 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 		}
 	}
 
-	const bool sea_lethal = direct<units::has_ability>(c, u, lethal_sea);
-	const bool land_lethal = direct<units::has_ability>(c, u, lethal_land);
+	const bool sea_lethal = direct<units::has_ability>(c, u, UnitType::lethal_sea);
+	const bool land_lethal = direct<units::has_ability>(c, u, UnitType::lethal_land);
 	const Unit d = direct<bombard_defender>(c, f, u, x, y, u.owner(), land_lethal, sea_lethal);
 	if (!d) {
 		if (city)

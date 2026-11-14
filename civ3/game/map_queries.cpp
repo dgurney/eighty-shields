@@ -79,11 +79,6 @@ civ3::biq::UnitType type_of(const Cpu& c, const Unit& u) {
 	return civ3::Ptr<civ3::biq::UnitType>(c.mem, civ3::globals::scenario_unit_types)[u32(u.type())];
 }
 
-// The abilities that make a unit one of combat: hidden nationality, [guess:
-// a bombard of no harm] and [guess: a unit that counts as military], as
-// civ3/game/ai_diplomacy.cpp names them.
-constexpr int32_t hidden_nationality = 0x11, harmless_bombard = 3, military_ability = 0x10;
-
 // The map's lookups through its vtable.
 Tile tile_xy(Cpu& c, const Map& map, int32_t x, int32_t y) {
 	return {c, civ3::virtual_at(c, depth, map.addr, Map::tile_xy_slot, {u32(x), u32(y)})};
@@ -426,18 +421,18 @@ int32_t military_owner_at(Cpu& c, int32_t x, int32_t y, int32_t player, bool by_
 	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return -1;
 	int32_t owner = -1;
 	walk_units(c, x, y, c.esp + 4, [&](const Unit& u) {
-		// The type's bombardment is asked before and after the ability of
-		// military units.
-		const auto bombards = [&](bool harmless) {
+		// The type's bombardment is asked before and after a nuclear
+		// weapon's ability, a cruise missile's or not.
+		const auto bombards = [&](bool missile) {
 			return type_of(c, u).bombard_strength() > 0 &&
-			       direct_at<units::has_ability>(c, depth, u, harmless_bombard) == harmless;
+			       direct_at<units::has_ability>(c, depth, u, biq::UnitType::cruise_missile) == missile;
 		};
 		const bool military = direct_at<units::attack_strength>(c, depth, u) > 0 ||
 		                      direct_at<units::defence_strength>(c, depth, u) > 0 || bombards(false) ||
-		                      direct_at<units::has_ability>(c, depth, u, military_ability) || bombards(true);
+		                      direct_at<units::has_ability>(c, depth, u, biq::UnitType::nuclear) || bombards(true);
 		if (!military) return false;
 		if (by_sight && player != -1 && !direct_at<units::is_visible_to>(c, depth, u, player, 1)) return false;
-		if (direct_at<units::has_ability>(c, depth, u, hidden_nationality) && player != -1 && player != 0 &&
+		if (direct_at<units::has_ability>(c, depth, u, biq::UnitType::hidden_nationality) && player != -1 && player != 0 &&
 		    player != u.owner()) {
 			owner = 0;
 			return false;

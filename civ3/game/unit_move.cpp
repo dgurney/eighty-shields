@@ -107,8 +107,6 @@ using rc::Cpu;
 constexpr uint32_t none = 0xFFFFFFFFu;
 constexpr int32_t no_type = -1;
 constexpr uint32_t player_size = sizeof(Player::Layout);
-// The abilities they test (UnitType's index).
-constexpr uint32_t immobile = 0x0a, hidden_nationality = 0x11, army = UnitType::army;
 // The orders (Unit::State) that set_state treats apart: a go-to the screen
 // player watches, a sentry, the automatic bombardments and strike it keeps
 // without moves left, and the one it gives instead (no orders, its turn
@@ -426,7 +424,7 @@ uint8_t pop_next_move(rc::Cpu& c, Unit u) {
 
 void may_declare_war(rc::Cpu& c, Unit u, int32_t player, bool in_territory) {
 	if (player <= 0 || player == u.owner()) return;
-	if (!type_or_army_has(c, 0, u, hidden_nationality)) {
+	if (!type_or_army_has(c, 0, u, UnitType::hidden_nationality)) {
 		if (!multiplayer(c, 0) || !human(c, u.owner()))
 			direct<players::declare_war>(c, player_of(c, u.owner()), player, 0);
 		if (in_territory) {
@@ -458,7 +456,7 @@ bool confirm_war(rc::Cpu& c, Unit u, int32_t player, bool tell) {
 		}
 		return false;
 	}
-	if (direct_at<has_ability>(c, depth, u, static_cast<int32_t>(hidden_nationality))) return true;
+	if (direct_at<has_ability>(c, depth, u, static_cast<int32_t>(UnitType::hidden_nationality))) return true;
 	if (player <= 0 || player == u.owner() || at_war(c, u.owner(), player) || u.owner() != screen_player(c)) return true;
 	civ3::ui::construct_game_popup(c, showing, civ3::GamePopup(c, popup));
 	text_param(c, showing, 0, method_at(c, showing, civ3_player_civ_adjective, player_of(c, player).addr));
@@ -603,7 +601,7 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		a.to_x() = plus(px, 0x40);
 		a.to_y() = plus(py, 0x20);
 	}
-	if (has(c, 0, u, army)) {
+	if (has(c, 0, u, UnitType::army)) {
 		const Unit top = unit_by_id(c, u.army_top_defender());
 		if (top) top.animation().queued_kind() = kind_idle;
 	}
@@ -615,7 +613,7 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 			if (city && is_enemy(c, city, u)) call_virtual(c, city.addr, city_method_38, {0});
 		}
 		int32_t carried = type_of(c, u.type()).capacity();
-		if (has(c, 0, u, army) &&
+		if (has(c, 0, u, UnitType::army) &&
 		    direct<players::count_wonders_with_small_flag>(c, player_of(c, u.owner()), carries_one_more, City{c, 0}) > 0)
 			carried = plus(carried, 1);
 		if (carried > 0) {
@@ -786,7 +784,7 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 	const uint32_t dx = c.esp - 0x10, dy = dx + 4;
 	if (fast && !the_game(c).ai_patrol()) return 0;
 	if (multiplayer(c, depth) && u.unknown_22c() != 0) return 10;
-	if (type_or_army_has(c, depth, u, immobile) || direction == 0) return 1;
+	if (type_or_army_has(c, depth, u, UnitType::immobile) || direction == 0) return 1;
 	const int32_t x = u.x(), y = u.y();
 	const Map map = the_map(c);
 	direct_at<map::neighbor_offset>(c, depth, direction, gaddr<int32_t>(dx), gaddr<int32_t>(dy));
@@ -977,7 +975,7 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 	if (transport) {
 		u.container() = transport.id();
 		method_at(c, depth, civ3_unit_set_state, u.addr, {u32(fortify)});
-		if (type_has(c, depth, transport.type(), army)) method_at(c, depth, civ3_unit_add_to_army, transport.addr, {u.addr});
+		if (type_has(c, depth, transport.type(), UnitType::army)) method_at(c, depth, civ3_unit_add_to_army, transport.addr, {u.addr});
 	}
 	return moved ? 0 : 1;
 }
@@ -1078,7 +1076,7 @@ int32_t escorted_teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad
 int32_t teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad) {
 	constexpr uint32_t depth = 0x30, inner = 0x34;
 	if (multiplayer(c, depth) && u.unknown_22c() != 0) return 10;
-	if (type_or_army_has(c, depth, u, immobile)) return 1;
+	if (type_or_army_has(c, depth, u, UnitType::immobile)) return 1;
 	bool moved = false;
 	const int32_t from_x = u.x(), from_y = u.y();
 	const City to_city = direct_at<map::city_at>(c, depth, x, y);

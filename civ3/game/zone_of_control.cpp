@@ -39,7 +39,6 @@ using civ3::Unit;
 using civ3::biq::UnitType;
 using rc::Cpu;
 
-constexpr int32_t cruise_missile = 3;
 // The fortified state, whose unit does not play its fortify animation.
 constexpr int32_t fortified = Unit::fortified;
 // The sound of a city's defences hitting a ship (play_sound_effect's index).
@@ -76,7 +75,7 @@ int32_t attack(Cpu& c, const Unit& u) { return civ3::direct_at<civ3::units::atta
 // Its bombard strength, but none for a cruise missile.
 int32_t bombard(Cpu& c, const Unit& u) {
 	const int32_t b = type_of(c, u).bombard_strength();
-	return b > 0 && !has(c, u, cruise_missile) ? b : 0;
+	return b > 0 && !has(c, u, UnitType::cruise_missile) ? b : 0;
 }
 
 // Whether a unit exerts a zone of control: one with an attack or a bombard

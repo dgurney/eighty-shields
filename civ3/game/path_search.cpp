@@ -39,9 +39,7 @@ using civ3::trade_net::PathFlag;
 using rc::Cpu;
 
 constexpr uint32_t player_size = sizeof(Player::Layout);
-// The abilities it tests (UnitType's index), and the AI strategies of the
-// workers and the settlers (PRTO ai_strategies).
-constexpr int32_t all_terrain_as_roads = 4, sinks_in_sea = 0x0b, sinks_in_ocean = 0x0c, hidden_nationality = 0x11;
+// The AI strategies of the workers and the settlers (PRTO ai_strategies).
 constexpr uint32_t terraform = 1u << 12, settle = 1u << 13;
 // The techs' flags it asks for (TECH flags): bridges, and trade over the sea
 // and over the ocean.
@@ -183,7 +181,7 @@ int32_t ring(int32_t n) {
 // Whether an enemy the unit would fear is near (x, y), and its index among
 // the tiles around it in `found`.
 bool enemy_near(Cpu& c, const Unit& u, int32_t player, int32_t x, int32_t y, int32_t reach, uint32_t found) {
-	const bool at_war_only = !ability(c, u, hidden_nationality) && !(type_of(c, u.type()).ai_strategies() & settle);
+	const bool at_war_only = !ability(c, u, UnitType::hidden_nationality) && !(type_of(c, u.type()).ai_strategies() & settle);
 	return static_cast<uint8_t>(civ3::method_at(c, depth, civ3_player_find_enemy_near,
 	                                            civ3::player(c, static_cast<uint32_t>(player)).addr,
 	                                            {static_cast<uint32_t>(x), static_cast<uint32_t>(y), 1, static_cast<uint32_t>(at_war_only), 0, 1,
@@ -242,8 +240,8 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 			// this turn, if more.
 			if (flags & PathFlag::unknown_capped) {
 				const int32_t owner = u.owner();
-				const bool safe = (!ability(c, u, sinks_in_sea) || knows(c, owner, sea_trade_tech) || safe_at_sea(c, owner)) &&
-				                  (!ability(c, u, sinks_in_ocean) || knows(c, owner, ocean_trade_tech));
+				const bool safe = (!ability(c, u, UnitType::sinks_at_sea) || knows(c, owner, sea_trade_tech) || safe_at_sea(c, owner)) &&
+				                  (!ability(c, u, UnitType::sinks_in_ocean) || knows(c, owner, ocean_trade_tech));
 				if (safe && !explored(c, map, player, to_x, to_y)) {
 					int32_t most = step_of(from).moves_left();
 					if (rate < most) most = rate;
@@ -354,7 +352,7 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 	const auto terrain_cost = [&] { return times(direct<tile::movement_cost>(c, there), rate); };
 	const auto unit_cost = [&](bool by_sea) {
 		if (!u) return terrain_cost();
-		if (ability(c, u, all_terrain_as_roads)) return 1;
+		if (ability(c, u, UnitType::all_terrain_as_roads)) return 1;
 		const int32_t cls = type_of(c, u.type()).unit_class();
 		if (by_sea && cls == UnitType::sea && !is_water(c, tile_there(c, map, to_x, to_y))) return rate;
 		if (type_of(c, u.type()).unit_class() == UnitType::air) return rate;
@@ -376,10 +374,10 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 	// the step costs; and never more than the moves left.
 	const int32_t left = step_of(from).moves_left();
 	const int32_t owner = u.owner();
-	if (there.terrain_of(c) == Tile::sea && ability(c, u, sinks_in_sea) && !knows(c, owner, sea_trade_tech) &&
+	if (there.terrain_of(c) == Tile::sea && ability(c, u, UnitType::sinks_at_sea) && !knows(c, owner, sea_trade_tech) &&
 	    !safe_at_sea(c, owner) && left <= cost)
 		return -1;
-	if (there.terrain_of(c) == Tile::ocean && ability(c, u, sinks_in_ocean) && !knows(c, owner, ocean_trade_tech) && left <= cost)
+	if (there.terrain_of(c) == Tile::ocean && ability(c, u, UnitType::sinks_in_ocean) && !knows(c, owner, ocean_trade_tech) && left <= cost)
 		return -1;
 	return cost < left ? cost : left;
 }
@@ -411,12 +409,12 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 	// without the tech or the wonder that make it safe.
 	if (u && to_x >= 0 && to_x < map.width() && to_y >= 0 && to_y < map.height()) {
 		const int32_t owner = u.owner();
-		if (tile(to).terrain_of(c) == Tile::sea && direct_at<units::has_ability>(c, depth, u, sinks_in_sea) &&
+		if (tile(to).terrain_of(c) == Tile::sea && direct_at<units::has_ability>(c, depth, u, UnitType::sinks_at_sea) &&
 		    !direct_at<players::knows_tech_with_flags>(c, depth, player_of(c, owner), sea_trade_tech) &&
 		    direct_at<players::count_wonders_with_flag>(c, depth, player_of(c, owner),
 		                                                 uint32_t{Building::safe_sea_travel}, City{c, 0}) == 0)
 			return 0;
-		if (tile(to).terrain_of(c) == Tile::ocean && direct_at<units::has_ability>(c, depth, u, sinks_in_ocean) &&
+		if (tile(to).terrain_of(c) == Tile::ocean && direct_at<units::has_ability>(c, depth, u, UnitType::sinks_in_ocean) &&
 		    !direct_at<players::knows_tech_with_flags>(c, depth, player_of(c, owner), ocean_trade_tech))
 			return 0;
 	}
@@ -430,7 +428,7 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 	// distance left in moves, the others in tiles (by railroad) or in move
 	// points.
 	const bool at_sea = u && type_of(c, u.type()).unit_class() == UnitType::sea &&
-	                    !direct_at<units::has_ability>(c, depth, u, all_terrain_as_roads);
+	                    !direct_at<units::has_ability>(c, depth, u, UnitType::all_terrain_as_roads);
 
 	const bool kept = flags & PathFlag::keep_arrays;
 	const uint32_t steps_at = kept ? net.kept_steps().get() : net.steps().get();

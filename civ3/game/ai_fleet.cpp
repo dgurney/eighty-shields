@@ -70,9 +70,8 @@ namespace globals = civ3::globals;
 
 constexpr uint32_t player_size = sizeof(Player::Layout);
 constexpr uint32_t relation_row = 19 * 4;
-// The state of air superiority, and the wheeled units' ability.
+// The state of air superiority.
 constexpr int32_t superiority = 0xf;
-constexpr int32_t wheeled = 0;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t quotient(Cpu& c, int32_t a, int32_t b, const char* fn) {
@@ -264,7 +263,7 @@ bool ai_can_drop_at(Cpu& c, Unit u, int32_t x, int32_t y, bool passengers) {
 		const Tile t = direct<map::tile>(c, map, index_of(map, x, y));
 		const biq::Terrain r = Ptr<biq::Terrain>(c.mem, globals::scenario_terrains)[u32(static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type)))];
 		if (r.impassable()) return true;
-		return direct<has_ability>(c, w, wheeled) && r.impassable_by_wheeled();
+		return direct<has_ability>(c, w, biq::UnitType::wheeled) && r.impassable_by_wheeled();
 	};
 	if (!passengers) return !blocked(u);
 	const units::Stack walk{c, c.esp + 0xc};

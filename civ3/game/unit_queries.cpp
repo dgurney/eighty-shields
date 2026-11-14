@@ -32,8 +32,6 @@ using civ3::units::Stack;
 using rc::Cpu;
 
 constexpr int32_t no_type = -1;
-constexpr uint32_t army = UnitType::army;
-constexpr uint32_t leader = 0x13;
 // Its moves left are clamped to this.
 constexpr int32_t most_moves = 9999;
 // The status bit of a unit that rested a turn without moving.
@@ -114,7 +112,7 @@ int32_t mean(int32_t sum, int32_t count) {
 // original's frame).
 template <auto strength> int32_t army_strength(Cpu& c, const Unit& u) {
 	constexpr uint32_t depth = 8;
-	if (!unit_has(c, depth, u, army)) return -1;
+	if (!unit_has(c, depth, u, UnitType::army)) return -1;
 	int32_t sum = -1, count = 0;
 	const Stack s{c, c.esp - depth};
 	each_in_army(c, u, s, depth, false, [&](const Unit& other) {
@@ -136,7 +134,7 @@ int32_t escorter_at(const Unit& u, uint32_t k) { return u.escorters().first()[k]
 namespace civ3::units {
 
 bool has_ability(rc::Cpu& c, Unit u, int32_t ability) {
-	const int32_t of_army = static_cast<uint32_t>(ability) != army ? direct<army_type>(c, u) : no_type;
+	const int32_t of_army = static_cast<uint32_t>(ability) != UnitType::army ? direct<army_type>(c, u) : no_type;
 	if (type_has(c, 0, u.type(), static_cast<uint32_t>(ability))) return true;
 	return of_army != no_type && type_has(c, 0, of_army, static_cast<uint32_t>(ability));
 }
@@ -155,7 +153,7 @@ uint8_t ignores_movement_cost(rc::Cpu& c, Unit u, int32_t terrain) {
 // map has none. The walk's next slot is a local 8 below the entry esp.
 int32_t army_type(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 8;
-	if (!unit_has(c, depth, u, army)) return no_type;
+	if (!unit_has(c, depth, u, UnitType::army)) return no_type;
 	const Map map = the_map(c);
 	const int32_t x = u.x(), y = u.y();
 	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return no_type;
@@ -166,7 +164,7 @@ int32_t army_type(rc::Cpu& c, Unit u) {
 		const Unit other = unit(c, slot);
 		if (!other || other.addr == u.addr) continue;
 		const Unit container = unit(c, other.container());
-		if (!container || !unit_has(c, depth, container, army) || container.addr != u.addr) continue;
+		if (!container || !unit_has(c, depth, container, UnitType::army) || container.addr != u.addr) continue;
 		if (type == no_type) type = other.type();
 		else if (type != other.type()) return no_type;
 	}
@@ -175,7 +173,7 @@ int32_t army_type(rc::Cpu& c, Unit u) {
 
 Unit containing_army(rc::Cpu& c, Unit u) {
 	const Unit container = unit(c, u.container());
-	if (container && type_has(c, 0, container.type(), army)) return container;
+	if (container && type_has(c, 0, container.type(), UnitType::army)) return container;
 	return {c, 0};
 }
 
@@ -243,7 +241,7 @@ int32_t max_move_points(rc::Cpu& c, Unit u) {
 	const auto by_type = [&] {
 		return direct_at<biq::unit_type::max_move_points>(c, depth, type_of(c, u.type()), u.owner().get());
 	};
-	if (!unit_has(c, depth, u, army)) return by_type();
+	if (!unit_has(c, depth, u, UnitType::army)) return by_type();
 	int32_t fewest = -1;
 	each_in_army(c, u, s, depth, false, [&](const Unit& other) {
 		const auto moves = [&] { return direct_at<max_move_points>(c, depth, other); };
@@ -263,7 +261,7 @@ int32_t max_move_points(rc::Cpu& c, Unit u) {
 int32_t max_hit_points(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
 	int32_t hp = -1;
-	if (unit_has(c, depth, u, army)) {
+	if (unit_has(c, depth, u, UnitType::army)) {
 		const Stack s{c, c.esp - depth};
 		each_in_army(c, u, s, depth, true, [&](const Unit& other) {
 			const int32_t v = direct_at<max_hit_points>(c, depth, other);
@@ -391,8 +389,8 @@ int32_t moves_left(rc::Cpu& c, Unit u) {
 
 bool is_leader(rc::Cpu& c, Unit u) {
 	const int32_t of_army = direct<army_type>(c, u);
-	if (type_has(c, 0, u.type(), leader)) return true;
-	return of_army != no_type && type_has(c, 0, of_army, leader);
+	if (type_has(c, 0, u.type(), UnitType::great_leader)) return true;
+	return of_army != no_type && type_has(c, 0, of_army, UnitType::great_leader);
 }
 
 bool is_at(rc::Cpu&, Unit u, int32_t x, int32_t y) { return u.x() == x && u.y() == y; }
@@ -428,9 +426,9 @@ int32_t upgrade_type(rc::Cpu& c, Unit u) {
 int32_t army_bonus(rc::Cpu& c, Unit u, bool defending) {
 	constexpr uint32_t depth = 0xc;
 	Unit a = u;
-	if (!unit_has(c, depth, u, army)) {
+	if (!unit_has(c, depth, u, UnitType::army)) {
 		const Unit container = unit(c, u.container());
-		if (!container || !unit_has(c, depth, container, army)) return 0;
+		if (!container || !unit_has(c, depth, container, UnitType::army)) return 0;
 		a = unit(c, u.container());
 	}
 	if (!a) return 0;

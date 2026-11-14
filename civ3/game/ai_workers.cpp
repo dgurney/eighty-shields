@@ -99,9 +99,6 @@ constexpr int32_t terrain_plains = 2;
 constexpr int32_t area = 21;
 // The flags of the enemy scan of the workers.
 constexpr uint32_t scan_worker = 0x31;
-// The unit's ability against which the scan counts enemies near
-// [guess: a defensive one].
-constexpr uint32_t ability_scan = 0x11;
 // The flag of a tech under which irrigation needs no fresh water
 // [guess: Electricity's], and that of the city's food surplus below which
 // its workers irrigate toward water.
@@ -536,7 +533,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 	// cities, disbands; else it waits and fortifies.
 	// The original pushes its `sete cl` over what has_ability left in the
 	// rest of ecx, which the scan does not read.
-	const bool defends = direct_at<has_ability>(c, depth, u, ability_scan);
+	const bool defends = direct_at<has_ability>(c, depth, u, biq::UnitType::hidden_nationality);
 	const uint32_t without = defends ? 0u : 1u;
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_player_find_enemy_near, p.addr,
 	                                   {u32(u.x()), u32(u.y()), 1, without, 0, 1, 0, scan_worker, 0}))) {

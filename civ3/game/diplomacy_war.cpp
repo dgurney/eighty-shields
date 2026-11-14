@@ -47,10 +47,6 @@ using rc::Cpu;
 constexpr uint32_t none = 0xFFFFFFFFu;
 constexpr uint32_t player_size = sizeof(Player::Layout);
 constexpr uint32_t relation_size = 19 * 4;
-// The unit ability of hidden nationality, and those the peace's test of a
-// military unit reads: [guess: a bombard of no harm] and [guess: one that
-// counts as military without strength].
-constexpr int32_t hidden_nationality = 0x11, harmless_bombard = 3, military_ability = 0x10;
 // The contact's bits: the AI's wish to meet [guess: a person], and those a
 // war clears (all but contact and the military map).
 constexpr uint32_t contact_ai = 2, contact_war_clears = 0x3e;
@@ -114,7 +110,7 @@ int32_t territory_of(Cpu& c, const Unit& u) {
 // A unit's owner as `viewer` sees it: none (0) for one of hidden nationality
 // of another (the war's own test leaves out the barbarians' check).
 int32_t seen_owner(Cpu& c, const Unit& u, int32_t viewer, bool check_barbarians) {
-	if (civ3::direct<civ3::units::has_ability>(c, u, hidden_nationality) && viewer != -1 &&
+	if (civ3::direct<civ3::units::has_ability>(c, u, civ3::biq::UnitType::hidden_nationality) && viewer != -1 &&
 	    (!check_barbarians || viewer != 0) && viewer != u.owner())
 		return 0;
 	return u.owner();
@@ -146,9 +142,9 @@ void recompute_trade(Cpu& c, int32_t a, int32_t b) {
 bool military(Cpu& c, const Unit& u) {
 	using namespace civ3;
 	if (direct<units::attack_strength>(c, u) > 0 || direct<units::defence_strength>(c, u) > 0) return true;
-	if (type_of(c, u.type()).bombard_strength() > 0 && !direct<units::has_ability>(c, u, harmless_bombard)) return true;
-	if (direct<units::has_ability>(c, u, military_ability)) return true;
-	return type_of(c, u.type()).bombard_strength() > 0 && direct<units::has_ability>(c, u, harmless_bombard);
+	if (type_of(c, u.type()).bombard_strength() > 0 && !direct<units::has_ability>(c, u, civ3::biq::UnitType::cruise_missile)) return true;
+	if (direct<units::has_ability>(c, u, civ3::biq::UnitType::nuclear)) return true;
+	return type_of(c, u.type()).bombard_strength() > 0 && direct<units::has_ability>(c, u, civ3::biq::UnitType::cruise_missile);
 }
 
 // Removes a node from a list in place, as the end of the deals inlines it:

@@ -82,9 +82,8 @@ constexpr uint32_t permit_plagues = setup(offsetof(civ3::biq::GameSetupLayout, p
 constexpr uint32_t start_draw = 100, catch_draw = 0x400, unit_draw = 0x800, citizen_draw = 0x6e8;
 constexpr int32_t most_losses = 20, most_size = 12;
 // The tech that cuts a city's chance of the plague to an eighth [guess:
-// Medicine], a unit ability that keeps a unit from it [guess: what it is],
-// and the messages' keys.
-constexpr int32_t plague_tech = 8, immune_ability = 0x1d;
+// Medicine], and the messages' keys.
+constexpr int32_t plague_tech = 8;
 // A city's animation of the plague.
 constexpr int32_t plague_animation = 0xb;
 constexpr uint32_t animation_random_start = 1, animation_unread = 5;
@@ -230,7 +229,7 @@ void plague_turn(rc::Cpu& c, City city) {
 			for (int32_t slot = stack.first(tile_at(c, inner, x, y), inner); slot != -1; slot = stack.after()) {
 				if (draw(c, inner, unit_draw) >= deadly()) continue;
 				const Unit u{c.mem, units.object(slot)};
-				if (!u || type_of(c, u.type()).unit_class() != biq::UnitType::land || direct_at<units::has_ability>(c, inner, u, immune_ability))
+				if (!u || type_of(c, u.type()).unit_class() != biq::UnitType::land || direct_at<units::has_ability>(c, inner, u, biq::UnitType::king))
 					continue;
 				if (u.owner() == screen_player(c)) {
 					text_param(c, inner, 0, rc::rd8(c.mem, u.name().addr) ? u.name().addr : type_of(c, u.type()).name().addr);

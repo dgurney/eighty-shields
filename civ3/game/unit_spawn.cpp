@@ -58,11 +58,6 @@ constexpr uint32_t unit_size = 0x404;
 constexpr uint32_t person_strategies = 0x82, person_strategies_high = 0x20000;
 // The strategies the player counts its units by.
 constexpr int32_t counted_strategies = 20;
-// The abilities: a bombard's (3), the military (0x10), an army (0x12), the
-// one a scientific leader's type has (0x13 [what it is: not known]) and a
-// great leader's (0x1d).
-constexpr int32_t ability_bombard = 3, ability_military = 0x10, ability_army = 0x12, ability_13 = 0x13,
-                  ability_leader = 0x1d;
 // IDC_WAIT.
 constexpr uint32_t idc_wait = 0x7f02;
 // A barbarian's tribe where it is spawned with none.
@@ -157,7 +152,7 @@ void set_leader_kind(rc::Cpu&, Unit u, int32_t kind) { u.leader_kind() = kind; }
 bool is_scientific_leader(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 8;
 	const int32_t army = direct_at<army_type>(c, depth, u);
-	const auto has = [&](int32_t type) { return direct_at<biq::unit_type::has_ability>(c, depth, type_of(c, type), ability_13); };
+	const auto has = [&](int32_t type) { return direct_at<biq::unit_type::has_ability>(c, depth, type_of(c, type), UnitType::great_leader); };
 	const bool kind = has(u.type()) || (army != -1 && has(army));
 	return kind && (u.leader_kind() & Unit::scientific_leader) != 0;
 }
@@ -307,15 +302,15 @@ Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_
 	bool military = direct_at<units::attack_strength>(c, depth, u) > 0 || direct_at<units::defence_strength>(c, depth, u) > 0;
 	if (!military) {
 		const auto bombard = [&] { return type_of(c, u.type()).bombard_strength() > 0; };
-		if (bombard() && !direct_at<units::has_ability>(c, depth, u, ability_bombard)) military = true;
-		else if (direct_at<units::has_ability>(c, depth, u, ability_military)) military = true;
-		else military = bombard() && direct_at<units::has_ability>(c, depth, u, ability_bombard);
+		if (bombard() && !direct_at<units::has_ability>(c, depth, u, UnitType::cruise_missile)) military = true;
+		else if (direct_at<units::has_ability>(c, depth, u, UnitType::nuclear)) military = true;
+		else military = bombard() && direct_at<units::has_ability>(c, depth, u, UnitType::cruise_missile);
 	}
 	if (military) p.military_unit_count() += 1;
 	for (int32_t s = 0; s < counted_strategies; ++s)
 		if (type_of(c, type).ai_strategies() & (1u << s)) p.units_by_strategy()[u32(s)] += 1;
 	p.unit_type_counts()[u32(type)] += 1;
-	if (direct_at<biq::unit_type::has_ability>(c, depth, type_of(c, type), ability_army)) p.army_count() += 1;
+	if (direct_at<biq::unit_type::has_ability>(c, depth, type_of(c, type), UnitType::army)) p.army_count() += 1;
 	const uint32_t cursor = import_at(c, depth, imports::GetCursor);
 	other_slot = static_cast<int32_t>(cursor);
 	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
@@ -334,7 +329,7 @@ Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_
 		method_at(c, depth, civ3_animation_hold_position, a.addr);
 		a.object().set(u.addr);
 	}
-	if (direct_at<units::has_ability>(c, depth, u, ability_leader)) {
+	if (direct_at<units::has_ability>(c, depth, u, UnitType::king)) {
 		// The leader's title, a space and the leader's name, as
 		// player_leader_title and player_leader_name give them (inlined).
 		rc::wr8(c.mem, globals::temp_str, 0);

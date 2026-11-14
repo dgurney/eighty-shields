@@ -59,9 +59,6 @@ constexpr uint32_t player_size = sizeof(Player::Layout);
 constexpr uint32_t regicide_games = 0x1800, mass_regicide = 0x1000, respawn_games = 0x80, flag_games = 0x24000;
 // The kings of mass regicide and of regicide.
 constexpr int32_t mass_kings = 7, one_king = 1;
-// The unit abilities of a king, of a unit that a player's end leaves
-// [guess: which], and of one it despawns whatever its hit points [guess].
-constexpr int32_t king = 0x1d, kept_ability = 0xd, despawned_ability = 0x12;
 // The worker actions' bit of founding a city (Settlers).
 constexpr uint32_t founds_cities = 1u << 1;
 // The AI strategy of a flag unit [guess].
@@ -145,7 +142,7 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 				const Unit u = find_unit(units, i);
 				if (!u || u.owner() != p.id()) continue;
 				if (game.flags() & regicide_games) {
-					if (direct_at<units::has_ability>(c, depth, u, king)) return false;
+					if (direct_at<units::has_ability>(c, depth, u, UnitType::king)) return false;
 				} else if (type_of(c, u.type()).actions()[UnitType::worker_actions] & founds_cities) {
 					return false;
 				}
@@ -186,8 +183,8 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 		for (int32_t i = 0; i <= units.last(); ++i) {
 			const Unit u = find_unit(units, i);
 			if (!u || u.owner() != p.id()) continue;
-			if (direct_at<units::has_ability>(c, depth, u, kept_ability)) continue;
-			if (!direct_at<units::has_ability>(c, depth, u, despawned_ability)) {
+			if (direct_at<units::has_ability>(c, depth, u, UnitType::flag_unit)) continue;
+			if (!direct_at<units::has_ability>(c, depth, u, UnitType::army)) {
 				const int32_t most = direct_at<units::max_hit_points>(c, depth, u);
 				const int32_t left = minus(most, u.damage());
 				if (!call_at(c, depth, civ3_clamp_int, {u32(left), 0, u32(most_hit_points)})) continue;

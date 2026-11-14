@@ -81,9 +81,8 @@ constexpr uint32_t player_size = sizeof(Player::Layout);
 // industrious], by has_trait (vtable slot 0), and the techs' flag that
 // doubles the rate [guess: replaceable parts' "doubles work rate"].
 constexpr uint32_t fast_workers = 5, double_work = 0x40000;
-// The ability whose units the worker's check for enemies near counts apart
-// [guess: what it is], and that check's last arguments.
-constexpr int32_t enemies_ability = 0x11, enemies_kind = 0x31;
+// The last arguments of the worker's check for enemies near.
+constexpr int32_t enemies_kind = 0x31;
 // The terrains (Tile::terrain_type, base_terrain) the jobs treat apart.
 constexpr int32_t tundra = 3, forest = 7, coast = 0xb;
 // The overlay bits (Tile::overlays): an airfield, a radar tower, an outpost,
@@ -256,7 +255,7 @@ void work_simple_job(rc::Cpu& c, Unit u, int32_t job) {
 	const Game game = the_game(c);
 	// A computer's worker, or an automated one, stops for enemies near.
 	if (!(game.human_players() & bit(of_player<int32_t>(c, globals::players_id, owner))) || u.automated()) {
-		const bool other = !direct_at<units::has_ability>(c, depth, u, enemies_ability);
+		const bool other = !direct_at<units::has_ability>(c, depth, u, biq::UnitType::hidden_nationality);
 		if (static_cast<uint8_t>(method_at(c, depth, civ3_player_find_enemy_near, player_of(c, owner).addr,
 		                                   {u32(x), u32(y), 1, other, 0, 1, 0, enemies_kind, 0}))) {
 			stop(u);

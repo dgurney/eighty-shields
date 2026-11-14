@@ -84,13 +84,6 @@ using rc::Cpu;
 
 constexpr uint32_t none = 0xFFFFFFFFu;
 constexpr uint32_t player_size = sizeof(Player::Layout);
-// The unit abilities its life asks [guess where noted]: a king's (0x1d), a
-// flag's (0xd), the one that heals anywhere and carries its passengers
-// down with it, an army's (0x12), sinking in the sea (0xb) and in the
-// ocean (0xc), a bombard unit's that is not military (3), and one that
-// makes it military (0x10).
-constexpr int32_t king = 0x1d, flag = 0xd, army_ability = 0x12, sinks_at_sea = 0xb, sinks_in_ocean = 0xc,
-                  not_military = 3, military = 0x10;
 // The classes (UnitType::unit_class).
 constexpr int32_t land = 0, sea = 1, air = 2;
 // The terrains (Tile::terrain_type) of sea, ocean and jungle.
@@ -264,7 +257,7 @@ Unit upgrade(rc::Cpu& c, Unit u, bool free) {
 		if (!made || !direct_at<can_load>(c, depth, made, v)) continue;
 		v.container() = made.id();
 		method_at(c, depth, civ3_unit_set_state, v.addr, {u32(fortified)});
-		if (type_has(c, depth, made.type(), army_ability)) method_at(c, depth, civ3_unit_add_to_army, made.addr, {v.addr});
+		if (type_has(c, depth, made.type(), UnitType::army)) method_at(c, depth, civ3_unit_add_to_army, made.addr, {v.addr});
 	}
 	despawn_unit(c, depth, u, {0, 0, 0, 0, 0, 1, 0});
 	return made;
@@ -347,7 +340,7 @@ int32_t sacrifice_culture(rc::Cpu& c, Unit u) {
 bool sacrifice(rc::Cpu& c, Unit u) {
 	constexpr uint32_t outer = 0x128, depth = 0x130;
 	const uint32_t name = c.esp - 0x104;
-	if (u.owner() == 0 || has(c, outer, u, flag) || hp_left(c, outer, u) == 0) return false;
+	if (u.owner() == 0 || has(c, outer, u, UnitType::flag_unit) || hp_left(c, outer, u) == 0) return false;
 	if (!direct_at<players::knows_tech_with_flags>(c, outer, player_of(c, u.owner()), sacrifice_tech)) return false;
 	if (of_player<int32_t>(c, globals::players_race, u.owner()) == u.race()) return false;
 	if (!direct_at<map::city_at>(c, outer, u.x(), u.y())) return false;
@@ -488,8 +481,8 @@ bool can_heal_at(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	if (holder != -1 && holder != u.owner()) return false;
 	const int32_t territory = static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_territory));
 	if (territory == 0 || territory == u.owner()) return true;
-	if (type_has(c, depth, u.type(), army_ability)) return true;
-	if (const Unit holding{c.mem, the_unit_list(c).object(u.container())}; holding && has(c, depth, holding, army_ability))
+	if (type_has(c, depth, u.type(), UnitType::army)) return true;
+	if (const Unit holding{c.mem, the_unit_list(c).object(u.container())}; holding && has(c, depth, holding, UnitType::army))
 		return true;
 	if (player_of(c, u.owner()).treaties()[u32(territory)] & 2) return true;
 	return direct_at<players::count_wonders_with_small_flag>(c, depth, player_of(c, u.owner()), heals, City{c.mem, 0}) > 0;
@@ -505,10 +498,10 @@ void heal(rc::Cpu& c, Unit u) {
 	if (multiplayer(c, depth) &&
 	    static_cast<uint8_t>(method_at(c, depth, civ3_mp_unit_busy, globals::mp_object, {u32(u.id())})))
 		return;
-	const bool bonus = has(c, depth, u, army_ability) &&
+	const bool bonus = has(c, depth, u, UnitType::army) &&
 	                   direct_at<players::count_wonders_with_small_flag>(c, depth, player_of(c, u.owner()), heals,
 	                                                                     City{c.mem, 0}) > 0;
-	int32_t hp = has(c, depth, u, army_ability)
+	int32_t hp = has(c, depth, u, UnitType::army)
 	                 ? direct_at<max_hit_points>(c, depth, u)
 	                 : Field<int32_t>(c.mem, Field<uint32_t>(c.mem, globals::scenario_experience) + 3 * 0x2c + 0x24);
 	hp = minus(hp, 1);
@@ -524,7 +517,7 @@ void heal(rc::Cpu& c, Unit u) {
 		healed(bonus ? times(hp, 2) / 3 : hp / 2);
 		return;
 	}
-	if (!has(c, depth, u, army_ability)) {
+	if (!has(c, depth, u, UnitType::army)) {
 		healed(hp / 4);
 		return;
 	}
@@ -572,11 +565,11 @@ void start_turn(rc::Cpu& c, Unit u) {
 	if (u.container() == -1) {
 		const auto at_risk = [&] {
 			const Player p = player_of(c, u.owner());
-			if (has(c, depth, u, sinks_at_sea) && !direct_at<players::knows_tech_with_flags>(c, depth, p, safe_at_sea) &&
+			if (has(c, depth, u, UnitType::sinks_at_sea) && !direct_at<players::knows_tech_with_flags>(c, depth, p, safe_at_sea) &&
 			    direct_at<players::count_wonders_with_flag>(c, depth, p, safe_ships, City{c.mem, 0}) == 0 &&
 			    terrain() == sea_terrain)
 				return true;
-			return has(c, depth, u, sinks_in_ocean) && !direct_at<players::knows_tech_with_flags>(c, depth, p, safe_in_ocean) &&
+			return has(c, depth, u, UnitType::sinks_in_ocean) && !direct_at<players::knows_tech_with_flags>(c, depth, p, safe_in_ocean) &&
 			       terrain() == ocean;
 		};
 		if (at_risk()) {
@@ -624,8 +617,8 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 	const auto landmass = static_cast<int16_t>(
 		tile_call(c, depth, direct_at<map::tile_at>(c, depth, u.x(), u.y()), Tile::get_landmass));
 	const int32_t id = u.id(), owner = u.owner(), type = u.type();
-	const bool is_king = has(c, depth, u, king);
-	has(c, depth, u, flag);
+	const bool is_king = has(c, depth, u, UnitType::king);
+	has(c, depth, u, UnitType::flag_unit);
 	const auto replay = [&](uint32_t kind, uint32_t who, uint32_t what) {
 		method_at(c, depth, civ3_replay_add, globals::replay, {kind, who, u32(u.x()), u32(u.y()), what, 0});
 	};
@@ -667,7 +660,7 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 				                                  none})};
 				if (made) made.race() = u.captive_race();
 			}
-		} else if (has(c, depth, u, flag) && flag_home && !captured_elsewhere) {
+		} else if (has(c, depth, u, UnitType::flag_unit) && flag_home && !captured_elsewhere) {
 			const int32_t race = u.race();
 			replay(replay_flag, u32(race), 0);
 			method_at(c, depth, civ3_player_spawn_at_capital, player_of(c, race).addr, {u32(u.type())});
@@ -695,7 +688,7 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 		if (v.escortee() == id) method_at(c, depth, civ3_unit_set_escortee, v.addr, {none});
 		if (v.container() != id) continue;
 		const int32_t cls = type_of(c, u.type()).unit_class();
-		if (has(c, depth, u, army_ability) || (cls == air && lose_aircraft_passengers) ||
+		if (has(c, depth, u, UnitType::army) || (cls == air && lose_aircraft_passengers) ||
 		    (cls == sea && is_water(c, depth, tile_there(c, depth, u.x(), u.y()))))
 			despawn_unit(c, depth, v, {u32(killer), 0, 0, 0, 0, 0, 0});
 		else
@@ -708,11 +701,11 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 	const auto bombards = [&] { return type_of(c, u.type()).bombard_strength() > 0; };
 	const bool is_military = [&] {
 		if (direct_at<attack_strength>(c, depth, u) > 0 || direct_at<defence_strength>(c, depth, u) > 0) return true;
-		if (bombards() && !has(c, depth, u, not_military)) return true;
+		if (bombards() && !has(c, depth, u, UnitType::cruise_missile)) return true;
 		const int32_t of_army = direct_at<army_type>(c, depth, u);
-		if (type_has(c, depth, u.type(), military)) return true;
-		if (of_army != -1 && type_has(c, depth, of_army, military)) return true;
-		return bombards() && has(c, depth, u, not_military);
+		if (type_has(c, depth, u.type(), UnitType::nuclear)) return true;
+		if (of_army != -1 && type_has(c, depth, of_army, UnitType::nuclear)) return true;
+		return bombards() && has(c, depth, u, UnitType::cruise_missile);
 	}();
 	if (is_military) of_player<int32_t>(c, globals::players_military_unit_count, owner) -= 1;
 	const Player p = player_of(c, owner);
@@ -720,7 +713,7 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 	Field<int16_t> count = p.unit_type_counts()[u32(type)];
 	if (count) {
 		count -= 1;
-		if (type_has(c, depth, type, army_ability)) {
+		if (type_has(c, depth, type, UnitType::army)) {
 			Field<int16_t> armies{c.mem, p.army_count().addr};
 			armies = static_cast<int16_t>(at_least_0(int32_t{armies} - 1));
 		}

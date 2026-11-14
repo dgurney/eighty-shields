@@ -59,10 +59,6 @@ using civ3::biq::UnitType;
 using rc::Cpu;
 
 constexpr uint32_t player_size = sizeof(civ3::PlayerLayout);
-constexpr int32_t army = static_cast<int32_t>(UnitType::army);
-// The ability of a unit whose nationality is hidden, which keeps a network
-// game's battle of a player's own units from being refused.
-constexpr int32_t hidden_nationality = 0x11;
 // The status bit of a unit that has attacked this turn.
 constexpr uint32_t attacked = 0x04;
 // The special action of collateral damage (UnitType::actions[1]).
@@ -221,7 +217,7 @@ struct Battle {
 	// The animation's end of the winner of an army's member's death, where
 	// the loser's tile still has units of the kind the battle counts.
 	void animate_end_if_more(const Unit& u) {
-		if (!has(att(), army) || !f.unknown_0b()) {
+		if (!has(att(), UnitType::army) || !f.unknown_0b()) {
 			const civ3::Map map = civ3::the_map(c);
 			const int32_t x = f.defender_x(), y = f.defender_y();
 			const auto index = static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) +
@@ -288,7 +284,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 	if (b.multiplayer() && b.def()) {
 		const Unit a = b.att(), d = b.def();
 		const bool own = a.owner() == d.owner();
-		if (own || (a.unknown_254() != d.owner() && !b.has(d, hidden_nationality) && !b.has(a, hidden_nationality))) {
+		if (own || (a.unknown_254() != d.owner() && !b.has(d, UnitType::hidden_nationality) && !b.has(a, UnitType::hidden_nationality))) {
 			const int32_t owner = b.att().owner();
 			const uint32_t id = Field<uint32_t>(c.mem, globals::players_id + static_cast<uint32_t>(owner) * player_size);
 			if (!(Field<uint32_t>(c.mem, globals::game + offsetof(GameLayout, human_players)) & 1u << (id & 31)) &&
@@ -346,8 +342,8 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 			method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen,
 			          {static_cast<uint32_t>(f.defender_x().get()), static_cast<uint32_t>(f.defender_y().get())});
 		rc::wr8(c.mem, globals::animating, 1);
-		if (b.has(b.att(), army)) b.att().animation().direction() = f.attack_direction();
-		if (b.has(b.def(), army)) b.def().animation().direction() = f.defence_direction();
+		if (b.has(b.att(), UnitType::army)) b.att().animation().direction() = f.attack_direction();
+		if (b.has(b.def(), UnitType::army)) b.def().animation().direction() = f.defence_direction();
 		if (b.sees(b.att(), b.def())) {
 			Battle::set_kind(b.att(), attack);
 			Battle::set_kind(b.def(), attack);
@@ -453,16 +449,16 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 					b.tell_end(b.att(), b.def());
 					Battle::set_kind(b.att(), idle);
 					Battle::set_kind(b.def(), idle);
-					if (b.has(b.att(), army)) Battle::set_kind(fighting, idle);
+					if (b.has(b.att(), UnitType::army)) Battle::set_kind(fighting, idle);
 					b.forget(b.att(), b.def());
 				}
 				decided = true;
 				if (b.shows() && b.sees(b.att(), b.def())) {
 					Battle::set_kind(b.att(), idle);
-					if (b.has(b.att(), army)) Battle::set_kind(fighting, idle);
+					if (b.has(b.att(), UnitType::army)) Battle::set_kind(fighting, idle);
 					Battle::set_kind(b.def(), idle);
 					b.die(defending, -1);
-					if (b.has(b.def(), army)) b.die(b.def(), b.att().owner());
+					if (b.has(b.def(), UnitType::army)) b.die(b.def(), b.att().owner());
 				}
 				direct_at<units::score_kill>(c, depth, fighting, defending, true);
 				if (b.multiplayer())
@@ -486,7 +482,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 						if (b.shows()) {
 							if (b.sees(b.att(), b.def())) {
 								Battle::set_kind(b.att(), idle);
-								if (b.has(b.att(), army)) Battle::set_kind(fighting, idle);
+								if (b.has(b.att(), UnitType::army)) Battle::set_kind(fighting, idle);
 							}
 							b.run();
 							b.run();
@@ -495,7 +491,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 						if (b.multiplayer()) {
 							Battle::set_kind(b.att(), idle);
 							Battle::set_kind(b.def(), idle);
-							if (b.has(b.att(), army)) Battle::set_kind(fighting, idle);
+							if (b.has(b.att(), UnitType::army)) Battle::set_kind(fighting, idle);
 							b.forget(b.att(), b.def());
 						}
 						method_at(c, depth, civ3_player_count_aggression,
@@ -522,13 +518,13 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 					b.forget(b.att(), b.def());
 					Battle::set_kind(b.att(), idle);
 					Battle::set_kind(b.def(), idle);
-					if (b.has(b.def(), army)) Battle::set_kind(defending, idle);
+					if (b.has(b.def(), UnitType::army)) Battle::set_kind(defending, idle);
 				}
 				decided = true;
 				if (b.shows() && b.sees(b.att(), b.def())) {
 					Battle::set_kind(b.att(), idle);
 					Battle::set_kind(b.def(), idle);
-					if (b.has(b.def(), army)) Battle::set_kind(defending, idle);
+					if (b.has(b.def(), UnitType::army)) Battle::set_kind(defending, idle);
 					if (b.multiplayer()) {
 						const Unit d = b.def();
 						if (d.state() == fortified && d.animation().unknown_111()) {
@@ -537,7 +533,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 						}
 					}
 					b.die(fighting, -1);
-					if (b.has(b.att(), army)) b.die(b.att(), b.def().owner());
+					if (b.has(b.att(), UnitType::army)) b.die(b.att(), b.def().owner());
 				}
 				direct_at<units::score_kill>(c, depth, defending, fighting, false);
 				if (b.multiplayer())
@@ -550,7 +546,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 				if (b.shows() && !b.multiplayer() && b.sees(b.att(), b.def())) {
 					if (kind == fortify) b.def().animation().direction() = fortified_facing;
 					Battle::set_kind(b.def(), kind);
-					if (b.has(b.def(), army)) {
+					if (b.has(b.def(), UnitType::army)) {
 						if (kind == fortify) defending.animation().direction() = fortified_facing;
 						Battle::set_kind(defending, kind);
 					}
@@ -569,7 +565,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 							Battle::set_kind(b.att(), idle);
 							if (kind == fortify) b.def().animation().direction() = fortified_facing;
 							Battle::set_kind(b.def(), kind);
-							if (b.has(b.def(), army)) {
+							if (b.has(b.def(), UnitType::army)) {
 								if (kind == fortify) defending.animation().direction() = fortified_facing;
 								Battle::set_kind(defending, kind);
 							}
@@ -582,7 +578,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 					if (b.multiplayer()) {
 						Battle::set_kind(b.att(), idle);
 						Battle::set_kind(b.def(), idle);
-						if (b.has(b.def(), army)) Battle::set_kind(defending, idle);
+						if (b.has(b.def(), UnitType::army)) Battle::set_kind(defending, idle);
 						b.forget(b.att(), b.def());
 					}
 					won = false;

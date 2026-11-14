@@ -57,9 +57,6 @@ constexpr int32_t lake_tiles = 20;
 constexpr int32_t penalty_above = 2;
 // A city's production order of a unit (City::OrderType).
 constexpr int32_t order_unit = 2;
-// The unit abilities the mobilization asks of a transport, and of the others
-// [guess: what they are].
-constexpr int32_t ability_8 = 8, ability_0x18 = 0x18, ability_0x10 = 0x10;
 
 Tile tile_xy(Cpu& c, const Map& map, int32_t x, int32_t y) {
 	return {c, map.call_virtual(c, Map::tile_xy_slot, {u32(x), u32(y)})};
@@ -342,11 +339,11 @@ bool builds_for_mobilization(Cpu& c, City city) {
 	if (player(c, city.owner()).mobilized() != 1) return false;
 	if (city.order().type() != order_unit) return false;
 	const biq::UnitType t = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(city.order().id().get())];
-	if (t.capacity() > 0 && !direct<biq::unit_type::has_ability>(c, t, ability_8) &&
-	    !direct<biq::unit_type::has_ability>(c, t, ability_0x18))
+	if (t.capacity() > 0 && !direct<biq::unit_type::has_ability>(c, t, biq::UnitType::carries_only_aircraft) &&
+	    !direct<biq::unit_type::has_ability>(c, t, biq::UnitType::carries_only_tactical_missiles))
 		return false;
 	if (t.attack() > 0 || t.defence() > 0 || t.bombard_strength() > 0) return true;
-	return direct<biq::unit_type::has_ability>(c, t, ability_0x10);
+	return direct<biq::unit_type::has_ability>(c, t, biq::UnitType::nuclear);
 }
 
 } // namespace civ3::cities

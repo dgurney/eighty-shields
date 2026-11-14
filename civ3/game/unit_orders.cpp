@@ -92,9 +92,8 @@ constexpr uint32_t victory_locations = 0x2000, offence_strategy = 0, defence_str
 // The exploration's searches of a land unit's and another's target (with
 // 0x100, its path), and of a barbarian camp to attack.
 constexpr uint32_t explore_land_flags = 0x21, explore_flags = 1, camp_flags = 0xa1;
-// The abilities that keep a type off the sea and the ocean, the tech flags
-// that let it there, and the wonder's flag that lets it on the sea.
-constexpr int32_t no_sea_ability = 0xb, no_ocean_ability = 0xc;
+// The tech flags that let a unit that sinks at sea and in the ocean there,
+// and the wonder's flag that lets it on the sea.
 constexpr uint32_t sea_tech = 0x2000, ocean_tech = 0x4000, sea_wonder = 1;
 // The terrains of hills, mountains, the sea and the ocean.
 constexpr int32_t hills = 5, mountains = 6, sea_terrain = 12, ocean_terrain = 13;
@@ -1016,10 +1015,10 @@ void explore(rc::Cpu& c, Unit u) {
 		const auto terrain = [&] {
 			return static_cast<int32_t>(virtual_at(c, depth, tile_there_unchecked(c, depth, x, y).addr, Tile::terrain_type));
 		};
-		if (direct_at<has_ability>(c, depth, u, no_sea_ability) && !direct_at<players::knows_tech_with_flags>(c, depth, owner, sea_tech) &&
+		if (direct_at<has_ability>(c, depth, u, UnitType::sinks_at_sea) && !direct_at<players::knows_tech_with_flags>(c, depth, owner, sea_tech) &&
 		    direct_at<players::count_wonders_with_flag>(c, depth, owner, sea_wonder, City{c, 0}) == 0 && terrain() == sea_terrain)
 			return false;
-		if (direct_at<has_ability>(c, depth, u, no_ocean_ability) &&
+		if (direct_at<has_ability>(c, depth, u, UnitType::sinks_in_ocean) &&
 		    !direct_at<players::knows_tech_with_flags>(c, depth, owner, ocean_tech) && terrain() == ocean_terrain)
 			return false;
 		const int32_t territory = static_cast<uint8_t>(virtual_at(c, depth, tile_there_unchecked(c, depth, x, y).addr, Tile::get_territory));
@@ -1092,10 +1091,10 @@ void explore(rc::Cpu& c, Unit u) {
 	if (bx >= 0 && bx < map.width() && by >= 0 && by < map.height()) return step_on(c, depth, u, search(bx, by, flags | 0x100, 0));
 	owner.unknown_1604()[u32(landmass)] |= 1;
 	if (!land) {
-		if (!direct_at<has_ability>(c, depth, u, no_sea_ability) || direct_at<players::knows_tech_with_flags>(c, depth, owner, sea_tech) ||
+		if (!direct_at<has_ability>(c, depth, u, UnitType::sinks_at_sea) || direct_at<players::knows_tech_with_flags>(c, depth, owner, sea_tech) ||
 		    direct_at<players::count_wonders_with_flag>(c, depth, owner, sea_wonder, City{c, 0}) != 0)
 			owner.unknown_1604()[u32(landmass)] |= 2;
-		if (direct_at<has_ability>(c, depth, u, no_ocean_ability) && !direct_at<players::knows_tech_with_flags>(c, depth, owner, ocean_tech))
+		if (direct_at<has_ability>(c, depth, u, UnitType::sinks_in_ocean) && !direct_at<players::knows_tech_with_flags>(c, depth, owner, ocean_tech))
 			return give_orders(c, depth, u, no_orders);
 		owner.unknown_1604()[u32(landmass)] |= 4;
 	}

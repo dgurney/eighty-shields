@@ -150,15 +150,38 @@ struct UnitType : View<UnitType, UnitTypeLayout> {
 	// and the action's bit below them.
 	enum Actions : uint32_t { orders = 0, special_actions = 1, worker_actions = 2, air_missions = 3, actions_mix = 4 };
 	static constexpr uint32_t action_bits = 0x0fffffff;
-	// Abilities, by the index has_ability takes.
+	// Abilities, by the index has_ability takes. The cruise missile's and the
+	// nuclear weapon's are those prepare_bombard sends to cruise_missile and
+	// nuke (civ3/game/unit_strikes.cpp); the great leader's the one the
+	// scientific leader's age asks (can_perform_command's 0x10200000); the
+	// king's the one whose last unit loses a regicide game
+	// (civ3/game/player_end.cpp).
+	static constexpr uint32_t wheeled = 0;
+	static constexpr uint32_t foot_unit = 1;
+	static constexpr uint32_t blitz = 2;
+	static constexpr uint32_t cruise_missile = 3;
+	static constexpr uint32_t all_terrain_as_roads = 4;
 	static constexpr uint32_t radar = 5;
+	static constexpr uint32_t amphibious = 6;
 	static constexpr uint32_t invisible = 7;
-	static constexpr uint32_t flag_unit = 0x0d;
+	static constexpr uint32_t carries_only_aircraft = 8;
 	static constexpr uint32_t draftable = 9;
 	static constexpr uint32_t immobile = 10;
+	static constexpr uint32_t sinks_at_sea = 0x0b;
+	static constexpr uint32_t sinks_in_ocean = 0x0c;
+	static constexpr uint32_t flag_unit = 0x0d;
+	static constexpr uint32_t carries_only_foot_units = 0x0e;
 	static constexpr uint32_t starts_golden_age = 0x0f;
+	static constexpr uint32_t nuclear = 0x10;
+	static constexpr uint32_t hidden_nationality = 0x11;
 	static constexpr uint32_t army = 0x12;
+	static constexpr uint32_t great_leader = 0x13;
+	static constexpr uint32_t stealth = 0x15;
 	static constexpr uint32_t detects_invisible = 0x16;
+	static constexpr uint32_t tactical_missile = 0x17;
+	static constexpr uint32_t carries_only_tactical_missiles = 0x18;
+	static constexpr uint32_t lethal_land = 0x1b;
+	static constexpr uint32_t lethal_sea = 0x1c;
 	static constexpr uint32_t king = 0x1d;
 	// The strategy of ai_strategies that the reader gives a worker strength.
 	static constexpr uint32_t terraform = 12;

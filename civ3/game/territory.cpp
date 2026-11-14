@@ -190,12 +190,10 @@ constexpr int32_t first_player = 1, players_end = 32;
 constexpr uint32_t airfield_job = 9;
 // The replay's entry of a tile that changes hands.
 constexpr uint32_t replay_territory = 6;
-// The terrains and the unit abilities that bound where a unit may be moved
-// to: sea and ocean, and the wheeled, those that cannot leave the coast and
-// those that cannot leave the sea, with the techs' flags that lift it (and
-// for the first the wonders' flag 1, the lighthouse's [likely]).
+// The terrains that bound where a unit may be moved to, sea and ocean, with
+// the techs' flags that let the units that sink there go there (and for the
+// sea the wonders' flag 1, the lighthouse's [likely]).
 constexpr int32_t sea = 12;
-constexpr int32_t wheeled = 0, coastal = 0xb, sea_bound = 0xc, hidden_nationality = 0x11;
 constexpr uint32_t safe_coast_tech = 0x2000, safe_sea_tech = 0x4000, safe_coast_wonder = 1;
 
 Field<int32_t> radius(const Cpu& c, int32_t level) {
@@ -493,7 +491,7 @@ void bounce_trespassers(Cpu& c, Player p, int32_t other) {
 		if (!u || u.owner() != p.id()) continue;
 		if (territory_there(c, map, u.x(), u.y()) != u32(other)) continue;
 		if (!direct_at<units::is_visible_to>(c, depth, u, other, 0) || u.container() != -1 ||
-		    direct_at<units::has_ability>(c, depth, u, hidden_nationality))
+		    direct_at<units::has_ability>(c, depth, u, biq::UnitType::hidden_nationality))
 			continue;
 		net.key_x() = -1;
 		net.key_y() = -1;
@@ -512,13 +510,13 @@ void bounce_trespassers(Cpu& c, Player p, int32_t other) {
 			const auto terrain = [&] { return tile_there(c, map, s.x, s.y).terrain_of(c); };
 			const biq::Terrain rules = Ptr<biq::Terrain>(c.mem, globals::scenario_terrains)[u32(terrain())];
 			if (rules.impassable()) continue;
-			if (direct_at<units::has_ability>(c, depth, u, wheeled) && rules.impassable_by_wheeled()) continue;
-			if (direct_at<units::has_ability>(c, depth, u, coastal) &&
+			if (direct_at<units::has_ability>(c, depth, u, biq::UnitType::wheeled) && rules.impassable_by_wheeled()) continue;
+			if (direct_at<units::has_ability>(c, depth, u, biq::UnitType::sinks_at_sea) &&
 			    !direct_at<knows_tech_with_flags>(c, depth, player_of(c, u32(u.owner())), safe_coast_tech) &&
 			    direct_at<count_wonders_with_flag>(c, depth, player_of(c, u32(u.owner())), safe_coast_wonder, City{c, 0}) == 0 &&
 			    terrain() == sea)
 				continue;
-			if (direct_at<units::has_ability>(c, depth, u, sea_bound) &&
+			if (direct_at<units::has_ability>(c, depth, u, biq::UnitType::sinks_in_ocean) &&
 			    !direct_at<knows_tech_with_flags>(c, depth, player_of(c, u32(u.owner())), safe_sea_tech) &&
 			    terrain() == ocean)
 				continue;

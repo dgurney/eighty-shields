@@ -49,13 +49,6 @@ namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-// The army ability (PRTO's 0x12): an army's own units' rectangles join its.
-constexpr uint32_t army_ability = 0x12;
-
-// PRTO's ability 0x11, whose unit another player sees in its owner's
-// colours only where the game's debug bit 8 shows everything.
-constexpr uint32_t ability_11 = 0x11;
-
 // The debug bits that a network game clears, and the one that shows
 // everything (as map_renderer.cpp's).
 constexpr uint32_t network_cleared = 0x0c, reveal_all = 0x08;
@@ -89,12 +82,12 @@ uint32_t unit_frame_rect(rc::Cpu& c, Unit self, int32_t dx, int32_t dy, int32_t 
 	const uint32_t tile_rect = c.esp - 0x20, marker_rect = c.esp - 0x10;
 	const Animation a = self.animation();
 	Unit army(c, direct_at<id_list::object>(c, depth, the_unit_list(c), self.container()));
-	if (army.addr && !static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_ability, army.addr, {army_ability})))
+	if (army.addr && !static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_ability, army.addr, {civ3::biq::UnitType::army})))
 		army = Unit(c, 0);
 	const Sprite sprite(c, a.unknown_111() ? method_at(c, depth, civ3_flc_player_sprite, a.addr + Animation::flc_at) : 0);
 	int32_t x = a.x(), y = a.y();
 	const bool zoomed = rc::rd8(c.mem, globals::map_zoomed) != 0;
-	if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_ability, self.addr, {army_ability})) &&
+	if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_ability, self.addr, {civ3::biq::UnitType::army})) &&
 	    self.army_top_defender() != -1) {
 		x += zoomed ? 20 : 40;
 		if (a.kind() == 3 && a.unknown_20() == 2) y += zoomed ? -10 : -20;
@@ -144,7 +137,7 @@ uint32_t unit_frame_rect(rc::Cpu& c, Unit self, int32_t dx, int32_t dy, int32_t 
 			import_at(c, depth, imports::UnionRect, {r, r, method_at(c, depth, civ3_unit_frame_rect, other, {u32(dx), u32(dy), 0})});
 	}
 	const uint32_t type = rc::rd32(c.mem, globals::scenario_unit_types) + u32(self.type()) * 0x138;
-	if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_type_has_ability, type, {army_ability})) &&
+	if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_type_has_ability, type, {civ3::biq::UnitType::army})) &&
 	    self.army_top_defender() != -1) {
 		if (const uint32_t top = the_unit_list(c).object(self.army_top_defender()))
 			import_at(c, depth, imports::UnionRect,
@@ -174,14 +167,14 @@ void unit_draw(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t dy, 
 		return static_cast<uint8_t>(direct_at<units::has_ability>(c, depth, self, ability)) != 0;
 	};
 	int32_t owner = self.owner();
-	if ((debug_bits(c, depth) & reveal_all) != reveal_all && has(ability_11) && screen_player != -1 && screen_player != 0 &&
+	if ((debug_bits(c, depth) & reveal_all) != reveal_all && has(civ3::biq::UnitType::hidden_nationality) && screen_player != -1 && screen_player != 0 &&
 	    screen_player != self.owner())
 		owner = 0;
 	if (self.group_move() && static_cast<uint8_t>(method_at(c, depth, civ3_unit_escorters_any, self.escorters().addr)))
 		return;
 	const Animation a = self.animation();
 	const uint32_t palette = method_at(c, depth, civ3_animation_player_palette, a.addr, {u32(owner)});
-	if (has(army_ability)) {
+	if (has(civ3::biq::UnitType::army)) {
 		// The owner's own colours, the first 16, four times over in the
 		// palette's 0x40 to 0x7f.
 		const Palette own(c, rc::rd32(c.mem, globals::player_palettes + 4 * u32(civ3::player(c, u32(self.owner())).colour())));
@@ -292,7 +285,7 @@ void unit_draw_army(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t
 	int32_t owner = self.owner();
 	if ((debug_bits(c, depth) & reveal_all) != reveal_all) {
 		const auto screen_player = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player));
-		if (static_cast<uint8_t>(direct_at<units::has_ability>(c, depth, self, ability_11)) && screen_player != -1 &&
+		if (static_cast<uint8_t>(direct_at<units::has_ability>(c, depth, self, civ3::biq::UnitType::hidden_nationality)) && screen_player != -1 &&
 		    screen_player != 0 && screen_player != self.owner())
 			owner = 0;
 	}
@@ -377,7 +370,7 @@ void unit_draw_still(rc::Cpu& c, Unit self, uint32_t surface, gaddr<int32_t> box
 	a.kind() = 1;
 	const uint32_t palette = method_at(c, depth, civ3_animation_player_palette, a.addr, {rc::rd32(c.mem, globals::screen_player)});
 	a.kind() = kind;
-	if (static_cast<uint8_t>(direct_at<units::has_ability>(c, depth, self, army_ability))) {
+	if (static_cast<uint8_t>(direct_at<units::has_ability>(c, depth, self, civ3::biq::UnitType::army))) {
 		const Palette own(c, rc::rd32(c.mem, globals::player_palettes + 4 * u32(civ3::player(c, u32(self.owner())).colour())));
 		if (const uint32_t jgl = own.jgl_palette()) virtual_at(c, depth, jgl, 0x10, {colours, 0, 0x10});
 		for (uint32_t k = 1; k < 4; ++k) std::memmove(c.mem + colours + 0x30 * k, c.mem + colours, 0x30);

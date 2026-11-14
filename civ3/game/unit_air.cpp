@@ -88,10 +88,6 @@ using rc::Cpu;
 
 constexpr uint32_t none = 0xFFFFFFFFu;
 constexpr uint32_t player_size = sizeof(Player::Layout);
-// The type abilities the missions ask: an army's, which a passenger boards
-// as one of its units, and stealth's, which the interceptions' odds treat
-// apart [guess: what 0x15 is].
-constexpr int32_t army_ability = 0x12, stealth = 0x15;
 // The unit's status bits: has attacked (or struck), and has an air recon
 // out.
 constexpr uint32_t has_attacked = 4, recon_out = 8;
@@ -227,7 +223,7 @@ void load(rc::Cpu& c, Unit u, Unit transport) {
 	constexpr uint32_t depth = 8;
 	u.container() = transport.id();
 	method_at(c, depth, civ3_unit_set_state, u.addr, {u32(loaded)});
-	if (type_has(c, depth, transport.type(), army_ability)) method_at(c, depth, civ3_unit_add_to_army, transport.addr, {u.addr});
+	if (type_has(c, depth, transport.type(), UnitType::army)) method_at(c, depth, civ3_unit_add_to_army, transport.addr, {u.addr});
 }
 
 // The checks of the destination are can_disembark_anything's, but the
@@ -314,7 +310,7 @@ int32_t disembark_passengers(rc::Cpu& c, Unit t, int32_t x, int32_t y) {
 				append(c, Field<uint32_t>(c.mem, globals::scenario_experience) + u32(v.experience()) * 0x2c + 4);
 				append(c, globals::str_space);
 				const Unit army{c.mem, direct_at<id_list::object>(c, depth, units, v.container())};
-				if (army && direct_at<has_ability>(c, depth, army, army_ability)) return;
+				if (army && direct_at<has_ability>(c, depth, army, UnitType::army)) return;
 				append(c, globals::str_open_paren);
 				const int32_t left = minus(direct_at<max_hit_points>(c, depth, v), v.damage());
 				const uint32_t clamped = call_at(c, depth, civ3_clamp_int, {u32(left), 0, u32(most_hp)});
@@ -462,7 +458,7 @@ void rebase(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	}
 	u.container() = carrier.id();
 	method_at(c, depth, civ3_unit_set_state, u.addr, {u32(loaded)});
-	if (type_has(c, depth, carrier.type(), army_ability)) method_at(c, depth, civ3_unit_add_to_army, carrier.addr, {u.addr});
+	if (type_has(c, depth, carrier.type(), UnitType::army)) method_at(c, depth, civ3_unit_add_to_army, carrier.addr, {u.addr});
 }
 
 // The recon's tiles, neighbor_offset's 0 to 24 around (x, y), seen by the
@@ -557,7 +553,7 @@ bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	// The RULE's chance of an interception, of a stealth aircraft's apart.
 	const auto intercepted = [&] {
 		return draw(c, depth, percent) <
-		       Field<int32_t>(c.mem, type_or_army_has(c, depth, u, stealth) ? globals::scenario_stealth_intercept_chance
+		       Field<int32_t>(c.mem, type_or_army_has(c, depth, u, UnitType::stealth) ? globals::scenario_stealth_intercept_chance
 		                                                                  : globals::scenario_air_intercept_chance);
 	};
 	// Brought down: shown where the screen sees it, told to its owner at the

@@ -156,11 +156,10 @@ int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)
 int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) * u32(b)); }
 
 // The power ranking's points: of a city's strategic and luxury resources,
-// of a unit of ability 0x10 [guess: a leader], and of an improvement
+// of a nuclear weapon (ability 0x10), and of an improvement
 // player_has_wonder gives it but a great wonder [sic]; the game's players
 // by rank (Game+0xbc).
-constexpr int32_t strategic_points = 20, luxury_points = 10, leader_points = 100, building_points = 200;
-constexpr int32_t leader_ability = 0x10;
+constexpr int32_t strategic_points = 20, luxury_points = 10, nuclear_points = 100, building_points = 200;
 constexpr uint32_t game_by_rank = 0xbc;
 
 } // namespace
@@ -365,7 +364,7 @@ void power_ranking(rc::Cpu& c, Game) {
 		const IdList units = the_unit_list(c);
 		for (int32_t i = 0; i <= units.last(); ++i) {
 			const Unit u{c.mem, units.object(i)};
-			if (u && u.owner() == q && direct_at<units::has_ability>(c, depth, u, leader_ability)) v = plus(v, leader_points);
+			if (u && u.owner() == q && direct_at<units::has_ability>(c, depth, u, biq::UnitType::nuclear)) v = plus(v, nuclear_points);
 		}
 		const int32_t buildings = Field<int32_t>(c.mem, globals::scenario_building_count);
 		for (int32_t b = 0; b < buildings; ++b) {

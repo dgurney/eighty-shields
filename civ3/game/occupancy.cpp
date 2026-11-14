@@ -21,9 +21,6 @@ using civ3::units::Stack;
 using rc::Cpu;
 
 constexpr int32_t none = -1, barbarians = 0;
-// The abilities the queries test (UnitType's index): hidden nationality,
-// which shows a unit as the barbarians', and those of the filters.
-constexpr uint32_t blitz = 2, amphibious = 6, ability_0d = 0x0d, hidden_nationality = 0x11, ability_1d = 0x1d;
 // The building the filters' wonders count: the small wonder flag 4.
 constexpr uint32_t carries_one_more = 4;
 
@@ -66,7 +63,7 @@ bool visible_to(Cpu& c, const Unit& u, int32_t player) { return civ3::direct<civ
 template <class Counts>
 bool occupies(Cpu& c, const Unit& u, int32_t player, int32_t& found, Counts&& counts) {
 	if (!counts()) return false;
-	if (ability_of(c, u, hidden_nationality) && player != -1 && player != barbarians && player != u.owner()) {
+	if (ability_of(c, u, UnitType::hidden_nationality) && player != -1 && player != barbarians && player != u.owner()) {
 		found = barbarians;
 		return false;
 	}
@@ -119,15 +116,15 @@ int32_t counted(Cpu& c, const Unit& u, uint32_t filter, int32_t a, int32_t b, in
 	case 0x0b: return seen(d) && in(b) && strategy();
 	case 0x0c: return seen(d) && in(b) && ability(static_cast<uint32_t>(a));
 	case 0x0d:
-		return seen(b) && in(a) && ability(amphibious) && attack() &&
-		       (!(u.status() & 4) || ability(blitz));
+		return seen(b) && in(a) && ability(UnitType::amphibious) && attack() &&
+		       (!(u.status() & 4) || ability(UnitType::blitz));
 	case 0x0e: return seen(b) && u.state() == a;
 	case 0x0f:
 	case 0x10: return seen(b) && action();
 	case 0x11: return seen(a) && u.unknown_22c() != 0;
-	case 0x12: return seen(a) && ability(ability_1d);
-	case 0x13: return seen(a) && ability(ability_0d);
-	case 0x14: return seen(b) && in(a) && ability(ability_0d);
+	case 0x12: return seen(a) && ability(UnitType::king);
+	case 0x13: return seen(a) && ability(UnitType::flag_unit);
+	case 0x14: return seen(b) && in(a) && ability(UnitType::flag_unit);
 	case 0x15: return seen(a) && u.captive_race() != -1;
 	case 0x16: return seen(b) && in(a) && u.captive_race() != -1;
 	default: return 0;
@@ -257,7 +254,7 @@ int32_t count_units_at(rc::Cpu& c, int32_t x, int32_t y, uint32_t filter, int32_
 namespace civ3::units {
 
 int32_t owner_seen_by(rc::Cpu& c, Unit u, int32_t player) {
-	if (ability_of(c, u, hidden_nationality) && player != -1 && player != barbarians && player != u.owner())
+	if (ability_of(c, u, UnitType::hidden_nationality) && player != -1 && player != barbarians && player != u.owner())
 		return barbarians;
 	return u.owner();
 }

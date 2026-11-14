@@ -37,7 +37,6 @@ using civ3::Unit;
 using civ3::biq::UnitType;
 using rc::Cpu;
 
-constexpr int32_t army = static_cast<int32_t>(UnitType::army);
 // The status bit of a unit that has bombarded defensively this turn, which
 // keeps it from another.
 constexpr uint32_t bombarded = 0x40;
@@ -82,7 +81,7 @@ int32_t strength(Cpu& c, uint32_t depth, const Unit& u, bool attacking) {
 	if (attacking) return times(civ3::direct_at<civ3::units::attack_strength>(c, depth, u), clamped(hp));
 	int32_t fortified = 0;
 	const Unit in{c, civ3::direct_at<civ3::id_list::object>(c, depth, civ3::the_unit_list(c), u.container())};
-	if (in && civ3::direct_at<civ3::units::has_ability>(c, depth, in, army)) {
+	if (in && civ3::direct_at<civ3::units::has_ability>(c, depth, in, UnitType::army)) {
 		fortified = static_cast<int32_t>(civ3::method_at(c, depth, civ3_unit_fortification_bonus, in.addr));
 	} else if (type_of(c, u).unit_class() == UnitType::land && !is_water(c, civ3::direct_at<civ3::map::tile_at>(c, depth, u.x(), u.y())) &&
 	           u.state() == Unit::fortified &&
@@ -145,7 +144,7 @@ namespace civ3::units {
 // the entry esp, and walked again for the fighter with one 0x24 below it,
 // where the original's frame has them; the calls go below them.
 Unit army_fighter(rc::Cpu& c, Unit u, int32_t damage, uint32_t attacking) {
-	if (!direct<has_ability>(c, u, army)) return u;
+	if (!direct<has_ability>(c, u, UnitType::army)) return u;
 	const uint32_t entry = c.esp, count_slot = entry - 0x14, walk_slot = entry - 0x24;
 	constexpr uint32_t depth = 0x24;
 	const IdList units = the_unit_list(c);
@@ -250,7 +249,7 @@ bool retreat(rc::Cpu& c, Unit u, int32_t direction) {
 
 	if (screen_sees(c, u, x, y)) {
 		u.animation().queued_kind() = Animation::idle;
-		if (direct<has_ability>(c, u, army))
+		if (direct<has_ability>(c, u, UnitType::army))
 			if (const Unit top = find_unit(the_unit_list(c), u.army_top_defender()))
 				top.animation().queued_kind() = Animation::idle;
 		const int32_t from_x = u.x(), from_y = u.y();

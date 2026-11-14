@@ -39,7 +39,6 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t i32(uint32_t v) { return static_cast<int32_t>(v); }
 
 constexpr uint32_t shown_at = 0x35c4;
-constexpr int32_t hidden_nationality = 0x11;
 
 int32_t shown(rc::Cpu& c, uint32_t self) { return i32(rc::rd32(c.mem, self + shown_at)); }
 int32_t field(rc::Cpu& c, uint32_t self, uint32_t at) { return i32(rc::rd32(c.mem, self + at)); }
@@ -291,7 +290,7 @@ void military_advisor_type_row_hit(rc::Cpu& c, uint32_t self, int32_t p, int32_t
 		// The owner as the player sees it: none for another's unit of hidden
 		// nationality.
 		const int32_t mine = me(c);
-		const bool hidden = static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_ability, at, {u32(hidden_nationality)})) != 0;
+		const bool hidden = static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_ability, at, {u32(civ3::biq::UnitType::hidden_nationality)})) != 0;
 		const int32_t seen = hidden && mine != -1 && mine != 0 && mine != u.owner() ? 0 : u.owner();
 		if (seen != p || !kin(u.type())) continue;
 		if (p != me(c) && (u.owner() != shown(c, self) || !sees_shown(c, depth, self))) continue;

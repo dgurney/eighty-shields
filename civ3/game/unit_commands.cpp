@@ -69,11 +69,6 @@ using rc::Cpu;
 
 constexpr int32_t no_type = -1;
 constexpr uint32_t M32 = 0xFFFFFFFFu;
-// The abilities they test (UnitType's index).
-constexpr uint32_t blitz = 2, ability_3 = 3, amphibious = 6, ability_d = 0x0d, ability_10 = 0x10,
-                   army = UnitType::army, great_leader = 0x13, tactical_missile = 0x17;
-// The ability of a king, which a stealth attack takes at once.
-constexpr uint32_t king = 0x1d;
 // A stealth attack (UnitType::actions' id), and the room its candidates'
 // vector grows by.
 constexpr uint32_t stealth_attack = 0x10010000;
@@ -274,7 +269,7 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 	if (!direct<map::in_bounds>(c, map, u.x(), u.y())) return false;
 	const int32_t x = u.x(), y = u.y(), owner = u.owner();
 	const auto again = [&](uint32_t other) { return direct<can_perform_command>(c, u, other); };
-	const auto blitzed_out = [&] { return (u.status() & has_attacked) && !has(c, 0, u, blitz); };
+	const auto blitzed_out = [&] { return (u.status() & has_attacked) && !has(c, 0, u, UnitType::blitz); };
 
 	switch (word) {
 	case UnitType::orders:
@@ -298,7 +293,7 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 			}
 			if (n < 1) return false;
 			if (is_water(c, 0, tile_there(c, 0, x, y))) return false;
-			return !has(c, 0, u, army);
+			return !has(c, 0, u, UnitType::army);
 		}
 		case 0x10000004: return direct<can_airlift>(c, u);
 		case 0x10000008: {
@@ -314,13 +309,13 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 			if (blitzed_out()) return false;
 			if (!is_water(c, 0, direct<map::tile_at>(c, x, y))) return true;
 			if (t.unit_class() == UnitType::sea) return true;
-			return type_or_army_has(c, 0, u, tactical_missile);
+			return type_or_army_has(c, 0, u, UnitType::tactical_missile);
 		case 0x10000020: return direct<can_airdrop>(c, u);
 		case 0x10000040: {
 			// Build an army: a great leader of no kind or a military one, in a
 			// city, with cities enough for one more army.
-			if (!(has(c, 0, u, great_leader) && (u.leader_kind() & 3) == 0)) {
-				if (!has(c, 0, u, great_leader)) return false;
+			if (!(has(c, 0, u, UnitType::great_leader) && (u.leader_kind() & 3) == 0)) {
+				if (!has(c, 0, u, UnitType::great_leader)) return false;
 				if (!(u.leader_kind() & Unit::military_leader)) return false;
 			}
 			if (!direct<tile::has_city>(c, direct<map::tile_at>(c, x, y))) return false;
@@ -344,7 +339,7 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 		case 0x10100000:
 			// Sacrifice: a hurt unit of a player, not of its own race, in a city.
 			if (owner == 0) return false;
-			if (has(c, 0, u, ability_d)) return false;
+			if (has(c, 0, u, UnitType::flag_unit)) return false;
 			if (hit_points_left(c, 0, u) == 0) return false;
 			if (!direct<players::knows_tech_with_flags>(c, player_of(c, owner), sacrifice_tech)) return false;
 			if (of_player<int32_t>(c, globals::players_race, owner) == u.race()) return false;
@@ -352,7 +347,7 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 		case 0x10200000:
 			// A scientific leader's age, in a city, outside one.
 			if (!city_at(c, 0, x, y)) return false;
-			if (!has(c, 0, u, great_leader)) return false;
+			if (!has(c, 0, u, UnitType::great_leader)) return false;
 			if (!(u.leader_kind() & Unit::scientific_leader)) return false;
 			return static_cast<uint8_t>(call_method(c, civ3_player_in_science_age, player_of(c, owner).addr)) == 0;
 		default: return false;
@@ -391,7 +386,7 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 		}
 	case UnitType::air_missions:
 		switch (command) {
-		case 0x30000001: return !(u.status() & has_attacked) || has(c, 0, u, blitz);
+		case 0x30000001: return !(u.status() & has_attacked) || has(c, 0, u, UnitType::blitz);
 		case 0x30000002: case 0x30000004: case 0x30000008: return true;
 		case 0x30000010:
 			if (blitzed_out()) return false;
@@ -402,8 +397,8 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 		switch (command) {
 		case 0x40000001: return again(0x40);
 		case 0x40000002:
-			if (type_or_army_has(c, 0, u, ability_10)) return false;
-			if (type_or_army_has(c, 0, u, ability_3)) return false;
+			if (type_or_army_has(c, 0, u, UnitType::nuclear)) return false;
+			if (type_or_army_has(c, 0, u, UnitType::cruise_missile)) return false;
 			return again(0x10000010);
 		case 0x40000004:
 			if (job_tech(c, 0, owner, road) && job_resources(c, 0, owner, road, x, y)) return true;
@@ -442,8 +437,8 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 		case 0x40000800: return again(0x20000800);
 		case 0x40001000:
 		case 0x40002000:
-			if (type_or_army_has(c, 0, u, ability_10)) return false;
-			if (type_or_army_has(c, 0, u, ability_3)) return false;
+			if (type_or_army_has(c, 0, u, UnitType::nuclear)) return false;
+			if (type_or_army_has(c, 0, u, UnitType::cruise_missile)) return false;
 			return again(command == 0x40001000 ? 0x30000001 : 0x30000010);
 		case 0x40008000:
 			if (of_player<int32_t>(c, globals::players_city_count, owner) <= 0) return false;
@@ -459,7 +454,7 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 // Not in an army; in a city that builds what it upgrades to, of the
 // improvement its class needs, with gold enough.
 bool can_upgrade(rc::Cpu& c, Unit u) {
-	if (const Unit container = find_unit(the_unit_list(c), u.container()); container && direct<has_ability>(c, container, army))
+	if (const Unit container = find_unit(the_unit_list(c), u.container()); container && direct<has_ability>(c, container, UnitType::army))
 		return false;
 	const City city = city_at(c, 0, u.x(), u.y());
 	if (!city) return false;
@@ -520,7 +515,7 @@ bool can_rescue_captive(rc::Cpu& c, Unit u) {
 	const auto alliance = [&](int32_t r) { return direct_at<biq::game_setup::civ_alliance>(c, depth, setup, r); };
 	for (int32_t id = s.first(direct_at<map::tile_at>(c, depth, x, y), depth); id != -1; id = s.after()) {
 		const Unit v = find_unit(units, id);
-		if (!v || !has(c, depth, v, ability_d)) continue;
+		if (!v || !has(c, depth, v, UnitType::flag_unit)) continue;
 		if (Field<uint8_t>(c.mem, globals::game_setup_capture_any_flag)) return true;
 		if (the_game(c).flags() & civs_allied) {
 			if (alliance(race(v.owner())) == 0) return race(v.owner()) == race(u.owner());
@@ -547,7 +542,7 @@ void rescue_captive(rc::Cpu& c, Unit u) {
 	const auto any_flag = [&] { return Field<uint8_t>(c.mem, globals::game_setup_capture_any_flag) != 0; };
 	for (int32_t id = 0; id <= units.last(); ++id) {
 		const Unit v = find_unit(units, id);
-		if (!v || v.x() != u.x() || v.y() != u.y() || !has(c, depth, v, ability_d)) continue;
+		if (!v || v.x() != u.x() || v.y() != u.y() || !has(c, depth, v, UnitType::flag_unit)) continue;
 		bool frees;
 		if (rc::rd8(c.mem, globals::game_setup_capture_any_flag) == 1) {
 			frees = true;
@@ -599,13 +594,13 @@ bool can_hurry_production(rc::Cpu& c, Unit u, City city, bool strict) {
 		return static_cast<int32_t>(method_at(c, depth, civ3_player_improvement_cost, player_of(c, u.owner()).addr,
 		                                      {u32(building), 0}));
 	};
-	if (has(c, depth, u, great_leader) && (u.leader_kind() & 3) == 0)
+	if (has(c, depth, u, UnitType::great_leader) && (u.leader_kind() & 3) == 0)
 		return wonderish() || b.spaceship_part() != -1;
-	if (has(c, depth, u, great_leader) && (u.leader_kind() & Unit::military_leader)) {
+	if (has(c, depth, u, UnitType::great_leader) && (u.leader_kind() & Unit::military_leader)) {
 		if (!(b.characteristics() & small_wonder) && wonderish()) return false;
 		return !(strict && !wonderish() && cost() < military_hurry_least);
 	}
-	if (!type_or_army_has(c, depth, u, great_leader)) return false;
+	if (!type_or_army_has(c, depth, u, UnitType::great_leader)) return false;
 	if (!(u.leader_kind() & Unit::scientific_leader)) return false;
 	return !(strict && !wonderish() && cost() < scientific_hurry_least);
 }
@@ -820,8 +815,8 @@ bool can_stealth_attack(rc::Cpu& c, Unit u, Unit target) {
 		const Tile here = tile_there(c, 0, u.x(), u.y());
 		if (is_water(c, 0, there)) return false;
 		if (is_water(c, 0, here) && !is_water(c, 0, there)) {
-			if (!has(c, 0, u, amphibious) || direct<attack_strength>(c, u) <= 0) return false;
-			if ((u.status() & has_attacked) && !has(c, 0, u, blitz)) return false;
+			if (!has(c, 0, u, UnitType::amphibious) || direct<attack_strength>(c, u) <= 0) return false;
+			if ((u.status() & has_attacked) && !has(c, 0, u, UnitType::blitz)) return false;
 		}
 	}
 	const int32_t base = type_of(c, target.type()).base_type();
@@ -890,10 +885,10 @@ bool choose_stealth_target(rc::Cpu& c, Unit u, int32_t player, int32_t x, int32_
 	for (int32_t i = 0; i < count; ++i) {
 		const Unit v = find_unit(units, static_cast<int32_t>(rc::rd32(c.mem, first() + 4 * u32(i))));
 		const auto value = static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::ai_target_value, {v.addr}));
-		if (value <= best && !type_or_army_has(c, depth, v, king)) continue;
+		if (value <= best && !type_or_army_has(c, depth, v, UnitType::king)) continue;
 		best = value;
 		rc::wr32(c.mem, out.addr, v.addr);
-		if (type_or_army_has(c, depth, v, king)) break;
+		if (type_or_army_has(c, depth, v, UnitType::king)) break;
 	}
 	return rc::rd32(c.mem, out.addr) != 0;
 }

@@ -84,8 +84,6 @@ constexpr uint32_t strategy_offence = 1u << 0, strategy_defence = 1u << 1, strat
 constexpr uint32_t strategy_third_pass = 1u << 8 | 1u << 10 | 1u << 11 | 1u << 17;
 // units_by_strategy's entries of offence and naval power.
 constexpr uint32_t units_offence = 0, units_naval = 8;
-// Abilities of units the disband spares: [guess: a king, a leader, an army].
-constexpr int32_t keep_7 = 7, keep_11 = 0x11, keep_16 = 0x16;
 // A sea's tiles above which it is no lake.
 constexpr int32_t lake_tiles = 20;
 // The small wonder flag whose count cuts the gold an upgrade needs
@@ -112,8 +110,6 @@ bool above_quarter(const Player& p, uint32_t strategy) {
 // offer's amount that two of them give back, below the entry esp.
 constexpr uint32_t begin_turn_depth = 0xd4, deal_a_at = 0xb0, deal_b_at = 0x9c;
 constexpr uint32_t offer_amount_at = 0xb4;
-// The unit abilities: hidden nationality and [guess: a bombard of no harm].
-constexpr int32_t hidden_nationality = 0x11, harmless_bombard = 3;
 // The threat a unit in its territory adds toward its owner: on water, a
 // military one's and another's; on land next to its city, and further.
 constexpr int32_t threat_water_military = 0x20, threat_water = 4, threat_near_military = 0x100, threat_near = 0x20,
@@ -246,8 +242,8 @@ void review_units(Cpu& c, Player p) {
 			for (int32_t i = 0; i <= the_unit_list(c).last(); ++i) {
 				const Unit u = unit_at(c, i);
 				if (!u || u.owner() != p.id() || !(type_of(c, u.type()).ai_strategies() & strategy_offence)) continue;
-				if (direct_at<units::containing_army>(c, depth, u) || direct_at<units::has_ability>(c, depth, u, keep_7) ||
-				    direct_at<units::has_ability>(c, depth, u, keep_11) || direct_at<units::has_ability>(c, depth, u, keep_16))
+				if (direct_at<units::containing_army>(c, depth, u) || direct_at<units::has_ability>(c, depth, u, biq::UnitType::invisible) ||
+				    direct_at<units::has_ability>(c, depth, u, biq::UnitType::hidden_nationality) || direct_at<units::has_ability>(c, depth, u, biq::UnitType::detects_invisible))
 					continue;
 				if (static_cast<int32_t>(method_at(c, depth, civ3_unit_upgrade_type, u.addr)) != -1) continue;
 				const City city = direct_at<map::city_at>(c, depth, u.x(), u.y());
@@ -291,8 +287,8 @@ void review_units(Cpu& c, Player p) {
 						if (!direct_at<tile::has_city>(c, depth, direct_at<map::tile>(c, depth, map, static_cast<int32_t>(index & 0xFFFF))))
 							continue;
 					}
-					if (direct_at<units::has_ability>(c, depth, u, keep_7) || direct_at<units::has_ability>(c, depth, u, keep_11) ||
-					    direct_at<units::has_ability>(c, depth, u, keep_16))
+					if (direct_at<units::has_ability>(c, depth, u, biq::UnitType::invisible) || direct_at<units::has_ability>(c, depth, u, biq::UnitType::hidden_nationality) ||
+					    direct_at<units::has_ability>(c, depth, u, biq::UnitType::detects_invisible))
 						continue;
 					const int32_t theirs = static_cast<int32_t>(u32(type_of(c, best).attack()) + u32(type_of(c, best).defence()));
 					const uint32_t ours = u32(direct_at<units::attack_strength>(c, depth, u)) + u32(direct_at<units::defence_strength>(c, depth, u));
@@ -562,7 +558,7 @@ void begin_turn(Cpu& c, Player p) {
 			const Unit u = unit_at(c, i);
 			if (!u || !direct_at<units::is_visible_to>(c, depth, u, p.id(), 0)) continue;
 			const int32_t id = p.id();
-			const int32_t owner = direct_at<units::has_ability>(c, depth, u, hidden_nationality) && id != -1 && id != 0 &&
+			const int32_t owner = direct_at<units::has_ability>(c, depth, u, biq::UnitType::hidden_nationality) && id != -1 && id != 0 &&
 			                              id != u.owner()
 			                          ? 0
 			                          : u.owner();
@@ -573,7 +569,7 @@ void begin_turn(Cpu& c, Player p) {
 			const auto military = [&] {
 				if (direct_at<units::attack_strength>(c, depth, u) > 0 || direct_at<units::defence_strength>(c, depth, u) > 0)
 					return true;
-				if (type_of(c, u.type()).bombard_strength() > 0 && !direct_at<units::has_ability>(c, depth, u, harmless_bombard))
+				if (type_of(c, u.type()).bombard_strength() > 0 && !direct_at<units::has_ability>(c, depth, u, biq::UnitType::cruise_missile))
 					return true;
 				return static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_military_ability, u.addr)) != 0;
 			};

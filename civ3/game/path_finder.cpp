@@ -36,9 +36,6 @@ using civ3::biq::UnitType;
 using rc::Cpu;
 
 constexpr uint32_t player_size = sizeof(Player::Layout);
-// The abilities the searches ask: a nuke's [guess: what 0x10 is], hidden
-// nationality's, and lethal land and sea bombard.
-constexpr int32_t nuke = 0x10, hidden_nationality = 0x11, lethal_land = 0x1b, lethal_sea = 0x1c;
 // The game's debug bit by which every player sees everything.
 constexpr uint32_t sees_all = 8;
 // Hit points are clamped to this.
@@ -176,8 +173,8 @@ int32_t find_unit(rc::Cpu& c, PathFinder f) {
 		if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 		if (!explored(c, f, tile_there(c, depth, x, y))) continue;
 		if (f.kinds() & PathFinder::not_allied) {
-			const bool sea = direct_at<units::has_ability>(c, depth, u, lethal_sea);
-			const bool land = direct_at<units::has_ability>(c, depth, u, lethal_land);
+			const bool sea = direct_at<units::has_ability>(c, depth, u, UnitType::lethal_sea);
+			const bool land = direct_at<units::has_ability>(c, depth, u, UnitType::lethal_land);
 			bool hit = false;
 			for (auto id = static_cast<int32_t>(call_at(c, depth, civ3_tile_first_unit_at, {u32(x), u32(y), first_next}));
 			     id != -1;) {
@@ -201,7 +198,7 @@ int32_t find_unit(rc::Cpu& c, PathFinder f) {
 				const bool armed = direct_at<units::attack_strength>(c, depth, v) > 0 ||
 				                   direct_at<units::defence_strength>(c, depth, v) > 0 ||
 				                   type_of(c, v).bombard_strength() > 0 ||
-				                   direct_at<units::has_ability>(c, depth, v, nuke);
+				                   direct_at<units::has_ability>(c, depth, v, UnitType::nuclear);
 				// The original also asks the cruise missile's ability of a
 				// unit with a bombard strength, which decides nothing.
 				if (!armed) continue;
@@ -217,7 +214,7 @@ int32_t find_unit(rc::Cpu& c, PathFinder f) {
 				continue;
 			if (!direct_at<units::is_visible_to>(c, depth, v, f.player(), 1)) continue;
 			const int32_t searcher = f.player();
-			const bool hidden = direct_at<units::has_ability>(c, depth, v, hidden_nationality) && searcher != -1 &&
+			const bool hidden = direct_at<units::has_ability>(c, depth, v, UnitType::hidden_nationality) && searcher != -1 &&
 			                    searcher != 0 && searcher != v.owner();
 			if (best > (hidden ? 0 : v.owner())) continue;
 			best = direct_at<units::owner_seen_by>(c, depth, v, f.player());

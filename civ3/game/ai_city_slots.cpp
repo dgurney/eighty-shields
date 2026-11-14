@@ -52,10 +52,9 @@ constexpr int32_t food = 0, shields = 1, commerce = 2;
 constexpr int32_t catastrophic = 4;
 // The units count_units_at counts as defenders, of the owner's.
 constexpr uint32_t defenders_filter = 3;
-// The capture-the-flag games (Game::flags) and their flag units' ability;
-// the AI strategies of offence and defence.
+// The capture-the-flag games (Game::flags); the AI strategies of offence
+// and defence.
 constexpr uint32_t flag_games = 0x24000;
-constexpr int32_t flag_unit = 0xd, army = 0x12;
 constexpr uint32_t offence_strategy = 1, defence_strategy = 2;
 // The small wonder flag of larger armies (Building's builds_larger_armies).
 constexpr uint32_t larger_armies = 1u << 2;
@@ -122,7 +121,7 @@ struct Around {
 // army of a player with a larger armies' small wonder, less what it carries.
 int32_t room(Cpu& c, uint32_t depth, const Unit& u) {
 	int32_t capacity = unit_type(c, u.type()).capacity();
-	if (civ3::direct_at<civ3::units::has_ability>(c, depth, u, army) &&
+	if (civ3::direct_at<civ3::units::has_ability>(c, depth, u, UnitType::army) &&
 	    civ3::direct_at<civ3::players::count_wonders_with_small_flag>(c, depth, civ3::player(c, u32(u.owner())), larger_armies,
 	                                                                  City(c, 0)) > 0)
 		capacity = plus(capacity, 1);
@@ -542,7 +541,7 @@ bool ai_flags(rc::Cpu& c, City city, gaddr<int32_t> flags, gaddr<uint8_t> holds,
 			const Unit u{c.mem, units.object(id)};
 			if (!u) continue;
 			const int32_t cls = unit_type(c, u.type()).unit_class();
-			if (direct_at<units::has_ability>(c, depth, u, flag_unit)) {
+			if (direct_at<units::has_ability>(c, depth, u, UnitType::flag_unit)) {
 				Field<int32_t>(c.mem, flags.addr) = plus(Field<int32_t>(c.mem, flags.addr), 1);
 			} else if (cls == UnitType::sea || cls == UnitType::air) {
 				if (away && counts(u)) ++carried;

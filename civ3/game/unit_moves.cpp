@@ -37,10 +37,6 @@ using civ3::units::Stack;
 using rc::Cpu;
 
 constexpr int32_t no_type = -1;
-// The abilities they test (UnitType's index).
-constexpr uint32_t wheeled = 0, foot_unit = 1, blitz = 2, amphibious = 6, carries_only_aircraft = 8,
-                   carries_only_foot_units = 0x0e, hidden_nationality = 0x11, army = UnitType::army,
-                   tactical_missile = 0x17, carries_only_tactical_missiles = 0x18;
 // The status bit of a unit that has attacked this turn.
 constexpr uint32_t has_attacked = 4;
 // The small wonder flag that lets an army carry one more unit.
@@ -136,7 +132,7 @@ namespace civ3::units {
 
 int32_t capacity(rc::Cpu& c, Unit u) {
 	const int32_t of_type = type_of(c, u.type()).capacity();
-	if (!ability_of(c, 0, u, army)) return of_type;
+	if (!ability_of(c, 0, u, UnitType::army)) return of_type;
 	const Player p = player(c, static_cast<uint32_t>(u.owner().get()));
 	if (direct<players::count_wonders_with_small_flag>(c, p, carries_one_more, City(c, 0)) <= 0) return of_type;
 	return plus(type_of(c, u.type()).capacity(), 1);
@@ -202,15 +198,15 @@ bool terrain_impassable(rc::Cpu& c, Unit u, int32_t terrain) {
 	const Terrain t = terrain_of(c, terrain);
 	if (t.impassable()) return true;
 	const int32_t of_army = army_type_of(c, 0, u);
-	return type_or_army_has(c, 0, u, of_army, wheeled) && t.impassable_by_wheeled();
+	return type_or_army_has(c, 0, u, of_army, UnitType::wheeled) && t.impassable_by_wheeled();
 }
 
 // The original asks army_type again for blitz.
 bool can_attack_ashore(rc::Cpu& c, Unit u, bool again) {
-	if (!type_or_army_has(c, 0, u, army_type_of(c, 0, u), amphibious)) return false;
+	if (!type_or_army_has(c, 0, u, army_type_of(c, 0, u), UnitType::amphibious)) return false;
 	if (attack_of(c, 0, u) <= 0) return false;
 	if (!(u.status() & has_attacked)) return true;
-	if (type_or_army_has(c, 0, u, army_type_of(c, 0, u), blitz)) return true;
+	if (type_or_army_has(c, 0, u, army_type_of(c, 0, u), UnitType::blitz)) return true;
 	return again;
 }
 
@@ -251,7 +247,7 @@ int32_t can_pass_between(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t to_x,
 		}
 		const Terrain t = terrain_of(c, terrain_type(c, depth, tile_there(c, depth, map, to_x, to_y)));
 		if (!t.impassable()) {
-			if (!ability_of(c, depth, u, wheeled) || !t.impassable_by_wheeled()) return 0;
+			if (!ability_of(c, depth, u, UnitType::wheeled) || !t.impassable_by_wheeled()) return 0;
 		}
 		return 4;
 	}
@@ -261,7 +257,7 @@ int32_t can_pass_between(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t to_x,
 	const Terrain t = terrain_of(c, terrain_type(c, depth, tile_there(c, depth, map, to_x, to_y)));
 	if (!t.impassable()) {
 		const int32_t of_army = army_type_of(c, depth, u);
-		if (!type_or_army_has(c, depth, u, of_army, wheeled) || !t.impassable_by_wheeled()) return 0;
+		if (!type_or_army_has(c, depth, u, of_army, UnitType::wheeled) || !t.impassable_by_wheeled()) return 0;
 	}
 	const auto road = [&](int32_t tx, int32_t ty) {
 		return static_cast<uint8_t>(virtual_at(c, depth, tile_there(c, depth, map, tx, ty).addr, Tile::has_road, {0}));
@@ -291,9 +287,9 @@ int32_t can_move_to_adjacent_tile(rc::Cpu& c, Unit u, int32_t direction, bool am
 	if (inlined_moves_left(c, depth, u, u.moves_used()) == 0) return 2;
 	const auto has = [&](uint32_t ability) { return ability_of(c, depth, u, ability); };
 	const auto attack = [&] { return attack_of(c, depth, u); };
-	const auto attacked = [&] { return (u.status() & has_attacked) && !has(blitz); };
+	const auto attacked = [&] { return (u.status() & has_attacked) && !has(UnitType::blitz); };
 	// Whether its type or its army's has hidden nationality.
-	const auto hidden = [&] { return type_or_army_has(c, depth, u, army_type_of(c, depth, u), hidden_nationality); };
+	const auto hidden = [&] { return type_or_army_has(c, depth, u, army_type_of(c, depth, u), UnitType::hidden_nationality); };
 	const auto peaceful = [&](int32_t other) { return other > 0 && other != owner && !at_war(c, owner, other); };
 	const bool land = type_of(c, u.type()).unit_class() == UnitType::land;
 	const int32_t holder = at(3);
@@ -301,15 +297,15 @@ int32_t can_move_to_adjacent_tile(rc::Cpu& c, Unit u, int32_t direction, bool am
 		if (attack() == 0) return 3;
 		if (!land) return 4;
 		if (water) {
-			if (!has(amphibious) || attack() <= 0) return 5;
-			if ((u.status() & has_attacked) && !has(blitz) && !amphibious_attack) return 5;
+			if (!has(UnitType::amphibious) || attack() <= 0) return 5;
+			if ((u.status() & has_attacked) && !has(UnitType::blitz) && !amphibious_attack) return 5;
 		}
 		const bool city = direct_at<tile::has_city>(c, depth, tile_there(c, depth, map, at(0), at(1)));
 		if (attacked()) {
 			if (city || !hidden()) return 8;
 		}
 		if (!attacked() && city && hidden()) {
-			has(hidden_nationality);
+			has(UnitType::hidden_nationality);
 			if (peaceful(holder)) return 0x0a;
 		}
 	}
@@ -318,9 +314,9 @@ int32_t can_move_to_adjacent_tile(rc::Cpu& c, Unit u, int32_t direction, bool am
 		if (attack() == 0) return 7;
 		bool walk = false, done = false;
 		if (land && water) {
-			if (has(amphibious) && attack() > 0) {
+			if (has(UnitType::amphibious) && attack() > 0) {
 				if (!(u.status() & has_attacked)) done = true;
-				else if (!has(blitz)) walk = true;
+				else if (!has(UnitType::blitz)) walk = true;
 			} else {
 				walk = true;
 			}
@@ -371,18 +367,18 @@ int32_t can_teleport_to(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		if (attack() == 0) return 3;
 		if (!land) return 4;
 		if (water) {
-			if (!has(amphibious) || attack() <= 0) return 5;
-			if (attacked && !has(blitz)) return 5;
+			if (!has(UnitType::amphibious) || attack() <= 0) return 5;
+			if (attacked && !has(UnitType::blitz)) return 5;
 		}
-		if (attacked && !has(blitz)) return 8;
+		if (attacked && !has(UnitType::blitz)) return 8;
 	}
 	if (h.occupier() != -1 && h.occupier() != owner) {
 		if (attack() == 0) return 7;
 		bool walk = false, landing = false;
 		if (land && water) {
-			if (has(amphibious) && attack() > 0) {
+			if (has(UnitType::amphibious) && attack() > 0) {
 				if (!attacked) landing = true;
-				else if (!has(blitz)) walk = true;
+				else if (!has(UnitType::blitz)) walk = true;
 			} else {
 				walk = true;
 			}
@@ -395,7 +391,7 @@ int32_t can_teleport_to(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 				if (v && v.owner() != owner && defence_of(c, depth, v) > 0) return 6;
 			}
 		}
-		if (!landing && attacked && !type_or_army_has(c, depth, u, army_type_of(c, depth, u), blitz)) return 8;
+		if (!landing && attacked && !type_or_army_has(c, depth, u, army_type_of(c, depth, u), UnitType::blitz)) return 8;
 	}
 	switch (direct_at<can_pass_between>(c, depth, u, u.x(), u.y(), h.x(), h.y(), true)) {
 	case 1: return 0x0c;
@@ -404,7 +400,7 @@ int32_t can_teleport_to(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	case 4: return 0x11;
 	default: break;
 	}
-	if (type_or_army_has(c, depth, u, army_type_of(c, depth, u), hidden_nationality)) return 0;
+	if (type_or_army_has(c, depth, u, army_type_of(c, depth, u), UnitType::hidden_nationality)) return 0;
 	const int32_t first = h.holder();
 	return first > 0 && first != owner && !at_war(c, owner, first) ? 9 : 0;
 }
@@ -420,13 +416,13 @@ bool can_load(rc::Cpu& c, Unit t, Unit p) {
 	if (t.container() != -1) return false;
 	const UnitType pt = type_of(c, p.type());
 	int32_t carries = pt.capacity();
-	if (has(p, army)) {
+	if (has(p, UnitType::army)) {
 		const Player owner = player(c, static_cast<uint32_t>(p.owner().get()));
 		if (direct<players::count_wonders_with_small_flag>(c, owner, carries_one_more, City{c, 0}) > 0)
 			carries = static_cast<int32_t>(static_cast<uint32_t>(carries) + 1);
 	}
 	if (carries != 0) {
-		if (!has(p, army) || has(t, army)) return false;
+		if (!has(p, UnitType::army) || has(t, UnitType::army)) return false;
 		int32_t left = room(c, 0, t);
 		if (left < 0) left = 0;
 		else left = room(c, 0, t);
@@ -447,17 +443,17 @@ bool can_load(rc::Cpu& c, Unit t, Unit p) {
 		return type_or_army_has(c, 0, u, army_type_of(c, 0, u), ability);
 	};
 	const UnitType tt = type_of(c, t.type());
-	if (p_class != (type_or_army(t, carries_only_aircraft) ? UnitType::air : UnitType::land)) return false;
-	if (has(t, army) && pt.unit_class() != tt.unit_class()) return false;
-	if (has(t, army)) {
+	if (p_class != (type_or_army(t, UnitType::carries_only_aircraft) ? UnitType::air : UnitType::land)) return false;
+	if (has(t, UnitType::army) && pt.unit_class() != tt.unit_class()) return false;
+	if (has(t, UnitType::army)) {
 		if (attack_of(c, 0, p) <= 0) return false;
 		if (defence_of(c, 0, p) <= 0) return false;
 	}
-	if (type_or_army(t, carries_only_foot_units)) {
-		if (pt.unit_class() != UnitType::land || !has(p, foot_unit)) return false;
+	if (type_or_army(t, UnitType::carries_only_foot_units)) {
+		if (pt.unit_class() != UnitType::land || !has(p, UnitType::foot_unit)) return false;
 	}
-	if (type_or_army(t, carries_only_tactical_missiles) && !type_or_army(p, tactical_missile)) return false;
-	if (has(p, tactical_missile) && !has(t, carries_only_tactical_missiles)) return false;
+	if (type_or_army(t, UnitType::carries_only_tactical_missiles) && !type_or_army(p, UnitType::tactical_missile)) return false;
+	if (has(p, UnitType::tactical_missile) && !has(t, UnitType::carries_only_tactical_missiles)) return false;
 	return true;
 }
 
@@ -518,7 +514,7 @@ bool can_disembark_anything(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	const uint32_t x_slot = c.esp + 4;
 	const Map map = the_map(c);
 	if (on_map(map, x, y)) {
-		if (type_or_army_has(c, 0, u, army_type_of(c, 0, u), carries_only_aircraft) &&
+		if (type_or_army_has(c, 0, u, army_type_of(c, 0, u), UnitType::carries_only_aircraft) &&
 		    !direct<tile::has_city>(c, tile_there(c, 0, map, x, y)))
 			return false;
 	}
@@ -532,14 +528,14 @@ bool can_disembark_anything(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		if (v.x() == x && v.y() == y) return true;
 		const Terrain t = terrain_of(c, terrain_type(c, 0, tile_there(c, 0, map, x, y)));
 		if (t.impassable()) continue;
-		if (ability_of(c, 0, v, wheeled) && t.impassable_by_wheeled()) continue;
+		if (ability_of(c, 0, v, UnitType::wheeled) && t.impassable_by_wheeled()) continue;
 		if (inlined_moves_left(c, 0, v, v.moves_used()) <= 0) continue;
 		const int32_t holder = direct<map::holder_at>(c, x, y, -1, true);
 		if (holder == -1 || holder == v.owner()) return true;
-		if (!ability_of(c, 0, v, amphibious)) continue;
+		if (!ability_of(c, 0, v, UnitType::amphibious)) continue;
 		if (attack_of(c, 0, v) <= 0) continue;
 		if (!(v.status() & has_attacked)) return true;
-		if (ability_of(c, 0, v, blitz)) return true;
+		if (ability_of(c, 0, v, UnitType::blitz)) return true;
 	}
 	return false;
 }

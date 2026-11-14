@@ -90,10 +90,8 @@ namespace biq = civ3::biq;
 namespace globals = civ3::globals;
 
 constexpr uint32_t player_size = sizeof(Player::Layout);
-// The state of a go-to, the great leaders' ability and the special action of
-// pillage.
+// The state of a go-to and the special action of pillage.
 constexpr int32_t going_to = 0x10;
-constexpr int32_t great_leader = 0x13;
 constexpr uint32_t pillage_action = 1u << 3;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
@@ -2656,8 +2654,8 @@ bool ai_seek_best_tile(Cpu& c, Unit u) {
 // A great leader (ability 0x13) may form an army in a city: a military one,
 // or one of no kind, where its owner has enough cities for one more army.
 bool ai_can_form_army(Cpu& c, Unit u) {
-	const bool kindless = direct<has_ability>(c, u, great_leader) && !(u.leader_kind() & (Unit::military_leader | Unit::scientific_leader));
-	if (!kindless && !(direct<has_ability>(c, u, great_leader) && (u.leader_kind() & Unit::military_leader))) return false;
+	const bool kindless = direct<has_ability>(c, u, biq::UnitType::great_leader) && !(u.leader_kind() & (Unit::military_leader | Unit::scientific_leader));
+	if (!kindless && !(direct<has_ability>(c, u, biq::UnitType::great_leader) && (u.leader_kind() & Unit::military_leader))) return false;
 	const Map map = the_map(c);
 	if (!direct<tile::has_city>(c, direct<map::tile>(c, map, index_of(map, u.x(), u.y())))) return false;
 	const Player owner = player_at(u.owner(), c);
@@ -2669,7 +2667,7 @@ bool ai_can_form_army(Cpu& c, Unit u) {
 bool ai_can_start_science_age(Cpu& c, Unit u) {
 	if (!direct<map::city_at>(c, u.x(), u.y())) return false;
 	const int32_t army = direct<army_type>(c, u);
-	const auto leads = [&](int32_t t) { return direct<biq::unit_type::has_ability>(c, type_of(c, t), int32_t{great_leader}); };
+	const auto leads = [&](int32_t t) { return direct<biq::unit_type::has_ability>(c, type_of(c, t), int32_t{biq::UnitType::great_leader}); };
 	const bool leader = army != -1 ? leads(u.type()) || leads(army) : leads(u.type());
 	if (!leader || !(u.leader_kind() & Unit::scientific_leader)) return false;
 	return !direct<players::in_science_age>(c, player_at(u.owner(), c));

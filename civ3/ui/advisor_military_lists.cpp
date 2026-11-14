@@ -41,7 +41,6 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 constexpr uint32_t row_size = 0x1c;
 constexpr uint32_t type_size = 0x138, type_name = 8, type_family = 0xa0;
-constexpr int32_t leader_ability = 0x13;
 constexpr uint32_t shown_at = 0x35c4;
 
 int32_t shown_player(rc::Cpu& c, uint32_t self) { return static_cast<int32_t>(rc::rd32(c.mem, self + shown_at)); }
@@ -166,7 +165,7 @@ void military_advisor_arrange(rc::Cpu& c, uint32_t self) {
 		for (int32_t t = 0; t < type_count(); ++t) {
 			if (family(t) != -1) continue;
 			if (n < page(0x35c8)) more = true;
-			if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_type_has_ability, types + u32(t) * 0x138, {u32(leader_ability)})))
+			if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_type_has_ability, types + u32(t) * 0x138, {u32(civ3::biq::UnitType::great_leader)})))
 				continue;
 			const int32_t mine = me(c);
 			for (int32_t k = 0; k < type_count(); ++k) {
@@ -252,7 +251,7 @@ void military_advisor_list_by_type(rc::Cpu& c, uint32_t self, int32_t p) {
 		for (int32_t t = 0; listed && t < type_count(c); ++t) {
 			const uint32_t record = types(c) + u32(t) * type_size;
 			if (static_cast<int32_t>(rc::rd32(c.mem, record + type_family)) != -1) continue;
-			if (p != shown_player(c, self) && static_cast<uint8_t>(method_at(c, depth, civ3_unit_type_has_ability, record, {u32(leader_ability)}))) continue;
+			if (p != shown_player(c, self) && static_cast<uint8_t>(method_at(c, depth, civ3_unit_type_has_ability, record, {u32(civ3::biq::UnitType::great_leader)}))) continue;
 			// Any of its family, of the player's own, not taken from another.
 			bool any = false;
 			for (int32_t j = 0; !any && j < type_count(c); ++j) {

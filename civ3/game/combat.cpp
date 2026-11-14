@@ -40,11 +40,6 @@ using civ3::Unit;
 using civ3::biq::UnitType;
 using rc::Cpu;
 
-// The abilities, by has_ability's index: the king's (biq's "King"), the
-// army's, blitz, cruise missile and amphibious.
-constexpr int32_t king = 0x1d;
-constexpr int32_t army = static_cast<int32_t>(UnitType::army);
-constexpr int32_t blitz = 2, cruise_missile = 3, amphibious = 6;
 constexpr int32_t barbarians = 0;
 // The wonder flag of the Great Wall, which doubles the defence against
 // barbarians.
@@ -210,7 +205,7 @@ void set_attacker(Cpu& c, civ3::Fighter f, const Unit& a, int32_t direction) {
 
 // An army carries nothing of its own here: its units are in it, not aboard.
 int32_t carried(Cpu& c, Unit u) {
-	return has(c, u, army) ? 0 : static_cast<int32_t>(civ3::call_method(c, civ3_unit_carried_count, u.addr));
+	return has(c, u, UnitType::army) ? 0 : static_cast<int32_t>(civ3::call_method(c, civ3_unit_carried_count, u.addr));
 }
 
 int32_t bombard_strength(const Cpu& c, Unit u) { return type_of(c, u).bombard_strength(); }
@@ -222,11 +217,11 @@ namespace civ3::fighter {
 bool prefer_defender(rc::Cpu& c, Fighter, Unit u, int32_t strength, Unit best, int32_t best_strength,
                      bool positive) {
 	if (best && strength > 0) {
-		const bool u_king = has(c, u, king), best_king = has(c, best, king);
+		const bool u_king = has(c, u, UnitType::king), best_king = has(c, best, UnitType::king);
 		if (u_king != best_king) return best_king;
 	}
 	if (strength > best_strength) return true;
-	if (strength == best_strength && strength == 0 && has(c, u, king)) return true;
+	if (strength == best_strength && strength == 0 && has(c, u, UnitType::king)) return true;
 	if (!(positive ? best_strength > 0 : best_strength >= 0) || strength != best_strength) return false;
 	if (!best) return true;
 	const int32_t u_carried = carried(c, u), best_carried = carried(c, best);
@@ -255,11 +250,11 @@ bool prefer_attacker(rc::Cpu& c, Fighter, Unit u, int32_t strength, Unit best, i
 bool prefer_weaker_defender(rc::Cpu& c, Fighter, Unit u, int32_t strength, Unit best, int32_t best_strength,
                             bool positive) {
 	if (best && strength > 0) {
-		if (has(c, u, king) && !has(c, best, king)) return true;
-		if (!has(c, u, king) && has(c, best, king)) return false;
+		if (has(c, u, UnitType::king) && !has(c, best, UnitType::king)) return true;
+		if (!has(c, u, UnitType::king) && has(c, best, UnitType::king)) return false;
 	}
 	if (strength < best_strength) return true;
-	if (strength == best_strength && strength == 0 && has(c, u, king)) return true;
+	if (strength == best_strength && strength == 0 && has(c, u, UnitType::king)) return true;
 	if (!(positive ? best_strength > 0 : best_strength >= 0) || strength != best_strength) return false;
 	if (!best) return true;
 	const int32_t u_carried = carried(c, u), best_carried = carried(c, best);
@@ -299,8 +294,8 @@ int32_t odds(rc::Cpu& c, Fighter, Unit attacker, Unit defender, bool bombarding,
 	const Tile there = tile_there(c, x, y);
 	int32_t attack_bonus = seen_by < 32 && (there.radar_cover() >> seen_by & 1) ? 25 : 0;
 	if (defender.owner() == barbarians) attack_bonus = plus(attack_bonus, barbarian_bonus(c, attacker.owner()));
-	if (has(c, attacker, amphibious) && direct<units::attack_strength>(c, attacker) > 0 &&
-	    (!(attacker.status() & attacked) || has(c, attacker, blitz))) {
+	if (has(c, attacker, UnitType::amphibious) && direct<units::attack_strength>(c, attacker) > 0 &&
+	    (!(attacker.status() & attacked) || has(c, attacker, UnitType::blitz))) {
 		const Tile to = tile_there(c, x, y), from = tile_there(c, attacker.x(), attacker.y());
 		if (class_of(c, attacker) == biq::UnitType::land && !is_water(c, to) && is_water(c, from))
 			attack_bonus = plus(attack_bonus, 25);
@@ -355,7 +350,7 @@ Unit defensive_bombarder(rc::Cpu& c, Fighter, Unit attacker, Unit defender) {
 		if (direct_at<units::containing_army>(c, depth, u).addr == defender.addr) continue;
 		const biq::UnitType t = type_of(c, u);
 		if (t.unit_class() != unit_class || t.bombard_strength() <= 0) continue;
-		if (direct_at<units::has_ability>(c, depth, u, cruise_missile) || (u.status() & status_40)) continue;
+		if (direct_at<units::has_ability>(c, depth, u, UnitType::cruise_missile) || (u.status() & status_40)) continue;
 		if (t.bombard_strength() > strongest) {
 			strongest = t.bombard_strength();
 			best = u;

@@ -55,9 +55,8 @@ constexpr Halving halvings[] = {{0, 0x2}, {4, 0x100}, {6, 0x400}, {7, 0x800}, {3
 // The scaling of the palace's cost by the cities against the optimal
 // number: 6 times the cities over it, from 3 to 10.
 constexpr int32_t scale_per_city = 6, scale_least = 3, scale_most = 10;
-// The unit types' abilities: a leader (a king), an army, and one that needs
-// a wonder of flag 0x100 built [guess: nuclear weapons].
-constexpr int32_t ability_needs_wonder = 0x10, ability_king = 0x1d;
+// The wonder flag that a nuclear weapon's type needs built [guess: the
+// Manhattan Project's].
 constexpr uint32_t wonder_flag_100 = 0x100;
 // A city's order of an improvement.
 constexpr int32_t order_improvement = 1;
@@ -252,14 +251,14 @@ bool can_build_improvement(rc::Cpu& c, Player p, int32_t b, bool strict) {
 // cities. `passed_on` is unread.
 bool can_build_unit(rc::Cpu& c, Player p, int32_t type, int32_t, bool allow_kings) {
 	if ((the_game(c).human_players() & bit(p.id())) && unit_type(c, type).base_type() != -1) return false;
-	if (!allow_kings && direct<biq::unit_type::has_ability>(c, unit_type(c, type), ability_king)) return false;
+	if (!allow_kings && direct<biq::unit_type::has_ability>(c, unit_type(c, type), UnitType::king)) return false;
 	if (!(unit_type(c, type).available_to() & bit(p.race()))) return false;
 	if (!knows(c, p, unit_type(c, type).required_tech())) return false;
 	if (type == rules(c).battle_created_unit()) return false;
 	if (direct<biq::unit_type::has_ability>(c, unit_type(c, type), int32_t{UnitType::army}) &&
 	    times(int32_t{p.army_count()} + 1, rules(c).cities_per_army()) > p.city_count())
 		return false;
-	if (!direct<biq::unit_type::has_ability>(c, unit_type(c, type), ability_needs_wonder)) return true;
+	if (!direct<biq::unit_type::has_ability>(c, unit_type(c, type), UnitType::nuclear)) return true;
 	bool found = false;
 	for (int32_t j = 0; j < building_count(c); ++j) {
 		const Building r = building(c, j);

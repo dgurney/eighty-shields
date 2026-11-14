@@ -37,10 +37,6 @@ using civ3::biq::UnitType;
 using rc::Cpu;
 
 constexpr uint32_t none = 0xFFFFFFFFu;
-// The unit abilities that hide a unit's nationality (its owner taken for the
-// barbarians) and that make a unit military with those of bombard and the
-// ability 3.
-constexpr int32_t ability_hidden_nationality = 0x11, ability_military = 0x10, ability_bombard = 3;
 // A city's order of an improvement; the city statuses and the improvement
 // flag that make propaganda harder or easier [guess: civil disorder,
 // resistance, a courthouse-like flag].
@@ -107,7 +103,7 @@ int32_t set_research(rc::Cpu&, Player p, int32_t t) {
 // owner.
 uint8_t is_enemy_unit(rc::Cpu& c, Player p, Unit u) {
 	const int32_t id = p.id();
-	if (direct<units::has_ability>(c, u, ability_hidden_nationality) && id != -1 && id != 0 && id != u.owner())
+	if (direct<units::has_ability>(c, u, UnitType::hidden_nationality) && id != -1 && id != 0 && id != u.owner())
 		return p.at_war()[0];
 	return p.at_war()[u32(u.owner())];
 }
@@ -278,10 +274,10 @@ int32_t ai_propaganda_target(rc::Cpu& c, Player p, int32_t target) {
 
 namespace civ3::units {
 
-// An ability of nuclear weapons [guess], or a bombard with ability 3.
+// A nuclear weapon (ability 0x10), or a bombard of a cruise missile (3).
 bool has_military_ability(rc::Cpu& c, Unit u) {
-	if (direct<has_ability>(c, u, ability_military)) return true;
-	return unit_type(c, u.type()).bombard_strength() > 0 && direct<has_ability>(c, u, ability_bombard);
+	if (direct<has_ability>(c, u, UnitType::nuclear)) return true;
+	return unit_type(c, u.type()).bombard_strength() > 0 && direct<has_ability>(c, u, UnitType::cruise_missile);
 }
 
 } // namespace civ3::units

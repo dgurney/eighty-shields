@@ -77,9 +77,6 @@ constexpr uint32_t best_government_slot = 0x1c, main_screen_player = 0x4dbc;
 // and a mobilized player's [guess: mobilization's value].
 constexpr uint32_t relation_weariness = 14;
 constexpr int32_t weariness_floor = 30, mobilized = 1;
-// Unit abilities: [guess: bombard without a lethal effect] and hidden
-// nationality.
-constexpr int32_t ability_3 = 3, hidden_nationality = 0x11;
 // Treaties of others with whom a war is shared [guess: a military alliance
 // and a mutual protection pact].
 constexpr uint32_t treaty_1 = 1, treaty_4 = 4;
@@ -152,7 +149,7 @@ bool military(Cpu& c, uint32_t depth, const Unit& u) {
 	if (civ3::direct_at<civ3::units::attack_strength>(c, depth, u) > 0) return true;
 	if (civ3::direct_at<civ3::units::defence_strength>(c, depth, u) > 0) return true;
 	const auto type = civ3::Ptr<civ3::biq::UnitType>(c.mem, civ3::globals::scenario_unit_types)[u32(u.type())];
-	if (type.bombard_strength() > 0 && !civ3::direct_at<civ3::units::has_ability>(c, depth, u, ability_3)) return true;
+	if (type.bombard_strength() > 0 && !civ3::direct_at<civ3::units::has_ability>(c, depth, u, civ3::biq::UnitType::cruise_missile)) return true;
 	return static_cast<uint8_t>(civ3::method_at(c, depth, civ3_unit_has_military_ability, u.addr)) != 0;
 }
 
@@ -300,7 +297,7 @@ void update_war_weariness(rc::Cpu& c, Player p) {
 			if (u.owner() == p.id() && territory(c, depth, u.x(), u.y()) == q) theirs_entered = true;
 			const int32_t id = p.id();
 			const int32_t seen =
-				direct_at<units::has_ability>(c, depth, u, hidden_nationality) && id != -1 && id != 0 && id != u.owner()
+				direct_at<units::has_ability>(c, depth, u, civ3::biq::UnitType::hidden_nationality) && id != -1 && id != 0 && id != u.owner()
 					? 0
 					: u.owner();
 			if (seen == q && direct_at<units::is_visible_to>(c, depth, u, p.id(), 1) &&

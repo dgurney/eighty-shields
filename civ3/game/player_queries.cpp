@@ -26,8 +26,6 @@ int32_t building_count(const Cpu& c) { return civ3::Field<int32_t>(c.mem, civ3::
 civ3::Ptr<civ3::biq::Tech> techs(const Cpu& c) { return {c.mem, civ3::globals::scenario_techs}; }
 civ3::Ptr<civ3::biq::Building> building_records(const Cpu& c) { return {c.mem, civ3::globals::scenario_buildings}; }
 
-constexpr int32_t hidden_nationality = 0x11;
-
 // The player's bit in the masks by player, as `shl` takes the count: modulo 32.
 uint32_t bit(const Player& p) { return 1u << (static_cast<uint32_t>(p.id().get()) & 31); }
 
@@ -151,7 +149,7 @@ int32_t foreign_cities_on(Cpu& c, Player p, int32_t sea) {
 bool is_hostile_unit(Cpu& c, Player p, Unit u) {
 	const auto seen_owner = [&] {
 		const int32_t id = p.id();
-		return direct<units::has_ability>(c, u, hidden_nationality) && id != -1 && id != 0 && id != u.owner() ? 0 : u.owner();
+		return direct<units::has_ability>(c, u, biq::UnitType::hidden_nationality) && id != -1 && id != 0 && id != u.owner() ? 0 : u.owner();
 	};
 	if (p.at_war()[static_cast<uint32_t>(seen_owner())]) return true;
 	return (p.contact()[static_cast<uint32_t>(seen_owner())] & Player::war_plotted) != 0;

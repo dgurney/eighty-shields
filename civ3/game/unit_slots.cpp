@@ -59,11 +59,8 @@ int32_t wrapped(int32_t v, int32_t size, bool wraps) {
 	return v < 0 ? plus(v, size) : v >= size ? plus(v, -size) : v;
 }
 
-// The abilities and actions they test: hidden nationality, starting a
-// golden age; the special actions of a telepad and of a teleport (C3X's
-// telepad flags), and three of their word's others that a target's value
-// counts.
-constexpr int32_t hidden_nationality = 0x11, starts_golden_age = 0x0f;
+// The special actions of a telepad and of a teleport (C3X's telepad
+// flags), and three of their word's others that a target's value counts.
 constexpr uint32_t telepad = 0x10004000, teleports = 0x10008000;
 // The upgrade's command, and the AI strategy that upgrades a leader-like
 // unit anyway, and the one whose type sets a target.
@@ -93,7 +90,7 @@ bool is_enemy_of_player(rc::Cpu& c, Unit u, int32_t player, bool by_contact) {
 	} else if (at_war(c, u.owner(), player)) {
 		return true;
 	}
-	if (!direct<has_ability>(c, u, hidden_nationality) || u.owner() == player) return false;
+	if (!direct<has_ability>(c, u, UnitType::hidden_nationality) || u.owner() == player) return false;
 	return direct<players::mood_toward>(c, civ3::player(c, u32(u.owner())), player, 0) != 0;
 }
 
@@ -101,7 +98,7 @@ bool is_enemy_of_player(rc::Cpu& c, Unit u, int32_t player, bool by_contact) {
 // of hidden nationality of another player, else of its owner.
 bool is_enemy_of_unit(rc::Cpu& c, Unit u, Unit other, bool by_contact) {
 	const int32_t owner = u.owner();
-	const bool hidden = direct<has_ability>(c, other, hidden_nationality);
+	const bool hidden = direct<has_ability>(c, other, UnitType::hidden_nationality);
 	const int32_t player = hidden && owner != -1 && owner != 0 && owner != other.owner() ? 0 : other.owner().get();
 	return static_cast<uint8_t>(u.call_virtual(c, Unit::is_enemy_of_player, {u32(player), by_contact ? 1u : 0u}));
 }
@@ -110,7 +107,7 @@ bool is_enemy_of_unit(rc::Cpu& c, Unit u, Unit other, bool by_contact) {
 // it, or once its owner's golden age has been.
 void ai_upgrade(rc::Cpu& c, Unit u) {
 	if (!direct<can_perform_command>(c, u, upgrade_command)) return;
-	if (direct<has_ability>(c, u, starts_golden_age) && !(type_of(c, u.type()).ai_strategies() & strategy_upgrades) &&
+	if (direct<has_ability>(c, u, UnitType::starts_golden_age) && !(type_of(c, u.type()).ai_strategies() & strategy_upgrades) &&
 	    civ3::player(c, u32(u.owner())).golden_age_end() == -1)
 		return;
 	direct<upgrade>(c, u, false);
