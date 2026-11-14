@@ -428,7 +428,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "culture-date" | "culture-date-other" => {
             let mut date = Sparse::new(0x70);
             let e = edge.unwrap_or_else(|| cx.rng.randrange_to(5) as usize);
-            date.put(0x5C, &d((e % 4) as i64));
+            // A Date's unit: years, months or weeks (limits.toml's cities[]|founded.unit).
+            date.put(0x5C, &d((e % 3) as i64));
             date.put(0x60, &words(&[cx.rng.randrange_to(2), cx.rng.randrange_to(2), cx.rng.choice(&[0, 1, 2])]));
             int(place_sparse(cx, &date)?)
         }

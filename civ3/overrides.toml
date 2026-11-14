@@ -5558,9 +5558,11 @@ args = ["ecx=unit-escorters"]
 returns = "none"
 level = "native"
 
+# Its one caller, unit_set_state's group cancel, passes 1
+# (civ3/game/unit_move.cpp).
 [unit_escorters_next]
 address = 0x005b21e0
-args = ["ecx=unit-escorters", "pointer:4", "bool"]
+args = ["ecx=unit-escorters", "pointer:4", "only-of:1"]
 level = "native"
 
 [unit_escorters_destruct]
@@ -10703,9 +10705,11 @@ globals = { map = "map-world", screen_player = "only-of:1", multiplayer_state = 
 returns = "al"
 level = "native"
 
+# Every caller passes 1 last: the spaceship's screen (civ3/ui/advisor_spaceship.cpp)
+# and the network's handlers 0x00478b80 and 0x0047a230.
 [city_queue_add]
 address = 0x004b3130
-args = ["ecx=turn-city", "only-of:1,2", "turn-order-id", "only-of:0xffffffff,0,1,4,8,9", "bool"]
+args = ["ecx=turn-city", "only-of:1,2", "turn-order-id", "only-of:0xffffffff,0,1,4,8,9", "only-of:1"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
@@ -36894,9 +36898,12 @@ level = "native"
 
 # The Mayan calendar's (civ3/game/dates.cpp): a month's days before it,
 # none whatever the month, and a day's haab and tzolkin dates as texts.
+# Its callers pass 0 to 12: date_format a year's date's 0 or a month's
+# month + 1 (dates.cpp), date_haab and date_tzolkin month - 1 where it is
+# 0 to 10.
 [date_month_days]
 address = 0x005dee70
-args = ["span:0,13"]
+args = ["span:0,12"]
 level = "readable"
 
 [date_haab]
