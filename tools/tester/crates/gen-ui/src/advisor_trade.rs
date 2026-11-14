@@ -58,10 +58,21 @@ fn form(cx: &mut Cx) -> R<i64> {
         data.put(*at, format!("Label{k}\0").as_bytes());
     }
     // And the rest of its #TRADE_ADVISOR's 23 lines (0x5b8 on, 0x104 each), which the explanations' tips
-    // begin with.
+    // begin with: of the lengths the labels' file gives them, short or most of their room, but never so
+    // long that a tip of them overruns its buffer of 0x100 (trade_explain_civ's sprintf at 0x005aee0e),
+    // which the install's texts never do. The reasons without a route (0x1a08, 0x1b0c, 0x1c10) are one line
+    // with a name.
     for k in 0..0x17 {
         if !LABELS.contains(&(0x5B8 + 0x104 * k)) {
-            data.put(0x5B8 + 0x104 * k, format!("Line{k}\0").as_bytes());
+            let most = if (20..=22).contains(&k) { 0xC0 } else { 0x40 };
+            let length = cx.rng.choice(&[0, 0x10, most]);
+            let mut line = format!("Line{k}");
+            while line.len() < length {
+                line.push_str(" text");
+            }
+            line.truncate(length.max(6));
+            line.push('\0');
+            data.put(0x5B8 + 0x104 * k, line.as_bytes());
         }
     }
     data.put(0x11E8, b"No route\0");
@@ -175,8 +186,23 @@ fn form(cx: &mut Cx) -> R<i64> {
         // set_capital), and a capture or razing of it moves it to another of its cities (choose_capital, whose
         // score is at least a city's size). Only a scenario's cities without a palace leave it none, where the
         // original reads the capital's tile through a null city (0x005ae9a4, 0x005aefc2) and crashes.
+        // A player without cities, before its first, has none either, and the original crashes there too:
+        // the screen's player has one of the world's cities, never another's capital.
         let q = cx.ctx.get::<cq::CityQuery>().expect("a trader-screen's cities").clone();
-        let own: Vec<i64> = q.listed.iter().copied().filter(|c| q.city_owners[*c as usize] == me).collect();
+        let mut own: Vec<i64> = q.listed.iter().copied().filter(|c| q.city_owners[*c as usize] == me).collect();
+        let capital_of = |cx: &mut Cx, p: i64| {
+            cx.st.read_word32(players_at + civ3_gen_checks::invariants::PLAYER_SIZE * p + cq::PLAYER_CAPITAL.0)
+        };
+        if own.is_empty() {
+            let capitals: Vec<i64> = (0..cq::PLAYERS).filter(|p| *p != me).filter_map(|p| capital_of(cx, p)).collect();
+            let free: Vec<i64> = q.listed.iter().copied().filter(|c| !capitals.contains(c)).collect();
+            if !free.is_empty() {
+                let city = cx.rng.choice(&free);
+                cx.st.write(q.cities[city as usize] + cq::CITY_OWNER, &[me as u8]);
+                cx.ctx.get_mut::<cq::CityQuery>().expect("a trader-screen's cities").city_owners[city as usize] = me;
+                own.push(city);
+            }
+        }
         let at = players_at + civ3_gen_checks::invariants::PLAYER_SIZE * me + cq::PLAYER_CAPITAL.0;
         if !own.is_empty() && cx.st.read_word32(at).is_none_or(|v| !own.contains(&v)) {
             let capital = cx.rng.choice(&own);

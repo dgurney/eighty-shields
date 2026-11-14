@@ -1487,6 +1487,11 @@ fn late_4(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
     }
+    // A window's cursor takes the stack below its call as its original does: the four arguments and the call
+    // of window_cursor_update (0x006044c2 to 0x006044dd) and that function's 0x18 bytes and three saves
+    // (0x00606b74 to 0x00606b7e), 0x44 bytes, so that a caller's text there is overwritten as in the game.
+    t.game("window_set_cursor", g(1, cat(&[&l(&["push edi", "push ecx", "push eax", "lea edi, [esp-0x38]",
+        "mov ecx, 0x38", "xor eax, eax", "rep stosb", "pop eax", "pop ecx", "pop edi"]), &RESULT, &l(&["ret 4"])])).this().game());
     // A text's width: the queue's answer, or where a world marks it (ui::MEASURED_MARK) 8 pixels a letter, as
     // the drawing world's fonts measure.
     t.stub(0x005fe560, "surface_text_width");

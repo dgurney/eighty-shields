@@ -820,7 +820,7 @@ bool trade_explain_civ(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pre
 		if (!theirs) return true;
 		const auto noun = [&] { return call_method(c, civ3_player_civ_noun, them.addr); };
 		const auto arrow = [&] {
-			call_method(c, civ3_window_set_cursor, self, {0x7f00});
+			method_at(c, depth, civ3_window_set_cursor, self, {0x7f00});
 			rc::wr8(c.mem, self + F::cursor_set, 0);
 		};
 		if (me(c).at_war()[u32(over)]) {
