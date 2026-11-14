@@ -1052,18 +1052,27 @@ void* shared(size_t depth) {
 	return s.shared[depth];
 }
 
-// What the copy said before it crashed: the end of its stderr, as one line.
+// What the copy said before it crashed: the end of its stderr, as one line,
+// without the host backtrace's frames (rc's "  host #<n>" lines), which
+// would push the error itself out of the end.
 std::string last_words() {
 	State& s = state();
 	struct stat st;
 	if (fstat(s.capture, &st) != 0) return {};
-	const off_t from = std::max<off_t>(0, st.st_size - 2048);
-	std::string text(static_cast<size_t>(st.st_size - from), '\0');
-	if (pread(s.capture, text.data(), text.size(), from) < 0) return {};
-	std::string out;
-	for (char ch : text)
-		if (ch) out += ch == '\n' ? '|' : ch;
-	return out;
+	std::string text(static_cast<size_t>(st.st_size), '\0');
+	if (pread(s.capture, text.data(), text.size(), 0) < 0) return {};
+	std::string kept;
+	for (size_t at = 0; at < text.size();) {
+		const size_t end = std::min(text.find('\n', at), text.size());
+		const std::string_view line(text.data() + at, end - at);
+		if (line.find("  host #") == std::string_view::npos) {
+			for (char ch : line)
+				if (ch) kept += ch;
+			kept += '|';
+		}
+		at = end + 1;
+	}
+	return kept.size() > 2048 ? kept.substr(kept.size() - 2048) : kept;
 }
 
 // --------------------------------------------------------------- the game
