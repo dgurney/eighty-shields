@@ -53,6 +53,23 @@ CIV3_RECOMPILED(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(text_spread);
 CIV3_RECOMPILED(window_set_cursor);
 CIV3_RECOMPILED(window_set_cursor_image);
+CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(window_dismiss);
+CIV3_HAND_WRITTEN(close_popups);
+CIV3_HAND_WRITTEN(window_create);
+CIV3_HAND_WRITTEN(text_reader_construct);
+CIV3_HAND_WRITTEN(text_reader_init);
+CIV3_HAND_WRITTEN(text_reader_open);
+CIV3_HAND_WRITTEN(text_reader_read_line);
+CIV3_HAND_WRITTEN(text_reader_close);
+CIV3_HAND_WRITTEN(text_reader_base_destruct);
+CIV3_HAND_WRITTEN(scroll_bar_create);
+CIV3_HAND_WRITTEN(button_create);
+CIV3_HAND_WRITTEN(button_set_tooltip);
+CIV3_HAND_WRITTEN(wonders_screen_set_up);
+CIV3_HAND_WRITTEN(scenario_resolve);
+CIV3_HAND_WRITTEN(wonders_screen_show);
 
 namespace civ3::ui {
 
@@ -404,6 +421,93 @@ namespace {
 constexpr uint32_t wonder_sprites[3] = {0x574, 0x5a0, 0x5cc};
 constexpr uint32_t wonder_bar_at = 0x5f8, wonder_button_at = 0x1f54;
 } // namespace
+
+// (0x005d0520) Its art (the background, a row's box and the box's
+// overlay, each of the scenario's), its window, 1024 by 768 in the
+// screen's middle, its five labels (labels.txt's WONDER_WIN), no rows
+// shown, its scroll bar made and closed at the top, its six rows' boxes
+// (two across, three down) and its button (id 4, the advisors' close
+// sprites, "Exit" its tooltip) made and closed. 1.
+uint32_t wonders_screen_set_up(rc::Cpu& c, Form self) {
+	// The surface and the text reader, where the original's frame has them;
+	// the calls go below its frame.
+	constexpr uint32_t depth = 0x4ec;
+	const uint32_t surface = c.esp - 0x2c4, reader = c.esp - 0x4e0;
+	const uint32_t a = self.addr;
+	method_at(c, depth, civ3_surface_construct, surface);
+	method_at(c, depth, civ3_text_reader_construct, reader);
+	const auto resolve = [&](uint32_t name) { return method_at(c, depth, civ3_scenario_resolve, globals::scenario, {name, 1}); };
+	const auto art = [&](uint32_t name, uint32_t sprite, uint32_t w, uint32_t h) {
+		method_at(c, depth, civ3_pcx_read, surface, {resolve(name), 0, 0, 0x100, 2});
+		method_at(c, depth, civ3_sprite_from_surface, a + sprite, {surface, 0, 0, w, h, 1, 1});
+	};
+	art(globals::str_art_wonders_background, Screen::background, 0x400, 0x300);
+	art(globals::str_art_wonders_box, Screen::row_back, 0x172, 200);
+	art(globals::str_art_wonders_box_overlay, Screen::row_front, 0x172, 200);
+	method_at(c, depth, civ3_surface_release, surface);
+	const auto centred = [&](uint32_t global, int32_t size) { return u32((static_cast<int32_t>(rc::rd32(c.mem, global)) - size) / 2); };
+	method_at(c, depth, civ3_window_create, a,
+	          {centred(globals::screen_width, 0x400), centred(globals::screen_height, 0x300), 0x400, 0x300, 0, 0x20,
+	           globals::main_screen, 0, 0});
+	for (uint32_t k = 0; k < 5; ++k) rc::wr8(c.mem, a + Screen::title + 0x104 * k, 0);
+	method_at(c, depth, civ3_text_reader_init, reader, {0x104});
+	if (!method_at(c, depth, civ3_text_reader_open, reader, {resolve(rc::rd32(c.mem, globals::labels_file)), globals::str_wonder_win})) {
+		for (uint32_t k = 0; k < 5; ++k) {
+			const uint32_t line = method_at(c, depth + 0x8, civ3_text_reader_read_line, reader);
+			import_at(c, depth + 4, imports::lstrcpynA, {a + Screen::title + 0x104 * k, line, 0x104});
+		}
+	}
+	method_at(c, depth, civ3_text_reader_close, reader);
+	for (uint32_t k = 0; k < 6; ++k) rc::wr32(c.mem, a + Screen::shown + 4 * k, 0xffffffff);
+	method_at(c, depth, civ3_scroll_bar_create, a + Screen::scroll, {0x38c, 100, 0x14, 0x25c, a, 0, 0});
+	virtual_at(c, depth, a + Screen::scroll, Window::close);
+	rc::wr32(c.mem, a + Screen::top, 0);
+	for (int32_t k = 0; k < 6; ++k) {
+		const int32_t column = k % 2, row = k / 2;
+		const uint32_t box = a + Screen::boxes + 0x10 * u32(k);
+		rc::wr32(c.mem, box, u32(column ? 0x1fa : 0x68));
+		rc::wr32(c.mem, box + 4, u32(row * 0xca + 100));
+		rc::wr32(c.mem, box + 8, u32(column ? 0x36c : 0x1da));
+		rc::wr32(c.mem, box + 0xc, u32(row * 0xca + 300));
+	}
+	const uint32_t button = a + wonder_button_at;
+	method_at(c, depth, civ3_button_create, button, {0, 4, 0x3b8, 0x2ce, 0x48, 0x30, a, 0});
+	for (uint32_t k = 0; k < 3; ++k) rc::wr32(c.mem, button + 0x654 + 4 * k, globals::advisor_close_sprites + 0x2c * k);
+	rc::wr8(c.mem, globals::temp_str, 0);
+	const uint32_t exit = method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
+	                                {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + 0x6f0)});
+	const auto text = reinterpret_cast<const char*>(c.mem + exit);
+	std::memcpy(c.mem + globals::temp_str, text, std::strlen(text) + 1);
+	method_at(c, depth, civ3_button_set_tooltip, button, {globals::temp_str});
+	virtual_at(c, depth, button, Window::close);
+	Field<uint32_t>(c.mem, reader) = globals::text_reader_vtable;
+	method_at(c, depth, civ3_text_reader_base_destruct, reader);
+	method_at(c, depth, civ3_surface_destruct, surface);
+	return 1;
+}
+
+// (0x005d08a0) The screen shown and run: the right-click menu dismissed in
+// a network game, no key kept, the screen set up and opened with its
+// button, the popups closed and the screen run; then a key it kept posted
+// to the game's window, and forgotten.
+void wonders_screen_show(rc::Cpu& c, Form self) {
+	constexpr uint32_t depth = 4;
+	const uint32_t a = self.addr;
+	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) && method_at(c, depth, civ3_window_shown, globals::right_click_menu))
+		method_at(c, depth, civ3_window_dismiss, globals::right_click_menu);
+	rc::wr32(c.mem, a + Screen::kept_key, 0);
+	direct_at<wonders_screen_set_up>(c, depth, self);
+	direct_at<window_open>(c, depth, Window(c, a), 0u);
+	virtual_at(c, depth, a + wonder_button_at, Window::open, {0});
+	call_at(c, depth, civ3_close_popups, {0});
+	virtual_at(c, depth, a, Window::run, {0, 0, 0});
+	if (const uint32_t key = rc::rd32(c.mem, a + Screen::kept_key)) {
+		const uint32_t window = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::window);
+		import_at(c, depth, imports::PostMessageA, {window, 0x100, key, 0});
+		rc::wr32(c.mem, a + Screen::kept_key, 0);
+	}
+}
+
 Form wonders_screen_construct(rc::Cpu& c, Form self) {
 	const uint32_t a = self.addr;
 	call_method(c, civ3_form_construct, a);
@@ -437,6 +541,8 @@ uint32_t wonders_screen_part_delete(rc::Cpu& c, uint32_t surface, uint32_t flags
 CIV3_ADAPTER(player_building_wonder, civ3::ui::player_building_wonder);
 CIV3_ADAPTER(wonder_splash_draw, civ3::ui::wonder_splash_draw);
 CIV3_ADAPTER(wonders_screen_draw, civ3::ui::wonders_screen_draw);
+CIV3_ADAPTER(wonders_screen_set_up, civ3::ui::wonders_screen_set_up);
+CIV3_ADAPTER(wonders_screen_show, civ3::ui::wonders_screen_show);
 CIV3_ADAPTER(wonders_screen_fill, civ3::ui::wonders_screen_fill);
 CIV3_ADAPTER(wonders_screen_draw_row, civ3::ui::wonders_screen_draw_row);
 CIV3_ADAPTER(wonders_screen_key, civ3::ui::wonders_screen_key);

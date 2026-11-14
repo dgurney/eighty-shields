@@ -36,6 +36,10 @@ void wonders_screen_button(rc::Cpu& c, Form self, int32_t id);
 void wonders_screen_wheel(rc::Cpu& c, Form self, int32_t delta, uint32_t x, uint32_t y);
 // The hand cursor over a row with a wonder, where the game's preference has it.
 void wonders_screen_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y);
+// Its art, window, labels, scroll bar, rows' boxes and button made. 1.
+uint32_t wonders_screen_set_up(rc::Cpu& c, Form self);
+// It set up, opened and run, and a key it kept posted after.
+void wonders_screen_show(rc::Cpu& c, Form self);
 // Its constructor and destructor.
 Form wonders_screen_construct(rc::Cpu& c, Form self);
 void wonders_screen_destruct(rc::Cpu& c, Form self);
@@ -46,6 +50,8 @@ uint32_t wonders_screen_part_delete(rc::Cpu& c, uint32_t surface, uint32_t flags
 } // namespace civ3::ui
 
 CIV3_NATIVE(thiscall, civ3::ui::player_building_wonder, player_building_wonder);
+CIV3_NATIVE(thiscall, civ3::ui::wonders_screen_set_up, wonders_screen_set_up);
+CIV3_NATIVE(thiscall, civ3::ui::wonders_screen_show, wonders_screen_show);
 CIV3_NATIVE(thiscall, civ3::ui::wonder_splash_draw, wonder_splash_draw);
 CIV3_NATIVE(thiscall, civ3::ui::wonders_screen_draw, wonders_screen_draw);
 CIV3_NATIVE(thiscall, civ3::ui::wonders_screen_fill, wonders_screen_fill);

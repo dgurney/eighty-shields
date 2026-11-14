@@ -71,7 +71,7 @@ pub(crate) fn test_imports(t: &mut Tables) {
     for test in [
         "tech_tree_read_labels", "tech_tree_show", "trade_advisor_show", "science_advisor_show", "culture_advisor_show", "domestic_advisor_show",
         "military_advisor_show", "foreign_advisor_show", "advisor_advice", "advisor_quip", "foreign_advisor_word", "advisor_say",
-        "advisor_say_key", "foreign_advice_text", "demographics_show",
+        "advisor_say_key", "foreign_advice_text", "demographics_show", "wonders_screen_set_up", "wonders_screen_show",
         "diplomacy_form_print_ai_message", "game_start", "civilopedia_read", "civilopedia_show",
         "world_setup_load_art", "player_setup_load_art", "title_load_art", "popup_read_script",
         "improvement_art_load", "main_gui_load_art",

@@ -4805,6 +4805,8 @@ wonders_screen_key = { frame = [], registers = [] }
 wonders_screen_mouse_move = { frame = [], registers = [] }
 wonders_screen_part_delete = { frame = [], registers = [] }
 wonders_screen_scrolled = { frame = [], registers = [] }
+wonders_screen_set_up = { frame = [], registers = [] }
+wonders_screen_show = { frame = [], registers = [] }
 wonders_screen_wheel = { frame = [], registers = [] }
 worked_elsewhere_sprite_destroy = { frame = [], registers = [] }
 worked_elsewhere_sprite_initialize = { frame = [], registers = [] }

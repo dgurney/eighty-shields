@@ -627,6 +627,8 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
         d.insert(name, span(0, 1, "0 where jgl set the display, else its failure [guess: 1]"));
     }
     d.insert("surface_color_key", span(0, 0xffff, "a surface's colour key, a 16-bit colour"));
+    d.insert("wonders_run", one_of(&[0, 0, 0x70, 0x75, 0x77, 0x7b],
+        "the key the wonders screen kept as it ran: none, or F1 to F12 but F7 (wonders_screen_key)"));
     d.insert("popup_text", span(0, 1,
         "popup_read_script's: 0 at its section's end, 1 where the section is not found (popup.h); its callers give a key"));
     d.insert("surface_width", span(0, 0x7fff, "a surface's width"));

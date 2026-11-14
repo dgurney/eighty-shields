@@ -23,6 +23,9 @@ use civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE;
 use civ3_gen_units::city_queries::{CityQuery, PLAYERS};
 use civ3_gen_units::{place as place_bytes, place_sparse};
 use civ3_gen_world::cx::Cx;
+use civ3_gen_stubs::files_stubs::FS_PTR;
+use civ3_gen_world::files::one_file;
+use crate::advisors::LABELS_PATH;
 
 use crate::city_screen::small_numbers;
 
@@ -132,6 +135,39 @@ fn screen(cx: &mut Cx) -> R<i64> {
     let jgl = if cx.rng.random() < 0.1 { 0 } else { jgl_surface(cx)? };
     data.put(SURFACE + 4, &d(jgl));
     data.put(SCROLL, &d(table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0")])?));
+    if ["wonders_screen_show", "wonders_screen_set_up"].contains(&cx.ctx.function.as_str()) {
+        // Its modal loop, which keeps a key now and then (wonders_run); its button's vtable (its opening and
+        // closing); and the right-click menu as the game made it (a window whose slot 0x114 ends its modal
+        // run), which the show dismisses in a network game.
+        data.put(0, &d(table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x110, "wonders_run"), (0x114, "thiscall0"), (0x124, "thiscall0")])?));
+        data.put(0x1F54, &d(table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0")])?));
+        // Its window's place, as the advisors' form's (advisor_form.rs's window_place).
+        let left = cx.rng.choice(&[0, 0, 88, 288]);
+        let top = cx.rng.choice(&[0, 0, 48, 216]);
+        data.put(0x1AC, &words(&[left, top, left + 1024, top + 768]));
+        data.put(0x1BC, &words(&[0, 0, 1024, 768]));
+        data.put(0x9C, &d(0));
+        data.put(0x130, &d(0));
+        let menu = table(cx, &[(0x114, "thiscall0")])?;
+        cx.st.write32(cx.places["right_click_menu"], menu);
+        // The labels' file, its #WONDER_WIN with the screen's five lines mostly, or a mod's without it.
+        let mut labels = b"#OTHER
+Not these
+".to_vec();
+        if cx.rng.random() < 0.8 {
+            labels.extend_from_slice(b"#WONDER_WIN
+");
+            for k in 0..5 {
+                labels.extend_from_slice(format!("Label{k}\r\n").as_bytes());
+            }
+        }
+        let text = place_bytes(cx, &labels)?;
+        let fs = place_bytes(cx, &one_file(LABELS_PATH, text, labels.len() as i64, true, false, false))?;
+        cx.st.write(FS_PTR, &d(fs));
+        // Its text reader reads the file through the stdio world, whose code allocates its buffers unchecked:
+        // no allocation fails (make_args, "Nor in the states of a kind that says the game would crash on one").
+        cx.ctx.allocations_hold = true;
+    }
     for (k, at) in TEXTS.into_iter().enumerate() {
         data.put(at, format!("Text{k}\0").as_bytes());
     }
@@ -216,7 +252,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
 
 pub fn module() -> Module {
     let kinds = vec![
-        kind("wonders-screen", 1, &["thiscall0", "thiscall1", "thiscall3", "art_size", "hash_key_index"]).wide(),
+        kind("wonders-screen", 1, &["thiscall0", "thiscall1", "thiscall3", "art_size", "hash_key_index", "wonders_run"]).wide(),
         kind("wonders-splash", 1, &["thiscall0", "thiscall3", "art_size", "hash_key_index"]).wide(),
         kind("wonders-part", 1, &["thiscall0", "thiscall1", "thiscall3", "art_size", "hash_key_index"]).wide(),
         KindDecl::new("wonders-player", 1),

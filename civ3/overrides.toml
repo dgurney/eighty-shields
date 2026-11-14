@@ -1183,6 +1183,11 @@ str_military_advisor_buttons = { address = 0x0072cde8, size = 25 }
 str_foreign_advisor = { address = 0x0072add4, size = 16 }
 str_foreign_advisor_buttons = { address = 0x0072adbc, size = 24 }
 str_demo_win = { address = 0x007299cc, size = 9 }
+# The wonders screen's art and its section of labels.txt (wonders_screen_set_up).
+str_art_wonders_background = { address = 0x0072f420, size = 36 }
+str_art_wonders_box = { address = 0x0072f404, size = 28 }
+str_art_wonders_box_overlay = { address = 0x0072f3e0, size = 35 }
+str_wonder_win = { address = 0x0072f3d4, size = 11 }
 str_art_demographics = { address = 0x007299ac, size = 30 }
 str_fa_happiness_2 = { address = 0x0072adec, size = 15 }
 str_fa_happiness_1 = { address = 0x0072adfc, size = 15 }
@@ -6791,7 +6796,18 @@ recompiled = true
 
 [wonders_screen_show]
 address = 0x005d08a0
-recompiled = true
+args = ["ecx=wonders-screen"]
+globals = { map = "map-world", multiplayer_state = "enum:7", jgl = "object:jgl_hwnd@0x20", text_labels = "label-table", text_buffer = "text-buffer", labels_file = "image:strings", str_wonder_win = "image", str_art_wonders_background = "image", str_art_wonders_box = "image", str_art_wonders_box_overlay = "image" }
+returns = "none"
+level = "native"
+
+# Its one caller, wonders_screen_show (0x005d08d0).
+[wonders_screen_set_up]
+address = 0x005d0520
+args = ["ecx=wonders-screen"]
+globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer", labels_file = "image:strings", str_wonder_win = "image", str_art_wonders_background = "image", str_art_wonders_box = "image", str_art_wonders_box_overlay = "image" }
+returns = "al"
+level = "native"
 
 [main_screen_tile_size]
 address = 0x004de2a0
