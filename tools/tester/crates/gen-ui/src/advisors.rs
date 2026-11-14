@@ -507,12 +507,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "tile-effect" => {
             // A tile's effect (animator_remove_effect's, civ3/ui/animator.cpp): an allocation of 0x40 of its
-            // own, its animation at 0xc. The record's effects all lay where the last walk before them had a
-            // unit, which pointee (civ3/state/value_hash.cpp) takes them for: it goes by the last walk's
-            // objects, and a unit freed since leaves its memory to later allocations. Its bytes are no unit's.
-            let at = place(cx, 0x40)?;
-            reached_bytes(cx, at, "a tile's effect, an allocation of its own that the record took for the unit the last walk had at its address", 0x40);
-            int(at)
+            // own, its animation at 0xc.
+            int(place(cx, 0x40)?)
         }
         "edge-screen" => {
             // The main screen as its edge scroll reads it (civ3/ui/main_screen_view.cpp): a window, at the

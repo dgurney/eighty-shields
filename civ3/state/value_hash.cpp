@@ -86,15 +86,21 @@ namespace {
 
 class Hasher;
 
+// Whether v is in the exe's image, which is no loaded module: below its
+// SizeOfImage from its base.
+bool in_exe(uint32_t v) {
+	constexpr uint32_t exe = 0x400000;
+	static const uint32_t exe_size = rc::rd32(rc::mem(), exe + rc::rd32(rc::mem(), exe + 0x3C) + 0x50);
+	return v - exe < exe_size;
+}
+
 // Whether v is an address of guest memory or of an image: a pointer, for
 // the ranges record (below).
 bool is_address(uint32_t v) {
 	if (v < 0x10000) return false;
-	// The exe's image, which is no loaded module: its SizeOfImage. The
-	// modules' places, looked up again now and then, for those loaded later.
-	constexpr uint32_t exe = 0x400000;
-	static const uint32_t exe_size = rc::rd32(rc::mem(), exe + rc::rd32(rc::mem(), exe + 0x3C) + 0x50);
-	if (v - exe < exe_size) return true;
+	// The exe's image, and the modules' places, looked up again now and then,
+	// for those loaded later.
+	if (in_exe(v)) return true;
 	static std::vector<std::pair<uint32_t, uint32_t>> modules;
 	static uint32_t lookups = 0;
 	if (lookups++ % 0x100000 == 0) {
@@ -150,9 +156,16 @@ struct BaseStat {
 	std::set<std::string> declared;
 };
 // An object of the last walk, which a pointer argument can point into.
+// An object of a walk, and how to tell that it still lives: the start of
+// the heap object it is in (itself, or the one it is an element of) and that
+// object's first dword at the walk, its vtable, where that is an address in
+// the exe; 0 for a static object or a heap object without one. A heap object
+// freed since the walk has its block's free links or a later allocation's
+// bytes there instead, and is no longer what a pointer into it points to.
 struct Instance {
 	uint32_t addr, size;
 	const std::string* key;
+	uint32_t check_addr, check;
 };
 struct Ranges {
 	std::map<std::string, BaseStat> bases;
@@ -379,7 +392,15 @@ private:
 		uint32_t addr, size;
 		size_t indices;                    // where its own indices start in `indices_`
 		BaseStat* stat;
+		uint32_t check_addr, check;        // Instance's
 	};
+	// A heap object's liveness check (Instance): its own vtable, else the
+	// heap object `parent` is reached through, which owns it.
+	std::pair<uint32_t, uint32_t> heap_check(uint32_t addr, const Base* parent) const {
+		if (rc::vm_is_committed(addr, 4))
+			if (const uint32_t v = rc::rd32(mem_, addr); in_exe(v)) return {addr, v};
+		return parent ? std::pair{parent->check_addr, parent->check} : std::pair{0u, 0u};
+	}
 	struct Index {
 		int64_t index;
 		uint32_t stride;
@@ -394,8 +415,9 @@ private:
 				b.addr = index < 0 ? addr : 0;
 				b.size = size;
 				++b.n;
-				h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b});
-				r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first});
+				const auto [check_addr, check] = index < 0 ? std::pair{0u, 0u} : h.heap_check(addr, nullptr);
+				h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b, check_addr, check});
+				r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first, check_addr, check});
 				pushed_ = 1;
 				return;
 			}
@@ -410,8 +432,8 @@ private:
 				b.size = size;
 				b.offset = h.offset(cur, addr, &b.dims);
 				++b.n;
-				h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b});
-				r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first});
+				h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b, cur.check_addr, cur.check});
+				r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first, cur.check_addr, cur.check});
 				pushed_ = 1;
 				return;
 			}
@@ -420,8 +442,9 @@ private:
 			b.parent = cur.key;
 			b.size = size;
 			++b.n;
-			h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b});
-			r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first});
+			const auto [check_addr, check] = h.heap_check(addr, &cur);
+			h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b, check_addr, check});
+			r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first, check_addr, check});
 			pushed_ = 1;
 		}
 		~Scope() {
@@ -1038,11 +1061,12 @@ struct InputStat {
 	// What the pointers point into, of the last walk's objects: a base
 	// (a key of Ranges::bases) and the offset in it.
 	std::map<std::pair<const std::string*, uint32_t>, uint64_t> pointees;
-	// The last pointer's, and the walk it was of: a function is mostly
-	// called on the same objects again.
+	// The last pointer's, the walk it was of and its object's liveness check
+	// (Instance's): a function is mostly called on the same objects again.
 	uint32_t last = 0;
 	uint64_t last_walk = ~0ull;
 	std::pair<const std::string*, uint32_t> last_pointee{nullptr, 0};
+	uint32_t last_check_addr = 0, last_check = 0;
 
 	// A value: null, an address of guest memory or the image (a pointer), or
 	// another, as a signed int of its size.
@@ -1190,10 +1214,17 @@ void walk_ranges() {
 	          [](const Instance& a, const Instance& b) { return a.addr < b.addr; });
 }
 
+// Whether the heap object of an Instance's check still holds what the walk
+// saw there.
+bool still_there(uint32_t check_addr, uint32_t check) {
+	return !check_addr || (rc::vm_is_committed(check_addr, 4) && rc::rd32(rc::mem(), check_addr) == check);
+}
+
 // The innermost object of the last walk that `a` is in, as its base and
 // the offset in it, or none: of those that hold it, the one that starts
-// last, which is among the few nearest before it.
-std::pair<const std::string*, uint32_t> pointee(uint32_t a) {
+// last, which is among the few nearest before it. One freed since the walk
+// is none (Instance): its memory may hold another allocation by now.
+const Instance* pointee(uint32_t a) {
 	const std::vector<Instance>& in = record().ranges.instances;
 	auto it = std::upper_bound(in.begin(), in.end(), a, [](uint32_t v, const Instance& i) { return v < i.addr; });
 	const Instance* best = nullptr;
@@ -1201,8 +1232,8 @@ std::pair<const std::string*, uint32_t> pointee(uint32_t a) {
 		--it;
 		if (a - it->addr < it->size) best = &*it;
 	}
-	if (!best) return {nullptr, 0};
-	return {best->key, a - best->addr};
+	if (!best || !still_there(best->check_addr, best->check)) return nullptr;
+	return best;
 }
 
 void record_ranges() {
@@ -1233,10 +1264,13 @@ void ranges_call(const char* name, const rc::Cpu& c) {
 		const bool pointer = size == 4 && is_address(v);
 		in.add(v, size, pointer);
 		if (!pointer) return;
-		if (in.last != v || in.last_walk != r.ranges.walks) {
+		if (in.last != v || in.last_walk != r.ranges.walks || !still_there(in.last_check_addr, in.last_check)) {
 			in.last = v;
 			in.last_walk = r.ranges.walks;
-			in.last_pointee = pointee(v);
+			const Instance* at = pointee(v);
+			in.last_pointee = at ? std::pair{at->key, v - at->addr} : std::pair<const std::string*, uint32_t>{nullptr, 0};
+			in.last_check_addr = at ? at->check_addr : 0;
+			in.last_check = at ? at->check : 0;
 		}
 		if (in.last_pointee.first) ++in.pointees[in.last_pointee];
 	};
