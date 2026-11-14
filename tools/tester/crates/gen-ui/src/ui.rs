@@ -148,6 +148,25 @@ struct ScreenUnits(Vec<i64>);
 struct TextLabels(i64, i64);
 
 /// What the state holds now, which later writes don't change.
+/// The run's screen, once a state: 1024 by 768 mostly, else a video mode's or a desktop's that KeepRes keeps
+/// (g:screen_width's limit: WinMain, 0x0056c2d3..0x0056c3f0), at the globals where the state has them.
+#[derive(Clone, Copy)]
+pub struct Screen(pub i64, pub i64);
+
+pub fn screen(cx: &mut Cx) -> Screen {
+    if let Some(s) = cx.ctx.get::<Screen>() {
+        return *s;
+    }
+    let (w, h) = cx.rng.choice(&[(1024, 768), (1024, 768), (1152, 864), (1280, 1024), (1600, 1200), (1920, 1080)]);
+    for (name, v) in [("screen_width", w), ("screen_height", h)] {
+        if let Some(&at) = cx.places.get(name) {
+            cx.st.write32(at, v);
+        }
+    }
+    cx.ctx.set(Screen(w, h));
+    Screen(w, h)
+}
+
 pub fn snapshot(cx: &Cx) -> Memory {
     let mut mem = Memory::default();
     mem.sync(cx.st);
@@ -2008,9 +2027,10 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     if cx.ctx.function == "main_gui_start" {
         // Its map's and players' panel's boxes, as its boxes' layout (main_gui_place_boxes, stubbed) places
         // them on the screen, and whether it was open already.
-        let (mx, my) = (cx.rng.randrange_to(800), cx.rng.randrange_to(600));
+        let Screen(w, h) = screen(cx);
+        let (mx, my) = (cx.rng.randrange_to(w - 0xE6), cx.rng.randrange_to(h - 0xA4));
         cx.st.write(a + 0x13FF8, &words(&[mx, my, mx + 0xE6, my + 0xA4]));
-        let (px, py) = (cx.rng.randrange_to(600), cx.rng.randrange_to(500));
+        let (px, py) = (cx.rng.randrange_to(w - 0x1D0), cx.rng.randrange_to(h - 0x100));
         cx.st.write(a + 0x14038, &words(&[px, py, px + 0x1D0, py + 0x100]));
         cx.st.write(a + 0x585, &[cx.rng.randrange_to(2) as u8]);
     }
@@ -2040,7 +2060,8 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         // its rows shown or not; the notice shown or not, its advisor (6 for none) and mood (0 to 3, the
         // advisors' pictures' per era), the notice window or none, and its action: none or a function of one
         // argument (main_gui_show_notice's callers'), which the notice window's showing is passed to.
-        let (x, y) = (cx.rng.randrange_to(600), cx.rng.randrange_to(500));
+        let Screen(w, h) = screen(cx);
+        let (x, y) = (cx.rng.randrange_to(w - 0x1D0), cx.rng.randrange_to(h - 0x100));
         cx.ctx.set(PlayersBox(x, y));
         cx.st.write(a + 0x14038, &words(&[x, y, x + 0x1d0, y + 0x100]));
         cx.st.write(a + 0x13F28, &words(&[x + 0x194, y + 3, x + 0x1C4, y + 0x15]));

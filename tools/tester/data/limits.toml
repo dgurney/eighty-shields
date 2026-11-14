@@ -1018,12 +1018,12 @@ why = "a slot of the menu's 0x100: check and set_state measure the slot they fou
 ["kind:domestic-x"]
 lo = 0
 hi = 1023
-why = "the mouse's x on the screen, which the window's mouse messages give within it: the tests' screen is 1024 wide"
+why = "the mouse's x in the advisor's window, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): the advisors' windows are 0x400 by 0x300 (advisor_demographics.cpp's and advisor_military_input.cpp's placement of them), whatever the screen's size"
 
 ["kind:domestic-y"]
 lo = 0
 hi = 767
-why = "the mouse's y on the screen, which the window's mouse messages give within it: the tests' screen is 768 high"
+why = "the mouse's y in the advisor's window, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): the advisors' windows are 0x400 by 0x300 (advisor_demographics.cpp's and advisor_military_input.cpp's placement of them), whatever the screen's size"
 
 ["players[].improvements_ordered[]|"]
 lo = -32768
@@ -1895,13 +1895,13 @@ why = "game.h's Game::preferences: the same bits as game|preferences"
 
 ["kind:gui-x"]
 lo = 0
-hi = 1023
-why = "a click's x on the screen, which the window's mouse messages give within it: the tests' screen is 1024 wide"
+hi = 8191
+why = "a click's x in the main interface's window, which the event sink gives the window under the pointer in its own coordinates (engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): the window is the screen's size, up to 8192 (g:screen_width)"
 
 ["kind:gui-y"]
 lo = 0
-hi = 767
-why = "a click's y on the screen, which the window's mouse messages give within it: the tests' screen is 768 high"
+hi = 8191
+why = "a click's y in the main interface's window, which the event sink gives the window under the pointer in its own coordinates (engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): the window is the screen's size, up to 8192 (g:screen_height)"
 
 ["g:cursor_busy_flag"]
 values = [0, 1]
@@ -2031,13 +2031,13 @@ why = "a TECH record's index, one of the scenario's, whose count the section rea
 
 ["kind:city-form-x"]
 lo = 0
-hi = 1023
-why = "the mouse's x on the screen, which the window's mouse messages give within it: the tests' screen is 1024 wide"
+hi = 8191
+why = "the mouse's x in the city screen's window, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): the window is the screen's size (city_form.cpp's show), up to 8192 (g:screen_width)"
 
 ["kind:city-form-y"]
 lo = 0
-hi = 767
-why = "the mouse's y on the screen, which the window's mouse messages give within it: the tests' screen is 768 high"
+hi = 8191
+why = "the mouse's y in the city screen's window, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): the window is the screen's size (city_form.cpp's show), up to 8192 (g:screen_height)"
 
 ["kind:bombard-x"]
 lo = -500
@@ -5306,12 +5306,12 @@ why = "how many flavours the resize adds: the FLAV count less the vector's size 
 ["kind:trade-x"]
 lo = 0
 hi = 1023
-why = "the mouse's x on the screen, which the window's mouse messages give within it: the tests' screen is 1024 wide"
+why = "the mouse's x in the advisor's window, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): the advisors' windows are 0x400 by 0x300 (advisor_demographics.cpp's and advisor_military_input.cpp's placement of them), whatever the screen's size"
 
 ["kind:trade-y"]
 lo = 0
 hi = 767
-why = "the mouse's y on the screen, which the window's mouse messages give within it: the tests' screen is 768 high"
+why = "the mouse's y in the advisor's window, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): the advisors' windows are 0x400 by 0x300 (advisor_demographics.cpp's and advisor_military_input.cpp's placement of them), whatever the screen's size"
 
 ["trade_explain_received:s2"]
 values = [0, 1]
@@ -5336,22 +5336,22 @@ why = "whether it was clicked: the trade advisor's explain passes 0 from its mou
 ["kind:tree-x"]
 lo = 0
 hi = 1023
-why = "the mouse's x on the screen, which the window's mouse messages give within it: the tests' screen is 1024 wide"
+why = "the mouse's x in the advisor's window, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): the advisors' windows are 0x400 by 0x300 (advisor_demographics.cpp's and advisor_military_input.cpp's placement of them), whatever the screen's size"
 
 ["kind:tree-y"]
 lo = 0
 hi = 767
-why = "the mouse's y on the screen, which the window's mouse messages give within it: the tests' screen is 768 high"
+why = "the mouse's y in the advisor's window, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): the advisors' windows are 0x400 by 0x300 (advisor_demographics.cpp's and advisor_military_input.cpp's placement of them), whatever the screen's size"
 
 ["kind:military-x"]
 lo = 0
 hi = 1023
-why = "the mouse's x on the screen, which the window's mouse messages give within it: the tests' screen is 1024 wide"
+why = "the mouse's x in the advisor's window, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): the advisors' windows are 0x400 by 0x300 (advisor_demographics.cpp's and advisor_military_input.cpp's placement of them), whatever the screen's size"
 
 ["kind:military-y"]
 lo = 0
 hi = 767
-why = "the mouse's y on the screen, which the window's mouse messages give within it: the tests' screen is 768 high"
+why = "the mouse's y in the advisor's window, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): the advisors' windows are 0x400 by 0x300 (advisor_demographics.cpp's and advisor_military_input.cpp's placement of them), whatever the screen's size"
 
 ["kind:military-player"]
 lo = 0

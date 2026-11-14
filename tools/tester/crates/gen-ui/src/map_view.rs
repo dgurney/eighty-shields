@@ -235,7 +235,8 @@ fn renderer(cx: &mut Cx, edge: Option<usize>, at: Option<i64>) -> R<i64> {
     data.put(0x3E94, &d(0));
     // Its area on the screen, as its one start-up sets it (map_renderer_init, 0x004c3080: 0, 0 and the screen's
     // size).
-    data.put(0x3E9C, &words(&[0, 0, 1024, 768]));
+    let crate::ui::Screen(w, h) = crate::ui::screen(cx);
+    data.put(0x3E9C, &words(&[0, 0, w, h]));
     data.put(0x3EAC, &words(&[place_bytes(cx, &[0; 0x2C])?, place_bytes(cx, &[0; 0x2C])?]));
     if cx.ctx.function == "map_renderer_draw_border" {
         // The players' colours and the palettes by colour, as the foreign advisor's world has them: each its
@@ -1205,8 +1206,9 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             if edge == Some(0) || (edge.is_none() && cx.rng.random() < 0.3) {
                 int(0)
             } else {
-                let left = cx.rng.randrange(-64, 1024);
-                let top = cx.rng.randrange(-32, 768);
+                let crate::ui::Screen(sw, sh) = crate::ui::screen(cx);
+                let left = cx.rng.randrange(-64, sw);
+                let top = cx.rng.randrange(-32, sh);
                 let (w, h) = (cx.rng.randrange(1, 300), cx.rng.randrange(1, 200));
                 int(place_bytes(cx, &words(&[left, top, left + w, top + h]))?)
             }
