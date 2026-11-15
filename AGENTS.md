@@ -118,15 +118,22 @@ without a long run.
   files in its folder at startup.
 - **Filtered while working.** Use `--filter` runs of the groups you touch. A run with
   instruction or fill tracing needs `--long`.
-- **Checkpoints.** Before pushing, verify the commit from a frozen copy (`git worktree
-  add` or `git archive` into a scratch directory, with its own build directory), never
-  from a worktree you're editing: `civ3-tester all --scratch <dir>`, or at least the
+- **Checkpoints.** Before pushing, verify that the required checks cover the committed
+  code. Reuse a completed run if its relevant source, build and test inputs stayed
+  unchanged during the run and match those in the commit, including new hand-written
+  files that were untracked when tested. A new commit or checkout, or an unrelated
+  docs edit, is not itself a reason to repeat checks. Rerun only checks whose inputs
+  changed.
+  If you will keep editing during a final run, freeze its inputs first (`git worktree
+  add` or `git archive` into a scratch directory, with its own build directory), test
+  that snapshot, and commit the same tested inputs. Do not add another full run just
+  because the commit was created afterward.
+  Changes to the game's code (hand-written, HLE that game state depends on), the
+  recompiler or the tester require `civ3-tester all --scratch <dir>`, or at least the
   whole overrides suite (`civ3-tester --suites overrides`) and the full self-check
-  (`civ3-tester selfcheck`). Judge a run's speed by its "ran in" line; the rest may be
-  time waiting for the lock. A commit that touches neither the game's code
-  (hand-written, HLE that game state depends on) nor the recompiler nor the tester,
-  such as platform input, display or the debug overlay, skips this: building it and
-  running the tests of what it touches is enough.
+  (`civ3-tester selfcheck`). Other changes, such as platform input, display or the
+  debug overlay, need only the appropriate build and tests of what they touch.
+  Judge a run's speed by its "ran in" line; the rest may be waiting for the lock.
 - **Don't end a turn** while a run you need is still going.
 - **Decisions.** When one item needs a decision these rules don't cover, record it on
   its issue and keep working on the rest.
