@@ -462,13 +462,24 @@ template <class T> inline void stos(RC_STR_ARGS) {
 	edi += c.df ? static_cast<uint32_t>(-static_cast<int32_t>(sizeof(T))) : sizeof(T);
 }
 template <class T> inline void rep_stos(RC_STR_ARGS) {
-	if constexpr (sizeof(T) == 1) {
-		if (!c.df && ecx && edi + static_cast<uint64_t>(ecx) <= 0x100000000ull) {
-			RC_AUDIT_WRITE(edi, ecx);
-			std::memset(m + edi, static_cast<uint8_t>(eax), ecx);
-			edi += ecx; ecx = 0;
-			return;
+	const uint32_t n = ecx;
+	const uint64_t bytes = static_cast<uint64_t>(n) * sizeof(T);
+	if (!c.df && n && edi + bytes <= 0x100000000ull) {
+		RC_AUDIT_WRITE(edi, static_cast<uint32_t>(bytes));
+		uint8_t* const to = m + edi;
+		const T v = static_cast<T>(eax);
+		// An element of one byte repeated, as zeroing's, is memset's.
+		constexpr T ones = static_cast<T>(static_cast<T>(~T{0}) / 0xFFu);
+		if (v == static_cast<T>(static_cast<uint8_t>(v) * ones)) {
+			std::memset(to, static_cast<uint8_t>(v), bytes);
+		} else {
+			// The count and the element are locals, as a write through `to`
+			// could be to ecx or eax for all the compiler knows, which would
+			// make it read them again after each element.
+			for (uint32_t k = 0; k < n; ++k) std::memcpy(to + static_cast<size_t>(k) * sizeof(T), &v, sizeof(T));
 		}
+		edi += static_cast<uint32_t>(bytes); ecx = 0;
+		return;
 	}
 	while (ecx) { stos<T>(c, m, eax, ecx, esi, edi); --ecx; }
 }
