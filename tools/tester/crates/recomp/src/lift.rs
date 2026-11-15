@@ -2,12 +2,14 @@
 //!
 //! Each guest function becomes one C++ function `void <prefix>_<addr>(rc::Cpu& c)`.
 //! Guest registers live in C++ locals inside a function and are written back to
-//! the Cpu context (RC_SYNC_OUT) around anything that leaves the function: calls,
-//! returns, tail calls and traps. Flags are evaluated lazily: a flag-setting
-//! instruction records C++ expressions for each flag, and only flags that are
-//! actually consumed (by a branch, setcc, adc, ...) or live into another block
-//! are ever computed. Compare-and-branch pairs are fused into direct C++
-//! comparisons.
+//! the Cpu context around anything that leaves the function: calls, returns,
+//! tail calls and traps. Only the registers the function writes are stored there
+//! (crate::sync); the others still hold what the context does.
+//!
+//! Flags are evaluated lazily: a flag-setting instruction records C++
+//! expressions for each flag, and only flags that are actually consumed (by a
+//! branch, setcc, adc, ...) or live into another block are ever computed.
+//! Compare-and-branch pairs are fused into direct C++ comparisons.
 //!
 //! x87 state lives in the Cpu context and is manipulated through helpers in
 //! rc/guest.h. The direction flag lives in the context too (c.df).
@@ -1066,6 +1068,8 @@ impl<'a> FunctionLifter<'a> {
         let mut text = hdr.join("\n");
         text.push('\n');
         text.push_str(&self.out);
+        // The stores where control leaves: of the registers the function writes.
+        let mut text = crate::sync::resolve(&text);
         text.push_str(&tail.join("\n"));
         Ok(text)
     }

@@ -908,7 +908,7 @@ mod overrides_tests {
         )
         .unwrap();
         // Calls name the address, whose thunk calls the hand-written function.
-        assert!(code.contains(&format!("RC_SYNC_OUT; ut_{HELPER:08x}(c); RC_SYNC_IN;")));
+        assert!(code.contains(&format!("c.esp = esp; ut_{HELPER:08x}(c); RC_SYNC_IN;")));
         assert!(code.contains(&format!(
             "void ut_helper(rc::Cpu& c);\nvoid ut_{HELPER:08x}(rc::Cpu& c) {{ ut_helper(c); }}"
         )));
@@ -1556,7 +1556,7 @@ mod overrides_tests {
             false,
         )
         .unwrap();
-        assert!(code.contains(&format!("RC_SYNC_OUT; ut_{HELPER:08x}(c); RC_SYNC_IN;")));
+        assert!(code.contains(&format!("c.esp = esp; ut_{HELPER:08x}(c); RC_SYNC_IN;")));
         assert!(code.contains("void ut_helper(rc::Cpu& c);\n"));
         assert!(code.contains("void ut_helper(rc::Cpu& c) {"));
         assert!(code.contains(&format!(

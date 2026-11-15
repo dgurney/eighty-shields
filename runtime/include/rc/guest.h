@@ -968,16 +968,15 @@ void shadow_frame_place(const uint8_t* mem, uint32_t at);
 
 } // namespace rc
 
-// Register file as C++ locals; synchronised with the context around calls.
+// Register file as C++ locals, loaded from the context on entry and after
+// each call. Where control leaves, the recompiler stores the registers the
+// function writes (tools/tester/crates/recomp/src/sync.rs).
 #define RC_LOCALS                                                                            \
 	uint8_t* const m = c.mem;                                                                \
 	uint32_t eax = c.eax, ecx = c.ecx, edx = c.edx, ebx = c.ebx, esp = c.esp, ebp = c.ebp,  \
 	         esi = c.esi, edi = c.edi;                                                       \
 	bool cf = false, pf = false, zf = false, sf = false, of = false;                         \
 	(void)cf; (void)pf; (void)zf; (void)sf; (void)of
-#define RC_SYNC_OUT                                                                          \
-	c.eax = eax; c.ecx = ecx; c.edx = edx; c.ebx = ebx; c.esp = esp; c.ebp = ebp;           \
-	c.esi = esi; c.edi = edi
 #define RC_SYNC_IN                                                                           \
 	eax = c.eax; ecx = c.ecx; edx = c.edx; ebx = c.ebx; esp = c.esp; ebp = c.ebp;           \
 	esi = c.esi; edi = c.edi

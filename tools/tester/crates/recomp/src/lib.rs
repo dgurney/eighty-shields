@@ -29,6 +29,7 @@ pub mod ranges;
 pub mod registers;
 pub mod report;
 pub mod stack;
+pub mod sync;
 pub mod testlift;
 pub mod util;
 pub mod value;
