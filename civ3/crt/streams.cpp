@@ -2,8 +2,8 @@
 // (platform/stream.h): the host C library's buffered files, in Windows' text
 // mode where the original's are.
 //
-// A FILE stays in guest memory as the game's handle on its stream, from the
-// original's _getstream. The game reads two of its fields: _flag's _IOEOF
+// A FILE stays in guest memory as the game's handle on its stream. The
+// game reads two of its fields: _flag's _IOEOF
 // (feof: map_music_custom, high_scores_read and the text reader) and _file,
 // which it gives to _filelength (0x00493300, 0x00493480, 0x004935b0). _file
 // is the stream's handle here, from `handle_base` on, past the original's
@@ -29,9 +29,6 @@
 namespace stream = platform::stream;
 namespace file = platform::file;
 
-CIV3_RECOMPILED(_getstream);
-CIV3_RECOMPILED(_unlock_file);
-
 namespace {
 
 using civ3::CrtFile;
@@ -39,6 +36,7 @@ using civ3::CrtFile;
 constexpr uint32_t eof = 0xFFFFFFFFu;
 // The original's handles end at _NHANDLE_.
 constexpr uint32_t handle_base = 0x800;
+constexpr uint32_t file_size = sizeof(civ3::CrtFileLayout);
 // _iob's second and third streams.
 constexpr uint32_t std_out = civ3::globals::_iob + 0x20, std_err = civ3::globals::_iob + 0x40;
 
@@ -91,15 +89,20 @@ Parsed parse(std::string_view m) {
 
 } // namespace
 
-// A free stream, which _getstream hands out locked, on the file opened as the
-// mode asks: null where none is free or the file does not open, which leaves
-// the stream free.
+// The host's opened stream, with a guest FILE for remaining guest readers.
+// Recompiled fprintf/fscanf lock the CRITICAL_SECTION immediately after it
+// (_lock_file, 0x006511b8), so that ABI bridge stays until those callers are native.
 civ3::gaddr<civ3::CrtFile> civ3::crt::fopen(rc::Cpu& c, gaddr<const char> name, gaddr<const char> mode) {
 	const Parsed parsed = parse(civ3::ptr(c, mode.addr));
-	const uint32_t at = civ3::call(c, civ3__getstream);
-	if (!at) return 0;
 	const stream::Opened o = stream::open(c, name.addr, parsed.mode);
-	if (o.stream) {
+	if (!o.stream) return 0;
+	const uint32_t at = civ3::direct<operator_new>(c, file_size + 24).addr;
+	if (!at) {
+		stream::close(o.stream);
+		return 0;
+	}
+	civ3::call_import(c, civ3::imports::InitializeCriticalSection, {at + file_size});
+	{
 		uint32_t i;
 		{
 			std::lock_guard lk(g_lock);
@@ -112,12 +115,13 @@ civ3::gaddr<civ3::CrtFile> civ3::crt::fopen(rc::Cpu& c, gaddr<const char> name, 
 		f.ptr() = 0;
 		f.cnt() = 0;
 		f.base() = 0;
+		f.charbuf() = 0;
+		f.bufsiz() = 0;
 		f.tmpfname() = 0;
 		f.file() = handle_base + i;
 		f.flag() = parsed.flag;
 	}
-	civ3::call(c, civ3__unlock_file, {at});
-	return o.stream ? at : 0;
+	return at;
 }
 
 // 0, or EOF where the flush or the close failed, or for a stream not open.
@@ -131,7 +135,10 @@ int32_t civ3::crt::fclose(rc::Cpu& c, gaddr<CrtFile> at) {
 		std::lock_guard lk(g_lock);
 		g_slots[f.file() - handle_base].file = 0;
 	}
-	return stream::close(s) ? 0 : -1;
+	const bool ok = stream::close(s);
+	civ3::call_import(c, civ3::imports::DeleteCriticalSection, {at.addr + file_size});
+	civ3::direct<operator_delete>(c, at.addr);
+	return ok ? 0 : -1;
 }
 
 // size * count bytes, the product wrapping at 32 bits: count where all of

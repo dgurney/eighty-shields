@@ -1816,6 +1816,14 @@ mod overrides_list {
     }
 
     #[test]
+    fn platform_exit_is_noreturn() {
+        let got = load("[exit]\naddress = 0x401000\nplatform = true\nlevel = \"native\"\nnoreturn = true\n")
+            .unwrap();
+        let exit = got.get(&0x401000).unwrap();
+        assert!(exit.platform && exit.noreturn);
+    }
+
+    #[test]
     fn dedicated() {
         // An override that a dedicated test of the tester's covers.
         let got = load("[f]\naddress = 0x401000\ntest = \"dcl\"\nframe = true\n").unwrap();

@@ -205,7 +205,7 @@ target_compile_options(rcruntime PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 # The platform under the HLE and the hand-written code: the file system on
 # the host's files and the INI files on it (platform/include/platform/).
 add_library(platform STATIC platform/src/cp1252.cpp platform/src/dialog.cpp platform/src/file.cpp platform/src/gesture.cpp
-	platform/src/ini.cpp platform/src/keyboard.cpp platform/src/stream.cpp platform/src/touch.cpp platform/src/vfs.cpp)
+	platform/src/ini.cpp platform/src/keyboard.cpp platform/src/lifetime.cpp platform/src/stream.cpp platform/src/touch.cpp platform/src/vfs.cpp)
 # The long press's haptic tap.
 if(IOS)
 	target_sources(platform PRIVATE platform/src/haptic_ios.mm)
@@ -261,6 +261,9 @@ endif()
 # game's named globals and imports, which the recompiler writes to
 # civ3_names.h.
 if(CIV3_OVERRIDES)
+	target_sources(Civ3Remaster PRIVATE src/game_start.cpp)
+	target_include_directories(Civ3Remaster PRIVATE civ3/include)
+	target_compile_definitions(Civ3Remaster PRIVATE CIV3_NATIVE_STARTUP)
 	# The files are the recompiler's list, which the tester builds too; the
 	# glob only makes adding or removing one configure again.
 	file(GLOB_RECURSE civ3_files CONFIGURE_DEPENDS civ3/*.cpp)
@@ -426,6 +429,9 @@ add_test(NAME file COMMAND file_test)
 add_executable(heap_test hle/test/heap_test.cpp)
 target_link_libraries(heap_test PRIVATE hle rcruntime)
 add_test(NAME heap COMMAND heap_test)
+add_executable(lifetime_test hle/test/lifetime_test.cpp)
+target_link_libraries(lifetime_test PRIVATE hle rcruntime)
+add_test(NAME lifetime COMMAND lifetime_test)
 # Other processes holding names are forked, and their lock files looked at.
 if(NOT WIN32)
 	add_executable(named_test hle/test/named_test.cpp)

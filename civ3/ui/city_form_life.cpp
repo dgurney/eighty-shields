@@ -12,7 +12,7 @@
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/list_part.h"
 
-CIV3_RECOMPILED(atexit);
+CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(button_destruct_members);

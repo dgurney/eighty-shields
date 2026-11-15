@@ -92,7 +92,7 @@ CIV3_HAND_WRITTEN(vector_out_of_range);
 CIV3_HAND_WRITTEN(lava_size);
 CIV3_HAND_WRITTEN(luxury_list_construct);
 CIV3_HAND_WRITTEN(luxury_list_destruct);
-CIV3_RECOMPILED(atexit);
+CIV3_HAND_WRITTEN(atexit);
 CIV3_RECOMPILED(animation_advance);
 CIV3_HAND_WRITTEN(game_has_setup_kind);
 CIV3_HAND_WRITTEN(animation_player_palette);

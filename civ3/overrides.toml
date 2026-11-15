@@ -3197,7 +3197,8 @@ default_font = { address = 0x00cc3f20 }
 region_tip_font = { address = 0x00cadbe8 }
 str_pcx = { address = 0x00680594, size = 5 }
 
-# The atexit table (civ3/crt/onexit.cpp), a block in the heap, and its end.
+# The baseline's atexit table, a block in the heap, and its end; the
+# differential tester supplies it to original static-initializer calls.
 __onexitbegin = { address = 0x00cd0b00 }
 __onexitend = { address = 0x00cd0afc }
 
@@ -3857,8 +3858,8 @@ address = 0x0064a4af
 args = ["array", "element-size", "elements", "callback:thiscall0", "callback:thiscall0"]
 level = "native"
 
-# CRT thread setup and locks stay recompiled. rand uses its original TLS
-# block while the recompiled startup, srand and other CRT callers remain.
+# rand, srand and other remaining CRT callers share a lazily created TLS
+# record. The lock adapters use host recursive mutexes (crt/host.cpp).
 
 [_initptd]
 address = 0x0064dc80
@@ -3870,11 +3871,13 @@ recompiled = true
 
 [_lock]
 address = 0x0064f65f
-recompiled = true
+platform = true
+level = "native"
 
 [_unlock]
 address = 0x0064f6c0
-recompiled = true
+platform = true
+level = "native"
 
 # The float-to-integer conversion of every cast, which truncates ST(0) and
 # pops it, result in edx:eax, under any rounding and precision control.
@@ -3887,17 +3890,8 @@ keeps.registers = ["edx"]
 level = "native"
 
 # The streams (civ3/crt/streams.cpp), on the platform's (platform/stream.h),
-# where the tester runs the original's: the golden master checks them. A
-# stream's FILE comes from the original's _getstream, which hands it out
-# locked.
-
-[_getstream]
-address = 0x00651c75
-recompiled = true
-
-[_unlock_file]
-address = 0x006511e6
-recompiled = true
+# where the tester runs the original's: the golden master checks them.
+# Native streams own their guest FILE and its locking bridge directly.
 
 [fopen]
 address = 0x0064b09f
@@ -4042,8 +4036,8 @@ level = "native"
 address = 0x0064c294
 recompiled = true
 
-# The original exit table and locking. These only support the recompiled
-# startup and exit; native object lifetimes need no copy of that machinery.
+# Exit tables and locks are used only by the recompiled baseline. The
+# native process uses host static lifetimes through the atexit/exit bridges.
 
 [_lockexit]
 address = 0x0064a1d5
@@ -4059,12 +4053,14 @@ recompiled = true
 
 [atexit]
 address = 0x0064a46e
-recompiled = true
+platform = true
+level = "native"
 
 [exit]
 address = 0x0064a10e
 noreturn = true
-recompiled = true
+platform = true
+level = "native"
 
 [_amsg_exit]
 address = 0x0064caf8

@@ -17,7 +17,7 @@
 
 #include <cstring>
 
-CIV3_RECOMPILED(atexit);
+CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_RECOMPILED(remark);
 CIV3_RECOMPILED(remark_parse_command_line);

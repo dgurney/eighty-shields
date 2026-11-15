@@ -21,7 +21,7 @@
 
 CIV3_HAND_WRITTEN(advisor_advice);
 CIV3_HAND_WRITTEN(advisors_can_close);
-CIV3_RECOMPILED(atexit);
+CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(surface_draw_text);
 CIV3_HAND_WRITTEN(sprite_draw_filtered);
 CIV3_HAND_WRITTEN(sprite_copy_surface);

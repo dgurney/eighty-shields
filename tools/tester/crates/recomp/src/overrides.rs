@@ -667,7 +667,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
         } else if dropped {
             &["dropped", "level"]
         } else if platform {
-            &["platform", "level"]
+            &["platform", "level", "noreturn"]
         } else if truthy(test) {
             &["test", "returns", "frame", "keeps", "level", "stray"]
         } else {

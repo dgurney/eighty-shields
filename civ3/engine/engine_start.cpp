@@ -24,7 +24,7 @@ CIV3_HAND_WRITTEN(engine_zero);
 CIV3_HAND_WRITTEN(debug_trace);
 CIV3_HAND_WRITTEN(sprite_construct);
 CIV3_HAND_WRITTEN(sprite_release);
-CIV3_RECOMPILED(atexit);
+CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(engine_cursor_sprite_release);
 CIV3_HAND_WRITTEN(engine_cursor_sprite_construct);
 CIV3_HAND_WRITTEN(engine_cursor_sprite_at_exit);

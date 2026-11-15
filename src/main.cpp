@@ -9,6 +9,9 @@
 #include "hle/hle.h"
 #include "platform/vfs.h"
 #include "rc/runtime.h"
+#ifdef CIV3_NATIVE_STARTUP
+#include "game_start.h"
+#endif
 
 #include <SDL3/SDL.h>
 #ifdef SDL_PLATFORM_IOS
@@ -256,9 +259,13 @@ int run(int argc, char** argv) {
 	m->initialised = true;
 
 	rc::attach_thread(kMainGuestStack, "main");
+#ifdef CIV3_NATIVE_STARTUP
+	start_game(rc::current_thread()->cpu);
+#else
 	RC_INFO("starting game at %08x", civ3_module.entry);
 	rc::guest_call(civ3_module.entry, {});
 	rc::process_exit(0);
+#endif
 }
 
 } // namespace

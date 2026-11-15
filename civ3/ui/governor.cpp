@@ -53,7 +53,7 @@ CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(picker_construct);
 CIV3_HAND_WRITTEN(picker_destruct);
 CIV3_HAND_WRITTEN(picker_close);
-CIV3_RECOMPILED(atexit);
+CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(close_popups);
 CIV3_RECOMPILED(mp_send_governor);
 

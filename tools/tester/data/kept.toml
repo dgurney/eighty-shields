@@ -1,6 +1,10 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
 
 [hand-written]
+exit = { frame = [], registers = [] }
+atexit = { frame = [], registers = [] }
+_unlock = { frame = [], registers = [] }
+_lock = { frame = [], registers = [] }
 _access = { frame = [], registers = [] }
 _chmod = { frame = [], registers = [] }
 _fflush_lk = { frame = [], registers = [] }

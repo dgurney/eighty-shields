@@ -705,8 +705,14 @@ functions stay recompiled for recompiled callers. The streams are the host's C
 library's (`fopen`, `fread`, `fgets` and the others: "The C runtime's streams"), called
 with `civ3::direct`. Allocation adapters call the platform's TLSF heap directly;
 there is no hand-written copy of the CRT's allocator, retries, locks or exit table.
-The remaining recompiled startup and exit use their original plumbing. Those
-functions need no replacement when startup and object lifetimes are native.
+The launcher enters WinMain through native startup (`src/game_start.cpp`),
+which constructs the game objects in their original order. Host `std::atexit`
+owns their static lifetimes (`platform/lifetime.h`); CRT lock bridges use
+host recursive mutexes. There is no CRT command-line/environment setup,
+initializer walker, exit-table allocation or CRT teardown on this path.
+Remaining recompiled CRT callers still share a TLS record and heap handle,
+and retain their float-conversion and multibyte setup. The all-recompiled
+baseline continues to run the original entry point and teardown.
 Fixed formatting calls use the host C library with host pointers and the integer
 types their formats expect. Unchecked file-supplied battle-log formats still use
 compatibility formatting; its code records why the conversions cannot be bounded
@@ -722,10 +728,12 @@ buffered files (`civ3/crt/streams.cpp`, on `platform/stream.h`): opened by the g
 paths through the platform's file system (`platform/file.h`), and in Windows' text
 mode where the game opens a stream in text mode, as its text files are written for
 it (CR LF read as LF, a Ctrl-Z ending what is read, LF written as CR LF). A `FILE` stays
-in guest memory, from the original's `_getstream`, as the game's handle on its
+in guest memory, owned by the stream adapter, as the game's handle on its
 stream: the game reads its end-of-file flag and its `_file`, and printf's and scanf's
 formatting call `_flsbuf`, `_filbuf` and `_ungetc_lk` for each byte, as its buffer
-stays empty. Nothing of the original's buffering, handle table or locks is left.
+stays empty. Recompiled formatters can still lock the critical section after
+the `FILE`. The adapter creates and releases it with the file; neither the
+CRT's stream table nor its global stream allocator needs initialization.
 
 These functions have `platform = true` in `overrides.toml`: the recompiler takes them
 as hand-written, and the tester runs the original in their place, as a `recompiled =

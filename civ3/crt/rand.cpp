@@ -3,7 +3,7 @@
 //
 // The sequence affects game setup (civ3/ui/front_end.cpp and player_setup.cpp),
 // city upkeep (civ3/game/city_upkeep.cpp) and save_nonce (save_body.cpp).
-// Host rand has a different sequence. While the CRT's startup and srand
+// Host rand has a different sequence. While srand and other CRT callers
 // remain recompiled, they and this adapter share the original TLS state;
 // the multiplication and extraction themselves need no original code.
 

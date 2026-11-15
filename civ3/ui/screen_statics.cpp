@@ -25,7 +25,7 @@
 
 #include <cstring>
 
-CIV3_RECOMPILED(atexit);
+CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(button_construct);
 CIV3_HAND_WRITTEN(picker_construct);
