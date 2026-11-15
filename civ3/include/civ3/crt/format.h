@@ -17,9 +17,17 @@ inline const char* string_arg(const rc::Cpu& c, uint32_t address) {
 // callers use only integer, character and string conversions. They
 // need neither a guest va_list nor the CRT's formatting engine. The result
 // stays in eax for callers that pass on sprintf's character count.
+//
+// The guest's sprintf takes no buffer size, so the first snprintf measures the
+// output and the second writes all of it: unbounded as the original, without
+// the host's deprecated sprintf.
 template <class... Args> uint32_t format(rc::Cpu& c, uint32_t buffer, uint32_t fmt, Args... args) {
-	const int n = std::sprintf(ptr(c, buffer), ptr(c, fmt), args...);
-	if (n >= 0) RC_AUDIT_WRITE(buffer, static_cast<uint32_t>(n) + 1);
+	const char* f = ptr(c, fmt);
+	int n = std::snprintf(nullptr, 0, f, args...);
+	if (n >= 0) {
+		n = std::snprintf(ptr(c, buffer), static_cast<size_t>(n) + 1, f, args...);
+		RC_AUDIT_WRITE(buffer, static_cast<uint32_t>(n) + 1);
+	}
 	c.eax = static_cast<uint32_t>(n);
 	return c.eax;
 }
