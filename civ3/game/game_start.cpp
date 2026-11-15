@@ -108,9 +108,8 @@ bool mp_human(const Cpu& c, int32_t i) {
 }
 
 // The Game::flags bit by which a random civilization goes first to one of
-// the culture group of a player on the same landmass, which the setup
-// leaves to the start [likely: the "culturally linked start locations"
-// rule].
+// the culture group of a player on the same landmass: the player setup's
+// "Culturally Linked Start Loc." rule.
 constexpr uint32_t culture_neighbours = 1u << 6;
 // The largest sea beside a start location that makes it coastal.
 constexpr int32_t coastal_sea = 20;
@@ -199,9 +198,17 @@ int32_t draw(Cpu& c, int32_t civ_count) {
 // `at`: with Game::flags' culture_neighbours, first one of the culture group
 // of another player of the game whose start location is on the same
 // landmass; else the first one in a drawn order that is playable and not in
-// play yet. -1 for none. The other players' races are those of their start
-// at this point (-1 but for the barbarians), so the culture groups compared
-// are the RACE array's record before the first, as the original's.
+// play yet. -1 for none.
+//
+// The game's bug, kept: the other players have no race until they start,
+// after every choice, so the culturally linked choice never finds their
+// culture, and only its draw is left. The original compares the culture
+// group of the RACE array's record before the first, whatever the heap holds
+// there (docs/re/departures.md, "The culture of a player not started"): in
+// its random-map games no group, the same, and in a scenario it can be the
+// American group, which brings in the Americas' civilizations. The network
+// game's start (0x005a1b20) compares the civilizations chosen in its lobby,
+// as the option was meant to.
 int32_t random_civ(Cpu& c, int32_t i, int32_t count, const uint8_t (&placed)[32]) {
 	const Scenario s = civ3::the_scenario(c);
 	const Map map = civ3::the_map(c);
@@ -212,7 +219,8 @@ int32_t random_civ(Cpu& c, int32_t i, int32_t count, const uint8_t (&placed)[32]
 			if (!playable(c, civ) || in_play(c, civ) || count < 1) continue;
 			for (int32_t k = 1; k <= count; ++k) {
 				if (k == i || !placed[k]) continue;
-				if (race(c, player_at(c, k).race()).culture_group() != race(c, civ).culture_group()) continue;
+				const int32_t other = player_at(c, k).race();
+				if (other < 0 || race(c, other).culture_group() != race(c, civ).culture_group()) continue;
 				const Tile here = civ3::direct_at<civ3::map::tile>(c, depth, map, map.start_locations()[u32(i)].get());
 				const Tile there = civ3::direct_at<civ3::map::tile>(c, depth, map, map.start_locations()[u32(k)].get());
 				if (landmass_at(c, there) == landmass_at(c, here)) return civ;

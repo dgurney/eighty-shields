@@ -34,6 +34,7 @@ differs from the original and isn't listed here is a bug.
 | [A city's order of no kind](#a-citys-order-of-no-kind) | A city's production of an order whose kind is none of 0, 1 and 2, from a save | A cost of 0 | The city's shields |
 | [A disease of a terrain past the records](#a-disease-of-a-terrain-past-the-records) | A city's area tile of terrain 14, from a scenario or save that gives it | No disease from it | Whether the original goes on at all |
 | [An advisor's title past its local](#an-advisors-title-past-its-local) | A popup's advisor directive whose two names make a title of more than 0x103 letters, from a scenario's labels | The title cut to 0x103 letters | Whether the original goes on at all |
+| [The culture of a player not started](#the-culture-of-a-player-not-started) | A new game's random rival with culturally linked start locations, after another player is placed | No culture group | The rivals' civilizations, and the C runtime's draws |
 
 ## Adding a case
 
@@ -560,3 +561,35 @@ reasons cite these sections by title, so a renamed section means updating them t
   never runs the original to its end, which fails a tester state ("Reachable states",
   tools/tester/README.md). The tester's long names (`advisor_names_at_global`) are 0x7f letters,
   which fit.
+
+## The culture of a player not started
+
+- **Where:** `game_start_players`, 0x005a0050, the random civilization of a rival with
+  culturally linked start locations (`Game::flags`' 0x40, 0x00a5267c): its comparisons of
+  culture groups at 0x005a085b (a hotseat game's AIs) and 0x005a0b87 (the others').
+- **When:** a player of a random civilization, and before it another player placed with a start
+  location and a civilization. The players start, and so get their race, only after every
+  choice (`player_start`, its calls from 0x005a0fa0 on), so each placed player's race is still
+  the -1 of their reset (`player_start` with -1, 0x005a01bd, before the choices).
+- **Original:** indexes the scenario's RACE array with that -1 and compares the culture group
+  of the record before the first (0x974 bytes before the array, its group 0x68 bytes before
+  it) with the candidate's: whatever the heap left there, the end of the block before the
+  array. Where it equals the candidate's group and the two start locations are on one
+  landmass, it takes the candidate, and skips the draw of the plain choice that follows. In
+  the build without hand-written code that memory holds 19, no group, in a random map's game
+  (the golden master's newgame and the world sessions), and 0, the American group, in
+  scenariolist's Earth scenario. Players have long reported both: an option that does
+  nothing, and one that brings in the Americas' civilizations.
+- **Rewrite:** a player without a race has no culture group: the culturally linked choice
+  finds none, and its draw and the plain choice's follow, as where the groups differ. The
+  option stays as broken as in the original's random-map games; the network game's start
+  (0x005a1b20) compares the civilizations chosen in its lobby, as the option was meant to.
+- **Differs:** which civilizations the random rivals get, and the C runtime's `rand` from then
+  on, one draw more for each rival whose choice the original took by the culture.
+- **Reached by:** every new game with culturally linked start locations, the default, and
+  rivals of a random civilization. The golden master's scenariolist session turns the option
+  off: its game took some rivals by the culture group 0 that the heap of the build without
+  hand-written code left before the array, which a build whose heap blocks land elsewhere
+  doesn't share.
+- **Known:** none needed: no state of the tester's gives the record before the first the
+  candidate's group (the original's block after a match, 0x005a0b9b, is never reached).

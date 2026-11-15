@@ -595,12 +595,14 @@ campaign = $campaigned;hash;quit
 # age of bronze.bix (Play the World's), the last file, UK.bic, then a page
 # up and two up, Earth (Huge).bic (Civilization III's), and Earth
 # (Standard).bic, and OK; cancel the player's set-up, open the list again
-# on Latest Scenario, OK, Egypt and OK, close the scenario's introduction,
-# end the turn.
+# on Latest Scenario, OK, Egypt, culturally linked start locations off
+# (their random rivals' choice is a departure: docs/re/departures.md, "The
+# culture of a player not started") and OK, close the scenario's
+# introduction, end the turn.
 scenariolist = wait idle;click 290 509;wait idle;click 290 509;wait idle;click 177 637;wait idle
 scenariolist += ;key END;wait idle;key PAGEUP;wait idle;key UP;wait idle;key UP;wait idle;click 186 157;wait idle
 scenariolist += ;click 972 744;wait idle;click 995 740;wait idle;click 290 509;wait idle;click 972 744;wait idle
-scenariolist += ;click 357 129;wait idle;click 968 740;wait idle;click 964 723;wait idle;hash
+scenariolist += ;click 357 129;wait idle;click 83 598;wait idle;click 968 740;wait idle;click 964 723;wait idle;hash
 scenariolist += ;key shift+RETURN;wait idle;hash;quit
 
 # As skirmish, then agree to withdraw, demand that Germany withdraws (which
