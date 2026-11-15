@@ -138,47 +138,31 @@ without a long run.
 - **Decisions.** When one item needs a decision these rules don't cover, record it on
   its issue and keep working on the rest.
 
-### Testing on Boat
+### Testing on Boat (only when explicitly requested)
 
-Development stays local; Boat tests run only when requested. Create a private
-sandbox with `boat new --name civ3-tests --no-env --ttl 7200`, then prepare it once:
-
-```sh
-tools/tests/boat.sh <sandbox-id> setup
-```
-
-This installs Ubuntu build dependencies and copies `game_gog/` (or `CIV3_DIR`)
-separately from the source. The sandbox needs a current Rust toolchain, as Boat's
-base image provides. Game files and caches stay under `/home/user/civ3-tests`,
-outside Boat's disposable `/tmp` and `~/.cache`.
+`tools/tests/boat.sh <sandbox-id> <mode>` uploads a fresh source snapshot
+(uncommitted and untracked files included, never local builds or `re/`), runs it
+remotely, and brings the results and a record of what was tested back to
+`build-boat/<run>/`. Local editing can continue meanwhile.
 
 ```sh
+boat new --name civ3-tests --no-env --ttl 7200                 # a private sandbox
+tools/tests/boat.sh <sandbox-id> setup                         # once: dependencies, game files
 tools/tests/boat.sh <sandbox-id> check                         # GCC + Clang, ctest, golden check
 tools/tests/boat.sh <sandbox-id> check --sessions=benchmark    # a shorter game check
 tools/tests/boat.sh <sandbox-id> tester --suites overrides --filter '<group>'
 tools/tests/boat.sh <sandbox-id> tester selfcheck
 tools/tests/boat.sh <sandbox-id> all                           # the whole checkpoint suite
-boat stop <sandbox-id>
+boat stop <sandbox-id>                                         # when finished
 ```
 
-Each run resumes the sandbox and uploads a fresh source snapshot, including
-uncommitted changes and untracked files that Git does not ignore, without local
-builds or `re/`. It builds and tests that copy while local editing can continue.
-The existing tester takes the remote machine's heavy-run lock and uses its CPUs
-at nice 19. Golden sessions use separate overlays and run without a GPU.
-For a desktop check, use `[Presentation] Backend=renderer` in the file named by
-`CIV3R_SETTINGS` and `SDL_RENDER_DRIVER=software`, with `CIV3R_HEADLESS=0` and
-`SDL_VIDEO_DRIVER=x11`; Boat's desktop is `DISPLAY=:0`.
-
-Results come back to `build-boat/<run>/`, including the source archive's SHA-256,
-local HEAD and changes, the remote path, command and test log. The source stays in
-the sandbox's run directory; `check` keeps its builds, and `all --keep` keeps the
-checkpoint's builds. Stop it when finished; resume retains the assets and caches.
-
-Reuse the sandbox ID in `build-boat/sandbox-id`. If its disk has expired, create a
-new sandbox and run `setup` again.
-Old run directories under `/home/user/civ3-tests/runs` can be removed after
-collecting results; keep `game` and `cache`.
+- Files stay under `/home/user/civ3-tests` (`game`, `cache`, and `runs`), since
+  Boat's `/tmp` and `~/.cache` are disposable. Old directories in `runs` can be
+  removed once their results are collected.
+- The sandbox has no GPU. For a desktop check, set `[Presentation]
+  Backend=renderer` in the file named by `CIV3R_SETTINGS`, with `CIV3R_HEADLESS=0`,
+  `SDL_VIDEO_DRIVER=x11` and `SDL_RENDER_DRIVER=software`; the desktop is
+  `DISPLAY=:0`.
 
 ### Tools
 
