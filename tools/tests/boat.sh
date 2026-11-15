@@ -117,7 +117,10 @@ printf '%s\n' "$sandbox" > "$repo/build-boat/sandbox-id"
 git diff --binary HEAD > "$results/changes.patch"
 boat scp "$scratch/source.tar.gz" "$sandbox:$run/source.tar.gz"
 boat scp "$results/source.txt" "$sandbox:$run/source.txt"
-boat ssh "$sandbox" "mkdir -p $run/src $run/results && tar -xzf $run/source.tar.gz -C $run/src"
+# The files take the time they are extracted (-m), not the checkout's: the
+# shared cargo target directory takes a source older than its last build for
+# one it built, and would run an earlier run's tools.
+boat ssh "$sandbox" "mkdir -p $run/src $run/results && tar -xzmf $run/source.tar.gz -C $run/src"
 printf -v command '%q ' bash "$run/src/tools/tests/boat.sh" --remote "$mode" "$@"
 printf -v log '%q' "$run/results/run.log"
 status=0
