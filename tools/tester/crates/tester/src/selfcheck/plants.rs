@@ -181,7 +181,6 @@ CIV3_CDECL(is_single_player) {
 	const uint32_t peer = rc::rd32(c.mem, civ3::globals::dplay_other);
 	return civ3::call_indirect(c, rc::rd32(c.mem, rc::rd32(c.mem, peer) + 0x14), {peer, 0, 1});
 }"#), fails: true },
-    Plant { name: "_unlock_fhandle", bug: r#"leaves the lock of the block's first handle"#, code: File("crt/osfhandle.cpp", &[(r#"LeaveCriticalSection, {entry(c, fh) + ioinfo_lock}"#, r#"LeaveCriticalSection, {rd32(c, block_slot(fh)) + ioinfo_lock}"#, 1)]), fails: true },
     Plant { name: "random_step", bug: r#"takes the bits from the state before the step"#, code: Text(r#"#include "civ3/game/random.h"
 namespace planted_random_step {
 double step(rc::Cpu&, civ3::Random rng) {
@@ -331,24 +330,8 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"#), fails: true }
     Plant { name: "dataio_read", bug: r#"returns the bytes it copied"#, code: File("engine/dataio.cpp", &[(r#"return static_cast<uint32_t>(recorded) + DataIO::header;"#, r#"return static_cast<uint32_t>(recorded <= size ? recorded : size) + DataIO::header;"#, 1)]), fails: true },
     Plant { name: "dataio_read", bug: r#"copies as memmove does over an overlapping block"#, code: File("engine/dataio.cpp", &[(r#"	civ3::copy_forward(c, block, bytes + DataIO::header,"#, r#"	std::memmove(c.mem + block, c.mem + bytes + DataIO::header,"#, 1)]), fails: true },
     Plant { name: "dataio_fail", bug: r#"takes the code without has_code"#, code: File("engine/dataio.cpp", &[(r#"const uint32_t error = !has_code ?"#, r#"const uint32_t error = !has_code && false ?"#, 1)]), fails: true },
-    Plant { name: "_dosmaperr", bug: r#"takes the last error of the EACCES range for EINVAL"#, code: File("crt/osfhandle.cpp", &[(r#"oserrno <= max_eacces_range"#, r#"oserrno < max_eacces_range"#, 1)]), fails: true },
-    Plant { name: "_read_lk", bug: r#"keeps the CR of a CR LF in text mode"#, code: File("crt/lowio.cpp", &[(r#"== lf) {
-				wr8(c, out++, lf);
-				src += 2;"#, r#"== lf) {
-				wr8(c, out++, cr);
-				src += 2;"#, 1)]), fails: true },
     // On the platform's file API (tests/platform/file.cpp).
-    Plant { name: "_sopen", bug: r#"opens a file for reading and writing for writing only"#, code: File("crt/lowio.cpp", &[(r#"case o_rdwr: access = file::reading | file::writing; break;"#, r#"case o_rdwr: access = file::writing; break;"#, 1)]), fails: true },
-    Plant { name: "_lseek_lk", bug: r#"seeks from the start whatever the origin"#, code: File("crt/lowio.cpp", &[(r#"file::seek(c, handle, offset, static_cast<file::Origin>(origin))"#, r#"file::seek(c, handle, offset, file::Origin::begin)"#, 1)]), fails: true },
-    Plant { name: "_write_lk", bug: r#"writes a binary buffer but its last byte"#, code: File("crt/lowio.cpp", &[(r#"file::write(c, entry.handle(), buf, count)"#, r#"file::write(c, entry.handle(), buf, count - 1)"#, 1)]), fails: true },
-    Plant { name: "_filbuf", bug: r#"takes the end of the file for an error"#, code: File("crt/stdbuf.cpp", &[(r#"(n ? ioerr : ioeof)"#, r#"(n ? ioeof : ioerr)"#, 1)]), fails: true },
-    Plant { name: "_flsbuf", bug: r#"seeks an appending handle to its start"#, code: File("crt/stdbuf.cpp", &[(r#"civ3__lseek, {fh, 0, seek_end}"#, r#"civ3__lseek, {fh, 0, 0}"#, 1)]), fails: true },
-    Plant { name: "_fseek_lk", bug: r#"refuses SEEK_END"#, code: File("crt/stdio.cpp", &[(r#"origin != seek_cur && origin != seek_end"#, r#"origin != seek_cur"#, 1)]), fails: true },
     Plant { name: "_onexit", bug: r#"grows the atexit table by one entry, not 4"#, code: File("crt/onexit.cpp", &[(r#"civ3__msize, {first}) + 0x10;"#, r#"civ3__msize, {first}) + 4;"#, 1)]), fails: true },
-    Plant { name: "_unlock_fhandle", bug: r#"returns 0, not the import's result"#, code: File("crt/osfhandle.cpp", &[(r#"	return civ3::call_import(c, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock});
-"#, r#"	civ3::call_import(c, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock});
-	return 0;
-"#, 1)]), fails: true },
     Plant { name: "eh_vector_destructor_iterator", bug: r#"destroys the elements from the first"#, code: File("crt/helpers.cpp", &[(r#"c.ecx = array.addr + n * size;"#, r#"c.ecx = array.addr + (static_cast<uint32_t>(count) - 1 - n) * size;"#, 1)]), fails: true },
     Plant { name: "eh_vector_destructor_iterator", bug: r#"pops no arguments"#, code: File("crt/helpers.cpp", &[(r#"CIV3_ADAPTER(eh_vector_destructor_iterator, civ3::crt::eh_vector_destructor_iterator);"#, r#"CIV3_REGISTERS(eh_vector_destructor_iterator) {
 	civ3::crt::eh_vector_destructor_iterator(c, A(0), A(1), static_cast<int32_t>(A(2)), A(3));

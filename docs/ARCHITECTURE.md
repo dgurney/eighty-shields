@@ -700,12 +700,33 @@ functions call the host's C library instead (#102, #286): such as `std::memset`,
 decimal and `atoi`. For the arguments these callers pass (the C locale, strings that
 don't overlap, comparisons only tested for zero) they do what the runtime's do; what
 the original's calls leave on the stack only don't-care reads read. Those runtime
-functions stay recompiled for recompiled callers. The heap, the streams (which go
-through the HLE's file system and the runtime's `FILE` in guest memory), `_ftol` (the
-x87 stack, and its edx, which callers read), the array iterators (which call guest
-constructors) and `sprintf` stay the original's, called with `civ3::direct`, and so
-do `rand`, `qsort`, `atexit` and the scenario loader's `strncpy`, whose results the
-game depends on as the original gives them.
+functions stay recompiled for recompiled callers. The streams are the host's C
+library's (`fopen`, `fread`, `fgets` and the others: "The C runtime's streams"), called
+with `civ3::direct`. The heap, `_ftol` (the x87 stack, and its edx, which callers read),
+the array iterators (which call guest constructors) and `sprintf` stay the original's,
+called with `civ3::direct`, and so do `rand`, `qsort`, `atexit` and the scenario
+loader's `strncpy`, whose results the game depends on as the original gives them.
+
+### The C runtime's streams
+
+The game's files go through the C runtime's streams, which are the host C library's
+buffered files (`civ3/crt/streams.cpp`, on `platform/stream.h`): opened by the guest's
+paths through the platform's file system (`platform/file.h`), and in Windows' text
+mode where the game opens a stream in text mode, as its text files are written for
+it (CR LF read as LF, a Ctrl-Z ending what is read, LF written as CR LF). A `FILE` stays
+in guest memory, from the original's `_getstream`, as the game's handle on its
+stream: the game reads its end-of-file flag and its `_file`, and printf's and scanf's
+formatting call `_flsbuf`, `_filbuf` and `_ungetc_lk` for each byte, as its buffer
+stays empty. Nothing of the original's buffering, handle table or locks is left.
+
+These functions have `platform = true` in `overrides.toml`: the recompiler takes them
+as hand-written, and the tester runs the original in their place, as a `recompiled =
+true` entry's ("Copies and their places", `tools/tester/README.md`), since what it
+compares is the original's guest memory, which the host's streams don't keep. The
+golden master checks them. Without the original's buffers, the heap's blocks after a
+stream's open land elsewhere than the original's, which only a read of memory that no
+object of its own set can see (`docs/re/departures.md`, "The culture of a player not
+started").
 
 ### What a hand-written function keeps
 

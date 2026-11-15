@@ -97,6 +97,11 @@ pub struct Override {
     /// (libraries.rs): it does what the original does on Windows without the
     /// library's work, which the tester does not compare.
     pub dropped: bool,
+    /// The platform's in the game: a C runtime function on the host's
+    /// (civ3/crt/streams.cpp), hand-written there, and in the tester the
+    /// original's, as a recompiled function that hand-written code calls.
+    /// The golden master checks it.
+    pub platform: bool,
     /// The places in it that the scan for code pointers takes for entries of
     /// their own from data that holds no pointer.
     pub strays: Vec<i64>,
@@ -134,6 +139,7 @@ impl Override {
             test: String::new(),
             level: String::new(),
             dropped: false,
+            platform: false,
             strays: Vec::new(),
             dead_args: false,
             constants: Vec::new(),
@@ -643,8 +649,10 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
         // A recompiled function is not called by the tester, and one that a
         // dedicated test covers gets no states of its own.
         let test = spec.get("test");
-        // The tester calls no entry of a dropped library either.
+        // The tester calls no entry of a dropped library either, and runs the
+        // original in place of the platform's.
         let dropped = flag_of(path, name, spec, "dropped")?;
+        let platform = flag_of(path, name, spec, "platform")?;
         let truthy = |v: Option<&Value>| match v {
             None => false,
             Some(Value::String(s)) => !s.is_empty(),
@@ -658,6 +666,8 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
             &["noreturn"]
         } else if dropped {
             &["dropped", "level"]
+        } else if platform {
+            &["platform", "level"]
         } else if truthy(test) {
             &["test", "returns", "frame", "keeps", "level", "stray"]
         } else {
@@ -858,6 +868,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 test: test.and_then(Value::as_str).unwrap_or("").to_string(),
                 level: level_text.to_string(),
                 dropped,
+                platform,
                 strays,
                 dead_args,
                 constants,

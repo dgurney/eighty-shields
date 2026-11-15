@@ -1,33 +1,14 @@
 // How the engine finds and reads its files: the reader of the `#KEY`
-// sections of the text files, the C runtime's stream it reads through, and
-// the file mapped into memory whole.
+// sections of the text files, through the C runtime's stream, and the file
+// mapped into memory whole.
 #pragma once
 
-#include "civ3/native.h"
+#include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3 {
-
-// The C runtime's FILE, as far as the reader looks at it.
-struct CrtFileLayout {
-	static constexpr bool partial = true;
-
-	gaddr<char> ptr;                   // 0x00
-	int32_t cnt;                       // 0x04
-	gaddr<char> base;                  // 0x08
-	uint32_t flag;                     // 0x0c, CrtFile::eof among others
-};
-static_assert(offsetof(CrtFileLayout, flag) == 0x0c);
-static_assert(sizeof(CrtFileLayout) <= 0x20);
-
-struct CrtFile : View<CrtFile, CrtFileLayout> {
-	using View::View;
-	CIV3_FIELDS(flag)
-
-	// _IOEOF: a read has reached the end of the file.
-	static constexpr uint32_t eof = 0x10;
-};
 
 // The text reader, 0x21c bytes: a text file open on a stream, read a line at a
 // time into a buffer of its own. The game has one global reader

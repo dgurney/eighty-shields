@@ -466,7 +466,7 @@ conditional branches those taken both ways and one way, how many blocks it never
 reaches and where the states stop (each block never reached that a reached one leads
 to, in game addresses), the least reached functions first. A function's tests are
 those of the groups that have it hand-written: an override's own, and the dedicated
-tests (dcl, text, flc, pcx, heap, sequence) for each function they drive.
+tests (dcl, text, flc, pcx, heap) for each function they drive.
 
 A test whose states never reach the original's interesting paths passes
 as well as one that covers them, so a function whose states reach less
@@ -871,7 +871,9 @@ log.
 A copy holds a function's bytes from its first to its last, up to 64 KiB, and a function that
 the copies only jump to may return through the slot of its source's return address. A
 recompiled function that hand-written code calls (`recompiled = true`) is copied like the others
-and lifted under its name. A hand-written function whose address a copy pushes (the scenario's
+and lifted under its name, and so is one that is the platform's in the game (`platform = true`, the C runtime's
+streams on the host's, `civ3/crt/streams.cpp`): the tester runs the original in its place, and the golden master
+checks the platform's. A hand-written function whose address a copy pushes (the scenario's
 records' constructors and destructors, which the array iterators call) is copied too: the copies
 push its game entry as it is, as hand-written code passes it, and the iterators' stubs call its
 copy.
@@ -1016,12 +1018,6 @@ deterministic mode's time zone, UTC, which the C runtime has set up already), th
 (every lock with its critical section) and its streams (`_iob` and those beyond it, reading, writing or both on an
 open handle, with a buffer of their own, the program's or none, part read or written, and those not in use as
 `_getstream` and `fclose` leave them). Such states are laid out one after another in the data region, which they fill.
-
-The call sequence (`sequence`, `crates/gen-core/src/sequence.rs`) runs the hand-written file functions together, and
-the recompiled ones, from the same states and runs of the originals (a test and its variant, as above): random
-sequences of fopen, fread, fwrite, fseek, ftell, fclose and the others, mostly on the streams the fopens before them
-returned, each call noted in the call log with its result, errno, `_doserrno` and a hash of `_iob`, the handle table's
-first block and the file system.
 
 ### Dedicated tests
 

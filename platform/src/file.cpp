@@ -244,20 +244,29 @@ template <class Buf> Transfer write_from(Handle h, Buf at, uint32_t count) {
 
 } // namespace
 
-Opened open(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition) {
+namespace {
+
+// open()'s and open_stream()'s descriptor of the file.
+struct Fd {
+	int fd;
+	Error error;
+	bool existed;
+};
+Fd open_fd(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition, bool append) {
 	const std::string name = guest_path(c, path);
-	if (!valid_name(name)) return {0, Error::invalid_name, false};
+	if (!valid_name(name)) return {-1, Error::invalid_name, false};
 	auto host = vfs::to_host(name);
-	if (!host) return {0, Error::path_not_found, false};
+	if (!host) return {-1, Error::path_not_found, false};
 	sys_stat_t st;
 	const bool exists = sys_stat(*host, &st) == 0;
 	const bool keeps = disposition == Disposition::open_existing || disposition == Disposition::open_always;
 	if (access & writing || disposition != Disposition::open_existing) {
 		// Opening for update keeps the contents; creating or truncating doesn't.
 		host = vfs::to_host_write(name, exists && keeps);
-		if (!host) return {0, Error::path_not_found, exists};
+		if (!host) return {-1, Error::path_not_found, exists};
 	}
 	int flags = access & reading && access & writing ? O_RDWR : access & writing ? O_WRONLY : O_RDONLY;
+	if (append) flags |= O_APPEND;
 	switch (disposition) {
 	case Disposition::open_existing: break;
 	case Disposition::truncate_existing:
@@ -267,24 +276,57 @@ Opened open(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition) 
 	case Disposition::open_always: flags |= O_CREAT; break;
 	case Disposition::create_always: flags |= O_CREAT | O_TRUNC; break;
 	case Disposition::create_new:
-		if (exists) return {0, Error::exists, true};
+		if (exists) return {-1, Error::exists, true};
 		flags |= O_CREAT | O_EXCL;
 		break;
 	}
-	if (exists && is_dir(st)) return {0, Error::is_directory, true};
+	if (exists && is_dir(st)) return {-1, Error::is_directory, true};
 	if (!exists && !(flags & O_CREAT)) {
 		RC_DEBUG("open(%s): not found", name.c_str());
-		return {0, missing(name), false};
+		return {-1, missing(name), false};
 	}
 	const int fd = sys_open(*host, flags);
 	if (fd < 0) {
 		RC_DEBUG("open(%s): %s", name.c_str(), std::strerror(errno));
-		return {0, errno == ENOENT ? missing(name) : from_errno(errno), exists};
+		return {-1, errno == ENOENT ? missing(name) : from_errno(errno), exists};
 	}
 	if (access & writing || disposition != Disposition::open_existing) vfs::written(name);
-	const Handle h = add(fd, access);
-	RC_TRACE("open(%s) -> fd %d, handle %08x", name.c_str(), fd, h);
-	return {h, Error::none, exists};
+	RC_TRACE("open(%s) -> fd %d", name.c_str(), fd);
+	return {fd, Error::none, exists};
+}
+
+} // namespace
+
+Opened open(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition) {
+	const Fd f = open_fd(c, path, access, disposition, false);
+	if (f.fd < 0) return {0, f.error, f.existed};
+	return {add(f.fd, access), Error::none, f.existed};
+}
+
+OpenedStream open_stream(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition, bool append) {
+	const Fd f = open_fd(c, path, access, disposition, append);
+	if (f.fd < 0) return {nullptr, 0, f.error};
+	const bool both = access & reading && access & writing;
+	const char* mode = both ? (append ? "a+b" : "r+b") : access & writing ? (append ? "ab" : "wb") : "rb";
+#ifdef _WIN32
+	std::FILE* stream = _fdopen(f.fd, mode);
+#else
+	std::FILE* stream = fdopen(f.fd, mode);
+#endif
+	if (!stream) {
+		const Error e = from_errno(errno);
+		sys_close(f.fd);
+		return {nullptr, 0, e};
+	}
+	return {stream, add(f.fd, access), Error::none};
+}
+
+Error close_stream(Handle file, std::FILE* stream) {
+	{
+		std::lock_guard lk(g_lock);
+		if (const auto i = slot(file)) g_files[*i].fd = -1;
+	}
+	return std::fclose(stream) == 0 ? Error::none : from_errno(errno);
 }
 
 Error close(rc::Cpu&, Handle file) {

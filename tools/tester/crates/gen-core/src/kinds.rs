@@ -28,7 +28,6 @@ pub const EH_SIZES: [i64; 32] = [
     13508, 13528,
 ];
 pub const QSORT_SIZES: [i64; 2] = [4, 8];
-pub const FGETS_COUNTS: [i64; 2] = [260, 511];
 pub const ELEMENT_SIZE_EDGES: [i64; 7] = [8, 16, 24, 72, 312, 1596, 13528];
 // rand_int's limits: of its low word only, so 0x10000 is 0 (66 of its 259
 // callers pass a computed count or sum, which nothing bounds to a word; the
@@ -211,7 +210,6 @@ pub fn edge_turns(base: &str) -> Option<i64> {
         "array" | "pointer" | "zeros" | "callback" | "callback-or-null" | "object" | "id-slots" | "tile" => 1,
         "element" => 5,
         "pointer-or-null" => 2,
-        "io-buffer" => 4,
         "world-player" | "trade-city" => 3,
         "bool" | "history" => 2,
         "game" | "trade-net" | "continent" => 1,
@@ -229,11 +227,10 @@ pub fn format_turns(base: &str) -> Option<i64> {
 /// WORLD_KINDS' entry: the kinds that need the stdio world.
 pub fn world_turns(base: &str) -> Option<i64> {
     Some(match base {
-        "fh" | "path" | "prefs-default" => 6,
-        "fh-in-table" | "flush-stream" | "find-handle" | "prefs-line" => 2,
-        "stream" | "stream-index" | "filetime" | "prefs-setup" => 4,
-        "write-stream" | "input-stream" | "find-data" | "prefs-text" => 1,
-        "fopen-mode" => objects::FOPEN_MODES.len() as i64,
+        "path" | "prefs-default" => 6,
+        "find-handle" | "prefs-line" => 2,
+        "stream" | "filetime" | "prefs-setup" => 4,
+        "write-stream" | "find-data" | "prefs-text" => 1,
         "find-pattern" => 7,
         "prefs-key" => 5,
         _ => return None,

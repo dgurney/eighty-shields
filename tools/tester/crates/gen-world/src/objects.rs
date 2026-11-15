@@ -8,7 +8,6 @@ use crate::world::{self, TILE, pick_cum, write_words};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{DATA, ESP0, GenError, game_place};
 use civ3_gen::layout::{DATA_END, Layout};
-use civ3_gen::pack::choice_bytes;
 use civ3_gen::random::Random;
 use civ3_gen::state::{M32, Sparse, State, Where};
 use civ3_gen::templates::ESP_SHIFT;
@@ -50,7 +49,6 @@ pub const EH_SIZES: [i64; 32] = [
     1756, 2420, 5056, 8420, 13504, 13508, 13528,
 ];
 pub const QSORT_SIZES: [i64; 2] = [4, 8];
-pub const FGETS_COUNTS: [i64; 2] = [260, 511];
 pub const ELEMENT_SIZES: [(&str, &[i64]); 3] = [("qsort", &QSORT_SIZES), ("shortsort", &QSORT_SIZES), ("swap", &QSORT_SIZES)];
 pub const ELEMENT_SIZE_EDGES: [i64; 7] = [8, 16, 24, 72, 312, 1596, 13528];
 /// A character as the game's callers pass one: a byte of a text, unsigned (0 to 255) or
@@ -100,70 +98,22 @@ pub const DOUBLE_EDGES: [u64; 38] = [
 /// The rounding controls: to nearest, down, up and towards zero.
 pub const ROUNDING_EDGES: [i64; 4] = [0, 1, 2, 3];
 
-// The C runtime's file functions' numbers (files.rs): _open's flags (each access, invalid
-// ones, text and binary, appending, creating, truncating, exclusive, temporary and the
-// hints), share flags, permission modes, seek origins, Win32 errors (the ones _dosmaperr's
-// table lists, its ranges of EACCES and ENOEXEC and those around them), _setmode's modes,
-// fread's and fwrite's sizes and counts, byte counts around _write_lk's 0x400 and the
-// buffer's 0x1000, and offsets around the buffer and the files.
-pub const OFLAG_EDGES: [i64; 24] = [
-    0, 1, 2, 3, 0x8000, 0x4000, 0x8001, 0x4002, 0x8108, 0x301, 0x8501, 0x4102, 0x80, 0x40, 0x1000, 0x20, 0x10, 0x30,
-    0xC000, 0x702, 0x200, 0x8303, 0x4109, 0xFFFFFFFF,
-];
-pub const OFLAG_BITS: [i64; 11] = [0x8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x1000, 0x4000, 0x8000];
-pub const SHFLAG_EDGES: [i64; 7] = [0x40, 0x10, 0x20, 0x30, 0, 0x50, M32];
-pub const PMODE_EDGES: [i64; 5] = [0x180, 0x80, 0x100, 0, M32];
-/// A seek's origin, as every caller passes one (fseek's 90 and _lseek's 6): SEEK_SET,
-/// SEEK_CUR or SEEK_END.
-pub const SEEK_EDGES: [i64; 3] = [0, 1, 2];
-pub const DOS_ERRORS: [i64; 45] = [
-    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 33, 53, 65, 67, 80, 82, 83, 84, 86, 87, 89, 108, 109, 112,
-    114, 128, 129, 130, 131, 132, 145, 158, 161, 164, 167, 183, 206, 215,
-];
-/// DOS_ERRORS, around the table's ranges, and the largest error the platform sets,
-/// ERROR_INVALID_PIXEL_FORMAT: limits.toml's _dosmaperr.
-pub const DOS_ERROR_EDGES: [i64; 56] = [
-    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 33, 53, 65, 67, 80, 82, 83, 84, 86, 87, 89, 108, 109, 112,
-    114, 128, 129, 130, 131, 132, 145, 158, 161, 164, 167, 183, 206, 215, 0, 14, 19, 36, 37, 187, 188, 202, 203, 1006, 2000,
-];
-pub const FILE_MODE_EDGES: [i64; 6] = [0x4000, 0x8000, 0, 0xC000, 0x18000, M32];
 /// _access's modes, as its calls pass: 0 (existence) at 0x0054c9c2, 0x005f7834 and
 /// 0x0062a2d7, else 4 (read), at the scenario resolver's callers too (0x00598c18,
 /// 0x00598fef).
 pub const ACCESS_MODE_EDGES: [i64; 2] = [0, 4];
-/// fread's and fwrite's element sizes among the edge states: their callers' constants 1,
-/// 4, 5, 16 and 256, and fputs' (0x0064838d), which it compares with 1 first; never 0.
-pub const IO_SIZE_EDGES: [i64; 5] = [1, 4, 5, 16, 256];
-pub const IO_ELEMENTS_EDGES: [i64; 9] = [1, 0, 2, 3, 0x10, 0x100, 0x1000, 0x2000, 0x10000];
-pub const IO_COUNT_EDGES: [i64; 12] = [0, 1, 2, 0x3FF, 0x400, 0x401, 0x800, 0xFFF, 0x1000, 0x1001, 0x1800, 0x2000];
-pub const FILE_OFFSET_EDGES: [i64; 11] = [0, 1, M32, 0x10, 0xFFF, 0x1000, 0x1001, 0x1800, (-0x1000i64) & M32, 0x7FFFFFFF, 0x80000000];
-/// The most bytes of an io-buffer: more would leave the files no room.
-pub const IO_BUFFER_MAX: i64 = 0x2000;
-pub const FILE_NUMERIC: [(&str, &[i64]); 11] = [
-    ("access-mode", &ACCESS_MODE_EDGES), ("oflag", &OFLAG_EDGES), ("shflag", &SHFLAG_EDGES), ("pmode", &PMODE_EDGES),
-    ("seek-origin", &SEEK_EDGES), ("dos-error", &DOS_ERROR_EDGES), ("file-mode", &FILE_MODE_EDGES),
-    ("io-size", &IO_SIZE_EDGES), ("io-elements", &IO_ELEMENTS_EDGES), ("io-count", &IO_COUNT_EDGES),
-    ("file-offset", &FILE_OFFSET_EDGES),
-];
+pub const FILE_NUMERIC: [(&str, &[i64]); 1] = [("access-mode", &ACCESS_MODE_EDGES)];
 
 /// A file kind's edge values.
 pub fn file_numeric_edges(base: &str) -> Option<&'static [i64]> {
     FILE_NUMERIC.iter().find(|(n, _)| *n == base).map(|(_, e)| *e)
 }
 
-/// fopen's modes: each of r, w and a, with + and t or b (twice, as fopen refuses), the
-/// hints c, n, S, R, T and D, and modes that are not.
-pub const FOPEN_MODES: [&[u8]; 32] = [
-    b"r", b"rb", b"w", b"wb", b"a", b"ab", b"r+", b"r+b", b"rb+", b"w+", b"w+b", b"a+", b"a+b", b"rt", b"wt", b"at", b"r+t",
-    b"rbt", b"rbb", b"r++", b"wc", b"rn", b"wS", b"rR", b"wT", b"wD", b"rSR", b"wTT", b"x", b"", b"+r", b"rq",
-];
 /// The kinds that need the stdio world (files::make_world): handles, streams and file
 /// names, with their numbers of edge cases.
-pub const WORLD_KINDS: [(&str, i64); 18] = [
-    ("fh", 6), ("fh-in-table", 2), ("stream", 4), ("flush-stream", 2), ("write-stream", 1), ("input-stream", 1),
-    ("stream-index", 4), ("path", 6), ("fopen-mode", FOPEN_MODES.len() as i64), ("find-pattern", 7), ("find-handle", 2),
-    ("find-data", 1), ("filetime", 4), ("prefs-key", 5), ("prefs-text", 1), ("prefs-line", 2), ("prefs-default", 6),
-    ("prefs-setup", 4),
+pub const WORLD_KINDS: [(&str, i64); 12] = [
+    ("stream", 4), ("write-stream", 1), ("path", 6), ("find-pattern", 7), ("find-handle", 2), ("find-data", 1),
+    ("filetime", 4), ("prefs-key", 5), ("prefs-text", 1), ("prefs-line", 2), ("prefs-default", 6), ("prefs-setup", 4),
 ];
 /// The atexit table's numbers of entries among the edge cases (which _onexit grows past
 /// 32; never none, as __onexitinit ends the process without one).
@@ -434,58 +384,7 @@ pub fn length(rng: &mut Random) -> i64 {
 
 /// A random value of one of FILE_NUMERIC's kinds.
 pub fn file_numeric(rng: &mut Random, base: &str) -> i64 {
-    let r = rng.random();
-    if r < 0.15 {
-        return rng.choice(file_numeric_edges(base).expect("a kind of FILE_NUMERIC"));
-    }
-    match base {
-        "oflag" => {
-            let mut v = rng.choice(&[0, 1, 2, 2, 3]);
-            for b in OFLAG_BITS {
-                if rng.random() < 0.25 {
-                    v |= b;
-                }
-            }
-            v
-        }
-        "shflag" => {
-            if r < 0.9 { rng.choice(&[0x10, 0x20, 0x30, 0x40]) } else { rng.getrandbits(32) }
-        }
-        "pmode" => {
-            if r < 0.9 { rng.choice(&[0x80, 0x100, 0x180]) } else { rng.getrandbits(32) }
-        }
-        "seek-origin" => rng.randrange_to(3),
-        "dos-error" => {
-            if r < 0.7 {
-                rng.choice(&DOS_ERRORS)
-            } else if r < 0.9 {
-                rng.randrange_to(300)
-            } else {
-                rng.randrange_to(2001)
-            }
-        }
-        "file-mode" => {
-            if r < 0.9 { rng.choice(&[0x4000, 0x8000]) } else { rng.getrandbits(32) }
-        }
-        "access-mode" => rng.choice(&ACCESS_MODE_EDGES),
-        "io-size" => rng.choice(&IO_SIZE_EDGES),
-        "io-elements" => {
-            if r < 0.6 {
-                rng.randrange(1, 0x20)
-            } else if r < 0.9 {
-                rng.randrange(0x20, 0x300)
-            } else {
-                rng.randrange(0xF00, 0x1200)
-            }
-        }
-        "io-count" => {
-            if r < 0.4 { rng.randrange_to(0x20) } else { rng.randrange(0x20, 0x2000) }
-        }
-        // file-offset: mostly within or just past the files, also backwards.
-        _ => {
-            if r < 0.85 { rng.randrange(-0x100, 0x1C80) & M32 } else { rng.getrandbits(32) }
-        }
-    }
+    rng.choice(file_numeric_edges(base).expect("a kind of FILE_NUMERIC"))
 }
 
 /// A random value of the numeric kinds that are dwords (DWORD_KINDS): numeric()'s
@@ -749,8 +648,6 @@ fn place_name(rng: &mut Random, lay: &mut Layout, st: &mut State, name: &[u8]) -
 }
 
 /// The running totals of the weights that world_value picks its cases by.
-const FH_IN_TABLE_CUM: [f64; 2] = [3.0, 4.0];
-const FH_CUM: [f64; 6] = [12.0, 15.0, 16.0, 17.0, 18.0, 20.0];
 const STREAM_CUM: [f64; 4] = [14.0, 17.0, 19.0, 20.0];
 const PATH_CUM: [f64; 6] = [10.0, 13.0, 14.0, 16.0, 18.0, 19.0];
 const PATTERN_CUM: [f64; 7] = [4.0, 7.0, 9.0, 12.0, 13.0, 14.0, 15.0];
@@ -759,18 +656,11 @@ const FILETIME_CUM: [f64; 4] = [10.0, 11.0, 12.0, 16.0];
 /// A value of one of WORLD_KINDS from the state's stdio world: in an edge state the
 /// edge'th of the kind's cases, otherwise mostly the usual one.
 ///
-/// - fh: an open handle, a closed one, -1, _nhandle, INT32_MAX or any below _nhandle;
-///   fh-in-table an open or a closed one only (for the functions that do not check);
 /// - stream: one in use, one not, a standard one (_iob's first three) or one beyond _iob;
-///   flush-stream one in use that fopen gave, as fflush's one caller passes the stream it
-///   opened, having returned where the open failed (0x00597070); write-stream the stream
-///   that the game's writers of a scenario's or a save's records write to
-///   (files::write_stream);
-/// - stream-index: the index in __piob of a stream there, in use or not (1, 19, 20 and the
-///   last among the edge states);
+///   write-stream the stream that the game's writers of a scenario's or a save's records
+///   write to (files::write_stream);
 /// - path: the name of a file, one that no file has, a directory, a read-only file,
 ///   another name, or "";
-/// - fopen-mode: one of FOPEN_MODES, or random letters;
 /// - find-pattern: a pattern of a directory search, a file's name, "*", "*.*", one with
 ///   wildcards in the middle, a name no file has, one too long for a file's or "", now and
 ///   then after a directory;
@@ -792,71 +682,10 @@ pub fn world_value(rng: &mut Random, lay: &mut Layout, st: &mut State, w: &mut W
     let pool_or_iob = |rng: &mut Random, pool: &[i64], iob: i64, low: i64| {
         if pool.is_empty() { iob + rng.randrange(low, files::IOB_ENTRIES) * files::FILE_STRUCT } else { rng.choice(pool) }
     };
-    let (base, edge) = if base == "fh-in-table" {
-        ("fh", Some(edge.unwrap_or_else(|| pick_cum(rng, &FH_IN_TABLE_CUM))))
-    } else {
-        (base, edge)
-    };
     match base {
         "write-stream" => {
             let roomy = lay.wide_end.is_some();
             Ok(Val::Int(files::write_stream(rng, lay, st, w, roomy)?))
-        }
-        "input-stream" => {
-            // A stream that the input functions read (_input's, _inc's): one reading, or
-            // one not in use, which their first read sets up.
-            let joined: Vec<i64> = w.read_streams.iter().chain(&w.idle_streams).copied().collect();
-            let pool = if joined.is_empty() { &w.streams } else { &joined };
-            Ok(Val::Int(pool_or_iob(rng, pool, w.iob, 0)))
-        }
-        "flush-stream" => {
-            // A stream in use that fopen gave: none of the standard ones, in _iob or past it.
-            let e = match edge {
-                Some(e) => e,
-                None => rng.randrange_to(2) as usize,
-            };
-            let opened: Vec<i64> = w.streams.iter().copied().filter(|s| !w.std_streams.contains(s)).collect();
-            let chosen: Vec<i64> = opened.iter().copied().filter(|s| w.iob_streams.contains(s) == (e == 0)).collect();
-            let pool = if !chosen.is_empty() {
-                &chosen
-            } else if !opened.is_empty() {
-                &opened
-            } else {
-                &w.streams
-            };
-            Ok(Val::Int(pool_or_iob(rng, pool, w.iob, 3)))
-        }
-        "stream-index" => {
-            // The index in __piob of a stream there, in use or not: _getstream (0x00651c75)
-            // locks each from 3 on to look for a free one, _flsall (0x0064c5f6) each from 0,
-            // and 0x0064b8b3 stdout's, 1. The edge states are each side of _iob's 20, which
-            // _lock_file2 tells apart.
-            let made: Vec<i64> = w.table.iter().enumerate().filter(|(_, a)| **a != 0).map(|(i, _)| i as i64).collect();
-            let Some(last) = made.last() else {
-                return Ok(Val::Int(1));
-            };
-            if let Some(e) = edge {
-                let want = [1, 19, 20, *last][e % 4];
-                if made.contains(&want) {
-                    return Ok(Val::Int(want));
-                }
-            }
-            Ok(Val::Int(rng.choice(&made)))
-        }
-        "fh" => {
-            let e = match edge {
-                Some(e) => e,
-                None => pick_cum(rng, &FH_CUM),
-            };
-            if e == 0 && !w.open_fhs.is_empty() {
-                return Ok(Val::Int(rng.choice(&w.open_fhs)));
-            }
-            if e == 1 && !w.closed_fhs.is_empty() {
-                return Ok(Val::Int(rng.choice(&w.closed_fhs)));
-            }
-            // Else -1, a stream's _file where it is not open, or a handle of the table that
-            // is neither (the game's handles are its streams').
-            Ok(Val::Int(if (2..=4).contains(&e) { M32 } else { rng.randrange_to(w.nhandle) }))
         }
         "stream" => {
             let e = match edge {
@@ -897,23 +726,6 @@ pub fn world_value(rng: &mut Random, lay: &mut Layout, st: &mut State, w: &mut W
                 named.extend(files::OTHER_NAMES.iter().map(|n| Cow::Borrowed(*n)));
             }
             let name = rng.choice_ref(&named);
-            place_name(rng, lay, st, name)
-        }
-        "fopen-mode" => {
-            let made;
-            let name: &[u8] = match edge {
-                Some(e) => FOPEN_MODES[e],
-                None if rng.random() < 0.9 => rng.choice(&FOPEN_MODES),
-                None => {
-                    let n = rng.randrange(1, 6) as usize;
-                    const LETTERS: [i64; 13] = [
-                        b'r' as i64, b'w' as i64, b'a' as i64, b'b' as i64, b'+' as i64, b't' as i64, b'c' as i64,
-                        b'n' as i64, b'S' as i64, b'R' as i64, b'T' as i64, b'D' as i64, b'x' as i64,
-                    ];
-                    made = choice_bytes(rng, 1, &LETTERS, n);
-                    &made
-                }
-            };
             place_name(rng, lay, st, name)
         }
         "find-pattern" => {

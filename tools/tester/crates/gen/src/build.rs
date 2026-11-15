@@ -174,9 +174,9 @@ pub fn link_variants(tests: Vec<Test>, keep: &[bool]) -> Vec<Test> {
 pub fn assembly_order(tests: &[Test]) -> Vec<usize> {
     let rank = |t: &Test| -> usize {
         if t.suite != "overrides" {
-            return 6;
+            return 5;
         }
-        ["dcl", "text", "flc", "pcx", "heap", "sequence"].iter().position(|g| *g == t.group).unwrap_or(6)
+        ["dcl", "text", "flc", "pcx", "heap"].iter().position(|g| *g == t.group).unwrap_or(5)
     };
     let mut order: Vec<usize> = (0..tests.len()).collect();
     order.sort_by_key(|k| rank(&tests[*k]));

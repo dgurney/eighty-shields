@@ -1,64 +1,33 @@
-// The C runtime's stream and file-system helpers (MSVC 6, multithreaded):
-// rewinding a stream, reading a line from one and flushing streams, and
-// the file system's attributes, directories, renames and searches.
+// The C runtime's file-system functions (MSVC 6, multithreaded): a file's
+// deletion, attributes and rename, directories, and the searches of a
+// directory's files.
 //
-// The streams' and handles' locks, the buffering, the low-level I/O and
-// errno are the runtime's other functions. The file system is the
-// platform's (platform/file.h), whose errors errno gets as the Win32 errors
-// they stand for.
+// The file system is the platform's (platform/file.h), whose errors errno
+// gets as the Win32 errors they stand for, through the runtime's own
+// mapping (_dosmaperr, recompiled).
 
-#include "civ3/crt/lowio.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 #include "platform/file.h"
 
 namespace file = platform::file;
 
-CIV3_HAND_WRITTEN(_errno);
-CIV3_HAND_WRITTEN(_dosmaperr);
-CIV3_HAND_WRITTEN(_lock_file);
-CIV3_HAND_WRITTEN(_unlock_file);
-CIV3_HAND_WRITTEN(_lseek);
-CIV3_HAND_WRITTEN(_flush);
-CIV3_HAND_WRITTEN(_filbuf);
-CIV3_HAND_WRITTEN(_fflush_lk);
-CIV3_RECOMPILED(flsall);
+CIV3_RECOMPILED(_errno);
+CIV3_RECOMPILED(__doserrno);
+CIV3_RECOMPILED(_dosmaperr);
 
 namespace {
 
 using civ3::FindData;
 using civ3::FindDataLayout;
 
-constexpr uint32_t eof = 0xFFFFFFFFu, failed = 0xFFFFFFFFu;
-
-// FILE's fields.
-constexpr uint32_t file_ptr = 0, file_cnt = 4, file_flag = 0xc, file_file = 0x10;
-// _flag bits: _IOREAD, _IOWRT, _IOEOF, _IOERR, _IORW and _IOCOMMIT (fopen's
-// "c", which makes a flush commit the file to disk too).
-constexpr uint32_t ioread = 0x1, iowrt = 0x2, ioeof = 0x10, ioerr = 0x20, iorw = 0x80, iocommit = 0x4000;
-
-// The ioinfo entries of the low-level handles, 32 to a block of __pioinfo;
-// osfile's FEOFLAG bit.
-constexpr uint32_t ioinfo_size = 0x24, ioinfo_osfile = 4;
-constexpr uint8_t feoflag = 0x02;
-
-// flsall's mode FFLUSHNULL (fflush(NULL): the streams being written, and
-// whether any failed).
-constexpr uint32_t fflushnull = 0;
-
-// errno values, Win32 errors and FILE_ATTRIBUTE_NORMAL.
-constexpr uint32_t enoent = 2, einval = 0x16;
-constexpr uint32_t error_already_exists = 0xb7;
+// errno values, Win32 errors and FILE_ATTRIBUTE_NORMAL, and _access's write
+// permission.
+constexpr uint32_t enoent = 2, eacces = 0xd, einval = 0x16;
+constexpr uint32_t error_access_denied = 5, error_already_exists = 0xb7;
 constexpr uint32_t file_attribute_normal = 0x80;
+constexpr uint32_t access_write = 2;
 
-// The address of the slot of __pioinfo that holds a handle's block: the
-// original shifts the handle arithmetically, so a negative one indexes below
-// the table.
-uint32_t pioinfo_slot(uint32_t fh) {
-	return civ3::globals::__pioinfo + 4 * static_cast<uint32_t>(static_cast<int32_t>(fh) >> 5);
-}
-
-uint32_t rd(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 void wr(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 
 // A FILETIME as the C runtime's time_t: the seconds since 1970, of 32 bits
@@ -100,88 +69,30 @@ void fill(rc::Cpu& c, FindData data, const file::Entry& e) {
 
 } // namespace
 
-// Flushes the stream, clears its error and end-of-file flags and its
-// handle's end-of-file flag (that of the runtime's spare ioinfo entry,
-// __badioinfo, for a stream without a handle), lets an update stream read
-// or write next, and seeks to the start. What the seek returns is lost:
-// eax is what _unlock_file leaves.
-void civ3::crt::rewind(rc::Cpu& c, gaddr<CrtFile> stream_) {
-	const uint32_t stream = stream_.addr, fh = rd(c, stream + file_file);
-	civ3::call(c, civ3__lock_file, {stream});
-	civ3::call(c, civ3__flush, {stream});
-	wr(c, stream + file_flag, rd(c, stream + file_flag) & ~(ioerr | ioeof));
-	const uint32_t info = fh == 0xFFFFFFFFu ? civ3::globals::__badioinfo : rd(c, pioinfo_slot(fh)) + (fh & 31) * ioinfo_size;
-	rc::wr8(c.mem, info + ioinfo_osfile, rc::rd8(c.mem, info + ioinfo_osfile) & ~feoflag);
-	const uint32_t flag = rd(c, stream + file_flag);
-	if (flag & iorw) wr(c, stream + file_flag, flag & ~(ioread | iowrt));
-	civ3::call(c, civ3__lseek, {fh, 0, 0});
-	civ3::call(c, civ3__unlock_file, {stream});
+// Deletes a file: 0, or -1 with errno from the platform's error.
+int32_t civ3::crt::remove(rc::Cpu& c, gaddr<const char> path) {
+	const file::Error e = file::remove(c, path.addr);
+	if (e == file::Error::none) return 0;
+	civ3::call(c, civ3__dosmaperr, {file::windows_error(e)});
+	return -1;
 }
 
-// Reads up to n - 1 characters, through a newline, which it keeps, and
-// terminates them. Returns the buffer, or null for n <= 0 (without locking
-// the stream or writing the buffer) or when the stream ends before a
-// character is read (the buffer then stays as it was). A stream that ends
-// or fails after some characters returns them as a line. The original counts
-// n down in its own argument slot, which holds n at a direct call too.
-civ3::gaddr<char> civ3::crt::fgets(rc::Cpu& c, gaddr<char> buffer, int32_t n, gaddr<CrtFile> stream_) {
-	const uint32_t buf = buffer.addr, stream = stream_.addr, count = c.esp + 8;
-	if (n <= 0) return 0;
-	uint32_t line = buf, next = buf;
-	civ3::call(c, civ3__lock_file, {stream});
-	bool terminate = true;
-	for (;;) {
-		const uint32_t left = rd(c, count) - 1;
-		wr(c, count, left);
-		if (!left) break;
-		// getc: the buffer's next character, or _filbuf's once it is empty.
-		const uint32_t cnt = rd(c, stream + file_cnt) - 1;
-		wr(c, stream + file_cnt, cnt);
-		uint32_t ch;
-		if (static_cast<int32_t>(cnt) < 0) {
-			ch = civ3::call(c, civ3__filbuf, {stream});
-		} else {
-			const uint32_t ptr = rd(c, stream + file_ptr);
-			ch = rc::rd8(c.mem, ptr);
-			wr(c, stream + file_ptr, ptr + 1);
-		}
-		if (ch == eof) {
-			if (next == buf) {
-				line = 0;
-				terminate = false;
-			}
-			break;
-		}
-		rc::wr8(c.mem, next++, static_cast<uint8_t>(ch));
-		if (static_cast<uint8_t>(ch) == '\n') break;
+// 0 if the path exists and, where mode asks for write permission (bit 1, the
+// only one looked at), is not read-only; otherwise -1 with errno from the
+// platform's error, or EACCES and _doserrno ERROR_ACCESS_DENIED. A directory
+// passes like a file.
+int32_t civ3::crt::_access(rc::Cpu& c, gaddr<const char> path, int32_t mode) {
+	const file::Attributes a = file::attributes(c, path.addr);
+	if (a.error != file::Error::none) {
+		civ3::call(c, civ3__dosmaperr, {file::windows_error(a.error)});
+		return -1;
 	}
-	if (terminate) rc::wr8(c.mem, next, 0);
-	civ3::call(c, civ3__unlock_file, {stream});
-	return line;
-}
-
-CIV3_ADAPTER(rewind, civ3::crt::rewind);
-CIV3_ADAPTER(fgets, civ3::crt::fgets);
-
-// fflush(NULL) flushes every stream being written (flsall); otherwise the
-// stream, under its lock. Returns 0, or -1 if a flush failed.
-int32_t civ3::crt::fflush(rc::Cpu& c, gaddr<CrtFile> stream) {
-	if (!stream.addr) return static_cast<int32_t>(civ3::call(c, civ3_flsall, {fflushnull}));
-	civ3::call(c, civ3__lock_file, {stream.addr});
-	const uint32_t r = civ3::call(c, civ3__fflush_lk, {stream.addr});
-	civ3::call(c, civ3__unlock_file, {stream.addr});
-	return static_cast<int32_t>(r);
-}
-
-CIV3_ADAPTER(fflush, civ3::crt::fflush);
-
-// Writes the stream's buffer out (_flush), then, for a stream opened with
-// commit, the file to disk. Returns 0, or -1 if either failed.
-CIV3_CDECL(_fflush_lk) {
-	const uint32_t stream = A(0);
-	if (civ3::call(c, civ3__flush, {stream})) return failed;
-	if (!(rd(c, stream + file_flag) & iocommit)) return 0;
-	return civ3::direct<civ3::crt::_commit>(c, static_cast<int32_t>(rd(c, stream + file_file))) ? failed : 0;
+	if (a.read_only && mode & access_write) {
+		wr(c, civ3::call(c, civ3__errno), eacces);
+		wr(c, civ3::call(c, civ3___doserrno), error_access_denied);
+		return -1;
+	}
+	return 0;
 }
 
 // A file's read-only attribute: the platform keeps none of its own, as the
@@ -241,6 +152,8 @@ int32_t civ3::crt::_findclose(rc::Cpu& c, int32_t search) {
 	return -1;
 }
 
+CIV3_ADAPTER(remove, civ3::crt::remove);
+CIV3_ADAPTER(_access, civ3::crt::_access);
 CIV3_ADAPTER(_chmod, civ3::crt::_chmod);
 CIV3_ADAPTER(_mkdir, civ3::crt::_mkdir);
 CIV3_ADAPTER(rename, civ3::crt::rename);

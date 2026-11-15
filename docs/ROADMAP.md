@@ -125,8 +125,12 @@ results do matter, a rewrite of its callers can mostly use the host's C
 library, with the original's quirks only where game state or files depend on
 them (`qsort`'s order of equal elements, `rand`, the formatting of numbers).
 So a runtime function is hand-written only for a practical reason: the
-platform needs it (the files, the heap), or a hand-written caller needs the
-original's behaviour where it cannot use the host's, directly or through
-runtime functions hand-written for that reason. How often the game runs a
-function is no reason: the recompiled code is exact by construction, and
-every hand-written copy is code to test and keep.
+platform needs it (the heap, the file system), or a hand-written caller needs
+the original's behaviour where it cannot use the host's, directly or through
+runtime functions hand-written for that reason. Where the platform needs one,
+it is the host's C library under the runtime's interface, not a copy of the
+runtime: the streams are the host's buffered files, with Windows' text mode
+that the game's files are written for (`docs/ARCHITECTURE.md`, "The C
+runtime's streams"). How often the game runs a function is no reason: the
+recompiled code is exact by construction, and every hand-written copy is code
+to test and keep.

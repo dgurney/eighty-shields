@@ -3904,228 +3904,105 @@ precision = [24, 53, 64]
 keeps.registers = ["edx"]
 level = "native"
 
-# errno, the low-level I/O handle table and the locks of handles and
-# streams (civ3/crt/osfhandle.cpp).
-
-[_errno]
-address = 0x00651db0
-level = "readable"
-
-[__doserrno]
-address = 0x00651db9
-level = "readable"
-
-[_dosmaperr]
-address = 0x00651d3d
-args = ["dos-error"]
-globals = { errtable = "image" }
-level = "readable"
-
-[_get_osfhandle]
-address = 0x006523b1
-args = ["fh"]
-level = "readable"
-
-[_set_osfhnd]
-address = 0x006522b6
-args = ["fh", "span:1342177280,1342178336"]
-# The game is a GUI program: __app_type is 2 in the image, and the exe only
-# compares it with 1 (0x006522e3, 0x00652366, 0x0065356b, 0x006535dc).
-globals = { __app_type = "only-of:2" }
-level = "readable"
-
-[_free_osfhnd]
-address = 0x00652332
-args = ["fh"]
-# The game is a GUI program: __app_type is 2 in the image, and the exe only
-# compares it with 1 (0x006522e3, 0x00652366, 0x0065356b, 0x006535dc).
-globals = { __app_type = "only-of:2" }
-level = "readable"
-
-[_alloc_osfhnd]
-address = 0x00652193
-globals = { __pioinfo = "stdio-world" }
-level = "readable"
-
-[_lock_fhandle]
-address = 0x006523f3
-args = ["fh-in-table"]
-level = "readable"
-
-[_unlock_fhandle]
-address = 0x00652452
-args = ["fh-in-table"]
-level = "readable"
-
-[_isatty]
-address = 0x00654725
-recompiled = true
-
-[_lock_file]
-address = 0x00651194
-args = ["stream"]
-level = "readable"
-
-[_unlock_file]
-address = 0x006511e6
-args = ["stream"]
-level = "readable"
-
-[_lock_file2]
-address = 0x006511c3
-args = ["stream-index", "stream"]
-level = "readable"
-
-[_unlock_file2]
-address = 0x00651215
-recompiled = true
+# The streams (civ3/crt/streams.cpp), on the platform's (platform/stream.h),
+# where the tester runs the original's: the golden master checks them. A
+# stream's FILE comes from the original's _getstream, which hands it out
+# locked.
 
 [_getstream]
 address = 0x00651c75
-globals = { __pioinfo = "stdio-world" }
-level = "readable"
+recompiled = true
 
-# Low-level I/O on handles (civ3/crt/lowio.cpp). errno and _doserrno are
-# fields 8 and 0xC of the thread's data block. The _lk functions take
-# handles of the table only (their callers checked them, or _alloc_osfhnd
-# made them): they index __pioinfo without a check.
-
-[_close]
-address = 0x006514cc
-args = ["fh"]
-thread = { 8 = "int32", 0xC = "int32" }
-level = "readable"
-
-[_close_lk]
-address = 0x00651529
-args = ["fh-in-table"]
-thread = { 8 = "int32", 0xC = "int32" }
-level = "native"
-
-[_lseek]
-address = 0x00651238
-args = ["fh", "file-offset", "seek-origin"]
-thread = { 8 = "int32", 0xC = "int32" }
-level = "readable"
-
-[_lseek_lk]
-address = 0x0065129d
-args = ["fh", "file-offset", "seek-origin"]
-thread = { 8 = "int32", 0xC = "int32" }
-level = "native"
-
-[_read]
-address = 0x00651f55
-args = ["fh", "io-buffer", "io-count"]
-thread = { 8 = "int32", 0xC = "int32" }
-level = "readable"
-
-[_read_lk]
-address = 0x00651fba
-args = ["fh-in-table", "io-buffer", "io-count"]
-thread = { 8 = "int32", 0xC = "int32" }
-level = "native"
-
-[_write]
-address = 0x006515d7
-args = ["fh", "io-buffer", "io-count"]
-thread = { 8 = "int32", 0xC = "int32" }
-level = "readable"
-
-[_write_lk]
-address = 0x0065163c
-args = ["fh-in-table", "io-buffer", "io-count"]
-thread = { 8 = "int32", 0xC = "int32" }
-level = "native"
-
-[_sopen]
-address = 0x00654f30
-args = ["path", "only-of:0,0x109,0x10a,0x4000,0x8000,0x8301", "only-of:0x40", "only-of:0x1a4"]
-globals = { _fmode = "only-of:0", _umaskval = "only-of:0" }
-thread = { 8 = "int32", 0xC = "int32" }
-level = "native"
-
-[_chsize_lk]
-address = 0x00655fcd
-args = ["fh-in-table", "file-offset"]
-thread = { 8 = "int32", 0xC = "int32" }
-level = "native"
-
-# The stream API: opening, closing, reading, writing and seeking streams,
-# and deleting and testing files. errno and _doserrno (fields 8 and 0xc of
-# the thread's data block) start with values that a write shows.
+[_unlock_file]
+address = 0x006511e6
+recompiled = true
 
 [fopen]
 address = 0x0064b09f
-args = ["path", "fopen-mode"]
-thread = { 8 = "int32", 0xc = "int32" }
+platform = true
 level = "native"
-
-[_fsopen]
-address = 0x0064b06e
-args = ["path", "fopen-mode", "only-of:0x40"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
 
 [fclose]
 address = 0x0064aeb8
-args = ["stream"]
-thread = { 8 = "int32", 0xc = "int32" }
+platform = true
 level = "native"
-
-[_fclose_lk]
-address = 0x0064aee9
-args = ["stream"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
 
 [fread]
 address = 0x0064b3e3
-args = ["io-buffer", "io-size", "io-elements", "stream"]
-thread = { 8 = "int32", 0xc = "int32" }
+platform = true
 level = "native"
-
-[_fread_lk]
-address = 0x0064b412
-args = ["io-buffer", "io-size", "io-elements", "stream"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
 
 [fwrite]
 address = 0x0064af35
-args = ["io-buffer", "io-size", "io-elements", "stream"]
-thread = { 8 = "int32", 0xc = "int32" }
+platform = true
 level = "native"
-
-[_fwrite_lk]
-address = 0x0064af64
-args = ["io-buffer", "io-size", "io-elements", "stream"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
 
 [fseek]
 address = 0x0064c47b
-args = ["stream", "file-offset", "seek-origin"]
-thread = { 8 = "int32", 0xc = "int32" }
+platform = true
 level = "native"
-
-[_fseek_lk]
-address = 0x0064c4a7
-args = ["stream", "file-offset", "seek-origin"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
 
 [ftell]
 address = 0x0064c2f8
-args = ["stream"]
-thread = { 8 = "int32", 0xc = "int32" }
+platform = true
 level = "native"
 
-[_ftell_lk]
-address = 0x0064c31a
-args = ["stream"]
-thread = { 8 = "int32", 0xc = "int32" }
+[rewind]
+address = 0x0064ae10
+platform = true
+level = "native"
+
+[fgets]
+address = 0x0064be33
+platform = true
+level = "native"
+
+[fflush]
+address = 0x0064c534
+platform = true
+level = "native"
+
+[_fflush_lk]
+address = 0x0064c563
+platform = true
 level = "readable"
+
+[_filbuf]
+address = 0x00651e79
+platform = true
+level = "readable"
+
+[_flsbuf]
+address = 0x0064f7de
+platform = true
+level = "readable"
+
+[_ungetc_lk]
+address = 0x00654e41
+platform = true
+level = "readable"
+
+[_filelength]
+address = 0x0064b829
+platform = true
+level = "readable"
+
+# The file system (civ3/crt/fileops.cpp), on the platform's
+# (platform/file.h), with errno through the original's mapping of Win32
+# errors. errno and _doserrno (fields 8 and 0xc of the thread's data block)
+# start with values that a write shows.
+
+[_errno]
+address = 0x00651db0
+recompiled = true
+
+[__doserrno]
+address = 0x00651db9
+recompiled = true
+
+[_dosmaperr]
+address = 0x00651d3d
+recompiled = true
 
 [remove]
 address = 0x0064b0b2
@@ -4136,44 +4013,6 @@ level = "native"
 [_access]
 address = 0x0064be95
 args = ["path", "access-mode"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "native"
-
-# Streams' rewind, line reads and flushes, the handles' commit and length,
-# and the file system's attributes, directories, renames and searches
-# (civ3/crt/fileops.cpp).
-
-[rewind]
-address = 0x0064ae10
-args = ["stream"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "native"
-
-[fgets]
-address = 0x0064be33
-args = ["io-buffer", "io-count", "input-stream"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "native"
-
-[fflush]
-address = 0x0064c534
-args = ["flush-stream"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "native"
-
-[_fflush_lk]
-address = 0x0064c563
-args = ["stream"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
-
-[flsall]
-address = 0x0064c5f6
-recompiled = true
-
-[_commit]
-address = 0x00652dda
-args = ["fh"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
@@ -15783,42 +15622,6 @@ level = "readable"
 [dataio_size]
 address = 0x005eaa90
 args = ["ecx=dataio"]
-level = "readable"
-
-# Stream buffering (civ3/crt/stdbuf.cpp).
-
-[_getbuf]
-address = 0x006546e1
-args = ["stream"]
-globals = { _cflush = "span:0,2387" }
-level = "readable"
-
-[_freebuf]
-address = 0x006515ac
-args = ["stream"]
-level = "readable"
-
-[_flush]
-address = 0x0064c591
-args = ["stream"]
-level = "readable"
-
-[_filbuf]
-address = 0x00651e79
-args = ["stream"]
-globals = { _cflush = "span:0,2387", __badioinfo = "image" }
-level = "readable"
-
-[_flsbuf]
-address = 0x0064f7de
-args = ["char", "stream"]
-globals = { _cflush = "span:0,2387", __badioinfo = "image" }
-level = "readable"
-
-[_openfile]
-address = 0x00651b05
-args = ["path", "fopen-mode", "only-of:0x40", "stream"]
-globals = { _cflush = "span:0,2387", _commode = "only-of:0" }
 level = "readable"
 
 # The C runtime's formatted output (civ3/crt/output.cpp): sprintf and its

@@ -205,7 +205,7 @@ target_compile_options(rcruntime PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 # The platform under the HLE and the hand-written code: the file system on
 # the host's files and the INI files on it (platform/include/platform/).
 add_library(platform STATIC platform/src/cp1252.cpp platform/src/dialog.cpp platform/src/file.cpp platform/src/gesture.cpp
-	platform/src/ini.cpp platform/src/keyboard.cpp platform/src/touch.cpp platform/src/vfs.cpp)
+	platform/src/ini.cpp platform/src/keyboard.cpp platform/src/stream.cpp platform/src/touch.cpp platform/src/vfs.cpp)
 # The long press's haptic tap.
 if(IOS)
 	target_sources(platform PRIVATE platform/src/haptic_ios.mm)
@@ -400,6 +400,13 @@ if(WIN32)
 	target_sources(platform_file_test PRIVATE src/win32/civ3remaster.manifest)
 endif()
 add_test(NAME platform_file COMMAND platform_file_test)
+add_executable(platform_stream_test platform/test/stream_test.cpp)
+target_include_directories(platform_stream_test PRIVATE hle/test)
+target_link_libraries(platform_stream_test PRIVATE platform)
+if(WIN32)
+	target_sources(platform_stream_test PRIVATE src/win32/civ3remaster.manifest)
+endif()
+add_test(NAME platform_stream COMMAND platform_stream_test)
 add_executable(ini_test platform/test/ini_test.cpp)
 target_include_directories(ini_test PRIVATE hle/test)
 target_link_libraries(ini_test PRIVATE platform)

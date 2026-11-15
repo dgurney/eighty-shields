@@ -1,0 +1,282 @@
+// The C runtime's streams (MSVC 6, multithreaded) on the platform's
+// (platform/stream.h): the host C library's buffered files, in Windows' text
+// mode where the original's are.
+//
+// A FILE stays in guest memory as the game's handle on its stream, from the
+// original's _getstream. The game reads two of its fields: _flag's _IOEOF
+// (feof: map_music_custom, high_scores_read and the text reader) and _file,
+// which it gives to _filelength (0x00493300, 0x00493480, 0x004935b0). _file
+// is the stream's handle here, from `handle_base` on, past the original's
+// handles, which _isatty takes for no device. _cnt stays 0, so printf's and
+// scanf's formatting call _flsbuf, _filbuf and _ungetc_lk for each byte.
+// Nothing sets errno, which the game never reads (it never calls _errno).
+//
+// The game's modes are the literals of its fopen calls, "rb", "wb", "r",
+// "rt", "a" and "a+", and its one stream that both reads and writes
+// (0x0047aea0's "a+") is only written: so the original's failures of a read
+// after a write without a seek, and the reverse, are not kept. Nor is its
+// failed seek's loss of what its buffer held.
+
+#include "civ3/crt/runtime.h"
+#include "civ3/override.h"
+#include "platform/stream.h"
+
+#include <cstdio>
+#include <mutex>
+#include <string_view>
+#include <vector>
+
+namespace stream = platform::stream;
+namespace file = platform::file;
+
+CIV3_RECOMPILED(_getstream);
+CIV3_RECOMPILED(_unlock_file);
+
+namespace {
+
+using civ3::CrtFile;
+
+constexpr uint32_t eof = 0xFFFFFFFFu;
+// The original's handles end at _NHANDLE_.
+constexpr uint32_t handle_base = 0x800;
+// _iob's second and third streams.
+constexpr uint32_t std_out = civ3::globals::_iob + 0x20, std_err = civ3::globals::_iob + 0x40;
+
+// The streams open, by their handle less handle_base: the FILE of each, 0
+// for a free slot.
+struct Slot {
+	uint32_t file;
+	stream::Stream* s;
+};
+std::mutex g_lock;
+std::vector<Slot> g_slots;
+
+// The platform's stream of a FILE, or null for one that is not open here: a
+// string's, or one that was closed.
+stream::Stream* of(const rc::Cpu& c, uint32_t at) {
+	const uint32_t i = CrtFile(c, at).file() - handle_base;
+	std::lock_guard lk(g_lock);
+	return i < g_slots.size() && g_slots[i].file == at ? g_slots[i].s : nullptr;
+}
+
+// The FILE's end of the file and failure, as its stream has them.
+void mirror(CrtFile f, const stream::Stream& s) {
+	uint32_t flag = f.flag() & ~(CrtFile::eof | CrtFile::error);
+	if (stream::eof(s)) flag |= CrtFile::eof;
+	if (stream::error(s)) flag |= CrtFile::error;
+	f.flag() = flag;
+}
+
+// What one of the game's modes asks for: text mode without a b, as the game
+// never changes _fmode.
+struct Parsed {
+	stream::Mode mode;
+	uint32_t flag;
+};
+Parsed parse(std::string_view m) {
+	Parsed p{{file::reading, file::Disposition::open_existing, false, m.find('b') == m.npos}, CrtFile::read};
+	if (m[0] == 'w') {
+		p.mode = {file::writing, file::Disposition::create_always, false, p.mode.text};
+		p.flag = CrtFile::write;
+	} else if (m[0] == 'a') {
+		p.mode = {file::writing, file::Disposition::open_always, true, p.mode.text};
+		p.flag = CrtFile::write;
+	}
+	if (m.find('+') != m.npos) {
+		p.mode.access = file::reading | file::writing;
+		p.flag = CrtFile::update;
+	}
+	return p;
+}
+
+} // namespace
+
+// A free stream, which _getstream hands out locked, on the file opened as the
+// mode asks: null where none is free or the file does not open, which leaves
+// the stream free.
+civ3::gaddr<civ3::CrtFile> civ3::crt::fopen(rc::Cpu& c, gaddr<const char> name, gaddr<const char> mode) {
+	const Parsed parsed = parse(civ3::ptr(c, mode.addr));
+	const uint32_t at = civ3::call(c, civ3__getstream);
+	if (!at) return 0;
+	const stream::Opened o = stream::open(c, name.addr, parsed.mode);
+	if (o.stream) {
+		uint32_t i;
+		{
+			std::lock_guard lk(g_lock);
+			i = 0;
+			while (i < g_slots.size() && g_slots[i].file) ++i;
+			if (i == g_slots.size()) g_slots.emplace_back();
+			g_slots[i] = {at, o.stream};
+		}
+		const CrtFile f(c, at);
+		f.ptr() = 0;
+		f.cnt() = 0;
+		f.base() = 0;
+		f.tmpfname() = 0;
+		f.file() = handle_base + i;
+		f.flag() = parsed.flag;
+	}
+	civ3::call(c, civ3__unlock_file, {at});
+	return o.stream ? at : 0;
+}
+
+// 0, or EOF where the flush or the close failed, or for a stream not open.
+// Any stream ends free.
+int32_t civ3::crt::fclose(rc::Cpu& c, gaddr<CrtFile> at) {
+	const CrtFile f(c, at.addr);
+	stream::Stream* s = of(c, at.addr);
+	f.flag() = 0;
+	if (!s) return -1;
+	{
+		std::lock_guard lk(g_lock);
+		g_slots[f.file() - handle_base].file = 0;
+	}
+	return stream::close(s) ? 0 : -1;
+}
+
+// size * count bytes, the product wrapping at 32 bits: count where all of
+// them are read, else the elements read whole.
+uint32_t civ3::crt::fread(rc::Cpu& c, gaddr<void> buffer, uint32_t size, uint32_t count, gaddr<CrtFile> at) {
+	const uint32_t total = size * count;
+	stream::Stream* s = of(c, at.addr);
+	if (!total || !s) return 0;
+	const uint32_t n = stream::read(c, *s, buffer.addr, total);
+	mirror(CrtFile(c, at.addr), *s);
+	return n == total ? count : n / size;
+}
+
+// As fread.
+uint32_t civ3::crt::fwrite(rc::Cpu& c, gaddr<const void> buffer, uint32_t size, uint32_t count, gaddr<CrtFile> at) {
+	const uint32_t total = size * count;
+	stream::Stream* s = of(c, at.addr);
+	if (!total || !s) return 0;
+	const uint32_t n = stream::write(c, *s, buffer.addr, total);
+	mirror(CrtFile(c, at.addr), *s);
+	return n == total ? count : n / size;
+}
+
+// 0, or -1 for a stream not open or a position before the start. The end of
+// the file is over whatever the result. The game's origins are SEEK_SET,
+// SEEK_CUR and SEEK_END, constants of its calls.
+int32_t civ3::crt::fseek(rc::Cpu& c, gaddr<CrtFile> at, int32_t offset, int32_t origin) {
+	stream::Stream* s = of(c, at.addr);
+	if (!s) return -1;
+	const bool ok = stream::seek(*s, offset, origin);
+	mirror(CrtFile(c, at.addr), *s);
+	return ok ? 0 : -1;
+}
+
+// The position, or -1.
+int32_t civ3::crt::ftell(rc::Cpu& c, gaddr<CrtFile> at) {
+	stream::Stream* s = of(c, at.addr);
+	return s ? static_cast<int32_t>(stream::tell(*s)) : -1;
+}
+
+// To the start, with the end of the file and a failure over.
+void civ3::crt::rewind(rc::Cpu& c, gaddr<CrtFile> at) {
+	stream::Stream* s = of(c, at.addr);
+	if (!s) return;
+	stream::seek(*s, 0, 0);
+	stream::clear(*s);
+	mirror(CrtFile(c, at.addr), *s);
+}
+
+// Up to n - 1 bytes, through a LF, which it keeps, and a NUL after them: the
+// buffer, or null where the stream ends or fails before a byte, which leaves
+// the buffer as it was. The game's n are 0x104 and 0x1ff.
+civ3::gaddr<char> civ3::crt::fgets(rc::Cpu& c, gaddr<char> buffer, int32_t n, gaddr<CrtFile> at) {
+	stream::Stream* s = of(c, at.addr);
+	if (!s) return 0;
+	const uint32_t got = stream::read_line(c, *s, buffer.addr, static_cast<uint32_t>(n) - 1);
+	mirror(CrtFile(c, at.addr), *s);
+	if (!got) return 0;
+	rc::wr8(c.mem, buffer.addr + got, 0);
+	return buffer;
+}
+
+// 0, or EOF where the flush failed. A null stream flushes every stream open
+// for writing, and gives EOF where one failed.
+int32_t civ3::crt::fflush(rc::Cpu& c, gaddr<CrtFile> at) {
+	if (!at.addr) return stream::flush_all() ? 0 : -1;
+	stream::Stream* s = of(c, at.addr);
+	if (!s) return 0;
+	const bool ok = stream::flush(*s);
+	mirror(CrtFile(c, at.addr), *s);
+	return ok ? 0 : -1;
+}
+
+CIV3_ADAPTER(fopen, civ3::crt::fopen);
+CIV3_ADAPTER(fclose, civ3::crt::fclose);
+CIV3_ADAPTER(fread, civ3::crt::fread);
+CIV3_ADAPTER(fwrite, civ3::crt::fwrite);
+CIV3_ADAPTER(fseek, civ3::crt::fseek);
+CIV3_ADAPTER(ftell, civ3::crt::ftell);
+CIV3_ADAPTER(rewind, civ3::crt::rewind);
+CIV3_ADAPTER(fgets, civ3::crt::fgets);
+CIV3_ADAPTER(fflush, civ3::crt::fflush);
+
+// _fflush_lk(stream), which the runtime's flush of every stream in use calls
+// (flsall, at the exit): fflush's of one stream.
+CIV3_CDECL(_fflush_lk) { return static_cast<uint32_t>(civ3::crt::fflush(c, civ3::gaddr<CrtFile>{A(0)})); }
+
+// _filbuf(stream), which getc calls once the buffer is empty: the next byte,
+// or EOF where the stream ends or fails, or is sscanf's string at its end.
+CIV3_CDECL(_filbuf) {
+	const uint32_t at = A(0);
+	const CrtFile f(c, at);
+	stream::Stream* s = of(c, at);
+	if (!s) return eof;
+	f.cnt() = 0;
+	const int b = stream::get(*s);
+	mirror(f, *s);
+	return b < 0 ? eof : static_cast<uint32_t>(b);
+}
+
+// _flsbuf(ch, stream), which putc calls once the buffer is full: the byte
+// written, or EOF with _IOERR where the write fails, or for _snprintf's
+// string, which has no more room. stdout and stderr, which printf writes to
+// (the game's one call, 0x004971c0, on GameSpy's failure, whose result it
+// drops), write to the host's.
+CIV3_CDECL(_flsbuf) {
+	const uint32_t ch = A(0), at = A(1);
+	const CrtFile f(c, at);
+	if (stream::Stream* s = of(c, at)) {
+		f.cnt() = 0;
+		const bool ok = stream::put(*s, static_cast<uint8_t>(ch));
+		mirror(f, *s);
+		return ok ? ch & 0xff : eof;
+	}
+	if ((at == std_out || at == std_err) && std::fputc(static_cast<int>(ch & 0xff), at == std_out ? stdout : stderr) != EOF)
+		return ch & 0xff;
+	f.flag() = f.flag() | CrtFile::error;
+	return eof;
+}
+
+// _ungetc_lk(ch, stream), which scanf's formatting calls with the byte it
+// read last, short of the end: the byte, which the next read gives back.
+// sscanf's string steps back over it.
+CIV3_CDECL(_ungetc_lk) {
+	const uint32_t ch = A(0), at = A(1);
+	const CrtFile f(c, at);
+	if (stream::Stream* s = of(c, at)) {
+		stream::unget(*s, static_cast<uint8_t>(ch));
+		mirror(f, *s);
+	} else {
+		f.ptr() = f.ptr() - 1;
+		f.cnt() = f.cnt() + 1;
+		f.flag() = (f.flag() & ~CrtFile::eof) | CrtFile::read;
+	}
+	return ch & 0xff;
+}
+
+// _filelength(handle), which the game calls with the _file of a stream it
+// opened: the size of its file, without what the stream has not written to
+// it yet, or -1.
+CIV3_CDECL(_filelength) {
+	stream::Stream* s;
+	{
+		std::lock_guard lk(g_lock);
+		s = g_slots[A(0) - handle_base].s;
+	}
+	return static_cast<uint32_t>(stream::size(c, *s));
+}

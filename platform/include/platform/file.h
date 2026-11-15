@@ -16,6 +16,7 @@
 #include "rc/guest.h"
 
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <utility>
 #include <vector>
@@ -93,6 +94,18 @@ struct Opened {
 };
 Opened open(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition);
 Error close(rc::Cpu& c, Handle file);
+
+// A file opened as open() opens one, as the host C library's stream of it in
+// binary mode, which owns its descriptor from then on: the guest C runtime's
+// streams (platform/stream.h). Its writes go to its end where `append` says
+// so. It stays among the open files until close_stream closes the stream.
+struct OpenedStream {
+	std::FILE* stream;
+	Handle handle;
+	Error error;
+};
+OpenedStream open_stream(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition, bool append);
+Error close_stream(Handle file, std::FILE* stream);
 
 // The bytes read or written, and why fewer were if they were: a read stops
 // at the end of the file without an error.

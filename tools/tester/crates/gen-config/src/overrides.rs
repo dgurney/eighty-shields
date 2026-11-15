@@ -192,7 +192,12 @@ pub fn global_field(path: &str, name: &str, text: &str) -> (String, i64) {
 }
 
 fn indexed(table: civ3_recomp::overrides::Overrides) -> Overrides {
-    let items: Vec<Override> = table.iter().map(|(_, ov)| ov.clone()).collect();
+    // The tester runs the original in place of a platform function, as it does a
+    // recompiled function that hand-written code calls.
+    let items: Vec<Override> = table
+        .iter()
+        .map(|(_, ov)| Override { recompiled: ov.recompiled || ov.platform, ..ov.clone() })
+        .collect();
     let index = items.iter().enumerate().map(|(k, ov)| (ov.entry, k as u32)).collect();
     let mut by_va: Vec<u32> = (0..items.len() as u32).collect();
     by_va.sort_unstable_by_key(|k| items[*k as usize].entry);

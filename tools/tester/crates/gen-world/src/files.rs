@@ -2,8 +2,8 @@
 //! functions run on (their half is `civ3_gen_stubs::files_stubs`, with the file
 //! system's description), and the C runtime's state over it (the "stdio world":
 //! the low-level handle table, the streams and the files they are open on), for
-//! the C runtime's file functions (civ3/crt/osfhandle.cpp, lowio.cpp, stdbuf.cpp,
-//! stdio.cpp).
+//! the hand-written functions that call the C runtime's file functions, whose
+//! originals the tester runs, and those functions (civ3/crt/fileops.cpp).
 
 use crate::cx::Places;
 use crate::world::{fill_random, pick_cum, put_le, write_random, write_words};
@@ -230,26 +230,6 @@ pub fn file_size(rng: &mut Random, cap: i64) -> i64 {
         return cap;
     }
     rng.randrange_to(cap + 1)
-}
-
-/// A disk text read ending on CR, with LF, another byte or EOF next.
-pub fn text_read_boundary(rng: &mut Random, lay: &mut Layout, st: &mut State, w: &World, fh: i64, case: i64) -> Result<i64, GenError> {
-    const CASES: [(&[u8], i64); 6] = [(b"\r\n", 1), (b"a\r\n", 2), (b"\rX", 1), (b"a\rX", 2), (b"a\r", 2), (b"\r", 1)];
-    let (payload, count) = CASES[case.rem_euclid(6) as usize];
-    let n = payload.len() as i64;
-    let data = lay.place(rng, n, 0)?;
-    st.write(data, payload);
-    for (off, value) in [(F_ATTR, ATTR_NORMAL), (F_DATA, data), (F_SIZE, n), (F_CAP, n), (F_TYPE, TYPE_DISK), (F_SIZE_HIGH, 0)] {
-        st.write_le(w.fs + off, value, 4);
-    }
-    for (off, value) in [(H_FILE, w.fs), (H_POS, 0), (H_ACCESS, GENERIC_READ), (H_KIND, 1)] {
-        st.write_le(w.fs + FS_HANDLES + off, value, 4);
-    }
-    st.write_le(w.fs + FS_FAIL, M32, 4);
-    let entry = w.pioinfo[(fh >> 5) as usize] + IOINFO_SIZE * (fh & 31);
-    st.write_le(entry, HANDLE_BASE, 4);
-    st.write(entry + IOINFO_OSFILE, &[(FOPEN | FTEXT) as u8, 10]);
-    Ok(count)
 }
 
 /// A file system of one file (the first record), for the tests whose world has a

@@ -779,10 +779,6 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
         let made = override_tests(&mut g, &ov, path, &named_places, &all_names, &noreturn);
         add(&mut tests, made);
     }
-    if dedicated_on("sequence") {
-        let made = crate::sequence::sequence_tests(&mut g);
-        add(&mut tests, made);
-    }
     // dcl, heap, flc, text, pcx, in `DEDICATED`'s order: each makes tests whichever others
     // are made.
     for group in crate::registry::DEDICATED {

@@ -11,9 +11,34 @@
 
 namespace civ3 {
 
-// A stream, the C runtime's FILE (civ3/engine/files.h has the fields the
-// text reader reads).
-struct CrtFile;
+// A stream, the C runtime's FILE, which the game holds as its handle on the
+// platform's stream (civ3/crt/streams.cpp): the game reads _flag's end of
+// the file and _file, and of the buffer's fields printf's and scanf's
+// formatting read _cnt and _ptr.
+struct CrtFileLayout {
+	uint32_t ptr;                      // 0x00, the buffer's next byte
+	int32_t cnt;                       // 0x04, and the bytes left from it
+	uint32_t base;                     // 0x08, the buffer
+	uint32_t flag;                     // 0x0c
+	uint32_t file;                     // 0x10, the stream's handle
+	uint32_t charbuf;                  // 0x14
+	uint32_t bufsiz;                   // 0x18
+	uint32_t tmpfname;                 // 0x1c
+};
+static_assert(offsetof(CrtFileLayout, flag) == 0x0c);
+static_assert(offsetof(CrtFileLayout, file) == 0x10);
+static_assert(offsetof(CrtFileLayout, tmpfname) == 0x1c);
+static_assert(sizeof(CrtFileLayout) == 0x20);
+
+struct CrtFile : View<CrtFile, CrtFileLayout> {
+	using View::View;
+	CIV3_FIELDS(ptr, cnt, base, flag, file, charbuf, bufsiz, tmpfname)
+
+	// _flag's bits: _IOREAD, _IOWRT and _IORW, how the stream is open;
+	// _IOEOF, a read has reached the end of the file; _IOERR, a read or a
+	// write failed.
+	static constexpr uint32_t read = 0x1, write = 0x2, eof = 0x10, error = 0x20, update = 0x80;
+};
 
 // What _findfirst and _findnext give of a file, `struct _finddata_t`: its
 // attributes (0 for FILE_ATTRIBUTE_NORMAL), times as time_t (-1 for none
@@ -48,9 +73,8 @@ void free(rc::Cpu& c, gaddr<void> block);
 gaddr<void> operator_new(rc::Cpu& c, uint32_t size);
 void operator_delete(rc::Cpu& c, gaddr<void> block);
 
-// Streams (civ3/crt/stdio.cpp, civ3/crt/fileops.cpp). rewind returns
-// nothing: eax is what its unlock leaves. fflush of a null stream flushes
-// every stream being written.
+// Streams (civ3/crt/streams.cpp), the platform's. fflush of a null stream
+// flushes every stream being written.
 gaddr<CrtFile> fopen(rc::Cpu& c, gaddr<const char> path, gaddr<const char> mode);
 int32_t fclose(rc::Cpu& c, gaddr<CrtFile> stream);
 uint32_t fread(rc::Cpu& c, gaddr<void> buffer, uint32_t size, uint32_t count, gaddr<CrtFile> stream);
@@ -61,7 +85,7 @@ int32_t fflush(rc::Cpu& c, gaddr<CrtFile> stream);
 void rewind(rc::Cpu& c, gaddr<CrtFile> stream);
 gaddr<char> fgets(rc::Cpu& c, gaddr<char> buffer, int32_t n, gaddr<CrtFile> stream);
 
-// The file system (civ3/crt/stdio.cpp, civ3/crt/fileops.cpp), on the
+// The file system (civ3/crt/fileops.cpp), on the
 // platform's (platform/file.h): 0, or -1 with errno. _access's mode asks for
 // writing with 2; _chmod's is ignored, as the platform keeps no read-only
 // attribute. A search's handle is the platform's, or -1.

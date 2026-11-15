@@ -169,8 +169,8 @@ pub const COMMAND_WORLDS: &[&str] = &[
 const SEARCH_FOLDERS: [(&str, &[u8]); 3] = [("search_path_folder", b""), ("search_path_base", b""), ("search_path_last", b"..\\")];
 const GAME_RANDOM: i64 = 0x5C;
 
-/// `then(rng, layout, state, index, world)`: the rest of a state (a call
-/// sequence's operations). The world is None without `files`.
+/// `then(rng, layout, state, index, world)`: the rest of a state (the text
+/// test's case). The world is None without `files`.
 pub type Then = Arc<dyn Fn(&mut Random, &mut Layout, &mut State, i64, Option<&mut files::World>) -> GenResult + Send + Sync>;
 
 /// make_args' arguments.
@@ -1175,7 +1175,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
         }
     }
     let find = |b: &str| m.bases.iter().position(|x| *x == b);
-    let mut count = find("count").map_or(0, |j| vals[j].int());
+    let count = find("count").map_or(0, |j| vals[j].int());
     // The number of the array's elements: an argument's (elements, or last-element
     // until the array is placed), or the tester's own.
     let elements = m.bases.iter().position(|b| matches!(*b, "elements" | "last-element"));
@@ -1234,31 +1234,9 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
         array = lay.place(rng, data.len() as i64, al)?;
         st.write(array, &data);
     }
-    // fgets' count, as its three callers pass it (260 and 511).
-    if name == "fgets" {
-        if let Some(j) = find("io-count") {
-            vals[j] = Val::Int(if edge { FGETS_COUNTS[(index % 2) as usize] } else { rng.choice(&FGETS_COUNTS) });
-        }
-    }
-    // An io-buffer is as large as the io-count, or io-size times io-elements, as
-    // far as IO_BUFFER_MAX.
-    let mut io_bytes = None;
-    if m.bases.iter().any(|b| matches!(*b, "io-buffer")) {
-        io_bytes = Some(match find("io-count") {
-            Some(j) => vals[j].int(),
-            None => m.bases.iter().enumerate().filter(|(_, b)| matches!(**b, "io-size" | "io-elements")).map(|(j, _)| vals[j].int() as i128).product::<i128>() as i64,
-        });
-    }
     for j in 0..args.len() {
         let k = &args[j].1;
         match k.base {
-            "io-buffer" => {
-                let e = if edge { index % 4 } else { rng.randrange_to(4) };
-                let n = (io_bytes.unwrap() & M32).min(objects::IO_BUFFER_MAX).max(1);
-                let a = lay.place(rng, n, e % 4)?;
-                st.write(a, &files::text_bytes(rng, n as usize));
-                vals[j] = Val::Int(a);
-            }
             "buffer" => {
                 let e = if edge { index % 8 } else { rng.randrange_to(8) };
                 let at_end = if edge { e >= 4 } else { rng.random() < 0.2 };
@@ -1270,21 +1248,6 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
             }
             "array" => vals[j] = Val::Int(array),
             _ => {}
-        }
-    }
-    if name == "_read_lk" && index % 2 == 0 {
-        let fh = vals[find("fh-in-table").unwrap()].int();
-        count = files::text_read_boundary(rng, lay, st, world_.as_ref().unwrap(), fh, index / 2)?;
-        for j in 0..args.len() {
-            match args[j].1.base {
-                "io-count" => vals[j] = Val::Int(count),
-                "io-buffer" => {
-                    let a = lay.place(rng, count, 0)?;
-                    st.reserve(a, count as usize);
-                    vals[j] = Val::Int(a);
-                }
-                _ => {}
-            }
         }
     }
     // Of the element arguments, whose edge cases combine.

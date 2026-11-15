@@ -803,11 +803,6 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "every call (0x00471024, 0x004868c8, 0x004c8db4, 0x0054f64b, 0x0054f76c) passes reset 0: the defaults' paths of a reset run in no game",
     },
     Unreachable {
-        name: "fflush",
-        blocks: &[0x0064C53D],
-        reason: "its one caller is the BIQ writer (0x00597745 in 0x00597070), which passes the stream it opened, having returned where the open failed (0x005970b2, its test of fopen's result), so the flush of every stream for none (_flsall) runs in no game",
-    },
-    Unreachable {
         name: "map_reset_terrain",
         blocks: &[0x005EB457, 0x005EB45F, 0x005EB466, 0x005EB475, 0x005EB484, 0x005EB493, 0x005EB497, 0x005EB49E, 0x005EB4A5, 0x005EB4AC, 0x005EB4B3, 0x005EB4BA, 0x005EB4BF, 0x005EB4F6, 0x005EB507, 0x005EB534],
         reason: "its one caller is the map's generation (0x005eb58a), which passes ocean (13) and no renumbering: it is slot 0x78 of the map's vtable and its base's (0x00670120, 0x006707d0) and no function's address else, and of the code's 45 calls through a slot 0x78 every other one is a tile's or another class's, so the other terrains (14 to 23's jump table) and the renumbering run in no game",
@@ -883,11 +878,6 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "every caller makes the button in its window, its parent (the 8707 recorded calls all give one): the null parent's error 3 runs in no game; nor does the failed allocation of its text's copy, error 4 (out of memory)",
     },
     Unreachable {
-        name: "_sopen",
-        blocks: &[0x00654F4D, 0x00654FC5, 0x00654FCE, 0x00654FD7, 0x00655020, 0x00655028, 0x00655030, 0x00655034, 0x0065504E, 0x00655057, 0x0065507A, 0x00655081, 0x00655090, 0x00655096, 0x006550A2, 0x0065510E, 0x0065511C, 0x00655127],
-        reason: "its one caller (_openfile, 0x00651c44, fopen's) passes the sharing _SH_DENYNO (0x40), the permission 0x1a4 and the open flags of the game's fopen modes (r, rt, rb, a, a+ and wb: 0, 0x4000, 0x8000, 0x109, 0x10a and 0x8301, so no _O_NOINHERIT, _O_TEMPORARY, _O_SHORT_LIVED, _O_SEQUENTIAL or _O_RANDOM), with _fmode and _umaskval 0: the C runtime's paths of the other sharings, permissions and flags run in no game; and a file CreateFileA opened is a disk file to the platform's GetFileType (hle/src/k32_file.cpp), so its unknown, character and pipe types never come back",
-    },
-    Unreachable {
         name: "unit_type_has_ability",
         blocks: &[0x005E4F0E],
         reason: "every caller asks for an ability below 31: the constants of its 150-odd calls and of the unit's has_ability (0x005bc8b0), which passes its own on, and the general tile search's filter, its object's +0x18 (0x00a46958), which only the object's static initialiser sets, to 0 (0x0052bdd1): the path of an ability from 32 runs in no game",
@@ -911,16 +901,6 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         name: "biq_civilization_set_scientific_leaders",
         blocks: &[0x005E5EA5, 0x005E5EAD, 0x005E5ECA],
         reason: "its only callers, one in each of 0x00596340 and 0x0059b4f0 (city names 0x00596362 and 0x0059b50d, military leaders 0x0059636f and 0x0059b518, scientific leaders 0x0059637c and 0x0059b523), pass a count of 0 and borrowed 1, the clean-up of a local RACE record and of the records' constructor; the readers set the lists inline, so the allocation for a count never runs",
-    },
-    Unreachable {
-        name: "_set_osfhnd",
-        blocks: &[0x006522F1, 0x006522F6, 0x006522F9, 0x006522FC, 0x00652301, 0x00652306, 0x00652309],
-        reason: "its mirroring of handles 0 to 2 to SetStdHandle is a console program's only (__app_type 1); the game is a GUI program",
-    },
-    Unreachable {
-        name: "_free_osfhnd",
-        blocks: &[0x0065236F, 0x00652375, 0x00652378, 0x0065237B, 0x00652380, 0x00652385, 0x00652388],
-        reason: "its clearing of handles 0 to 2 with SetStdHandle is a console program's only (__app_type 1); the game is a GUI program",
     },
     Unreachable {
         name: "sprintf",
