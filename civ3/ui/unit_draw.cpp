@@ -66,6 +66,16 @@ constexpr uint32_t units_on_cities = 0x2000, unit_ovals = 0x800;
 // The command that founds a city, whose unit shows the new city's tiles.
 constexpr uint32_t build_city = 0x20000002;
 
+// The first 16 colours (0x30 bytes) at `colours` copied into the next
+// `times - 1` groups of 16 after them, as the original's calls of memcpy
+// (0x0064aa50) do. The copies go past rc/guest.h, so the stack audit is
+// told of them: otherwise it takes the frame's bytes for dead, and its
+// poison overwrites the colours the palette is then given.
+void repeat_colours(rc::Cpu& c, uint32_t colours, int32_t times) {
+	for (int32_t k = 1; k < times; ++k) std::memcpy(c.mem + colours + 0x30 * u32(k), c.mem + colours, 0x30);
+	if (times > 1) RC_AUDIT_WRITE(colours + 0x30, 0x30 * u32(times - 1));
+}
+
 } // namespace
 
 // The unit's rectangle on the screen (0x005cbc30), its screen_rect: its
@@ -179,7 +189,7 @@ void unit_draw(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t dy, 
 		// palette's 0x40 to 0x7f.
 		const Palette own(c, rc::rd32(c.mem, globals::player_palettes + 4 * u32(civ3::player(c, u32(self.owner())).colour())));
 		if (const uint32_t jgl = own.jgl_palette()) virtual_at(c, depth, jgl, 0x10, {colours, 0, 0x10});
-		for (uint32_t k = 1; k < 4; ++k) std::memmove(c.mem + colours + 0x30 * k, c.mem + colours, 0x30);
+		repeat_colours(c, colours, 4);
 		const Palette mine(c, palette);
 		if (!mine.jgl_palette()) virtual_at(c, depth, palette, 0);
 		virtual_at(c, depth, mine.jgl_palette(), 0x14, {colours, 0x40, 0x40});
@@ -297,7 +307,7 @@ void unit_draw_army(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t
 	const Palette first(c, rc::rd32(c.mem, globals::player_palettes + 4 * u32(civ3::player(c, 0).colour())));
 	if (const uint32_t jgl = first.jgl_palette()) virtual_at(c, depth, jgl, 0x10, {colours, 0, 0x10});
 	const int32_t size = self.army_size() >= 4 ? 4 : self.army_size();
-	for (int32_t k = 1; k < size; ++k) std::memmove(c.mem + colours + 0x30 * u32(k), c.mem + colours, 0x30);
+	repeat_colours(c, colours, size);
 	const Palette mine(c, palette);
 	if (!mine.jgl_palette()) virtual_at(c, depth, palette, 0);
 	virtual_at(c, depth, mine.jgl_palette(), 0x14, {colours, 0x40, u32(size) << 4});
@@ -374,7 +384,7 @@ void unit_draw_still(rc::Cpu& c, Unit self, uint32_t surface, gaddr<int32_t> box
 	if (static_cast<uint8_t>(direct_at<units::has_ability>(c, depth, self, civ3::biq::UnitType::army))) {
 		const Palette own(c, rc::rd32(c.mem, globals::player_palettes + 4 * u32(civ3::player(c, u32(self.owner())).colour())));
 		if (const uint32_t jgl = own.jgl_palette()) virtual_at(c, depth, jgl, 0x10, {colours, 0, 0x10});
-		for (uint32_t k = 1; k < 4; ++k) std::memmove(c.mem + colours + 0x30 * k, c.mem + colours, 0x30);
+		repeat_colours(c, colours, 4);
 		const Palette mine(c, palette);
 		if (!mine.jgl_palette()) virtual_at(c, depth, palette, 0);
 		virtual_at(c, depth, mine.jgl_palette(), 0x14, {colours, 0x40, 0x40});
