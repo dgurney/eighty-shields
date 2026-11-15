@@ -13,11 +13,6 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 
-namespace {
-
-
-} // namespace
-
 // `eh vector destructor iterator'(array, element size, count, destructor):
 // destroys the elements from the last to the first. The count is signed,
 // and none is destroyed for one below 1.

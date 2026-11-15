@@ -1,5 +1,6 @@
 // The front end (civ3/include/civ3/ui/front_end.h).
 
+#include "civ3/crt/format.h"
 #include "civ3/ui/front_end.h"
 
 #include <algorithm>
@@ -63,7 +64,6 @@ CIV3_HAND_WRITTEN(window_blit);
 CIV3_HAND_WRITTEN(sound_mixer_set_volume);
 CIV3_HAND_WRITTEN(replay_clear);
 CIV3_HAND_WRITTEN(ui_styles_init);
-CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(text_open);
 CIV3_HAND_WRITTEN(text_read_line);
 CIV3_HAND_WRITTEN(text_read_field);
@@ -749,9 +749,10 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 	rc::wr32(c.mem, globals::unknown_0074cf90, rc::rd32(c.mem, globals::unknown_0074cf90) & ~4u);
 	call_at(c, depth, civ3_ui_styles_init);
 	// The version ("%d.%02d%c") and the remark of Text\version.txt.
-	call_at(c, depth, civ3_sprintf,
-	        {globals::version_text, globals::str_version_number, rc::rd32(c.mem, globals::version_major),
-	         rc::rd32(c.mem, globals::version_minor), u32(int32_t{static_cast<int8_t>(rc::rd8(c.mem, globals::version_letter))})});
+	civ3::crt::format(c, globals::version_text, globals::str_version_number,
+		static_cast<int32_t>(rc::rd32(c.mem, globals::version_major)),
+		static_cast<int32_t>(rc::rd32(c.mem, globals::version_minor)),
+		static_cast<int32_t>(u32(int32_t{static_cast<int8_t>(rc::rd8(c.mem, globals::version_letter))})));
 	const uint32_t version_file =
 	    direct_at<paths::scenario_resolve>(c, depth, Scenario(c, globals::scenario), gaddr<const char>(globals::str_version_txt), true).addr;
 	if (!call_at(c, depth, civ3_text_open, {version_file, globals::str_remark}) && call_at(c, depth, civ3_text_read_line))

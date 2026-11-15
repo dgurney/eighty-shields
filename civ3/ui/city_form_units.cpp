@@ -4,6 +4,7 @@
 // upgrade), an improvement's popup and its sale, the production button's
 // right click, and the network's messages they send.
 
+#include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/unit_type.h"
@@ -42,7 +43,6 @@ CIV3_HAND_WRITTEN(main_screen_confirm_disband);
 CIV3_HAND_WRITTEN(main_screen_confirm_upgrade);
 CIV3_HAND_WRITTEN(city_has_unprotected_improvement);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(format_text);
 CIV3_HAND_WRITTEN(civilopedia_find_key);
 CIV3_HAND_WRITTEN(city_improvement_gold);
 CIV3_HAND_WRITTEN(city_improvement_shields);
@@ -426,7 +426,9 @@ void city_form_improvement_popup(rc::Cpu& c, CityForm self, int32_t building) {
 	// A choice of "Civilopedia: <name>", the name the improvement's or the
 	// Civilopedia entry's of a key.
 	const auto pedia_choice = [&](int32_t id, uint32_t name) {
-		call_at(c, depth, civ3_format_text, {globals::temp_str, globals::str_s_colon_s, label(labels::civilopedia), name});
+		civ3::crt::format(c, globals::temp_str, globals::str_s_colon_s,
+			civ3::crt::string_arg(c, label(labels::civilopedia)),
+			civ3::crt::string_arg(c, name));
 		add(id, globals::temp_str);
 	};
 	const auto entry_name = [&](uint32_t key) {
@@ -442,7 +444,9 @@ void city_form_improvement_popup(rc::Cpu& c, CityForm self, int32_t building) {
 	if (yes(method_at(c, depth, civ3_city_has_unprotected_improvement, self.city(), {b}))) add(sell, label(labels::sell));
 	const auto record = [&] { return Ptr<biq::Building>(c.mem, globals::scenario_buildings)[b]; };
 	rc::wr8(c.mem, globals::temp_str, 0);
-	call_at(c, depth, civ3_format_text, {globals::temp_str, globals::str_s_colon_s, label(labels::civilopedia), record().name().addr});
+	civ3::crt::format(c, globals::temp_str, globals::str_s_colon_s,
+		civ3::crt::string_arg(c, label(labels::civilopedia)),
+		civ3::crt::string_arg(c, record().name().addr));
 	add(improvement_entry, globals::temp_str);
 	if (record().happy_all_cities() > 0 || record().happy() > 0)
 		pedia_choice(happy_faces_entry, entry_name(globals::str_gcon_happy_faces));

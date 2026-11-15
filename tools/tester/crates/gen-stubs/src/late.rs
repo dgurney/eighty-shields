@@ -813,7 +813,7 @@ fn late_0(t: &mut Tables) {
         (0x005b2670, "flak_range_error"), (0x004265f0, "string_grow"), (0x00426580, "string_tidy"),
         (0x00426380, "string_assign"), (0x0064a918, "exception_construct"),
         (0x0064e3c5, "_heap_init"), (0x0064a10e, "exit"), (0x0064a11f, "_exit"),
-        (0x0064f6f0, "_msize"), (0x0064a531, "sprintf"), (0x004ef9f0, "animator_remove_animation"),
+        (0x0064f6f0, "_msize"), (0x004ef9f0, "animator_remove_animation"),
         (0x005da7d0, "tile_destruct"), (0x005d6500, "map_refresh_tile"),
         (0x004b0e80, "city_recompute_yields_and_happiness"), (0x0057def0, "trade_net_road_changed"),
         (0x004bbc80, "city_stop_working_tile"),
@@ -1568,8 +1568,15 @@ fn late_4(t: &mut Tables) {
         "mov byte ptr [eax], 0", "1:", "pop eax", "ret 4"])])).this().game());
     // The main menu's run leaves the player's choice in main_menu_choice, which
     // the game's start goes on by: one of its eleven (0 to 10, the last the
-    // exit), or none (-1).
-    t.game("main_menu_choose", g(0, rl(&["and eax, 0xf", "cmp eax, 10", "jbe 4f", "or eax, -1", "4:",
+    // exit). main_menu.cpp's choose pumps messages until the choice is not
+    // -1, so returning with no choice would invent a state its caller cannot see.
+    // In main-loop worlds the finite user's script shares BACKS_OUT's budget:
+    // choose exit after its remaining menu visits, rather than cycling the
+    // random answer queue through credits or Hall of Fame forever.
+    t.game("main_menu_choose", g(0, rl(&["and eax, 0xf", "cmp eax, 10", "jbe 4f", "mov eax, 10", "4:",
+        "push edx", &format!("mov edx, dword ptr [{GAME_QUIT_MARK:#x}]"), &format!("sub edx, {GAME_QUIT_MAGIC:#x}"),
+        "cmp edx, 8", "ja 5f", "test edx, edx", "jz 6f", &format!("dec dword ptr [{GAME_QUIT_MARK:#x}]"),
+        "jmp 5f", "6:", "mov eax, 10", "5:", "pop edx",
         "mov dword ptr [{main_menu_choice}], eax", "ret"])).game());
     // The diplomacy screen's printing of a message (the AI's, or any of the
     // script's) leaves its text in temp_str, which the screen then takes: here

@@ -71,79 +71,26 @@ pub const PLANTS: &[Plant] = &[
 "#, r#"void pad(rc::Cpu& c, uint32_t d, uint32_t n) {
 	if (n) --n;
 "#, 1)]), fails: true },
-    Plant { name: "rand", bug: r#"keeps its state in host memory"#, code: Text(r#"CIV3_HAND_WRITTEN(_getptd);
+    Plant { name: "rand", bug: r#"keeps its state in host memory"#, code: Text(r#"CIV3_RECOMPILED(_getptd);
 CIV3_CDECL(rand) {
 	static uint32_t state = 1;
 	civ3::call(c, civ3__getptd);
 	state = state * 214013u + 2531011u;
 	return state >> 16 & 0x7FFF;
 }"#), fails: true },
-    Plant { name: "qsort", bug: r#"compares the pivot with the element, not the element with the pivot"#, code: File("crt/qsort.cpp", &[(r#"comp, loguy, lo));
-					if (static_cast<int32_t>(left) > 0) break;"#, r#"comp, lo, loguy));
-					if (static_cast<int32_t>(left) < 0) break;"#, 1)]), fails: true },
-    Plant { name: "qsort", bug: r#"compares the parts' sizes as unsigned"#, code: File("crt/qsort.cpp", &[(r#"if (static_cast<int32_t>(higuy - lo - 1) >= static_cast<int32_t>(hi - loguy)) {"#, r#"if (higuy - lo - 1 >= hi - loguy) {"#, 1)]), fails: true },
-    Plant { name: "shortsort", bug: r#"leaves its argument slot of hi alone"#, code: File("crt/qsort.cpp", &[(r#"	rc::wr32(c.mem, c.esp + 8, first);
-"#, r#""#, 1)]), fails: true },
-    Plant { name: "_lock", bug: r#"does not free the block another thread's lock made unneeded"#, code: Text(r#"CIV3_RECOMPILED(malloc);
-CIV3_RECOMPILED(_amsg_exit);
-CIV3_HAND_WRITTEN(_unlock);
-CIV3_CDECL(_lock) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.esi);
-	c.esi = civ3::globals::_locktable + 4 * A(0);
-	if (!rc::rd32(c.mem, c.esi)) {
-		civ3::push(c, c.edi);
-		c.edi = civ3::call(c, civ3_malloc, {0x18});
-		c.ecx = 0x18;
-		if (!c.edi) {
-			civ3::call(c, civ3__amsg_exit, {0x11});
-			c.ecx = 0x11;
-		}
-		civ3::call(c, civ3__lock, {0x11});
-		if (!rc::rd32(c.mem, c.esi)) {
-			civ3::call_import(c, civ3::imports::InitializeCriticalSection, {c.edi});
-			rc::wr32(c.mem, c.esi, c.edi);
-		}
-		civ3::call(c, civ3__unlock, {0x11});
-		c.ecx = 0x11;
-		c.edi = civ3::pop(c);
-	}
-	const uint32_t r =
-		civ3::call_import(c, civ3::imports::EnterCriticalSection, {rc::rd32(c.mem, c.esi)});
-	c.esi = civ3::pop(c);
-	c.ebp = civ3::pop(c);
-	return r;
-}"#), fails: true },
-    Plant { name: "_getptd", bug: r#"loses the last error"#, code: Text(r#"CIV3_RECOMPILED(calloc);
-CIV3_RECOMPILED(_amsg_exit);
-CIV3_HAND_WRITTEN(_initptd);
-CIV3_CDECL(_getptd) {
-	const uint32_t index = rc::rd32(c.mem, civ3::globals::__tlsindex);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	c.edi = civ3::call_import(c, civ3::imports::GetLastError, {});
-	c.esi = civ3::call_import(c, civ3::imports::TlsGetValue, {index});
-	if (!c.esi) {
-		c.esi = civ3::call(c, civ3_calloc, {1, 0x74});
-		c.ecx = 0x74;
-		if (c.esi && civ3::call_import(c, civ3::imports::TlsSetValue, {index, c.esi})) {
-			civ3::call(c, civ3__initptd, {c.esi});
-			c.ecx = c.esi;
-			const uint32_t id = civ3::call_import(c, civ3::imports::GetCurrentThreadId, {});
-			rc::wr32(c.mem, c.esi + 4, 0xFFFFFFFFu);
-			rc::wr32(c.mem, c.esi, id);
-		} else {
-			civ3::call(c, civ3__amsg_exit, {0x10});
-			c.ecx = 0x10;
-		}
-	}
-	// No SetLastError.
-	const uint32_t ptd = c.esi;
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	return ptd;
-}"#), fails: true },
+    Plant { name: "qsort", bug: r#"compares the pivot with the element, not the element with the pivot"#, code: File("crt/qsort.cpp", &[(r#"comp, loguy, lo);
+					if (order > 0) break;"#, r#"comp, lo, loguy);
+					if (order < 0) break;"#, 1)]), fails: true },
+    // Arrays fit the guest heap (< 2 GiB, platform's kMaxRequest). The
+    // signed/unsigned decision therefore differs only for an empty part;
+    // either branch processes the same sole remaining part, with the same
+    // comparisons and swaps. It used to fail on qsort's dead eax/arguments,
+    // which its void callers do not read (returns/dead_args in overrides).
+    Plant { name: "qsort", bug: r#"compares the parts' sizes as unsigned"#, code: File("crt/qsort.cpp", &[(r#"if (static_cast<int32_t>(higuy - lo - 1) >= static_cast<int32_t>(hi - loguy)) {"#, r#"if (higuy - lo - 1 >= hi - loguy) {"#, 1)]), fails: false },
+    // Nine-element partitions use a different ordering of equal keys when
+    // selection-sorted: unlike the discarded register values, that order
+    // renumbers landmasses (map_sort_continents).
+    Plant { name: "qsort", bug: r#"selection-sorts nine-element partitions"#, code: File("crt/qsort.cpp", &[(r#"constexpr uint32_t cutoff = 8;"#, r#"constexpr uint32_t cutoff = 9;"#, 1)]), fails: true },
     // Game code, whose global the tests give every state (enum:7).
     Plant { name: "clamp_int", bug: r#"compares unsigned"#, code: File("game/clamp.cpp", &[(r#"const auto value = static_cast<int32_t>(A(0)), low = static_cast<int32_t>(A(1)),
 	           high = static_cast<int32_t>(A(2));"#, r#"const uint32_t value = A(0), low = A(1), high = A(2);"#, 1)]), fails: true },
@@ -161,14 +108,6 @@ CIV3_CDECL(is_single_player) {
 	civ3::call(c, civ3_is_multiplayer, {});
 	return s != 4 && s != 5 && s != 2;
 }"#), fails: true },
-    // The heap's (the heap test).
-    Plant { name: "_nh_malloc", bug: r#"gives up after the new handler freed something"#, code: File("crt/heap.cpp", &[(r#"if (!A(1) || !civ3::call(c, civ3__callnewh, {size})) return 0;"#, r#"if (!A(1) || (civ3::call(c, civ3__callnewh, {size}), true)) return 0;"#, 1)]), fails: true },
-    Plant { name: "operator_new", bug: r#"asks for no new handler"#, code: File("crt/heap.cpp", &[(r#"civ3__nh_malloc, {size, 1}"#, r#"civ3__nh_malloc, {size, 0}"#, 1)]), fails: true },
-    Plant { name: "free", bug: r#"frees nothing"#, code: File("crt/heap.cpp", &[(r#"c.eax = block.addr ? civ3::call_import"#, r#"c.eax = !block.addr ? civ3::call_import"#, 1)]), fails: true },
-    Plant { name: "realloc", bug: r#"leaves the size unrounded"#, code: File("crt/heap.cpp", &[(r#"r = civ3::call_import(c, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size}"#, r#"r = civ3::call_import(c, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, A(1)}"#, 1)]), fails: true },
-    Plant { name: "calloc", bug: r#"asks for memory that is not zeroed"#, code: File("crt/heap.cpp", &[(r#"heap_zero_memory, size}"#, r#"0, size}"#, 1)]), fails: true },
-    Plant { name: "_msize", bug: r#"passes HeapSize a flag"#, code: File("crt/heap.cpp", &[(r#"{rd(c, g::_crtheap), 0, A(0)}"#, r#"{rd(c, g::_crtheap), 1, A(0)}"#, 1)]), fails: true },
-    Plant { name: "_heap_init", bug: r#"keeps another choice"#, code: File("crt/heap.cpp", &[(r#"wr(c, g::__active_heap, chosen);"#, r#"wr(c, g::__active_heap, 3);"#, 1)]), fails: true },
     // A virtual call's, which the call log catches.
     Plant { name: "tile_is_volcano", bug: r#"calls the method twice"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return t.call_virtual(c, Tile::terrain_type) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { t.call_virtual(c, Tile::terrain_type); return t.call_virtual(c, Tile::terrain_type) == Tile::volcano; }"#, 1)]), fails: true },
     Plant { name: "tile_is_volcano", bug: r#"passes the vtable as this"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return t.call_virtual(c, Tile::terrain_type) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { const uint32_t vtable = rc::rd32(c.mem, t.addr); return civ3::call_thiscall(c, rc::rd32(c.mem, vtable + Tile::terrain_type), vtable) == Tile::volcano; }"#, 1)]), fails: true },
@@ -331,7 +270,6 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"#), fails: true }
     Plant { name: "dataio_read", bug: r#"copies as memmove does over an overlapping block"#, code: File("engine/dataio.cpp", &[(r#"	civ3::copy_forward(c, block, bytes + DataIO::header,"#, r#"	std::memmove(c.mem + block, c.mem + bytes + DataIO::header,"#, 1)]), fails: true },
     Plant { name: "dataio_fail", bug: r#"takes the code without has_code"#, code: File("engine/dataio.cpp", &[(r#"const uint32_t error = !has_code ?"#, r#"const uint32_t error = !has_code && false ?"#, 1)]), fails: true },
     // On the platform's file API (tests/platform/file.cpp).
-    Plant { name: "_onexit", bug: r#"grows the atexit table by one entry, not 4"#, code: File("crt/onexit.cpp", &[(r#"civ3__msize, {first}) + 0x10;"#, r#"civ3__msize, {first}) + 4;"#, 1)]), fails: true },
     Plant { name: "eh_vector_destructor_iterator", bug: r#"destroys the elements from the first"#, code: File("crt/helpers.cpp", &[(r#"c.ecx = array.addr + n * size;"#, r#"c.ecx = array.addr + (static_cast<uint32_t>(count) - 1 - n) * size;"#, 1)]), fails: true },
     Plant { name: "eh_vector_destructor_iterator", bug: r#"pops no arguments"#, code: File("crt/helpers.cpp", &[(r#"CIV3_ADAPTER(eh_vector_destructor_iterator, civ3::crt::eh_vector_destructor_iterator);"#, r#"CIV3_REGISTERS(eh_vector_destructor_iterator) {
 	civ3::crt::eh_vector_destructor_iterator(c, A(0), A(1), static_cast<int32_t>(A(2)), A(3));

@@ -5,7 +5,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/override.h"
 
-CIV3_HAND_WRITTEN(atexit);
+CIV3_RECOMPILED(atexit);
 CIV3_HAND_WRITTEN(font_table_construct);
 CIV3_HAND_WRITTEN(font_table_release);
 

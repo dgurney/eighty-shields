@@ -1,9 +1,10 @@
 # Reads of heap memory nothing wrote
 
-The C runtime's heap keeps every block where the original puts it, with its
-algorithms and bookkeeping in guest memory (`civ3/crt/heap.cpp`), because the
-game may read what a reused block still holds. This finds those reads in the
-code that runs: the heap audit (`docs/ARCHITECTURE.md`, "Testing aids") over
+The platform allocates guest heap blocks with TLSF; the C runtime's native
+adapters call it directly (`civ3/crt/heap.cpp`). The audit below checks what
+the game reads of reused memory, rather than requiring a particular layout.
+This finds those reads in the code that runs: the heap audit
+(`docs/ARCHITECTURE.md`, "Testing aids") over
 the stack audit's sessions, and the heap poison, which gives
 the unset bytes other values and shows what that changes. Its outcome decides
 what a heap with another layout has to keep (#103): it is the stack audit's

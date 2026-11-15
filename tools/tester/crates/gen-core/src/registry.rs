@@ -208,7 +208,7 @@ pub const COPY_SLOTS: &[&str] = &[
 ];
 
 /// The dedicated tests, in the order generate() makes them.
-pub const DEDICATED: [&str; 5] = ["dcl", "heap", "flc", "text", "pcx"];
+pub const DEDICATED: [&str; 4] = ["dcl", "flc", "text", "pcx"];
 
 /// What core knows of the modules registered: lookups resolved once.
 #[derive(Default)]

@@ -1,16 +1,16 @@
 // The C runtime's random number generator (MSVC 6, multithreaded): a linear
 // congruential generator with its state in the calling thread's data block.
 //
-// The state stays where the original keeps it, in guest memory: a thread's
-// first call allocates the block, and other threads, the deterministic mode
-// and the state hashes see it as they see the original's. Hand-written game
-// code draws from it; srand, which only recompiled code calls, stays
-// recompiled.
+// The sequence affects game setup (civ3/ui/front_end.cpp and player_setup.cpp),
+// city upkeep (civ3/game/city_upkeep.cpp) and save_nonce (save_body.cpp).
+// Host rand has a different sequence. While the CRT's startup and srand
+// remain recompiled, they and this adapter share the original TLS state;
+// the multiplication and extraction themselves need no original code.
 
 #include "civ3/override.h"
 
 // The calling thread's data block (_tiddata), allocated by its first call.
-CIV3_HAND_WRITTEN(_getptd);
+CIV3_RECOMPILED(_getptd);
 
 namespace {
 

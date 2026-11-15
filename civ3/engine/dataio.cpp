@@ -4,10 +4,10 @@
 // and its error message. Every record of a saved game and a scenario goes
 // through them.
 
+#include "civ3/crt/format.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/override.h"
 
-CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(dataio_fail);
 
 namespace {
@@ -129,7 +129,7 @@ CIV3_THISCALL(dataio_fail, 2) {
 	const uint32_t format = error == DataIO::past_end      ? civ3::globals::str_past_end
 	                        : error == DataIO::out_of_sync ? civ3::globals::str_out_of_sync
 	                                                       : civ3::globals::str_system_error;
-	civ3::call_at(c, depth, civ3_sprintf, {text, format, name});
+	civ3::crt::format(c, text, format, civ3::crt::string_arg(c, name));
 	io.last_error() = static_cast<int32_t>(error);
 	return civ3::import_at(c, depth, civ3::imports::MessageBoxA,
 	                       {no_window, text, civ3::globals::str_dataio_error, mb_ok});

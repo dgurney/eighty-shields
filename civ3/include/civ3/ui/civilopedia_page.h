@@ -4,6 +4,7 @@
 // an entry's pictures, its links to what it requires and its end.
 #pragma once
 
+#include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/flc.h"
@@ -22,7 +23,6 @@
 
 CIV3_RECOMPILED(color_from_rgb);
 CIV3_RECOMPILED(crt_isprint);
-CIV3_HAND_WRITTEN(format_text);
 CIV3_HAND_WRITTEN(resource_is_luxury);
 CIV3_HAND_WRITTEN(resource_is_strategic);
 CIV3_HAND_WRITTEN(sprite_copy_surface);
@@ -168,13 +168,16 @@ struct Page {
 	void format_number(uint32_t label_offset, int32_t v) const {
 		rc::wr8(c.mem, temp, 0);
 		const uint32_t name = label(label_offset);
-		call_at(c, depth, civ3_format_text, {temp, globals::str_label_number, name, u32(v)});
+		civ3::crt::format(c, temp, globals::str_label_number, civ3::crt::string_arg(c, name), static_cast<int32_t>(u32(v)));
 	}
 	// "<label>: " and a link named after the entry at `place`.
 	void format_link(uint32_t label_offset, int32_t place) const {
 		rc::wr8(c.mem, temp, 0);
 		const uint32_t name = label(label_offset);
-		call_at(c, depth, civ3_format_text, {temp, globals::str_label_link, name, pedia.entry(place).name().addr, u32(place)});
+		civ3::crt::format(c, temp, globals::str_label_link,
+			civ3::crt::string_arg(c, name),
+			civ3::crt::string_arg(c, pedia.entry(place).name().addr),
+			static_cast<int32_t>(u32(place)));
 	}
 	// An icon after temp_str's text, which starts at `x`, in the middle of
 	// a line of the text's font at `y`.

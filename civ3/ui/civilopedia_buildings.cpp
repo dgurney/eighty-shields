@@ -1,5 +1,6 @@
 // The Civilopedia's entries of the buildings (civ3/include/civ3/ui/civilopedia_records.h).
 
+#include "civ3/crt/format.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/civilopedia_records.h"
 
@@ -121,7 +122,10 @@ void civilopedia_building_page(rc::Cpu& c, CivilopediaEntry self) {
 		rc::wr8(c.mem, temp, 0);
 		const uint32_t per_turn = page.label(labels::per_turn);
 		const uint32_t culture = page.label(labels::culture);
-		call_at(c, depth, civ3_format_text, {temp, globals::str_label_per_number, culture, per_turn, u32(b.culture())});
+		civ3::crt::format(c, temp, globals::str_label_per_number,
+			civ3::crt::string_arg(c, culture),
+			civ3::crt::string_arg(c, per_turn),
+			static_cast<int32_t>(u32(b.culture())));
 		page.icon_after_text(Sprite(c, globals::culture_icon), 0xb7, y);
 		line();
 	}

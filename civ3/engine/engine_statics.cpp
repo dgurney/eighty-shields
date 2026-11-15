@@ -8,7 +8,7 @@
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(atexit);
+CIV3_RECOMPILED(atexit);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(sprite_temporary_construct);

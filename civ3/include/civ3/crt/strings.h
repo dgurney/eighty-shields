@@ -7,6 +7,12 @@
 #include "civ3/override.h"
 
 #include <charconv>
+#include <cctype>
+#ifdef _WIN32
+#include <cstring>
+#else
+#include <strings.h>
+#endif
 
 namespace civ3::crt {
 
@@ -14,21 +20,20 @@ namespace civ3::crt {
 // and EOF included, unchanged.
 inline uint32_t to_upper(uint32_t ch) {
 	const auto v = static_cast<int32_t>(ch);
-	return v >= 'a' && v <= 'z' ? ch - 0x20 : ch;
+	return ch <= 255 ? static_cast<uint32_t>(std::toupper(v)) : ch;
 }
 inline uint32_t to_lower(uint32_t ch) {
 	const auto v = static_cast<int32_t>(ch);
-	return v >= 'A' && v <= 'Z' ? ch + 0x20 : ch;
+	return ch <= 255 ? static_cast<uint32_t>(std::tolower(v)) : ch;
 }
 
 // _stricmp(a, b) == 0: the same strings but for the case of ASCII letters.
 inline bool same_ignoring_case(const rc::Cpu& c, uint32_t a, uint32_t b) {
-	const auto* x = ptr<uint8_t>(c, a);
-	const auto* y = ptr<uint8_t>(c, b);
-	for (uint32_t k = 0;; ++k) {
-		if (to_lower(x[k]) != to_lower(y[k])) return false;
-		if (!x[k]) return true;
-	}
+#ifdef _WIN32
+	return _stricmp(ptr(c, a), ptr(c, b)) == 0;
+#else
+	return strcasecmp(ptr(c, a), ptr(c, b)) == 0;
+#endif
 }
 
 // _strupr(s) in the C locale: its ASCII letters raised in place.
@@ -44,7 +49,10 @@ inline void write_decimal(const rc::Cpu& c, uint32_t dst, int32_t value) {
 }
 
 // atoi: white space, one sign and decimal digits, the value wrapping as it
-// overflows (it does not saturate like strtol).
+// overflows (it does not saturate like strtol). text_run's %d replacement
+// (civ3/engine/text_run.cpp) and popup_script read file text with no digit
+// limit, so overflow is reachable; host atoi/strtol do not specify this
+// result for strings outside their result type's range.
 inline int32_t read_decimal(const rc::Cpu& c, uint32_t s) {
 	const char* p = ptr(c, s);
 	while (*p == ' ' || (*p >= '\t' && *p <= '\r')) ++p;

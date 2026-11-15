@@ -1,5 +1,6 @@
 // The Civilopedia's entries of the resources (civ3/include/civ3/ui/civilopedia_records.h).
 
+#include "civ3/crt/format.h"
 #include "civ3/ui/civilopedia_records.h"
 
 #include <charconv>
@@ -97,7 +98,7 @@ void civilopedia_good_page(rc::Cpu& c, CivilopediaEntry self) {
 	// little further left.
 	const auto bonus = [&](Field<int32_t> amount, Sprite icon, int32_t x) {
 		rc::wr8(c.mem, temp, 0);
-		call_at(c, depth, civ3_format_text, {temp, globals::str_plus_number, u32(amount)});
+		civ3::crt::format(c, temp, globals::str_plus_number, static_cast<int32_t>(u32(amount)));
 		page.draw_sprite(icon, x, page.baseline(text_font) / 2 - icon.height() / 2 + 0x179);
 		method_at(c, depth, civ3_surface_draw_text_right, page.surface,
 		          {temp, u32(x - (amount != 1 ? 3 : 1)), 0x179, page.length(temp)});

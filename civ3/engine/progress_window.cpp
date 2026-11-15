@@ -2,6 +2,7 @@
 // steps, which the map's generation shows: its making, opening, stepping,
 // painting and deletion.
 
+#include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 
@@ -19,7 +20,6 @@ CIV3_HAND_WRITTEN(pump_paint_step);
 CIV3_HAND_WRITTEN(surface_draw_sprite_frame);
 CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(form_fill_area);
-CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(surface_set_clip);
 CIV3_HAND_WRITTEN(surface_set_style0);
 CIV3_HAND_WRITTEN(surface_baseline_height);
@@ -168,8 +168,8 @@ CIV3_THISCALL(progress_window_paint, 0) {
 		const int32_t steps = rdi(c, self + steps_at);
 		const auto share = static_cast<int32_t>(rd(c, self + done_at) * 100);
 		if (!steps || (share == INT32_MIN && steps == -1)) civ3::divide_error(c, "progress_window_paint");
-		civ3::call_at(c, depth, civ3_sprintf,
-		              {percent, civ3::globals::str_percent_format, static_cast<uint32_t>(share / steps)});
+		civ3::crt::format(c, percent, civ3::globals::str_percent_format,
+			static_cast<int32_t>(static_cast<uint32_t>(share / steps)));
 		text = percent;
 	}
 	// The text centred across the surface's width, from x 0, and halfway

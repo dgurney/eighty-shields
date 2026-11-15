@@ -4,8 +4,6 @@
 #include "civ3/crt/strings.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(vsprintf);
-
 // text_change_case(s, how): for 1 its first character raised (toupper of
 // it as a signed char), for 2 all of it (CharUpperA); otherwise unchanged.
 // Returns s.
@@ -43,9 +41,6 @@ CIV3_CDECL(text_spread) {
 	rc::wr8(c.mem, s + length, 0);
 	return s;
 }
-
-// format_text(out, format, ...): vsprintf of its arguments.
-CIV3_CDECL(format_text) { return civ3::call_at(c, 0, civ3_vsprintf, {A(0), A(1), c.esp + 0xc}); }
 
 // sort_by_values(count, indices, values, descending): both arrays put in
 // the order of the values, in place: for each value from the greatest down

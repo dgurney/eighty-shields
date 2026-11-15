@@ -3,7 +3,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 
-CIV3_HAND_WRITTEN(atexit);
+CIV3_RECOMPILED(atexit);
 CIV3_HAND_WRITTEN(sound_wave_construct);
 CIV3_HAND_WRITTEN(sound_wave_destroy);
 CIV3_HAND_WRITTEN(sound_playlist_proxy_construct);

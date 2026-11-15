@@ -3,7 +3,7 @@
 
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_HAND_WRITTEN(atexit);
+CIV3_RECOMPILED(atexit);
 CIV3_HAND_WRITTEN(engine_construct_surface_a);
 CIV3_HAND_WRITTEN(engine_construct_surface_b);
 CIV3_HAND_WRITTEN(engine_register_surface_a);

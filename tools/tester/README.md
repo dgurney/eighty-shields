@@ -466,7 +466,7 @@ conditional branches those taken both ways and one way, how many blocks it never
 reaches and where the states stop (each block never reached that a reached one leads
 to, in game addresses), the least reached functions first. A function's tests are
 those of the groups that have it hand-written: an override's own, and the dedicated
-tests (dcl, text, flc, pcx, heap) for each function they drive.
+tests (dcl, text, flc, pcx) for each function they drive.
 
 A test whose states never reach the original's interesting paths passes
 as well as one that covers them, so a function whose states reach less
@@ -872,7 +872,7 @@ A copy holds a function's bytes from its first to its last, up to 64 KiB, and a 
 the copies only jump to may return through the slot of its source's return address. A
 recompiled function that hand-written code calls (`recompiled = true`) is copied like the others
 and lifted under its name, and so is one that is the platform's in the game (`platform = true`, the C runtime's
-streams on the host's, `civ3/crt/streams.cpp`): the tester runs the original in its place, and the golden master
+streams on the host's, `civ3/crt/streams.cpp`, and the allocation adapters on TLSF): the tester runs the original in its place, and the golden master
 checks the platform's. A hand-written function whose address a copy pushes (the scenario's
 records' constructors and destructors, which the array iterators call) is copied too: the copies
 push its game entry as it is, as hand-written code passes it, and the iterators' stubs call its
@@ -920,8 +920,8 @@ and the driver compares the states of runs that both stop there as those of a re
 registers, esp among them, which nothing sees once the process ends. They note their calls before they
 stop the run. Hand-written code that calls one of those calls its stub.
 
-Those stubs that are hand-written functions (the allocator's, which the heap test runs) are copied for
-their own tests, where other copies that call one reach its stub, as hand-written code does: the tester
+Those stubs that are hand-written functions are copied for their own tests, where other copies
+that call one reach its stub, as hand-written code does: the tester
 builds `civ3/` with weak definitions, so that the stubs take their names (`civ3_<name>`) for the other
 functions' tests, and each hand-written function's tests call it as `civ3_tested_<name>`, an entry that
 `override.h`'s macros add for the tester (`CIV3_TESTER`).
@@ -1022,7 +1022,7 @@ open handle, with a buffer of their own, the program's or none, part read or wri
 ### Dedicated tests
 
 Some functions have a test of their own instead of states of their arguments (`test = "..."` in `overrides.toml`,
-`crates/gen-dedicated/`, `crates/gen-core/src/heap.rs`), because random states of one call's arguments would not make
+`crates/gen-dedicated/`), because random states of one call's arguments would not make
 what they work on. They use the BIG region (`harness::BIG`, 16 MiB, for their worlds), and most run a script of calls
 through a driver in the guest, which notes after each call what its results are (as much of eax as its `returns` gives),
 the parts of ecx and edx that the function's `keeps` lists, and hashes of what it worked on. Their files are those under the `--corpus` paths (by default the game,
@@ -1053,20 +1053,6 @@ the checkout's `game_gog/` and the saves in its root), each content once. Each m
   failures, decode_frame out of range, headers without directions or frames (which divide by zero), corrupt sizes and
   counts, and files cut short. The states leave the SSE2 flag at 0, as the game does now that the CPU-info library that
   set it is dropped.
-- `heap` (`civ3/crt/heap.cpp`, `heap.rs`): the C runtime's heap keeps its state from call to call. Each state is a
-  script from `_heap_init` on of malloc, operator new, `_nh_malloc`, calloc, realloc, free, operator delete and `_msize`,
-  mostly on the blocks earlier calls returned (a block free or delete used up, or realloc moved, is null afterwards), with
-  sizes around the small-block heap's threshold and the 16-byte rounding, frees in every order, reallocs that grow in place
-  and move, zero sizes, null blocks, sizes near 0xFFFFFFE0 and products that wrap, and writes of `_newmode`, the stubs'
-  failures and the new handler's answers between them. The world is a process heap and an address space for VirtualAlloc,
-  whose stubs carve blocks one after another, move a block that grows, reserve 64 KiB aligned and give zeroed pages on
-  commit; allocations among their calls fail where the state's 64-bit mask has the bit of their count; the new handler is a
-  guest function that says it freed something as many times as the state says. After each call the driver notes its index,
-  eax, ebx, esi, edi and esp, the kept parts of ecx and edx and a hash of the heap's bookkeeping, and the last 63 calls run
-  on stacks of their own in BIG, whose dead bytes are compared by their writers' keeps, so that what each call leaves below
-  its stack is compared too. realloc's calls of malloc and free and operator delete's of free reach `GAME_STUBS`' stubs, so
-  the scripts free blocks with free. The states never reach the small-block heaps: GetVersionExA's stub reports Windows XP,
-  as the HLE's does, and `__heap_select` chooses the process heap.
 - `pcx` (`civ3/engine/pcx.cpp`, `civ3/engine/surface.cpp`, `pcx.rs`): the PCX decoders, the dotted lines and the engine's
   surface with its PCX reader. The world has the engine's surfaces, jgl's object, the jgl surface (its creation, which sizes
   it or fails, pixels, pixel addresses, pitch, format, clip RECT, LockBits and unlock, which notes a hash of the pixels), a

@@ -12,7 +12,7 @@ CIV3_HAND_WRITTEN(font_create_file);
 CIV3_HAND_WRITTEN(font_text_width_n);
 CIV3_HAND_WRITTEN(fonts_shutdown);
 CIV3_HAND_WRITTEN(font_table_release);
-CIV3_HAND_WRITTEN(atexit);
+CIV3_RECOMPILED(atexit);
 CIV3_HAND_WRITTEN(font_global_construct);
 CIV3_HAND_WRITTEN(font_global_register);
 

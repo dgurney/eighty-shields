@@ -1,5 +1,6 @@
 // The Civilopedia's entries of the terrains (civ3/include/civ3/ui/civilopedia_records.h).
 
+#include "civ3/crt/format.h"
 #include "civ3/ui/civilopedia_records.h"
 
 #include <algorithm>
@@ -150,9 +151,12 @@ void civilopedia_terrain_page(rc::Cpu& c, CivilopediaMadeEntry self) {
 	};
 	const auto format = [&](uint32_t format, uint32_t value) {
 		rc::wr8(c.mem, temp, 0);
-		call_at(c, depth, civ3_format_text, {temp, format, value});
+		civ3::crt::format(c, temp, format, static_cast<int32_t>(value));
 	};
-	const auto label = [&](uint32_t offset) { format(globals::str_label_colon, page.label(offset)); };
+	const auto label = [&](uint32_t offset) {
+		rc::wr8(c.mem, temp, 0);
+		crt::format(c, temp, globals::str_label_colon, crt::string_arg(c, page.label(offset)));
+	};
 	// A number right of its icon, a digit's width nearer for a 1.
 	const auto number = [&](int32_t value, int32_t x, int32_t y) { page.text_right(temp, x - (value != 1 ? 3 : 1), y); };
 
@@ -162,8 +166,9 @@ void civilopedia_terrain_page(rc::Cpu& c, CivilopediaMadeEntry self) {
 	page.format_number(labels::movement_cost, terrain.movement_cost());
 	y = page.wrapped(temp, 0xd6, y, 0x1a3) + 3;
 	rc::wr8(c.mem, temp, 0);
-	call_at(c, depth, civ3_format_text,
-	        {temp, globals::str_label_percent, page.label(labels::defensive_bonus), u32(terrain.defence_bonus())});
+	civ3::crt::format(c, temp, globals::str_label_percent,
+		civ3::crt::string_arg(c, page.label(labels::defensive_bonus)),
+		static_cast<int32_t>(u32(terrain.defence_bonus())));
 	page.wrapped(temp, 0xd6, y, 0x1a3);
 
 	// Its yield, each number by its icon in the middle of the text's line.

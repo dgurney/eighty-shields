@@ -122,10 +122,6 @@ int32_t civ3::crt::rename(rc::Cpu& c, gaddr<const char> from, gaddr<const char> 
 	return -1;
 }
 
-int32_t civ3::crt::timet_from_ft(rc::Cpu& c, gaddr<const uint32_t> filetime) {
-	return timet(rc::rd32(c.mem, filetime.addr) | uint64_t{rc::rd32(c.mem, filetime.addr + 4)} << 32);
-}
-
 // A search of the files that `pattern` names, with the first in `data`: its
 // handle, or -1 with errno ENOENT when there is none or no directory, and
 // EINVAL for the platform's other errors.
@@ -157,7 +153,6 @@ CIV3_ADAPTER(_access, civ3::crt::_access);
 CIV3_ADAPTER(_chmod, civ3::crt::_chmod);
 CIV3_ADAPTER(_mkdir, civ3::crt::_mkdir);
 CIV3_ADAPTER(rename, civ3::crt::rename);
-CIV3_ADAPTER(__timet_from_ft, civ3::crt::timet_from_ft);
 CIV3_ADAPTER(_findfirst, civ3::crt::_findfirst);
 CIV3_ADAPTER(_findnext, civ3::crt::_findnext);
 CIV3_ADAPTER(_findclose, civ3::crt::_findclose);

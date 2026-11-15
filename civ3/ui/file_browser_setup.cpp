@@ -20,7 +20,7 @@
 #include <strings.h>
 #endif
 
-CIV3_HAND_WRITTEN(atexit);
+CIV3_RECOMPILED(atexit);
 CIV3_HAND_WRITTEN(sprite_construct);
 CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(sprite_create_screen);

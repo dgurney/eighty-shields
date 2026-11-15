@@ -39,7 +39,7 @@
 #include <strings.h>
 #endif
 
-CIV3_HAND_WRITTEN(atexit);
+CIV3_RECOMPILED(atexit);
 CIV3_HAND_WRITTEN(name_list_construct);
 CIV3_HAND_WRITTEN(name_list_add);
 CIV3_HAND_WRITTEN(name_list_sort);

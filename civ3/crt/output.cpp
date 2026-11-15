@@ -1,16 +1,15 @@
-// The C runtime's formatted output (MSVC 6's output.c and the printf
-// family): _output, the engine behind sprintf and the rest of the family,
-// with its helpers. Hand-written game code formats with sprintf, mostly
-// with the formats of the game's text files, so with the original's
-// printf; the rest of the family stays recompiled.
+// Compatibility for battle-log formats read from script.txt, which
+// FighterBattle::text (civ3/game/fight.cpp) passes without validating the
+// conversions. Their syntax cannot be bounded by the installed templates.
+// Native callers with fixed formats use the host library (crt/format.h).
 //
 // The format is MSVC 6's: flags "-+ #0", a width and a precision of digits
 // or '*', the sizes h, l, w, I64 (a lone I is written out as text), and the
 // conversions c C d i o u x X e E f g G n p s S Z, each parsed by the
 // original's table of character classes and states (__lookuptable), so
-// that malformed formats come out as they do in the game. Integers are
-// converted by 64-bit division, as the C runtime's _aullrem and _aulldiv
-// divide, floating point through _cfltcvt_tab (which the startup's
+// that malformed formats come out as they do in the game. Integer digits
+// come from std::to_chars, with MSVC's precision and padding; floating point
+// goes through _cfltcvt_tab (which the startup's
 // _cfltcvt_init fills), never the host's printf: %p is eight upper-case
 // hex digits, %e has three exponent digits, and so on. The arguments are
 // the guest's va_list, a pointer into the guest stack, which the engine
@@ -24,15 +23,10 @@
 
 #include "civ3/override.h"
 
+#include <charconv>
 #include <cstring>
 
 CIV3_HAND_WRITTEN(_output);
-CIV3_HAND_WRITTEN(write_char);
-CIV3_HAND_WRITTEN(write_multi_char);
-CIV3_HAND_WRITTEN(write_string);
-CIV3_HAND_WRITTEN(get_int_arg);
-CIV3_RECOMPILED(get_int64_arg);
-CIV3_RECOMPILED(get_short_arg);
 CIV3_RECOMPILED(wctomb);
 CIV3_HAND_WRITTEN(_flsbuf);
 
@@ -56,6 +50,23 @@ constexpr uint32_t fl_sign = 0x1, fl_signsp = 0x2, fl_left = 0x4, fl_leadzero = 
 
 // The parser's states.
 enum State : uint32_t { normal, percent, flag, width, dot, precis, size, type };
+
+// Buffered guest streams still reach this engine from recompiled printf
+// callers. The platform owns their slow path (_flsbuf); no CRT helper ABI
+// or its dead register results are needed within the native formatter.
+void write_character(rc::Cpu& c, uint32_t depth, uint32_t ch, uint32_t stream, uint32_t count) {
+	const uint32_t left = rd32(c, stream + f_cnt) - 1;
+	wr32(c, stream + f_cnt, left);
+	uint32_t result;
+	if (s32(left) >= 0) {
+		wr8(c, rd32(c, stream + f_ptr), ch);
+		wr32(c, stream + f_ptr, rd32(c, stream + f_ptr) + 1);
+		result = ch & 0xff;
+	} else {
+		result = civ3::call_at(c, depth, civ3__flsbuf, {ch, stream});
+	}
+	wr32(c, count, result == 0xffffffffu ? 0xffffffffu : rd32(c, count) + 1);
+}
 
 // The string functions' work: _output through a FILE over the buffer,
 // where the original's ebp frame has it, then the terminator, or _flsbuf's
@@ -84,59 +95,6 @@ uint32_t string_output(rc::Cpu& c, uint32_t buffer, uint32_t count, uint32_t for
 // sprintf(buffer, format, ...): no limit (_cnt 0x7FFFFFFF).
 CIV3_CDECL(sprintf) { return string_output(c, A(0), 0x7FFFFFFF, A(1), c.esp + 0xC); }
 
-// Writes a character to the stream (into a string's buffer directly, else
-// through _flsbuf) and counts it in *pnumwritten, or sets that to -1 when
-// the write fails. Returns pnumwritten.
-CIV3_CDECL(write_char) {
-	const uint32_t ch = A(0), stream = A(1);
-	uint32_t result;
-	const uint32_t left = rd32(c, stream + f_cnt) - 1;
-	wr32(c, stream + f_cnt, left);
-	if (s32(left) >= 0) {
-		wr8(c, rd32(c, stream + f_ptr), ch);
-		wr32(c, stream + f_ptr, rd32(c, stream + f_ptr) + 1);
-		result = ch & 0xFF;
-	} else {
-		result = civ3::call(c, civ3__flsbuf, {ch, stream});
-	}
-	const uint32_t pnumwritten = A(2);
-	wr32(c, pnumwritten, result == 0xFFFFFFFFu ? 0xFFFFFFFFu : rd32(c, pnumwritten) + 1);
-	return pnumwritten;
-}
-
-// Writes `num` copies of a character, until a write fails. Returns what is
-// left of the count, or write_char's result where a write failed.
-CIV3_CDECL(write_multi_char) {
-	const uint32_t pnumwritten = A(3);
-	for (uint32_t left = A(1); s32(left) > 0; --left) {
-		// The original reads the character and the stream from their slots
-		// for each.
-		const uint32_t r = civ3::call(c, civ3_write_char, {A(0), A(2), pnumwritten});
-		if (rd32(c, pnumwritten) == 0xFFFFFFFFu) return r;
-	}
-	return s32(A(1)) > 0 ? 0 : A(1);
-}
-
-// Writes `len` characters of a string, until a write fails, returning as
-// write_multi_char.
-CIV3_CDECL(write_string) {
-	const uint32_t len = A(1), pnumwritten = A(3);
-	uint32_t s = A(0);
-	for (uint32_t left = len; s32(left) > 0; --left) {
-		// The original reads the stream from its slot for each character.
-		const uint32_t r = civ3::call(c, civ3_write_char, {sx8(rd8(c, s++)), A(2), pnumwritten});
-		if (rd32(c, pnumwritten) == 0xFFFFFFFFu) return r;
-	}
-	return s32(len) > 0 ? 0 : len;
-}
-
-// The next argument of a va_list, which moves on past it.
-CIV3_CDECL(get_int_arg) {
-	const uint32_t pargptr = A(0);
-	wr32(c, pargptr, rd32(c, pargptr) + 4);
-	return rd32(c, rd32(c, pargptr) - 4);
-}
-
 // The engine: writes `format` with the arguments of the va_list `argptr`
 // to `stream`, and returns the characters written, or -1 once a write has
 // failed (which ends it at the next character of the format).
@@ -160,13 +118,22 @@ CIV3_CDECL(_output) {
 
 	// The format's place.
 	uint32_t format = 0;
-	const auto int_arg = [&] { return civ3::call_at(c, depth, civ3_get_int_arg, {argptr}); };
-	const auto write_char = [&](uint8_t ch) { civ3::call_at(c, depth, civ3_write_char, {sx8(ch), stream(), charsout}); };
+	const auto int_arg = [&] {
+		wr32(c, argptr, rd32(c, argptr) + 4);
+		return rd32(c, rd32(c, argptr) - 4);
+	};
+	const auto write_char = [&](uint8_t ch) { write_character(c, depth, sx8(ch), stream(), charsout); };
 	const auto pad = [&](uint8_t ch, uint32_t n) {
-		civ3::call_at(c, depth, civ3_write_multi_char, {ch, n, stream(), charsout});
+		for (; s32(n) > 0; --n) {
+			write_character(c, depth, ch, stream(), charsout);
+			if (rd32(c, charsout) == 0xffffffffu) break;
+		}
 	};
 	const auto write = [&](uint32_t s, uint32_t n) {
-		civ3::call_at(c, depth, civ3_write_string, {s, n, stream(), charsout});
+		for (; s32(n) > 0; --n) {
+			write_char(rd8(c, s++));
+			if (rd32(c, charsout) == 0xffffffffu) break;
+		}
 	};
 	const auto length = [&](uint32_t s) { return static_cast<uint32_t>(std::strlen(civ3::ptr(c, s))); };
 
@@ -286,7 +253,7 @@ CIV3_CDECL(_output) {
 			[[fallthrough]];
 		case 'c':
 			if (flags & (fl_long | fl_widechar)) {
-				const uint32_t wc = civ3::call_at(c, depth, civ3_get_short_arg, {argptr});
+				const uint32_t wc = sx16(int_arg());
 				textlen = civ3::call_at(c, depth, civ3_wctomb, {buffer, wc});
 				if (s32(textlen) < 0) no_output = true;
 			} else {
@@ -382,10 +349,11 @@ CIV3_CDECL(_output) {
 			}
 			uint64_t v;
 			if (flags & fl_i64) {
-				v = civ3::call_at(c, depth, civ3_get_int64_arg, {argptr}) | uint64_t{c.edx} << 32;
+				const uint32_t low = int_arg();
+				v = low | uint64_t{int_arg()} << 32;
 			} else if (flags & fl_short) {
 				const bool is_signed = flags & fl_signed;
-				const uint32_t a = civ3::call_at(c, depth, civ3_get_int_arg, {argptr});
+				const uint32_t a = int_arg();
 				v = is_signed ? static_cast<uint64_t>(static_cast<int16_t>(a)) : a & 0xFFFF;
 			} else if (flags & fl_signed) {
 				v = static_cast<uint64_t>(static_cast<int32_t>(int_arg()));
@@ -404,15 +372,15 @@ CIV3_CDECL(_output) {
 				flags &= ~fl_leadzero;
 			}
 			if (!v) prefixlen = 0;
-			// The digits from the last, at least `precision` of them.
+			char digits[64];
+			const char* end = std::to_chars(digits, digits + sizeof digits, v, radix).ptr;
+			uint32_t left = v ? static_cast<uint32_t>(end - digits) : 0;
 			text = buffer_end;
 			for (;;) {
 				const uint32_t digits_left = precision--;
-				if (s32(digits_left) <= 0 && !v) break;
-				// The original's _aullrem and _aulldiv, of a radix of 8, 10 or 16.
-				uint32_t digit = static_cast<uint32_t>(v % radix) + '0';
-				v /= radix;
-				if (s32(digit) > '9') digit += hexadd;
+				if (s32(digits_left) <= 0 && !left) break;
+				uint8_t digit = left ? static_cast<uint8_t>(digits[--left]) : '0';
+				if (radix == 16 && hexadd == 7 && digit >= 'a') digit -= 'a' - 'A';
 				wr8(c, text--, digit);
 			}
 			textlen = buffer_end - text++;

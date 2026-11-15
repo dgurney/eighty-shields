@@ -1,5 +1,6 @@
 // The Civilopedia's entries of the techs (civ3/include/civ3/ui/civilopedia_records.h).
 
+#include "civ3/crt/format.h"
 #include "civ3/ui/civilopedia_records.h"
 
 #include <algorithm>
@@ -112,8 +113,9 @@ void civilopedia_tech_page(rc::Cpu& c, CivilopediaEntry self) {
 		int32_t y = 0x108;
 		for (int32_t k = 0; k < allowed; ++k, techs = next(techs)) {
 			rc::wr8(c.mem, temp, 0);
-			call_at(c, depth, civ3_format_text,
-			        {temp, globals::str_name_link, pedia.entry(techs.entry()).name().addr, u32(techs.entry())});
+			civ3::crt::format(c, temp, globals::str_name_link,
+				civ3::crt::string_arg(c, pedia.entry(techs.entry()).name().addr),
+				static_cast<int32_t>(u32(techs.entry())));
 			y = s32(method_at(c, depth, civ3_surface_draw_wrapped_right, page.surface, {temp, 0x1f4, u32(y), 0x85}));
 		}
 	} else if (allowed) {

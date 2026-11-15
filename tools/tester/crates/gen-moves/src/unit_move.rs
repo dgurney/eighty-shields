@@ -2,7 +2,7 @@
 //! jobs (civ3/game/unit_move.cpp and those beside it).
 
 use civ3_gen::args::{Kind, Val, Where as ArgWhere};
-use civ3_gen::harness::{GenError, GenResult, DATA, DATA_SIZE, ESP0, M32, SLOT_GOODS};
+use civ3_gen::harness::{GenError, GenResult, ESP0, M32, SLOT_GOODS};
 use civ3_gen::pack::choice_bytes;
 use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State, Where};
@@ -824,12 +824,8 @@ fn list_of(cx: &mut Cx, at: i64, items: &[i64]) -> R<()> {
     Ok(())
 }
 
-/// The room left for the popup, of make_world: its place, and whether it is shown.
-#[derive(Clone, Copy)]
-struct PopupRoom(i64, bool);
-
 /// What a hut, a camp and a capture read beyond the moves' world.
-fn finds(cx: &mut Cx, room: PopupRoom) -> R<()> {
+fn finds(cx: &mut Cx, popup_room: i64) -> R<()> {
     let r = unit_rules(cx.ctx);
     let players = cx.places["players"];
     // The players' vtables, eras and research.
@@ -855,6 +851,11 @@ fn finds(cx: &mut Cx, room: PopupRoom) -> R<()> {
         civs.put_u32((CIV_SIZE * k + CIV_GROUP) as usize, group);
         // A regicide game's respawn asks this civilization's king type.
         civs.put_u32((CIV_SIZE * k + 0x95C) as usize, cx.rng.randrange_to(r.n));
+        // The RACE reset sets both government preferences to none
+        // (biq/civilization.cpp). ICBM scoring reaches player_attitude,
+        // which reads these fields through the civilization pointer.
+        civs.put_u32((CIV_SIZE * k + 0x920) as usize, M32);
+        civs.put_u32((CIV_SIZE * k + 0x924) as usize, M32);
     }
     let names = cx.lay.place(cx.rng, 0x18, 0)?;
     civs.put_u32(CIV_NAMES as usize, names);
@@ -954,28 +955,11 @@ fn finds(cx: &mut Cx, room: PopupRoom) -> R<()> {
     let mut words: Vec<i64> = (0..ct::POPUP_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
     words[(ct::POPUP_TEXT / 4) as usize] = entry(cx, "thiscall6");
     let vtable = place(cx, &le_words(words))?;
-    if room.1 {
-        // A capture's popup, which its functions show: the room of one that popup_show's stub writes the
-        // 0x1fd8 of (make_world).
-        let mut popup = Sparse::new(ct::POPUP_SHOWN as usize);
-        popup.put_u32(0, vtable);
-        cx.st.write_sparse(room.0, &popup);
-        cx.st.write32(POPUP_FORM, room.0);
-        return Ok(());
-    }
-    // Else the popup where popup_show's stub's write of its 0x1fd8 stays within the data region, over
-    // whatever is there.
-    let mut end = DATA + 0x200 + ct::POPUP_SIZE;
-    while end < DATA + DATA_SIZE - ct::POPUP_SHOWN - 0x100 {
-        if cx.lay.free(end - ct::POPUP_SIZE, end) {
-            let popup = cx.lay.place_at(cx.rng, ct::POPUP_SIZE, 0, Some(end))?;
-            cx.st.write32(popup, vtable);
-            cx.st.write32(POPUP_FORM, popup);
-            return Ok(());
-        }
-        end += 0x40;
-    }
-    panic!("no room in the data region for the popup form");
+    let mut popup = Sparse::new(ct::POPUP_SHOWN as usize);
+    popup.put_u32(0, vtable);
+    cx.st.write_sparse(popup_room, &popup);
+    cx.st.write32(POPUP_FORM, popup_room);
+    Ok(())
 }
 
 fn city_vtable(cx: &mut Cx, others: &[(i64, &str)]) -> R<i64> {
@@ -988,11 +972,11 @@ fn city_vtable(cx: &mut Cx, others: &[(i64, &str)]) -> R<i64> {
 
 /// The moves' world, and its unit.
 pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
-    // The popup's room first, while the region has it in one piece (finds): that of one that is shown for
-    // a capture's world, whose functions show it.
-    let shown = cx.ctx.unit_kinds.iter().any(|k| k.starts_with("capture-") || *k == "flip-city");
-    let room = cx.lay.place(cx.rng, if shown { ct::POPUP_SHOWN } else { ct::POPUP_SIZE }, 0)?;
-    let room = PopupRoom(room, shown);
+    // popup_show's stub writes through +0x1fd8 even outside captures.
+    // Reserve the whole object before the world's smaller allocations
+    // fragment the region; a header-sized placeholder could overwrite
+    // another object's fields when a move shows a popup.
+    let room = cx.lay.place(cx.rng, ct::POPUP_SHOWN, 0)?;
     let u = unit_commands::make_world(cx, edge)?;
     let q = query(cx.ctx);
     let r = unit_rules(cx.ctx);

@@ -6,6 +6,7 @@
 
 #include "hle/autotest.h"
 #include "hle/hle.h"
+#include "platform/heap.h"
 
 #include <tlsf.h>
 
@@ -231,25 +232,64 @@ HLE_API("kernel32", HeapDestroy, 1) {
 	return 1;
 }
 
-HLE_API("kernel32", HeapAlloc, 3) {
-	Heap* h = heap_of(A(0));
+} // namespace hle
+
+namespace platform::heap {
+
+using namespace hle;
+
+uint32_t create() { return heap_create(); }
+
+uint32_t allocate(rc::Cpu& c, uint32_t heap, uint32_t size, bool zero) {
+	Heap* h = heap_of(heap);
 	if (!h) return 0;
-	const uint32_t a = h->alloc(A(2), A(1) & HEAP_ZERO_MEMORY);
-	track(a, A(2), rd32(c.esp), "HeapAlloc");
+	const uint32_t a = h->alloc(size, zero);
+	track(a, size, rc::rd32(c.mem, c.esp), "HeapAlloc");
 	return a;
 }
 
-HLE_API("kernel32", HeapFree, 3) {
-	Heap* h = heap_of(A(0));
-	const uint32_t p = A(2);
-	if (!p) return 1;
-	if (!h || !h->owns(p)) {
-		RC_WARN("HeapFree(%08x, %08x): not a block of this heap", A(0), p);
-		return 0;
-	}
+bool release(uint32_t heap, uint32_t p) {
+	if (!p) return true;
+	Heap* h = heap_of(heap);
+	if (!h || !h->owns(p)) return false;
 	untrack(p);
 	h->free(p);
-	return 1;
+	return true;
+}
+
+uint32_t reallocate(rc::Cpu& c, uint32_t heap, uint32_t p, uint32_t size, uint32_t flags) {
+	Heap* h = heap_of(heap);
+	if (!h || !h->owns(p)) return 0;
+	const uint32_t old = h->size_of(p);
+	if (size <= old) {
+		// Shrinking in place is always possible; keep the block.
+		wr32(p - kHeader, size);
+		track(p, size, rc::rd32(c.mem, c.esp), "HeapAlloc");
+		return p;
+	}
+	if (flags & HEAP_REALLOC_IN_PLACE_ONLY) return 0;
+	const uint32_t n = h->alloc(size, false);
+	if (!n) return 0;
+	std::memcpy(rc::mem() + n, rc::mem() + p, old);
+	if (flags & HEAP_ZERO_MEMORY) std::memset(rc::mem() + n + old, 0, size - old);
+	untrack(p);
+	h->free(p);
+	track(n, size, rc::rd32(c.mem, c.esp), "HeapAlloc");
+	return n;
+}
+
+} // namespace platform::heap
+
+namespace hle {
+
+HLE_API("kernel32", HeapAlloc, 3) {
+	return platform::heap::allocate(c, A(0), A(2), A(1) & HEAP_ZERO_MEMORY);
+}
+
+HLE_API("kernel32", HeapFree, 3) {
+	const bool ok = platform::heap::release(A(0), A(2));
+	if (!ok) RC_WARN("HeapFree(%08x, %08x): not a block of this heap", A(0), A(2));
+	return ok;
 }
 
 HLE_API("kernel32", HeapSize, 3) {
@@ -260,25 +300,7 @@ HLE_API("kernel32", HeapSize, 3) {
 }
 
 HLE_API("kernel32", HeapReAlloc, 4) {
-	Heap* h = heap_of(A(0));
-	const uint32_t flags = A(1), p = A(2), size = A(3);
-	if (!h || !h->owns(p)) return 0;
-	const uint32_t old = h->size_of(p);
-	if (size <= old) {
-		// Shrinking in place is always possible; keep the block.
-		wr32(p - kHeader, size);
-		track(p, size, rd32(c.esp), "HeapAlloc");
-		return p;
-	}
-	if (flags & HEAP_REALLOC_IN_PLACE_ONLY) return 0;
-	const uint32_t n = h->alloc(size, false);
-	if (!n) return 0;
-	std::memcpy(rc::mem() + n, rc::mem() + p, old);
-	if (flags & HEAP_ZERO_MEMORY) std::memset(rc::mem() + n + old, 0, size - old);
-	untrack(p);
-	h->free(p);
-	track(n, size, rd32(c.esp), "HeapAlloc");
-	return n;
+	return platform::heap::reallocate(c, A(0), A(2), A(3), A(1));
 }
 
 HLE_API("kernel32", HeapValidate, 3) { return 1; }

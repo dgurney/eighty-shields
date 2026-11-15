@@ -2,7 +2,6 @@
 //! copies of the original become tests. ADDING.md says how module crates add to it.
 
 pub mod generate;
-pub mod heap;
 pub mod kinds;
 pub mod make_args;
 pub mod reached;

@@ -97,10 +97,6 @@ int32_t _mkdir(rc::Cpu& c, gaddr<const char> path);
 int32_t _findfirst(rc::Cpu& c, gaddr<const char> pattern, FindData data);
 int32_t _findnext(rc::Cpu& c, int32_t search, FindData data);
 int32_t _findclose(rc::Cpu& c, int32_t search);
-// A FILETIME as a time_t, or -1 for none (0) and for times outside the
-// years 1970 to 2038. _findfirst and _findnext convert their times so, and
-// nothing calls this but the tester, whose test of it is the conversion's.
-int32_t timet_from_ft(rc::Cpu& c, gaddr<const uint32_t> filetime);
 
 // The compiler's helpers (civ3/crt/fp.cpp, civ3/crt/helpers.cpp). _ftol
 // converts ST(0), which it pops, truncating towards zero. The iterators
@@ -139,7 +135,6 @@ CIV3_NATIVE(cdecl, civ3::crt::_mkdir, _mkdir);
 CIV3_NATIVE(cdecl, civ3::crt::_findfirst, _findfirst);
 CIV3_NATIVE(cdecl, civ3::crt::_findnext, _findnext);
 CIV3_NATIVE(cdecl, civ3::crt::_findclose, _findclose);
-CIV3_NATIVE(cdecl, civ3::crt::timet_from_ft, __timet_from_ft);
 CIV3_NATIVE(cdecl, civ3::crt::_ftol, _ftol);
 CIV3_NATIVE(stdcall, civ3::crt::eh_vector_constructor_iterator, eh_vector_constructor_iterator);
 CIV3_NATIVE(stdcall, civ3::crt::eh_vector_destructor_iterator, eh_vector_destructor_iterator);

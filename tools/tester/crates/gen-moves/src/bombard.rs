@@ -50,6 +50,7 @@ static STRIKE_GUESTS: LazyLock<Vec<(&'static str, Option<i64>)>> = LazyLock::new
 // The file of zeros as large as the queue's times, which a state's driver reads (its F line) rather than the
 // spec, named under the data directory. The bytes are held here, so nothing need be written there.
 static ZEROS_PATH: OnceLock<String> = OnceLock::new();
+static NOT_STARTED: LazyLock<Arc<[u8]>> = LazyLock::new(|| vec![0u8; QUEUE_ENTRIES].into());
 static ZEROS: LazyLock<Arc<[u8]>> = LazyLock::new(|| vec![0u8; 4 * QUEUE_ENTRIES].into());
 
 fn keep_zeros(_game: &Path, data: &Path) {
@@ -751,6 +752,10 @@ pub fn queue(cx: &mut Cx, edge: Option<usize>, moves: bool) -> i64 {
         cx.st.write(base + off, &bytes);
     }
     if !moves {
+        // The network object starts cleared. Captures can insert more
+        // than two new animations; insertion does not set started[i]
+        // (animation_queue.cpp), so supply the unused slots too.
+        cx.st.write_shared(base + QUEUE_STARTED, NOT_STARTED.clone());
         let started: Vec<u8> = (0..room).map(|_| rng.choice(&[0, 0, 1])).collect();
         cx.st.write(base + QUEUE_STARTED, &started);
     }

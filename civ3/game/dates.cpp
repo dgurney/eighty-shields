@@ -4,6 +4,7 @@
 // Mayan calendar the preferences' FDT asks for, its long count and its
 // tzolkin and haab dates.
 
+#include "civ3/crt/format.h"
 #include <cstring>
 
 #include "civ3/crt/runtime.h"
@@ -19,7 +20,6 @@ CIV3_HAND_WRITTEN(date_format_current);
 CIV3_HAND_WRITTEN(date_haab);
 CIV3_HAND_WRITTEN(date_month_days);
 CIV3_HAND_WRITTEN(date_tzolkin);
-CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(process_text_snippet);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(text_param_int);
@@ -78,8 +78,12 @@ void long_count(Cpu& c, int32_t year, int32_t days) {
 	rc::fpop(c);
 	const int32_t d = i32(u32(static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c))) + u32(long_count_start));
 	const int32_t r1 = d % baktun, r2 = r1 % katun, r3 = r2 % tun;
-	civ3::call(c, civ3_sprintf, {globals::date_long_count_text, globals::str_date_long_count, u32(d / baktun), u32(r1 / katun),
-	                             u32(r2 / tun), u32(r3 / uinal), u32(r3 % uinal)});
+	civ3::crt::format(c, globals::date_long_count_text, globals::str_date_long_count,
+		static_cast<int32_t>(u32(d / baktun)),
+		static_cast<int32_t>(u32(r1 / katun)),
+		static_cast<int32_t>(u32(r2 / tun)),
+		static_cast<int32_t>(u32(r3 / uinal)),
+		static_cast<int32_t>(u32(r3 % uinal)));
 }
 
 } // namespace
@@ -103,8 +107,9 @@ CIV3_CDECL(date_haab) {
 	                      u32(haab_start)) %
 	                  haab_year;
 	const int32_t m = clamp(r / 20 + 1, 1, 19);
-	civ3::call(c, civ3_sprintf, {globals::date_haab_text, globals::str_date_number_name, u32(r % 20),
-	                             rc::rd32(c.mem, globals::haab_months + 4 * u32(m))});
+	civ3::crt::format(c, globals::date_haab_text, globals::str_date_number_name,
+		static_cast<int32_t>(u32(r % 20)),
+		civ3::crt::string_arg(c, rc::rd32(c.mem, globals::haab_months + 4 * u32(m))));
 	return globals::date_haab_text;
 }
 
@@ -117,8 +122,9 @@ CIV3_CDECL(date_tzolkin) {
 	const int32_t d = i32(u32(v) + u32(long_count_start));
 	const int32_t number = i32(u32(field(c, globals::tzolkin_number_offset)) + u32(d) - 1) % tzolkin_numbers + 1;
 	const int32_t name = clamp(i32(u32(field(c, globals::tzolkin_day_offset)) + u32(d) - 1) % tzolkin_days + 1, 1, 20);
-	civ3::call(c, civ3_sprintf, {globals::date_tzolkin_text, globals::str_date_number_name, u32(number),
-	                             rc::rd32(c.mem, globals::tzolkin_days + 4 * u32(name))});
+	civ3::crt::format(c, globals::date_tzolkin_text, globals::str_date_number_name,
+		static_cast<int32_t>(u32(number)),
+		civ3::crt::string_arg(c, rc::rd32(c.mem, globals::tzolkin_days + 4 * u32(name))));
 	return globals::date_tzolkin_text;
 }
 
@@ -146,7 +152,7 @@ CIV3_CDECL(date_format) {
 		copy_text(globals::date_long_count_text);
 		const uint32_t tzolkin = call(c, civ3_date_tzolkin, {0, u32(month), u32(year)});
 		const uint32_t haab = call(c, civ3_date_haab, {0, u32(month), u32(year)});
-		call(c, civ3_sprintf, {globals::date_mayan_text, globals::str_two_texts, haab, tzolkin});
+		civ3::crt::format(c, globals::date_mayan_text, globals::str_two_texts, civ3::crt::string_arg(c, haab), civ3::crt::string_arg(c, tzolkin));
 		copy_text(globals::date_mayan_text);
 	};
 	uint32_t text = 0;

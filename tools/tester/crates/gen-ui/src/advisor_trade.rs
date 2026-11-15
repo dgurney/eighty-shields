@@ -84,6 +84,11 @@ fn form(cx: &mut Cx) -> R<i64> {
         let v = if k < 8 && cx.rng.random() < 0.6 { cx.rng.randrange(1, cq::PLAYERS) } else { -1 };
         data.put(0x2238 + 4 * k, &d(v));
     }
+    // trade_move clears all seven cached explanations after a move
+    // outside the rows (advisor_trade.cpp), not only the hovered player.
+    for k in 0..7 {
+        data.put(0x22C4 + 4 * k, &d(-1));
+    }
     data.put(0x22E4, &[u8::from(cx.rng.random() < 0.5), u8::from(cx.rng.random() < 0.2)]);
     let scroll = table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x124, "thiscall0")])?;
     for at in [0x22E8usize, 0x2B8C, 0x3F4C, 0x530C] {

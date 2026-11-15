@@ -682,8 +682,9 @@ const Tile t = civ3::direct<civ3::map::tile>(c, map, index);
   the view of the structure, which `civ3::direct` copies there (the new game's
   start takes the custom leader so). The adapter takes no other parameter of more
   than one dword, so `sprintf`, whose arguments after the format are a guest
-  va_list that the formatting walks in guest memory, keeps its guest ABI
-  (`civ3/crt/output.cpp`).
+  va_list that the compatibility formatting walks in guest memory, keeps its guest ABI
+  (`civ3/crt/output.cpp`). Native callers with fixed formats use the typed
+  host-library helper in `civ3/crt/format.h`.
 - **Overrides that only hand-written code calls** keep their address in
   `overrides.toml` as the link to the original, and their adapter only for the dispatch
   table. The City View's are such (`civ3/ui/aerial_view*.cpp`): its art's lookups and
@@ -702,10 +703,17 @@ don't overlap, comparisons only tested for zero) they do what the runtime's do; 
 the original's calls leave on the stack only don't-care reads read. Those runtime
 functions stay recompiled for recompiled callers. The streams are the host's C
 library's (`fopen`, `fread`, `fgets` and the others: "The C runtime's streams"), called
-with `civ3::direct`. The heap, `_ftol` (the x87 stack, and its edx, which callers read),
-the array iterators (which call guest constructors) and `sprintf` stay the original's,
-called with `civ3::direct`, and so do `rand`, `qsort`, `atexit` and the scenario
-loader's `strncpy`, whose results the game depends on as the original gives them.
+with `civ3::direct`. Allocation adapters call the platform's TLSF heap directly;
+there is no hand-written copy of the CRT's allocator, retries, locks or exit table.
+The remaining recompiled startup and exit use their original plumbing. Those
+functions need no replacement when startup and object lifetimes are native.
+Fixed formatting calls use the host C library with host pointers and the integer
+types their formats expect. Unchecked file-supplied battle-log formats still use
+compatibility formatting; its code records why the conversions cannot be bounded
+by the installed templates. The other compatibility code records its observable
+callers: random draws, the ordering of equal sort keys and overlapping string
+copies. `_ftol` adapts the runtime's x87 conversion, and the array iterators call
+guest constructors and destructors; native arrays need neither guest ABI.
 
 ### The C runtime's streams
 

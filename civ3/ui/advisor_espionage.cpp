@@ -1,5 +1,6 @@
 // The espionage screen (civ3/include/civ3/ui/advisor_espionage.h).
 
+#include "civ3/crt/format.h"
 #include "civ3/ui/advisor_espionage.h"
 
 #include <charconv>
@@ -53,7 +54,6 @@ CIV3_HAND_WRITTEN(message_log_add);
 CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(scroll_bar_defaults_large);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
-CIV3_HAND_WRITTEN(format_text);
 CIV3_HAND_WRITTEN(count_bits);
 CIV3_HAND_WRITTEN(espionage_can_run);
 CIV3_HAND_WRITTEN(scroll_bar_destruct);
@@ -506,7 +506,9 @@ void espionage_screen_draw(rc::Cpu& c, uint32_t self) {
 		const int32_t end = label_text(0xbd0 + 4 * u32(k), plain_width() + levels_x + 5, y + 6);
 		if (cost > 0) {
 			rc::wr8(c.mem, temp, 0);
-			call(c, civ3_format_text, {temp, globals::str_espionage_cost, u32(cost), label(c, 0, 0x360)});
+			civ3::crt::format(c, temp, globals::str_espionage_cost,
+				static_cast<int32_t>(u32(cost)),
+				civ3::crt::string_arg(c, label(c, 0, 0x360)));
 			text(temp, end, y + 6);
 		}
 	}

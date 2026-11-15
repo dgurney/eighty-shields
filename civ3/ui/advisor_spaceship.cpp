@@ -1,5 +1,6 @@
 // The spaceship screen (civ3/include/civ3/ui/advisor_spaceship.h).
 
+#include "civ3/crt/format.h"
 #include "civ3/ui/advisor_spaceship.h"
 
 #include <array>
@@ -36,7 +37,6 @@ CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_HAND_WRITTEN(civilopedia_link);
 CIV3_HAND_WRITTEN(civilopedia_open);
 CIV3_HAND_WRITTEN(civilopedia_show_entry);
-CIV3_HAND_WRITTEN(format_text);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(mp_message_make);
@@ -326,7 +326,10 @@ void spaceship_screen_draw(rc::Cpu& c, Form self) {
 			set_style(c, surface, rc::rd32(c.mem, row_color));
 			rc::wr8(c.mem, globals::temp_str, 0);
 			const uint32_t record = rc::rd32(c.mem, rc::rd32(c.mem, globals::civilopedia + 0x9178) + 4 * entry);
-			call(c, civ3_format_text, {globals::temp_str, globals::str_spaceship_needs, label(c, 0x6e8), record + 4, entry});
+			civ3::crt::format(c, globals::temp_str, globals::str_spaceship_needs,
+				civ3::crt::string_arg(c, label(c, 0x6e8)),
+				civ3::crt::string_arg(c, record + 4),
+				static_cast<int32_t>(entry));
 			draw_centered(c, surface, globals::temp_str, x + 0x47, y);
 			continue;
 		}
@@ -344,7 +347,7 @@ void spaceship_screen_draw(rc::Cpu& c, Form self) {
 		fill(x, y + 2, 0x8e, 8, some ? either(c, 0x8000cac6, 0x80006566) : either(c, 0x80006330, 0x80003190));
 		rc::wr8(c.mem, globals::temp_str, 0);
 		if (!some && i32(c, f + Ship::city + 4 * k) == -1) {
-			call(c, civ3_format_text, {globals::temp_str, globals::str_spaceship_unbuilt, label(c, 0x6f8)});
+			civ3::crt::format(c, globals::temp_str, globals::str_spaceship_unbuilt, civ3::crt::string_arg(c, label(c, 0x6f8)));
 			draw_left(c, surface, globals::temp_str, x + 0x9b, y);
 			fill(x + 1, y + 3, 0x8c, 6, either(c, 0x80003188, 0x800018c8));
 		} else {
@@ -359,11 +362,17 @@ void spaceship_screen_draw(rc::Cpu& c, Form self) {
 				const int32_t slot = i32(c, f + Ship::slot + 4 * k);
 				if (slot != 0) {
 					const uint32_t in_queue = label(c, 0x70c);
-					call(c, civ3_format_text, {globals::temp_str, globals::str_spaceship_queued, city + city_name, in_queue, u32(slot + 1)});
+					civ3::crt::format(c, globals::temp_str, globals::str_spaceship_queued,
+						civ3::crt::string_arg(c, city + city_name),
+						civ3::crt::string_arg(c, in_queue),
+						static_cast<int32_t>(u32(slot + 1)));
 				} else {
 					const uint32_t turns = label(c, 0x370);
 					const uint32_t count = call_method(c, civ3_city_turns_to_build, city, {1, u32(b), 1});
-					call(c, civ3_format_text, {globals::temp_str, globals::str_spaceship_turns, city + city_name, count, turns});
+					civ3::crt::format(c, globals::temp_str, globals::str_spaceship_turns,
+						civ3::crt::string_arg(c, city + city_name),
+						static_cast<int32_t>(count),
+						civ3::crt::string_arg(c, turns));
 				}
 				// The bar from its right end, 140 wide when whole.
 				const float share = Field<float>(c.mem, progress).get();
@@ -478,7 +487,11 @@ void spaceship_screen_click(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 		const uint32_t turns = label(c, 0x370);
 		const uint32_t slow = call_method(c, civ3_city_turns_to_build, at, {1, building(), 0});
 		const uint32_t fast = call_method(c, civ3_city_turns_to_build, at, {1, building(), 1});
-		call(c, civ3_format_text, {globals::temp_str, globals::str_spaceship_city_turns, at + city_name, fast, slow, turns});
+		civ3::crt::format(c, globals::temp_str, globals::str_spaceship_city_turns,
+			civ3::crt::string_arg(c, at + city_name),
+			static_cast<int32_t>(fast),
+			static_cast<int32_t>(slow),
+			civ3::crt::string_arg(c, turns));
 		call_method(c, civ3_popup_add_choice, popup + 0x1468, {globals::temp_str, u32(id)});
 	}
 	if (choices == 0) {
@@ -847,7 +860,11 @@ void spaceship_screen_parts_popup(rc::Cpu& c, Form) {
 	rc::wr8(c.mem, globals::temp_str, 0);
 	{
 		const uint32_t d = label(c, 0x718), e = label(c, 0x728), g = label(c, 0x724), h = label(c, 0x71c);
-		call(c, civ3_format_text, {globals::temp_str, globals::str_spaceship_parts_head, h, g, e, d});
+		civ3::crt::format(c, globals::temp_str, globals::str_spaceship_parts_head,
+			civ3::crt::string_arg(c, h),
+			civ3::crt::string_arg(c, g),
+			civ3::crt::string_arg(c, e),
+			civ3::crt::string_arg(c, d));
 	}
 	call_method(c, civ3_popup_add_text, popup, {globals::temp_str, 0});
 	const auto part_count = [&] { return Field<int32_t>(c.mem, globals::scenario_spaceship_part_count).get(); };
@@ -874,11 +891,17 @@ void spaceship_screen_parts_popup(rc::Cpu& c, Form) {
 				if (i32(c, building_of(c, city.order().id()) + building_part) != -1) ++building_parts;
 			}
 			const uint32_t name = call_method(c, civ3_player_civ_formal_name, who.addr);
-			call(c, civ3_format_text, {globals::temp_str, globals::str_spaceship_parts_line, name, u32(has), u32(building_parts), u32(needed)});
+			civ3::crt::format(c, globals::temp_str, globals::str_spaceship_parts_line,
+				civ3::crt::string_arg(c, name),
+				static_cast<int32_t>(u32(has)),
+				static_cast<int32_t>(u32(building_parts)),
+				static_cast<int32_t>(u32(needed)));
 		} else {
 			rc::wr8(c.mem, globals::temp_str, 0);
 			const uint32_t noun = call_method(c, civ3_player_civ_noun, who.addr);
-			call(c, civ3_format_text, {globals::temp_str, globals::str_spaceship_parts_unknown, label(c, 0x714), noun});
+			civ3::crt::format(c, globals::temp_str, globals::str_spaceship_parts_unknown,
+				civ3::crt::string_arg(c, label(c, 0x714)),
+				civ3::crt::string_arg(c, noun));
 		}
 		call_method(c, civ3_popup_add_text, popup, {globals::temp_str, 0});
 	}

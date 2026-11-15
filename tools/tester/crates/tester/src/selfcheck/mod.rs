@@ -30,25 +30,19 @@ pub fn report(ok: bool, what: &str, detail: impl std::fmt::Display) -> usize {
 }
 
 /// The functions of each dedicated test, whose bugs its tests catch rather than an
-/// override's own, and the heap's, which overrides.toml lists.
+/// override's own.
 struct Groups {
     dedicated: Vec<(&'static str, &'static [&'static str])>,
-    heap: HashSet<String>,
 }
 
 impl Groups {
-    fn new(root: &Path, modules: &[Module]) -> Groups {
+    fn new(modules: &[Module]) -> Groups {
         let dedicated = modules.iter().flat_map(|m| m.dedicated.iter()).map(|d| (d.group, d.names)).collect();
-        let game = civ3_gen_config::overrides::load(&civ3_gen_config::overrides::game_toml(root));
-        let heap = game.items.iter().filter(|ov| ov.test == "heap").map(|ov| ov.name.clone()).collect();
-        Groups { dedicated, heap }
+        Groups { dedicated }
     }
 
     /// The group of the tests that a planted function fails.
     fn of(&self, name: &str) -> String {
-        if self.heap.contains(name) {
-            return "heap".to_owned();
-        }
         match self.dedicated.iter().find(|(_, names)| names.contains(&name)) {
             Some((group, _)) => (*group).to_owned(),
             None => format!("override {name}"),
@@ -57,8 +51,8 @@ impl Groups {
 }
 
 /// What `civ3-tester selfcheck` runs: the planted functions' tests.
-pub fn options(mut a: crate::Args, root: &Path, modules: &[Module]) -> crate::Args {
-    let groups = Groups::new(root, modules);
+pub fn options(mut a: crate::Args, modules: &[Module]) -> crate::Args {
+    let groups = Groups::new(modules);
     let mut dedicated = Vec::new();
     let mut overrides = Vec::new();
     for p in PLANTS {
@@ -138,7 +132,7 @@ impl Rounds {
     }
 
     pub fn new(root: &Path, modules: &[Module]) -> Rounds {
-        let groups = Groups::new(root, modules);
+        let groups = Groups::new(modules);
         let bugs: Vec<Bug> = PLANTS
             .iter()
             .map(|plant| {

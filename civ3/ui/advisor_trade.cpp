@@ -1,5 +1,6 @@
 // The trade advisor (civ3/include/civ3/ui/advisor_trade.h).
 
+#include "civ3/crt/format.h"
 #include "civ3/ui/advisor_trade.h"
 
 #include "civ3/game/biq/resource.h"
@@ -21,7 +22,6 @@
 CIV3_HAND_WRITTEN(button_create);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(civilopedia_open);
-CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(operator_new);
 CIV3_HAND_WRITTEN(tile_resource_visible_to);
 CIV3_HAND_WRITTEN(trade_net_tile_connected);
@@ -611,7 +611,7 @@ bool trade_explain_received(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, boo
 					show_tip(c, 0x13c, self, self + F::hover + 4, row, x, y, [&] {
 						// Where the original's frame has it, below which the calls go.
 						const uint32_t text = c.esp - 0x100;
-						call_at(c, 0x13c, civ3_sprintf, {text, globals::str_two_texts, self + 0x1800, city + city_name});
+						civ3::crt::format(c, text, globals::str_two_texts, civ3::crt::string_arg(c, self + 0x1800), civ3::crt::string_arg(c, city + city_name));
 						return text;
 					});
 					city_cursor(c, 0x13c, self);
@@ -667,7 +667,10 @@ bool trade_explain_spare(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool p
 								const uint32_t text = c.esp - 0x100;
 								const uint32_t good = rd(c, globals::scenario_goods) + u32(g) * resource_record + 4;
 								const uint32_t name = call_method(c, civ3_player_civ_formal_name, them.addr);
-								call_at(c, 0x148, civ3_sprintf, {text, globals::str_good_and_civ, self + 0x1904, good, name});
+								civ3::crt::format(c, text, globals::str_good_and_civ,
+									civ3::crt::string_arg(c, self + 0x1904),
+									civ3::crt::string_arg(c, good),
+									civ3::crt::string_arg(c, name));
 								return text;
 							});
 							pointer_sound(c);
@@ -724,7 +727,10 @@ bool trade_explain_unused(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool 
 								const uint32_t text = c.esp - 0x100;
 								const uint32_t good = rd(c, globals::scenario_goods) + u32(g) * resource_record + 4;
 								const uint32_t name = call_method(c, civ3_player_civ_formal_name, them.addr);
-								call_at(c, 0x150, civ3_sprintf, {text, globals::str_three_texts, good, self + 0x16fc, name});
+								civ3::crt::format(c, text, globals::str_three_texts,
+									civ3::crt::string_arg(c, good),
+									civ3::crt::string_arg(c, self + 0x16fc),
+									civ3::crt::string_arg(c, name));
 								return text;
 							});
 							pointer_sound(c);
@@ -778,8 +784,11 @@ bool trade_explain_city(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pr
 		}
 		// Where the original's frame has it, below which the calls go.
 		const uint32_t text = c.esp - 0x100;
-		call_at(c, 0x11c, civ3_sprintf,
-		        {text, globals::str_four_texts, self + 0x15f8, self + (shared ? 0x13f0 : 0x14f4), self + 0x16fc, city + city_name});
+		civ3::crt::format(c, text, globals::str_four_texts,
+			civ3::crt::string_arg(c, self + 0x15f8),
+			civ3::crt::string_arg(c, self + (shared ? 0x13f0 : 0x14f4)),
+			civ3::crt::string_arg(c, self + 0x16fc),
+			civ3::crt::string_arg(c, city + city_name));
 		if (rdi(c, self + F::hover + 0x10) != top) {
 			show_tip(c, 0x11c, self, self + F::hover + 0x10, top, x, y, [&] { return text; });
 			pointer_sound(c);
@@ -824,13 +833,13 @@ bool trade_explain_civ(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pre
 			rc::wr8(c.mem, self + F::cursor_set, 0);
 		};
 		if (me(c).at_war()[u32(over)]) {
-			call_at(c, depth, civ3_sprintf, {text, globals::str_two_texts_exclaimed, self + 0x1a08, noun()});
+			civ3::crt::format(c, text, globals::str_two_texts_exclaimed, civ3::crt::string_arg(c, self + 0x1a08), civ3::crt::string_arg(c, noun()));
 			arrow();
 		} else if (me(c).embargoes()[u32(over)]) {
-			call_at(c, depth, civ3_sprintf, {text, globals::str_two_texts, self + 0x1b0c, noun()});
+			civ3::crt::format(c, text, globals::str_two_texts, civ3::crt::string_arg(c, self + 0x1b0c), civ3::crt::string_arg(c, noun()));
 			arrow();
 		} else if (them.embargoes()[rd(c, globals::screen_player)]) {
-			call_at(c, depth, civ3_sprintf, {text, globals::str_two_texts, noun(), self + 0x1c10});
+			civ3::crt::format(c, text, globals::str_two_texts, civ3::crt::string_arg(c, noun()), civ3::crt::string_arg(c, self + 0x1c10));
 			arrow();
 		} else {
 			const Map map = the_map(c);
@@ -847,8 +856,11 @@ bool trade_explain_civ(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pre
 				call_method(c, civ3_civilopedia_open, globals::civilopedia, {globals::str_gcon_trade, 1});
 				return true;
 			}
-			call_at(c, depth, civ3_sprintf,
-			        {text, globals::str_four_texts, self + 0x15f8, self + (shared ? 0x13f0 : 0x14f4), self + 0x16fc, theirs + city_name});
+			civ3::crt::format(c, text, globals::str_four_texts,
+				civ3::crt::string_arg(c, self + 0x15f8),
+				civ3::crt::string_arg(c, self + (shared ? 0x13f0 : 0x14f4)),
+				civ3::crt::string_arg(c, self + 0x16fc),
+				civ3::crt::string_arg(c, theirs + city_name));
 			city_cursor(c, depth, self);
 		}
 		if (rdi(c, self + F::hover + 0x18) == over || pressed) return true;
@@ -878,7 +890,10 @@ bool trade_explain_civ(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pre
 			}
 			const uint32_t good = rd(c, globals::scenario_goods) + u32(g) * resource_record + 4;
 			const uint32_t name = call_method(c, civ3_player_civ_formal_name, them.addr);
-			call_at(c, depth, civ3_sprintf, {text, globals::str_good_and_civ, self + 0x1904, good, name});
+			civ3::crt::format(c, text, globals::str_good_and_civ,
+				civ3::crt::string_arg(c, self + 0x1904),
+				civ3::crt::string_arg(c, good),
+				civ3::crt::string_arg(c, name));
 			show_tip(c, depth, self, self + F::hover + 0x14, row, x, y, [&] { return text; });
 			city_cursor(c, depth, self);
 		}

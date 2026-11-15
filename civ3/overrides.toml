@@ -3839,16 +3839,8 @@ level = "readable"
 [qsort]
 address = 0x0064baaf
 args = ["array", "elements", "element-size", "callback:compare"]
-level = "readable"
-
-[shortsort]
-address = 0x0064bc03
-args = ["array", "last-element", "element-size", "callback:compare"]
-level = "readable"
-
-[swap]
-address = 0x0064bc51
-args = ["element", "element", "element-size"]
+returns = "none"
+dead_args = true
 level = "readable"
 
 # Helpers the compiler calls on its own (civ3/crt/helpers.cpp): the
@@ -3865,34 +3857,24 @@ address = 0x0064a4af
 args = ["array", "element-size", "elements", "callback:thiscall0", "callback:thiscall0"]
 level = "native"
 
-# Per-thread data and locks.
+# CRT thread setup and locks stay recompiled. rand uses its original TLS
+# block while the recompiled startup, srand and other CRT callers remain.
 
 [_initptd]
 address = 0x0064dc80
-args = ["pointer"]
-level = "readable"
+recompiled = true
 
 [_getptd]
 address = 0x0064dc93
-globals = { __tlsindex = "span:0,1087" }
-level = "readable"
+recompiled = true
 
-# The lock-table lock (0x11) always has its critical section, as in the
-# game: _lock takes it to make the others. The locks its calls take are
-# constants 1 to 27, and a stream's, 0x1c and the stream's index of _iob's
-# 20 (_lock_file, 0x006511ad).
 [_lock]
 address = 0x0064f65f
-args = ["span:1,47"]
-globals = { _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-level = "readable"
+recompiled = true
 
-# The same locks as _lock's (_unlock_file's, 0x006511cc).
 [_unlock]
 address = 0x0064f6c0
-args = ["span:1,47"]
-globals = { _locktable = "table:0x30:pointer-or-null" }
-level = "readable"
+recompiled = true
 
 # The float-to-integer conversion of every cast, which truncates ST(0) and
 # pops it, result in edx:eax, under any rounding and precision control.
@@ -4058,36 +4040,26 @@ level = "native"
 
 [__timet_from_ft]
 address = 0x0064c294
-args = ["filetime"]
-globals = { days_before_month = "image" }
-level = "native"
+recompiled = true
 
-# The atexit table (civ3/crt/onexit.cpp), and exit and the runtime errors,
-# which stay recompiled. The exit lock's entry (0xd) is the lock table's; the
-# lock-table lock (0x11) always has its critical section, as in _lock's
-# tests.
+# The original exit table and locking. These only support the recompiled
+# startup and exit; native object lifetimes need no copy of that machinery.
 
 [_lockexit]
 address = 0x0064a1d5
-globals = { _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-level = "readable"
+recompiled = true
 
 [_unlockexit]
 address = 0x0064a1de
-globals = { _locktable = "table:0x30:pointer-or-null" }
-level = "readable"
+recompiled = true
 
 [_onexit]
 address = 0x0064a3f0
-args = ["callback:cdecl0"]
-globals = { __onexitend = "onexit", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-level = "readable"
+recompiled = true
 
 [atexit]
 address = 0x0064a46e
-args = ["callback:cdecl0"]
-globals = { __onexitend = "onexit", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-level = "readable"
+recompiled = true
 
 [exit]
 address = 0x0064a10e
@@ -13094,6 +13066,9 @@ address = 0x0044c130
 args = ["ecx=move-unit", "move-x", "move-y"]
 globals = { map = "map-world" }
 level = "native"
+# Reaching resource valuation needs an enemy, a pillageable tile, a road
+# and a resource visible to both owners (ai_units.cpp).
+states = 1024
 
 [unit_ai_bombard_value]
 address = 0x0044c340
@@ -15624,9 +15599,10 @@ address = 0x005eaa90
 args = ["ecx=dataio"]
 level = "readable"
 
-# The C runtime's formatted output (civ3/crt/output.cpp): sprintf and its
-# engine. The tester makes formats of MSVC 6's syntax with arguments to match
-# (the printf- kinds), and gives _cfltcvt_tab the copies of the conversions.
+# Compatibility formatting for battle-log templates read from script.txt
+# (civ3/game/fight.cpp, FighterBattle::text). No parser checks their formats,
+# so MSVC conversions cannot be excluded by the installed templates. Fixed
+# formats in native callers use the host library (civ3/crt/format.h).
 
 [sprintf]
 address = 0x0064a531
@@ -15640,40 +15616,6 @@ args = ["stream", "printf-format", "printf-va-list"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "span:0,2387", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
 level = "readable"
-
-[write_char]
-address = 0x00650037
-args = ["char", "stream", "count-out"]
-globals = { _cflush = "span:0,2387", __badioinfo = "image" }
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
-
-[write_multi_char]
-address = 0x0065006c
-args = ["char", "write-count", "stream", "count-out"]
-globals = { _cflush = "span:0,2387", __badioinfo = "image" }
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
-
-[write_string]
-address = 0x0065009d
-args = ["string", "count:reads", "stream", "count-out"]
-globals = { _cflush = "span:0,2387", __badioinfo = "image" }
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
-
-[get_int_arg]
-address = 0x006500d5
-args = ["va-pointer"]
-level = "readable"
-
-[get_int64_arg]
-address = 0x006500e2
-recompiled = true
-
-[get_short_arg]
-address = 0x006500f2
-recompiled = true
 
 # The conversions that _cfltcvt_init puts in _cfltcvt_tab, which _output
 # calls through it: the tester copies them by name for the table it gives
@@ -15878,34 +15820,30 @@ address = 0x005f9870
 test = "flc"
 level = "readable"
 
-# The heap (civ3/crt/heap.cpp): operator new
-# and delete, malloc and the rest. The runtime has a small-block heap too
-# but never uses it (it chooses the process heap). The heap's test runs
-# them (tools/tester/crates/gen-core/src/heap.rs).
+# Guest-pointer adapters on the platform's TLSF heap (civ3/crt/heap.cpp).
+# The CRT's internal allocation, retry and setup functions stay recompiled.
 [operator_new]
 address = 0x00649a8b
-test = "heap"
+platform = true
 level = "native"
 
 [operator_delete]
 address = 0x00649a80
-test = "heap"
+platform = true
 level = "native"
 
 [malloc]
 address = 0x00649fa7
-test = "heap"
+platform = true
 level = "native"
 
 [_nh_malloc]
 address = 0x00649fb9
-test = "heap"
-level = "readable"
+recompiled = true
 
 [_heap_alloc]
 address = 0x00649fe5
-test = "heap"
-level = "readable"
+recompiled = true
 
 [_callnewh]
 address = 0x0064f6d5
@@ -15913,28 +15851,25 @@ recompiled = true
 
 [free]
 address = 0x00649ebe
-test = "heap"
+platform = true
 level = "native"
 
 [realloc]
 address = 0x0064b4fa
-test = "heap"
+platform = true
 level = "native"
 
 [calloc]
 address = 0x00653832
-test = "heap"
-level = "readable"
+recompiled = true
 
 [_msize]
 address = 0x0064f6f0
-test = "heap"
-level = "readable"
+recompiled = true
 
 [_heap_init]
 address = 0x0064e3c5
-test = "heap"
-level = "readable"
+recompiled = true
 
 # The engine's text files, search path and mapped files
 # (civ3/engine/files.cpp): the text reader's constructor,
@@ -16129,7 +16064,7 @@ level = "readable"
 
 # Recompiled functions that hand-written ones call.
 
-# The C runtime's choice of its heap at startup (civ3/crt/heap.cpp).
+# The original startup's heap selection.
 [__heap_select]
 address = 0x0064e27d
 recompiled = true
@@ -23401,17 +23336,6 @@ args = ["ecx=city-form-lists"]
 globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image" }
 returns = "none"
 level = "native"
-
-[format_text]
-address = 0x005cdcb0
-args = ["buffer:0x400", "printf-format", "printf-varargs"]
-globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-level = "readable"
-
-# What format_text calls: the C runtime's vsprintf.
-[vsprintf]
-address = 0x0064c69a
-recompiled = true
 
 [city_draw_production_income_icons]
 address = 0x004bfab0

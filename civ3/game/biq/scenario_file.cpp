@@ -36,6 +36,7 @@
 // The original's debug output of the loader and the sequence is to the empty
 // logger (0x005f9920), which is not called.
 
+#include "civ3/crt/format.h"
 #include "civ3/game/biq/scenario_file.h"
 
 #include "version.h"
@@ -58,7 +59,6 @@
 #include <strings.h>
 #endif
 
-CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(strncpy);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(scenario_resize_start_locations);
@@ -621,8 +621,9 @@ int32_t civ3::biq::load_sequence(Cpu& c, Scenario s, gaddr<const char> path, gad
 	} else if (r == bad_version) {
 		const uint32_t popup = popup_form(c);
 		wr8(c, globals::temp_str, 0);
-		call_at(c, depth, civ3_sprintf,
-		        {globals::temp_str, globals::str_version_format, s.version().major(), s.version().minor()});
+		civ3::crt::format(c, globals::temp_str, globals::str_version_format,
+			static_cast<int32_t>(s.version().major()),
+			static_cast<int32_t>(s.version().minor()));
 		set_text(c, popup, globals::str_load_scenario_error_version, true);
 	} else if (std::strcmp(ptr(c, path_copy), ptr(c, rd32(c, globals::bic_in_tmp_name))) != 0) {
 		// The scenario's name: the file's, without its folder and extension,

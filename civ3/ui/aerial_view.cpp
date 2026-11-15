@@ -15,7 +15,7 @@
 CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_HAND_WRITTEN(atexit);
+CIV3_RECOMPILED(atexit);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);

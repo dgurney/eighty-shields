@@ -908,31 +908,6 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the string's count starts at 0x7FFFFFFF: _flsbuf runs only after 2 GiB of output",
     },
     Unreachable {
-        name: "realloc",
-        blocks: &[0x0064B555, 0x0064B561, 0x0064B57E, 0x0064B586, 0x0064B595, 0x0064B59A, 0x0064B5A8, 0x0064B5B3, 0x0064B5B5, 0x0064B5D2, 0x0064B5D7, 0x0064B5DB, 0x0064B5E1, 0x0064B5FF, 0x0064B60A, 0x0064B60C, 0x0064B622, 0x0064B630, 0x0064B634, 0x0064B637, 0x0064B652, 0x0064B65D, 0x0064B669, 0x0064B678, 0x0064B697, 0x0064B69C, 0x0064B6A0, 0x0064B6A8, 0x0064B6AB, 0x0064B6AE, 0x0064B6BA, 0x0064B6E7, 0x0064B6EF, 0x0064B708, 0x0064B710, 0x0064B71E, 0x0064B72B, 0x0064B72D, 0x0064B748, 0x0064B74B, 0x0064B751, 0x0064B767, 0x0064B774, 0x0064B776, 0x0064B791, 0x0064B7A4, 0x0064B7AD, 0x0064B7B4, 0x0064B7BC, 0x0064B7CB, 0x0064B7E9],
-        reason: "the runtime picks its heap at run time (__heap_select), and on the platform's Windows version it picks the process heap: the small-block heaps' paths (__active_heap 2 and 3) never run; and the size-0 blocks before HeapAlloc and HeapReAlloc are dead, as realloc frees and returns at a size of 0 on entry",
-    },
-    Unreachable {
-        name: "free",
-        blocks: &[0x00649EF6, 0x00649F10, 0x00649F19, 0x00649F36, 0x00649F5D, 0x00649F6C, 0x00649F79, 0x00649F7B],
-        reason: "the runtime picks its heap at run time (__heap_select), and on the platform's Windows version it picks the process heap: the small-block heaps' paths (__active_heap 2 and 3) never run",
-    },
-    Unreachable {
-        name: "_msize",
-        blocks: &[0x0064F71D, 0x0064F73A, 0x0064F745, 0x0064F748, 0x0064F768, 0x0064F791, 0x0064F79C, 0x0064F79F, 0x0064F7AC],
-        reason: "the runtime picks its heap at run time (__heap_select), and on the platform's Windows version it picks the process heap: the small-block heaps' paths (__active_heap 2 and 3) never run",
-    },
-    Unreachable {
-        name: "calloc",
-        blocks: &[0x00653893, 0x0065389E, 0x006538C1, 0x006538D9, 0x006538E1, 0x0065390D, 0x0065390E],
-        reason: "the runtime picks its heap at run time (__heap_select), and on the platform's Windows version it picks the process heap: the small-block heaps' paths (__active_heap 2 and 3) never run",
-    },
-    Unreachable {
-        name: "_heap_init",
-        blocks: &[0x0064E3F4, 0x0064E406, 0x0064E40B, 0x0064E40F],
-        reason: "the runtime picks its heap at run time (__heap_select), and on the platform's Windows version it picks the process heap: the small-block heaps' paths (__active_heap 2 and 3) never run",
-    },
-    Unreachable {
         name: "name_list_sort",
         blocks: &[0x0061B9B9, 0x0061B9C4, 0x0061B9C8, 0x0061B9D4, 0x0061B9FE, 0x0061BA3B, 0x0061BA55, 0x0061BA5C, 0x0061BAA5, 0x0061BABF, 0x0061BAC6, 0x0061BAED],
         reason: "the build inlines the list's seek and item accessors, whose checks for a negative index, a null node or cursor and the wrap at the count no list the game keeps takes (its nodes form a circle and its index stays in [0, count))",

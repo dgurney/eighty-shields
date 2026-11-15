@@ -6,6 +6,7 @@
 // them: the header, the stocks, the luxuries, the yields of a tile, the
 // improvements' list and the production's picture.
 
+#include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/building.h"
@@ -52,7 +53,6 @@ CIV3_RECOMPILED(mp_send_queue_set);
 CIV3_RECOMPILED(mp_send_production);
 CIV3_HAND_WRITTEN(citizen_set_tip);
 CIV3_HAND_WRITTEN(sort_by_values);
-CIV3_HAND_WRITTEN(format_text);
 CIV3_HAND_WRITTEN(popup_clear_choices);
 CIV3_HAND_WRITTEN(popup_set_title);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
@@ -81,7 +81,6 @@ CIV3_HAND_WRITTEN(sprite_copy_surface);
 CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(surface_draw_text);
 CIV3_HAND_WRITTEN(surface_draw_text_centered);
-CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(player_food_cost_factor);
 CIV3_HAND_WRITTEN(date_format);
 CIV3_HAND_WRITTEN(date_append_text);
@@ -93,7 +92,7 @@ CIV3_HAND_WRITTEN(vector_out_of_range);
 CIV3_HAND_WRITTEN(lava_size);
 CIV3_HAND_WRITTEN(luxury_list_construct);
 CIV3_HAND_WRITTEN(luxury_list_destruct);
-CIV3_HAND_WRITTEN(atexit);
+CIV3_RECOMPILED(atexit);
 CIV3_RECOMPILED(animation_advance);
 CIV3_HAND_WRITTEN(game_has_setup_kind);
 CIV3_HAND_WRITTEN(animation_player_palette);
@@ -502,9 +501,9 @@ void city_form_citizen_tip(rc::Cpu& c, CityForm self, int32_t x, int32_t y, bool
 				method_at(c, depth, civ3_popup_set_title, form.addr, {title});
 				for (int32_t k = 0; k < listed; ++k) {
 					const uint32_t cause = rc::rd32(c.mem, causes + 4 * u32(k));
-					call_at(c, depth, civ3_format_text,
-					        {line, globals::str_unhappiness_share, rc::rd32(c.mem, shares + 4 * u32(k)),
-					         globals::unhappiness_cause_names + 0x104 * cause});
+					civ3::crt::format(c, line, globals::str_unhappiness_share,
+						static_cast<int32_t>(rc::rd32(c.mem, shares + 4 * u32(k))),
+						civ3::crt::string_arg(c, globals::unhappiness_cause_names + 0x104 * cause));
 					direct_at<popup_add_text>(c, depth, form, gaddr<const char>(line), false);
 				}
 				direct_at<popup_show>(c, depth, form, 0, 0);
@@ -1017,7 +1016,7 @@ void city_form_draw_header(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	const int32_t food = city().food() * 10000;
 	if (cost_factor == 0 || (cost_factor == -1 && food == INT32_MIN)) divide_error(c, "city_form_draw_header");
 	const uint32_t people = u32(size * (size + 1) / 2 * 10000) + u32(food / cost_factor);
-	call_at(c, depth, civ3_sprintf, {population_digits, globals::str_unsigned, people});
+	civ3::crt::format(c, population_digits, globals::str_unsigned, static_cast<unsigned long>(people));
 	std::string digits = ptr(c, population_digits);
 	for (size_t k = digits.size(), n = 0; k > 0; --k, ++n)
 		if (n == 3) {

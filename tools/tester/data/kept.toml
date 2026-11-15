@@ -1,7 +1,6 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
 
 [hand-written]
-__timet_from_ft = { frame = [], registers = [] }
 _access = { frame = [], registers = [] }
 _chmod = { frame = [], registers = [] }
 _fflush_lk = { frame = [], registers = [] }
@@ -12,20 +11,9 @@ _findfirst = { frame = [], registers = [] }
 _findnext = { frame = [], registers = [] }
 _flsbuf = { frame = [], registers = [] }
 _ftol = { frame = [], registers = ["edx"] }
-_getptd = { frame = [], registers = [] }
-_heap_alloc = { frame = [], registers = [] }
-_heap_init = { frame = [], registers = [] }
-_initptd = { frame = [], registers = [] }
-_lock = { frame = [], registers = [] }
-_lockexit = { frame = [], registers = [] }
 _mkdir = { frame = [], registers = [] }
-_msize = { frame = [], registers = [] }
-_nh_malloc = { frame = [], registers = [] }
-_onexit = { frame = [], registers = [] }
 _output = { frame = [], registers = [] }
 _ungetc_lk = { frame = [], registers = [] }
-_unlock = { frame = [], registers = [] }
-_unlockexit = { frame = [], registers = [] }
 advisor_advice = { frame = [], registers = [] }
 advisor_button_sprites_destroy = { frame = [], registers = [] }
 advisor_button_sprites_initialize = { frame = [], registers = [] }
@@ -177,7 +165,6 @@ arena_new = { frame = [], registers = [] }
 arena_object_delete = { frame = [], registers = [] }
 arena_reset = { frame = [], registers = [] }
 arena_resize = { frame = [], registers = [] }
-atexit = { frame = [], registers = [] }
 autosave = { frame = [], registers = [] }
 barracks_icon_destroy = { frame = [], registers = [] }
 barracks_icon_initialize = { frame = [], registers = [] }
@@ -300,7 +287,6 @@ button_show_tip_now = { frame = [], registers = [] }
 button_surface_delete = { frame = [], registers = [] }
 button_timer = { frame = [], registers = [] }
 button_timer_event = { frame = [], registers = [] }
-calloc = { frame = [], registers = [] }
 campaign_chosen = { frame = [], registers = [] }
 campaign_entries_construct_n = { frame = [], registers = [] }
 campaign_entries_construct_range = { frame = [], registers = [] }
@@ -1587,7 +1573,6 @@ form_reset = { frame = [], registers = [] }
 form_resize_surface = { frame = [], registers = [] }
 form_slot_present = { frame = [], registers = [] }
 form_surface_delete = { frame = [], registers = [] }
-format_text = { frame = [], registers = [] }
 fread = { frame = [], registers = [] }
 free = { frame = [], registers = [] }
 fseek = { frame = [], registers = [] }
@@ -1700,7 +1685,6 @@ gamespy_qr_init = { frame = [], registers = [] }
 gamespy_qr_send_statechanged = { frame = [], registers = [] }
 gamespy_qr_shutdown = { frame = [], registers = [] }
 gamespy_qr_think = { frame = [], registers = [] }
-get_int_arg = { frame = [], registers = [] }
 get_popup_form = { frame = [], registers = ["ecx[16:31]"] }
 government_leader_title = { frame = [], registers = [] }
 government_unit_support = { frame = [], registers = [] }
@@ -3458,7 +3442,6 @@ search_path_set_folder = { frame = [], registers = [] }
 section_mask_set_all = { frame = [], registers = [] }
 serialize_game_data = { frame = [], registers = [] }
 shade_tables_make = { frame = [], registers = [] }
-shortsort = { frame = [], registers = [] }
 sight_building_sees_tile = { frame = [], registers = [] }
 sight_clear_radar_cover = { frame = [], registers = [] }
 sight_refresh_unit_sight = { frame = [], registers = [] }
@@ -3797,7 +3780,6 @@ surface_width = { frame = [], registers = [] }
 surface_wrap = { frame = [], registers = [] }
 surface_wrap_line = { frame = [], registers = [] }
 surface_wrap_text = { frame = [], registers = [] }
-swap = { frame = [], registers = [] }
 swap_dwords = { frame = [], registers = [] }
 table_construct = { frame = [], registers = [] }
 table_delete = { frame = [], registers = [] }
@@ -4806,9 +4788,6 @@ world_setup_load_art = { frame = [], registers = [] }
 world_setup_mouse_move = { frame = [], registers = [] }
 world_setup_release_art = { frame = [], registers = [] }
 world_setup_run = { frame = [], registers = [] }
-write_char = { frame = [], registers = [] }
-write_multi_char = { frame = [], registers = [] }
-write_string = { frame = [], registers = [] }
 year_to_turn = { frame = [], registers = [] }
 
 [recompiled]

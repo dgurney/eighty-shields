@@ -19,7 +19,7 @@
 //!   the human's: whether it has its own name, the name, its gender and its difficulty, -2 for any) and
 //!   the human's index among them, none (-1) or the first.
 //! - main-loop: quit_game, mostly 0 (now and then 1, a quit before the loop shows the menu again), and
-//!   the times the player backs out of a new game's set-up (consts::GAME_QUIT_MARK), none to three
+//!   the remaining menu visits and cancellations of a new game's set-up (consts::GAME_QUIT_MARK), none to three
 //!   more, so that the main loop of a quick start and the world setup's loop end as the game's do; and
 //!   the game's popup (get_popup_form's stub's, marks::city_turn::POPUP_FORM), in which the loop shows its
 //!   messages (its text, 0x170, and its showing's slot, 0x184); and where a pending join is

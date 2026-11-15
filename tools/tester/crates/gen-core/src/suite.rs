@@ -2,7 +2,7 @@
 //! the run's other suites (`civ3_gen::build`).
 
 use crate::generate::{copy_entries, generate, resolve, Generated};
-use crate::registry::{Dedicated, KindDecl, Module, Registry};
+use crate::registry::{KindDecl, Module, Registry};
 use civ3_gen::build::{Options, OverridesSuite};
 use civ3_gen::harness::{Snip, Test};
 use civ3_gen::program::Program;
@@ -24,8 +24,6 @@ pub fn core_module() -> Module {
     Module {
         name: "core",
         kinds,
-        stubs: Some(crate::heap::contribution),
-        dedicated: vec![Dedicated { group: "heap", names: &[], make: crate::heap::heap_tests }],
         ..Module::default()
     }
 }

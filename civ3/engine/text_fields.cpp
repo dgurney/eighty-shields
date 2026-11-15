@@ -43,7 +43,7 @@ CIV3_HAND_WRITTEN(arena_destruct);
 CIV3_HAND_WRITTEN(arena_reset);
 CIV3_HAND_WRITTEN(arena_resize);
 CIV3_HAND_WRITTEN(arena_alloc);
-CIV3_HAND_WRITTEN(atexit);
+CIV3_RECOMPILED(atexit);
 CIV3_HAND_WRITTEN(scenario_resolve);
 CIV3_HAND_WRITTEN(text_open);
 CIV3_HAND_WRITTEN(text_close);

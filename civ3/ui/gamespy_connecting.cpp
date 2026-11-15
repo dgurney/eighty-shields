@@ -32,7 +32,7 @@ CIV3_HAND_WRITTEN(pcx_read);
 CIV3_HAND_WRITTEN(sprite_copy_surface);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(atexit);
+CIV3_RECOMPILED(atexit);
 
 namespace civ3::ui {
 

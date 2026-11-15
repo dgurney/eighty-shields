@@ -1,5 +1,6 @@
 // The player setup screen's drawing (civ3/include/civ3/ui/player_setup.h).
 
+#include "civ3/crt/format.h"
 #include <algorithm>
 #include <cstring>
 
@@ -27,7 +28,6 @@ CIV3_HAND_WRITTEN(surface_text_width);
 CIV3_HAND_WRITTEN(surface_wrap);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(game_setup_is_playable);
-CIV3_HAND_WRITTEN(format_text);
 CIV3_HAND_WRITTEN(append_trait_name);
 
 namespace civ3::ui {
@@ -124,7 +124,10 @@ int32_t text_y(rc::Cpu& c, PlayerSetup self, int32_t y) {
 	return (0x14 - DrawingFont(c, self.text_font().get()).baseline_height()) / 2 + y;
 }
 
-void format(rc::Cpu& c, uint32_t text) { call(c, civ3_format_text, {globals::temp_str, globals::str_percent_s, text}); }
+void format(rc::Cpu& c, uint32_t text) {
+	civ3::crt::format(c, globals::temp_str, globals::str_percent_s,
+		civ3::crt::string_arg(c, text));
+}
 
 void append(rc::Cpu& c, uint32_t text) { copy_str(c, globals::temp_str + length(c, globals::temp_str), text); }
 
@@ -207,7 +210,11 @@ void player_setup_draw_leader_title(rc::Cpu& c, PlayerSetup self, int32_t limit)
 		const uint32_t name = own(custom.leader_name()) ? custom.leader_name().addr : of_civ(biq::Civilization::get_leader_name);
 		const uint32_t title =
 		    own(custom.leader_title()) ? custom.leader_title().addr : of_civ(biq::Civilization::get_leader_title);
-		call(c, civ3_format_text, {globals::temp_str, globals::str_four_texts, title, name, label(c, 0x398), noun});
+		civ3::crt::format(c, globals::temp_str, globals::str_four_texts,
+			civ3::crt::string_arg(c, title),
+			civ3::crt::string_arg(c, name),
+			civ3::crt::string_arg(c, label(c, 0x398)),
+			civ3::crt::string_arg(c, noun));
 		// Its traits in brackets after it.
 		bool any = false;
 		for (int32_t k = 0; k < 8; ++k) {
@@ -226,7 +233,11 @@ void player_setup_draw_leader_title(rc::Cpu& c, PlayerSetup self, int32_t limit)
 		const auto or_unknown = [&](const auto& field) { return own(field) ? field.addr : globals::str_question_mark; };
 		const uint32_t noun = or_unknown(custom.noun()), name = or_unknown(custom.leader_name()),
 		               title = or_unknown(custom.leader_title());
-		call(c, civ3_format_text, {globals::temp_str, globals::str_four_texts, title, name, label(c, 0x398), noun});
+		civ3::crt::format(c, globals::temp_str, globals::str_four_texts,
+			civ3::crt::string_arg(c, title),
+			civ3::crt::string_arg(c, name),
+			civ3::crt::string_arg(c, label(c, 0x398)),
+			civ3::crt::string_arg(c, noun));
 	}
 	set_font(c, self, self.heading_font().get());
 	const int32_t height =

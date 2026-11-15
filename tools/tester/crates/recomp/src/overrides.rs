@@ -50,7 +50,7 @@ pub const PRECISIONS: [i64; 3] = [24, 53, 64];
 pub const RESERVED: [&str; 3] = ["globals", "imports", "strays"];
 /// The tester's dedicated tests, which test an override with `test = "<name>"`
 /// instead of states made from its args.
-pub const TESTS: [&str; 5] = ["dcl", "flc", "heap", "pcx", "text"];
+pub const TESTS: [&str; 4] = ["dcl", "flc", "pcx", "text"];
 /// How far a hand-written function has got (docs/ARCHITECTURE.md, "Levels of
 /// hand-written code"): it keeps the original's frame, scratch registers and
 /// return addresses; it keeps only what is known to be read; or it has a C++

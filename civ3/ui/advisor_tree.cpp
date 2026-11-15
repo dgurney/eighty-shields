@@ -1,5 +1,6 @@
 // The tech tree (civ3/include/civ3/ui/advisor_tree.h).
 
+#include "civ3/crt/format.h"
 #include "civ3/ui/advisor_tree.h"
 
 #include "civ3/engine/flc.h"
@@ -20,7 +21,7 @@
 
 CIV3_HAND_WRITTEN(advisor_advice);
 CIV3_HAND_WRITTEN(advisors_can_close);
-CIV3_HAND_WRITTEN(atexit);
+CIV3_RECOMPILED(atexit);
 CIV3_HAND_WRITTEN(surface_draw_text);
 CIV3_HAND_WRITTEN(sprite_draw_filtered);
 CIV3_HAND_WRITTEN(sprite_copy_surface);
@@ -86,7 +87,6 @@ CIV3_HAND_WRITTEN(mp_send_goals);
 CIV3_RECOMPILED(mp_message_make);
 CIV3_RECOMPILED(mp_message_send);
 CIV3_HAND_WRITTEN(window_show_tip);
-CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(advisor_click);
 CIV3_HAND_WRITTEN(advisor_draw);
 CIV3_HAND_WRITTEN(advisor_mouse_move);
@@ -526,7 +526,7 @@ void tech_tree_paint(rc::Cpu& c, uint32_t self) {
 				if (++listed > 8) break;
 				const uint32_t civ = rd(c, globals::scenario_civilizations) + u32(other.race()) * sizeof(biq::Civilization::Layout);
 				const uint32_t noun = virtual_at(c, depth, civ, 0x18);
-				call_at(c, depth, civ3_sprintf, {entry, globals::str_tech_debug_player, u32(p), noun});
+				civ3::crt::format(c, entry, globals::str_tech_debug_player, static_cast<int32_t>(u32(p)), civ3::crt::string_arg(c, noun));
 				append_guest(c, text, entry);
 			}
 			font(F::title_font);

@@ -270,7 +270,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
     let root = repo_root();
     let mut a = parse_args(argv, &root);
     if selfcheck_only {
-        a = selfcheck::options(a, &root, &modules());
+        a = selfcheck::options(a, &modules());
     }
     if let Some(n) = a.fill_traces {
         unsafe { std::env::set_var("DIFFTEST_FILL_TRACES", n.to_string()) };

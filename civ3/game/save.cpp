@@ -40,6 +40,7 @@
 // memory where the original's frames have them, as their addresses go to the
 // callees.
 
+#include "civ3/crt/format.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/save.h"
@@ -60,7 +61,6 @@
 #include <string>
 #include <string_view>
 
-CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(crc32);
 CIV3_HAND_WRITTEN(implode);
 CIV3_HAND_WRITTEN(explode);
@@ -189,9 +189,10 @@ constexpr uint32_t decompress_streams_at = 0x40c;
 uint32_t make_temp(rc::Cpu& c, TempFile temp, uint32_t depth) {
 	const uint32_t name = c.esp - name_at;
 	for (int32_t i = 0; i < TempFile::names; ++i) {
-		civ3::call_at(c, depth, civ3_sprintf,
-		              {name, civ3::globals::str_temp_format, rd32(c, civ3::globals::temp_name_prefix),
-		               static_cast<uint32_t>(i), rd32(c, civ3::globals::temp_name_suffix)});
+		civ3::crt::format(c, name, civ3::globals::str_temp_format,
+			civ3::crt::string_arg(c, rd32(c, civ3::globals::temp_name_prefix)),
+			static_cast<int32_t>(static_cast<uint32_t>(i)),
+			civ3::crt::string_arg(c, rd32(c, civ3::globals::temp_name_suffix)));
 		if (const uint32_t out = civ3::direct_at<crt::fopen>(c, depth, name, civ3::globals::str_wb).addr) {
 			put(c, temp.addr, text(c, name));
 			return out;

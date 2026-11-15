@@ -1,5 +1,6 @@
 // The city screen (civ3/include/civ3/ui/city_form.h).
 
+#include "civ3/crt/format.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/resource.h"
@@ -83,7 +84,6 @@ CIV3_HAND_WRITTEN(player_food_cost_factor);
 CIV3_HAND_WRITTEN(surface_set_style0);
 CIV3_HAND_WRITTEN(surface_draw_text);
 CIV3_HAND_WRITTEN(window_fill_rect);
-CIV3_HAND_WRITTEN(format_text);
 CIV3_HAND_WRITTEN(surface_draw_text_fit);
 CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
 CIV3_HAND_WRITTEN(surface_draw_text_right);
@@ -1216,7 +1216,10 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 		}
 	}
 	rc::wr8(c.mem, temp, 0);
-	call_at(c, depth, civ3_format_text, {temp, globals::str_culture_count, self.culture_texts()[1].get(), u32(culture), u32(next)});
+	civ3::crt::format(c, temp, globals::str_culture_count,
+		civ3::crt::string_arg(c, self.culture_texts()[1].get()),
+		static_cast<int32_t>(u32(culture)),
+		static_cast<int32_t>(u32(next)));
 	draw_text(temp, left + 0x2d0, top + 0x3e);
 
 	// The food: the turns to grow (red when it starves), its two numbers, the

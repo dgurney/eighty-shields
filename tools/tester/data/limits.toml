@@ -4658,11 +4658,6 @@ why = "the items player_queue_ai_deal copies in from a deal's list (0x0056b591, 
 
 
 
-["players[].lists_1cd0[]|count"]
-lo = 0
-hi = 2147483647
-why = "the items player_queue_ai_deal copies in from a deal's list (0x0056b5c6, triple_list_append counting up), emptied by player_ai_propose"
-
 ["g:date_calendar"]
 lo = 0
 hi = 4
@@ -6159,3 +6154,8 @@ why = "the game's warming level, which the unit box draws a picture for 1 to 3 o
 lo = 1
 hi = 15
 why = "the flood plains' sides, four bits that map_renderer_draw_rivers sets (civ3/ui/map_renderer.cpp), one for each neighbour whose river runs into the tile and that is a flood plain, all four where the four are, and passes only where one is set"
+
+["date_tzolkin:s2"]
+lo = -2147483648
+hi = 2147483647
+why = "date_format passes Date.year unchanged (civ3/game/dates.cpp); date_read and date_copy_record copy the saved DATE block without checking that signed field. Zero is a year too, even though no recorded session passed it to date_tzolkin."

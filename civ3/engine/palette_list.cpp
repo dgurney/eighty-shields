@@ -19,7 +19,7 @@ CIV3_HAND_WRITTEN(palette_list_global_construct);
 CIV3_HAND_WRITTEN(palette_list_global_register);
 CIV3_HAND_WRITTEN(sprite_global_construct);
 CIV3_HAND_WRITTEN(sprite_global_register);
-CIV3_HAND_WRITTEN(atexit);
+CIV3_RECOMPILED(atexit);
 
 namespace {
 using civ3::PaletteList;

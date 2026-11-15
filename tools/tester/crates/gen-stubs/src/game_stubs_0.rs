@@ -54,42 +54,6 @@ fn game_stubs_0_0(t: &mut Tables) {
     t.game("string_tidy", g(1, l(&["ret 4"])).this().game());
     t.game("string_assign", g(3, l(&["mov eax, ecx", "ret 12"])).this().game());
     t.game("exception_construct", g(1, l(&["mov eax, ecx", "ret 4"])).this().game());
-    // The C runtime's sprintf, which DataIO's message formats with: the
-    // call log has the buffer, the format and the first argument, whose
-    // bytes the tests compare where they are, and it writes nothing, but for
-    // the names of the temporary file that compress and decompress try,
-    // "%s%d%s" of two strings and a digit, and the progress window's share
-    // done, "%d%%" of 0 to 100, which it formats, the tech tree's debug
-    // line, "%d:<%s> ", whose name it copies, and the city screen's people,
-    // "%lu", which it formats; and a format of strings alone ("%s %s", the
-    // trade advisor's tips), whose strings it joins as the format has them.
-    t.game("sprintf", g(3, cat(&[&l(&["push esi", "push edi", "mov eax, dword ptr [esp+16]",
-        "mov esi, eax", "xor ecx, ecx", "20:", "mov dl, byte ptr [esi]", "test dl, dl", "jz 21f", "cmp dl, 0x25",
-        "jne 22f", "cmp byte ptr [esi+1], 0x73", "jne 30f", "inc ecx", "inc esi", "22:", "inc esi", "jmp 20b",
-        "21:", "test ecx, ecx", "jz 30f", "mov edi, dword ptr [esp+12]", "mov esi, eax", "lea edx, [esp+20]",
-        "23:", "mov al, byte ptr [esi]", "test al, al", "jz 24f", "cmp al, 0x25", "jne 25f", "add esi, 2",
-        "mov eax, dword ptr [edx]", "add edx, 4", "push esi", "mov esi, eax", "26:", "mov al, byte ptr [esi]",
-        "test al, al", "jz 27f", "mov byte ptr [edi], al", "inc esi", "inc edi", "jmp 26b", "27:", "pop esi",
-        "jmp 23b", "25:", "mov byte ptr [edi], al", "inc esi", "inc edi", "jmp 23b", "24:", "mov byte ptr [edi], 0",
-        "jmp 8f", "30:", "mov eax, dword ptr [esp+16]",
-        "cmp dword ptr [eax], 0x64257325", "jne 9f", "cmp word ptr [eax+4], 0x7325", "jne 8f",
-        "cmp byte ptr [eax+6], 0", "jne 8f", "mov edi, dword ptr [esp+12]", "mov esi, dword ptr [esp+20]", "5:",
-        "mov al, byte ptr [esi]", "test al, al", "jz 6f", "mov byte ptr [edi], al", "inc esi", "inc edi", "jmp 5b",
-        "6:", "mov eax, dword ptr [esp+24]", "add al, 0x30", "mov byte ptr [edi], al", "inc edi",
-        "mov esi, dword ptr [esp+28]", "7:", "mov al, byte ptr [esi]", "mov byte ptr [edi], al", "inc esi", "inc edi",
-        "test al, al", "jnz 7b", "jmp 8f", "9:", "cmp dword ptr [eax], 0x25256425", "jne 2f",
-        "cmp byte ptr [eax+4], 0", "jne 8f", "mov edi, dword ptr [esp+12]", "mov eax, dword ptr [esp+20]", "push ebx",
-        "push edx", "mov ebx, 10", "xor ecx, ecx", "3:", "xor edx, edx", "div ebx", "push edx", "inc ecx",
-        "test eax, eax", "jnz 3b", "4:", "pop eax", "add al, 0x30", "mov byte ptr [edi], al", "inc edi", "dec ecx",
-        "jnz 4b", "mov word ptr [edi], 0x25", "pop edx", "pop ebx", "jmp 8f",
-        "2:", "cmp dword ptr [eax], 0x3c3a6425", "jne 10f", "mov edi, dword ptr [esp+12]", "mov esi, dword ptr [esp+24]",
-        "1:", "mov al, byte ptr [esi]", "mov byte ptr [edi], al", "inc esi", "inc edi", "test al, al", "jnz 1b",
-        "jmp 8f", "10:", "cmp dword ptr [eax], 0x756c25", "jne 8f", "mov edi, dword ptr [esp+12]",
-        "mov eax, dword ptr [esp+20]", "push ebx", "push edx", "mov ebx, 10", "xor ecx, ecx", "11:", "xor edx, edx",
-        "div ebx", "push edx", "inc ecx", "test eax, eax", "jnz 11b", "12:", "pop eax", "add al, 0x30",
-        "mov byte ptr [edi], al", "inc edi", "dec ecx", "jnz 12b", "mov byte ptr [edi], 0", "pop edx", "pop ebx",
-        "8:", "pop edi", "pop esi"]), &RESULT,
-        &l(&["ret"])])).game());
     // The tiles' animated effects' list (civ3/game/tile.cpp): removing one,
     // which the call log has with the list and its arguments; it gives the
     // effect's next one, which the frame's queue walks on to
@@ -370,9 +334,14 @@ fn game_stubs_0_2(t: &mut Tables) {
     t.game("surface_construct", g(0, l(&["mov dword ptr [ecx+4], 0", "mov dword ptr [ecx+0xac],0", "mov eax, ecx",
         "ret"])).this().game());
     t.game("surface_destruct", g(0, rl(&["ret"])).this().game());
-    // A defender's leaving of its group in a battle's set-up, which works on
-    // its escorters' vector and the other units.
-    t.game("unit_leave_group", g(0, rl(&["ret"])).this().game());
+    // leave_group (unit_life.cpp) clears group_move and calls set_state(0).
+    // The changed orders clear the destination, path and job (unit_move.cpp);
+    // group_turn needs that destination cleared after a failed step, or its
+    // next path search repeats the same failed move forever.
+    t.game("unit_leave_group", g(0, rl(&["mov byte ptr [ecx+0x1e8], 0", "cmp dword ptr [ecx+0x64], 0", "je 1f",
+        "mov dword ptr [ecx+0xb0], -1", "mov dword ptr [ecx+0xb4], -1", "mov dword ptr [ecx+0x1c0], 0",
+        "mov dword ptr [ecx+0x54], 0", "mov dword ptr [ecx+0x58], -1", "mov dword ptr [ecx+0x64], 0", "1:", "ret"]))
+        .this().game());
     // And what a unit's retreat asks and does (civ3/game/combat_units.cpp):
     // the path finder's look at a tile, the contact of a unit's owner, the
     // animation of its move, whose facing and flag are bytes, and the move.

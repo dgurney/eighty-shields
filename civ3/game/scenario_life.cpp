@@ -32,7 +32,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/aerial_view.h"
 
-CIV3_HAND_WRITTEN(atexit);
+CIV3_RECOMPILED(atexit);
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
