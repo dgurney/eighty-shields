@@ -1347,6 +1347,21 @@ impl Program {
         if !gone.is_empty() {
             self.order.retain(|va| self.functions.contains_key(va));
         }
+        // rc::call_indirect calls a target that has a function without
+        // looking for a running call it resumes: only an address that is no
+        // function's entry may be a resume point.
+        let mut both: Vec<u32> = resumes
+            .into_iter()
+            .filter(|va| self.functions.contains_key(va))
+            .collect();
+        if !both.is_empty() {
+            both.sort_unstable();
+            let both: Vec<String> = both.iter().map(|va| format!("{va:08x}")).collect();
+            bail!(
+                "resume points that are also functions' entries: {}",
+                both.join(", ")
+            );
+        }
         Ok(())
     }
 

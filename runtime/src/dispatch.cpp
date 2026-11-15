@@ -15,7 +15,11 @@ namespace rc {
 namespace {
 
 // Open-addressing hash table. Lookups are lock-free; inserts take a lock.
-constexpr uint32_t kTableBits = 17;
+// Every indirect call looks in it, so it is kept small for the CPU's caches:
+// the game's functions and thunks fill about a third of it (11,711 at the
+// main menu), and a table four times the size took 1.3% more cycles in the
+// golden master's sessions (#366).
+constexpr uint32_t kTableBits = 15;
 constexpr uint32_t kTableSize = 1u << kTableBits;
 struct Slot {
 	std::atomic<uint32_t> key{0};
@@ -78,8 +82,10 @@ HostFn lookup_function(uint32_t addr) {
 	}
 }
 
+// A function's entry is never a resume point (the recompiler refuses one,
+// tools/tester/crates/recomp/src/cfg.rs), so only a target without a function
+// is looked for among the running calls' resume points.
 void call_indirect(Cpu& c, uint32_t target) {
-	resume_if_live(c, target);
 	if (HostFn fn = lookup_function(target)) {
 #ifdef RC_STACK_AUDIT
 		// The stack audit does not see what a host function leaves in the
@@ -97,6 +103,7 @@ void call_indirect(Cpu& c, uint32_t target) {
 		fn(c);
 		return;
 	}
+	resume_if_live(c, target);
 	trap(c, target, "indirect call/jump to an address with no recompiled function");
 }
 
