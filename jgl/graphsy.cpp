@@ -17,12 +17,12 @@
 #include "platform/text.h"
 #include "platform/window.h"
 
-JGL_RECOMPILED(crt_operator_new);
-JGL_RECOMPILED(crt_operator_delete);
-JGL_RECOMPILED(crt_malloc);
-JGL_RECOMPILED(crt_free);
-JGL_RECOMPILED(object_list_delete_all);
-JGL_RECOMPILED(jgl_surface_construct);
+JGL_HAND_WRITTEN(crt_operator_new);
+JGL_HAND_WRITTEN(crt_operator_delete);
+JGL_HAND_WRITTEN(crt_malloc);
+JGL_HAND_WRITTEN(crt_free);
+JGL_HAND_WRITTEN(object_list_delete_all);
+JGL_HAND_WRITTEN(jgl_surface_construct);
 JGL_HAND_WRITTEN(sprite_object_construct);
 JGL_HAND_WRITTEN(palette_object_construct);
 JGL_HAND_WRITTEN(font_object_construct);

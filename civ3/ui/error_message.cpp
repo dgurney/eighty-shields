@@ -15,7 +15,7 @@ CIV3_HAND_WRITTEN(feedback_shutdown);
 CIV3_HAND_WRITTEN(sound_shutdown);
 CIV3_HAND_WRITTEN(engine_shutdown);
 CIV3_HAND_WRITTEN(game_shutdown);
-CIV3_RECOMPILED(exit);
+CIV3_HAND_WRITTEN(exit);
 
 namespace {
 

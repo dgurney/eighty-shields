@@ -13,7 +13,7 @@
 #include <cstring>
 
 CIV3_HAND_WRITTEN(append_newline);
-CIV3_RECOMPILED(exit);
+CIV3_HAND_WRITTEN(exit);
 CIV3_HAND_WRITTEN(arena_alloc);
 
 namespace {

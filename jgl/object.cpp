@@ -3,8 +3,8 @@
 
 #include "jgl/object.h"
 
-JGL_RECOMPILED(crt_operator_new);
-JGL_RECOMPILED(crt_operator_delete);
+JGL_HAND_WRITTEN(crt_operator_new);
+JGL_HAND_WRITTEN(crt_operator_delete);
 
 namespace jgl::object {
 

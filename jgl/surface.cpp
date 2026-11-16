@@ -14,8 +14,8 @@
 #include "jgl/object.h"
 #include "jgl/surface.h"
 
-JGL_RECOMPILED(crt_operator_delete);
-JGL_RECOMPILED(crt_exit);
+JGL_HAND_WRITTEN(crt_operator_delete);
+JGL_HAND_WRITTEN(crt_exit);
 
 namespace jgl::surface {
 

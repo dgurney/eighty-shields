@@ -6,7 +6,7 @@
 
 JGL_HAND_WRITTEN(object_construct);
 JGL_HAND_WRITTEN(object_destruct);
-JGL_RECOMPILED(crt_operator_delete);
+JGL_HAND_WRITTEN(crt_operator_delete);
 JGL_HAND_WRITTEN(palette_object_destruct);
 JGL_HAND_WRITTEN(palette_invalidate);
 JGL_HAND_WRITTEN(palette_update_tables);

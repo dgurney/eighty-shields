@@ -14,11 +14,11 @@
 
 #include <string>
 
-JGL_RECOMPILED(object_construct);
-JGL_RECOMPILED(object_destruct);
-JGL_RECOMPILED(crt_operator_delete);
-JGL_RECOMPILED(crt_malloc);
-JGL_RECOMPILED(crt_free);
+JGL_HAND_WRITTEN(object_construct);
+JGL_HAND_WRITTEN(object_destruct);
+JGL_HAND_WRITTEN(crt_operator_delete);
+JGL_HAND_WRITTEN(crt_malloc);
+JGL_HAND_WRITTEN(crt_free);
 JGL_HAND_WRITTEN(font_object_destruct);
 JGL_HAND_WRITTEN(font_object_delete);
 JGL_HAND_WRITTEN(font_object_release);
