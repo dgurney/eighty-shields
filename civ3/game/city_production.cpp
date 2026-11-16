@@ -168,7 +168,7 @@ bool human(const Cpu& c, const City& city) {
 bool on_screen_player(const Cpu& c, const City& city) {
 	return int32_t{city.owner()} == Field<int32_t>(c.mem, civ3::globals::screen_player);
 }
-bool multiplayer(Cpu& c) { return static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer)) != 0; }
+bool multiplayer(Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::call_at(c, depth, civ3_is_multiplayer)) != 0; }
 
 // The order's type and id, through the city's getter into the locals at
 // `type` and `id`.
@@ -348,7 +348,7 @@ void set_production(rc::Cpu& c, City city, int32_t type, int32_t id, uint32_t as
 	const uint32_t entry = c.esp;
 	const bool asked = static_cast<uint8_t>(ask) != 0;
 	if (type != city.order().type() || id != city.order().id()) {
-		if (on_screen_player(c, city) && asked && !multiplayer(c) &&
+		if (on_screen_player(c, city) && asked && !multiplayer(c, depth) &&
 		    !static_cast<uint8_t>(method_at(c, depth, civ3_city_confirm_production_switch, city.addr, {u32(type), u32(id)})))
 			return;
 		const int32_t old_type = city.order().type(), old_id = city.order().id();
@@ -431,7 +431,7 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 	if (at_least_0(plus(extra, shields)) < cost) return;
 	if (city.population().size() <= unit_type(c, id).population_cost()) {
 		if (city.yields()[City::food_surplus] >= 1) return;
-		if (multiplayer(c) && human(c, city)) return;
+		if (multiplayer(c, depth) && human(c, city)) return;
 		if (on_screen_player(c, city)) {
 			const int32_t r = static_cast<int32_t>(method_at(c, depth, civ3_main_screen_confirm_population_unit,
 			                                                 globals::main_screen, {u32(id), city.addr}));
@@ -500,13 +500,13 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 					// that returns at once (debug_trace).
 					method_at(c, depth, civ3_unit_rebase, u.addr,
 					          {u32(int32_t{static_cast<int16_t>(city.rally_x().get())}), u32(int32_t{static_cast<int16_t>(city.rally_y().get())})});
-					send = multiplayer(c);
+					send = multiplayer(c, depth);
 				}
 			} else {
 				method_at(c, depth, civ3_unit_set_state, u.addr, {state_go_to});
 				u.goto_x() = rx;
 				u.goto_y() = ry;
-				send = multiplayer(c);
+				send = multiplayer(c, depth);
 			}
 			if (send) {
 				virtual_at(c, depth, u.addr, Unit::take_turn, {});
@@ -518,7 +518,7 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 		virtual_at(c, depth, city.addr, City::ai_set_production, {1});
 	if (!on_screen_player(c, city)) return;
 	call_at(c, depth, civ3_advisor_close);
-	if ((city.governor() & governor_10) == governor_10 || !(the_game(c).preferences() & preference_advisor) || multiplayer(c))
+	if ((city.governor() & governor_10) == governor_10 || !(the_game(c).preferences() & preference_advisor) || multiplayer(c, depth))
 		city_produce_message(c, depth, city, unit_type(c, id).name().addr);
 	else
 		method_at(c, depth, civ3_city_show_production_done, city.addr, {unit, u32(id)});
@@ -610,7 +610,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 		}
 		virtual_at(c, depth, city.addr, City::build_costliest, {});
 		if (!on_screen_player(c, city)) return;
-		if (multiplayer(c)) {
+		if (multiplayer(c, depth)) {
 			read_order(c, depth, city, entry - 0x26d4, entry - 0x26d8);
 			const uint32_t pending = globals::mp_object + mp_pending;
 			Field<uint32_t>(c.mem, pending) = mp_pending_lost_wonder;
@@ -664,7 +664,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 	const uint8_t own = city.owner();
 	if (int32_t{own} == Field<int32_t>(c.mem, globals::screen_player)) {
 		call_at(c, depth, civ3_advisor_close);
-		if ((city.governor() & governor_10) == governor_10 || multiplayer(c))
+		if ((city.governor() & governor_10) == governor_10 || multiplayer(c, depth))
 			city_produce_message(c, depth, city, building_name(c, b));
 		else
 			method_at(c, depth, civ3_city_show_production_done, city.addr, {improvement, u32(b)});
@@ -676,7 +676,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 		const uint32_t adjective = method_at(c, depth, civ3_player_civ_adjective, player(c, own).addr, {none, none});
 		text_param(c, depth, 1, adjective);
 		link_param(c, depth, 0, b);
-		const uint32_t network = multiplayer(c) ? civ3::Popup::not_now : 0u;
+		const uint32_t network = multiplayer(c, depth) ? civ3::Popup::not_now : 0u;
 		virtual_at(c, depth, popup, civ3::Popup::text_slot, {globals::script_path, globals::str_wonderproduce, none, 0, network, 0});
 		method_at(c, depth, civ3_popup_show, popup, {0, 0});
 	} else if (building(c, b).spaceship_part() != -1 &&
@@ -718,7 +718,7 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t b, uint32_t add, u
 		const int32_t part = building(c, b).spaceship_part();
 		if (part != -1) {
 			owner_array<int16_t>(c, city, globals::players_spaceship_parts)[u32(part)] += 1;
-			if (!static_cast<uint8_t>(quiet) && on_screen_player(c, city) && !multiplayer(c))
+			if (!static_cast<uint8_t>(quiet) && on_screen_player(c, city) && !multiplayer(c, depth))
 				method_at(c, depth, civ3_spaceship_screen_update, globals::spaceship_screen, {0});
 			end();
 			return;
@@ -777,7 +777,7 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t b, uint32_t add, u
 		}
 		const uint32_t kinds = building(c, b).characteristics();
 		if ((kinds & (Building::wonder | Building::small_wonder)) && !static_cast<uint8_t>(quiet) && on_screen_player(c, city)) {
-			if (multiplayer(c)) {
+			if (multiplayer(c, depth)) {
 				const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
 				text_param(c, depth, 0, building_name(c, b));
 				text_param(c, depth, 1, city.name().addr);
@@ -814,7 +814,7 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t b, uint32_t add, u
 					Field<uint8_t>(c.mem, fields + 1) = 0;
 					Field<uint8_t>(c.mem, fields + 0x21) = 0;
 					Field<int32_t>(c.mem, fields + 0x44) = -1;
-					if (multiplayer(c))
+					if (multiplayer(c, depth))
 						method_at(c, depth, civ3_mp_unlock_technology, globals::mp_object, {city.owner(), u32(t), 0, quiet, 1});
 					else
 						direct_at<players::unlock_technology>(c, depth, owner(c, city), t, 0, quiet, 1);
