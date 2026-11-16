@@ -16,14 +16,230 @@ sprite_scale_unit = { address = 0x1006c104, size = 4 }
 # palette's set (0x1003d220).
 global_palette_holder = { address = 0x10070f48, size = 4 }
 
+# The palette's and its abstract base's vtables.
+palette_vtable = { address = 0x10068938, size = 0x24 }
+palette_base_vtable = { address = 0x1006895c, size = 0xc }
+# The Windows system palette's first and last ten colours, as RGBQUADs.
+system_colours_first = { address = 0x100688e8, size = 40 }
+system_colours_last = { address = 0x10068910, size = 40 }
+# 1/32768, the scale of the palette's draws of random numbers.
+random_scale = { address = 0x10068228, size = 8 }
+# The red, green and blue of the entry palette slot 0x20 last gave.
+entry_rgb = { address = 0x10070f40, size = 3 }
+# The global palette's Windows palette (an HPALETTE), which graphsy's global
+# palette set makes (0x1003d220).
+global_hpalette = { address = 0x10070f44, size = 4 }
+
+# The sprite's and its abstract base's vtables.
+sprite_vtable = { address = 0x10068440, size = 0xa4 }
+sprite_base_vtable = { address = 0x100684e8, size = 0xc }
+# The pixels of every sprite, and the bytes trimming saved (jgl/sprite.cpp).
+sprite_pixels = { address = 0x10070d98, size = 4 }
+sprite_trimmed_bytes = { address = 0x10070d9c, size = 4 }
+
 [imports]
 user32 = ["IntersectRect"]
+kernel32 = ["QueryPerformanceCounter", "InitializeCriticalSection", "DeleteCriticalSection"]
+gdi32 = ["AnimatePalette"]
 
-# The palette's lookup tables (jgl/palette.cpp).
+# The palette object (jgl/palette.cpp).
 [palette_update_tables]
 address = 0x1003d010
 args = ["ecx=jgl-palette"]
 returns = "none"
+level = "readable"
+
+[random_below]
+address = 0x100015b0
+args = ["ecx=jgl-seed", "int"]
+level = "native"
+
+[palette_renew]
+address = 0x1003cfb0
+args = ["ecx=jgl-palette"]
+level = "native"
+
+[palette_object_construct]
+address = 0x1003cee0
+args = ["ecx=jgl-palette-memory", "jgl-holder"]
+level = "readable"
+
+[palette_object_destruct]
+address = 0x1003cf30
+args = ["ecx=jgl-palette"]
+level = "readable"
+
+[palette_object_delete]
+address = 0x1003cf10
+args = ["ecx=jgl-palette", "int"]
+level = "readable"
+
+[palette_base_destruct]
+address = 0x1003d3e0
+args = ["ecx=jgl-palette"]
+level = "readable"
+
+[palette_base_delete]
+address = 0x1003d3f0
+args = ["ecx=jgl-palette", "int"]
+level = "readable"
+
+[palette_invalidate]
+address = 0x1003cfa0
+args = ["ecx=jgl-palette"]
+level = "readable"
+
+[palette_reset]
+address = 0x1003d090
+args = ["ecx=jgl-palette"]
+level = "readable"
+
+[palette_animate]
+address = 0x1003d170
+args = ["ecx=jgl-palette"]
+level = "readable"
+
+[palette_get_entries]
+address = 0x1003d190
+args = ["ecx=jgl-palette", "jgl-rgb-out", "jgl-index", "jgl-count"]
+level = "readable"
+
+[palette_set_entries]
+address = 0x1003d1d0
+args = ["ecx=jgl-palette", "jgl-rgb-in", "jgl-index", "jgl-count"]
+level = "readable"
+
+[palette_rgb555_table]
+address = 0x1003d410
+args = ["ecx=jgl-palette"]
+level = "readable"
+
+[palette_rgb565_table]
+address = 0x1003d420
+args = ["ecx=jgl-palette"]
+level = "readable"
+
+[palette_entry_rgb]
+address = 0x1003d370
+args = ["ecx=jgl-palette", "jgl-index"]
+level = "readable"
+
+[palette_to_quads]
+address = 0x1003d3a0
+args = ["ecx=jgl-palette", "jgl-quads-out"]
+level = "readable"
+
+# The base of every jgl object, and jgl's C runtime, which the palette's
+# code calls (#375 and #379 take them).
+[object_construct]
+address = 0x10001310
+recompiled = true
+
+[object_destruct]
+address = 0x10001350
+recompiled = true
+
+[crt_operator_delete]
+address = 0x1004d760
+recompiled = true
+
+[crt_malloc]
+address = 0x1004e0a0
+recompiled = true
+
+[crt_free]
+address = 0x1004ebe0
+recompiled = true
+
+# The sprite object (jgl/sprite.cpp).
+[sprite_object_construct]
+address = 0x10007e80
+args = ["ecx=jgl-sprite-memory", "jgl-holder"]
+level = "readable"
+
+[sprite_object_destruct]
+address = 0x10007ed0
+args = ["ecx=jgl-sprite"]
+level = "readable"
+
+[sprite_object_delete]
+address = 0x10007e60
+args = ["ecx=jgl-sprite", "int"]
+level = "readable"
+
+[sprite_object_base_destruct]
+address = 0x10008d80
+args = ["ecx=jgl-sprite"]
+level = "readable"
+
+[sprite_object_base_delete]
+address = 0x10008d90
+args = ["ecx=jgl-sprite", "int"]
+level = "readable"
+
+[sprite_object_free]
+address = 0x10007f40
+args = ["ecx=jgl-sprite"]
+level = "readable"
+
+[sprite_object_make_8]
+address = 0x1000aa60
+args = ["ecx=jgl-sprite", "jgl-pixels-or-null", "jgl-size", "jgl-size", "int", "int"]
+level = "readable"
+
+[sprite_object_make_16]
+address = 0x10009f50
+args = ["ecx=jgl-sprite", "jgl-pixels-or-null", "jgl-size", "jgl-size", "int", "int"]
+level = "readable"
+
+[sprite_object_create]
+address = 0x10007fc0
+args = ["ecx=jgl-sprite", "jgl-pixels-or-null", "jgl-size", "jgl-size", "jgl-bits", "int", "jgl-palette-or-null"]
+level = "readable"
+
+[sprite_object_set_palette]
+address = 0x10009710
+args = ["ecx=jgl-sprite", "jgl-palette-or-null"]
+level = "readable"
+
+[sprite_object_palette]
+address = 0x10009720
+args = ["ecx=jgl-sprite"]
+level = "readable"
+
+[sprite_object_set_key]
+address = 0x10009730
+args = ["ecx=jgl-sprite", "int"]
+level = "readable"
+
+[sprite_object_key]
+address = 0x10009740
+args = ["ecx=jgl-sprite"]
+level = "readable"
+
+[sprite_object_pixels]
+address = 0x100098a0
+args = ["ecx=jgl-sprite"]
+level = "readable"
+
+[sprite_object_bits]
+address = 0x100098b0
+args = ["ecx=jgl-sprite"]
+level = "readable"
+
+[sprite_object_pitch]
+address = 0x100098c0
+args = ["ecx=jgl-sprite"]
+level = "readable"
+
+[sprite_object_width]
+address = 0x100098d0
+args = ["ecx=jgl-sprite"]
+level = "readable"
+
+[sprite_object_height]
+address = 0x100098e0
+args = ["ecx=jgl-sprite"]
 level = "readable"
 
 # The sprites' draws (jgl/sprite_draw.cpp).
@@ -66,3 +282,14 @@ recompiled = true
 [sprite_blit_direct_8_to_8]
 address = 0x10036210
 recompiled = true
+
+# The sprites' scale (jgl/sprite.cpp).
+[sprite_scale_set]
+address = 0x1003c0e0
+args = ["ecx=jgl-graphsy", "jgl-scale", "jgl-scale", "jgl-scale-unit"]
+level = "readable"
+
+[sprite_scale_get]
+address = 0x1003c100
+args = ["ecx=jgl-graphsy", "jgl-int-out", "jgl-int-out", "jgl-int-out"]
+level = "readable"

@@ -68,6 +68,8 @@ struct Sprite : civ3::View<Sprite, SpriteLayout> {
 
 // The slots of a sprite's vtable, all thiscall.
 namespace sprite_slot {
+inline constexpr uint32_t free = 0x08;        // (): its pixels freed
+inline constexpr uint32_t set_palette = 0x10; // (palette or null)
 inline constexpr uint32_t pixels = 0x20; // (): its pixels
 inline constexpr uint32_t written = 0x24; // (1): after its pixels were used, which does nothing
 inline constexpr uint32_t draw = 0x44;    // (surface, x, y, palette or null)

@@ -4,6 +4,8 @@
 // a 16-bit surface, rebuilt when the palette's serial number changes.
 #pragma once
 
+#include "jgl/override.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 #include <cstddef>
@@ -57,6 +59,7 @@ static_assert(sizeof(PaletteLayout) == 0x820);
 
 // The slots of a palette's vtable that the draws call, thiscall.
 namespace palette_slot {
+inline constexpr uint32_t invalidate = 0x08; // (): no serial number
 inline constexpr uint32_t rgb555 = 0x18; // (): the address of its rgb555 table
 inline constexpr uint32_t rgb565 = 0x1c; // (): the address of its rgb565 table
 } // namespace palette_slot
@@ -67,4 +70,12 @@ struct Palette : civ3::View<Palette, PaletteLayout> {
 	            counter_low, counter_high)
 };
 
+namespace palette {
+uint32_t random_below(rc::Cpu& c, civ3::gaddr<uint32_t> seed, uint32_t n);
+uint32_t renew(rc::Cpu& c, Palette palette);
+} // namespace palette
+
 } // namespace jgl
+
+JGL_NATIVE(thiscall, jgl::palette::random_below, random_below);
+JGL_NATIVE(thiscall, jgl::palette::renew, palette_renew);
