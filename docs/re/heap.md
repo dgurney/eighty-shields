@@ -1,7 +1,8 @@
 # Reads of heap memory nothing wrote
 
 The platform allocates guest heap blocks with TLSF; the C runtime's native
-adapters call it directly (`civ3/crt/heap.cpp`). The audit below checks what
+adapters call it directly (`civ3/crt/heap.cpp`), as jgl.dll's do on a heap
+of its own (`jgl/crt.cpp`). The audit below checks what
 the game reads of reused memory, rather than requiring a particular layout.
 This finds those reads in the code that runs: the heap audit
 (`docs/ARCHITECTURE.md`, "Testing aids") over
@@ -221,3 +222,24 @@ experiment another clean-land fill, and does nothing at `_free_dbg`, whose
 whose block holds `HeapFree`'s links by its end; whether a freed byte matters
 is the audit's freed reads. `CIV3R_HEAP_AUDIT_POISON_SITES=10000000-10080000`
 poisons jgl's blocks alone, as their sites are jgl's code.
+
+Over the stack audit's 165 sessions, jgl's code reads two fields of a new
+block that nothing wrote, both of a surface: its `bits` (+0x24), in
+`create`'s comparison of a 0×0 create of 0 bits (0x1000183d, called from
+0x005fc761, in 33 sessions), and its `colours_serial` (+0x78), in
+`set_palette` (0x10001cb4, in every session). No read is of a freed
+byte or of the heap's own, and none of a palette's or a sprite's. With jgl's
+blocks poisoned with 0xa5 and with 0x00, every session plays as before, with
+the same value and screen hashes and saves. The HLE's reads of jgl's blocks
+are not the audit's (host code is not watched): `CreateDIBSection`'s of an
+8-bit surface's colour table, the platform's `write_record` of a DEVMODEA
+record's size, `make_palette`'s of the LOGPALETTE.
+
+In the hand-written build jgl's code takes nothing of the debug heap: its
+four functions are the platform's (jgl/crt.cpp), on a TLSF heap of its own,
+whose blocks are
+zeros until written, so that every such read takes nothing set
+(docs/re/departures.md, "jgl.dll's new blocks"); the constructor gives a new
+surface's `colours_serial` a value that no palette's serial number is, as
+0xcdcdcdcd is not (jgl/surface.cpp). The build without overrides, and the
+audit's, keep the debug heap.

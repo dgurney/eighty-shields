@@ -36,6 +36,7 @@ differs from the original and isn't listed here is a bug.
 | [An advisor's title past its local](#an-advisors-title-past-its-local) | A popup's advisor directive whose two names make a title of more than 0x103 letters, from a scenario's labels | The title cut to 0x103 letters | Whether the original goes on at all |
 | [The culture of a player not started](#the-culture-of-a-player-not-started) | A new game's random rival with culturally linked start locations, after another player is placed | No culture group | The rivals' civilizations, and the C runtime's draws |
 | [The message pump's earliest message](#the-message-pumps-earliest-message) | jgl.dll's pump of a message neither a key's nor the mouse's, found past its first range, whose time is 0xffffffff | The message found | The message taken off the queue and handled |
+| [jgl.dll's new blocks](#jgldlls-new-blocks) | A read of a jgl object's or buffer's bytes before anything writes them: a 0×0 surface's bits, an 8-bit surface's first colours, a palette's colours before they are set, a sprite's pixels that its make does not copy | Zeros | The surface's bits and clip as the exe sees them, the 0×0 create's early return, the colours and pixels drawn |
 
 ## Adding a case
 
@@ -616,3 +617,52 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** none: the tester runs no jgl.dll code yet (#372), and the golden master's
   sessions are hours long at most.
 
+## jgl.dll's new blocks
+
+- **Where:** jgl.dll's heap, its four functions on the platform's (jgl/crt.cpp): the bytes of
+  a block that nothing of jgl's or the exe's code writes before a read. The heap audit lists
+  the guest reads of them (docs/re/heap.md, "jgl.dll's debug heap"), and the code these:
+  - a surface's `bits` (+0x24), which only `create` (slot 0x04, 0x10001800) sets, after
+    comparing it with the bits asked for where the width and height asked for are the
+    surface's, 0 for a new one (0x1000183d); and what reads it through the surface's format
+    (slot 0xe4, 0x100026e0) before a `create` sets it;
+  - a surface's clip (+0x44), which only `set_clip`, at the end of `create`, sets: what
+    slots 0xc8 and 0xcc (0x10002650, 0x10002670) give of a surface whose `create` returned
+    early;
+  - a surface's colour table (+0xac), which nothing writes, and which `CreateDIBSection`
+    (0x100018da) copies into an 8-bit DIB section (hle/src/gdi32.cpp), whose colours GDI's
+    copies from the surface's DC draw until `set_palette` (slot 0xec, 0x10001ca0) sets
+    them; after a `create` that makes the DIB section again, until a palette of another
+    serial number is set;
+  - a palette's entries and its tables (+0x0c to +0x80c), which its constructor
+    (0x1003cee0) leaves: what slots 0x10 and 0x20 (0x1003d190, 0x1003d370), its colour table
+    for a surface's `set_palette` (0x1003d3a0), its tables (slots 0x18 and 0x1c, 0x1003d410
+    and 0x1003d420, which the exe's PCX decoder and the 8-to-16-bit draws read), its
+    animation (0x1003d170) and its tables' build after a `set_entries` (0x1003d1d0) of fewer
+    than all give before the entries are set;
+  - a sprite's pixels (sprite slot 0x04, 0x10007fc0): all of them where it is made without
+    pixels to copy, until the exe writes them (an FLC's delta frame writes only what changed),
+    and the second half of a 16-bit sprite's, of which its make copies a byte a pixel
+    (0x10009f50).
+- **When:** each read above where nothing wrote the bytes first. None is in the golden
+  master's sessions: the heap audit finds jgl's code reading only a new surface's `bits`, in
+  `create`'s comparison of a 0×0 create of 0 bits, and its `colours_serial`, which the
+  constructor sets (jgl/surface.cpp), and the heap poison changes no session's hashes or saves
+  with jgl's blocks given 0x00 or 0xa5 for 0xcd (docs/re/heap.md).
+- **Original:** the debug C runtime's heap fills a new block with 0xcd (`_heap_alloc_dbg`,
+  0x1004e4be): a surface's bits and clip are 0xcdcdcdcd, an 8-bit DIB section's and a
+  palette's colours (205, 205, 205), a palette's table entries and a sprite's pixels 0xcd
+  bytes. A 0×0 create of 0xcdcdcdcd bits returns 0, as one of 0 bits does.
+- **Rewrite:** jgl's heap gives zeros: bits 0, an empty clip at 0, black, and pixels of 0. A
+  0×0 create of other bits than 0 makes the DIB section, which fails at width 0 (exit 4, as
+  every other bits than 0xcdcdcdcd does in the original).
+- **Differs:** the surface's bits and clip as the exe reads them, the early return of a 0×0
+  create of 0xcdcdcdcd bits, and the colours and pixels drawn from those bytes. What only
+  compares the bits with depths (the draws' choice of kernel, `create`'s pitch) takes the
+  same path for 0 as for 0xcdcdcdcd. The mode records' sizes, which the platform's
+  `write_record` reads before EnumDisplaySettingsA's first write (graphsy's +0x04 and +0x98),
+  declare no DEVMODEA's size as either, and the platform's palette takes no colours of the
+  global palette's LOGPALETTE (`make_palette`), so those differ in nothing.
+- **Known:** none: the tester's allocator gives both its runs the same blocks, and the shadow
+  check's original of a function calls the hand-written heap as the function does
+  (civ3/state/shadow_known.cpp has the constructor's `colours_serial`).
