@@ -79,11 +79,15 @@ int32_t tile_index(const Map& map, int32_t x, int32_t y) {
 	return static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) +
 	                             ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
 }
-Tile tile_there(Cpu& c, int32_t x, int32_t y) {
+// Both asked from `depth` below the entry esp, below the caller's kept
+// locals.
+Tile tile_there(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 	const Map map = civ3::the_map(c);
-	return civ3::direct<civ3::map::tile>(c, map, tile_index(map, x, y));
+	return civ3::direct_at<civ3::map::tile>(c, depth, map, tile_index(map, x, y));
 }
-bool is_water(Cpu& c, const Tile& t) { return static_cast<uint8_t>(t.call_virtual(c, Tile::is_water)) != 0; }
+bool is_water(Cpu& c, uint32_t depth, const Tile& t) {
+	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water)) != 0;
+}
 
 // The bonus of a player's difficulty against barbarians, and the Great
 // Wall's.
@@ -180,7 +184,7 @@ void set_up(Cpu& c, civ3::Fighter f, bool begin) {
 		f.attacker_may_retreat() = 0;
 		f.defender_may_retreat() = 0;
 	}
-	if (f.defender_may_retreat() && civ3::direct<civ3::tile::has_city>(c, tile_there(c, f.defender_x(), f.defender_y())))
+	if (f.defender_may_retreat() && civ3::direct<civ3::tile::has_city>(c, tile_there(c, 0, f.defender_x(), f.defender_y())))
 		f.defender_may_retreat() = 0;
 	const bool shows = civ3::direct<civ3::fighter::shows_battle>(c, f, a, d, false);
 	f.play_animations() = shows;
@@ -281,7 +285,7 @@ int32_t odds(rc::Cpu& c, Fighter, Unit attacker, Unit defender, bool bombarding,
 		int32_t fortified = 0;
 		if (const Unit in = direct<units::containing_army>(c, defender)) {
 			fortified = static_cast<int32_t>(call_method(c, civ3_unit_fortification_bonus, in.addr));
-		} else if (class_of(c, defender) == biq::UnitType::land && !is_water(c, direct<map::tile_at>(c, x, y)) &&
+		} else if (class_of(c, defender) == biq::UnitType::land && !is_water(c, 0, direct<map::tile_at>(c, x, y)) &&
 		           defender.state() == Unit::fortified &&
 		           static_cast<int32_t>(call_method(c, civ3_unit_moves_left, defender.addr)) > 0) {
 			fortified = Field<int32_t>(c.mem, globals::scenario_fortification_defence_bonus);
@@ -291,13 +295,13 @@ int32_t odds(rc::Cpu& c, Fighter, Unit attacker, Unit defender, bool bombarding,
 	if (attacker.owner() == barbarians) defence_bonus = plus(defence_bonus, barbarian_bonus(c, defender.owner()));
 
 	const uint32_t seen_by = static_cast<uint32_t>(attacker.owner().get());
-	const Tile there = tile_there(c, x, y);
+	const Tile there = tile_there(c, 0, x, y);
 	int32_t attack_bonus = seen_by < 32 && (there.radar_cover() >> seen_by & 1) ? 25 : 0;
 	if (defender.owner() == barbarians) attack_bonus = plus(attack_bonus, barbarian_bonus(c, attacker.owner()));
 	if (has(c, attacker, UnitType::amphibious) && direct<units::attack_strength>(c, attacker) > 0 &&
 	    (!(attacker.status() & attacked) || has(c, attacker, UnitType::blitz))) {
-		const Tile to = tile_there(c, x, y), from = tile_there(c, attacker.x(), attacker.y());
-		if (class_of(c, attacker) == biq::UnitType::land && !is_water(c, to) && is_water(c, from))
+		const Tile to = tile_there(c, 0, x, y), from = tile_there(c, 0, attacker.x(), attacker.y());
+		if (class_of(c, attacker) == biq::UnitType::land && !is_water(c, 0, to) && is_water(c, 0, from))
 			attack_bonus = plus(attack_bonus, 25);
 	}
 
@@ -314,13 +318,13 @@ int32_t odds(rc::Cpu& c, Fighter, Unit attacker, Unit defender, bool bombarding,
 bool can_defend(rc::Cpu& c, Fighter, Unit u, int32_t x, int32_t y) {
 	if (direct<units::containing_army>(c, u)) return false;
 	const int32_t unit_class = class_of(c, u);
-	if (unit_class != biq::UnitType::sea && is_water(c, tile_there(c, x, y))) return false;
-	if (unit_class == biq::UnitType::sea && !is_water(c, tile_there(c, x, y))) return false;
+	if (unit_class != biq::UnitType::sea && is_water(c, 0, tile_there(c, 0, x, y))) return false;
+	if (unit_class == biq::UnitType::sea && !is_water(c, 0, tile_there(c, 0, x, y))) return false;
 	if (unit_class == biq::UnitType::air) return false;
 	// The rest of the fortification bonus of the odds, whose result the
 	// original drops: the moves left of a fortified land unit, which ask the
 	// civilization's traits through its vtable.
-	if (unit_class == biq::UnitType::land && !is_water(c, tile_there(c, u.x(), u.y())) && u.state() == Unit::fortified)
+	if (unit_class == biq::UnitType::land && !is_water(c, 0, tile_there(c, 0, u.x(), u.y())) && u.state() == Unit::fortified)
 		call_method(c, civ3_unit_moves_left, u.addr);
 	if (direct<units::defence_strength>(c, u) != 0 && hit_points_left(c, u) <= 0) {
 		call_method(c, civ3_mp_despawn, globals::mp_object, {static_cast<uint32_t>(u.id().get()), 0, 0, 0, 0, 0});
@@ -399,7 +403,7 @@ Unit bombard_defender(rc::Cpu& c, Fighter f, Unit attacker, int32_t x, int32_t y
 	if (type.ai_strategies() & (1u << 5) || type.unit_class() == UnitType::sea)
 		classes = {1, 2, 0};
 	else if (type.unit_class() == UnitType::land)
-		classes = is_water(c, tile_there(c, x, y)) ? std::array<int32_t, 3>{1, -1, -1}
+		classes = is_water(c, 0, tile_there(c, 0, x, y)) ? std::array<int32_t, 3>{1, -1, -1}
 		                                           : std::array<int32_t, 3>{0, -1, -1};
 	else if (type.unit_class() == UnitType::air)
 		classes = {2, 1, 0};
@@ -421,13 +425,13 @@ Unit bombard_defender(rc::Cpu& c, Fighter f, Unit attacker, int32_t x, int32_t y
 			if ((kind == UnitType::land && !lethal_land && hp < 2) ||
 			    (kind == UnitType::sea && !lethal_sea && hp < 2)) continue;
 			if (!direct_at<units::is_visible_to>(c, depth, u, observer, 1) || kind != unit_class) continue;
-			const bool water = is_water(c, tile_there(c, x, y));
+			const bool water = is_water(c, depth, tile_there(c, depth, x, y));
 			if ((kind != UnitType::sea && water) || (kind == UnitType::sea && !water && !city) ||
 			    (kind == UnitType::air && !city)) continue;
 			int32_t fortified = 0;
 			if (const Unit army_unit = direct_at<units::containing_army>(c, depth, u)) {
 				fortified = static_cast<int32_t>(method_at(c, depth, civ3_unit_fortification_bonus, army_unit.addr));
-			} else if (kind == UnitType::land && !is_water(c, tile_there(c, u.x(), u.y())) &&
+			} else if (kind == UnitType::land && !is_water(c, depth, tile_there(c, depth, u.x(), u.y())) &&
 			           u.state() == Unit::fortified &&
 			           static_cast<int32_t>(method_at(c, depth, civ3_unit_moves_left, u.addr)) > 0) {
 				fortified = Field<int32_t>(c.mem, globals::scenario_fortification_defence_bonus);
@@ -455,7 +459,7 @@ int32_t air_bombard_targets(rc::Cpu& c, Fighter, Unit attacker, int32_t x, int32
 	if (type.ai_strategies() & (1u << 5) || type.unit_class() == UnitType::sea)
 		classes = {1, 2, 0};
 	else if (type.unit_class() == UnitType::land)
-		classes = is_water(c, tile_there(c, x, y)) ? std::array<int32_t, 3>{1, -1, -1}
+		classes = is_water(c, 0, tile_there(c, 0, x, y)) ? std::array<int32_t, 3>{1, -1, -1}
 		                                           : std::array<int32_t, 3>{0, -1, -1};
 	else if (type.unit_class() == UnitType::air)
 		classes = {2, 1, 0};
@@ -476,7 +480,7 @@ int32_t air_bombard_targets(rc::Cpu& c, Fighter, Unit attacker, int32_t x, int32
 			if ((kind == UnitType::land || kind == UnitType::sea) &&
 			    std::clamp(plus(direct_at<units::max_hit_points>(c, depth, u), -u.damage()), 0, 9999) < 2) continue;
 			if (!direct_at<units::is_visible_to>(c, depth, u, owner, 1) || kind != unit_class) continue;
-			const bool water = is_water(c, tile_there(c, x, y));
+			const bool water = is_water(c, 0, tile_there(c, 0, x, y));
 			if ((kind != UnitType::sea && water) || (kind == UnitType::sea && !water && !city) ||
 			    (kind == UnitType::air && !city)) continue;
 			++count;
