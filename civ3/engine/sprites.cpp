@@ -203,11 +203,13 @@ CIV3_THISCALL(sprite_draw_shaded_scaled, 8) {
 CIV3_THISCALL(sprite_draw_filtered_scaled, 8) {
 	return scaled_draw(c,Sprite(c,c.ecx),A(0),A(1),A(2),A(3),A(4),A(5),A(6),A(7),civ3_sprite_draw_filtered);
 }
+// jgl's sprite slot 0x50 (jgl/sprite_blit_more.cpp): the sprite onto `onto`
+// through the alpha sprite, lightened by `under`'s pixels.
 CIV3_THISCALL(sprite_draw_for_hud, 6) {
-	const Sprite s(c,c.ecx); const Surface dest(c,A(0)), mask(c,A(1)); const Sprite extra(c,A(2));
-	if (!dest || !mask) return 0x10;
-	if (!s.jgl_sprite() || !mask.jgl_surface() || !dest.jgl_surface() || !extra.jgl_sprite()) return 7;
-	return call_virtual(c,s.jgl_sprite(),0x50,{dest.jgl_surface(),mask.jgl_surface(),extra.jgl_sprite(),A(3),A(4),palette(c,A(5))});
+	const Sprite s(c,c.ecx), alpha(c,A(0)); const Surface under(c,A(1)), onto(c,A(2));
+	if (!under || !alpha) return 0x10;
+	if (!s.jgl_sprite() || !under.jgl_surface() || !alpha.jgl_sprite() || !onto.jgl_surface()) return 7;
+	return call_virtual(c,s.jgl_sprite(),0x50,{alpha.jgl_sprite(),under.jgl_surface(),onto.jgl_surface(),A(3),A(4),palette(c,A(5))});
 }
 CIV3_THISCALL(sprite_draw_masked, 5) {
 	const Sprite s(c,c.ecx); const Surface dest(c,A(0)), mask(c,A(1));
@@ -215,12 +217,14 @@ CIV3_THISCALL(sprite_draw_masked, 5) {
 	if (!s.jgl_sprite() || !mask.jgl_surface() || !dest.jgl_surface()) return 7;
 	return call_virtual(c,s.jgl_sprite(),0x58,{dest.jgl_surface(),mask.jgl_surface(),A(2),A(3),palette(c,A(4))});
 }
+// jgl's sprite slot 0x8c: the sprite onto `onto`, its shades of what is
+// under it, `under`'s pixels where `onto` has its key colour.
 CIV3_THISCALL(sprite_draw_blended, 6) {
-	const Sprite s(c,c.ecx); const Surface dest(c,A(0)),mask(c,A(1));
+	const Sprite s(c,c.ecx); const Surface under(c,A(0)),onto(c,A(1));
 	if (s.path().get()) return 0x18;
-	if (!dest || !mask) return 0x10;
-	if (!s.jgl_sprite() || !mask.jgl_surface() || !dest.jgl_surface()) return 7;
-	return call_virtual(c,s.jgl_sprite(),0x8c,{dest.jgl_surface(),mask.jgl_surface(),static_cast<uint32_t>(s.origin_x())+A(2),
+	if (!under || !onto) return 0x10;
+	if (!s.jgl_sprite() || !onto.jgl_surface() || !under.jgl_surface()) return 7;
+	return call_virtual(c,s.jgl_sprite(),0x8c,{under.jgl_surface(),onto.jgl_surface(),static_cast<uint32_t>(s.origin_x())+A(2),
 	                                       static_cast<uint32_t>(s.origin_y())+A(3),A(4),palette(c,A(5))});
 }
 CIV3_THISCALL(sprite_draw_tinted, 6) {
@@ -310,16 +314,16 @@ CIV3_THISCALL(sprite_draw_scaled, 7) {
 	return 0;
 }
 CIV3_THISCALL(sprite_draw_blended_scaled, 9) {
-	const Sprite s(c,c.ecx); const Surface dest(c,A(0)),mask(c,A(1));
+	const Sprite s(c,c.ecx); const Surface under(c,A(0)),onto(c,A(1));
 	const uint32_t x=A(2),y=A(3),sx=A(4),sy=A(5),den=A(6),mode=A(7),pal=A(8);
-	if (!dest) return 0x10;
-	if (!s.jgl_sprite() || !dest.jgl_surface()) return 7;
+	if (!under) return 0x10;
+	if (!s.jgl_sprite() || !under.jgl_surface()) return 7;
 	const uint32_t oldx=c.esp-4,oldy=c.esp-8,oldden=c.esp-12;
 	const int32_t ox=s.origin_x(),oy=s.origin_y();
 	virtual_at(c,0x24,jgl(c),0xa0,{oldx,oldy,oldden});
 	virtual_at(c,0x24,jgl(c),0x9c,{sx,sy,den});
 	s.origin_x()=scaled_origin(ox,sx,den); s.origin_y()=scaled_origin(oy,sy,den);
-	const uint32_t result=virtual_at(c,0x24,s.jgl_sprite(),0x88,{dest.jgl_surface(),mask.jgl_surface(),
+	const uint32_t result=virtual_at(c,0x24,s.jgl_sprite(),0x88,{under.jgl_surface(),onto.jgl_surface(),
 	                       static_cast<uint32_t>(s.origin_x())+x,static_cast<uint32_t>(s.origin_y())+y,sx,sy,den,mode,palette(c,pal)});
 	s.origin_x()=ox; s.origin_y()=oy;
 	virtual_at(c,0x24,jgl(c),0x9c,{rc::rd32(c.mem,oldx),rc::rd32(c.mem,oldy),rc::rd32(c.mem,oldden)});

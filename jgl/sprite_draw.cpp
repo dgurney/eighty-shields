@@ -16,9 +16,7 @@
 #include "jgl/blit.h"
 #include "jgl/sprite.h"
 
-JGL_RECOMPILED(sprite_blit_8_to_8);
 JGL_RECOMPILED(sprite_blit_trimmed_8_to_16);
-JGL_RECOMPILED(sprite_blit_direct_8_to_8);
 JGL_RECOMPILED(sprite_blit_translucent_565_1);
 JGL_RECOMPILED(sprite_blit_translucent_565_2);
 JGL_RECOMPILED(sprite_blit_translucent_565_3);
@@ -87,7 +85,7 @@ uint32_t draw(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, 
 	if (onto == 16)
 		return done(trimmed ? recompiled(jgl_sprite_blit_trimmed_8_to_16)
 		                    : civ3::direct<draw_8_to_16>(c, sprite, surface, x, y));
-	return done(trimmed ? static_cast<uint32_t>(y) : recompiled(jgl_sprite_blit_8_to_8));
+	return done(trimmed ? static_cast<uint32_t>(y) : civ3::direct<draw_8_to_8>(c, sprite, surface, x, y));
 }
 
 // Sprite slot 0x5c: as draw(), but the 8-bit sprites' index 0xfe is drawn
@@ -108,8 +106,7 @@ uint32_t draw_direct(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 	if (bits == 16 || (onto != 8 && onto != 16)) return done(bad_bits);
 	if (sprite.flags() & sprite_flag::trimmed) return done(static_cast<uint32_t>(y));
 	if (onto == 16) return done(civ3::direct<draw_direct_8_to_16>(c, sprite, surface, x, y));
-	return done(civ3::call_method(c, jgl_sprite_blit_direct_8_to_8, sprite.addr,
-	                              {surface.addr, static_cast<uint32_t>(x), static_cast<uint32_t>(y)}));
+	return done(civ3::direct<draw_direct_8_to_8>(c, sprite, surface, x, y));
 }
 
 // A 16-bit sprite onto a surface of 16-bit pixels (or one of 8, whose pixels

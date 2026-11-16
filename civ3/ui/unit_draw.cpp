@@ -237,8 +237,8 @@ void unit_draw(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t dy, 
 		if (static_cast<uint8_t>(direct_at<units::can_perform_command>(c, depth, self, build_city)) && a.kind() == 1)
 			method_at(c, depth, civ3_main_screen_draw_city_site, globals::main_screen);
 	}
-	// Its frame, its size asked anew for each half, drawn blended from
-	// `surface` onto the screen's.
+	// Its frame, its size asked anew for each half, drawn blended onto
+	// `surface`, with the screen's under it where that has its key colour.
 	const uint32_t flc = a.addr + Animation::flc_at;
 	const auto sprite = [&](uint32_t at) { return Sprite(c, method_at(c, at, civ3_flc_player_sprite, flc)); };
 	const int32_t h = sprite(depth).height(), w = sprite(depth).width();
@@ -336,7 +336,8 @@ void unit_draw_army(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t
 	if (rc::rd32(c.mem, globals::current_unit) == self.addr)
 		method_at(c, depth, civ3_animator_draw_marker, globals::animator, {u32(tx), u32(ty)});
 	// The army's frame and then its defender's, each its size asked anew
-	// for each half, drawn blended from `surface` onto the screen's.
+	// for each half, drawn blended onto `surface`, with the screen's under it
+	// where that has its key colour.
 	const uint32_t screen = globals::main_screen + Form::surface_at;
 	const auto draw = [&](Animation an, int32_t px, int32_t py, uint32_t with) {
 		const uint32_t flc = an.addr + Animation::flc_at;

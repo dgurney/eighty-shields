@@ -11,7 +11,6 @@
 #include "jgl/blit.h"
 #include "jgl/sprite.h"
 
-JGL_RECOMPILED(sprite_blit_keyed_8_to_8);
 JGL_RECOMPILED(sprite_blit_keyed_trimmed_8_to_16);
 
 namespace jgl::sprite {
@@ -127,7 +126,7 @@ uint32_t draw_keyed(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32
 		                        : civ3::direct<draw_keyed_8_to_16>(c, sprite, surface, x, y, colour));
 	if (onto == 8)
 		return own.done(trimmed ? u32(colour)
-		                        : civ3::call_method(c, jgl_sprite_blit_keyed_8_to_8, sprite.addr, args));
+		                        : civ3::direct<draw_keyed_8_to_8>(c, sprite, surface, x, y, colour));
 	return own.done(bad_bits);
 }
 
@@ -138,7 +137,7 @@ uint32_t draw_shaded(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 
 uint32_t draw_filtered(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
                        civ3::gaddr<const uint16_t> table, civ3::gaddr<Palette> palette) {
-	return draw_through<draw_filtered_8_to_16, draw_filtered_16>(c, sprite, surface, x, y, table, palette);
+	return draw_through<draw_filtered_8_to_16, draw_unsupported_16>(c, sprite, surface, x, y, table, palette);
 }
 
 // The 8-bit sprite's pixels below index 0xfe in one colour onto a 16-bit
@@ -269,9 +268,9 @@ uint32_t draw_shaded_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, i
 	return ok;
 }
 
-// A 16-bit sprite filtered (and slot 0x90's lit draw of one, 0x10009140):
-// nothing drawn.
-uint32_t draw_filtered_16(rc::Cpu&, Sprite, Surface, int32_t, int32_t, civ3::gaddr<const uint16_t>) {
+// A 16-bit sprite filtered (and slot 0x90's blended draw of one,
+// 0x10009140): nothing drawn.
+uint32_t draw_unsupported_16(rc::Cpu&, Sprite, Surface, int32_t, int32_t, civ3::gaddr<const uint16_t>) {
 	return ok;
 }
 
@@ -284,4 +283,4 @@ JGL_ADAPTER(sprite_blit_shaded_8_to_16, jgl::sprite::draw_shaded_8_to_16);
 JGL_ADAPTER(sprite_blit_shaded_16, jgl::sprite::draw_shaded_16);
 JGL_ADAPTER(sprite_blit_filtered, jgl::sprite::draw_filtered);
 JGL_ADAPTER(sprite_blit_filtered_8_to_16, jgl::sprite::draw_filtered_8_to_16);
-JGL_ADAPTER(sprite_blit_filtered_16, jgl::sprite::draw_filtered_16);
+JGL_ADAPTER(sprite_blit_unsupported_16, jgl::sprite::draw_unsupported_16);

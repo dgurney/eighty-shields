@@ -208,4 +208,112 @@ inline uint16_t blend_555(uint32_t sixteenths, uint32_t from, uint32_t onto) {
 	return static_cast<uint16_t>(channel(10) | channel(5) | channel(0));
 }
 
+// The same walk onto an 8-bit surface (0x10036cc0's and the other 8-to-8
+// blits'), whose pixels are bytes: the surface's 8-bit pixels (its slot
+// 0x18), and its rows' skips in bytes. Its originals reach their two row
+// steps through the pointers at 0x1006c118 and 0x1006c11c, where the 16-bit
+// walk's are at 0x1006c108 and 0x1006c10c; the steps are the same.
+template <class Pixel>
+uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, const Scale& s,
+                     const Ratios& ratios, uint32_t from_pitch, uint32_t to_pitch, uint32_t depth, Pixel pixel) {
+	const Rect r(c, c.esp - depth);
+	if (s.unscaled()) {
+		r.left() = x;
+		r.top() = y;
+		r.right() = static_cast<int32_t>(u32(sprite.width()) + u32(x));
+		r.bottom() = static_cast<int32_t>(u32(sprite.height()) + u32(y));
+		if (!clip(c, surface, r, depth)) {
+			call(c, surface.addr, surface_slot::unlock, {1});
+			return 0;
+		}
+		const uint32_t left = u32(r.left()), top = u32(r.top());
+		uint32_t from = (top - u32(y)) * from_pitch - u32(x) + left + sprite.pixels().get();
+		uint32_t to = call(c, surface.addr, surface_slot::bits8) + to_pitch * top + left;
+		const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
+		const uint32_t step = s.x < 0 ? ~0u : 1u;
+		const uint32_t next = s.y < 0 ? 0u - (from_pitch + step * width) : from_pitch - step * width;
+		const uint32_t to_next = to_pitch - width;
+		for (uint32_t row = rows; row != 0; --row) {
+			for (uint32_t k = width; k != 0; --k, from += step, ++to) pixel(from, to);
+			from += next;
+			to += to_next;
+		}
+		call(c, surface.addr, surface_slot::unlock, {2});
+		return 0;
+	}
+	rc::fpush(c, rc::ldf32(ratios.y, 0));
+	const uint32_t top = u32(y) + ftol(c);
+	rc::fpush(c, rc::ldf32(ratios.x, 0));
+	const uint32_t left = u32(x) + ftol(c);
+	rc::fpush(c, static_cast<double>(sprite.width().get()));
+	rc::farith(c, 0, rc::ldf32(ratios.x, 0), '*', false);
+	const uint32_t right = left + ftol(c);
+	rc::fpush(c, static_cast<double>(sprite.height().get()));
+	rc::farith(c, 0, rc::ldf32(ratios.y, 0), '*', false);
+	const uint32_t bottom = top + ftol(c);
+	r.left() = static_cast<int32_t>(left);
+	r.top() = static_cast<int32_t>(top);
+	r.right() = static_cast<int32_t>(right);
+	r.bottom() = static_cast<int32_t>(bottom);
+	if (!clip(c, surface, r, depth)) {
+		call(c, surface.addr, surface_slot::unlock, {1});
+		return 0;
+	}
+	const uint32_t to_left = u32(r.left()), to_top = u32(r.top());
+	uint32_t to = call(c, surface.addr, surface_slot::bits8) + to_pitch * to_top + to_left;
+	const uint32_t to_next = call(c, surface.addr, surface_slot::pitch) - (u32(r.right()) - to_left);
+	const uint32_t width = u32(r.right()) - to_left;
+	uint32_t rows = u32(r.bottom()) - to_top;
+	const auto step_of = [&](int32_t scale) {
+		const int32_t n = static_cast<int32_t>(u32(s.unit) << 16), d = magnitude(scale);
+		if (d == 0 || (n == INT32_MIN && d == -1)) civ3::divide_error(c, "a sprite's blit");
+		return u32(n / d);
+	};
+	const uint32_t step_x = step_of(s.x);
+	const uint32_t step_y = step_of(s.y);
+	const uint32_t start_y = (to_top - top) * step_y, start_x = (to_left - left) * step_x;
+	const uint32_t row_span = (step_x * width + (start_x & 0xffff)) >> 16;
+	const uint32_t whole_y = start_y >> 16 & 0xffff, whole_x = start_x >> 16 & 0xffff;
+	const uint32_t rows_y = step_y >> 16 & 0xffff, step_whole_x = step_x >> 16 & 0xffff;
+	const uint32_t pixels = sprite.pixels().get(), height = u32(sprite.height()), sprite_width = u32(sprite.width());
+	uint32_t from, next;
+	if (s.x >= 0 && s.y >= 0) {
+		from = pixels + whole_y * from_pitch + whole_x;
+		next = (rows_y - 1) * from_pitch + (from_pitch - row_span);
+	} else if (s.x >= 0) {
+		from = pixels + (height - whole_y - 1) * from_pitch + whole_x;
+		next = rows_y * from_pitch + row_span;
+	} else if (s.y >= 0) {
+		from = pixels + whole_y * from_pitch - whole_x + sprite_width - 1;
+		next = rows_y * from_pitch + row_span;
+	} else {
+		from = pixels + (height - whole_y - 1) * from_pitch - whole_x + sprite_width - 1;
+		next = rows_y * from_pitch - row_span;
+	}
+	const uint32_t next_carry = next + from_pitch;
+	const bool backwards = s.x < 0;
+	uint32_t fractions = start_y << 16 | (start_x & 0xffff);
+	const uint32_t count = (width - 1) << 16;
+	do {
+		uint32_t counter = count | (step_x & 0xffff);
+		uint32_t fx = start_x & 0xffff;
+		do {
+			pixel(from, to);
+			fx += counter & 0xffff;
+			const uint32_t carry = fx >> 16;
+			fx &= 0xffff;
+			from = backwards ? from - step_whole_x - carry : from + step_whole_x + carry;
+			++to;
+			counter -= 0x10000;
+		} while (static_cast<int32_t>(counter) >= 0);
+		fractions = (fractions & 0xffff0000) | fx;
+		to += to_next;
+		const uint32_t before = fractions;
+		fractions += step_y << 16;
+		from += fractions < before ? next_carry : next;
+	} while (--rows != 0);
+	call(c, surface.addr, surface_slot::unlock, {2});
+	return 0;
+}
+
 } // namespace jgl::blit

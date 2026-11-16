@@ -7303,7 +7303,7 @@ level = "native"
 
 [sprite_draw_for_hud]
 address = 0x005f83e0
-args = ["ecx=drawing-sprite", "drawing-surface", "drawing-surface", "drawing-sprite", "span:1,8", "span:1,8", "only-of:0"]
+args = ["ecx=drawing-sprite", "drawing-sprite", "drawing-surface", "drawing-surface", "span:1,8", "span:1,8", "only-of:0"]
 level = "readable"
 globals = { jgl = "drawing-jgl" }
 

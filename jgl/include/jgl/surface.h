@@ -43,6 +43,7 @@ struct SurfaceFormat : civ3::View<SurfaceFormat, SurfaceFormatLayout> {
 // The slots of a surface's vtable, all thiscall.
 namespace surface_slot {
 inline constexpr uint32_t lock = 0x10;    // (): its pixels, locked once more, or null for one without
+inline constexpr uint32_t bits8 = 0x18;   // (): its pixels, locked once more (lock again)
 inline constexpr uint32_t bits16 = 0x20;  // (): its pixels, locked once more (lock again)
 inline constexpr uint32_t unlock = 0x24;  // (count): as many locks undone
 inline constexpr uint32_t clip = 0xcc;    // (): its clip RECT

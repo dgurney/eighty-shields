@@ -400,22 +400,23 @@ void animator_place(rc::Cpu& c, Animator self, gaddr<int32_t> out_x, gaddr<int32
 
 void animator_draw_marker(rc::Cpu& c, Animator self, int32_t x, int32_t y) {
 	// The marker's animation in the screen player's colours, stepped, drawn
-	// shaded onto the screen from the turn window's surface.
+	// blended onto the turn window's surface, with the screen's under it
+	// where that has its key colour.
 	constexpr uint32_t depth = 0xc;
 	if (self.battle_shown() & 1) return;
 	const uint32_t animation = self.marker().addr, flc = animation + Animation::flc_at;
 	const uint32_t palette = method_at(c, depth, civ3_animation_player_palette, animation, {rc::rd32(c.mem, globals::screen_player)});
 	method_at(c, depth, civ3_animation_advance, animation, {5, 0xffffffff});
 	const MainScreen screen = the_main_screen(c);
-	const uint32_t to = screen.addr + Form::surface_at, from = screen.turn_window().addr + Form::surface_at;
+	const uint32_t under = screen.addr + Form::surface_at, onto = screen.turn_window().addr + Form::surface_at;
 	const uint32_t shades = rc::rd32(c.mem, globals::explosion_shade_tables);
 	const auto sprite = [&] { return Sprite(c, method_at(c, depth, civ3_flc_player_sprite, flc)); };
 	const int32_t height = sprite().height(), width = sprite().width();
 	if (!rc::rd8(c.mem, globals::map_zoomed)) {
-		method_at(c, depth, civ3_sprite_draw_blended, sprite().addr, {to, from, u32(x - (width >> 1)), u32(y - (height >> 1)), shades, palette});
+		method_at(c, depth, civ3_sprite_draw_blended, sprite().addr, {under, onto, u32(x - (width >> 1)), u32(y - (height >> 1)), shades, palette});
 	} else {
 		method_at(c, depth, civ3_sprite_draw_blended_scaled, sprite().addr,
-		          {to, from, u32(x - (width >> 2)), u32(y - (height >> 2)), 1, 1, 2, shades, palette});
+		          {under, onto, u32(x - (width >> 2)), u32(y - (height >> 2)), 1, 1, 2, shades, palette});
 	}
 }
 

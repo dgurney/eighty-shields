@@ -64,6 +64,20 @@ constexpr const char* draw_behind_statics =
 	"and 0x1c), which write none of them; and no instruction or data of jgl.dll holds their addresses (`recomp "
 	"scratch game_gog/Conquests/jgl.dll 10070d54 10070da0`)";
 
+constexpr const char* blit_statics_8_to_8 =
+	"the statics of jgl's blits of 8-bit sprites onto 8-bit surfaces (0x10036210, 0x10036cc0, 0x10037770 and the "
+	"others of 0x10036210 to 0x1003b290 that use them, 0x10038240, 0x10038dd0, 0x100398e0 and 0x1003a520): their "
+	"loops' counts, row skips, pitches, fixed-point steps and fractions, the scale's ratios, the keyed blit's "
+	"colour, and the two row steps (0x10070e94, 0x10070e98) that each of their 28 walks writes through the pointers "
+	"at 0x1006c118 and 0x1006c11c before its rows' loop and reads only after that (0x1003727f and 0x10037295, "
+	"then 0x1003728c and 0x10037326, of one). On every path of jgl.dll to each other read of them a write of it by the same function "
+	"comes first, and no direct call between them reaches a function that writes them; the indirect calls between "
+	"them are the surface's accessors (surface slots 0x10, 0x18, 0x24, 0xcc and 0xe0), which write none of them; "
+	"and nothing else of jgl.dll holds their addresses (`recomp scratch game_gog/Conquests/jgl.dll 10070e84 "
+	"10070edc`, whose uncovered reads are of 0x10070eb0, which nothing writes and these blits do not use): the two "
+	"pointers are written by nothing (`... 1006c108 1006c120`). Each entry is a range of them that its blit "
+	"writes";
+
 constexpr Known table[] = {
 	{"jgl_surface_draw_behind_8_to_16", Reg::none, 0x10070d68, 0xc, draw_behind_statics},
 	{"jgl_surface_draw_behind_8_to_16", Reg::none, 0x10070d78, 0xc, draw_behind_statics},
@@ -91,6 +105,39 @@ constexpr Known table[] = {
 	{"sprite_blit_translucent_555_13", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
 	{"sprite_blit_translucent_555_14", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
 	{"sprite_blit_translucent_555_15", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
+
+	// Of 0x10070dd0 to 0x10070e34, the bytes that each of these writes.
+	{"sprite_blit_alpha_8_to_16", Reg::none, 0x10070ddc, 4, blit_statics_8_to_16},
+	{"sprite_blit_alpha_8_to_16", Reg::none, 0x10070dfc, 0xc, blit_statics_8_to_16},
+	{"sprite_blit_alpha_8_to_16", Reg::none, 0x10070e0c, 4, blit_statics_8_to_16},
+	{"sprite_blit_alpha_8_to_16", Reg::none, 0x10070e18, 8, blit_statics_8_to_16},
+	{"sprite_blit_blended_8_to_16", Reg::none, 0x10070ddc, 4, blit_statics_8_to_16},
+	{"sprite_blit_blended_8_to_16", Reg::none, 0x10070de8, 4, blit_statics_8_to_16},
+	{"sprite_blit_blended_8_to_16", Reg::none, 0x10070dfc, 0xc, blit_statics_8_to_16},
+	{"sprite_blit_blended_8_to_16", Reg::none, 0x10070e0c, 4, blit_statics_8_to_16},
+	{"sprite_blit_blended_8_to_16", Reg::none, 0x10070e18, 8, blit_statics_8_to_16},
+	{"sprite_blit_blended_scaled_8_to_16", Reg::none, 0x10070ddc, 8, blit_statics_8_to_16},
+	{"sprite_blit_blended_scaled_8_to_16", Reg::none, 0x10070de8, 4, blit_statics_8_to_16},
+	{"sprite_blit_blended_scaled_8_to_16", Reg::none, 0x10070df0, 4, blit_statics_8_to_16},
+	{"sprite_blit_blended_scaled_8_to_16", Reg::none, 0x10070dfc, 0xc, blit_statics_8_to_16},
+	{"sprite_blit_blended_scaled_8_to_16", Reg::none, 0x10070e0c, 8, blit_statics_8_to_16},
+	{"sprite_blit_blended_scaled_8_to_16", Reg::none, 0x10070e18, 8, blit_statics_8_to_16},
+	{"sprite_blit_blended_scaled_8_to_16", Reg::none, 0x10070e24, 0x10, blit_statics_8_to_16},
+	{"sprite_blit_8_to_8", Reg::none, 0x10070e84, 0xc, blit_statics_8_to_8},
+	{"sprite_blit_8_to_8", Reg::none, 0x10070e94, 0x1c, blit_statics_8_to_8},
+	{"sprite_blit_8_to_8", Reg::none, 0x10070eb4, 4, blit_statics_8_to_8},
+	{"sprite_blit_8_to_8", Reg::none, 0x10070ec0, 8, blit_statics_8_to_8},
+	{"sprite_blit_8_to_8", Reg::none, 0x10070ecc, 0x10, blit_statics_8_to_8},
+	{"sprite_blit_direct_8_to_8", Reg::none, 0x10070e84, 0xc, blit_statics_8_to_8},
+	{"sprite_blit_direct_8_to_8", Reg::none, 0x10070e94, 0x1c, blit_statics_8_to_8},
+	{"sprite_blit_direct_8_to_8", Reg::none, 0x10070eb4, 4, blit_statics_8_to_8},
+	{"sprite_blit_direct_8_to_8", Reg::none, 0x10070ec0, 8, blit_statics_8_to_8},
+	{"sprite_blit_direct_8_to_8", Reg::none, 0x10070ecc, 0x10, blit_statics_8_to_8},
+	{"sprite_blit_keyed_8_to_8", Reg::none, 0x10070e84, 0xc, blit_statics_8_to_8},
+	{"sprite_blit_keyed_8_to_8", Reg::none, 0x10070e94, 0x1c, blit_statics_8_to_8},
+	{"sprite_blit_keyed_8_to_8", Reg::none, 0x10070eb4, 8, blit_statics_8_to_8},
+	{"sprite_blit_keyed_8_to_8", Reg::none, 0x10070ec0, 8, blit_statics_8_to_8},
+	{"sprite_blit_keyed_8_to_8", Reg::none, 0x10070ecc, 0x10, blit_statics_8_to_8},
 	{"city_set_up", Reg::ecx, 0x36c, 4,
 	 "the city's teleports this turn, which neither the original's constructors nor its set-up (0x004ae2a0) set "
 	 "before the first upkeep clears them (0x004be999), and the rewrite's set-up sets to 0 (docs/re/departures.md, "
