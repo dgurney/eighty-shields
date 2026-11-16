@@ -147,6 +147,17 @@ pub fn metadata_for(img: &Image) -> Res<Metadata> {
     )
 }
 
+/// The function entries of Ghidra's exports that are none: code in the middle of a function,
+/// which only that function's own jumps enter, by program. The recompiler would take each for a
+/// function of its own, and its parent's jumps into it for tail jumps.
+const NOT_ENTRIES: &[(&str, u32)] = &[
+    // The middle of graphsy slot 0x12c (0x1003d4c0, jgl/graphsy_pump.cpp's graphsy_pump_other):
+    // the choice of the earliest message after the three peeks, which only that function's
+    // `jne`s at 0x1003d4f3, 0x1003d50a and 0x1003d521 enter, on its frame (it pops the edi that
+    // 0x1003d4d8 pushed and frees the 0x54 bytes that 0x1003d4c0 took).
+    ("jgl.dll", 0x1003d528),
+];
+
 /// `recomp trim-ghidra`: the metadata of a Ghidra export
 /// (tools/ghidra/ExportForRecomp.java), a line per tab-separated record, so
 /// that the build does not depend on Ghidra. The analysed binary's MD5 is
@@ -168,6 +179,9 @@ pub fn trim_ghidra(export: &str, binary_md5: &str) -> Res<Metadata> {
             "program" => meta.program = f[1].to_string(),
             "function" => {
                 let name = f[2];
+                if NOT_ENTRIES.contains(&(meta.program.as_str(), hex(f[1])?)) {
+                    continue;
+                }
                 meta.functions.push(MetaFunction {
                     entry: hex(f[1])?,
                     name: (!name.starts_with("FUN_") && !name.starts_with("thunk_FUN_"))
