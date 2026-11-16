@@ -72,11 +72,14 @@
 // calls, with the longest run of the original. Of a function's calls, the first
 // CIV3R_SHADOW_DENSE=<n> are compared, then those whose indexes grow by
 // CIV3R_SHADOW_GROWTH=<x> times (1.5) each, so that a session's whole
-// length is looked at, CIV3R_SHADOW_LIMIT=<n> (1000) at most. With `all`,
-// which forks at thousands of functions, the dense calls are 16; a run that
-// names its functions compares all of theirs up to the limit. The choice
-// depends on the calls alone, so a session compares the same calls each
-// time. A shadowed call in the hand-written run of another is compared too.
+// length is looked at, CIV3R_SHADOW_LIMIT=<n> (1000) at most. The dense
+// calls are 16 by default, whether the run names its functions or is `all`:
+// a fork takes milliseconds, and a function called millions of times in a
+// session would otherwise make a run that names it take hours under the
+// machine's lock; at 16 and 1.5, a function's compared calls in a session
+// grow with the logarithm of its calls, 57 for 200 million. A larger
+// CIV3R_SHADOW_DENSE asks for more. The choice depends on the calls alone,
+// so a session compares the same calls each time. A shadowed call in the hand-written run of another is compared too.
 
 #include "shadow_known.h"
 
@@ -1137,9 +1140,9 @@ void setup() {
 	}
 	s.all = std::find(s.names.begin(), s.names.end(), "all") != s.names.end();
 	if (const char* limit = std::getenv("CIV3R_SHADOW_LIMIT")) s.limit = static_cast<uint32_t>(std::strtoul(limit, nullptr, 0));
-	// A run that names its functions compares their calls up to the limit;
-	// `all`, which forks at thousands of functions, thins them out.
-	s.dense = s.all ? 16 : s.limit;
+	// Every run thins the calls out (the header), so that its length is
+	// bounded however often the functions it names are called.
+	s.dense = 16;
 	if (const char* dense = std::getenv("CIV3R_SHADOW_DENSE")) s.dense = std::strtoull(dense, nullptr, 0);
 	if (const char* growth = std::getenv("CIV3R_SHADOW_GROWTH")) s.growth = std::strtod(growth, nullptr);
 	if (const char* t = std::getenv("CIV3R_SHADOW_TIMEOUT")) s.timeout_ms = static_cast<uint32_t>(std::strtoul(t, nullptr, 0));

@@ -1388,9 +1388,11 @@ functions and sites of the game's exe.
   hand-written run waits for input), of how many calls, and the longest run of the original. Of each
   function's calls it compares the first `CIV3R_SHADOW_DENSE=<n>`, then those
   whose indexes grow `CIV3R_SHADOW_GROWTH=<x>` (1.5) times each, so that the
-  whole session is looked at, `CIV3R_SHADOW_LIMIT=<n>` (1000) at most: with
-  `all` the dense calls are 16, and a run that names its functions compares
-  all of theirs up to the limit. With `SHADOW_DIR` set,
+  whole session is looked at, `CIV3R_SHADOW_LIMIT=<n>` (1000) at most. The
+  dense calls are 16 whether a run names its functions or is `all`, so that
+  a function called millions of times in a session (a pixel accessor) costs
+  forks that grow with the logarithm of its calls (57 for 200 million), not
+  up to the limit's; a larger `CIV3R_SHADOW_DENSE` asks for more. With `SHADOW_DIR` set,
   `civ3-tester golden` keeps each session's report there as
   `<session>.txt`; `tools/tests/shadow.sh <build> <out> <function>,...
   [--sessions=...]` does that, sums up the reports and fails where a call
