@@ -1173,6 +1173,13 @@ address = 0x1004d9d0
 platform = true
 level = "native"
 
+# The entry, _DllMainCRTStartup (jgl/start.cpp), which starts nothing of the
+# C runtime, as nothing reads what it would.
+[dll_entry]
+address = 0x10050260
+dropped = true
+level = "readable"
+
 [crt_exit]
 address = 0x1004df00
 noreturn = true

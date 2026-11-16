@@ -7,8 +7,9 @@
 // the head, at the ring's end.
 //
 // The list's start-up and its destruction at exit (0x10001250 to 0x10001290,
-// which set its vtable and clear it, then walk its nodes) stay recompiled:
-// they are the C runtime's static initialisers (#379).
+// which set its vtable and clear it, then walk its nodes) are dropped with
+// the C runtime: its vtable is read by nothing and its zeros are the image's,
+// and the runtime's exit never runs (jgl/start.cpp).
 #pragma once
 
 #include "jgl/override.h"

@@ -217,14 +217,97 @@ why = "held only by an interface's, the object base's, the object list's or a di
 at = [0x1003bde0, 0x1003bdf0, 0x1003be00, 0x1003be10, 0x1003be20, 0x1003be30, 0x1003c6b0]
 why = "held only by the interfaces' vtables and by slots of graphsy's and the surface's that nothing calls (above)"
 
+# The debug C runtime (MSVC 6's, linked statically), which jgl.dll's code
+# reaches only through its heap's four functions and exit, which are the
+# platform's (jgl/crt.cpp), and the DLL's entry (jgl/start.cpp). What only
+# data holds of it, which only its own code reads, traps.
+[libraries.crt]
+title = "The debug C runtime"
+issue = 379
+code = [[0x1004d760, 0x100629e0]]
+entries = ["crt_operator_delete", "crt_operator_new", "crt_malloc", "crt_free", "crt_exit", "dll_entry"]
+unreachable = [0x1004d810, 0x1004d840, 0x1004d980, 0x1004deb0, 0x1004df20, 0x1004e17d, 0x1004e5d3, 0x1004ebb3,
+               0x1004ec52, 0x1004f1d1, 0x1004f5f5, 0x1004f968, 0x1004fc41, 0x10050fb0, 0x100510e0, 0x100528b9,
+               0x10052aae, 0x10052aed, 0x10052e0c, 0x10052e8e, 0x100531f0, 0x10053240, 0x1005325e, 0x100532cc,
+               0x100532ea, 0x10053505, 0x10053587, 0x100535f0, 0x100536a1, 0x1005379a, 0x100539d8, 0x10053bef,
+               0x10053d2b, 0x10053dad, 0x10053e62, 0x10053ea7, 0x1005b4c5, 0x1005d2c0, 0x1005d2d0, 0x1005d330,
+               0x1005d350, 0x1005dba4, 0x1005f1f0, 0x100607f6, 0x100608ec]
+
+[[libraries.crt.waivers]]
+at = [0x1004d810, 0x1004d980, 0x10050fb0, 0x1005d330, 0x1005f1f0]
+why = "held only by the start-up's tables, _FPinit (0x1006c5cc) and __xi (0x1006c01c to 0x1006c030), which only _cinit (0x1004dec0) reads"
+
+[[libraries.crt.waivers]]
+at = [0x100510e0, 0x1005d350]
+why = "held only by the exit's tables, __xp (0x1006c034 to 0x1006c03c) and __xt (0x1006c040 to 0x1006c048), which only doexit (0x1004df60) reads"
+
+[[libraries.crt.waivers]]
+at = [0x1004df20]
+why = "held only by _aexit_rtn (0x1006c60c), which only _amsg_exit (0x10050360) reads"
+
+[[libraries.crt.waivers]]
+at = [0x1005d2c0]
+why = "held only by _cfltcvt_tab (0x1006c988 to 0x1006c9a0), which only _cfltcvt_init (0x1004d850) writes and _output (0x10059f10) reads"
+
+[[libraries.crt.waivers]]
+at = [0x100531f0, 0x100535f0]
+why = "held only by the debug heap's hooks (0x1006c9b4, 0x1006c9b8), which nothing writes and only the runtime's 0x10053280, _heap_alloc_dbg (0x1004e1c0), 0x1004e600 and _free_dbg_lk (0x1004ec70) read"
+
+[[libraries.crt.waivers]]
+at = [0x1004d840, 0x1005d2d0]
+why = "held only by 0x1006c5d0, 0x1006c5d4 and 0x1006c9a0, which no instruction reads"
+
+[[libraries.crt.waivers]]
+at = [0x1004e17d, 0x1004e5d3, 0x1004ebb3, 0x1004ec52, 0x1004f1d1, 0x1004f5f5, 0x1004f968, 0x1004fc41, 0x100528b9,
+      0x10052aae, 0x10052aed, 0x10052e0c, 0x10052e8e, 0x10053240, 0x1005325e, 0x100532cc, 0x100532ea, 0x10053505,
+      0x10053587, 0x100536a1, 0x1005379a, 0x100539d8, 0x10053bef, 0x10053d2b, 0x10053dad, 0x10053e62, 0x10053ea7,
+      0x1005b4c5, 0x1005dba4, 0x100607f6, 0x100608ec]
+why = "held only by the scope tables of the runtime's __try blocks (0x10069820 to 0x1006aa00), which only the runtime's prologues take, for _except_handler3 (0x10053348) and _local_unwind2 to read while an exception is dispatched, and guest exceptions never are (docs/ARCHITECTURE.md, \"Exceptions\")"
+
+[[libraries.crt.waivers]]
+at = [0x1004deb0]
+why = "held only by the interfaces' vtables, which no virtual call reaches (`interface_vtables` above)"
+
+# The C++ static objects' initializers, which only the C runtime's start-up
+# calls (its __xc table, 0x1006c004 to 0x1006c014, which only _cinit,
+# 0x1004dec0, reads), the destructors they register with atexit, which only
+# its exit runs, and DllMain, which only the entry calls (jgl/start.cpp).
+[libraries.statics]
+title = "The static objects' initializers and destructors, and DllMain"
+issue = 379
+code = [[0x10001250, 0x10001310], [0x10001560, 0x10001580], [0x1003b070, 0x1003b290]]
+unreachable = [0x10001250, 0x10001560, 0x1003b070, 0x1003b110, 0x1003b1b0]
+
+[[libraries.statics.waivers]]
+at = [0x10001250, 0x10001560, 0x1003b070, 0x1003b110, 0x1003b1b0]
+why = "held only by the C runtime's __xc table (0x1006c004 to 0x1006c014), which only its _cinit (0x1004dec0) reads"
+
+# The import thunk of RtlUnwind, which only the C runtime calls, and the
+# compiler's exception funclets: the "Unwind@" ones, which only the
+# FuncInfo records' unwind maps hold, and the handlers' stubs, which only
+# their functions' prologues take, to give __CxxFrameHandler. They run only
+# while a throw unwinds, and guest throws are fatal (docs/ARCHITECTURE.md,
+# "Exceptions").
+[libraries.funclets]
+title = "The unwind thunk and the exception funclets"
+issue = 379
+code = [[0x100671c4, 0x100673a3]]
+unreachable = [0x100671d0, 0x100671f0, 0x10067210, 0x10067230, 0x10067250, 0x10067270, 0x10067290, 0x100672b0,
+               0x100672d0, 0x100672f0, 0x10067310, 0x10067330, 0x10067350, 0x10067358, 0x10067390]
+
+[[libraries.funclets.waivers]]
+at = [0x100671d0, 0x100671f0, 0x10067210, 0x10067230, 0x10067250, 0x10067270, 0x10067290, 0x100672b0, 0x100672d0,
+      0x100672f0, 0x10067310, 0x10067330, 0x10067350, 0x10067358, 0x10067390]
+why = "held only by the FuncInfo records' unwind maps (0x1006b214 to 0x1006b3f4), which only __CxxFrameHandler (0x1004dae0) reads while a throw unwinds, and guest throws are fatal"
+
 # Left of #375's: the 8-bit line (0x10005190, with 0x10005650 and
 # 0x10005740). The object list's static initializer and its atexit
 # destructor (0x10001250 to 0x10001290) and the static initializer
-# 0x10001560 are #379's start-up.
+# 0x10001560 are dropped with the start-up (`statics`).
 [subsystems.surface]
 title = "surfaces, their software drawing and the PCX writer"
 code = [[0x10001000, 0x10007bb0]]
-rest = [375, 379]
+rest = [375]
 
 [subsystems.load_png]
 title = "LoadPNG"
@@ -247,11 +330,11 @@ done = true
 # initializers of three static objects (0x1003b070, 0x1003b110, 0x1003b1b0,
 # from its table of initializers), the destructors they register with atexit
 # (0x1003b0c0, 0x1003b160, 0x1003b200), and DllMain (0x1003b250, which the
-# entry 0x10050260 calls).
+# entry 0x10050260 calls), all dropped (`statics`).
 [subsystems.statics]
 title = "static objects' initializers and destructors, and DllMain"
 code = [[0x1003b070, 0x1003b290]]
-rest = [379]
+done = true
 
 [subsystems.translucent_555]
 title = "the translucent kernels, RGB555"
@@ -276,7 +359,7 @@ done = true
 [subsystems.crt]
 title = "the debug C runtime"
 code = [[0x1004d760, 0x100629e0]]
-rest = [379]
+done = true
 
 [subsystems.zlib]
 title = "zlib's inflate"
@@ -286,4 +369,4 @@ done = true
 [subsystems.funclets]
 title = "the unwind thunk and the exception funclets"
 code = [[0x100671c4, 0x100673a3]]
-rest = [379]
+done = true
