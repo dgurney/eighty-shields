@@ -10,10 +10,14 @@
 //! (shared()).
 //!
 //! A library is dropped once each of its entries is either in overrides.toml
-//! with `dropped = true` or one that areas.toml says nothing reaches
-//! (`unreachable`), which keeps only a body that traps. Its other functions are
-//! then unreachable, unless code outside it calls them past its entries or takes
-//! their addresses, which dropped() refuses.
+//! with `dropped = true` or `platform = true` (the C runtime's adapters on the
+//! platform's, as jgl.dll's heap is), or one that areas.toml says nothing
+//! reaches (`unreachable`), which keeps only a body that traps. Its other
+//! functions are then unreachable, unless code outside it calls them past its
+//! entries or takes their addresses, which dropped() refuses: recompiled code,
+//! as a hand-written function's original is not compiled into the build that
+//! drops the library (the build without overrides and the shadow check's
+//! originals keep what they call, emit.rs).
 
 use crate::bail;
 use crate::cfg::{Function, Program};
@@ -681,10 +685,12 @@ pub fn shared(prog: &Program, found: &FxMap<u32, String>, strays: &FxSet<u32>) -
 }
 
 /// What the recompiler leaves out of the dropped libraries: each library whose
-/// entries overrides.toml all has with `dropped = true`, but for those nothing
-/// reaches, which trap. The other functions of it get nothing. An override with
-/// `dropped = true` must be an entry of a library that an issue drops, and code
-/// outside the library must reach only its entries.
+/// entries overrides.toml all has with `dropped = true` or `platform = true`,
+/// but for those nothing reaches, which trap. The other functions of it get
+/// nothing. An override with `dropped = true` must be an entry of a library that
+/// an issue drops, and recompiled code outside the library must reach only its
+/// entries: what a hand-written function's original calls, the hand-written
+/// build does not compile.
 pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Dropped> {
     if overrides.is_empty() {
         return Ok(Dropped::default());
@@ -695,6 +701,11 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
         .map(|ov| (ov.name.clone(), ov.entry))
         .collect();
     let libs = libraries(prog, table, &by_name)?;
+    let hand_written: FxSet<u32> = overrides
+        .values()
+        .filter(|ov| !ov.recompiled)
+        .map(|ov| ov.entry)
+        .collect();
     let mut entry_of: FxMap<u32, &Library> = FxMap::default();
     for lib in libs.iter().filter(|l| l.issue.is_some()) {
         for va in &lib.entries {
@@ -726,12 +737,14 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
         .filter(|lib| {
             lib.issue.is_some()
                 && lib.entries.iter().all(|va| {
-                    lib.unreachable.contains(va) || overrides.get(va).is_some_and(|ov| ov.dropped)
+                    lib.unreachable.contains(va)
+                        || overrides.get(va).is_some_and(|ov| ov.dropped || ov.platform)
                 })
         })
         .collect();
     // What the dropped libraries' code calls or takes of another dropped
-    // library is dropped with it (LoadPNG's libpng and libpng's zlib).
+    // library is dropped with it (LoadPNG's libpng and libpng's zlib), and
+    // what only hand-written functions' originals call.
     let all_dropped: FxSet<u32> = dropping
         .iter()
         .flat_map(|lib| lib.functions.iter().copied())
@@ -741,7 +754,10 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
             .leaks
             .iter()
             .filter_map(|(va, outside)| {
-                let outside = outside.iter().filter(|c| !all_dropped.contains(c)).min()?;
+                let outside = outside
+                    .iter()
+                    .filter(|c| !all_dropped.contains(c) && !hand_written.contains(c))
+                    .min()?;
                 Some((*va, *outside))
             })
             .min();
@@ -754,7 +770,10 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
         let entries: FxSet<u32> = lib.entries.iter().copied().collect();
         let inner: FxSet<u32> = lib.functions.difference(&entries).copied().collect();
         for f in prog.funcs() {
-            if !lib.functions.contains(&f.entry) && !all_dropped.contains(&f.entry) {
+            if !lib.functions.contains(&f.entry)
+                && !all_dropped.contains(&f.entry)
+                && !hand_written.contains(&f.entry)
+            {
                 if let Some(r) = taken(f).into_iter().filter(|t| inner.contains(t)).min() {
                     bail!(
                         "library {} cannot be dropped: {:08x}, outside it, takes the address of its {r:08x}, which is not an entry",

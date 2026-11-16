@@ -571,13 +571,23 @@ pub fn emit_module(
         .collect();
     if opts.originals {
         // Inlined helpers are unreachable from the rewrite, but its shadow's
-        // original still calls them (#352). Keep those bodies and the dropped
-        // callees/code addresses they need. Ordinary builds keep their traps.
-        let mut pending: Vec<u32> = hand_written.iter()
-            .filter_map(|va| prog.functions.get(va))
-            .flat_map(|f| crate::libraries::edges(f).into_iter().chain(crate::libraries::taken(f)))
-            .filter(|va| opts.traps.contains(va))
-            .collect();
+        // original still calls them (#352), as it does what it calls of a
+        // dropped library that only hand-written code reached (jgl.dll's C
+        // runtime's helpers: libraries.rs, dropped()). Keep those bodies and
+        // the dropped callees/code addresses they need. Ordinary builds keep
+        // their traps. The originals of a dropped library's own entries
+        // (`dropped`, `platform`) are its work, which no shadow compares.
+        let mut pending: Vec<u32> = Vec::new();
+        for ov in overrides.values().filter(|ov| !ov.recompiled) {
+            let Some(f) = prog.functions.get(&ov.entry) else { continue };
+            let own = ov.dropped || ov.platform;
+            pending.extend(
+                crate::libraries::edges(f)
+                    .into_iter()
+                    .chain(crate::libraries::taken(f))
+                    .filter(|va| opts.traps.contains(va) || (!own && opts.dropped.contains(va))),
+            );
+        }
         while let Some(va) = pending.pop() {
             let gone = opts.dropped.remove(&va);
             let trapped = opts.traps.remove(&va);

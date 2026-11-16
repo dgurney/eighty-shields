@@ -2989,6 +2989,117 @@ mod dropped_libraries {
     }
 
     #[test]
+    fn platform_entries() {
+        // An entry that is the platform's (an adapter of the C runtime's on the
+        // platform's, platform = true) drops the library as one with dropped = true
+        // does.
+        let prog = game_program(vec![]);
+        let platform: Overrides = [(
+            LIB,
+            Override {
+                level: "native".into(),
+                platform: true,
+                ..Override::new("lib", LIB, "eax")
+            },
+        )]
+        .into_iter()
+        .collect();
+        assert_eq!(
+            dropped(&prog, &areas(""), &platform).unwrap(),
+            Dropped {
+                gone: set_of(&[INNER]),
+                traps: FxSet::default()
+            }
+        );
+    }
+
+    // HELPER, outside the library, calls its INNER and takes its address.
+    const HELPER: u32 = TEXT + 0x80;
+
+    fn helper_program() -> Program {
+        let mut prog = program(&[
+            (TEXT, cat(&[&call(TEXT, LIB), &call(TEXT + 5, HELPER), b"\xc3"])),
+            (
+                HELPER,
+                cat(&[&call(HELPER, INNER), b"\x68", &le(&[INNER as i64]), b"\x58\xc3"]),
+            ),
+            (LIB, cat(&[&call(LIB, INNER), b"\xc3"])),
+            (INNER, cat(&[&call(INNER, CRT), b"\xc3"])),
+            (CRT, b"\xc3".to_vec()),
+        ]);
+        prog.discover().unwrap();
+        prog
+    }
+
+    fn helper(recompiled: bool) -> Overrides {
+        [(
+            HELPER,
+            Override {
+                level: if recompiled { String::new() } else { "readable".into() },
+                recompiled,
+                ..Override::new("helper", HELPER, "eax")
+            },
+        )]
+        .into_iter()
+        .collect()
+    }
+
+    #[test]
+    fn hand_written_callers() {
+        // A hand-written function's original, which the build that drops the library
+        // does not compile, may call it past its entries and take the address of one
+        // of its functions; recompiled code may not.
+        let prog = helper_program();
+        assert_eq!(
+            dropped(&prog, &areas(""), &with(lib_entry(true), helper(false))).unwrap(),
+            Dropped {
+                gone: set_of(&[INNER]),
+                traps: FxSet::default()
+            }
+        );
+        assert_err(
+            dropped(&prog, &areas(""), &with(lib_entry(true), helper(true))),
+            &format!("{HELPER:08x}, outside it, calls its {INNER:08x}"),
+        );
+    }
+
+    #[test]
+    fn originals_keep_what_they_call() {
+        // The shadow build keeps what a hand-written function's original calls of a
+        // dropped library, and gives it its original; the build with overrides
+        // leaves it out.
+        let ovs = with(lib_entry(true), helper(false));
+        let emit = |originals: bool| {
+            let mut prog = helper_program();
+            let out = TempDir::new();
+            emit_module(
+                &mut prog,
+                "ut",
+                out.path(),
+                EmitOptions {
+                    overrides: Some(&ovs),
+                    dropped: set_of(&[INNER]),
+                    originals,
+                    ..EmitOptions::default()
+                },
+            )
+            .unwrap();
+            let mut code = String::new();
+            for n in read_dir_names(out.path()) {
+                if n.contains("_part_") || n.ends_with("_with.cpp") {
+                    code.push_str(&std::fs::read_to_string(out.join(&n)).unwrap());
+                }
+            }
+            code
+        };
+        let body = format!("void ut_{INNER:08x}(rc::Cpu& c) {{");
+        let shadow = emit(true);
+        assert!(shadow.contains(&body));
+        assert!(shadow.contains("void ut_orig_helper(rc::Cpu& c) {"));
+        assert!(!emit(false).contains(&body));
+    }
+
+    #[test]
     fn code() {
         // A library given by its code is all of it, what nothing reaches too, and an
         // entry that nothing reaches keeps a body that traps.
