@@ -95,6 +95,11 @@ bool strategy(const Cpu& c, int32_t type, int32_t s) { return (type_of(c, type).
 bool enemy(Cpu& c, uint32_t depth, Unit u, int32_t player) {
 	return static_cast<uint8_t>(civ3::virtual_at(c, depth, u.addr, Unit::is_enemy_of_player, {u32(player), 1})) != 0;
 }
+// A tile's landmass (its get_landmass), asked from `depth` below the entry
+// esp, below the caller's kept locals.
+int16_t landmass_of(Cpu& c, uint32_t depth, const Tile& t) {
+	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass));
+}
 int32_t citizens_of_race(Cpu& c, uint32_t depth, City city, int32_t player) {
 	return static_cast<int32_t>(
 	    civ3::method_at(c, depth, civ3_city_count_citizens_of_race, city.addr, {u32(others<int32_t>(c, globals::players_race, player))}));
@@ -611,7 +616,9 @@ void ai_air_transport(Cpu& c, Unit u) {
 // set where no search ran, which the rewrite takes as none found
 // (docs/re/departures.md, "The captive's victory location").
 //
-// The path's length is the original's local 0xc below the entry esp.
+// The path's length is the original's local 0xc below the entry esp, read
+// after the searches as the last one left it, so the landmasses of the
+// places after it are asked from below it.
 civ3::MapBuilding ai_captive_home(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x28;
 	const int16_t land = direct_at<map::tile_at>(c, depth, u.x(), u.y()).landmass_of(c);
@@ -634,7 +641,7 @@ civ3::MapBuilding ai_captive_home(Cpu& c, Unit u) {
 	civ3::MapBuilding found{c.mem, 0};
 	for (int32_t id = 0; id <= places.last(); ++id) {
 		const civ3::MapBuilding b{c.mem, places.object(id)};
-		if (!b || direct_at<map::tile_at>(c, depth, b.x(), b.y()).landmass_of(c) != land || !may_enter(b)) continue;
+		if (!b || landmass_of(c, depth, direct_at<map::tile_at>(c, depth, b.x(), b.y())) != land || !may_enter(b)) continue;
 		if (u.x() == b.x() && u.y() == b.y()) continue;
 		const int32_t direction = direct_at<trade_net::set_unit_path>(c, depth, civ3::TradeNet(c, globals::trade_net), u.x(), u.y(),
 		                                                              b.x(), b.y(), u, u.owner(), 1u, length);
@@ -1728,8 +1735,10 @@ void ai_naval_transport(Cpu& c, Unit u) {
 	    length(c.esp - 0x5c), ndx(c.esp - 0x20), ndy(c.esp - 0x1c);
 	const auto F = [&](gaddr<int32_t> a) { return Field<int32_t>(c.mem, a.addr); };
 	const int32_t sea = static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::adjacent_sea));
+	// From below the path's length, which the port search reads after asking
+	// the capital's landmass.
 	const auto land_of = [&](int32_t x, int32_t y) {
-		return static_cast<int16_t>(direct_at<map::tile>(c, depth, map, index_of(map, x, y)).call_virtual(c, Tile::get_landmass));
+		return landmass_of(c, depth, direct_at<map::tile>(c, depth, map, index_of(map, x, y)));
 	};
 	const auto here = [&](int32_t x, int32_t y) { return u.x() == x && u.y() == y; };
 	const auto path = [&](int32_t x, int32_t y, uint32_t flags, gaddr<int32_t> len) {
@@ -1763,8 +1772,10 @@ void ai_naval_transport(Cpu& c, Unit u) {
 			}
 		}
 	};
+	// The tile's unit from below the path's length too, which the port
+	// search reads after its walk.
 	const auto first_unit = [&](Tile t, gaddr<int32_t> next) {
-		return direct_at<tile_units::get>(c, depth, list, static_cast<int32_t>(t.call_virtual(c, Tile::get_unit)), next);
+		return direct_at<tile_units::get>(c, depth, list, static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_unit)), next);
 	};
 	const auto tile_count = [&] { return int32_t{Field<uint16_t>(c.mem, map.addr + offsetof(Map::Layout, tile_count))}; };
 	// The last tile a search of the map visited this turn, which the port
