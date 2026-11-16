@@ -282,8 +282,8 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 		free_tech = (tech(c, t).flags() & tech_free) != 0;
 		if (researched && game.turn() > 0 && (game.flags() & science_leaders)) {
 			const int32_t type = rules(c).battle_created_unit();
-			const int32_t chance = static_cast<uint8_t>(call_virtual(c, civ_of(c, p.race()).addr,
-			                                                         biq::Civilization::has_trait, {trait_scientific}))
+			const int32_t chance = static_cast<uint8_t>(virtual_at(c, inner, civ_of(c, p.race()).addr,
+			                                                       biq::Civilization::has_trait, {trait_scientific}))
 			                           ? scientific_leader_chance
 			                           : leader_chance;
 			const City capital = find_city(the_city_list(c), p.capital());
