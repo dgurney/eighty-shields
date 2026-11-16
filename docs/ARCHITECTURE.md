@@ -445,6 +445,16 @@ compares them with their originals at their calls. The tester's `overrides` suit
 them as it does the exe's, in a place of jgl's own image in its memory, with worlds of jgl's
 objects (`tools/tester/crates/gen-jgl`; `tools/tester/README.md`, "Copies and their places").
 
+Nothing of the debug C runtime that jgl.dll links runs in the hand-written build
+(#379). The entry that the HLE calls when the exe loads the library,
+`_DllMainCRTStartup` (0x10050260), is `jgl/start.cpp`'s: of what the original starts,
+later code reads only the display-mode arrays' growth, which it sets. The heap's four
+functions and `exit` are the platform's (`jgl/crt.cpp`): a TLSF heap of jgl's own
+(`platform/heap.h`), whose blocks are zeros until written where the debug heap filled
+them with 0xcd (`docs/re/heap.md`, "jgl.dll's debug heap"; `docs/re/departures.md`,
+"jgl.dll's new blocks"), and the process's end as `ExitProcess` makes it, without the
+game's static destructors. The rest of the runtime is dropped ("Dropped libraries").
+
 What jgl.dll does through Windows (its window and its procedure, the message pumps, the
 display's modes, Present's copy to the window, its fonts and their measures) is the
 platform's in its hand-written code (#377): `platform/window.h`, `display.h` and `text.h`,
@@ -475,12 +485,18 @@ returns, and keeps only its two calls of `Sleep(0)`, as each advances the
 deterministic mode's virtual clock, which saved games' play time is read from;
 GameSpy's entries fail to connect as the
 original does without GameSpy's servers. An entry has
-`dropped = true` in `overrides.toml`, and the recompiler (`tools/tester/crates/recomp/src/libraries.rs`):
+`dropped = true` in `overrides.toml`, or `platform = true` where it is a C runtime
+function on the platform's (jgl.dll's heap, below), and the recompiler
+(`tools/tester/crates/recomp/src/libraries.rs`):
 
 - leaves out the library's other functions once each of its entries has it or is
   `unreachable`: what the entries reach by calls, tail jumps and the code addresses
-  they take, short of the C runtime, or its code. It refuses a library that code outside it calls past its entries, or whose
-  functions' addresses that code takes;
+  they take, short of the C runtime, or its code. It refuses a library that recompiled
+  code outside it calls past its entries, or whose functions' addresses that code
+  takes. A hand-written function's original may: it is not compiled into the build that
+  drops the library, and the builds that compile it keep what it calls (the build
+  without overrides all of the library, the shadow check's build what the originals
+  call);
 - writes the library's `output` in `areas.toml`, what its original code writes that
   the game doesn't need, to the module's descriptor (`rc::ModuleDesc::unhashed`),
   with hand-written code or without. The golden master's state hash takes those bytes
@@ -488,6 +504,16 @@ original does without GameSpy's servers. An entry has
   drops it and of one that runs it (`-DCIV3_OVERRIDES=OFF`) can be compared. A list of
   addresses hides a difference there, as "What a hand-written function keeps" says,
   but nothing else refers to them.
+
+jgl.dll's debug C runtime is dropped so (#379, `tools/tester/data/jgl-areas.toml`),
+with the C++ static objects' initializers and destructors and DllMain, which only its
+start-up and exit run, and the compiler's exception funclets, which only exception
+dispatch would ("Exceptions"). Its entries are the platform's heap and exit and the
+DLL's entry ("jgl.dll's hand-written functions"); what only data holds of it (its
+tables of initializers and terminators, the scope tables of its `__try` blocks, the
+interfaces' `_purecall`) traps. The KERNEL32 functions that only that runtime calls
+stay in the HLE, as `Civ3RemasterWithout` and the `-DCIV3_OVERRIDES=OFF` build run it,
+and one HLE serves every build.
 
 The scan of the drives for the game's CD (#167) is in
 `areas.toml` the same way, an entry nothing reaches and nothing else: only the
