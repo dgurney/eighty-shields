@@ -39,7 +39,8 @@ struct SpriteLayout {
 	// A 16-bit sprite's key colour, which its draw leaves the surface's pixels
 	// under (its low 16 bits): a palette index where it is 0 or more, which
 	// each draw first turns into that index's pixel, a 16-bit value that is
-	// again an index for the next.
+	// again an index for the next. Its shaded draw (sprite::draw_shaded_16)
+	// sets it to the index 0xff and reads it no more.
 	int32_t key;
 	int32_t pitch; // in pixels
 	int32_t width;
@@ -74,6 +75,9 @@ inline constexpr uint32_t pixels = 0x20; // (): its pixels
 inline constexpr uint32_t written = 0x24; // (1): after its pixels were used, which does nothing
 inline constexpr uint32_t draw = 0x44;    // (surface, x, y, palette or null)
 inline constexpr uint32_t draw_direct = 0x5c; // (surface, x, y, palette or null): index 0xfe drawn too
+inline constexpr uint32_t draw_keyed = 0x74;    // (surface, x, y, colour, palette or null): its shape in one colour
+inline constexpr uint32_t draw_shaded = 0x7c;   // (surface, x, y, table, palette or null)
+inline constexpr uint32_t draw_filtered = 0x84; // (surface, x, y, table, palette or null)
 } // namespace sprite_slot
 
 namespace sprite {
@@ -92,6 +96,33 @@ uint32_t draw_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t 
 uint32_t draw_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y);
 uint32_t draw_direct_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y);
 
+// Sprite slot 0x74 (jgl/sprite_blit_effects.cpp): the 8-bit sprite's pixels
+// below index 0xfe drawn in one colour, the low byte of `colour` as an index
+// onto an 8-bit surface; onto a 16-bit one, the low 16 bits of `colour` as a
+// pixel where it is below 0, else that index's pixel in the sprite's palette.
+// A 16-bit sprite is not drawn.
+uint32_t draw_keyed(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, int32_t colour,
+                    civ3::gaddr<Palette> palette);
+
+// Sprite slots 0x7c and 0x84: the sprite's pixels drawn as what `table`
+// gives for each with the surface's pixel under it; only onto a 16-bit
+// surface.
+uint32_t draw_shaded(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
+                     civ3::gaddr<const uint16_t> table, civ3::gaddr<Palette> palette);
+uint32_t draw_filtered(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
+                       civ3::gaddr<const uint16_t> table, civ3::gaddr<Palette> palette);
+
+// Their draws of each kind of sprite onto a 16-bit surface.
+uint32_t draw_keyed_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, int32_t colour);
+uint32_t draw_shaded_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
+                             civ3::gaddr<const uint16_t> table);
+uint32_t draw_shaded_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
+                        civ3::gaddr<const uint16_t> table);
+uint32_t draw_filtered_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
+                               civ3::gaddr<const uint16_t> table);
+uint32_t draw_filtered_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
+                          civ3::gaddr<const uint16_t> table);
+
 } // namespace sprite
 
 } // namespace jgl
@@ -101,3 +132,11 @@ JGL_NATIVE(thiscall, jgl::sprite::draw_16, sprite_blit_16);
 JGL_NATIVE(thiscall, jgl::sprite::draw_8_to_16, sprite_blit_8_to_16);
 JGL_NATIVE(thiscall, jgl::sprite::draw_direct, sprite_blit_direct);
 JGL_NATIVE(thiscall, jgl::sprite::draw_direct_8_to_16, sprite_blit_direct_8_to_16);
+JGL_NATIVE(thiscall, jgl::sprite::draw_keyed, sprite_blit_keyed);
+JGL_NATIVE(thiscall, jgl::sprite::draw_keyed_8_to_16, sprite_blit_keyed_8_to_16);
+JGL_NATIVE(thiscall, jgl::sprite::draw_shaded, sprite_blit_shaded);
+JGL_NATIVE(thiscall, jgl::sprite::draw_shaded_8_to_16, sprite_blit_shaded_8_to_16);
+JGL_NATIVE(thiscall, jgl::sprite::draw_shaded_16, sprite_blit_shaded_16);
+JGL_NATIVE(thiscall, jgl::sprite::draw_filtered, sprite_blit_filtered);
+JGL_NATIVE(thiscall, jgl::sprite::draw_filtered_8_to_16, sprite_blit_filtered_8_to_16);
+JGL_NATIVE(thiscall, jgl::sprite::draw_filtered_16, sprite_blit_filtered_16);

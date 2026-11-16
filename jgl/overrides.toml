@@ -268,6 +268,51 @@ address = 0x1000b980
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int"]
 level = "native"
 
+# The keyed, shaded and filtered draws (jgl/sprite_blit_effects.cpp). The
+# keyed draw's argument after y is its colour, the others' a table of 16-bit
+# pixels.
+[sprite_blit_keyed]
+address = 0x10008600
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int", "jgl-palette-or-null"]
+level = "native"
+
+[sprite_blit_keyed_8_to_16]
+address = 0x1000d120
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
+[sprite_blit_shaded]
+address = 0x10008ee0
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table", "jgl-palette-or-null"]
+level = "native"
+
+[sprite_blit_shaded_8_to_16]
+address = 0x100141e0
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table"]
+level = "native"
+
+[sprite_blit_shaded_16]
+address = 0x1000a740
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table"]
+level = "native"
+
+[sprite_blit_filtered]
+address = 0x10008fc0
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table", "jgl-palette-or-null"]
+level = "native"
+
+[sprite_blit_filtered_8_to_16]
+address = 0x10014db0
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table"]
+level = "native"
+
+# Slot 0x84's and slot 0x90's (0x10009140) draw of a 16-bit sprite, which
+# draws nothing.
+[sprite_blit_filtered_16]
+address = 0x1000aa40
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table"]
+level = "native"
+
 # The draws of the other kinds of sprites that the slots call, still
 # recompiled: 8-bit sprites onto 8-bit surfaces, and a trimmed 8-bit sprite
 # onto a 16-bit surface (#378: nothing makes one).
@@ -293,3 +338,14 @@ level = "readable"
 address = 0x1003c100
 args = ["ecx=jgl-graphsy", "jgl-int-out", "jgl-int-out", "jgl-int-out"]
 level = "readable"
+
+# The keyed draw's other kernels, still recompiled: an 8-bit sprite onto an
+# 8-bit surface, and a trimmed one onto a 16-bit surface (#378: nothing makes
+# one).
+[sprite_blit_keyed_8_to_8]
+address = 0x10037770
+recompiled = true
+
+[sprite_blit_keyed_trimmed_8_to_16]
+address = 0x100356a0
+recompiled = true
