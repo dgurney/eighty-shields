@@ -615,8 +615,9 @@ reasons cite these sections by title, so a renamed section means updating them t
   (0x1003d560 to 0x1003d570), then handles what that MSG holds.
 - **Rewrite:** takes and handles the message found.
 - **Differs:** the message taken off the queue and handled, where that state is reached.
-- **Known:** none: the tester runs no jgl.dll code yet (#372), and the golden master's
-  sessions are hours long at most.
+- **Known:** the tester's, narrowed to the states whose original ran the second peek
+  (0x1003d4f5) and the choice (0x1003d528) but not the choice's replacement (0x1003d545):
+  the stubs' calls only. The golden master's sessions are hours long at most.
 
 ## The clipboard's copy past its selection
 

@@ -164,6 +164,12 @@ impl Tables {
         self.join_test_imports(&mut c, "ui.advisor_spaceship");
         self.join_callbacks(&mut c, "ui.diplomacy_draw");
         self.join_callbacks(&mut c, "ui.engine_control_parts");
+        // jgl.dll's window, its procedure, pumps, display modes, Present and fonts
+        // (crates/gen-jgl/src/win32.rs): the Win32 functions they call, and the
+        // methods of the exe's objects they call through vtables.
+        self.join_imports(&mut c, "jgl.win32");
+        self.join_test_imports(&mut c, "jgl.win32");
+        self.join_callbacks(&mut c, "jgl.win32");
         // The window's draw (0x00602b30), which the popup's picture draw calls
         // first; no other tested function calls it.
         self.stub(0x00602b30, "form_draw_frame_parts");

@@ -139,6 +139,12 @@ pub static KNOWN: &[Known] = &[
         states: Count::Recorded(40),
     },
     Known {
+        pattern: "^override graphsy_pump_other \\| jgl_graphsy_pump_other against ",
+        reason: "the queue's first message past 0xff of the time 0xffffffff where it holds none up to 0xff (the first PeekMessageA, 0x1003d4ef, wrote nothing to the first of the three MSGs, and the second or third found one): the original keeps the first MSG as the earliest, whose time it set to -1, as no later time is below it (0x1003d541, its replacement at 0x1003d545 never runs), and takes off the queue and handles the message of the window and number that the first MSG's unset bytes hold (0x1003d560 to 0x1003d570); the rewrite takes and handles the one found (docs/re/departures.md, \"The message pump's earliest message\"); only the calls of PeekMessageA, TranslateMessage and DispatchMessageA can change",
+        allow: Allow { stub_traces: true, when: &[Ran { all: &[0x1003d4f5, 0x1003d528], none: &[0x1003d545], starts: &[] }], known_fill: true, ..NONE },
+        states: Count::Recorded(3),
+    },
+    Known {
         pattern: "^override map_renderer_draw_changed \\| civ3_map_renderer_draw_changed against ",
         reason: "the changed tiles' rectangle: the original joins each tile's rectangle (UnionRect, 0x004c4d8f) into its local at esp+0x1c, which nothing set before the first, so the rectangle it copies and fogs takes in what the stack held where that is not empty; the rewrite starts from an empty one (docs/re/departures.md, \"The map's changed tiles' rectangle\"); only the calls after can change, the copy's and the fog's, with the rectangle they are passed",
         allow: Allow { stub_traces: true, when: &[Ran { all: &[0x4c4d8f], none: &[], starts: &[] }], known_fill: true, ..NONE },

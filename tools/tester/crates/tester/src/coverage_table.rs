@@ -4,6 +4,26 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "graphsy_delete_object",
+        blocks: &[0x1003C0D4],
+        reason: "the return for no object: graphsy slots 0x88 to 0x94's callers, the exe's releases of its fonts, palettes, surfaces and sprites (0x0062b710 and the others: civ3/engine/fonts.cpp's font_release, drawing.cpp), call them only where their jgl object is not null, and jgl's own code never calls them",
+    },
+    Unreachable {
+        name: "font_object_text_width",
+        blocks: &[0x1003C60C],
+        reason: "the width of no text: slot 0x10's callers, the exe's fonts' widths (civ3/engine/fonts.cpp's font_text_width and font_text_width_n, 0x0062b750 and 0x0062b790), return 0 for no text before they call it, and jgl's surfaces draw in the font's HFONT itself (jgl/surface.cpp, select_font)",
+    },
+    Unreachable {
+        name: "graphsy_on_copy_data",
+        blocks: &[0x1003CEC9],
+        reason: "the call of the copy-data callback (0x10070f38): its only writers are the constructor's member's (0x1003c722), which clears it, and graphsy slot 0x154 (0x1003c184), which nothing calls (#378's trace, tools/tester/data/jgl-areas.toml's unreachable)",
+    },
+    Unreachable {
+        name: "graphsy_keep_mode",
+        blocks: &[0x1003B818],
+        reason: "the call of slot 0x58 where `keep` is false: slot 0x60's callers are WinMain, which passes 1 (0x0056bf90, its call after \"KeepRes\" and a \"Video Mode\"), and slot 0x5c, which calls it only where its own `keep` is true, which WinMain, its only caller, passes as 0",
+    },
+    Unreachable {
         name: "animator_destruct",
         blocks: &[0x004EE900, 0x004EE935, 0x004EE967],
         reason: "the erases' moves of the elements after the erased range, the compiler's erase(begin(), end()) of each vector: loops from the vector's last to its last, behind `cmp eax, eax` (0x004ee8f2, 0x004ee92f, 0x004ee95e), which always jumps past them",

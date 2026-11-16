@@ -6000,3 +6000,106 @@ why = "the flood plains' sides, four bits that map_renderer_draw_rivers sets (ci
 lo = -2147483648
 hi = 2147483647
 why = "date_format passes Date.year unchanged (civ3/game/dates.cpp); date_read and date_copy_record copy the saved DATE block without checking that signed field. Zero is a year too, even though no recorded session passed it to date_tzolkin."
+
+# jgl.dll's window procedure (0x1003c730) and its handlers, which Windows and
+# the platform give the window's messages, and graphsy's display and GDI
+# handles (tools/tester/crates/gen-jgl/src/graphsy.rs).
+
+["kind:jgl-x"]
+lo = 0
+hi = 8191
+why = "a mouse message's x in the window's client area, which the procedure takes from lparam's low word (0x1003c730) unchecked: the HLE's screen point clamped to the display's mode less the window's place, the screen's top left (hle/src/user32.cpp, on_button and on_motion; display.cpp, window_to_screen), and WM_MOUSEWHEEL's screen point; the mode is WinMain's, at most 0x2000 wide (0x0056bf90)"
+
+["kind:jgl-y"]
+lo = 0
+hi = 8191
+why = "a mouse message's y in the window's client area, lparam's high word: as kind:jgl-x, the mode at most 0x2000 high"
+
+["kind:jgl-wheel"]
+lo = -32768
+hi = 32767
+why = "WM_MOUSEWHEEL's delta, wparam's high word that the procedure sign-extends (0x1003c730): Windows' signed word, the HLE's notches of 120 (hle/src/user32.cpp, on_wheel)"
+
+["kind:jgl-mouse-keys"]
+lo = 0
+hi = 127
+why = "a mouse message's wparam, the MK_ bits of the buttons and keys held (MK_LBUTTON to MK_XBUTTON2): the HLE's key_mask gives the first five (hle/src/user32.cpp); the procedure passes it unchecked"
+
+["kind:jgl-key"]
+lo = 1
+hi = 254
+why = "a key message's wparam, its virtual-key code: Windows' 1 to 254, of which the HLE's vk_from_sdl gives some (hle/src/user32.cpp); the procedure passes it unchecked"
+
+["kind:jgl-activated"]
+lo = 0
+hi = 2147483647
+why = "WM_ACTIVATE's lparam, the window that loses or gains the activation, none or another window's handle (the HLE's from 0x00010010 by 2: hle/src/user32.cpp, g_next_hwnd), which the handler passes to DefWindowProcA unchecked"
+
+["kind:jgl-mode-width"]
+lo = 1024
+hi = 8192
+why = "WinMain's width of the screen (0x0056bf90): 1024, a Video Mode's, or with KeepRes the desktop's clamped to 1024..0x2000, which it asks slots 0x58 and 0x5c for; the window's, which slot 0x28 and WM_SIZE give it, is the screen's"
+
+["kind:jgl-mode-height"]
+lo = 768
+hi = 8192
+why = "WinMain's height of the screen (0x0056bf90): 768, a Video Mode's, or with KeepRes the desktop's clamped to 768..0x2000, as kind:jgl-mode-width"
+
+["graphsy_on_key:s3"]
+lo = -32768
+hi = 32767
+why = "the key message's repeat count, lparam's low word that the procedure sign-extends (0x1003c730): Windows' 1 to 0xffff, the HLE's 1 (hle/src/user32.cpp, on_key)"
+
+["graphsy_on_key:s4"]
+lo = 0
+hi = 65535
+why = "the key message's lparam's high word, unsigned (0x1003c730): its scan code, extended, context, previous state and transition bits, which the HLE sets of SDL's key (hle/src/user32.cpp, on_key)"
+
+["graphsy_on_char:s1"]
+lo = 1
+hi = 255
+why = "WM_CHAR's wparam, a character of an ANSI window, which the HLE's TranslateMessage makes of a key (hle/src/user32.cpp); the procedure passes it unchecked"
+
+["graphsy_on_char:s2"]
+lo = -32768
+hi = 32767
+why = "WM_CHAR's repeat count, lparam's low word that the procedure sign-extends (0x1003c730), its key's: as graphsy_on_key:s3"
+
+["graphsy_on_size:s1"]
+lo = 0
+hi = 4
+why = "WM_SIZE's wparam, SIZE_RESTORED to SIZE_MAXHIDE: the HLE's 0 (hle/src/user32.cpp, place and the window's creation); the procedure passes it unchecked"
+
+["graphsy_on_activate:s1"]
+lo = 0
+hi = 2
+why = "WM_ACTIVATE's wparam's low word, WA_INACTIVE, WA_ACTIVE or WA_CLICKACTIVE (0x1003c730): the HLE's 0 and 1 (hle/src/user32.cpp)"
+
+["graphsy_on_activate:s3"]
+lo = 0
+hi = 1
+why = "WM_ACTIVATE's wparam's high word, whether the window is minimized (0x1003c730), which the HLE gives as 0"
+
+["graphsy_window_procedure:s2"]
+lo = -2147483648
+hi = 2147483647
+why = "a message's wparam, which the procedure takes apart by its message (0x1003c730) and passes on unchecked: WM_MOUSEWHEEL's sign-extended delta in its high word, a window's handle, a key's or a timer's"
+
+["graphsy_window_procedure:s3"]
+lo = -2147483648
+hi = 2147483647
+why = "a message's lparam, which the procedure takes apart by its message (0x1003c730) and passes on unchecked: a key message's every bit (its transition and previous state in bits 31 and 30, hle/src/user32.cpp, on_key), a point's two words"
+
+["graphsy_change_mode:s0"]
+values = [4, 6, 8, 10, 12]
+why = "the index of the listed mode that slots 0x58 and 0x5c found (0x1003b870, 0x1003b900): a 16-bit mode of WinMain's size, at least 1024 by 768 (0x0056bf90), of the HLE's list of the classic sizes and the desktop's in 16 and 32 bits each (hle/src/display.cpp, init)"
+
+["g:global_hpalette"]
+lo = 0
+hi = 2147483644
+why = "the global palette's Windows palette, none or what CreatePalette gave (0x1003d220, 0x1003d350): the HLE's GDI handles count up from 0x04010000 by 4 for each object made, never reused (hle/src/gdi32.cpp, new_object)"
+
+["g:measuring_dc"]
+lo = 0
+hi = 2147483644
+why = "the fonts' measuring context, none or what CreateCompatibleDC gave (graphsy slots 0xb8 and 0xbc, 0x1003c130, 0x1003c680): a GDI handle of the HLE's, as g:global_hpalette"

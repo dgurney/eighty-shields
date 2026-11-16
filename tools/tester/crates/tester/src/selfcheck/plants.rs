@@ -590,4 +590,9 @@ CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"#), fails: false },
     // jgl.dll's palette slot 0xc, through its import table and of its global.
     Plant { name: "palette_animate", bug: r#"animates from the entry after the first free one"#, code: File("jgl/palette.cpp", &[(r#"{hpalette, 10, 0xec, c.ecx + 0x34}"#, r#"{hpalette, 10, 0xec, c.ecx + 0x38}"#, 1)]), fails: true },
     Plant { name: "palette_animate", bug: r#"animates without a GDI palette"#, code: File("jgl/palette.cpp", &[(r#"if (const uint32_t hpalette = rc::rd32(c.mem, jgl::globals::global_hpalette))"#, r#"if (const uint32_t hpalette = rc::rd32(c.mem, jgl::globals::global_hpalette); true)"#, 1)]), fails: true },
+    // jgl.dll's window procedure's dispatch (the jgl-message kind's), a pump's range of
+    // messages, and a font's metric that its holder keeps.
+    Plant { name: "graphsy_window_procedure", bug: r#"gives a left button's release to the right button's handler"#, code: File("jgl/graphsy_window.cpp", &[(r#"civ3::call(c, jgl_graphsy_on_left_up, "#, r#"civ3::call(c, jgl_graphsy_on_right_up, "#, 1)]), fails: true },
+    Plant { name: "graphsy_pump_key", bug: r#"takes the keys' messages up to WM_SYSKEYUP alone"#, code: File("jgl/graphsy_pump.cpp", &[(r#"pump_one(c, message::key_down, message::last_key)"#, r#"pump_one(c, message::key_down, message::sys_key_up)"#, 1)]), fails: true },
+    Plant { name: "font_object_create", bug: r#"takes the external leading from the baseline"#, code: File("jgl/font.cpp", &[(r#"holder.baseline_height() = m.ascent - m.internal_leading;"#, r#"holder.baseline_height() = m.ascent - m.external_leading;"#, 1)]), fails: true },
 ];

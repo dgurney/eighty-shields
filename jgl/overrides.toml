@@ -75,6 +75,33 @@ user32 = [
 	"IntersectRect",
 	"EqualRect",
 	"MessageBoxA",
+	# The tester's definitions of the platform's window and display
+	# (tools/tester/platform/jgl_window.cpp, jgl_display.cpp), which call them as
+	# the originals of jgl/graphsy*.cpp do.
+	"BeginPaint",
+	"ChangeDisplaySettingsA",
+	"CreateWindowExA",
+	"DefWindowProcA",
+	"DestroyWindow",
+	"DispatchMessageA",
+	"EndPaint",
+	"EnumDisplaySettingsA",
+	"GetCursorPos",
+	"GetDC",
+	"GetSystemMetrics",
+	"GetWindowRect",
+	"InvalidateRect",
+	"LoadIconA",
+	"PeekMessageA",
+	"PostMessageA",
+	"RegisterClassA",
+	"ReleaseDC",
+	"ScreenToClient",
+	"SetWindowPos",
+	"ShowWindow",
+	"TranslateMessage",
+	"UnregisterClassA",
+	"WaitMessage",
 ]
 kernel32 = [
 	"ExitProcess",
@@ -84,8 +111,25 @@ kernel32 = [
 	"DeleteCriticalSection",
 	"GetLastError",
 	"FormatMessageA",
+	# The tester's platform::module::game (tools/tester/platform/jgl_module.cpp).
+	"GetModuleHandleA",
+	# The font's load (0x1003c3e0), which the tester's platform::file
+	# (tools/tester/platform/file.cpp, current_directory) agrees with.
+	"GetCurrentDirectoryA",
 ]
 gdi32 = [
+	# The tester's definitions of the platform's present, palettes and text
+	# (tools/tester/platform/jgl_window.cpp, jgl_display.cpp, jgl_text.cpp).
+	"AddFontResourceA",
+	"BitBlt",
+	"CreateFontIndirectA",
+	"CreatePalette",
+	"CreateScalableFontResourceA",
+	"GetTextExtentPoint32A",
+	"GetTextMetricsA",
+	"RealizePalette",
+	"RemoveFontResourceA",
+	"SelectPalette",
 	"AnimatePalette",
 	"CreateCompatibleDC",
 	"CreateDIBSection",
@@ -711,462 +755,436 @@ untested = "the tester has no world of jgl surfaces yet (#375)"
 [get_graphsy_object_ptr]
 address = 0x1003b290
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_construct]
 address = 0x1003b2e0
 args = ["ecx=jgl-graphsy-memory"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [copy_data_callback_clear]
 address = 0x1003c720
-args = ["ecx=jgl-graphsy-memory"]
+args = ["ecx=jgl-graphsy-member"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_destruct]
 address = 0x1003b380
-args = ["ecx=jgl-graphsy"]
+args = ["ecx=jgl-graphsy:shut"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_delete]
 address = 0x1003b360
-args = ["ecx=jgl-graphsy", "int"]
+args = ["ecx=jgl-graphsy:shut", "only-of:1"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_init]
 address = 0x1003b400
-args = ["ecx=jgl-graphsy", "jgl-event-sink", "string", "jgl-screen", "int"]
+args = ["ecx=jgl-graphsy:made", "jgl-event-sink", "string", "jgl-screen", "only-of:0x8b"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_shutdown]
 address = 0x1003b390
-args = ["ecx=jgl-graphsy"]
+args = ["ecx=jgl-graphsy:ending"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_release]
 address = 0x1003b2c0
-args = ["ecx=jgl-graphsy"]
+args = ["ecx=jgl-graphsy:shut"]
+globals = { graphsy_owned = "jgl-graphsy:shut" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
+untested = "object_list_delete_all (0x10001410) walks jgl's list of objects (object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [graphsy_show]
 address = 0x1003bea0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_window]
 address = 0x1003be80
 args = ["ecx=jgl-graphsy"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_instance]
 address = 0x1003be90
 args = ["ecx=jgl-graphsy"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_place_window]
 address = 0x1003bc10
-args = ["ecx=jgl-graphsy", "int", "int", "int", "int"]
+args = ["ecx=jgl-graphsy", "only-of:0", "only-of:0", "jgl-mode-width", "jgl-mode-height"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pointer]
 address = 0x1003bbd0
-args = ["ecx=jgl-graphsy", "jgl-int-out", "jgl-int-out"]
+args = ["ecx=jgl-graphsy", "buffer:4", "buffer:4"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_invalidate]
 address = 0x1003bbb0
-args = ["ecx=jgl-graphsy", "jgl-rect-or-null"]
+args = ["ecx=jgl-graphsy", "pointer-or-null:16"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_window_rect]
 address = 0x1003bb70
-args = ["ecx=jgl-graphsy", "jgl-rect-out"]
+args = ["ecx=jgl-graphsy", "buffer:16"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_set_mode]
 address = 0x1003b870
-args = ["ecx=jgl-graphsy", "int", "int", "int"]
+args = ["ecx=jgl-graphsy:initialised", "jgl-mode-width", "jgl-mode-height", "only-of:16"]
+globals = { display_modes = "jgl-display-modes", display_mode_records = "jgl-display-records" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_set_mode_refresh]
 address = 0x1003b900
-args = ["ecx=jgl-graphsy", "int", "int", "int", "int", "int"]
+args = ["ecx=jgl-graphsy:initialised", "jgl-mode-width", "jgl-mode-height", "only-of:16", "only-of:0", "jgl-refresh"]
+globals = { display_modes = "jgl-display-modes", display_mode_records = "jgl-display-records" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_keep_mode]
 address = 0x1003b810
-args = ["ecx=jgl-graphsy", "int", "int", "int", "int"]
+args = ["ecx=jgl-graphsy:initialised", "jgl-classic-width", "jgl-classic-height", "only-of:16", "only-of:1"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_modes]
 address = 0x1003b560
-args = ["ecx=jgl-graphsy"]
+args = ["ecx=jgl-graphsy:initialised"]
+globals = { display_modes = "jgl-display-modes", display_mode_records = "jgl-display-records" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_change_mode]
 address = 0x1003b9e0
-args = ["ecx=jgl-graphsy", "int"]
+args = ["ecx=jgl-graphsy:initialised", "jgl-mode-index"]
+globals = { display_mode_records = "jgl-display-records-listed" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_switch_mode]
 address = 0x1003bc40
-args = ["ecx=jgl-graphsy", "int", "int"]
+args = ["ecx=jgl-graphsy:moded", "only-of:640", "only-of:480"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_restore_mode]
 address = 0x1003bcb0
-args = ["ecx=jgl-graphsy"]
+args = ["ecx=jgl-graphsy:switched"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_new_font]
 address = 0x1003bf20
-args = ["ecx=jgl-graphsy", "jgl-holder"]
+args = ["ecx=jgl-graphsy", "jgl-font-holder"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
+untested = "the font's its constructor registers it in jgl's list of objects (object_construct, 0x10001310, object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [graphsy_new_palette]
 address = 0x1003bf80
-args = ["ecx=jgl-graphsy", "jgl-holder"]
+args = ["ecx=jgl-graphsy", "jgl-palette-holder"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
+untested = "the palette's its constructor registers it in jgl's list of objects (object_construct, 0x10001310, object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [graphsy_new_surface]
 address = 0x1003bff0
-args = ["ecx=jgl-graphsy", "jgl-holder", "int"]
+args = ["ecx=jgl-graphsy", "jgl-surface-holder", "int32"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
+untested = "the surface's its constructor registers it in jgl's list of objects (object_construct, 0x10001310, object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [graphsy_new_sprite]
 address = 0x1003c060
-args = ["ecx=jgl-graphsy", "jgl-holder", "int"]
+args = ["ecx=jgl-graphsy", "jgl-sprite-holder", "int32"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
+untested = "the sprite's its constructor registers it in jgl's list of objects (object_construct, 0x10001310, object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [graphsy_delete_object]
 address = 0x1003c0c0
-args = ["ecx=jgl-graphsy", "jgl-object-or-null"]
+args = ["ecx=jgl-graphsy", "jgl-deletable"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_present]
 address = 0x1003baa0
-args = ["ecx=jgl-graphsy", "jgl-rect-or-null"]
+args = ["ecx=jgl-graphsy", "jgl-present-rect"]
+globals = { global_palette_holder = "jgl-palette-holder-made" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_width]
 address = 0x1003bee0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_height]
 address = 0x1003bef0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_bits]
 address = 0x1003bf00
 args = ["ecx=jgl-graphsy"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [unimplemented_4]
 address = 0x1003be40
-args = ["ecx=jgl-object", "int", "int", "int", "int"]
+args = ["ecx=pointer:0x4d4", "int32", "int32", "int32", "int32"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [ignored_1]
 address = 0x1003be50
-args = ["ecx=jgl-object", "int"]
+args = ["ecx=pointer:0x50", "only-of:1"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [is_rgb565]
 address = 0x1003bf10
-args = ["ecx=jgl-object"]
+args = ["ecx=jgl-graphsy"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_fonts_begin]
 address = 0x1003c130
 args = ["ecx=jgl-graphsy"]
+# fonts_initialize, its only caller, closes the context first (fonts_shutdown's
+# slot 0xbc: civ3/engine/fonts.cpp).
+globals = { measuring_dc = "only-of:0" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [measuring_dc_close]
 address = 0x1003c680
+globals = { measuring_dc = "jgl-dc" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_fonts_end]
 address = 0x1003c140
 args = ["ecx=jgl-graphsy"]
+globals = { measuring_dc = "jgl-dc" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_set_palette]
 address = 0x1003c150
 args = ["ecx=jgl-graphsy", "jgl-palette-holder", "jgl-palette-holder"]
+globals = { global_hpalette = "only-of:0" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_release_palette]
 address = 0x1003c170
 args = ["ecx=jgl-graphsy"]
+globals = { global_hpalette = "jgl-hpalette" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [global_palette_set]
 address = 0x1003d220
 args = ["jgl-palette-holder", "jgl-palette-holder"]
+globals = { global_hpalette = "only-of:0" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [global_palette_release]
 address = 0x1003d350
+globals = { global_hpalette = "jgl-hpalette" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_window_procedure]
 address = 0x1003c730
-args = ["jgl-window", "int", "int", "int"]
+args = ["jgl-window", "jgl-message", "jgl-wparam", "jgl-lparam"]
+globals = { event_sink = "jgl-event-sink", graphsy = "jgl-graphsy", global_hpalette = "jgl-hpalette", copy_data_callback = "only-of:0" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_realize_palette]
 address = 0x1003cc10
 args = ["jgl-window"]
+globals = { global_hpalette = "jgl-hpalette:made" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_palette_changed]
 address = 0x1003cc50
-args = ["jgl-window", "jgl-window"]
+args = ["jgl-window", "jgl-changer"]
+globals = { global_hpalette = "jgl-hpalette:made" }
 returns = "none"
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_paint]
 address = 0x1003cc70
 args = ["jgl-window"]
+globals = { event_sink = "jgl-event-sink" }
 returns = "none"
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_activate]
 address = 0x1003ccd0
-args = ["jgl-window", "int", "int", "int"]
+args = ["jgl-window", "span:0,2", "jgl-activated", "span:0,1"]
+globals = { event_sink = "jgl-event-sink", global_hpalette = "jgl-hpalette:made" }
 returns = "none"
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_key]
 address = 0x1003cd30
-args = ["jgl-window", "int", "int", "int", "int"]
+args = ["jgl-window", "jgl-key", "span:0,1", "span:-32768,32767", "span:0,65535"]
+globals = { event_sink = "jgl-event-sink", graphsy = "jgl-graphsy" }
 returns = "none"
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_char]
 address = 0x1003cda0
-args = ["jgl-window", "int", "int"]
+args = ["jgl-window", "span:1,255", "span:-32768,32767"]
+globals = { event_sink = "jgl-event-sink" }
 returns = "none"
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_size]
 address = 0x1003cdc0
-args = ["jgl-window", "int", "int", "int"]
+args = ["jgl-window", "span:0,4", "jgl-mode-width", "jgl-mode-height"]
+globals = { event_sink = "jgl-event-sink" }
 returns = "none"
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_hit_test]
 address = 0x1003cde0
-args = ["jgl-window", "int", "int"]
+args = ["jgl-window", "span:-32768,32767", "span:-32768,32767"]
+globals = { event_sink = "jgl-event-sink" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_wheel]
 address = 0x1003ce00
-args = ["jgl-window", "int", "int", "int", "int"]
+args = ["jgl-window", "jgl-wheel", "jgl-x", "jgl-y", "jgl-mouse-keys"]
+globals = { event_sink = "jgl-event-sink" }
 returns = "none"
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_mouse_move]
 address = 0x1003ce20
-args = ["jgl-window", "int", "int", "int"]
+args = ["jgl-window", "jgl-x", "jgl-y", "jgl-mouse-keys"]
+globals = { event_sink = "jgl-event-sink" }
 returns = "none"
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_left_down]
 address = 0x1003ce40
-args = ["jgl-window", "int", "int", "int", "int"]
+args = ["jgl-window", "span:0,1", "jgl-x", "jgl-y", "jgl-mouse-keys:left-down"]
+globals = { event_sink = "jgl-event-sink" }
 returns = "none"
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_left_up]
 address = 0x1003ce60
-args = ["jgl-window", "int", "int", "int"]
+args = ["jgl-window", "jgl-x", "jgl-y", "jgl-mouse-keys:left-up"]
+globals = { event_sink = "jgl-event-sink" }
 returns = "none"
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_right_down]
 address = 0x1003ce80
-args = ["jgl-window", "int", "int", "int", "int"]
+args = ["jgl-window", "span:0,1", "jgl-x", "jgl-y", "jgl-mouse-keys:right-down"]
+globals = { event_sink = "jgl-event-sink" }
 returns = "none"
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_right_up]
 address = 0x1003cea0
-args = ["jgl-window", "int", "int", "int"]
+args = ["jgl-window", "jgl-x", "jgl-y", "jgl-mouse-keys:right-up"]
+globals = { event_sink = "jgl-event-sink" }
 returns = "none"
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_copy_data]
 address = 0x1003cec0
-args = ["jgl-window", "int", "int"]
+args = ["jgl-window", "jgl-changer", "pointer:12"]
+globals = { copy_data_callback = "only-of:0" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_frame]
 address = 0x1003d430
 args = ["ecx=jgl-graphsy"]
+globals = { event_sink = "jgl-event-sink" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_message]
 address = 0x1003d450
 args = ["ecx=jgl-graphsy"]
+globals = { event_sink = "jgl-event-sink" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_other]
 address = 0x1003d4c0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_paint]
 address = 0x1003d5a0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_key]
 address = 0x1003d5e0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_char]
 address = 0x1003d750
 args = ["ecx=jgl-graphsy"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_mouse]
 address = 0x1003d7a0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_discard_keys]
 address = 0x1003d7f0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_discard_mouse]
 address = 0x1003d820
 args = ["ecx=jgl-graphsy"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_timers]
 address = 0x1003d8a0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 # The font object (jgl/font.cpp).
 [font_object_construct]
 address = 0x1003c190
-args = ["ecx=jgl-font-memory", "jgl-holder"]
+args = ["ecx=jgl-font-memory", "jgl-font-holder"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
+untested = "its constructor registers it in jgl's list of objects (object_construct, 0x10001310, object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [font_object_destruct]
 address = 0x1003c200
 args = ["ecx=jgl-font"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
+untested = "its base's destructor (object_destruct, 0x10001350) unlinks it from jgl's list of objects (object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [font_object_delete]
 address = 0x1003c6f0
-args = ["ecx=jgl-font", "int"]
+args = ["ecx=jgl-font", "only-of:1"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
+untested = "its destructor's base unlinks it from jgl's list of objects (object_destruct, 0x10001350, object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [font_object_delete_from_base]
 address = 0x1003c710
-args = ["ecx=jgl-font-base", "int"]
+args = ["ecx=jgl-font-base", "only-of:1"]
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
+untested = "the font's deletion unlinks it from jgl's list of objects (object_destruct, 0x10001350, object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [font_object_release]
 address = 0x1003c5b0
 args = ["ecx=jgl-font"]
+# Its callers, the destructor (0x1003c246) and slots 0x08 and 0x04 (0x1003c29d,
+# 0x1003c3ee), read nothing of eax, which the original leaves as PostMessageA
+# left it where it uninstalls the file.
+returns = "none"
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [font_object_load]
 address = 0x1003c3e0
-args = ["ecx=jgl-font", "string", "string", "int", "int"]
+args = ["ecx=jgl-font:new", "jgl-font-path", "jgl-font-face", "span:6,42", "only-of:0,1,2,3,4,5,6,7"]
+globals = { measuring_dc = "jgl-measuring-dc" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [font_object_create]
 address = 0x1003c270
-args = ["ecx=jgl-font", "string", "int", "int"]
+args = ["ecx=jgl-font:creating", "jgl-font-face", "span:6,42", "only-of:0,1,2,3,4,5,6,7"]
+globals = { measuring_dc = "jgl-measuring-dc" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [font_object_text_width]
 address = 0x1003c600
-args = ["ecx=jgl-font", "string-or-null", "int"]
+args = ["ecx=jgl-font", "jgl-font-text", "jgl-font-length"]
+globals = { measuring_dc = "jgl-measuring-dc" }
 level = "readable"
-untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [crt_operator_new]
 address = 0x1004d9d0
