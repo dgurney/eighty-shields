@@ -181,7 +181,10 @@ int32_t ring(int32_t n) {
 // Whether an enemy the unit would fear is near (x, y), and its index among
 // the tiles around it in `found`.
 bool enemy_near(Cpu& c, const Unit& u, int32_t player, int32_t x, int32_t y, int32_t reach, uint32_t found) {
-	const bool at_war_only = !ability(c, u, UnitType::hidden_nationality) && !(type_of(c, u.type()).ai_strategies() & settle);
+	// From below the found slots, which movement_cost reads after both
+	// searches.
+	const bool at_war_only = !civ3::direct_at<civ3::units::has_ability>(c, depth, u, UnitType::hidden_nationality) &&
+	                         !(type_of(c, u.type()).ai_strategies() & settle);
 	return static_cast<uint8_t>(civ3::method_at(c, depth, civ3_player_find_enemy_near,
 	                                            civ3::player(c, static_cast<uint32_t>(player)).addr,
 	                                            {static_cast<uint32_t>(x), static_cast<uint32_t>(y), 1, static_cast<uint32_t>(at_war_only), 0, 1,
