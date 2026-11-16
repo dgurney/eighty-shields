@@ -34,7 +34,7 @@ from the sessions of the day; this explains them.
 
 ## The runs
 
-`tools/tests/stack-audit.sh` runs these sessions on a build with
+`tools/tests/tool.sh golden audit` runs these sessions (`golden list --audit`) on a build with
 `-DCIV3_STACK_AUDIT=ON -DCIV3_OVERRIDES=OFF`, so that the original's code alone
 writes and reads:
 
@@ -43,40 +43,43 @@ writes and reads:
   few turns with the city screen, the advisors and the Civilopedia, the
   preferences, retiring through the end-of-game screens, and the Hall of
   Fame (it had its own script, with a save, until #240);
-- `load-<save>`: each save of `saves/` loaded and saved again.
+- `load-<save>`: each save of `saves/` loaded and saved again, which the
+  golden master itself does not play.
 
 The audit build gives the same golden-master hashes and saves as
 the plain `-DCIV3_OVERRIDES=OFF` builds: the audit only watches. Then
 
 ```sh
-CIV3_DIR=$PWD/game_gog tools/tests/stack-audit.sh build-audit /tmp/audit
+tools/tests/tool.sh golden audit build-audit /tmp/audit
 tools/tests/recomp.sh audit game_gog/Conquests/Civ3Conquests.exe /tmp/audit \
     --markdown /tmp/audit/stack-sites.md
 ```
 
 writes the tables, which are not kept in the repository: they are of the
 sessions they were made from, and a kept copy is out of date at the next
-session added. `stack-audit.sh` keeps
+session added. `golden audit` keeps
 each session's logs, saves and golden-master hashes in
 `~/.cache/civ3-remaster/audit`, by a hash of what that session depends on
 (`tools/tester/crates/golden/src/key.rs`), and gives the kept ones of a
-session whose key is unchanged instead of playing it. Every key has the
+session whose key is unchanged instead of playing it (`--no-cache` plays
+them all and keeps nothing). Every key has the
 audit build's executable without its debug information, the install, the
 poison options (and `GOLDEN_UNSET`), the system libraries, the CPU and
-`stack-audit.sh`; then a session's own definition and the files it names:
-for the golden master's, the line that `civ3-tester golden list` prints of it (its
-arguments in `golden-sessions.txt`: its script, save, autosaves and the
+the audit's version (`VERSION` in `key.rs`, bumped by hand when the audit's
+own code changes what it keeps); then a session's own definition and the
+files it names: the line that `civ3-tester golden list --audit` prints of it (its
+arguments, for the golden master's in `golden-sessions.txt`: its script, save, autosaves and the
 rest, expanded) with the code that sets up the overlays and
-plays and hashes the sessions (`crates/golden/src/play.rs`, `save.rs`) and the saves it plays; for `load-<save>`, the save. A session or a save
-added plays that one alone; a change to that code or `stack-audit.sh`
+plays and hashes the sessions (`crates/golden/src/play.rs`, `save.rs`) and the save it plays. A session or a save
+added plays that one alone; a change to that code or a bumped version
 plays all of them, which keeps every key covering the code that sets a
 session up, whereas `golden-sessions.txt` holds nothing but the sessions'
 definitions, each of which only its own key covers. An entry is written
-whole or not at all, and those used by the last 8 runs stay (each run
-lists its keys in `runs/`).
+whole or not at all, and those used by the last 8 runs of all the sessions
+stay (each lists its keys in `runs/`).
 
 The poison experiment ("What the reads change") needs neither the logs nor
-the memory hashes, and `stack-audit.sh --verdict` plays the sessions
+the memory hashes, and `golden audit --verdict` plays the sessions
 without them, for `stack-poison.sh`: without a log the audit keeps only
 each stack byte's kind, which is what the poison needs, counts nothing,
 and but for the registers' poison does nothing at the register hooks
@@ -100,7 +103,7 @@ minutes; the bisect of `government` under `stack:a5` took 7 minutes too
 (121 CPU-minutes), 52 games in three rounds.
 
 `tools/tester/data/kept.toml` is written by `tools/tests/kept.sh`, never by
-hand: it brings the audit build up to date, runs `stack-audit.sh` on it
+hand: it brings the audit build up to date, runs `golden audit` on it
 and `recomp audit --kept` over the logs. The audit builds have no
 overrides, so a new hand-written function leaves their logs as they were,
 and only the analysis runs (about a minute, configuring the build
@@ -169,7 +172,7 @@ the game went otherwise, and not the memory hashes: the poison writes guest
 memory, and the dead bytes it writes reach memory that the memory hashes
 cover without changing what the game does (the allocators of the
 constructors above), so they differ in every session. Its runs play without
-the logs and the memory hashes (`stack-audit.sh --verdict`).
+the logs and the memory hashes (`golden audit --verdict`).
 `tools/tests/stack-bisect.sh <build> <out> <session> <poison>` then finds,
 in a session that a poison changes, the reading instructions whose poison
 alone changes it ("The runs"). The classes default to what the experiment

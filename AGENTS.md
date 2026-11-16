@@ -1,8 +1,8 @@
 # Civ3 remaster: working on this repo
 
 Read `docs/ARCHITECTURE.md` first, then `docs/ROADMAP.md`. The subsystem docs of the
-platform layer are in `docs/*.md`. Bugs and review findings are GitHub issues
-(`gh issue list`), not notes in the docs.
+platform layer are in `docs/*.md`, and how to run the checks in `docs/testing.md`.
+Bugs and review findings are GitHub issues (`gh issue list`), not notes in the docs.
 
 ## The code is the only account of the game
 
@@ -76,7 +76,33 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
 ## Testing
 
 First ask whether tests are needed at all, and whether the change can be checked
-without a long run.
+without a long run. How to run each check, what it answers and the build it needs:
+`docs/testing.md`.
+
+**The gate**, what the committed code must pass before pushing ("Checkpoints"):
+
+| Change | Required |
+|---|---|
+| The game's code (hand-written, HLE that game state depends on), the recompiler or the tester | `civ3-tester all --scratch <dir>`, or at least the whole overrides suite (`civ3-tester --suites overrides`) and the full self-check (`civ3-tester selfcheck`) |
+| Other changes, such as platform input, display or the debug overlay | only the appropriate build and tests of what they touch |
+| Any change | it compiles with both GCC and Clang ("Build and run"); `all` builds with one compiler |
+
+**The instruments**, run on demand or to make data the tests read:
+
+| Question | Command | Documented in |
+|---|---|---|
+| Do the groups I touch pass? | `civ3-tester --suites overrides --filter '<group>'` | `tools/tester/README.md`, "Running" |
+| Does lifted code match the original run on the CPU? | `civ3-tester --suites forms,edge,sweep,x87,blocks,funcs` | `tools/tester/README.md`, `docs/recomp-verification.md` |
+| Do the tooling's own unit tests pass? | `cargo test --workspace --release --locked`, from `tools/tester` | `tools/tester/README.md`, "Unit tests" |
+| What are a build's hashes, against a baseline from the same machine? | `civ3-tester golden` | `docs/testing.md`, "The instruments" |
+| Do a build's executables with and without overrides play the same? | `civ3-tester golden check` | `docs/testing.md`, "The instruments" |
+| Does a hand-written function leave what its original does in real games? Use it for functions whose tester worlds are hard to make (high in the call graph). | `tools/tests/shadow.sh <build> <out> <function>,...` | `docs/ARCHITECTURE.md`, "Testing aids" |
+| What values do real games give hand-written functions (`ranges.bin`)? | `tools/tests/ranges.sh <build> <out>` | `tools/tester/README.md`, "Real values" |
+| What do the sessions run, and which hand-written functions do they miss? | `tools/tests/coverage.sh <build> <out>` | `docs/ARCHITECTURE.md`, "Testing aids" |
+| What reads dead stack, scratch registers or unset heap, and does it change the game? | `tools/tests/tool.sh golden audit`, `stack-poison.sh`, `stack-bisect.sh` | `docs/re/stack.md`, `docs/re/heap.md` |
+| What does a hand-written function keep of its original's frame (`kept.toml`)? | `tools/tests/kept.sh` | `docs/re/stack.md`, "The runs" |
+| Do `areas.toml`'s `done` and `rest` match the code and the issues? | `tools/tests/areas-issues.sh` | "Tools" below |
+| Does it pass on arm64, or on another machine? | `tools/tests/container.sh`, `tools/tests/boat.sh` | `docs/testing.md` |
 
 ### What tests must hold to
 
@@ -108,7 +134,7 @@ without a long run.
 ### Running tests
 
 - **One heavy run at a time.** Every tester run, filtered too, and everything that
-  plays the game's sessions (`civ3-tester golden`, `stack-audit.sh`,
+  plays the game's sessions (`civ3-tester golden`, `golden audit`,
   `stack-bisect.sh` and their callers) takes one lock (`tools/tester/crates/golden/src/heavy.rs`,
   `tools/tests/heavy.sh`), uses every CPU (`CIV3R_JOBS`) at nice 19, and makes the next
   run wait. Don't work around the lock, and don't start heavy work detached from your
@@ -118,51 +144,22 @@ without a long run.
   files in its folder at startup.
 - **Filtered while working.** Use `--filter` runs of the groups you touch. A run with
   instruction or fill tracing needs `--long`.
-- **Checkpoints.** Before pushing, verify that the required checks cover the committed
-  code. Reuse a completed run if its relevant source, build and test inputs stayed
-  unchanged during the run and match those in the commit, including new hand-written
-  files that were untracked when tested. A new commit or checkout, or an unrelated
+- **Checkpoints.** Before pushing, verify that the required checks (the gate above)
+  cover the committed code. Reuse a completed run if its relevant source, build and
+  test inputs stayed unchanged during the run and match those in the commit,
+  including new hand-written files that were untracked when tested. A new commit or checkout, or an unrelated
   docs edit, is not itself a reason to repeat checks. Rerun only checks whose inputs
   changed.
   If you will keep editing during a final run, freeze its inputs first (`git worktree
   add` or `git archive` into a scratch directory, with its own build directory), test
   that snapshot, and commit the same tested inputs. Do not add another full run just
   because the commit was created afterward.
-  Changes to the game's code (hand-written, HLE that game state depends on), the
-  recompiler or the tester require `civ3-tester all --scratch <dir>`, or at least the
-  whole overrides suite (`civ3-tester --suites overrides`) and the full self-check
-  (`civ3-tester selfcheck`). Other changes, such as platform input, display or the
-  debug overlay, need only the appropriate build and tests of what they touch.
-  Judge a run's speed by its "ran in" line; the rest may be waiting for the lock.
+  Judge a run's speed by the times it prints once it holds the lock (the tester's `ran
+  in` and `in all` lines, `golden check`'s `ran in`, `all`'s line per phase and `PASS
+  in` or `FAIL in`); the rest may be waiting for the lock.
 - **Don't end a turn** while a run you need is still going.
 - **Decisions.** When one item needs a decision these rules don't cover, record it on
   its issue and keep working on the rest.
-
-### Testing on Boat (only when explicitly requested)
-
-`tools/tests/boat.sh <sandbox-id> <mode>` uploads a fresh source snapshot
-(uncommitted and untracked files included, never local builds or `re/`), runs it
-remotely, and brings the results and a record of what was tested back to
-`build-boat/<run>/`. Local editing can continue meanwhile.
-
-```sh
-boat new --name civ3-tests --no-env --ttl 7200                 # a private sandbox
-tools/tests/boat.sh <sandbox-id> setup                         # once: dependencies, game files
-tools/tests/boat.sh <sandbox-id> check                         # GCC + Clang, ctest, golden check
-tools/tests/boat.sh <sandbox-id> check --sessions=benchmark    # a shorter game check
-tools/tests/boat.sh <sandbox-id> tester --suites overrides --filter '<group>'
-tools/tests/boat.sh <sandbox-id> tester selfcheck
-tools/tests/boat.sh <sandbox-id> all                           # the whole checkpoint suite
-boat stop <sandbox-id>                                         # when finished
-```
-
-- Files stay under `/home/user/civ3-tests` (`game`, `cache`, and `runs`), since
-  Boat's `/tmp` and `~/.cache` are disposable. Old directories in `runs` can be
-  removed once their results are collected.
-- The sandbox has no GPU. For a desktop check, set `[Presentation]
-  Backend=renderer` in the file named by `CIV3R_SETTINGS`, with `CIV3R_HEADLESS=0`,
-  `SDL_VIDEO_DRIVER=x11` and `SDL_RENDER_DRIVER=software`; the desktop is
-  `DISPLAY=:0`.
 
 ### Tools
 
@@ -184,31 +181,25 @@ boat stop <sandbox-id>                                         # when finished
     game's state. Animated screens ignore clicks until they finish (`wait 10000` first
     on the end-of-game Historical Ranking).
   - Replay a session with `CIV3R_SCRIPT=@<scratch>/session.txt`; end it with `quit`.
-- **Golden master:** `CIV3R_DETERMINISTIC=1` with the `hash` script command;
-  `civ3-tester golden` prints them, to compare against a baseline from the same
-  machine, and hashes each session's autosave (its second argument keeps the saves;
-  compare them with `civ3-tester savediff`). `civ3-tester golden check` plays a build
-  tree's `Civ3Remaster` and `Civ3RemasterWithout` (or a `build` and a
-  `-DCIV3_OVERRIDES=OFF` `build-off`) side by side and compares them.
 - **`civ3-tester`** comes from `cargo build --release --locked -p civ3-tester
   --manifest-path tools/tester/Cargo.toml`. `tools/tests/tool.sh` runs its commands
   around the golden master (`golden`, `savediff`, `savedebug`, `control`) without
   building the generators.
-- **The whole suite:** `civ3-tester all --scratch <dir>` builds and runs everything
-  from its own tree with nothing kept (differential, self-check, game builds, ctest,
-  golden master): a line per phase with its wall and CPU time, and one verdict.
-- **Coverage:** `tools/tests/coverage.sh <build> <out>`, on a `-DCIV3_COVERAGE=ON` build,
-  lists what the golden master's sessions run and the hand-written functions they miss.
 - **Closing an area's issue:** set its subsystem's `done` or `rest` in
   `tools/tester/data/areas.toml`, then run `tools/tests/areas-issues.sh`, which checks
   them against `recomp report --check` and the issues' states on GitHub.
-- **The shadow check:** `tools/tests/shadow.sh <build> <out> <function>,...`, on a
-  `-DCIV3_SHADOW=ON` build, runs each named hand-written function beside its original at
-  every call in the golden master's sessions and compares what they leave. Use it for
-  functions whose tester worlds are hard to make (high in the call graph).
-- **Recompiler instruction tests:** `civ3-tester --suites forms,edge,sweep,x87,blocks,funcs`,
-  differential against the original code run on the CPU (`tools/tester/README.md`). The
-  tooling's own unit tests: `cargo test --workspace --release --locked`, from `tools/tester`.
+
+### Testing on Boat (only when explicitly requested)
+
+`tools/tests/boat.sh <sandbox-id> <mode>` uploads a fresh source snapshot
+(uncommitted and untracked files included, never local builds or `re/`), runs it
+remotely, and brings the results and a record of what was tested back to
+`build-boat/<run>/`. Local editing can continue meanwhile. Make a private sandbox
+with `boat new --name civ3-tests --no-env --ttl 7200`, run the `setup` mode once,
+and `boat stop <sandbox-id>` when finished. The modes (`check` builds with GCC and
+Clang), their options and the sandbox's desktop: `docs/testing.md`, "Boat". Old
+directories in the sandbox's `/home/user/civ3-tests/runs` can be removed once their
+results are collected.
 
 ## Conventions
 

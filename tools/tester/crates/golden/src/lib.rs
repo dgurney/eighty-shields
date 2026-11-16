@@ -1,6 +1,7 @@
 //! The golden master (docs/ARCHITECTURE.md, "Testing aids") and the tools around saved
 //! games and a running game: `civ3-golden`, and the same commands in `civ3-tester`.
 
+pub mod audit;
 pub mod check;
 #[cfg(unix)]
 pub mod control;
@@ -16,10 +17,10 @@ use play::{Job, LogDirs, Options};
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessions=<session>,...] [--memory] [--unset] [build dir [save dir]]
-           golden list
+           golden list [--audit]
+           golden audit [--verdict] [--no-cache] [--sessions=<session>,...] <build> <out>
            golden check [--by-memory] [--sessions=<session>,...] [--no-build] [--keep=<dir>] [<build> | <build with overrides> <build without>...]
            golden seeds [--seeds=<n>] [--first=<k>] [<build> | <build with overrides> <build without>...]
-           golden key <build> <install> <mode> <listing> [<file>...]
            golden lock <what> -- <command>...
        <tool> savediff [-v] [--unset] a.SAV b.SAV
        <tool> savediff --hash [--unset] a.SAV
@@ -255,22 +256,20 @@ fn lock_cmd(argv: &[String]) -> i32 {
 fn golden(argv: &[String]) -> i32 {
     match argv.first().map(String::as_str) {
         Some("list") => {
-            for s in sessions::load(&repo_root()).unwrap_or_else(|e| die(&e)) {
+            let all = match &argv[1..] {
+                [] => sessions::load(&repo_root()),
+                [a] if a == "--audit" => sessions::audit(&repo_root()),
+                _ => die(USAGE),
+            };
+            for s in all.unwrap_or_else(|e| die(&e)) {
                 println!("{}", s.list_line());
             }
             0
         }
+        Some("audit") => audit::main(&argv[1..]),
         Some("check") => check_cmd(&argv[1..]),
         Some("seeds") => seeds_cmd(&argv[1..]),
         Some("lock") => lock_cmd(&argv[1..]),
-        Some("key") => {
-            let [build, install, mode, listing, files @ ..] = &argv[1..] else { die(USAGE) };
-            let work = Work::new();
-            match key::sessions(Path::new(build), Path::new(install), mode, Path::new(listing), files, &repo_root(), &work.0) {
-                Ok(()) => 0,
-                Err(e) => die(&e),
-            }
-        }
         _ => play_cmd(argv),
     }
 }

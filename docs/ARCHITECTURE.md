@@ -54,6 +54,7 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
 | `platform/` | `platform::`, what the HLE and the hand-written code both stand on: the guest's paths on the host's (`vfs.h`), code page 1252 (`cp1252.h`) and the file system (`file.h`). |
 | `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
 | `src/main.cpp` | Launcher. |
+| `docs/testing.md` | Running the checks: the gate a change must pass, the instruments, the machine's lock for heavy work, profiling, prefix replay, verified checkpoints, Boat and containers. |
 | `docs/re/` | `departures.md` (where the rewrite deliberately differs from the original), `stack.md` and `heap.md` (the audits of reads of dead stack, scratch registers and heap), `install.md` (the install's files). The game's systems are not documented (AGENTS.md, "The code is the only account of the game"). |
 | `re/` (ignored) | Ghidra project and exports. Regenerate with the scripts in `tools/ghidra`. |
 
@@ -1120,51 +1121,12 @@ functions and sites of the game's exe.
   (#240). Its text is drawn with FreeType, so it is of one machine and its
   library versions, as the memory hashes are.
   `civ3-tester golden` replays sessions this way (golden-master testing,
-  see `docs/ROADMAP.md`): an AI turn of the benchmark and of a war of large
-  stacks, a new game from Quick Start with the city screen, the path search
-  of idle automated workers, a win and a defeat with the end-of-game screens,
-  human combat and diplomacy, a revolution, a palace's upgrade and the
-  end of anarchy, the start of a scenario with a map, a campaign's win with the
-  Campaigns screen, the start of a scenario from Load Scenario's list, borders
-  that take buildings, the air missions, transports, great leaders and
-  armies, cities raided, flipped, razed, sold from and erupted on with
-  the ends of players, cities with wonders captured, razed and flipped,
-  and traded, the plague, resources running out and the history book, three
-  players entering a new era, the revolutions a person starts, and golden
-  ages from a wonder and from a battle, maps generated from every world size
-  and value of the World Setup's settings, the start of a scenario that
-  places cities and colonies, and the game's end in each of its kinds (by
-  alliance too), retirement among them, the setup screens, the Civilopedia,
-  the advisors and the end-of-game screens of a new game (`menus`), and the
-  main screen's controls that the others don't use: a unit's button, the
-  status panel, a tile's info and the upgrade of all units (`interface`), and the
-  advisors' controls, each screen's scroll bars, tabs, context menus and word
-  (`advisors`, `domesticadvisor`, `moreadvisors`), the Civilopedia's controls
-  and every entry's page, a scenario's too (`civilopedia`, `scenariopedia`),
-  a game saved and loaded
-  through the Save and Load dialogs and quit (`savedialog`), the main menu's
-  Exit (`exit`), and the diplomacy screen's table: its lists, the amounts of
-  gold, the deals that run and each kind of item traded, counter-offers and
-  insults (`trade`), the peace a winning AI grants (`terms`), contacts and
-  Workers (`labor`) and a locked alliance (`locked`), and the city
-  screen's controls, its production menu, queue and units, the governor's
-  dialog and a turn it acts in (`cityscreen`) and the City View of each
-  culture's art, sizes and terrains (`cityscreen`, `cityviewrom`,
-  `cityviewamr`, `cityvieweur`), each culture's in each era (`cityviewanc`,
-  `cityviewmid`, `cityviewind`, `cityviewmod`) and the palaces, coastal
-  fortress and small desert city that those leave out (`cityviewfort`,
-  `cityviewspy`), the main screen's orders, keys and menus that the others
-  don't use (`orders`), the tutorial's lessons (`tutorial`), the Player
-  Setup's controls and the Credits (`setup`), the military advisor's
-  captured and lost units (`militarytaken`, `militarylost`), a wonder's
-  movie (`wondermovie`), the tile menu's and the group's commands, the
-  advisors' founding sort and unused resources, a group rebase and leaving
-  the game (`commands`), an irrigation and a helicopter's unloading
-  (`unload`), a spaceship part queued (`spacequeue`) and the Mayan
-  calendar, which an overlay's preference turns on (`mayan`). It hashes the game's autosaves too, the saves made through the
+  see `docs/ROADMAP.md`; how to run it: `docs/testing.md`, "The
+  instruments"). It hashes the game's autosaves too, the saves made through the
   Save dialog, and the Hall of Fame's high
   scores and the campaigns' record that a session leaves, from empty files that hide
-  the install's. The sessions are defined in `tools/tests/golden-sessions.txt`;
+  the install's. The sessions are defined in `tools/tests/golden-sessions.txt`, whose
+  comments say what each plays and why;
   `civ3-tester golden --sessions=<session>,...` plays only those, and `golden list`
   prints each one's definition and the files it depends on. `civ3-tester savediff` shows
   where two such saves differ, by record,
@@ -1280,17 +1242,11 @@ functions and sites of the game's exe.
   that a returned function left, together with a part below it that the code
   replaced: `mov cx, [m]; add eax, ecx`); `CIV3R_STACK_AUDIT_POISON_AT=<from>-<to>` limits it
   to the reading instructions in that range. Without `CIV3R_STACK_AUDIT` the
-  poison needs only the kinds, and so plays fastest: one
-  `load-benchmark_civ3complete` session on one core takes 4.9 s, against
-  9.4 s with the logs and 2.1 s in a plain build. `tools/tests/stack-poison.sh`
-  runs the audit's sessions with and without poison, that way and without
-  the memory hashes (`stack-audit.sh --verdict`), and compares their value
-  and screen hashes and saved games; `tools/tests/stack-bisect.sh` finds the
-  reading instructions whose poison changes a session. `tools/tests/stack-audit.sh`
-  runs its sessions and `recomp audit` makes the tables of
-  their reads (`docs/re/stack.md`, "The runs"); it keeps each session's logs in a cache by a key
-  of what that session depends on (`docs/re/stack.md`, "The runs"), so that a
-  session or a save added plays only that one again. The audit only watches: the golden master gives
+  poison needs only the kinds, and so plays fastest. The audit's sessions, the
+  cache of their logs, the tables of their reads, the poison experiment
+  (`tools/tests/stack-poison.sh`) and the search for the reads that change a
+  session (`tools/tests/stack-bisect.sh`) are `docs/re/stack.md`'s ("The runs",
+  "What the reads change"). The audit only watches: the golden master gives
   the same hashes with it. The HLE writes guest memory past `rc/guest.h` too
   (`ReadFile` reads into it), so around each call of host code the dead bytes
   of the calling frame and of the 0x40 bytes above it are compared, and those
@@ -1311,12 +1267,11 @@ functions and sites of the game's exe.
   file from guest memory. `CIV3R_HEAP_AUDIT_POISON=<byte>` (or
   `alloc:<byte>`, `free:<byte>`) fills what the heap hands out and takes back
   with the byte, for the blocks allocated by calls whose return addresses are
-  in `CIV3R_HEAP_AUDIT_POISON_SITES=<from>-<to>` (all by default);
-  `tools/tests/stack-poison.sh <build> <out> heap:<byte>` compares the audit's
-  sessions with and without it, and `stack-bisect.sh` finds the sites whose
-  blocks change a session. `tools/tests/stack-audit.sh` writes each
-  session's log to `<out>/heap/`, and `recomp heap-audit` makes the
-  tables of their reads (`docs/re/heap.md`, "The audit").
+  in `CIV3R_HEAP_AUDIT_POISON_SITES=<from>-<to>` (all by default). The
+  logs, the tables of their reads and the poison's experiment are
+  `docs/re/heap.md`'s ("The audit", "What the reads change"), and the search
+  for the allocating calls whose blocks change a session `docs/re/stack.md`'s
+  ("The runs").
 - Coverage: a build configured with `-DCIV3_COVERAGE=ON` counts the calls of
   every function of the recompiled modules, and `CIV3R_COVERAGE=<file>` writes
   the counts at exit, with each called function's address and name
@@ -1423,8 +1378,8 @@ functions and sites of the game's exe.
 - `ctest --test-dir build` runs the unit tests, among them
   `runtime/test/guest_test.cpp` (NaN bit patterns and unaligned atomics, also
   with ARM64's code paths forced).
-- `civ3-tester` (`tools/tester/target/release/civ3-tester`, built with
-  `cargo build --release -p civ3-tester` from `tools/tester`) checks the
+- `civ3-tester` (`tools/tester/target/release/civ3-tester`, built as
+  `tools/tester/README.md`, "Running", says) checks the
   recompiler instruction by instruction against its reference, the original
   code run on the host CPU by a small x86-32 to x86-64 translator
   (`tools/tester/crates/engine/src/dbt/`): `tools/tester/README.md`,

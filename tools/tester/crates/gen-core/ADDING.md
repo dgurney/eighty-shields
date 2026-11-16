@@ -64,8 +64,8 @@ pub fn module() -> Module {
   objects call through their vtables. The slot's place is `registry::COPY_SLOTS`.
 - `dedicated`: `Dedicated { group, names, make }`, tests of their own that are no
   override's states. `make` gets `&mut Gen` (`prepare`, `guest`, `root_copy`,
-  `closure_copies`, `init_of`, `slots_of`). `src/heap.rs` is one, `src/sequence.rs` shows
-  variants. The group's place is `registry::DEDICATED`.
+  `closure_copies`, `init_of`, `slots_of`). `gen-dedicated`'s `src/dcl.rs` is one. The
+  group's place is `registry::DEDICATED`.
 - `stubs`: `fn() -> Contribution`, the guests the module adds, under a label such as
   `"ui.engine_lines"`. The label is a key of the tables' fixed order: `Tables::finish`
   joins each list at its label's place, so a new label needs its joins there, and it panics

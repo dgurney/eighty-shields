@@ -159,6 +159,7 @@ package's data folder).
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the recompiler, runtime and platform layer fit together
 - [docs/ROADMAP.md](docs/ROADMAP.md): where the project is heading
+- [docs/testing.md](docs/testing.md): the checks a change must pass, the tools run on demand, and how to run them
 - [docs/re/](docs/re/): the rewrite's departures from the original, the stack and heap audits, and the install
 
 ## Prior art

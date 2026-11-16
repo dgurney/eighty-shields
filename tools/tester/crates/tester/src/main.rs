@@ -47,7 +47,7 @@ const USAGE: &str = "usage: civ3-tester [--game DIR] [--build-dir DIR] [--suites
        civ3-tester selfcheck [--game DIR] [--build-dir DIR] [-j N] [--long] [-v]
        civ3-tester assumptions [--game DIR] [--limit N]
        civ3-tester replay <spec> <shared object> [max failures printed per test]
-       civ3-tester all --scratch DIR [--game DIR] [--cxx COMPILER] [--fresh-ffmpeg] [--keep] [--skip PHASE,...]
+       civ3-tester all --scratch DIR [--game DIR] [--cxx COMPILER] [--fresh-ffmpeg] [--dependencies DIR] [--keep] [--skip PHASE,...]
        civ3-tester golden ... | savediff ... | savedebug ... | control ...";
 
 pub struct Args {

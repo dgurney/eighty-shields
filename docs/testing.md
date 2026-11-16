@@ -1,0 +1,292 @@
+# Running the checks
+
+How to run the project's checks: the gate that a change must pass, the
+instruments that answer other questions on demand or make data the tests read,
+the machine's lock for heavy work, profiling, prefix replay, verified
+checkpoints, and runs on Boat or in a container. What tests must hold to and
+which checks a change requires are `AGENTS.md`'s rules ("Testing"). The
+differential tester's specification is `tools/tester/README.md`; how the aids
+inside the game work (scripted input, the control socket, the hashes, the
+audits, coverage and the shadow check) is `docs/ARCHITECTURE.md`, "Testing
+aids".
+
+## The gate
+
+Which checks a change requires, by kind of change, is `AGENTS.md`'s table
+("Testing"). This section says what the whole suite runs.
+
+```sh
+civ3-tester all --scratch DIR [--game DIR] [--cxx COMPILER] [--fresh-ffmpeg] \
+    [--dependencies DIR] [--keep] [--skip PHASE,...]
+```
+
+runs the whole suite from this program's tree, with nothing kept between runs:
+the differential tests, the self-check, the game's two builds, their unit tests
+and the golden master, side by side under the machine's lock
+(`tools/tester/crates/tester/src/all.rs`). Its phases:
+
+| Phase | What it runs |
+|---|---|
+| `differential` | `civ3-tester` with its default suites (all of them), in the self-check's build directory once the self-check has compiled, so it takes the hand-written objects the self-check compiled |
+| `selfcheck` | `civ3-tester selfcheck` |
+| `configure` | CMake, `RelWithDebInfo` without `-g` (`-O2 -DNDEBUG`: the code a player's build runs, which the golden master judges), ccache off |
+| `build` | `ninja all Civ3RemasterWithout`: the build with overrides and the one without |
+| `ctest` | the game's unit tests |
+| `golden` | `golden check --no-build` of the two executables, with prefix replay off: a fresh process for every session |
+| `unit` | the tooling's `cargo test --workspace --release --locked` and `tools/tests/verify_test.py`, the verification's mutation probes |
+
+It prints one line per phase as it ends, with its wall and CPU time, then one
+verdict (`PASS in` or `FAIL in`, with the logs' folder). `DIR/civ3-all` holds
+everything and is emptied first; all but its logs go at the end, unless
+`--keep`. It compiles with `$CXX`, else `clang++` where it is, else `c++`:
+one compiler, so the second compiler's build is a build of its own
+(`AGENTS.md`, "Build and run"); Boat's `check` builds with both (below). FFmpeg's
+pinned libraries come from the user's cache unless `--fresh-ffmpeg`.
+`--dependencies DIR` takes the frozen dependency sources of a verified
+checkpoint (below). Full checkpoints retain `logs/timeline.tsv` with phase
+start/end, user/system CPU, largest process RSS, faults and block I/O. Lock
+wait precedes that timeline.
+
+When a completed run can be reused for a commit, and how to freeze its inputs
+while editing goes on, is `AGENTS.md`, "Checkpoints"; a verified checkpoint
+(below) is a run whose reuse a receipt proves.
+
+## The instruments
+
+Each answers one question, on demand, or makes data that the tests read. The
+filtered runs, the instruction suites, the unit tests and the golden check are
+parts of the gate run on their own. Most play the golden master's sessions, and
+so take the machine's lock.
+
+- **Filtered tester runs:** `civ3-tester --suites overrides --filter '<group>'`,
+  for the groups a change touches while working; `--again` runs the same tests
+  again after each edit of a hand-written file (`tools/tester/README.md`,
+  "Running").
+- **The recompiler's instruction suites:** `civ3-tester --suites
+  forms,edge,sweep,x87,blocks,funcs`, which `all`'s differential phase runs among
+  the rest: the lifted code against the original run on the CPU
+  (`tools/tester/README.md`, `docs/recomp-verification.md`).
+- **The tooling's unit tests:** `cargo test --workspace --release --locked`, from
+  `tools/tester`, which `all`'s unit phase runs.
+- **The golden master's hashes:** `civ3-tester golden [build dir [save dir]]`
+  plays the sessions (`tools/tests/golden-sessions.txt`; `golden list` prints
+  them) and prints their hashes, to compare against a baseline from the same
+  machine: the screen's text and the memory hashes are of one machine and its
+  library versions. It hashes each session's autosave; the second argument keeps
+  the saves, which `civ3-tester savediff` compares (`docs/ARCHITECTURE.md`,
+  "Testing aids").
+- **The golden check on its own:** `civ3-tester golden check` plays a build
+  tree's `Civ3Remaster` and `Civ3RemasterWithout` (or a `build` and a
+  `-DCIV3_OVERRIDES=OFF` `build-off`) side by side and compares them, as the
+  gate's golden phase does, but on the build trees given, which it brings up to
+  date first unless `--no-build`, and with prefix replay on (below).
+- **Map generation from many seeds:** `civ3-tester golden seeds`, beyond the
+  golden master's six maps (`docs/ARCHITECTURE.md`, "Testing aids").
+- **The shadow check:** `tools/tests/shadow.sh <build> <out> <function>,...`, on
+  a `-DCIV3_SHADOW=ON` build (Linux and macOS), runs each named hand-written
+  function beside its original at every call in the sessions and compares what
+  they leave. Its states are those of real games, which the overrides suite's
+  made-up worlds can't easily give the functions high in the call graph (the
+  turn, a player's start of turn); a path that no session reaches stays the
+  suite's alone (`docs/ARCHITECTURE.md`, "Testing aids").
+- **Real values:** `tools/tests/ranges.sh <build> <out>`, on a `-DCIV3_SHADOW=ON`
+  build, records the values that the sessions give the hand-written functions'
+  inputs and adds them to `tools/tester/data/ranges.bin`, which the overrides
+  suite checks its states against (`tools/tester/README.md`, "Real values"; the
+  script's header). Boat's `ranges` mode makes the build and the record there
+  (below).
+- **Coverage:** `tools/tests/coverage.sh <build> <out>`, on a
+  `-DCIV3_COVERAGE=ON` build, lists what the golden master's sessions run, by area
+  and by session, and the hand-written functions that no session reaches, which
+  the golden master doesn't check (`docs/ARCHITECTURE.md`, "Testing aids").
+- **The stack and heap audits:** on a `-DCIV3_STACK_AUDIT=ON
+  -DCIV3_OVERRIDES=OFF` build, `tools/tests/tool.sh golden audit [--verdict]
+  [--no-cache] [--sessions=...] <build> <out>` finds where the original's code
+  reads stack that nothing wrote since it was freed, scratch registers that
+  another function left, and heap bytes that nothing wrote;
+  `tools/tests/recomp.sh audit` and `heap-audit` make the tables of those reads.
+  `tools/tests/stack-poison.sh` gives those reads other values and compares the
+  outcome (the poison experiment, which a new golden-master session goes
+  through), and `tools/tests/stack-bisect.sh` finds the reads that change a
+  session (`docs/re/stack.md`, "The runs" and "What the reads change";
+  `docs/re/heap.md`).
+- **What hand-written functions keep:** `tools/tests/kept.sh [<audit build>]`
+  writes `tools/tester/data/kept.toml` from the stack audit's runs; the overrides
+  suite refuses a hand-written function that it lacks (`docs/re/stack.md`, "The
+  runs").
+- **Areas' issues:** `tools/tests/areas-issues.sh` checks the subsystems' `done`
+  and `rest` in `tools/tester/data/areas.toml` against `recomp report --check`
+  and the issues' states on GitHub. It needs `gh` and the network, so ctest runs
+  only the first half (the script's header).
+- **Other machines:** `tools/tests/container.sh` and `tools/tests/boat.sh`
+  (below).
+
+## The heavy lock
+
+Every tester run, filtered or not, `civ3-tester all`, and each `golden` command
+that plays sessions (`golden`, `golden check`, `golden seeds`, `golden audit`)
+takes the machine's lock for heavy work (`crates/golden/src/heavy.rs`) before it
+does anything, and runs at nice 19: a second run waits for it, and says which run
+holds it. It is an flock on `/tmp/civ3r-heavy-<uid>.lock`, which the processes
+a holder starts inherit; the kernel lets go of it when the last process holding
+it ends, however it ends. `golden lock <what> -- <command>...` runs a command
+under it. The game's test scripts take it through `tools/tests/heavy.sh`, which
+runs the script again under the lock unless it already holds it (a script
+another one runs), and gives it `limit_jobs`: the outermost script plays
+`CIV3R_JOBS` (by default one per CPU) sessions at a time, and a script it runs
+plays its own one after another. A Boat job holds the sandbox's own lock too (below).
+
+Each command's times start once it holds the lock: the tester's line per step
+(`made the tests in`, `compiled in`, `ran in` and the rest) and its total
+(`<seconds>s in all`), `all`'s line per phase and its `PASS in` or `FAIL in`
+line, and `golden check`'s `ran in`, which also covers
+bringing its builds up to date. Plain `golden`, `golden seeds` and `golden
+audit` print no total. The rest of a run's wall time may be waiting for the
+lock.
+
+## Profiling and equivalence checks
+
+`--profile=DIR` records sampled exclusive thread CPU and wall time by test group
+and phase (generation, invariants, real values, reset/fill, reference, lifted,
+comparison, coverage and fill audit). The default interval is 64 states;
+`--profile-every=N` changes it. Sampling uses state indices and takes no RNG
+draws. All states still run every check. These are sampled measurements, not
+exact totals or elapsed time labelled as CPU. Worker resource files give actual
+user/system CPU, peak process RSS, page faults, filled and explicitly copied
+bytes, comparison span lengths, and reference translation-cache counters.
+Comparison span lengths include retried comparisons and do not measure physical
+memory traffic. Compiler process files distinguish lifted/runtime, hand-written,
+planted, prefix, preprocessing, compiler identity and link work, and object-cache
+hits. `all` also writes its
+overlapping phase timeline, including actual child CPU and largest-process RSS.
+
+`CIV3R_NATIVE_PROFILE=DIR` records native replay's script intervals, nested
+hash/presentation/audio CPU, and process resources. Script intervals are
+inclusive; nested spans are exclusive. `--profile` covers the golden runner's
+processes and save normalization/hashing too. Compare profiling enabled and
+disabled on identical frozen workloads when reporting its overhead.
+
+`CIV3R_STATE_PROOF=DIR` writes a streaming SHA-256 receipt for each generated
+test: ordered execution inputs, complete RNG state after each state, ownership,
+reachability and real-value findings, with the state count. It retains no state
+pool. Use identical seeds and test selections when comparing implementations;
+proof hashing is separate from performance measurements.
+
+Boat's `--profile`, `--native-profile` and `--state-proof` place these artifacts
+in its run's results (below).
+
+## Prefix replay
+
+Linux headless golden checks share deterministic prefixes by default;
+`CIV3R_PREFIX_REPLAY=0` forces fresh playback. Sessions
+with the same executable, options, save, seeded autosaves, INI and first command
+form a group. A group is cut, in session order, into parts of at most
+jobs / (2 × workers) sessions (at least one; `CIV3R_JOBS` sets the workers), so
+that no worker's chain outlasts fresh playback on a machine with many CPUs
+(`units` in `crates/golden/src/play.rs`). Each part of two or more shares its
+longest expanded script prefix, and a part of one plays fresh, so a run with
+fewer than four plays per worker replays nothing. Each executable executes its
+own prefix. A quiescent single-threaded root forks private suffixes, including guest
+and HLE memory, RNGs, virtual time, pending input and a copied overlay with
+independent file positions and named-object locks. Headless replay disables
+SDL's desktop D-Bus connection. A root and its children, which play their
+suffixes one after another, take one worker;
+all observations remain in the original session order. Unsupported resources,
+devices, audits and instrumentation use fresh processes. A root that never
+branches, such as an executable built before prefix replay (a
+`Civ3RemasterWithout` that `ninja` left stale, as it is not in the default
+target), has its sessions played fresh. No process snapshots
+persist between runs. `CIV3R_PREFIX_CROSSCHECK=1` additionally replays every
+branched session fresh and fails on any report disagreement. It checks only the
+sessions that replay, so on a short `--sessions` list lower `CIV3R_JOBS`.
+
+So plain `golden`, `golden check` and `golden seeds` replay prefixes, but for
+what needs fresh processes (`prefix_rejection` in `crates/golden/src/play.rs`):
+a host other than Linux, watch mode, the audits' logs, coverage, the shadow
+check, ranges, the value dumps and value coverage, and any `CIV3R_` variable it
+doesn't know, such as `CIV3R_NATIVE_PROFILE` and `CIV3R_STATE_PROOF`. `golden
+audit` always plays fresh, `all` sets `CIV3R_PREFIX_REPLAY=0` for its golden
+phase, and a verified checkpoint, which runs `all`, removes both variables.
+
+## Verified checkpoints
+
+`tools/tests/boat.sh <id> verified --dependencies <frozen-build>/_deps` runs the
+explicit checkpoint-reuse mode. It hashes the complete source, assets, frozen
+dependency sources, toolchain/system files, relevant environment and shared
+build inputs, and retains the manifest and successful logs. Source, dependency
+and asset file times are inputs too. A traced fresh audit must have no unresolved filesystem or
+network dependencies and no changing source/system inputs before it can issue a
+reusable receipt. Boat keeps the foreground audit in a stable cgroup and keys
+its resource limits. The explicitly listed kernel resource files key their
+presence, permissions and values; their synthetic inode timestamps are not
+resource settings. Ordinary files, including system headers, still key mtime.
+The dependency directory supplies CMake's source dependencies;
+objects and all sessions still run fresh. Its dedicated scratch tree (including
+HOME and temporary files) is cleared first; compiler dates use SOURCE_DATE_EPOCH=0.
+The audit uses the installed system/Rust tool PATH, excluding Boat's live monitor directory.
+Bootstrap Cargo dependency reports use fixed output times; their bytes remain keyed.
+Cargo gets a private copy of the keyed registry and fresh Rust outputs, keeping
+its mutable bookkeeping and user configuration out of the audit's inputs.
+`--fresh` forces execution. Reuse rechecks content and
+evidence integrity, and labels the result `reused exact evidence`, with its
+original run. Executions say `executed now`; failures say `not covered`. The
+evidence cache evicts whole receipts above `--max-bytes` (1 GiB by default).
+
+`civ3-tester all` remains the fresh audit, with every phase and check and fresh
+processes for every game session. It also
+accepts `--dependencies DIR` for an explicitly frozen dependency source set.
+Changes to dependency discovery or receipt validation need a fresh audit and
+the verification mutation probes, which are part of the `unit` phase.
+
+## Boat
+
+When to use Boat, what `tools/tests/boat.sh <sandbox-id> <mode> [arguments]`
+does and how to make and end a sandbox are `AGENTS.md`'s ("Testing on Boat").
+Each run also resumes the sandbox and extends its time to live to 7200 s. Its
+snapshot is the files that `git ls-files` lists, tracked and untracked but not
+ignored, and the record of what was tested is `source.txt` (the commit, `git
+status`, the snapshot's hash and the command) and `changes.patch`, beside the
+results and `run.log` in `build-boat/<run>/`. On the sandbox each job
+takes `run.lock` (in `/home/user/civ3-tests`) for its whole run, builds the
+tools and runs under the heavy lock, with every CPU.
+
+| Mode | What it runs |
+|---|---|
+| `setup` | Once: the build's packages, with apt, and a copy of the install (`CIV3_DIR`, else `game_gog`). |
+| `check [--reuse-builds=<dir>] [golden check options]` | For Clang, then GCC: a build (`all` and `Civ3RemasterWithout`, without the shadow check, the stack audit or coverage), `ctest` and `golden check --no-build`, whose hashes come back in `golden-clang/` and `golden-gcc/`. `--sessions=benchmark` makes a shorter game check. `--reuse-builds=<dir>`, given first, keeps the builds in the sandbox's `<dir>/build-<compiler>` instead of the run's folder. |
+| `tester [arguments]` | `civ3-tester [arguments]`: `--suites overrides --filter '<group>'`, `selfcheck`, a `golden` command. |
+| `all [arguments]` | `civ3-tester all --scratch <run>/work [arguments]`, whose logs come back in `all/`. |
+| `ranges [--sessions=...]` | A Clang `-DCIV3_SHADOW=ON` build in the sandbox's `build-ranges`, then `ranges.sh` with `--merged=`: each session's record comes back in `ranges/`, and `ranges.bin` holds this run's records alone, not added to the repository's. |
+| `verified --dependencies <dir> [--fresh] [--max-bytes N]` | A verified checkpoint (above), with `tools/tests/verify.py`; its manifest, receipt and logs come back in `verified/`. |
+
+Every mode but `setup` takes these, anywhere among its arguments:
+
+- `--profile`, `--native-profile`, `--state-proof`: `CIV3R_PROFILE`,
+  `CIV3R_NATIVE_PROFILE` and `CIV3R_STATE_PROOF` in the results' `profile/`,
+  `profile-native/` and `state-proof/` ("Profiling and equivalence checks").
+  `verified` profiles in any case, into `verified/logs/profile/` and
+  `verified/logs/native-profile/`, whatever these say.
+- `--prefix-crosscheck`: `CIV3R_PREFIX_CROSSCHECK=1`, with
+  `CIV3R_PREFIX_REPLAY=1` ("Prefix replay"). It has
+  an effect only where sessions are played with prefix replay: `check`, and
+  `tester` running `golden`, `golden check` or `golden seeds`. In `all`,
+  `verified` and `ranges` they play fresh, as they do beside `--native-profile`
+  or `--state-proof`, and it checks nothing.
+
+Files stay under `/home/user/civ3-tests` (`game`, `cache`, `runs`, and the
+`source` that each job installs), since Boat's `/tmp` and `~/.cache` are
+disposable.
+
+The sandbox has no GPU. For a desktop check, set `[Presentation]
+Backend=renderer` in the file named by `CIV3R_SETTINGS`, with `CIV3R_HEADLESS=0`,
+`SDL_VIDEO_DRIVER=x11` and `SDL_RENDER_DRIVER=software`; the desktop is
+`DISPLAY=:0`.
+
+## Containers
+
+`tools/tests/container.sh <arm64|amd64> <command>` builds and tests in a Fedora
+45 container: arm64 under qemu-user, amd64 natively, from the same repositories,
+so that the golden master's hashes of the two architectures can be compared. Its
+commands build the image, list its packages, run `guest_test`, the tester (amd64
+only: its reference needs an x86-64 CPU) or the game's build, ctest and golden
+master, or open a shell; the script's header says how.

@@ -65,7 +65,6 @@ if [[ ${1:-} == --remote || ${1:-} == --worker ]]; then
 		--profile) export CIV3R_PROFILE=$run/results/profile ;;
 		--native-profile) export CIV3R_NATIVE_PROFILE=$run/results/profile-native ;;
 		--state-proof) export CIV3R_STATE_PROOF=$run/results/state-proof ;;
-		--prefix-replay) export CIV3R_PREFIX_REPLAY=1 ;;
 		--prefix-crosscheck) export CIV3R_PREFIX_REPLAY=1 CIV3R_PREFIX_CROSSCHECK=1 ;;
 		*) forward+=("$arg") ;;
 		esac

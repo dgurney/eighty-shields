@@ -1,10 +1,6 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
 
 [hand-written]
-exit = { frame = [], registers = [] }
-atexit = { frame = [], registers = [] }
-_unlock = { frame = [], registers = [] }
-_lock = { frame = [], registers = [] }
 _access = { frame = [], registers = [] }
 _chmod = { frame = [], registers = [] }
 _fflush_lk = { frame = [], registers = [] }
@@ -15,9 +11,11 @@ _findfirst = { frame = [], registers = [] }
 _findnext = { frame = [], registers = [] }
 _flsbuf = { frame = [], registers = [] }
 _ftol = { frame = [], registers = ["edx"] }
+_lock = { frame = [], registers = [] }
 _mkdir = { frame = [], registers = [] }
 _output = { frame = [], registers = [] }
 _ungetc_lk = { frame = [], registers = [] }
+_unlock = { frame = [], registers = [] }
 advisor_advice = { frame = [], registers = [] }
 advisor_button_sprites_destroy = { frame = [], registers = [] }
 advisor_button_sprites_initialize = { frame = [], registers = [] }
@@ -169,6 +167,7 @@ arena_new = { frame = [], registers = [] }
 arena_object_delete = { frame = [], registers = [] }
 arena_reset = { frame = [], registers = [] }
 arena_resize = { frame = [], registers = [] }
+atexit = { frame = [], registers = [] }
 autosave = { frame = [], registers = [] }
 barracks_icon_destroy = { frame = [], registers = [] }
 barracks_icon_initialize = { frame = [], registers = [] }
@@ -1348,6 +1347,7 @@ espionage_start_tech_theft = { frame = [], registers = [] }
 espionage_steal_plans = { frame = [], registers = [] }
 espionage_steal_tech = { frame = [], registers = [] }
 espionage_steal_world_map = { frame = [], registers = [] }
+exit = { frame = [], registers = [] }
 exit_box_sprite_destroy = { frame = [], registers = [] }
 exit_box_sprite_initialize = { frame = [], registers = [] }
 exit_x_sprites_destroy = { frame = [], registers = [] }
@@ -1951,7 +1951,6 @@ main_menu_pick = { frame = [], registers = [] }
 main_screen_abandon_city = { frame = [], registers = [] }
 main_screen_ambient_sound = { frame = [], registers = [] }
 main_screen_assemble_units = { frame = [], registers = [] }
-main_screen_auto_precision_strike = { frame = [], registers = [] }
 main_screen_auto_air_bombard = { frame = [], registers = [] }
 main_screen_auto_bombard = { frame = [], registers = [] }
 main_screen_auto_city_actions = { frame = [], registers = [] }
@@ -1960,6 +1959,7 @@ main_screen_auto_clear_forest = { frame = [], registers = [] }
 main_screen_auto_clear_pollution = { frame = [], registers = [] }
 main_screen_auto_clear_swamp = { frame = [], registers = [] }
 main_screen_auto_irrigate = { frame = [], registers = [] }
+main_screen_auto_precision_strike = { frame = [], registers = [] }
 main_screen_auto_save_city_tiles = { frame = [], registers = [] }
 main_screen_auto_save_tiles = { frame = [], registers = [] }
 main_screen_auto_trade_routes = { frame = [], registers = [] }
@@ -1973,7 +1973,6 @@ main_screen_build_outpost = { frame = [], registers = [] }
 main_screen_build_radar_tower = { frame = [], registers = [] }
 main_screen_cancel = { frame = [], registers = [] }
 main_screen_center_on = { frame = [], registers = [] }
-main_screen_scroll_to = { frame = [], registers = [] }
 main_screen_choose_player = { frame = [], registers = [] }
 main_screen_cities_popup = { frame = [], registers = [] }
 main_screen_city_box_at = { frame = [], registers = [] }
@@ -2068,6 +2067,7 @@ main_screen_right_up = { frame = [], registers = [] }
 main_screen_road_to_tile = { frame = [], registers = [] }
 main_screen_route_key = { frame = [], registers = [] }
 main_screen_save_scroll_speed = { frame = [], registers = [] }
+main_screen_scroll_to = { frame = [], registers = [] }
 main_screen_select_unit = { frame = [], registers = [] }
 main_screen_sentry_wait = { frame = [], registers = [] }
 main_screen_set_mode = { frame = [], registers = [] }
@@ -2888,8 +2888,8 @@ player_strategic_value = { frame = [], registers = [] }
 player_strategy_units_on = { frame = [], registers = [] }
 player_suggest_research = { frame = [], registers = [] }
 player_take_goody_hut = { frame = [], registers = [] }
-player_tech_cost = { frame = [], registers = [] }
 player_tech_chain_depth = { frame = [], registers = [] }
+player_tech_cost = { frame = [], registers = [] }
 player_tech_reachable = { frame = [], registers = [] }
 player_tech_to_make_up = { frame = [], registers = [] }
 player_text_color = { frame = [], registers = [] }
@@ -4007,9 +4007,9 @@ tile_get_overlays = { frame = [], registers = [] }
 tile_get_resource = { frame = [], registers = [] }
 tile_get_rivers = { frame = [], registers = [] }
 tile_get_territory = { frame = [], registers = [] }
-tile_get_victory_location = { frame = [], registers = [] }
 tile_get_unknown_24 = { frame = [], registers = [] }
 tile_get_unknown_34 = { frame = [], registers = [] }
+tile_get_victory_location = { frame = [], registers = [] }
 tile_has_airfield = { frame = [], registers = [] }
 tile_has_barricade = { frame = [], registers = [] }
 tile_has_building = { frame = [], registers = [] }
@@ -4079,9 +4079,9 @@ tile_set_terrain = { frame = [], registers = [] }
 tile_set_terrain_at = { frame = [], registers = [] }
 tile_set_territory = { frame = [], registers = [] }
 tile_set_unit = { frame = [], registers = [] }
-tile_set_victory_location = { frame = [], registers = [] }
 tile_set_unknown_24 = { frame = [], registers = [] }
 tile_set_unknown_34 = { frame = [], registers = [] }
+tile_set_victory_location = { frame = [], registers = [] }
 tile_set_water_base = { frame = [], registers = [] }
 tile_stage = { frame = [], registers = [] }
 tile_start_effect = { frame = [], registers = [] }

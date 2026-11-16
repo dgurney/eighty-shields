@@ -34,6 +34,9 @@ pub struct Options {
     pub keep_saves: Option<PathBuf>,
     /// The audits' logs: an environment variable's value per session.
     pub logs: LogDirs,
+    /// Each session in a process of its own, never from another's prefix: the audits
+    /// observe the whole run, and a poisoned run is compared with a clean one.
+    pub fresh: bool,
     pub jobs: usize,
 }
 
@@ -310,6 +313,7 @@ fn same_fixture(a: &Job, b: &Job) -> bool {
 fn prefix_rejection(o: &Options) -> Option<String> {
     if !cfg!(target_os = "linux") { return Some("requires Linux".into()); }
     if o.watch { return Some("watch mode".into()); }
+    if o.fresh { return Some("the stack audit's runs use fresh processes".into()); }
     let l = &o.logs;
     if [&l.stack_audit, &l.heap_audit, &l.coverage, &l.shadow, &l.ranges, &l.value_dump, &l.value_coverage].iter().any(|v| v.is_some()) {
         return Some("audit or coverage logs require fresh processes".into());
@@ -330,7 +334,7 @@ fn groups(jobs: &[Job]) -> Vec<Vec<usize>> {
         let safe = enabled && match prefix_rejection(j.options) {
             None => true,
             Some(reason) => {
-                if declined.insert(j.options as *const Options as usize) {
+                if declined.insert(reason.clone()) {
                     eprintln!("prefix replay fallback: {reason}");
                 }
                 false
@@ -350,10 +354,12 @@ fn groups(jobs: &[Job]) -> Vec<Vec<usize>> {
     groups
 }
 
-fn prefix_group(jobs: &[Job], group: &[usize]) -> Result<Option<Vec<Report>>, String> {
-    if group.len() < 2 { return Ok(None); }
-    if group.iter().any(|k| jobs[*k].session.script.trim_start().starts_with('@')) { return Ok(None); }
-    let first = &jobs[group[0]];
+/// The steps that a group's sessions can play once, from one root: none for a single
+/// session, a script read from a file, or one that takes screenshots, opens a dialog
+/// or times its steps.
+fn shared_steps(jobs: &[Job], group: &[usize]) -> usize {
+    if group.len() < 2 { return 0; }
+    if group.iter().any(|k| jobs[*k].session.script.trim_start().starts_with('@')) { return 0; }
     let all: Vec<Vec<&str>> = group.iter().map(|k| steps(jobs[*k].session)).collect();
     let mut cut = 0;
     for k in 0..all.iter().map(Vec::len).min().unwrap() {
@@ -361,7 +367,58 @@ fn prefix_group(jobs: &[Job], group: &[usize]) -> Result<Option<Vec<Report>>, St
         cut += 1;
     }
     cut = cut.min(all.iter().map(Vec::len).min().unwrap().saturating_sub(1));
-    if cut == 0 || all.iter().flatten().any(|s| s.starts_with("shot ") || s.starts_with("pshot ") || s.starts_with("dialog ") || s.split_whitespace().next().is_some_and(|w| w.parse::<u64>().is_ok())) { return Ok(None); }
+    if all.iter().flatten().any(|s| s.starts_with("shot ") || s.starts_with("pshot ") || s.starts_with("dialog ") || s.split_whitespace().next().is_some_and(|w| w.parse::<u64>().is_ok())) { return 0; }
+    cut
+}
+
+/// Sessions played together, in one worker: from one root's prefix of `cut` steps, or
+/// each fresh where `cut` is 0.
+#[derive(Debug, PartialEq)]
+struct Unit {
+    members: Vec<usize>,
+    cut: usize,
+}
+
+/// How the jobs are played, decided from the job list and the worker budget alone, so
+/// a run plays the same schedule every time and nothing estimates it from earlier ones.
+///
+/// A unit plays its sessions' shared prefix once, from a root that then plays their
+/// suffixes one after another (hle/src/prefix.cpp). That saves the prefix's CPU for all
+/// but one of them, and makes one worker's chain longer than any of its sessions, which
+/// starts where its first session would. So a unit holds at most half a worker's fair
+/// share of the sessions, jobs / (2 * budget): on 24 workers, chains of 2 of the 109
+/// sessions and of 4 of `golden check`'s 218 plays, on 4 workers whole groups. Whole
+/// groups made 24 workers slower than fresh playback (63 s against 47 s; the 11 spies
+/// sessions alone took 58 s, the 3 doomstacked ones 48 s). Playing a group's suffixes
+/// side by side instead, from a root that held several workers, kept workers idle while
+/// a group waited for enough of them and while its longest suffix ended, and made 8
+/// workers slower than fresh playback (71 s against 61 s). A group is cut in its
+/// sessions' order, as evenly as it divides; a part that cannot share a prefix
+/// (`shared_steps`) and a part of one session play fresh. Units start in the order of
+/// their first session, each in a worker of its own, so that no more than `budget`
+/// games are ever live.
+fn units(jobs: &[Job], groups: Vec<Vec<usize>>, budget: usize) -> Vec<Unit> {
+    let most = (jobs.len() / (2 * budget.max(1))).max(1);
+    let mut out = Vec::new();
+    for g in groups {
+        let n = g.len().div_ceil(most);
+        let mut rest = &g[..];
+        for k in 0..n {
+            let (part, after) = rest.split_at(g.len() / n + usize::from(k < g.len() % n));
+            rest = after;
+            match shared_steps(jobs, part) {
+                0 => out.extend(part.iter().map(|k| Unit { members: vec![*k], cut: 0 })),
+                cut => out.push(Unit { members: part.to_vec(), cut }),
+            }
+        }
+    }
+    out
+}
+
+fn prefix_group(jobs: &[Job], unit: &Unit) -> Result<Option<Vec<Report>>, String> {
+    let (group, cut) = (&unit.members, unit.cut);
+    let first = &jobs[group[0]];
+    let all: Vec<Vec<&str>> = group.iter().map(|k| steps(jobs[*k].session)).collect();
     let root = first.options.work.join(format!("prefix-{}{}", first.tag, first.session.name));
     std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
     let mut plan = format!("{cut}\n");
@@ -380,9 +437,18 @@ fn prefix_group(jobs: &[Job], group: &[usize]) -> Result<Option<Vec<Report>>, St
     let plan_path = root.join("plan.tsv");
     std::fs::write(&plan_path, plan).map_err(|e| e.to_string())?;
     let (status, prefix, _) = launch(first.exe, first.session, first.options, &root, Some(&plan_path))?;
-    if status.code() == Some(77) {
-        eprintln!("{}: fresh replay fallback: {}", first.session.name, prefix.lines().last().unwrap_or("snapshot unavailable"));
-        let _ = std::fs::remove_dir_all(root);
+    // The root writes a branch's status when the branch ends. With none, it never
+    // branched: an executable built before prefix replay plays the whole script and
+    // ignores the plan (a Civ3RemasterWithout that `ninja` left stale, as it is
+    // EXCLUDE_FROM_ALL), and a root may end before the cut.
+    let declined = if status.code() == Some(77) {
+        Some(prefix.lines().last().unwrap_or("snapshot unavailable").to_owned())
+    } else if !dirs.iter().any(|d| d.join("branch.log.status").exists()) {
+        Some(format!("{} did not branch at step {cut} ({status})", first.exe.display()))
+    } else { None };
+    if let Some(why) = declined {
+        eprintln!("{}{}: fresh replay fallback: {why}", first.tag, first.session.name);
+        for d in dirs.iter().chain([&root]) { let _ = std::fs::remove_dir_all(d); }
         return Ok(None);
     }
     let crosscheck = std::env::var("CIV3R_PREFIX_CROSSCHECK").is_ok_and(|s| s == "1");
@@ -412,10 +478,32 @@ fn prefix_group(jobs: &[Job], group: &[usize]) -> Result<Option<Vec<Report>>, St
     Ok(Some(out))
 }
 
-/// Plays the jobs, as many at once as `jobs`, refilling a slot as soon as a game ends;
-/// the reports are in the jobs' order.
+/// Plays a unit's sessions, giving `done` each report with its job's place.
+fn play_unit(jobs: &[Job], unit: &Unit, done: &dyn Fn(usize, Report)) {
+    let played = if unit.cut > 0 { prefix_group(jobs, unit) } else { Ok(None) };
+    for (n, id) in unit.members.iter().enumerate() {
+        let j = &jobs[*id];
+        let dir = j.options.work.join(format!("{}{}", j.tag, j.session.name));
+        let r = match &played {
+            Ok(Some(reports)) => Ok(reports[n].clone()),
+            Ok(None) => std::fs::create_dir_all(&dir).map_err(|e| e.to_string()).and_then(|()| session(j.exe, j.session, j.options, &dir)),
+            Err(e) => Err(e.clone()),
+        };
+        let _ = std::fs::remove_dir_all(&dir);
+        done(*id, r.unwrap_or_else(|e| Report { lines: Vec::new(), error: Some(e) }));
+    }
+}
+
+/// Plays the jobs, as many at once as `jobs`, refilling a slot as soon as a game ends
+/// (`units`); the reports are in the jobs' order.
 pub fn all(jobs: &[Job], max: usize) -> Vec<Report> {
-    let groups = groups(jobs);
+    all_then(jobs, max, |_, _| {})
+}
+
+/// The same, with `done` called with each job's place and report as soon as it has
+/// one: what it keeps of a job stays kept if a later one never ends.
+pub fn all_then(jobs: &[Job], max: usize, done: impl Fn(usize, &Report) + Sync) -> Vec<Report> {
+    let units = units(jobs, groups(jobs), max);
     let next = AtomicUsize::new(0);
     let results: Mutex<Vec<Option<Report>>> = Mutex::new(jobs.iter().map(|_| None).collect());
     std::thread::scope(|scope| {
@@ -423,20 +511,11 @@ pub fn all(jobs: &[Job], max: usize) -> Vec<Report> {
             scope.spawn(|| {
                 loop {
                     let k = next.fetch_add(1, Ordering::Relaxed);
-                    let Some(group) = groups.get(k) else { return };
-                    let played = prefix_group(jobs, group);
-                    for (n, id) in group.iter().enumerate() {
-                        let j = &jobs[*id];
-                        let dir = j.options.work.join(format!("{}{}", j.tag, j.session.name));
-                        let r = match &played {
-                            Ok(Some(reports)) => Ok(reports[n].clone()),
-                            Ok(None) => std::fs::create_dir_all(&dir).map_err(|e| e.to_string()).and_then(|()| session(j.exe, j.session, j.options, &dir)),
-                            Err(e) => Err(e.clone()),
-                        };
-                        let r = r.unwrap_or_else(|e| Report { lines: Vec::new(), error: Some(e) });
-                        let _ = std::fs::remove_dir_all(&dir);
-                        results.lock().unwrap()[*id] = Some(r);
-                    }
+                    let Some(unit) = units.get(k) else { return };
+                    play_unit(jobs, unit, &|id, r| {
+                        done(id, &r);
+                        results.lock().unwrap()[id] = Some(r);
+                    });
                 }
             });
         }
@@ -484,5 +563,121 @@ mod tests {
         assert_eq!(logs.child("off").ranges, Some(PathBuf::from("records/off")));
         assert_eq!(logs.child("off").coverage, Some(PathBuf::from("coverage/off")));
         assert_eq!(logs.child("on").shadow, None);
+    }
+
+    fn session_of(name: &str, hashes: usize, script: &str) -> Session {
+        Session { name: name.into(), hashes, script: script.into(), ..Session::default() }
+    }
+
+    #[test]
+    fn units_cut_groups_into_chains_of_half_a_workers_share() {
+        let o = Options::default();
+        let mut s: Vec<Session> = "abcde".chars().map(|c| session_of(&c.to_string(), 1, &format!("wait idle;hash;key {c};quit"))).collect();
+        s.push(session_of("f", 1, "wait idle;shot f.png;quit"));
+        s.push(session_of("g", 1, "wait idle;hash;quit"));
+        s.extend((0..5).map(|k| session_of(&format!("single{k}"), 1, "hash;quit")));
+        let jobs: Vec<Job> = s.iter().map(|s| Job { exe: Path::new("on"), session: s, options: &o, tag: String::new() }).collect();
+        let groups = || [vec![0, 1, 2, 3, 4], vec![5, 6]].into_iter().chain((7..12).map(|k| vec![k])).collect::<Vec<_>>();
+        let shared = |m: &[usize]| Unit { members: m.to_vec(), cut: 2 };
+        let fresh = |k: usize| Unit { members: vec![k], cut: 0 };
+        // 12 jobs: at most 6, 3, 2 and 1 sessions a unit.
+        for (budget, first) in [
+            (0, vec![shared(&[0, 1, 2, 3, 4])]),
+            (1, vec![shared(&[0, 1, 2, 3, 4])]),
+            (2, vec![shared(&[0, 1, 2]), shared(&[3, 4])]),
+            (3, vec![shared(&[0, 1]), shared(&[2, 3]), fresh(4)]),
+            (4, (0..5).map(fresh).collect()),
+            (24, (0..5).map(fresh).collect()),
+        ] {
+            let u = units(&jobs, groups(), budget);
+            assert_eq!(u, units(&jobs, groups(), budget));
+            assert_eq!(u.iter().flat_map(|u| u.members.clone()).collect::<Vec<_>>(), (0..12).collect::<Vec<_>>());
+            assert_eq!(u[..first.len()], first, "budget {budget}");
+            // The group that takes a screenshot plays fresh, as do single sessions.
+            assert_eq!(u[first.len()..], (5..12).map(fresh).collect::<Vec<_>>()[..]);
+        }
+    }
+
+    /// A stand-in for the game: a `hash` step prints hashes named by its place in the
+    /// whole script. With a plan, unless it `ignores` it as a game built before prefix
+    /// replay does, it plays the prefix, then each branch into its log, as the game's
+    /// root does.
+    #[cfg(unix)]
+    fn fake_game(dir: &Path, ignores: bool) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let script = format!(r#"#!/bin/sh
+n=0
+play() {{
+	IFS=';'
+	for s in $1; do
+		IFS=' '
+		if [ "$n" -lt "$2" ] && [ "$s" = hash ]; then echo "value hash $n"; echo "screen hash $n"; fi
+		n=$((n+1))
+	done
+}}
+if [ -z "$CIV3R_PREFIX_PLAN" ] || {ignores}; then play "$CIV3R_SCRIPT" 1000; exit 0; fi
+read cut < "$CIV3R_PREFIX_PLAN"
+play "$CIV3R_SCRIPT" "$cut"
+tail -n +2 "$CIV3R_PREFIX_PLAN" | while IFS='	' read -r overlay suffix log; do
+	cp -R "$CIV3R_OVERLAY" "$overlay"
+	(n=$cut; play "$(cat "$suffix")" 1000) > "$log"
+	echo "0 0 0 0" > "$log.status"
+done
+"#);
+        let path = dir.join(if ignores { "ignores" } else { "forks" });
+        std::fs::write(&path, script).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+
+    /// Plays a group from a shared prefix with the stand-in, and each session fresh.
+    #[cfg(unix)]
+    fn replay_and_fresh(ignores: bool) -> (Option<Vec<Report>>, Vec<Report>, Vec<Report>) {
+        let dir = std::env::temp_dir().join(format!("civ3-golden-play-{}-{ignores}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = fake_game(&dir, ignores);
+        let o = Options { work: dir.join("work"), ..Options::default() };
+        let s = [
+            session_of("a", 2, "wait idle;hash;key a;hash;quit"),
+            session_of("b", 3, "wait idle;hash;key b;hash;hash;quit"),
+            session_of("c", 1, "wait idle;hash;key c;quit"),
+        ];
+        let jobs: Vec<Job> = s.iter().map(|s| Job { exe: &exe, session: s, options: &o, tag: "on-".into() }).collect();
+        let unit = Unit { members: vec![0, 1, 2], cut: shared_steps(&jobs, &[0, 1, 2]) };
+        assert_eq!(unit.cut, 2);
+        let replayed = prefix_group(&jobs, &unit).unwrap();
+        let played = Mutex::new(vec![Report::default(); 3]);
+        play_unit(&jobs, &unit, &|id, r| played.lock().unwrap()[id] = r);
+        let fresh = jobs.iter().map(|j| {
+            let d = dir.join("fresh").join(&j.session.name);
+            std::fs::create_dir_all(&d).unwrap();
+            session(j.exe, j.session, j.options, &d).unwrap()
+        }).collect();
+        std::fs::remove_dir_all(&dir).unwrap();
+        (replayed, played.into_inner().unwrap(), fresh)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_replayed_group_reports_what_fresh_playback_does() {
+        let (replayed, played, fresh) = replay_and_fresh(false);
+        let replayed = replayed.expect("the root branched");
+        assert!(fresh.iter().all(|r| r.error.is_none() && !r.lines.is_empty()), "{fresh:?}");
+        assert_eq!(fresh[1].lines, ["b: value hash 1", "b: screen hash 1", "b: value hash 3", "b: screen hash 3", "b: value hash 4", "b: screen hash 4"]);
+        for r in [&replayed, &played] {
+            assert_eq!(r.iter().map(|r| (&r.lines, &r.error)).collect::<Vec<_>>(), fresh.iter().map(|r| (&r.lines, &r.error)).collect::<Vec<_>>());
+        }
+    }
+
+    /// An executable built before prefix replay (a Civ3RemasterWithout that `ninja`
+    /// left stale) plays the root's whole script and never branches: its sessions play
+    /// fresh, not as failed branches.
+    #[cfg(unix)]
+    #[test]
+    fn a_root_that_never_branches_plays_its_sessions_fresh() {
+        let (replayed, played, fresh) = replay_and_fresh(true);
+        assert!(replayed.is_none());
+        assert!(fresh.iter().all(|r| r.error.is_none() && !r.lines.is_empty()), "{fresh:?}");
+        assert_eq!(played.iter().map(|r| (&r.lines, &r.error)).collect::<Vec<_>>(), fresh.iter().map(|r| (&r.lines, &r.error)).collect::<Vec<_>>());
     }
 }

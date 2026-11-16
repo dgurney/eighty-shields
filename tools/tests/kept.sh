@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Writes tools/tester/data/kept.toml, what each hand-written
 # function keeps of the original's frame and registers, from the stack
-# audit's runs (docs/re/stack.md): brings the audit build up to date, runs stack-audit.sh
-# on it (which gives the logs it kept of each session whose build,
+# audit's runs (docs/re/stack.md): brings the audit build up to date, runs
+# `golden audit` on it (which gives the logs it kept of each session whose build,
 # definition and the rest it depends on are unchanged: all of them after a
 # new hand-written function, the audit build having no overrides, all but
 # the new one after a session or a save added) and then
@@ -31,7 +31,7 @@ cached() { sed -n "s/^$2:[A-Z]*=//p" "$1/CMakeCache.txt"; }
 
 ninja -C "$build"
 game=$(cached "$build" CIV3_DIR)
-if ! CIV3_DIR=$game "$repo/tools/tests/stack-audit.sh" "$build" "$work/logs" >"$work/audit.txt" 2>&1; then
+if ! CIV3_DIR=$game "$repo/tools/tests/tool.sh" golden audit "$build" "$work/logs" >"$work/audit.txt" 2>&1; then
 	cat "$work/audit.txt" >&2
 	echo "kept.sh: the stack audit of $build failed" >&2
 	exit 1

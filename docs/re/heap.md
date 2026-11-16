@@ -57,7 +57,7 @@ host's read.
 The log has a line per reading instruction, the function it is in and that
 function's return address, the block (its allocation's return address, size
 and the read's offset in it), the state and the read's size and part, with a
-count. `tools/tests/stack-audit.sh` writes one per session to
+count. `golden audit` (`docs/re/stack.md`, "The runs") writes one per session to
 `<out>/heap/<session>.tsv`, beside the stack audit's, and
 
 ```sh

@@ -1,6 +1,6 @@
-//! The key of a session's logs in the stack audit (tools/tests/stack-audit.sh): a hash
-//! of everything they depend on, so that the audit, which takes long, can take them
-//! from an earlier run whose key was the same.
+//! The key of a session's logs in the stack audit (`golden audit`, src/audit.rs): a
+//! hash of everything they depend on, so that the audit, which takes long, can take
+//! them from an earlier run whose key was the same.
 //!
 //! The results depend on the game the build plays and on what plays and hashes it:
 //! - the build's executable without its debug information (and build ID, which hashes
@@ -8,12 +8,13 @@
 //!   leaves as it was;
 //! - the install: its executables, and the size and time of every other file;
 //! - the mode, a string: the audits' poison options;
-//! - the other files that play the sessions, the given ones;
+//! - how the audit plays and keeps them, by VERSION;
 //! - the shared libraries the executable loads (SDL and FreeType draw what the memory
 //!   hashes see, libm computes) and the CPU's features, which pick their code;
 //! - the session's own definition and the files it names.
 
 use crate::save::sha256;
+use crate::sessions::Session;
 use std::path::Path;
 use std::process::Command;
 
@@ -91,31 +92,30 @@ fn walk(dir: &Path, root: &Path, lines: &mut Vec<String>) -> Result<(), String> 
     Ok(())
 }
 
-/// A key per line of `listing` (each as `--list` prints a session: its name, the files
-/// its results depend on, its definition, tab-separated), printed as "<name> <key>".
-pub fn sessions(build: &Path, install: &Path, mode: &str, listing: &Path, files: &[String], repo: &Path, work: &Path) -> Result<(), String> {
+/// What the audit's code does to a session's results beyond what play.rs and save.rs
+/// do (which each session's key hashes): bumped by hand when it changes them, so that
+/// an edit elsewhere in the tool keeps the logs.
+const VERSION: &str = "audit session 3";
+
+/// A key per session, from its line of `golden list` (its name, the files its results
+/// depend on, its definition), as (name, key), in their order.
+pub fn sessions(build: &Path, install: &Path, mode: &str, sessions: &[&Session], repo: &Path, work: &Path) -> Result<Vec<(String, String)>, String> {
     let exe = build.join("Civ3Remaster");
-    let mut common = vec!["audit session 2".to_owned(), format!("mode={mode}"), format!("code {}", code_hash(&exe, work)?)];
+    let mut common = vec![VERSION.to_owned(), format!("mode={mode}"), format!("code {}", code_hash(&exe, work)?)];
     walk(install, install, &mut common)?;
-    for f in files {
-        // By its place in the repository, so that other checkouts' keys are the same.
-        let rel = Path::new(f).strip_prefix(repo).unwrap_or(Path::new(f));
-        common.push(format!("{} {}", rel.display(), file_hash(Path::new(f))?));
-    }
     for lib in libraries(&exe) {
         common.push(format!("library {lib} {}", file_hash(Path::new(&lib))?));
     }
     common.push(format!("cpu {}", cpu_features()));
-    let text = std::fs::read_to_string(listing).map_err(|e| format!("{}: {e}", listing.display()))?;
-    for line in text.lines() {
-        let mut fields = line.split('\t');
-        let name = fields.next().unwrap_or_default();
+    let mut keys = Vec::new();
+    for s in sessions {
+        let line = s.list_line();
         let mut lines = common.clone();
         lines.push(format!("session {line}"));
-        for f in fields.next().unwrap_or_default().split_whitespace() {
+        for f in line.split('\t').nth(1).unwrap_or_default().split_whitespace() {
             lines.push(format!("file {f} {}", file_hash(&repo.join(f))?));
         }
-        println!("{name} {}", sha256(lines.join("\n").as_bytes()));
+        keys.push((s.name.clone(), sha256(lines.join("\n").as_bytes())));
     }
-    Ok(())
+    Ok(keys)
 }

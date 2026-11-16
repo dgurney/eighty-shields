@@ -25,7 +25,7 @@
 #
 # A session's arguments, expanded, are all of this file that its results
 # depend on: the stack audit keeps each session's logs by them, the files they
-# name and the tool that plays them (tools/tests/stack-audit.sh), and a session
+# name and the tool that plays them (`golden audit`), and a session
 # added here leaves the others' as they were. So nothing else here may change
 # what a session does: the rest only builds the scripts.
 #

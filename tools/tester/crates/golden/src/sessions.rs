@@ -254,6 +254,44 @@ pub fn load(repo: &Path) -> Result<Vec<Session>, String> {
     parse(&text)
 }
 
+/// The load-<save> sessions' script: the save loaded, then saved again under the
+/// name the Save dialog offers.
+const LOAD_AGAIN: &str = "wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle\
+;click 726 232;wait idle;key ctrl+s;wait idle;key RETURN;wait idle;quit";
+
+/// The prefix of the sessions that the stack audit adds to the golden master's.
+pub const LOAD: &str = "load-";
+
+/// The stack audit's sessions (docs/re/stack.md, "The runs"): the golden master's,
+/// then load-<save> for each save of saves/, by name, which loads it and saves it
+/// again. Those are the audit's alone: the golden master has no use for them.
+pub fn audit(repo: &Path) -> Result<Vec<Session>, String> {
+    let mut all = load(repo)?;
+    let dir = repo.join("saves");
+    let mut saves: Vec<String> = std::fs::read_dir(&dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?
+        .flatten()
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| Path::new(n).extension().is_some_and(|x| x.eq_ignore_ascii_case("sav")))
+        .collect();
+    saves.sort();
+    for file in saves {
+        let save = format!("saves/{file}");
+        let stem = &file[..file.rfind('.').unwrap()];
+        let args = [("save", save.as_str()), ("autosaves", "0"), ("saved", "1"), ("script", LOAD_AGAIN)];
+        all.push(Session {
+            name: format!("{LOAD}{stem}"),
+            save: Some(save.clone()),
+            autosaves: 0,
+            saved: 1,
+            script: LOAD_AGAIN.to_owned(),
+            args: args.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect(),
+            ..Session::default()
+        });
+    }
+    Ok(all)
+}
+
 impl Session {
     /// A line of `--list`: its name, the files its results depend on (space-separated,
     /// relative to the repository) and its definition, tab-separated, which the stack

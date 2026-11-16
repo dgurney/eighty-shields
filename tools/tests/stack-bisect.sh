@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Finds the reads that a poison of the stack or heap audit (docs/re/stack.md,
 # "What the reads change"; docs/re/heap.md) changes a session through: plays
-# one of tools/tests/stack-audit.sh's sessions on a stack audit build clean
-# and poisoned, as `stack-audit.sh --verdict` does (tools/tests/audit-play.sh),
-# and if the value and screen hashes or the saves differ, finds each reading
+# one of the stack audit's sessions (`golden list --audit`) on a stack audit
+# build clean and poisoned, as `golden audit --verdict` does, and if the
+# value and screen hashes or the saves differ, finds each reading
 # instruction whose poisoning alone changes them, by limiting the poison to
 # ranges of them (CIV3R_STACK_AUDIT_POISON_AT; for heap:, the calls that
 # allocated the blocks read, CIV3R_HEAP_AUDIT_POISON_SITES):
@@ -28,8 +28,8 @@
 # clean ones in savediff.txt. A poisoned game that plays longer than
 # STACK_BISECT_TIMEOUT seconds (1200 by default) is stopped and counts as
 # changed: the poison made it go otherwise, as it did #328's run that did not
-# end. Needs CIV3_DIR. Exits 0 if the poison changes nothing, 1 if it does
-# or a game failed.
+# end. CIV3_DIR names the install (by default game_gog). Exits 0 if the
+# poison changes nothing, 1 if it does or a game failed.
 # Bash reads a script as it runs it: as one command, this one is read
 # whole first, so that editing it during a run does not change the run.
 {
@@ -39,14 +39,12 @@ repo=$(cd "$(dirname "$0")/../.." && pwd)
 # Under the lock, which runs this again with the same arguments: before
 # they are parsed.
 source "$repo/tools/tests/heavy.sh"
-source "$repo/tools/tests/audit-play.sh"
 usage="usage: $0 <build> <out> <session> stack:<byte>|registers:<byte>|heap:<byte>"
 if (($# != 4)); then
 	echo "$usage" >&2
 	exit 2
 fi
 build=$(cd "$1" && pwd) out=$2 session=$3 poison=$4
-: "${CIV3_DIR:?set CIV3_DIR to the Civilization III Complete install}"
 if ! grep -q '^CIV3_STACK_AUDIT:BOOL=ON' "$build/CMakeCache.txt"; then
 	echo "stack-bisect.sh: $build is not a stack audit build (-DCIV3_STACK_AUDIT=ON)" >&2
 	exit 2
@@ -66,35 +64,34 @@ out=$(cd "$out" && pwd)
 rm -rf "$out/clean" "$out/poisoned" "$out"/[0-9a-f]*-[0-9a-f]*
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+# The overlays too, which a game stopped for its time leaves.
+export CIV3R_GOLDEN_WORK=$work
 
 tool=$("$repo/tools/tests/tool.sh" --path)
-audit_sessions "$work/sessions"
-line=$(awk -F '\t' -v n="$session" '$1 == n' "$work/sessions")
-if [[ -z $line ]]; then
-	echo "stack-bisect.sh: no session $session (\`golden list\`, or load-<save> for a save of saves/)" >&2
+if ! "$tool" golden list --audit | cut -f1 | grep -xF -- "$session" >/dev/null; then
+	echo "stack-bisect.sh: no session $session (\`golden list --audit\`)" >&2
 	exit 2
 fi
-files=$(cut -f2 <<<"$line")
-# What a game run under `timeout` needs of this shell.
-export repo build tool CIV3_DIR audit_golden
 
 # play <tag> <mode> [<from>-<to>]: plays the session into $work/<tag>, clean
 # if the tag is, else poisoned (in the range, if one is given), and writes
 # its outcome, the lines the verdict compares, there. A poisoned game stopped
 # for its time has an outcome that says so.
 play() {
-	local tag=$1 mode=$2 range=${3:-} dir=$work/$1 set=() status=0
+	local tag=$1 mode=$2 range=${3:-} dir=$work/$1 set=() status=0 verdict=()
 	if [[ $tag != clean* ]]; then
 		set=("$var=$value")
 		[[ -n $range ]] && set+=("$at=$range")
 	fi
+	[[ $mode == verdict ]] && verdict=(--verdict)
 	mkdir -p "$dir"
-	# Its own process group, so that the time limit stops the game too.
+	# Its own process group, so that the time limit stops the game too. The
+	# ranges' runs would fill the cache with entries no other run takes.
 	env -u CIV3R_STACK_AUDIT_POISON -u CIV3R_HEAP_AUDIT_POISON -u CIV3R_STACK_AUDIT_POISON_AT \
 		-u CIV3R_HEAP_AUDIT_POISON_SITES "${set[@]}" \
 		timeout -k 10 "$([[ $tag == clean* ]] && echo 0 || echo "$limit")" \
-		bash -c 'set -euo pipefail; source "$repo/tools/tests/audit-play.sh"; audit_play "$@"' stack-bisect.sh \
-		"$mode" "$session" "$files" "$dir" </dev/null 2>"$dir.err" || status=$?
+		"$tool" golden audit --no-cache "${verdict[@]}" --sessions="$session" "$build" "$dir/result" \
+		</dev/null >/dev/null 2>"$dir.err" || status=$?
 	if ((status == 124 || status == 137)); then
 		echo "did not end in ${limit}s" >"$dir/outcome"
 		return
@@ -103,15 +100,8 @@ play() {
 		echo "stack-bisect.sh: $tag: the game failed" >&2
 		return 1
 	fi
-	{
-		grep -v ' state hash ' "$dir/result/golden.txt" || true
-		# The golden master's sessions' hashes have their saves'.
-		[[ $audit_golden == *" $session "* ]] && return
-		local save
-		for save in "$dir/result/saves"/*; do
-			[[ -e $save ]] && echo "save ${save##*/} $(sha256sum <"$save" | cut -d' ' -f1)"
-		done
-	} >"$dir/outcome"
+	# With its saves' hashes.
+	grep -v ' state hash ' "$dir/result/golden.txt" >"$dir/outcome" || true
 }
 
 # Plays the tags given as "<tag> <mode> [<range>]" at once, as many at a
