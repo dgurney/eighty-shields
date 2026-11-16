@@ -1487,6 +1487,16 @@ fn late_4(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
     }
+    // How far a city's units were drawn (city_draw_units, thiscall: the surface, the rectangle, the units
+    // to skip, drawn_at, compact and more), which the military advisor's city rows read after the call:
+    // written through drawn_at where it is given, as the function always does before it returns
+    // (civ3/ui/city_draw.cpp), a whole number of 0x20-wide icons that fit in the rectangle's width, up to
+    // 15, by the queue's value.
+    t.game("city_draw_units", g(6, cat(&[&RESULT, &l(&["push edx", "push ecx", "push eax",
+        "mov edx, dword ptr [esp+0x14]", "mov ecx, dword ptr [edx+8]", "sub ecx, dword ptr [edx]", "sar ecx, 5",
+        "and eax, 0xf", "cmp eax, ecx", "jle 1f", "mov eax, ecx", "1:", "test eax, eax", "jge 2f", "xor eax, eax", "2:",
+        "shl eax, 5", "mov edx, dword ptr [esp+0x1c]", "test edx, edx", "jz 3f", "mov dword ptr [edx], eax", "3:",
+        "pop eax", "pop ecx", "pop edx", "ret 24"])])).this().game());
     // The local player's slot, as a network game has it (1 to 7, or 0 for none: 0x00495ab0), the only game
     // its one tested caller asks it in (error_message's is_multiplayer).
     t.game("mp_local_player_slot", g(0, rl(&["and eax, 7", "ret"])).game());

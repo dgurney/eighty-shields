@@ -396,7 +396,6 @@ fn form(cx: &mut Cx) -> R<i64> {
         data.put(at, &words(&[0, table, table + ROW * ROW_COUNT, table + ROW * ROW_COUNT, made, if made != 0 { 3 } else { 0 }, if made != 0 { me } else { -1 }]));
     }
     menus(cx)?;
-    tile_marks(cx);
     // The advisors' form, which the leaders and the menus close: its slot 0x114.
     if let Some(&advisors) = cx.places.get("advisors") {
         let slots = table(cx, &[(0x114, "thiscall0")])?;
@@ -465,20 +464,6 @@ fn list_rows(cx: &mut Cx) -> R<i64> {
         bytes.extend_from_slice(&words(&[0, list, list + 40, list + 40, used, row_type, 1]));
     }
     place_bytes(cx, &bytes)
-}
-
-fn tile_marks(cx: &mut Cx) {
-    // And what city_draw_units' stub would have written of how far it drew, in a city row's frame.
-    let row = match cx.ctx.function.as_str() {
-        "military_advisor_draw_city_row" => Some(0),
-        "military_advisor_draw_cities" => Some(0x30),
-        "military_advisor_draw" => Some(0x18 + 0x30),
-        _ => return,
-    };
-    if let Some(depth) = row {
-        let drawn = cx.rng.choice(&[0, 0x40, 0x180, 0x1C0]);
-        cx.st.write(ESP0 - ESP_SHIFT - depth - 0x38C + 0x2C, &d(drawn));
-    }
 }
 
 // The military advisor's menus, in the frames where the function under test has them: the chosen item
