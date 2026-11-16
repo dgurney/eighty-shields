@@ -3842,6 +3842,7 @@ sprite_global_register = { frame = [], registers = [] }
 sprite_height = { frame = [], registers = [] }
 sprite_object_bits = { frame = [], registers = [] }
 sprite_object_construct = { frame = [], registers = [] }
+sprite_object_copy = { frame = [], registers = [] }
 sprite_object_create = { frame = [], registers = [] }
 sprite_object_delete = { frame = [], registers = [] }
 sprite_object_destruct = { frame = [], registers = [] }

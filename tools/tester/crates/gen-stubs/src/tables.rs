@@ -136,6 +136,7 @@ impl Tables {
         crate::game_stubs_1::game_stubs_1(&mut t);
         crate::game_stubs_2::game_stubs_2(&mut t);
         crate::late::late(&mut t);
+        crate::jgl_stubs::jgl_stubs(&mut t);
         t
     }
 

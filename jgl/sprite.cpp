@@ -120,6 +120,32 @@ JGL_THISCALL(sprite_object_free, 0) {
 	return result;
 }
 
+// Slot 0x0c (0x10009eb0, the exe's sprite_copy, civ3/engine/sprites.cpp): its
+// pixels freed (slot 0x08), then `from`'s palette, flags, sizes, pitch, key,
+// bits and pixels copied into new ones from malloc, which it doesn't test.
+// The pixels' count (jgl::globals::sprite_pixels) is left as it was, so the
+// free of the copy takes back pixels that nothing counted. `from` copied
+// from itself is freed first: no pixels. The original copies a trimmed
+// sprite's runs too; none is trimmed (jgl::sprite_flag::trimmed), and
+// both have none after the free.
+JGL_THISCALL(sprite_object_copy, 1) {
+	const Sprite s(c, c.ecx), from(c, A(0));
+	virtual_call(c, s.addr, jgl::sprite_slot::free);
+	s.palette().set(from.palette().get());
+	s.flags() = from.flags().get();
+	s.height() = from.height().get();
+	s.width() = from.width().get();
+	s.pitch() = from.pitch().get();
+	s.key() = from.key().get();
+	s.bits() = from.bits().get();
+	const uint32_t bytes = static_cast<uint32_t>(from.bytes().get());
+	s.bytes() = from.bytes().get();
+	const uint32_t pixels = civ3::call(c, jgl_crt_malloc, {bytes});
+	s.pixels().set(pixels);
+	civ3::copy_forward(c, pixels, from.pixels().get(), bytes);
+	return s.addr;
+}
+
 // The makes of slot 0x04 (pixels, width, height, bits, unused): an 8-bit
 // sprite's pixels, a byte each, and a 16-bit one's, two bytes each, of which
 // the original counts and copies only a byte each.

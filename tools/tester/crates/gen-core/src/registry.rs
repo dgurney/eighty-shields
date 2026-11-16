@@ -209,6 +209,9 @@ pub const COPY_SLOTS: &[&str] = &[
     "hash",
     "jgl_graphsy",
     "jgl_font",
+    "jgl_object",
+    "jgl_palette",
+    "jgl_sprite",
 ];
 
 /// The dedicated tests, in the order generate() makes them.

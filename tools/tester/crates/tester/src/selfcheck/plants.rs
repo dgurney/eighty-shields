@@ -605,4 +605,7 @@ CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"#), fails: false },
     Plant { name: "graphsy_window_procedure", bug: r#"gives a left button's release to the right button's handler"#, code: File("jgl/graphsy_window.cpp", &[(r#"civ3::call(c, jgl_graphsy_on_left_up, "#, r#"civ3::call(c, jgl_graphsy_on_right_up, "#, 1)]), fails: true },
     Plant { name: "graphsy_pump_key", bug: r#"takes the keys' messages up to WM_SYSKEYUP alone"#, code: File("jgl/graphsy_pump.cpp", &[(r#"pump_one(c, message::key_down, message::last_key)"#, r#"pump_one(c, message::key_down, message::sys_key_up)"#, 1)]), fails: true },
     Plant { name: "font_object_create", bug: r#"takes the external leading from the baseline"#, code: File("jgl/font.cpp", &[(r#"holder.baseline_height() = m.ascent - m.internal_leading;"#, r#"holder.baseline_height() = m.ascent - m.external_leading;"#, 1)]), fails: true },
+    // jgl.dll's sprites and list of objects (#376's worlds).
+    Plant { name: "sprite_object_make_8", bug: r#"copies the pixels but the last"#, code: File("jgl/sprite.cpp", &[(r#"return make(c, Sprite(c, c.ecx), A(0), width, height, 8, size, size, size);"#, r#"return make(c, Sprite(c, c.ecx), A(0), width, height, 8, size, size, size - 1);"#, 1)]), fails: true },
+    Plant { name: "object_list_add", bug: r#"leaves the list's count as it was"#, code: File("jgl/object.cpp", &[(r#"++list.count();"#, r#""#, 1)]), fails: true },
 ];

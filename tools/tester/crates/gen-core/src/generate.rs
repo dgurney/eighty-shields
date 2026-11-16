@@ -1078,13 +1078,20 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
     // runtime's own tests set the table themselves.
     let in_crt = g.crt.0 <= ov.entry && ov.entry < g.crt.1;
     // jgl.dll links a C runtime of its own, whose lock table its overrides.toml names
-    // once a test copies code of that runtime, which takes its locks: without it the
-    // copies take none.
+    // once a test copies code of that runtime that enters a critical section (its _lock):
+    // without it the copies take none.
     let locks = g.names.globals.get(&"_locktable".to_owned()).copied();
-    let runtime_copied = p.copied.iter().any(|f| g.crt.0 as i64 <= *f && *f < g.crt.1 as i64);
+    let enters = |f: i64| {
+        g.function(f).blocks.iter().flat_map(|b| prog.block_insns(b)).any(|i| {
+            i.flow_control() == FlowControl::IndirectCall
+                && i.memory_base() == R::None
+                && prog.import_at((i.memory_displacement64() as i64 & M32) as u32).is_some_and(|m| m.name == "EnterCriticalSection")
+        })
+    };
+    let runtime_locks = p.copied.iter().any(|f| g.crt.0 as i64 <= *f && *f < g.crt.1 as i64 && enters(*f));
     assert!(
-        locks.is_some() || !(thread && !in_crt && runtime_copied),
-        "{path_text}: [{}] copies the C runtime's code, whose locks need its _locktable, which [globals] does not name",
+        locks.is_some() || !(thread && !in_crt && runtime_locks),
+        "{path_text}: [{}] copies the C runtime's locks, which need its _locktable, which [globals] does not name",
         ov.name
     );
     if let Some(table) = locks.filter(|_| thread && !in_crt) {

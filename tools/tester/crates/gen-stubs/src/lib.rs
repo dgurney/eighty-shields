@@ -10,6 +10,7 @@ mod game_stubs_2;
 pub mod guest;
 pub mod helpers;
 mod import_stubs;
+mod jgl_stubs;
 pub mod late;
 pub mod marks;
 pub mod stub_entries;

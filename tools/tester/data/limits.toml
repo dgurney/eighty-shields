@@ -6103,3 +6103,20 @@ why = "the global palette's Windows palette, none or what CreatePalette gave (0x
 lo = 0
 hi = 2147483644
 why = "the fonts' measuring context, none or what CreateCompatibleDC gave (graphsy slots 0xb8 and 0xbc, 0x1003c130, 0x1003c680): a GDI handle of the HLE's, as g:global_hpalette"
+
+# jgl.dll's sprites and palettes (#376's worlds).
+["sprite_object_create:s3"]
+values = [8, 16]
+why = "the bits of slot 0x04's two callers (civ3/engine/sprites.cpp): sprite_create8's 8 and sprite_create_screen's screen format's bits (screen_pixel_format), 16, the display's (hle/src/gdi32.cpp's CreateDIBSection takes only 8 and 16)"
+
+["sprite_object_create:s5"]
+values = [0]
+why = "the primary engine palette's jgl palette (palette_primary_jgl_palette), which both of slot 0x04's callers pass unchecked (civ3/engine/sprites.cpp, sprite_create8 and sprite_create_screen): 0 until the engine's start makes it (engine_start.cpp's palette_make)"
+
+["sprite_object_set_palette:s0"]
+values = [0]
+why = "the FLC's or the default engine palette's jgl palette, which flc_player_attach passes to slot 0x10 unchecked (civ3/engine/sprites.cpp): 0 until the engine palette makes it, as palette_set_quads does at its first entries (civ3/engine/drawing.cpp)"
+
+["palette_entry_rgb:s0"]
+values = [66, 67, 68, 69]
+why = "the colour schemes' entries that scheme_pixel asks slot 0x20 for (civ3/game/player_names.cpp): civ_color's 0x42, dark_color's 0x43, color's 0x44 and text_color's 0x45"

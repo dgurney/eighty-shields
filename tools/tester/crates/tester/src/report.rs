@@ -985,7 +985,7 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
         let mut stale = Vec::new();
         if args.filter.is_none() {
             let shares: HashMap<&str, f64> = rows.iter().map(|r| (r.name.as_str(), r.share)).collect();
-            stale = coverage::EXCEPTIONS.iter().filter(|e| shares.get(e.name).copied().unwrap_or(1.0) >= coverage::FLOOR).map(|e| e.name).collect();
+            stale = coverage::all().filter(|e| shares.get(e.name).copied().unwrap_or(1.0) >= coverage::FLOOR).map(|e| e.name).collect();
         }
         for r in under.iter().take(40) {
             let what = if listed.contains_key(r.name.as_str()) { "of the blocks coverage::EXCEPTIONS does not excuse" } else { "of its original's blocks" };

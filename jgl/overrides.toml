@@ -156,45 +156,43 @@ level = "readable"
 
 [random_below]
 address = 0x100015b0
-args = ["ecx=jgl-seed", "int"]
+args = ["ecx=jgl-seed", "jgl-random-limit"]
 level = "native"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_renew]
 address = 0x1003cfb0
 args = ["ecx=jgl-palette"]
+# Its callers, slots 0x04 and 0x14 (0x1003d090, 0x1003d1d0), return 0 after it.
+returns = "none"
 level = "native"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_object_construct]
 address = 0x1003cee0
 args = ["ecx=jgl-palette-memory", "jgl-holder"]
+globals = { object_list = "jgl-objects" }
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_object_destruct]
 address = 0x1003cf30
 args = ["ecx=jgl-palette"]
+globals = { object_list = "jgl-objects" }
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_object_delete]
 address = 0x1003cf10
-args = ["ecx=jgl-palette", "int"]
+args = ["ecx=jgl-palette", "jgl-delete-flags"]
+globals = { object_list = "jgl-objects" }
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_invalidate]
 address = 0x1003cfa0
 args = ["ecx=jgl-palette"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_reset]
 address = 0x1003d090
 args = ["ecx=jgl-palette"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_animate]
 address = 0x1003d170
@@ -206,31 +204,26 @@ level = "readable"
 address = 0x1003d190
 args = ["ecx=jgl-palette", "jgl-rgb-out", "jgl-index", "jgl-count"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_set_entries]
 address = 0x1003d1d0
 args = ["ecx=jgl-palette", "jgl-rgb-in", "jgl-index", "jgl-count"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_rgb555_table]
 address = 0x1003d410
 args = ["ecx=jgl-palette"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_rgb565_table]
 address = 0x1003d420
 args = ["ecx=jgl-palette"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_entry_rgb]
 address = 0x1003d370
-args = ["ecx=jgl-palette", "jgl-index"]
+args = ["ecx=jgl-palette", "one-of:66,67,68,69"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 # The debug C runtime's heap and exit, on the platform's (jgl/crt.cpp); with
 # crt_operator_new and crt_exit below.
@@ -298,101 +291,93 @@ recompiled = true
 [sprite_object_construct]
 address = 0x10007e80
 args = ["ecx=jgl-sprite-memory", "jgl-holder"]
+globals = { object_list = "jgl-objects" }
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_destruct]
 address = 0x10007ed0
 args = ["ecx=jgl-sprite"]
+globals = { object_list = "jgl-objects" }
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_delete]
 address = 0x10007e60
-args = ["ecx=jgl-sprite", "int"]
+args = ["ecx=jgl-sprite", "jgl-delete-flags"]
+globals = { object_list = "jgl-objects" }
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_free]
 address = 0x10007f40
 args = ["ecx=jgl-sprite"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
+
+[sprite_object_copy]
+address = 0x10009eb0
+args = ["ecx=jgl-sprite-new", "jgl-sprite"]
+level = "readable"
 
 [sprite_object_make_8]
 address = 0x1000aa60
-args = ["ecx=jgl-sprite", "jgl-pixels-or-null", "jgl-size", "jgl-size", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-pixels-or-null", "jgl-size", "jgl-size", "jgl-bits", "jgl-make-flag"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_make_16]
 address = 0x10009f50
-args = ["ecx=jgl-sprite", "jgl-pixels-or-null", "jgl-size", "jgl-size", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-pixels-or-null", "jgl-size", "jgl-size", "jgl-bits", "jgl-make-flag"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_create]
 address = 0x10007fc0
-args = ["ecx=jgl-sprite", "jgl-pixels-or-null", "jgl-size", "jgl-size", "jgl-bits", "int", "jgl-palette-or-null"]
+args = ["ecx=jgl-sprite", "jgl-pixels-or-null", "jgl-size", "jgl-size", "jgl-bits", "jgl-make-flag", "jgl-palette-or-null"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_set_palette]
 address = 0x10009710
 args = ["ecx=jgl-sprite", "jgl-palette-or-null"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_palette]
 address = 0x10009720
 args = ["ecx=jgl-sprite"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_set_key]
 address = 0x10009730
-args = ["ecx=jgl-sprite", "int"]
+args = ["ecx=jgl-sprite", "one-of:0xff"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_pixels]
 address = 0x100098a0
 args = ["ecx=jgl-sprite"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_bits]
 address = 0x100098b0
 args = ["ecx=jgl-sprite"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_pitch]
 address = 0x100098c0
 args = ["ecx=jgl-sprite"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_width]
 address = 0x100098d0
 args = ["ecx=jgl-sprite"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_height]
 address = 0x100098e0
 args = ["ecx=jgl-sprite"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 # The palette's entries as a DIB section's colours, which a surface's slot
 # 0xec alone calls (jgl/palette.cpp).
 [palette_colour_table]
 address = 0x1003d3a0
-args = ["ecx=jgl-palette", "buffer"]
+args = ["ecx=jgl-palette", "jgl-quads"]
 returns = "none"
 level = "native"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 # The sprites' draws (jgl/sprite_draw.cpp).
 [sprite_blit]
@@ -588,46 +573,44 @@ untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 address = 0x1003c0e0
 args = ["ecx=jgl-graphsy", "jgl-scale", "jgl-scale", "jgl-scale-unit"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
+untested = "its this is graphsy (jgl-graphsy), whose world is #377's"
 
 [sprite_scale_get]
 address = 0x1003c100
 args = ["ecx=jgl-graphsy", "jgl-int-out", "jgl-int-out", "jgl-int-out"]
 level = "readable"
-untested = "the tester has no world of jgl sprites and palettes yet (#376)"
+untested = "its this is graphsy (jgl-graphsy), whose world is #377's"
 
 # The base of every jgl object and the list that tracks them
 # (jgl/object.cpp).
 [object_construct]
 address = 0x10001310
 args = ["ecx=jgl-object"]
+globals = { object_list = "jgl-objects" }
 level = "native"
-untested = "the tester has no world of jgl objects and their list yet (#375)"
 
 [object_destruct]
 address = 0x10001350
 args = ["ecx=jgl-object"]
 returns = "none"
+globals = { object_list = "jgl-objects" }
 level = "native"
-untested = "the tester has no world of jgl objects and their list yet (#375)"
 
 [object_list_delete_all]
 address = 0x10001410
 args = []
+globals = { object_list = "jgl-objects" }
 level = "native"
-untested = "the tester has no world of jgl objects and their list yet (#375)"
 
 [object_list_add]
 address = 0x100014b0
-args = ["ecx=jgl-object-list", "jgl-object", "byte"]
+args = ["ecx=jgl-object-list", "jgl-object", "jgl-node-flag"]
 level = "native"
-untested = "the tester has no world of jgl objects and their list yet (#375)"
 
 [object_node_delete]
 address = 0x10001530
-args = ["ecx=jgl-object-node", "flags"]
+args = ["ecx=jgl-object-node", "jgl-delete-flags"]
 level = "native"
-untested = "the tester has no world of jgl objects and their list yet (#375)"
 
 # The surfaces' lifecycle and the slots that work through their DCs
 # (jgl/surface.cpp). The exe's override names have surface_ (the engine's
@@ -1484,3 +1467,4 @@ untested = "the tester has no world of jgl surfaces yet (#375)"
 [jgl_surface_line_8]
 address = 0x10005190
 recompiled = true
+

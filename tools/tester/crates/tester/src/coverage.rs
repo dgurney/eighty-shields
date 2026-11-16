@@ -21,11 +21,19 @@ pub struct Unreachable {
 
 #[path = "coverage_table.rs"]
 mod table;
+#[path = "coverage_jgl.rs"]
+mod jgl_table;
 
+pub use jgl_table::JGL_EXCEPTIONS;
 pub use table::EXCEPTIONS;
 
+/// The exe's entries and jgl.dll's.
+pub fn all() -> impl Iterator<Item = &'static Unreachable> {
+    EXCEPTIONS.iter().chain(JGL_EXCEPTIONS)
+}
+
 pub fn exceptions() -> HashMap<&'static str, &'static Unreachable> {
-    EXCEPTIONS.iter().map(|e| (e.name, e)).collect()
+    all().map(|e| (e.name, e)).collect()
 }
 
 /// The share of a function's blocks but those `entry` excuses that its states reach
@@ -57,12 +65,12 @@ mod tests {
 
     #[test]
     fn every_listed_function_has_blocks() {
-        for entry in EXCEPTIONS {
+        for entry in all() {
             assert!(!entry.blocks.is_empty(), "{}", entry.name);
             let unique: BTreeSet<&u32> = entry.blocks.iter().collect();
             assert_eq!(unique.len(), entry.blocks.len(), "{}", entry.name);
         }
         // Each name once: `exceptions` would keep the last.
-        assert_eq!(exceptions().len(), EXCEPTIONS.len());
+        assert_eq!(exceptions().len(), all().count());
     }
 }
