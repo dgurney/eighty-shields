@@ -898,11 +898,21 @@ state (its level, `recompiled`, `recompiled-entry` for a `recompiled = true` ent
 subsystem and whether a recompiled one is reached, and its callers, the functions that
 take its address, the data slots that hold it and its callees.
 
+jgl.dll has a report of its own (`recomp report game_gog/Conquests/jgl.dll`), from its
+areas file `tools/tester/data/jgl-areas.toml` and the hand-written code of `jgl/`
+(`tools/tester/crates/recomp/src/module.rs` has each module's files and prefixes): its
+areas are the C runtime's run of code, libpng and zlib, which are third party, and jgl's
+own code, the rest. Its subsystems are the parts of #369's inventory, each given by its
+runs of code (`code`) rather than by seeds: a function is the part's whose runs hold its
+entry, a funclet included, and every function is in one part, so there are no shared or
+none rows. `--coverage` counts what the sessions run of it from the same `.tsv` files,
+which count every module's calls.
+
 An area's issue closing is a claim that the report tests. Each subsystem in
 `areas.toml`, and the `[shared]` and `[none]` tables for those rows, has either
 `done = true` or `rest`, the open issues that list what is left of it; the row shows
 them (`(#108; rest #331, #341)`, `(#282, done)`). `recomp report --check`, which ctest
-runs (`areas_done`), fails on each reached function of a done row and prints the
+runs for both modules (`areas_done`, `areas_done_jgl`), fails on each reached function of a done row and prints the
 `rest` issues; `tools/tests/areas-issues.sh` runs it and also fails if one of those
 issues is closed, which needs `gh` and the network, so only it does.
 
@@ -1285,7 +1295,7 @@ functions and sites of the game's exe.
   gives the same hashes and saves with them. With `COVERAGE_DIR` set,
   `civ3-tester golden` keeps each session's counts there as `<session>.tsv`;
   `tools/tests/coverage.sh <build> <out>` does that and runs the progress
-  report with them (`--coverage`, "Toward readable source"), which sums up
+  report of each module with them (`--coverage`, "Toward readable source"), which sums up
   what the sessions run: functions and instruction bytes reached by area and
   by session (with what no other session reaches), how much of the frontier
   they run, with each listed frontier function's calls, and the hand-written

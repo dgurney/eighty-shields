@@ -1,0 +1,99 @@
+# The parts of jgl.dll that the progress report counts
+# (tools/tester/crates/recomp/src/report.rs, docs/ARCHITECTURE.md, "Levels of
+# hand-written code"), as tools/tester/data/areas.toml has the exe's (its
+# header says what the keys mean).
+#
+# jgl.dll's code runs in the order the linker laid out its objects: the
+# surface, the sprite and their drawing kernels, the library object (graphsy)
+# with its window, palette and font, then the statically linked libpng, the
+# debug C runtime and zlib's inflate, and last the compiler's funclets. Each
+# subsystem here is one part of that order, given by its code (`code`, runs
+# [start, end)) rather than by seeds; every function is in one part
+# (libraries::parts). The areas: the C runtime's run of code, libpng and zlib
+# (third party), and jgl's own code, the rest.
+
+module = "jgl.dll"
+
+crt = [0x1004d760, 0x100629e0]
+
+funclets = 0x100671c4
+
+[libraries.libpng]
+title = "libpng 1.0"
+code = [[0x1003d900, 0x1004d760]]
+
+[libraries.zlib]
+title = "zlib 1.1.3, inflate"
+code = [[0x100629e0, 0x100671c4]]
+
+# The PCX writer (0x100025d0, 0x10006700, 0x10001050, 0x10001170), which only
+# surface slot 0x78 holds, is #378's.
+[subsystems.surface]
+title = "surfaces, their software drawing and the PCX writer"
+code = [[0x10001000, 0x10007bb0]]
+rest = [375, 378]
+
+# Only surface slot 0x74 holds it.
+[subsystems.load_png]
+title = "LoadPNG"
+code = [[0x10007bb0, 0x10007e60]]
+rest = [378]
+
+# Sprite slots 0x44 (0x10008180) and 0x84 to 0x90 are #373's, the translucent
+# draw (slot 0x94, 0x10009220) #374's.
+[subsystems.sprite]
+title = "the sprite object and its draw slots"
+code = [[0x10007e60, 0x10009f50]]
+rest = [373, 374, 376]
+
+[subsystems.kernels]
+title = "the blit kernels"
+code = [[0x10009f50, 0x10015f90], [0x10032500, 0x1003b070]]
+rest = [373, 375, 378]
+
+# What the C runtime's start-up calls after the kernels' object: the
+# initializers of three static objects (0x1003b070, 0x1003b110, 0x1003b1b0,
+# from its table of initializers), the destructors they register with atexit
+# (0x1003b0c0, 0x1003b160, 0x1003b200), and DllMain (0x1003b250, which the
+# entry 0x10050260 calls).
+[subsystems.statics]
+title = "static objects' initializers and destructors, and DllMain"
+code = [[0x1003b070, 0x1003b290]]
+rest = [379]
+
+[subsystems.translucent_555]
+title = "the translucent kernels, RGB555"
+code = [[0x10015f90, 0x100242d0]]
+rest = [374]
+
+[subsystems.translucent_565]
+title = "the translucent kernels, RGB565"
+code = [[0x100242d0, 0x10032500]]
+rest = [378]
+
+# The palette object (about 0x1003cf10 to 0x1003d420) and the sprite scale
+# accessors are #376's, the 31 stub slots #378's.
+[subsystems.graphsy]
+title = "graphsy: the window, its procedure, display modes, message pumps, palettes and fonts"
+code = [[0x1003b290, 0x1003d900]]
+rest = [376, 377, 378]
+
+[subsystems.libpng]
+title = "libpng"
+code = [[0x1003d900, 0x1004d760]]
+rest = [378]
+
+[subsystems.crt]
+title = "the debug C runtime"
+code = [[0x1004d760, 0x100629e0]]
+rest = [379]
+
+[subsystems.zlib]
+title = "zlib's inflate"
+code = [[0x100629e0, 0x100671c4]]
+rest = [378]
+
+[subsystems.funclets]
+title = "the unwind thunk and the exception funclets"
+code = [[0x100671c4, 0x100673a3]]
+rest = [379]

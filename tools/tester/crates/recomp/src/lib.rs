@@ -23,6 +23,7 @@ pub mod heap_audit;
 pub mod libraries;
 pub mod lift;
 pub mod metadata;
+pub mod module;
 pub mod overrides;
 pub mod pe;
 pub mod ranges;

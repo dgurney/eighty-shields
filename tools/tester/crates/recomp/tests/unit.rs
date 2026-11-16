@@ -7,8 +7,8 @@ use civ3_recomp::cfg::Program;
 use civ3_recomp::emit::{EmitOptions, emit_module};
 use civ3_recomp::frame::{Exposure, arguments_end};
 use civ3_recomp::libraries::{
-    Dropped, Tracking, dominators, dropped, libraries, shared, stored, subsystems, tracking,
-    unhashed,
+    Dropped, Tracking, dominators, dropped, libraries, parts, shared, stored, subsystems,
+    subsystems_by_code, tracking, unhashed,
 };
 use civ3_recomp::lift::ZF;
 use civ3_recomp::metadata::{Computed, MetaFunction, Metadata};
@@ -2607,6 +2607,96 @@ mod report_areas {
             ),
             "vtable 00405200 has 00000000 in slot 0x4",
         );
+    }
+
+    #[test]
+    fn parts_by_code() {
+        // Parts, as jgl.dll's: each function is the part's whose runs hold its
+        // entry, whatever calls it, and every function is in one.
+        let [a, b, c] = [0u32, 1, 2].map(|k| TEXT + 0x100 + 0x20 * k);
+        let mut prog = program(&[
+            (TEXT, cat(&[&call(TEXT, a), &call(TEXT + 5, c), b"\xc3"])),
+            (a, cat(&[&call(a, b), b"\xc3"])),
+            (b, b"\xc3".to_vec()),
+            (c, b"\xc3".to_vec()),
+        ]);
+        prog.discover().unwrap();
+        let none = FxSet::default();
+        let table = |one: &str, two: &str| {
+            parse_table(&format!(
+                "module = \"jgl.dll\"\n[subsystems.one]\ntitle = \"One\"\ncode = {one}\nrest = [1]\n\
+                 [subsystems.two]\ntitle = \"Two\"\ncode = {two}\nrest = [2]\n"
+            ))
+            .unwrap()
+        };
+        let both = table(&format!("[[{TEXT}, {b}], [{c}, {}]]", c + 1), &format!("[[{b}, {c}]]"));
+        assert!(subsystems_by_code(&both));
+        let (subs, found) = parts(&prog, &both, &none).unwrap();
+        let names: Vec<&str> = subs.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["one", "two"]);
+        assert_eq!(
+            found,
+            found_of(&[(TEXT, "one"), (a, "one"), (b, "two"), (c, "one")])
+        );
+        // A stray is in none.
+        let (_, found) = parts(&prog, &both, &set_of(&[c])).unwrap();
+        assert_eq!(found, found_of(&[(TEXT, "one"), (a, "one"), (b, "two")]));
+        assert_err(
+            parts(&prog, &table(&format!("[[{TEXT}, {b}]]"), &format!("[[{b}, {c}]]")), &none),
+            &format!("jgl-areas.toml: functions {c:08x} are in no subsystem's code"),
+        );
+        assert_err(
+            parts(&prog, &table(&format!("[[{TEXT}, {}]]", c + 1), &format!("[[{b}, {c}]]")), &none),
+            &format!("subsystem two's code \\[{b:#010x}, {c:#010x}\\) overlaps one's"),
+        );
+        assert_err(
+            parts(&prog, &table(&format!("[[{b}, {a}]]"), &format!("[[{b}, {c}]]")), &none),
+            "subsystem one's code has",
+        );
+        // Seeds and code don't mix: those are subsystems by dominance.
+        let mixed = parse_table(&format!(
+            "[subsystems.one]\ntitle = \"One\"\ncode = [[{TEXT}, {}]]\naddresses = [{a}]\nrest = [1]\n",
+            c + 1
+        ))
+        .unwrap();
+        assert!(subsystems_by_code(&mixed));
+        assert_err(parts(&prog, &mixed, &none), "subsystem one has `addresses`");
+        let seeded = parse_table(&format!(
+            "[subsystems.one]\ntitle = \"One\"\naddresses = [{a}]\nrest = [1]\n"
+        ))
+        .unwrap();
+        assert!(!subsystems_by_code(&seeded));
+    }
+
+    #[test]
+    fn modules() {
+        use civ3_recomp::module::{EXE, JGL, Module};
+        assert_eq!(Module::of("game/Conquests/civ3conquests.EXE").unwrap(), &EXE);
+        assert_eq!(Module::of("jgl.dll").unwrap(), &JGL);
+        assert_err(Module::of("sound.dll"), "sound.dll is none of the modules");
+        assert_eq!(Module::of_areas(&parse_table("crt = [1, 2]\n").unwrap()).unwrap(), &EXE);
+        assert_eq!(Module::of_areas(&parse_table("module = \"jgl.dll\"\n").unwrap()).unwrap(), &JGL);
+        assert_err(Module::of_areas(&parse_table("module = 3\n").unwrap()), "`module` is");
+        // Each one's areas file says it is that module's.
+        for m in civ3_recomp::module::MODULES {
+            civ3_recomp::libraries::load_areas_of(m).unwrap();
+        }
+    }
+
+    #[test]
+    fn folders_of_jgl() {
+        // jgl.dll's hand-written functions are its own code's, in any folder.
+        use civ3_recomp::module::JGL;
+        let src = TempDir::new();
+        std::fs::create_dir_all(src.join("sprite")).unwrap();
+        std::fs::write(
+            src.join("sprite/a.cpp"),
+            "JGL_CDECL(blit) {\n}\nCIV3_CDECL(strlen) {\n}\n",
+        )
+        .unwrap();
+        let got = civ3_recomp::report::folders_of(src.path(), &JGL).unwrap();
+        assert_eq!(got.len(), 1);
+        assert_eq!(got["blit"], "jgl");
     }
 
     #[test]

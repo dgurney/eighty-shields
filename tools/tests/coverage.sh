@@ -4,7 +4,8 @@
 # session's call counts are kept as <out>/<session>.tsv, their hashes as
 # <out>/golden.txt (a coverage build's are those of the same build without
 # it), and the progress report with the coverage (recomp report --coverage)
-# as <out>/report.txt and <out>/report.bin (recomp dump reads it).
+# of Civ3Conquests.exe as <out>/report.txt and <out>/report.bin (recomp dump
+# reads it), and of jgl.dll as <out>/jgl-report.txt and <out>/jgl-report.bin.
 #   tools/tests/coverage.sh <build> <out>
 #
 # Needs CIV3_DIR: the install the build was made from.
@@ -27,6 +28,12 @@ rm -f "$out"/*.tsv
 CIV3_DIR=$CIV3_DIR COVERAGE_DIR=$out "$repo/tools/tests/tool.sh" golden "$build" >"$out/golden.txt"
 "$repo/tools/tests/recomp.sh" report "$CIV3_DIR/Conquests/Civ3Conquests.exe" --coverage "$out"/*.tsv \
 	--out "$out/report.bin" >"$out/report.txt"
+"$repo/tools/tests/recomp.sh" report "$CIV3_DIR/Conquests/jgl.dll" --coverage "$out"/*.tsv \
+	--out "$out/jgl-report.bin" >"$out/jgl-report.txt"
+echo "Civ3Conquests.exe:"
 sed -n '/^coverage of the sessions/,$p' "$out/report.txt"
+echo
+echo "jgl.dll:"
+sed -n '/^coverage of the sessions/,$p' "$out/jgl-report.txt"
 exit
 }

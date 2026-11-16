@@ -7,6 +7,13 @@
 //!     [--out report.bin] [--functions functions.tsv] [--check]
 //! ```
 //!
+//! jgl.dll's is the same from its own files (module.rs: jgl/overrides.toml,
+//! once it has hand-written code, and data/jgl-areas.toml): its areas are the C
+//! runtime, libpng and zlib, and its own code, and its subsystems are the parts
+//! of its code that the areas file gives by address (libraries::parts), every
+//! function in one, so it has no shared or none rows. What follows says it of
+//! the exe.
+//!
 //! A function is hand-written at its level (civ3/overrides.toml) or recompiled.
 //! Its area is that of the library whose entries reach it (data/areas.toml); the
 //! engine's within the engine's run of code; for a hand-written one, the folder
@@ -63,16 +70,18 @@ use crate::args::Args;
 use crate::bail;
 use crate::cfg::{FUNCINFO_MAGIC, Function, Kind, Program};
 use crate::libraries::{
-    self, Dropped, Library, Tracking, dropped, edges, load_areas, shared, stored, subsystems, thunk,
+    self, Dropped, Library, Tracking, dropped, edges, load_areas_of, parts, shared, stored,
+    subsystems, subsystems_by_code, thunk,
 };
 use crate::map;
 use crate::metadata::metadata_for;
+use crate::module::{EXE, Module};
 use crate::overrides::{self, LEVELS, Override, Overrides, parse_table};
 use crate::pe::Image;
 use crate::registers;
 use crate::util::{
     FxMap, FxSet, OrdMap, RecompileError, Res, basename, commas, data_dir, path_str, read_text,
-    repo_root, stem, wrap,
+    stem, wrap,
 };
 use crate::value::Value;
 use iced_x86::{FlowControl as F, Mnemonic as M, OpKind as OK, Register as R};
@@ -81,11 +90,12 @@ use std::path::Path;
 use toml::Table;
 
 /// The areas of the totals, in order. Hand-written code is in civ3/<folder>.
-const ORDER: [&str; 5] = [
+const ORDER: [&str; 6] = [
     "C runtime",
     "engine",
     "game",
     "game or engine",
+    "jgl",
     "third party",
 ];
 const COLUMNS: [&str; 4] = ["faithful", "readable", "native", "recompiled"];
@@ -141,7 +151,17 @@ fn cpp_files(src: &str) -> Vec<String> {
 /// `src` names, headers included (civ3/include/civ3/override.h):
 /// `CIV3_RECOMPILED(name)`, `entries::name` and `civ3_name`.
 pub fn named_entries(src: &str, ovr: &Overrides) -> Res<FxSet<u32>> {
-    let name = Regex::new(r"\bCIV3_RECOMPILED\(\s*(\w+)|\bentries::(\w+)|\bciv3_(\w+)").unwrap();
+    named_entries_of(src, ovr, &EXE)
+}
+
+/// named_entries() of a module's hand-written code: `<MACROS>_RECOMPILED(name)`,
+/// `entries::name` and `<prefix>_name`.
+pub fn named_entries_of(src: &str, ovr: &Overrides, module: &Module) -> Res<FxSet<u32>> {
+    let name = Regex::new(&format!(
+        r"\b{}_RECOMPILED\(\s*(\w+)|\bentries::(\w+)|\b{}_(\w+)",
+        module.macros, module.prefix
+    ))
+    .unwrap();
     let recompiled: FxMap<&str, u32> = ovr
         .values()
         .filter(|ov| ov.recompiled)
@@ -168,10 +188,19 @@ fn relative<'a>(path: &'a str, src: &str) -> &'a str {
 
 /// The area of each hand-written function, by the folder of civ3/ that defines it.
 pub fn folders(src: &str) -> Res<FxMap<String, &'static str>> {
+    folders_of(src, &EXE)
+}
+
+/// folders() of a module: jgl.dll's hand-written functions are all its own
+/// code's, whatever folder of jgl/ holds them.
+pub fn folders_of(src: &str, module: &Module) -> Res<FxMap<String, &'static str>> {
     // The macros that define a hand-written function (civ3/include/civ3/override.h,
     // and the adapter of a native one, civ3/include/civ3/native.h).
-    let definition =
-        Regex::new(r"(?m)^CIV3_(?:CDECL|STDCALL|THISCALL|REGISTERS|ADAPTER)\((\w+)").unwrap();
+    let definition = Regex::new(&format!(
+        r"(?m)^{}_(?:CDECL|STDCALL|THISCALL|REGISTERS|ADAPTER)\((\w+)",
+        module.macros
+    ))
+    .unwrap();
     let mut out = FxMap::default();
     for path in cpp_files(src) {
         let rel = relative(&path, src);
@@ -180,6 +209,10 @@ pub fn folders(src: &str) -> Res<FxMap<String, &'static str>> {
             .next()
             .unwrap_or(rel);
         for c in definition.captures_iter(&read_text(&path)?) {
+            if !module.is_exe() {
+                out.insert(c[1].to_string(), "jgl");
+                continue;
+            }
             let Some(area) = folder_area(folder) else {
                 bail!("{path}: {} is in civ3/{folder}, which has no area", &c[1]);
             };
@@ -626,18 +659,21 @@ pub fn report(
     sessions: &[Session],
 ) -> Res<Value> {
     let img = Image::load(path)?;
+    let module = Module::of(path)?;
     let meta = metadata_for(&img)?;
     let mut prog = Program::new(img, &meta)?;
     prog.discover()?;
     let prog = &prog;
-    let ovr: Overrides = overrides::load(toml_path)?;
+    // A module that has no hand-written code yet has no overrides.toml.
+    let listed = module.is_exe() || Path::new(toml_path).exists();
+    let ovr: Overrides = if listed { overrides::load(toml_path)? } else { Overrides::new() };
     let by_name: OrdMap<String, u32> = ovr.values().map(|ov| (ov.name.clone(), ov.entry)).collect();
     let hand: FxMap<u32, &Override> = ovr
         .values()
         .filter(|ov| !ov.recompiled)
         .map(|ov| (ov.entry, ov))
         .collect();
-    let where_ = folders(src)?;
+    let where_ = folders_of(src, module)?;
     for ov in ovr.values().filter(|ov| !ov.recompiled) {
         if !where_.contains_key(&ov.name) {
             bail!(
@@ -650,18 +686,25 @@ pub fn report(
         let a = table[key].as_array().unwrap();
         (a[0].as_integer().unwrap(), a[1].as_integer().unwrap())
     };
-    let (crt, engine) = (range("crt"), range("engine"));
+    // jgl.dll has no engine's run of code.
+    let crt = range("crt");
+    let engine = if table.contains_key("engine") { range("engine") } else { (0, 0) };
+    // Where the exe's game and engine are interleaved, jgl.dll's code is its own.
+    let rest_area = if module.is_exe() { "game or engine" } else { "jgl" };
+    let by_code = subsystems_by_code(table);
     let funclets = table["funclets"].as_integer().unwrap();
     let mut strays: FxSet<u32> = ovr
         .values()
         .flat_map(|ov| ov.strays.iter().map(|f| *f as u32))
         .collect();
-    strays.extend(
-        overrides::load_strays(toml_path)?
-            .values()
-            .flatten()
-            .map(|f| *f as u32),
-    );
+    if listed {
+        strays.extend(
+            overrides::load_strays(toml_path)?
+                .values()
+                .flatten()
+                .map(|f| *f as u32),
+        );
+    }
     let libs = libraries::libraries(prog, table, &by_name)?;
     let lib_of: FxMap<u32, &Library> = libs
         .iter()
@@ -677,7 +720,7 @@ pub fn report(
         parents: &FxMap<u32, u32>,
         crt: (i64, i64),
         engine: (i64, i64),
-        funclets: i64,
+        rest: &str,
     ) -> String {
         let v = va as i64;
         if let Some(lib) = lib_of.get(&va) {
@@ -693,11 +736,11 @@ pub fn report(
             return "C runtime".into();
         }
         if let Some(p) = parents.get(&va) {
-            return area_of(*p, lib_of, hand, where_, parents, crt, engine, funclets);
+            return area_of(*p, lib_of, hand, where_, parents, crt, engine, rest);
         }
-        "game or engine".into()
+        rest.into()
     }
-    let area = |va: u32| area_of(va, &lib_of, &hand, &where_, &parents, crt, engine, funclets);
+    let area = |va: u32| area_of(va, &lib_of, &hand, &where_, &parents, crt, engine, rest_area);
 
     let size: FxMap<u32, i64> = prog
         .functions
@@ -742,10 +785,12 @@ pub fn report(
         c[0] += 1;
         c[1] += size[va];
     }
+    // What the subsystems divide: the exe's game code, or all of a module whose
+    // subsystems are given by their code (jgl.dll's parts).
     let game: FxSet<u32> = kept
         .iter()
         .copied()
-        .filter(|va| matches!(area(*va).as_str(), "game" | "game or engine"))
+        .filter(|va| by_code || matches!(area(*va).as_str(), "game" | "game or engine"))
         .collect();
     let outside: FxSet<u32> = prog
         .functions
@@ -753,9 +798,14 @@ pub fn report(
         .copied()
         .filter(|va| !game.contains(va))
         .collect();
-    let (subs, mut sub_of) = subsystems(prog, table, &by_name, &outside, &strays)?;
-    let mut common = shared(prog, &sub_of, &strays);
-    for va in &game {
+    let (subs, mut sub_of) = if by_code {
+        parts(prog, table, &strays)?
+    } else {
+        subsystems(prog, table, &by_name, &outside, &strays)?
+    };
+    let mut common = if by_code { FxSet::default() } else { shared(prog, &sub_of, &strays) };
+    // A part's funclets are its own; in the exe a funclet is its function's.
+    for va in game.iter().filter(|_| !by_code) {
         // A funclet is its function's, as for the areas.
         {
             if let Some(p) = parents.get(va) {
@@ -791,18 +841,21 @@ pub fn report(
         .iter()
         .map(|s| (s.name.clone(), Columns::default()))
         .collect();
-    by_sub.insert(SHARED.to_string(), Columns::default());
-    by_sub.insert(NONE.to_string(), Columns::default());
+    // Parts leave nothing to the rows of shared and none (libraries::parts).
+    let outside_rows: &[&str] = if by_code { &[] } else { &[SHARED, NONE] };
+    for name in outside_rows {
+        by_sub.insert(name.to_string(), Columns::default());
+    }
     for va in &game {
         let c = &mut by_sub.get_mut(&subsystem(*va)).unwrap()[column_of(&hand, *va)];
         c[0] += 1;
         c[1] += size[va];
     }
-    let tracks = libraries::tracking(table, &[SHARED, NONE])?;
+    let tracks = libraries::tracking(table, outside_rows)?;
     let mut roots = stored(prog);
     roots.insert(prog.img.entry);
     roots.extend(prog.img.export_addresses());
-    roots.extend(named_entries(src, &ovr)?);
+    roots.extend(named_entries_of(src, &ovr, module)?);
     let hand_set: FxSet<u32> = hand.keys().copied().collect();
     let census = Census {
         prog,
@@ -903,7 +956,7 @@ pub fn report(
         .iter()
         .filter(|va| census.remaining(**va) && !census.reachable.contains(va))
     {
-        let key = if game.contains(&va) {
+        let key = if game.contains(&va) && !by_code {
             GAME.to_string()
         } else {
             main_area(area(va))
@@ -912,7 +965,7 @@ pub fn report(
         cell[0] += 1;
         cell[1] += size[&va];
     }
-    let unreached_rows: Vec<(String, Value)> = [GAME, "C runtime", "engine", "third party"]
+    let unreached_rows: Vec<(String, Value)> = [GAME, "C runtime", "engine", "jgl", "third party"]
         .iter()
         .filter_map(|a| {
             unreached
@@ -1196,12 +1249,14 @@ pub fn report(
         .iter()
         .map(|s| subsystem_row(&s.name, &s.title, s.issue))
         .collect();
-    subsystem_rows.push(subsystem_row(
-        SHARED,
-        "reached only through the subsystems' code",
-        None,
-    ));
-    subsystem_rows.push(subsystem_row(NONE, "in no subsystem", None));
+    if !by_code {
+        subsystem_rows.push(subsystem_row(
+            SHARED,
+            "reached only through the subsystems' code",
+            None,
+        ));
+        subsystem_rows.push(subsystem_row(NONE, "in no subsystem", None));
+    }
     let apart_rows: Vec<Value> = libs
         .iter()
         .filter(|l| l.issue.is_some())
@@ -1253,6 +1308,8 @@ pub fn report(
         })
         .collect();
     Ok(map! {
+        "module" => module.file,
+        "by_code" => by_code,
         "areas" => Value::Map(ORDER.iter().filter_map(|a| totals.get(*a).map(|c| (a.to_string(), columns_value(c)))).collect()),
         "subsystems" => Value::List(subsystem_rows),
         "unreached" => Value::Map(unreached_rows),
@@ -1370,7 +1427,12 @@ pub fn text(r: &Value, limit: usize, list: Option<usize>) -> String {
         }
     }
     out.push(format!("{:<16}{}", "total", cells(&columns_value(&total))));
-    out.push("the game's code (game, and game or engine) by subsystem:".into());
+    let by_code = r["by_code"].bool();
+    out.push(if by_code {
+        format!("{} by part:", r["module"].str())
+    } else {
+        "the game's code (game, and game or engine) by subsystem:".into()
+    });
     let legend = format!(
         "under each row, its recompiled functions but the funclets: their count and {} of them, \
          the largest first (--functions has them all), marked {UNREACHED} where nothing reaches \
@@ -1560,20 +1622,20 @@ pub fn text(r: &Value, limit: usize, list: Option<usize>) -> String {
             what.join(", ")
         ));
     }
-    out.extend(imports_text(r["imports"].list(), has_cov));
+    out.extend(imports_text(r["imports"].list(), r["module"].str(), has_cov));
     if has_cov {
-        out.extend(coverage_text(cov, fr));
+        out.extend(coverage_text(cov, fr, by_code));
     }
     out.join("\n")
 }
 
-fn imports_text(imports: &[Value], coverage: bool) -> Vec<String> {
+fn imports_text(imports: &[Value], module: &str, coverage: bool) -> Vec<String> {
     let used = |imp: &Value| {
         !imp["recompiled"].list().is_empty() || !imp["hand_written"].list().is_empty()
     };
     let called: Vec<&Value> = imports.iter().filter(|i| used(i)).collect();
     let mut out = vec![format!(
-        "imports: {} of the exe's {} are called in the hand-written build, {} by recompiled code and {} by hand-written code{}:",
+        "imports: {} of {module}'s {} are called in the hand-written build, {} by recompiled code and {} by hand-written code{}:",
         called.len(),
         imports.len(),
         called
@@ -1649,7 +1711,7 @@ fn coverage_row(cells: &Value) -> String {
     out
 }
 
-fn coverage_text(cov: &Value, frontier: &[Value]) -> Vec<String> {
+fn coverage_text(cov: &Value, frontier: &[Value], by_code: bool) -> Vec<String> {
     let sessions = cov["sessions"].list();
     let names: Vec<&str> = sessions.iter().map(|s| s["name"].str()).collect();
     let mut out = vec![
@@ -1678,7 +1740,7 @@ fn coverage_text(cov: &Value, frontier: &[Value]) -> Vec<String> {
         coverage_row(&coverage_value(&total))
     ));
     if !cov["subsystems"].entries().is_empty() {
-        out.push("the game's code by subsystem:".into());
+        out.push(if by_code { "by part:" } else { "the game's code by subsystem:" }.into());
     }
     for (name, cells) in cov["subsystems"].entries() {
         out.push(format!("  {name:<14}{}", coverage_row(cells)));
@@ -1835,7 +1897,6 @@ pub fn write_value(path: &str, v: &Value) -> Res<()> {
 
 /// `recomp report`.
 pub fn main(argv: &[String]) -> i32 {
-    let root = repo_root();
     let mut args = Args::parse(
         argv,
         &[
@@ -1850,12 +1911,16 @@ pub fn main(argv: &[String]) -> i32 {
         &["--coverage"],
     );
     let exe = args.positional(0, "exe");
-    let toml_path = args
-        .value("--overrides")
-        .unwrap_or_else(|| path_str(&root.join("civ3").join("overrides.toml")));
-    let src = args
-        .value("--src")
-        .unwrap_or_else(|| path_str(&root.join("civ3")));
+    // The module's own hand-written code and areas (module.rs).
+    let module = match Module::of(&exe) {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return 1;
+        }
+    };
+    let toml_path = args.value("--overrides").unwrap_or_else(|| module.overrides());
+    let src = args.value("--src").unwrap_or_else(|| module.src());
     let frontier: usize = args
         .value("--frontier")
         .map_or(30, |v| v.parse().expect("--frontier takes a number"));
@@ -1868,7 +1933,7 @@ pub fn main(argv: &[String]) -> i32 {
     let coverage = args.values("--coverage");
     args.finish(1);
     let run = || -> Res<Value> {
-        let table = load_areas()?;
+        let table = load_areas_of(module)?;
         let kept = load_kept(&path_str(&data_dir().join("kept.toml")))?;
         let sessions: Vec<Session> = coverage
             .iter()

@@ -186,8 +186,9 @@ without a long run. How to run each check, what it answers and the build it need
   around the golden master (`golden`, `savediff`, `savedebug`, `control`) without
   building the generators.
 - **Closing an area's issue:** set its subsystem's `done` or `rest` in
-  `tools/tester/data/areas.toml`, then run `tools/tests/areas-issues.sh`, which checks
-  them against `recomp report --check` and the issues' states on GitHub.
+  `tools/tester/data/areas.toml` (jgl.dll's parts: `jgl-areas.toml`), then run
+  `tools/tests/areas-issues.sh`, which checks them against `recomp report --check`
+  and the issues' states on GitHub.
 
 ### Testing on Boat (only when explicitly requested)
 

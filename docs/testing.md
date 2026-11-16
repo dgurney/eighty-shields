@@ -115,7 +115,8 @@ so take the machine's lock.
   suite refuses a hand-written function that it lacks (`docs/re/stack.md`, "The
   runs").
 - **Areas' issues:** `tools/tests/areas-issues.sh` checks the subsystems' `done`
-  and `rest` in `tools/tester/data/areas.toml` against `recomp report --check`
+  and `rest` in `tools/tester/data/areas.toml`, and jgl.dll's parts' in
+  `tools/tester/data/jgl-areas.toml`, against `recomp report --check`
   and the issues' states on GitHub. It needs `gh` and the network, so ctest runs
   only the first half (the script's header).
 - **Other machines:** `tools/tests/container.sh` and `tools/tests/boat.sh`

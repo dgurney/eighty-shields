@@ -17,15 +17,18 @@
 
 use crate::bail;
 use crate::cfg::{Function, Program};
+use crate::module::{EXE, Module};
 use crate::overrides::{Overrides, parse_table, toml_text};
 use crate::util::{
-    FxMap, FxSet, OrdMap, RecompileError, Res, data_dir, fnmatch, path_str, read_text,
+    FxMap, FxSet, OrdMap, RecompileError, Res, fnmatch, read_text,
 };
 use iced_x86::{FlowControl as F, OpKind as OK};
 use toml::{Table, Value};
 
-pub fn areas_path() -> String {
-    path_str(&data_dir().join("areas.toml"))
+/// The areas file that `table` was read from, by the module it says it
+/// describes, for messages.
+pub fn areas_path(table: &Table) -> String {
+    Module::of_areas(table).unwrap_or(&EXE).areas_path()
 }
 
 #[derive(Clone, Debug)]
@@ -49,9 +52,22 @@ pub struct Dropped {
     pub traps: FxSet<u32>,
 }
 
+/// Civ3Conquests.exe's areas.
 pub fn load_areas() -> Res<Table> {
-    let path = areas_path();
-    parse_table(&read_text(&path)?).map_err(|e| RecompileError(format!("{path}: {e}")))
+    load_areas_of(&EXE)
+}
+
+/// A module's areas, from its file in data/ (module.rs), which says which
+/// module it describes unless it is the exe's.
+pub fn load_areas_of(module: &Module) -> Res<Table> {
+    let path = module.areas_path();
+    let table =
+        parse_table(&read_text(&path)?).map_err(|e| RecompileError(format!("{path}: {e}")))?;
+    let of = Module::of_areas(&table).map_err(|e| RecompileError(format!("{path}: {e}")))?;
+    if of != module {
+        bail!("{path} describes {}, not {}", of.file, module.file);
+    }
+    Ok(table)
 }
 
 /// The functions `f` calls or tail-jumps to directly.
@@ -111,7 +127,7 @@ pub fn libraries(
 ) -> Res<Vec<Library>> {
     let (crt_lo, crt_hi) = crt(table);
     let (crt_lo, crt_hi) = (i64::from(crt_lo), i64::from(crt_hi));
-    let areas = areas_path();
+    let areas = areas_path(table);
     let mut out = Vec::new();
     let mut callers: FxMap<u32, FxSet<u32>> = FxMap::default();
     for f in prog.functions.values() {
@@ -248,8 +264,7 @@ pub enum Tracking {
     Rest(Vec<i64>),
 }
 
-fn tracking_of(what: &str, spec: &Value) -> Res<Tracking> {
-    let areas = areas_path();
+fn tracking_of(areas: &str, what: &str, spec: &Value) -> Res<Tracking> {
     match (spec.get("done"), spec.get("rest")) {
         (Some(Value::Boolean(true)), None) => Ok(Tracking::Done),
         (None, Some(Value::Array(a))) if !a.is_empty() => {
@@ -269,6 +284,7 @@ fn tracking_of(what: &str, spec: &Value) -> Res<Tracking> {
 /// The tracking of each subsystem of data/areas.toml, and of the top-level
 /// tables `rows` (the report's rows outside the subsystems), by name.
 pub fn tracking(table: &Table, rows: &[&str]) -> Res<OrdMap<String, Tracking>> {
+    let areas = areas_path(table);
     let empty = Table::new();
     let specs = table
         .get("subsystems")
@@ -278,14 +294,14 @@ pub fn tracking(table: &Table, rows: &[&str]) -> Res<OrdMap<String, Tracking>> {
     for (name, spec) in specs {
         out.insert(
             name.clone(),
-            tracking_of(&format!("subsystem {name}"), spec)?,
+            tracking_of(&areas, &format!("subsystem {name}"), spec)?,
         );
     }
     for name in rows {
         let Some(spec) = table.get(*name) else {
-            bail!("{}: [{name}] is missing", areas_path());
+            bail!("{areas}: [{name}] is missing");
         };
-        out.insert(name.to_string(), tracking_of(&format!("[{name}]"), spec)?);
+        out.insert(name.to_string(), tracking_of(&areas, &format!("[{name}]"), spec)?);
     }
     Ok(out)
 }
@@ -429,7 +445,7 @@ pub fn subsystems(
     outside: &FxSet<u32>,
     strays: &FxSet<u32>,
 ) -> Res<(Vec<Subsystem>, FxMap<u32, String>)> {
-    let areas = areas_path();
+    let areas = areas_path(table);
     let empty = Table::new();
     let specs = table
         .get("subsystems")
@@ -550,6 +566,92 @@ pub fn subsystems(
     Ok((out, found))
 }
 
+/// Whether an areas file's subsystems are given by their code, as jgl.dll's
+/// parts are, rather than by seeds whose code they dominate.
+pub fn subsystems_by_code(table: &Table) -> bool {
+    table
+        .get("subsystems")
+        .and_then(Value::as_table)
+        .is_some_and(|t| !t.is_empty() && t.values().all(|s| s.get("code").is_some()))
+}
+
+/// The subsystems of an areas file that gives each one's code as runs [start,
+/// end) (`code`), and the subsystem of each function: the one whose runs hold
+/// its entry. The runs may not overlap, and every function of the image but the
+/// import thunks and `strays` must be in one, so that the rows add up to the
+/// module.
+pub fn parts(
+    prog: &Program,
+    table: &Table,
+    strays: &FxSet<u32>,
+) -> Res<(Vec<Subsystem>, FxMap<u32, String>)> {
+    let areas = areas_path(table);
+    let empty = Table::new();
+    let specs = table
+        .get("subsystems")
+        .and_then(Value::as_table)
+        .unwrap_or(&empty);
+    let mut runs: Vec<(i64, i64, String)> = Vec::new();
+    let mut out = Vec::new();
+    for (name, spec) in specs {
+        for key in ["entries", "addresses", "vtables"] {
+            if spec.get(key).is_some() {
+                bail!("{areas}: subsystem {name} has `{key}`, but its subsystems are given by their code");
+            }
+        }
+        let code = spec.get("code").and_then(Value::as_array).filter(|c| !c.is_empty());
+        let Some(code) = code else {
+            bail!("{areas}: subsystem {name} has no `code`, as [[start, end], ...]");
+        };
+        for r in code {
+            let r = ints(Some(r));
+            if r.len() != 2 || r[0] >= r[1] {
+                bail!("{areas}: subsystem {name}'s code has {r:x?}, which is not [start, end]");
+            }
+            runs.push((r[0], r[1], name.clone()));
+        }
+        let title = spec
+            .get("title")
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| panic!("subsystem {name} has no title"));
+        out.push(Subsystem {
+            name: name.clone(),
+            title: title.to_string(),
+            issue: spec.get("issue").and_then(Value::as_integer),
+            seeds: FxSet::default(),
+        });
+    }
+    runs.sort();
+    for w in runs.windows(2) {
+        if w[1].0 < w[0].1 {
+            bail!(
+                "{areas}: subsystem {}'s code [{:#010x}, {:#010x}) overlaps {}'s [{:#010x}, {:#010x})",
+                w[1].2, w[1].0, w[1].1, w[0].2, w[0].0, w[0].1
+            );
+        }
+    }
+    let mut found: FxMap<u32, String> = FxMap::default();
+    let mut outside: Vec<u32> = Vec::new();
+    for (va, f) in &prog.functions {
+        if strays.contains(va) || thunk(prog, f) {
+            continue;
+        }
+        let v = i64::from(*va);
+        match runs.iter().find(|(a, b, _)| *a <= v && v < *b) {
+            Some((_, _, name)) => {
+                found.insert(*va, name.clone());
+            }
+            None => outside.push(*va),
+        }
+    }
+    if !outside.is_empty() {
+        outside.sort_unstable();
+        let list: Vec<String> = outside.iter().map(|va| format!("{va:08x}")).collect();
+        bail!("{areas}: functions {} are in no subsystem's code", list.join(", "));
+    }
+    Ok((out, found))
+}
+
 /// The functions that only the subsystems' code reaches, of those that no
 /// subsystem's seeds dominate (`found`, from subsystems()): every path to them
 /// from the program's roots goes through a subsystem's code, if through no one
@@ -587,7 +689,7 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
     if overrides.is_empty() {
         return Ok(Dropped::default());
     }
-    let areas = areas_path();
+    let areas = areas_path(table);
     let by_name: OrdMap<String, u32> = overrides
         .values()
         .map(|ov| (ov.name.clone(), ov.entry))
@@ -662,7 +764,7 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
 /// (`output`), as [address, size]: the state hash leaves it out, as a build with
 /// the library dropped never writes it.
 pub fn unhashed(table: &Table) -> Res<Vec<(i64, i64)>> {
-    let areas = areas_path();
+    let areas = areas_path(table);
     let mut out = Vec::new();
     let empty = Table::new();
     for (name, spec) in table
