@@ -67,13 +67,16 @@ pub trait OverridesSuite: Sync {
     /// (entry, C++ name), by the entries of the assembled copies, of the hand-written
     /// functions and the recompiled ones overrides.toml names.
     fn lift_names(&self, snippets: &[Snip]) -> (Vec<(u32, String)>, Vec<(u32, String)>);
+    /// The hand-written functions it has no world of yet, with why (`untested`).
+    fn untested(&self) -> Vec<(String, String)>;
     /// Where each named global is: (start, size, name), for the report.
     fn places(&self) -> Vec<(i64, i64, String)>;
     /// The image's initialised data at its places in the tester, once.
     fn image(&self) -> Vec<(i64, Vec<u8>)>;
-    /// What the assembled tests decide of the tester's sources: civ3_names.h, and
-    /// the source that goes with it.
-    fn sources(&self, snippets: &[Snip]) -> (String, String);
+    /// What the assembled tests decide of the tester's sources: the modules' names
+    /// headers (civ3_names.h, jgl_names.h) by file name, and the source that goes
+    /// with them.
+    fn sources(&self, snippets: &[Snip]) -> (Vec<(String, String)>, String);
 }
 
 /// A run's tests, and what the report says of the code they don't test.

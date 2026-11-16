@@ -3,12 +3,12 @@
 
 mod common;
 
-use civ3_gen::harness::{ABS, ABS_SIZE, IMAGE_BASE, Snippet, game_place};
+use civ3_gen::harness::{ABS, ABS_SIZE, IMAGE_BASE, JGL, JGL_BASE, JGL_SIZE, Snippet, game_place, image_place, layouts};
 use civ3_gen::pack::pack;
 use civ3_gen::program::{Block, Function, Image, Kind, NO_TARGET, Program, Section};
 use civ3_gen_config::overrides::{Names, Overrides, check_test_only, load_text};
 use civ3_gen_core::generate::{closure_copies, import_calls, root_copy, sides_possible};
-use civ3_gen_core::relocation::{ImageData, check_fits};
+use civ3_gen_core::relocation::{ImageData, check_fits, data_refs};
 use common::tables;
 use iced_x86::{Decoder, DecoderOptions};
 use std::collections::HashMap;
@@ -26,7 +26,7 @@ fn tail_jump(site: u32, slot: u32) -> Program {
     let insn = Decoder::with_ip(32, &mem[at..], site as u64, DecoderOptions::NONE).decode();
     let section = Section { name: ".text".to_owned(), va: base, vsize: mem.len() as u32, raw_size: mem.len() as u32, executable: true, writable: false };
     let size = mem.len() as i64;
-    let img = Image { base: base as i64, size, entry: site, mem, sections: vec![section], imports: Vec::new() };
+    let img = Image { base: base as i64, size, entry: site, mem, sections: vec![section], imports: Vec::new(), relocs: Vec::new() };
     let block = Block { start: site, kind: Kind::Jmpi, target: NO_TARGET, succs: Vec::new(), switch: Vec::new(), insns: 0..1 };
     let function = Function { entry: site, blocks: vec![block], calls: Vec::new(), trap_reasons: Vec::new(), resumes: Vec::new(), eh_resumes: Vec::new(), eh_filters: Vec::new() };
     Program::new("unit.exe", img, HashMap::new(), vec![function], vec![insn], Vec::new(), Vec::new())
@@ -120,7 +120,7 @@ fn both_lists() {
 fn image_at(base: i64, size: i64, mem: Vec<u8>) -> Image {
     let raw_size = mem.len() as u32;
     let section = Section { name: ".data".to_owned(), va: base as u32, vsize: size as u32, raw_size, executable: false, writable: true };
-    Image { base, size, entry: base as u32, mem, sections: vec![section], imports: Vec::new() }
+    Image { base, size, entry: base as u32, mem, sections: vec![section], imports: Vec::new(), relocs: Vec::new() }
 }
 
 #[test]
@@ -157,4 +157,63 @@ fn ctype_flags_are_numeric_and_adjacent_pointers_relocate() {
     assert_eq!(relocated.read(&img, table - 2, 514), img.read(table - 2, 514));
     assert_eq!(relocated.read(&img, pointer, 4), pack("<I", &[game_place(table)]));
     assert_eq!(relocated.read(&img, other_pointer, 4), pack("<I", &[game_place(target)]));
+}
+
+#[test]
+fn jgl_places() {
+    // jgl.dll's image keeps its distances in a place of its own; the exe's addresses and
+    // those of neither image are where game_place puts them.
+    check_fits(&image_at(JGL_BASE, 0x7c000, Vec::new()));
+    let got = [0x10000000, 0x10068938, 0x10070d30].map(image_place);
+    assert_eq!(got, [JGL, JGL + 0x68938, JGL + 0x70d30]);
+    for a in [0x400000, 0x9e5d08, 0x7ffe0304] {
+        assert_eq!(image_place(a), game_place(a));
+    }
+    let raised = catch_unwind(|| check_fits(&image_at(JGL_BASE, JGL_SIZE + 0x1000, Vec::new()))).expect_err("refused");
+    assert!(raised.downcast_ref::<String>().expect("a message").contains("does not fit"));
+    // Its region comes after every other in both layouts, whose fills stay as they were.
+    let [small, big] = layouts();
+    assert_eq!(small.last(), Some(&(JGL as u32, JGL_SIZE as u32)));
+    assert_eq!(big.last(), Some(&(JGL as u32, JGL_SIZE as u32)));
+    assert_eq!(small[..small.len() - 1], big[..small.len() - 1]);
+}
+
+/// A DLL's image of code at JGL_BASE + 0x1000 and data after it, with relocations at `relocs`.
+fn dll(code: &[u8], data: &[(i64, Vec<u8>)], relocs: &[i64]) -> Image {
+    let (text, rdata) = (JGL_BASE + 0x1000, JGL_BASE + 0x2000);
+    let mut mem = vec![0u8; 0x3000];
+    mem[0x1000..0x1000 + code.len()].copy_from_slice(code);
+    for (at, bytes) in data {
+        mem[(at - JGL_BASE) as usize..(at - JGL_BASE) as usize + bytes.len()].copy_from_slice(bytes);
+    }
+    let section = |name: &str, va: i64, executable: bool| Section { name: name.to_owned(), va: va as u32, vsize: 0x1000, raw_size: 0x1000, executable, writable: !executable };
+    let sections = vec![section(".text", text, true), section(".rdata", rdata, false)];
+    Image { base: JGL_BASE, size: 0x3000, entry: text as u32, mem, sections, imports: Vec::new(), relocs: relocs.iter().map(|r| *r as u32).collect() }
+}
+
+#[test]
+fn relocations_say_what_is_an_address() {
+    let (text, data) = (JGL_BASE + 0x1000, JGL_BASE + 0x2000);
+    // The data: a relocated pointer into it, one at an odd offset, a pointer to code, which
+    // stays the game's, and a number that looks like an address, which no relocation lists.
+    let words = [(data + 0x10, data + 0x40), (data + 0x15, data + 0x80), (data + 0x20, text), (data + 0x30, data + 0x44)];
+    let bytes: Vec<(i64, Vec<u8>)> = words.iter().map(|(at, v)| (*at, pack("<I", &[*v]))).collect();
+    let img = dll(&[], &bytes, &[data + 0x10, data + 0x15, data + 0x20]);
+    let relocated = ImageData::new(&img, &Names::default());
+    assert_eq!(relocated.read(&img, data + 0x10, 4), pack("<I", &[image_place(data + 0x40)]));
+    assert_eq!(relocated.read(&img, data + 0x15, 4), pack("<I", &[image_place(data + 0x80)]));
+    assert_eq!(relocated.read(&img, data + 0x20, 4), pack("<I", &[text]));
+    assert_eq!(relocated.read(&img, data + 0x30, 4), pack("<I", &[data + 0x44]));
+    // Code: `push imm` of an address and of a number that is one, `mov eax, [ecx + disp]`
+    // of a table and of a field whose offset is one, and an absolute operand, which is
+    // relocated as the exe's are.
+    let mut code = Vec::new();
+    for (op, v) in [(&[0x68][..], 0x40), (&[0x68], 0x44), (&[0x8b, 0x81], 0x48), (&[0x8b, 0x81], 0x50), (&[0xa1], 0x4c)] {
+        code.extend(op);
+        code.extend(pack("<I", &[data + v]));
+    }
+    let img = dll(&code, &[], &[text + 1, text + 12, text + 23]);
+    let decoded: Vec<_> = Decoder::with_ip(32, &code, text as u64, DecoderOptions::NONE).into_iter().collect();
+    let refs: Vec<_> = decoded.iter().map(|i| data_refs(&img, i, &[])).collect();
+    assert_eq!(refs, [(None, Some(data + 0x40)), (None, None), (Some(data + 0x48), None), (None, None), (Some(data + 0x4c), None)]);
 }

@@ -17,6 +17,7 @@ members = [
     "crates/gen-engine",
     "crates/gen-controls",
     "crates/gen-ui",
+    "crates/gen-jgl",
     "crates/recomp",
     "crates/tester",
     "crates/golden",
@@ -50,6 +51,7 @@ civ3-gen-moves = { path = "crates/gen-moves" }
 civ3-gen-engine = { path = "crates/gen-engine" }
 civ3-gen-controls = { path = "crates/gen-controls" }
 civ3-gen-ui = { path = "crates/gen-ui" }
+civ3-gen-jgl = { path = "crates/gen-jgl" }
 
 [profile.release]
 opt-level = 3

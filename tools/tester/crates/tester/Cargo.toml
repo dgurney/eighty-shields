@@ -27,6 +27,7 @@ civ3-gen-moves.workspace = true
 civ3-gen-engine.workspace = true
 civ3-gen-controls.workspace = true
 civ3-gen-ui.workspace = true
+civ3-gen-jgl.workspace = true
 civ3-recomp.workspace = true
 iced-x86.workspace = true
 rayon = "1"

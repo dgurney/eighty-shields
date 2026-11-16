@@ -75,6 +75,9 @@ pub struct Image {
     pub mem: Vec<u8>,
     pub sections: Vec<Section>,
     pub imports: Vec<Import>,
+    /// The addresses of the dwords that the loader relocates, sorted: a DLL's (none
+    /// of the exe's, which has no relocations).
+    pub relocs: Vec<u32>,
 }
 
 impl Image {
@@ -169,7 +172,7 @@ pub fn from_recomp(exe: &'static str, p: civ3_recomp::cfg::Program) -> Program {
         .map(|s| Section { name: s.name, va: s.va, vsize: s.vsize, raw_size: s.raw_size, executable: s.executable, writable: s.writable })
         .collect();
     let imports = i.imports.into_iter().map(|m| Import { dll: m.dll, name: m.name, iat: m.iat }).collect();
-    let img = Image { base: i.base as i64, size: i.size as i64, entry: i.entry, mem: i.mem, sections, imports };
+    let img = Image { base: i.base as i64, size: i.size as i64, entry: i.entry, mem: i.mem, sections, imports, relocs: i.relocs };
     Program::new(exe, img, names, functions, insns, code_pointers, exports)
 }
 

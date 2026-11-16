@@ -387,13 +387,11 @@ impl Builder {
         let snippets = h::snippets_of(tests.iter());
         let (assembled, mut lifted) = self.lift(&snippets, bug).unwrap_or_else(|e| crate::die(&e));
         edit(&mut lifted.funcs);
-        let hand = HandWritten { names: Vec::new(), named: Vec::new(), header: String::new(), source: String::new(), files_header: String::new() };
+        let hand = HandWritten { names: Vec::new(), named: Vec::new(), headers: Vec::new(), source: String::new(), files_header: String::new() };
         let compiled = self.build().compile(&lifted.funcs, &hand, &[]).unwrap_or_else(|e| crate::die(&e));
         let opened = cxx::open(&compiled.so, false);
         let (code_fd, code_size) = civ3_engine::driver::code_file(&assembled.code);
-        let small: Vec<(u32, u32)> = h::REGIONS.iter().map(|(b, s)| (*b as u32, *s as u32)).collect();
-        let mut big = small.clone();
-        big.extend([(h::BIG as u32, h::BIG_SIZE as u32), (h::DEEP_STACK as u32, h::DEEP_STACK_SIZE as u32)]);
+        let [small, big] = h::layouts();
         let plan = work::Plan {
             tests,
             work: tests.iter().filter(|t| t.variant_of.is_none()).map(|t| t.tid).collect(),

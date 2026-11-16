@@ -1,0 +1,11 @@
+[package]
+name = "civ3-gen-jgl"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "The overrides suite's worlds of jgl.dll's objects"
+
+[dependencies]
+civ3-gen.workspace = true
+civ3-gen-core.workspace = true
+civ3-gen-world.workspace = true

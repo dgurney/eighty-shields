@@ -28,7 +28,8 @@ pub struct Build {
 pub struct HandWritten {
     pub names: Vec<(u32, String)>,
     pub named: Vec<(u32, String)>,
-    pub header: String,
+    /// The modules' names headers by file name: civ3_names.h, jgl_names.h.
+    pub headers: Vec<(String, String)>,
     pub source: String,
     pub files_header: String,
 }
@@ -93,7 +94,13 @@ impl Build {
     }
 
     fn object_with(&self, job: &Job, inputs: &Inputs) -> Result<(PathBuf, bool), String> {
-        let name = job.src.file_name().unwrap().to_str().unwrap();
+        // A source of the repository by its path there, as files of one name are in more
+        // than one folder (jgl/palette.cpp and the tester's own beside its overrides).
+        let file = job.src.file_name().unwrap().to_str().unwrap();
+        let name = match job.src.strip_prefix(&self.root) {
+            Ok(rel) if job.src.parent() != Some(job.dir.as_path()) => rel.to_str().unwrap().replace('/', "_"),
+            _ => file.to_owned(),
+        };
         self.compile_with(job, job.dir.join(format!("{name}.o")), inputs)
     }
 
@@ -213,9 +220,11 @@ impl Build {
         let mut hw_jobs = Vec::new();
         if !hand.names.is_empty() {
             let civ3 = self.root.join("civ3");
-            // overrides.sources: not the state and test directories, which are apart.
+            // overrides.sources: not the state and test directories, which are apart;
+            // and jgl.dll's (recomp handwritten-sources).
             let mut sources = Vec::new();
             cpp_files(&civ3, &mut sources, &[civ3.join("test"), civ3.join("state")]);
+            cpp_files(&self.root.join("jgl"), &mut sources, &[]);
             sources.sort();
             let tester_dir = self.root.join("tools/tester");
             let mut more = Vec::new();
@@ -225,7 +234,9 @@ impl Build {
             sources.extend(more);
             let hand_dir = &self.hand_dir;
             std::fs::create_dir_all(hand_dir).map_err(|e| e.to_string())?;
-            write_if_changed(&hand_dir.join("civ3_names.h"), &hand.header);
+            for (file, text) in &hand.headers {
+                write_if_changed(&hand_dir.join(file), text);
+            }
             write_if_changed(&hand_dir.join("tester_files.h"), &hand.files_header);
             // As the game builds them (CMakeLists.txt), but each function in a
             // section of its own, and weak (Build.compile says why).
@@ -245,6 +256,8 @@ impl Build {
                         "-DCIV3_TESTER",
                         "-I",
                         self.root.join("civ3/include").to_str().unwrap(),
+                        "-I",
+                        self.root.join("jgl/include").to_str().unwrap(),
                         "-I",
                         self.root.join("platform/include").to_str().unwrap(),
                     ],
@@ -266,16 +279,18 @@ impl Build {
             // one takes the place of.
             let lifted_names: BTreeSet<&String> = hand.named.iter().map(|(_, n)| n).collect();
             let mut recompiled = BTreeSet::new();
-            for path in [civ3_gen_config::overrides::game_toml(&self.root), civ3_gen_config::overrides::test_toml(&self.root)] {
+            let jgl = civ3_gen_config::overrides::module_toml(&self.root, &civ3_recomp::module::JGL);
+            for (path, prefix) in [(civ3_gen_config::overrides::game_toml(&self.root), "civ3"), (civ3_gen_config::overrides::test_toml(&self.root), "civ3"), (jgl, "jgl")] {
                 for ov in &civ3_gen_config::overrides::load(&path).items {
-                    if ov.recompiled && !lifted_names.contains(&format!("civ3_{}", ov.name)) {
-                        recompiled.insert(ov.name.clone());
+                    let name = format!("{prefix}_{}", ov.name);
+                    if ov.recompiled && !lifted_names.contains(&name) {
+                        recompiled.insert((name, ov.name.clone()));
                     }
                 }
             }
             let mut text = String::from("#include \"civ3/override.h\"\n\n");
-            for n in &recompiled {
-                text.push_str(&format!("__attribute__((weak)) void civ3_{n}(rc::Cpu& c) {{ rc::trap(c, rc::rd32(c.mem, c.esp), \"{n} not lifted\"); }}\n"));
+            for (cxx, n) in &recompiled {
+                text.push_str(&format!("__attribute__((weak)) void {cxx}(rc::Cpu& c) {{ rc::trap(c, rc::rd32(c.mem, c.esp), \"{n} not lifted\"); }}\n"));
             }
             jobs.push(Job { src: write_if_changed(&dir.join("recompiled_fallbacks.cpp"), &text), flags: hw, dir: dir.clone(), pch: None });
         }
@@ -290,7 +305,7 @@ impl Build {
         if !planted.is_empty() {
             std::fs::create_dir_all(&planted_dir).map_err(|e| e.to_string())?;
             let mut flags: Vec<String> = ["-std=c++20", "-O2", "-ffp-contract=off", "-fwrapv", "-fno-builtin-pow", "-Wall", "-Wextra", "-ffunction-sections", "-DCIV3_TESTER", "-fPIC"].map(str::to_owned).to_vec();
-            flags.extend(["-I".to_owned(), self.root.join("civ3/include").display().to_string(), "-I".to_owned(), self.root.join("platform/include").display().to_string()]);
+            flags.extend(["-I".to_owned(), self.root.join("civ3/include").display().to_string(), "-I".to_owned(), self.root.join("jgl/include").display().to_string(), "-I".to_owned(), self.root.join("platform/include").display().to_string()]);
             flags.extend(inc_of(&self.hand_dir));
             flags.push("-DCIV3_DEFINE=__attribute__((weak))".to_owned());
             for (k, text) in planted.iter().enumerate() {

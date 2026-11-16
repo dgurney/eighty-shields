@@ -25,6 +25,7 @@ use civ3_gen_stubs::guest::{answer_problem, answer_sites_init, answer_sites_tabl
 use civ3_gen_stubs::tables::{process_files, Tables};
 use civ3_gen_world::cx::Places;
 use civ3_gen_world::{files, world};
+use civ3_recomp::module::{self, Module as GameModule};
 use iced_x86::{FlowControl, Mnemonic, OpKind, Register as R};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -113,10 +114,14 @@ pub struct Prepared {
     pub stub_of: Vec<(String, Snip)>,
 }
 
-/// What generate() keeps for its tests and the dedicated ones.
+/// What generate() keeps for the tests of one module's functions (the exe's, with the
+/// dedicated ones, and jgl.dll's): its program, names and analyses, and what all the
+/// tests share (the copies, keyed by their game addresses, which the modules' images
+/// keep apart, and the guests).
 pub struct Gen<'a> {
     pub reg: &'static Registry,
     pub tables: &'static Tables,
+    pub module: &'static GameModule,
     pub prog: &'a Program,
     pub root: PathBuf,
     pub game: Overrides,
@@ -147,6 +152,15 @@ pub struct Gen<'a> {
     recompiled: HashMap<u32, String>,
     entry_names: HashMap<u32, String>,
     entry_constants: HashMap<u32, Vec<i64>>,
+    /// The module's overrides.toml and its test-only overrides.
+    toml_path: PathBuf,
+    test_toml_path: PathBuf,
+    /// The bytes of each named global and import slot, by its game address.
+    named_places: Arc<HashMap<i64, i64>>,
+    all_names: Arc<HashMap<String, i64>>,
+    noreturn: Arc<HashSet<u32>>,
+    /// The module's names at their places in the tester (civ3_names.h, jgl_names.h).
+    header: String,
 }
 
 /// generate's results.
@@ -157,6 +171,11 @@ pub struct Generated {
     /// copy label -> C++ name of a recompiled function overrides.toml names.
     pub named: HashMap<String, String>,
     pub header: String,
+    /// jgl_names.h, the tester's addresses of jgl/overrides.toml's names.
+    pub jgl_header: String,
+    /// The hand-written functions that the suite has no world of yet (`untested`), that
+    /// the filter could pick, with why: (name, why).
+    pub untested: Vec<(String, String)>,
     pub masked: Vec<i64>,
     /// Where each named global is: (start, size, name), for the report.
     pub places: Vec<(i64, i64, String)>,
@@ -192,8 +211,22 @@ fn seal(prog: &Program, f: &Function, info: &mut FunctionInfo) {
 }
 
 impl<'a> Gen<'a> {
+    /// The module's file, whose name labels its copies.
     pub fn exe(&self) -> &'static str {
-        EXE
+        self.module.file
+    }
+
+    /// `<prefix>_<name>`, the C++ name of a function of the module's overrides.toml.
+    fn cxx(&self, name: &str) -> String {
+        format!("{}_{name}", self.module.prefix)
+    }
+
+    /// Takes over what `other`'s tests made that every test shares.
+    fn take_shared(&mut self, other: &mut Gen) {
+        self.copies = std::mem::take(&mut other.copies);
+        self.guests = std::mem::take(&mut other.guests);
+        self.hand_written = std::mem::take(&mut other.hand_written);
+        self.named = std::mem::take(&mut other.named);
     }
 
     pub fn function(&self, va: i64) -> &'a Function {
@@ -305,10 +338,10 @@ impl<'a> Gen<'a> {
                 // An earlier test stubbed it under the label that the copy would have.
                 assert!(c.copy_of.is_some(), "{name}: copies {f:08x}, which an earlier test stubs");
             } else {
-                let c = copy_snippet(EXE, *f, &info, if key < 0 { "P" } else { "O" }, "O").share();
+                let c = copy_snippet(self.exe(), *f, &info, if key < 0 { "P" } else { "O" }, "O").share();
                 if key > 0 {
                     if let Some(n) = self.recompiled.get(&(*f as u32)) {
-                        self.named.insert(c.name.clone(), format!("civ3_{n}"));
+                        self.named.insert(c.name.clone(), self.cxx(n));
                     }
                 }
                 self.copies.insert(key, c);
@@ -323,7 +356,7 @@ impl<'a> Gen<'a> {
         }
         for f in &closure {
             if stubbed(*f) || is_stub(*f) && reached.contains(f) {
-                let label_ = label(EXE, *f, "O");
+                let label_ = label(self.exe(), *f, "O");
                 let (tag, g): (String, Guest) = match own_of(*f) {
                     Some((_, tag, g)) => (tag.clone(), g.clone()),
                     None => {
@@ -359,7 +392,7 @@ impl<'a> Gen<'a> {
                 // function, or the hand-written one, whose own tests call it as
                 // civ3_tested_<name>.
                 if let Some(n) = self.entry_names.get(&(*f as u32)) {
-                    self.named.insert(label_, format!("civ3_{n}"));
+                    self.named.insert(label_, self.cxx(n));
                 }
             }
         }
@@ -398,7 +431,7 @@ impl<'a> Gen<'a> {
 
     /// Each import's slot, at its place in the tester, with its stub.
     pub fn slots_of(&self, p: &Prepared) -> Vec<(i64, Snip)> {
-        p.imports.iter().map(|(a, n)| (game_place(*a), p.stub_of.iter().find(|(m, _)| m == n).unwrap().1.clone())).collect()
+        p.imports.iter().map(|(a, n)| (image_place(*a), p.stub_of.iter().find(|(m, _)| m == n).unwrap().1.clone())).collect()
     }
 
     /// `root_copy`: the copy of a dedicated test's root `va` that its driver calls: at
@@ -608,17 +641,17 @@ pub fn sides_possible(pattern: &str) -> bool {
     ["hand-written ", "recompiled "].iter().any(|s| s.starts_with(prefix) || prefix.starts_with(s))
 }
 
-/// `matching`: the functions whose tests `pattern` (--filter) can pick.
-fn matching(game: &Overrides, test_only: &Overrides, pattern: &Regex) -> HashSet<String> {
+/// `matching`: the functions of `g`'s module whose tests `pattern` (--filter) can pick.
+fn matching(g: &Gen, pattern: &Regex) -> HashSet<String> {
     let mut out = HashSet::new();
-    for t in [game, test_only] {
-        for ov in t.sorted().filter(|ov| !ov.recompiled && ov.test.is_empty() && !ov.dropped) {
+    for t in [&g.game, &g.test_only] {
+        for ov in t.sorted().filter(|ov| !ov.recompiled && ov.test.is_empty() && !ov.dropped && ov.untested.is_empty()) {
             let at_precision = |who: String, bits: i64| {
                 let suffix = if ov.precision.len() > 1 { format!(" at {bits}-bit precision") } else { String::new() };
-                format!("{who} against {EXE}:{:08x}{suffix}", ov.entry)
+                format!("{who} against {}:{:08x}{suffix}", g.exe(), ov.entry)
             };
             let hit = pattern.search(&format!("override {}", ov.name))
-                || ov.precision.iter().any(|b| pattern.search(&at_precision(format!("civ3_{}", ov.name), *b)) || pattern.search(&at_precision("recompiled".to_owned(), *b)));
+                || ov.precision.iter().any(|b| pattern.search(&at_precision(g.cxx(&ov.name), *b)) || pattern.search(&at_precision("recompiled".to_owned(), *b)));
             if hit {
                 out.insert(ov.name.clone());
             }
@@ -645,8 +678,9 @@ fn default_corpus(root: &Path, game_dir: &Path) -> Vec<String> {
     corpus
 }
 
-/// What `generate` needs: the data of the repository, and the game's program.
-pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program, root: &Path, game_dir: &Path, data_dir: &Path, filter: Option<&str>, corpus: &civ3_gen::build::Corpus) -> Generated {
+/// What `generate` needs: the data of the repository, and the game's programs.
+#[allow(clippy::too_many_arguments)]
+pub fn generate(reg: &'static Registry, tables: &'static Tables, programs: &[Program], root: &Path, game_dir: &Path, data_dir: &Path, filter: Option<&str>, corpus: &civ3_gen::build::Corpus) -> Generated {
     REGISTRY.set(reg).ok().expect("one registry a run");
     // The real scenarios' records, which the generators take as the base of theirs.
     civ3_gen_checks::real_biq::load(game_dir.to_str().unwrap());
@@ -655,19 +689,119 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
             init(game_dir, data_dir);
         }
     }
-    let img = &prog.img;
-    check_fits(img);
-    // What the callers of the stubbed functions read of their results.
+    let program = |file: &str| programs.iter().find(|p| p.exe == file).unwrap_or_else(|| panic!("no program of {file}"));
+    // What the callers of the stubbed functions read of their results: in jgl.dll, its
+    // own callers' and the exe's after its indirect calls, which reach jgl's methods.
     let source = civ3_recomp::testlift::discover(game_dir.to_str().unwrap(), EXE).unwrap_or_else(|e| panic!("{}", e.0));
     let reads = registers::analyze(&source, false);
-    let areas = civ3_recomp::libraries::load_areas().unwrap_or_else(|e| panic!("{}", e.0));
+    let foreign = reads.indirect_reads;
+    let jgl_source = civ3_recomp::testlift::discover(game_dir.to_str().unwrap(), module::JGL.file).unwrap_or_else(|e| panic!("{}", e.0));
+    let jgl_reads = civ3_recomp::registers::analyze_across(&jgl_source, false, foreign);
+    let corpus = match corpus {
+        civ3_gen::build::Corpus::Paths(paths) => paths.clone(),
+        civ3_gen::build::Corpus::Default => default_corpus(root, game_dir),
+    };
+    let mut g = module_gen(reg, tables, &module::EXE, program(EXE), &source, reads, root, data_dir, corpus.clone());
+    let mut j = module_gen(reg, tables, &module::JGL, program(module::JGL.file), &jgl_source, jgl_reads, root, data_dir, corpus);
+    // A name is one function's in both modules (the recompiler's overrides::check_unique,
+    // for overrides.toml): the test-only ones' too, which data files name.
+    for ov in &j.test_only.items {
+        assert!(
+            !g.all_names.contains_key(&ov.name) && !g.test_only.items.iter().any(|o| o.name == ov.name),
+            "{}: [{}] is a function of the exe's overrides too",
+            j.test_toml_path.display(),
+            ov.name
+        );
+    }
+    let masked = masked_readers(root);
+    let pattern = filter.map(Regex::new);
+    // A filtered run makes a dedicated test only if the filter can pick it: the others'
+    // files would be read for nothing.
+    let sides = filter.is_none_or(sides_possible);
+    let dedicated_on = |group: &str| sides || pattern.as_ref().is_none_or(|p| p.search(group));
+    let mut tests: Vec<Test> = Vec::new();
+    let mut untested = Vec::new();
+    module_tests(&mut g, pattern.as_ref(), &mut tests, &mut untested);
+    // dcl, flc, text, pcx, in `DEDICATED`'s order: each makes tests whichever others
+    // are made.
+    for group in crate::registry::DEDICATED {
+        if !dedicated_on(group) {
+            continue;
+        }
+        let d = reg.dedicated(group).unwrap_or_else(|| panic!("no module makes the {group} test"));
+        add(&mut tests, (d.make)(&mut g));
+    }
+    // jgl.dll's after all of the exe's, whose states stay what they were.
+    j.take_shared(&mut g);
+    module_tests(&mut j, pattern.as_ref(), &mut tests, &mut untested);
+    // Every state starts from the images' initialised data (ImageData).
+    for t in &mut tests {
+        t.opts |= OPT_IMAGE;
+    }
+    let mut places = Vec::new();
+    let mut image = Vec::new();
+    for m in [&g, &j] {
+        places.extend(m.globals_at.iter().map(|(n, a)| (*a, m.names.sizes.get(n).copied().unwrap_or(4), n.clone())));
+        image.extend(m.image.spans.iter().map(|(a, data)| (image_place(*a), data.clone())));
+    }
+    Generated { tests, hand_written: j.hand_written, named: j.named, header: g.header, jgl_header: j.header, untested, masked, places, image }
+}
+
+/// The tests of `g`'s module's hand-written functions and its test-only ones, those that
+/// `pattern` can pick, in their entries' order; and those of them that have no world yet
+/// (`untested`), which `untested` gets with why.
+fn module_tests(g: &mut Gen, pattern: Option<&Regex>, tests: &mut Vec<Test>, untested: &mut Vec<(String, String)>) {
+    let picked = pattern.map(|p| matching(g, p));
+    let order: Vec<(bool, u32)> = g.game.sorted().map(|ov| (true, ov.entry)).chain(g.test_only.sorted().map(|ov| (false, ov.entry))).collect();
+    for (is_game, va) in order {
+        let table = if is_game { &g.game } else { &g.test_only };
+        let ov = table.get(va).unwrap().clone();
+        if !ov.untested.is_empty() && pattern.is_none_or(|p| p.search(&format!("override {}", ov.name))) {
+            untested.push((ov.name.clone(), ov.untested.clone()));
+        }
+        if ov.recompiled || !ov.test.is_empty() || ov.dropped || !ov.untested.is_empty() || picked.as_ref().is_some_and(|p| !p.contains(&ov.name)) {
+            continue;
+        }
+        let path = if is_game { g.toml_path.clone() } else { g.test_toml_path.clone() };
+        let made = override_tests(g, &ov, &path);
+        add(tests, made);
+    }
+}
+
+/// The Gen of a module: its overrides.toml and its test-only ones, its names at their
+/// places in the tester, its image's data and what the suite asks of the
+/// recompiler's analyses of its code, checked.
+#[allow(clippy::too_many_arguments)]
+fn module_gen<'a>(
+    reg: &'static Registry,
+    tables: &'static Tables,
+    module: &'static GameModule,
+    prog: &'a Program,
+    source: &'a civ3_recomp::cfg::Program,
+    reads: registers::Analysis<'a>,
+    root: &Path,
+    data_dir: &Path,
+    corpus: Vec<String>,
+) -> Gen<'a> {
+    let img = &prog.img;
+    check_fits(img);
+    let areas = civ3_recomp::libraries::load_areas_of(module).unwrap_or_else(|e| panic!("{}", e.0));
     let crt = civ3_recomp::libraries::crt(&areas);
     let read_sites: HashMap<i64, Vec<(i64, bool)>> = registers::read_sites(&reads, crt).items.into_iter().map(|(k, v)| (k as i64, v)).collect();
-    let toml_path = ov_toml::game_toml(root);
-    let test_toml_path = ov_toml::test_toml(root);
+    let toml_path = ov_toml::module_toml(root, module);
+    let test_toml_path = ov_toml::test_toml_of(root, module);
     let game = ov_toml::load(&toml_path);
-    let test_only = ov_toml::load(&test_toml_path);
-    ov_toml::check_test_only(root, &game, &test_only);
+    let test_only = if test_toml_path.exists() { ov_toml::load(&test_toml_path) } else { Overrides::empty() };
+    ov_toml::check_test_only_of(root, module, &game, &test_only);
+    // Only jgl.dll's hand-written functions may wait for a world: they may land before the
+    // tester can make their states, checked by the shadow check and the golden master
+    // meanwhile (#369's decisions), which have no test-only function. Every function of
+    // the exe has its tests.
+    for (path, t, game_side) in [(&toml_path, &game, true), (&test_toml_path, &test_only, false)] {
+        if let Some(ov) = t.items.iter().find(|ov| !ov.untested.is_empty() && (module.is_exe() || !game_side || ov.recompiled || !ov.test.is_empty())) {
+            panic!("{}: [{}] is untested, which only a hand-written function of jgl/overrides.toml without a dedicated test can be", path.display(), ov.name);
+        }
+    }
     let kept = load_kept(root);
     // An entry of a dropped library keeps nothing of the library's frames.
     for ov in &game.items {
@@ -688,8 +822,8 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
     let mut ends = noreturn.clone();
     ends.extend(game.items.iter().filter(|ov| ENDS.contains(&ov.name.as_str())).map(|ov| ov.entry));
     let kept_bytes = frames.read.iter().map(|(va, ranges)| (*va, ranges.iter().flat_map(|(o, n)| *o..*o + *n).collect())).collect();
-    let exposure = Exposure::new(&source, kept_bytes, ends.into_iter().collect());
-    let names = ov_toml::game_names(root, img);
+    let exposure = Exposure::new(source, kept_bytes, ends.into_iter().collect());
+    let names = ov_toml::module_names(root, module, img);
     let all_names: HashMap<String, i64> = game.items.iter().map(|ov| (ov.name.clone(), ov.entry as i64)).collect();
     // The copies take the copies of these instead of the game's (BY_GAME_ENTRY).
     let by_game_entry: HashSet<u32> = BY_GAME_ENTRY.iter().filter_map(|n| names.entries.get(&(*n).to_owned()).copied()).collect();
@@ -706,7 +840,7 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
         *e = (*e).max(size);
     }
     let image = ImageData::new(img, &names);
-    let globals_at: Arc<Places> = Arc::new(names.globals.iter().map(|(n, a)| (n.clone(), game_place(*a))).collect());
+    let globals_at: Arc<Places> = Arc::new(names.globals.iter().map(|(n, a)| (n.clone(), image_place(*a))).collect());
     // The bytes of each named global and import slot (a table's extent).
     for (_, (_, a)) in names.imports.iter() {
         named_places.insert(*a, 4);
@@ -717,27 +851,17 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
             h.globals.insert(n.clone(), *a);
         }
         for (n, (dll, a)) in names.imports.iter() {
-            h.imports.insert(n.clone(), (dll.clone(), game_place(*a)));
+            h.imports.insert(n.clone(), (dll.clone(), image_place(*a)));
         }
         for (n, e) in names.entries.iter() {
             h.entries.insert(n.clone(), *e);
         }
-        ov_toml::header(&h, "the tester's addresses")
+        ov_toml::header_in(&h, "the tester's addresses", module.prefix)
     };
-    let masked = masked_readers(root);
-    let pattern = filter.map(Regex::new);
-    // A filtered run makes a dedicated test only if the filter can pick it: the others'
-    // files would be read for nothing.
-    let sides = filter.is_none_or(sides_possible);
-    let dedicated_on = |group: &str| sides || pattern.as_ref().is_none_or(|p| p.search(group));
-    let corpus = match corpus {
-        civ3_gen::build::Corpus::Paths(paths) => paths.clone(),
-        civ3_gen::build::Corpus::Default => default_corpus(root, game_dir),
-    };
-    let picked = pattern.as_ref().map(|p| matching(&game, &test_only, p));
-    let mut g = Gen {
+    Gen {
         reg,
         tables,
+        module,
         prog,
         root: root.to_owned(),
         game,
@@ -753,7 +877,7 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
         keeps: Arc::new(keeps),
         data_dir: data_dir.to_owned(),
         corpus,
-        globals_at: globals_at.clone(),
+        globals_at,
         names,
         image,
         infos: HashMap::new(),
@@ -765,36 +889,13 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
         recompiled,
         entry_names,
         entry_constants,
-    };
-    let mut tests: Vec<Test> = Vec::new();
-    let order: Vec<(bool, u32)> = g.game.sorted().map(|ov| (true, ov.entry)).chain(g.test_only.sorted().map(|ov| (false, ov.entry))).collect();
-    let noreturn = Arc::new(noreturn);
-    for (is_game, va) in order {
-        let table = if is_game { &g.game } else { &g.test_only };
-        let ov = table.get(va).unwrap().clone();
-        if ov.recompiled || !ov.test.is_empty() || ov.dropped || picked.as_ref().is_some_and(|p| !p.contains(&ov.name)) {
-            continue;
-        }
-        let path = if is_game { &toml_path } else { &test_toml_path };
-        let made = override_tests(&mut g, &ov, path, &named_places, &all_names, &noreturn);
-        add(&mut tests, made);
+        toml_path,
+        test_toml_path,
+        named_places: Arc::new(named_places),
+        all_names: Arc::new(all_names),
+        noreturn: Arc::new(noreturn),
+        header,
     }
-    // dcl, flc, text, pcx, in `DEDICATED`'s order: each makes tests whichever others
-    // are made.
-    for group in crate::registry::DEDICATED {
-        if !dedicated_on(group) {
-            continue;
-        }
-        let d = reg.dedicated(group).unwrap_or_else(|| panic!("no module makes the {group} test"));
-        add(&mut tests, (d.make)(&mut g));
-    }
-    // Every state starts from the image's initialised data (ImageData).
-    for t in &mut tests {
-        t.opts |= OPT_IMAGE;
-    }
-    let places = g.globals_at.iter().map(|(n, a)| (*a, g.names.sizes.get(n).copied().unwrap_or(4), n.clone())).collect();
-    let image = g.image.spans.iter().map(|(a, data)| (game_place(*a), data.clone())).collect();
-    Generated { tests, hand_written: g.hand_written, named: g.named, header, masked, places, image }
 }
 
 /// `resolve`: generate's functions (copy label -> C++ name) by the entries of the
@@ -838,8 +939,10 @@ fn add(tests: &mut Vec<Test>, made: Vec<Test>) {
     }));
 }
 
-fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMap<i64, i64>, all_names: &HashMap<String, i64>, noreturn: &Arc<HashSet<u32>>) -> Vec<Test> {
+fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
     let (reg, tables, prog) = (g.reg, g.tables, g.prog);
+    let (named_places, all_names, noreturn) = (g.named_places.clone(), g.all_names.clone(), g.noreturn.clone());
+    let (named_places, all_names, noreturn) = (&*named_places, &*all_names, &noreturn);
     let img = &prog.img;
     let va = ov.entry as i64;
     let path_text = path.to_string_lossy();
@@ -946,8 +1049,8 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
                     let end = raw.iter().position(|b| *b == 0).unwrap_or(raw.len());
                     let mut text = raw[..end].to_vec();
                     text.push(0);
-                    init.insert(game_place(v), text);
-                    data[o..o + 4].copy_from_slice(&(game_place(v) as u32).to_le_bytes());
+                    init.insert(image_place(v), text);
+                    data[o..o + 4].copy_from_slice(&(image_place(v) as u32).to_le_bytes());
                 }
                 o += 4;
             }
@@ -963,8 +1066,8 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
             let sec = section_of(img, lo);
             let good = sec.is_some_and(|s| !s.executable && section_of(img, hi - 1).is_some_and(|e| std::ptr::eq(e, s)));
             assert!(good, "override {}: global {gname} points to {v:08x}, which with {} is not data of the image", ov.name, k.text);
-            init.insert(where_, (game_place(v) as u32).to_le_bytes().to_vec());
-            init.insert(game_place(lo), g.image.read(img, lo, hi - lo));
+            init.insert(where_, (image_place(v) as u32).to_le_bytes().to_vec());
+            init.insert(image_place(lo), g.image.read(img, lo, hi - lo));
         }
     }
     let stubbed = p.closure.iter().any(|f| tables.stubs.contains(f));
@@ -974,12 +1077,22 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
     // critical section of the lock it takes under a lock it makes first, for ever. The C
     // runtime's own tests set the table themselves.
     let in_crt = g.crt.0 <= ov.entry && ov.entry < g.crt.1;
-    if thread && !in_crt {
+    // jgl.dll links a C runtime of its own, whose lock table its overrides.toml names
+    // once a test copies code of that runtime, which takes its locks: without it the
+    // copies take none.
+    let locks = g.names.globals.get(&"_locktable".to_owned()).copied();
+    let runtime_copied = p.copied.iter().any(|f| g.crt.0 as i64 <= *f && *f < g.crt.1 as i64);
+    assert!(
+        locks.is_some() || !(thread && !in_crt && runtime_copied),
+        "{path_text}: [{}] copies the C runtime's code, whose locks need its _locktable, which [globals] does not name",
+        ov.name
+    );
+    if let Some(table) = locks.filter(|_| thread && !in_crt) {
         for n in files::STATIC_LOCKS {
-            let slot = g.names.globals.get(&"_locktable".to_owned()).unwrap() + 4 * n;
-            let at = game_place(slot);
+            let slot = table + 4 * n;
+            let at = image_place(slot);
             if !init.contains(&at) {
-                init.insert(at, (game_place(img.u32(slot)) as u32).to_le_bytes().to_vec());
+                init.insert(at, (image_place(img.u32(slot)) as u32).to_le_bytes().to_vec());
             }
         }
     }
@@ -1013,7 +1126,7 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
     let pushed: Vec<(i64, Snip)> = pushed_at.iter().map(|t| (*t as i64, g.copies[&(*t as i64)].clone())).collect();
     let wide_kind = |b: &str| b == "map" || reg.kinds.get(b).is_some_and(|(_, d)| d.wide);
     let wide = args_.iter().any(|(_, k)| wide_kind(k.base)) || COMMAND_WORLDS.contains(&ov.name.as_str());
-    let is_game = path.ends_with("civ3/overrides.toml");
+    let is_game = *path == g.toml_path;
     let rec = ranges::record();
     let arg_texts: Vec<&str> = ov.args.iter().map(String::as_str).collect();
     let global_texts: Vec<&str> = ov.globals.iter().map(|(n, _)| n.as_str()).collect();
@@ -1035,8 +1148,8 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
     let (args, enumerated) = make_args(reg, spec);
     // The hand-written function's test calls a copy of its own, whose entry the lifted
     // side replaces with the hand-written function.
-    let own = copy_snippet(EXE, va, &g.infos[&va], &format!("H_{}", ov.name), "O").share();
-    g.hand_written.insert(own.name.clone(), format!("civ3_tested_{}", ov.name));
+    let own = copy_snippet(g.exe(), va, &g.infos[&va], &format!("H_{}", ov.name), "O").share();
+    g.hand_written.insert(own.name.clone(), g.cxx(&format!("tested_{}", ov.name)));
     // A wide test's stack reaches down into the deep stack below it.
     let frame_end = ov_toml::frame_end(prog, g.function(va), ov, noreturn);
     let dead = (if wide { DEEP_STACK } else { STACK }, ESP0 - t::ESP_SHIFT + frame_end);
@@ -1104,14 +1217,14 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
         // An argument in ST(0) needs ST(0) in use.
         let x87 = has_x87.then(|| x87_state(st0, 3, X87Opts { c1: false, exceptions: clears, pc: precision_control(*bits), ..X87Opts::default() }));
         let gen_ = Arc::new(StateGen { cons: vec![init.clone(), slots_con.clone(), sites_con.clone()], x87, df: false, indexed: vec![args.clone()] });
-        let at = format!(" against {EXE}:{:08x}{}", ov.entry, if many { format!(" at {bits}-bit precision") } else { String::new() });
+        let at = format!(" against {}:{:08x}{}", g.exe(), ov.entry, if many { format!(" at {bits}-bit precision") } else { String::new() });
         let mut test = Test::new(snip, "overrides", format!("override {}", ov.name), format!("recompiled{at}"), gen_);
         test.masks = popup_masks();
         test.gpr_masks = gpr.clone();
         test.opts = opts;
         test.nstates = nstates as usize;
         test.ret_label = ret;
-        test.functions = p.copied.iter().map(|f| (EXE, *f as u32)).collect();
+        test.functions = p.copied.iter().map(|f| (g.exe(), *f as u32)).collect();
         test.state_key = format!("overrides:{}", ov.name);
         test.dead = Some(dead);
         test.keeps = Some(g.keeps.clone());
@@ -1120,7 +1233,7 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
         test.places = g.globals_at.clone();
         test.sw_mask = if has_x87 { X87_CONDITIONS | if clears { X87_EXCEPTIONS } else { 0 } } else { 0 };
         let mut variant = test.clone();
-        variant.desc = format!("civ3_{}{at}", ov.name);
+        variant.desc = format!("{}{at}", g.cxx(&ov.name));
         variant.variant_of = Some(out.len() + 1);
         variant.redirect = vec![(original.clone(), own.clone())];
         out.push(variant);

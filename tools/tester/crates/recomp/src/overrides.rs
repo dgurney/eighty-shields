@@ -91,6 +91,9 @@ pub struct Override {
     pub noreturn: bool,
     /// The tester's dedicated test of it (TESTS), or "" for states of its args.
     pub test: String,
+    /// Why the tester has no world of it yet, which the overrides suite then lists
+    /// instead of testing it; "" for one it tests.
+    pub untested: String,
     /// Its level (LEVELS), or "" for a recompiled function.
     pub level: String,
     /// An entry of a library that is dropped rather than rewritten
@@ -137,6 +140,7 @@ impl Override {
             precision: vec![53],
             noreturn: false,
             test: String::new(),
+            untested: String::new(),
             level: String::new(),
             dropped: false,
             platform: false,
@@ -686,6 +690,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 "keeps",
                 "precision",
                 "test",
+                "untested",
                 "noreturn",
                 "level",
                 "stray",
@@ -714,6 +719,10 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 toml_text(test.unwrap()),
                 TESTS.join(", ")
             );
+        }
+        let untested = spec.get("untested");
+        if untested.is_some_and(|u| u.as_str().is_none_or(str::is_empty)) {
+            bail!("{path}: [{name}] has untested = {}, not why the tester has no world of it", toml_text(untested.unwrap()));
         }
         let level = spec.get("level");
         let level_text = level.and_then(Value::as_str).unwrap_or("");
@@ -872,6 +881,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 precision: precision.unwrap(),
                 noreturn,
                 test: test.and_then(Value::as_str).unwrap_or("").to_string(),
+                untested: untested.and_then(Value::as_str).unwrap_or("").to_string(),
                 level: level_text.to_string(),
                 dropped,
                 platform,

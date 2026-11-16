@@ -441,8 +441,9 @@ function's in both modules, which the recompiler checks of jgl's, so the shadow 
 module, nor those keyed by address (`dead-copies.toml`, `ranges.bin`), as the two images'
 addresses are apart. `Civ3RemasterWithout` runs jgl's recompiled originals, so `golden
 check` compares jgl's hand-written functions as it does the exe's, and the shadow check
-compares them with their originals at their calls. The tester's `overrides` suite does
-not run jgl's code yet (#372).
+compares them with their originals at their calls. The tester's `overrides` suite tests
+them as it does the exe's, in a place of jgl's own image in its memory, with worlds of jgl's
+objects (`tools/tester/crates/gen-jgl`; `tools/tester/README.md`, "Copies and their places").
 
 What jgl.dll does through Windows (its window and its procedure, the message pumps, the
 display's modes, Present's copy to the window, its fonts and their measures) is the

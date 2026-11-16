@@ -22,7 +22,7 @@ use std::collections::HashMap;
 use std::fmt::Arguments;
 
 use civ3_gen::harness::{
-    GenError, GenResult, ABS, ABS_SIZE, BIG, BIG_SIZE, CODE_BASE, DATA, DATA_SIZE, DEEP_STACK, DEEP_STACK_SIZE, OUT,
+    GenError, GenResult, ABS, ABS_SIZE, BIG, BIG_SIZE, CODE_BASE, DATA, DATA_SIZE, DEEP_STACK, DEEP_STACK_SIZE, JGL, JGL_SIZE, OUT,
     OUT_SIZE, STACK, STACK_SIZE,
 };
 use civ3_gen::random::Random;
@@ -92,12 +92,13 @@ pub const UNIT_TYPE: i64 = 0x40;
 pub const CITY_OWNER: i64 = 0x28;
 
 // The regions whose bytes only placements and writes give: a pointer into one
-// that neither gave points to the driver's fill. The image (ABS), the code, the
+// that neither gave points to the driver's fill. The images (ABS, JGL), the code, the
 // output region and the stacks hold what the game and the tester put there; any
 // other address is mapped by none.
 const PLACED_REGIONS: [(i64, i64); 2] = [(DATA, DATA + DATA_SIZE), (BIG, BIG + BIG_SIZE)];
-const KNOWN_REGIONS: [(i64, i64); 5] = [
+const KNOWN_REGIONS: [(i64, i64); 6] = [
     (ABS, ABS + ABS_SIZE),
+    (JGL, JGL + JGL_SIZE),
     (CODE_BASE, CODE_BASE + 0x1000000),
     (OUT, OUT + OUT_SIZE),
     (STACK, STACK + STACK_SIZE),

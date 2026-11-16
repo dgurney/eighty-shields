@@ -331,9 +331,10 @@ pub fn inputs(args: &[&str], globals: &[&str], thread: usize) -> Vec<Option<Stri
     out
 }
 
-const TESTER: [(i64, i64); 7] = [
+const TESTER: [(i64, i64); 8] = [
     (harness::DATA, harness::DATA + harness::DATA_SIZE),
     (harness::ABS, harness::ABS + harness::ABS_SIZE),
+    (harness::JGL, harness::JGL + harness::JGL_SIZE),
     (harness::OUT, harness::OUT + harness::OUT_SIZE),
     (harness::BIG, harness::BIG + harness::BIG_SIZE),
     (harness::DEEP_STACK, harness::DEEP_STACK + harness::DEEP_STACK_SIZE),

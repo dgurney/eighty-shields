@@ -114,7 +114,8 @@ fn apart(a: &Bug, b: &Bug, native: &HashMap<String, String>) -> bool {
     let whole = usize::from(a.code.contains("namespace {")) + usize::from(b.code.contains("namespace {"));
     let names = |x: &Bug, y: &Bug| {
         let name = x.plant.name;
-        native.get(name).is_some_and(|cpp| y.code.contains(cpp.as_str())) || [format!("civ3_{name}"), format!("({name})"), format!("({name},")].iter().any(|text| y.code.contains(text.as_str()))
+        native.get(name).is_some_and(|cpp| y.code.contains(cpp.as_str()))
+            || [format!("civ3_{name}"), format!("jgl_{name}"), format!("({name})"), format!("({name},")].iter().any(|text| y.code.contains(text.as_str()))
     };
     a.plant.name != b.plant.name && whole < 2 && !names(a, b) && !names(b, a)
 }

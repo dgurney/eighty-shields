@@ -1,11 +1,12 @@
 //! Where the tester keeps the game's data, and what a copy of a game function
-//! needs relocated: each address of the image at harness::game_place's, a fixed distance from the
-//! game's, so that every address keeps its distance from every other: code
-//! reaches a field from its object's address (`scenario + 0x878`, the BLDG
-//! count), a table's end from its start, and the import table's slots from one
-//! another, as well as by the fields' own addresses.
+//! needs relocated: each address of an image (the exe's, jgl.dll's) at
+//! harness::image_place's, a fixed distance from the game's, so that every address
+//! keeps its distance from every other: code reaches a field from its object's
+//! address (`scenario + 0x878`, the BLDG count), a table's end from its start, and
+//! the import table's slots from one another, as well as by the fields' own
+//! addresses.
 
-use civ3_gen::harness::{game_place, ABS_SIZE, IMAGE_BASE, M32};
+use civ3_gen::harness::{image_place as game_place, ABS_SIZE, IMAGE_BASE, JGL_BASE, JGL_SIZE, M32};
 use civ3_gen::program::{Image, Section};
 use civ3_gen_config::overrides::Names;
 use iced_x86::{Code, Decoder, DecoderOptions, Encoder, FlowControl, Instruction, InstructionInfoFactory, Mnemonic, OpAccess, OpKind, Register as R};
@@ -18,10 +19,13 @@ fn is_data(img: &Image, a: i64) -> bool {
     section_of(img, a).is_some_and(|s| !s.executable)
 }
 
+/// Refuses an image that its place in the tester does not hold: the exe's (ABS) or
+/// jgl.dll's (JGL), by its base.
 pub fn check_fits(img: &Image) {
+    let (base, size) = if img.base == JGL_BASE { (JGL_BASE, JGL_SIZE) } else { (IMAGE_BASE, ABS_SIZE) };
     assert!(
-        img.base == IMAGE_BASE && img.size <= ABS_SIZE,
-        "the image at {:08x} of {:#x} bytes does not fit the tester's place of {ABS_SIZE:#x} bytes for one at {IMAGE_BASE:08x}",
+        img.base == base && img.size <= size,
+        "the image at {:08x} of {:#x} bytes does not fit the tester's place of {size:#x} bytes for one at {base:08x}",
         img.base,
         img.size
     );
@@ -45,10 +49,10 @@ const UNWRITTEN: [(&str, &str); 1] = [("ansi_empty", "advisor_words")];
 /// (data_refs). Pointers to code stay the game's, as the copies' immediates do.
 /// Every overrides state starts with these bytes (harness::OPT_IMAGE), but where it
 /// writes others; the uninitialised data after a section's raw data (.bss) is the
-/// generators' and the fill's, which the game sets at run time. The image has no
+/// generators' and the fill's, which the game sets at run time. The exe has no
 /// relocations: a dword points into the data where its value is an address of the
 /// data (MSVC aligns its pointers), except for text and the C runtime's numeric
-/// character classification table.
+/// character classification table. jgl.dll's relocations list its pointers.
 pub struct ImageData {
     pub spans: Vec<(i64, Vec<u8>)>,
 }
@@ -86,7 +90,8 @@ impl ImageData {
         let (ctype_lo, ctype_hi) = (ctype - 2, ctype + 256 * 2);
         let mut spans = Vec::new();
         for sec in &img.sections {
-            if sec.executable || sec.name == ".rsrc" || sec.raw_size == 0 {
+            // The relocations are the loader's, which nothing else reads.
+            if sec.executable || sec.name == ".rsrc" || sec.name == ".reloc" || sec.raw_size == 0 {
                 continue;
             }
             let orig = img.read(sec.va as i64, sec.raw_size.min(sec.vsize) as i64);
@@ -95,18 +100,25 @@ impl ImageData {
             while o + 3 < raw.len() {
                 let v = u32::from_le_bytes(orig[o..o + 4].try_into().unwrap()) as i64;
                 let at = sec.va as i64 + o as i64;
-                let numeric = ctype != 0 && ctype_lo < at + 4 && at < ctype_hi;
-                if !numeric && is_data(img, v) && !is_text(orig, o, v) {
+                // A DLL's relocations list its pointers, at any alignment; the exe's
+                // pointers are found by their values.
+                let pointer = if img.relocs.is_empty() {
+                    let numeric = ctype != 0 && ctype_lo < at + 4 && at < ctype_hi;
+                    !numeric && !is_text(orig, o, v)
+                } else {
+                    relocated(img, at)
+                };
+                if pointer && is_data(img, v) {
                     raw[o..o + 4].copy_from_slice(&(game_place(v) as u32).to_le_bytes());
                 }
-                o += 4;
+                o += if img.relocs.is_empty() { 4 } else { 1 };
             }
             spans.push((sec.va as i64, raw));
         }
         // The uninitialised globals that the game never writes hold the loader's
-        // zeros for good.
-        for (name, upto) in UNWRITTEN {
-            let at = |n: &str| *names.globals.get(&n.to_owned()).unwrap();
+        // zeros for good: the exe's, the image without relocations.
+        for (name, upto) in UNWRITTEN.iter().filter(|_| img.relocs.is_empty()) {
+            let at = |n: &str| *names.globals.get(&n.to_owned()).unwrap_or_else(|| panic!("UNWRITTEN's {n} is no named global"));
             let (a, end) = (at(name), at(upto));
             assert!(
                 !spans.iter().any(|(lo, d)| *lo < end && a < lo + d.len() as i64) && a < end && end <= a + 0x10,
@@ -130,6 +142,12 @@ impl ImageData {
         }
         out
     }
+}
+
+/// Whether the image's relocations list the dword at `a`, which is then an
+/// address the loader moves with the image.
+fn relocated(img: &Image, a: i64) -> bool {
+    img.relocs.binary_search(&(a as u32)).is_ok()
 }
 
 /// Whether `i` is `and r, imm` with r 0 or -1 from an `sbb r, r` before it (and a
@@ -193,6 +211,35 @@ fn selects(img: &Image, i: &Instruction) -> bool {
 /// the `sbb r, r` before it (`cond ? &g : 0`).
 pub fn data_refs(img: &Image, i: &Instruction, constants: &[i64]) -> (Option<i64>, Option<i64>) {
     let (mut disp, mut imm) = (None, None);
+    if !img.relocs.is_empty() {
+        // A DLL's relocations say which of an instruction's fields are addresses:
+        // those into its data are relocated, and absolute memory operands as below.
+        let raw = img.read(i.ip32() as i64, i.len() as i64);
+        let mut dec = Decoder::with_ip(32, raw, i.ip(), DecoderOptions::NONE);
+        let again = dec.decode();
+        let co = dec.get_constant_offsets(&again);
+        let ip = i.ip32() as i64;
+        for k in 0..i.op_count() {
+            match i.op_kind(k) {
+                OpKind::Memory if i.memory_segment() != R::FS && disp.is_none() => {
+                    let d = i.memory_displacement64() as i64 & M32;
+                    let absolute = i.memory_base() == R::None && i.memory_index() == R::None;
+                    let address = co.has_displacement() && co.displacement_size() == 4 && relocated(img, ip + co.displacement_offset() as i64);
+                    if absolute && i.mnemonic() != Mnemonic::Lea || address && is_data(img, d) {
+                        disp = Some(d);
+                    }
+                }
+                OpKind::Immediate32 if imm.is_none() => {
+                    let v = i.immediate32() as i64;
+                    if co.has_immediate() && co.immediate_size() == 4 && relocated(img, ip + co.immediate_offset() as i64) && is_data(img, v) {
+                        imm = Some(v);
+                    }
+                }
+                _ => {}
+            }
+        }
+        return (disp, imm);
+    }
     for k in 0..i.op_count() {
         match i.op_kind(k) {
             OpKind::Memory if i.memory_segment() != R::FS => {

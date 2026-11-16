@@ -2,7 +2,9 @@
 //! `head_line` reads. The tester hands the driver these typed values and its
 //! states directly; the text is for debugging (--keep-specs, `civ3-tester replay`).
 //!
-//!   L <code base> <code file> <fs base> <region base> <size> ...   memory layout
+//!   L <code base> <code file> <fs base> <region base> <size> ... + <region base> <size> ...
+//!                                    memory layout: the regions of the tests without the BIG region,
+//!                                    then of those with it
 //!   R <addr> <file>                  the image's initialised data at <addr>, which the region pages of
 //!                                    the tests with OPT_IMAGE start with
 //!   T <id> <entry> <opts> [<first>]  begin a test; its states are numbered from <first> (default 0)

@@ -112,66 +112,79 @@ level = "readable"
 address = 0x100015b0
 args = ["ecx=jgl-seed", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_renew]
 address = 0x1003cfb0
 args = ["ecx=jgl-palette"]
 level = "native"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_object_construct]
 address = 0x1003cee0
 args = ["ecx=jgl-palette-memory", "jgl-holder"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_object_destruct]
 address = 0x1003cf30
 args = ["ecx=jgl-palette"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_object_delete]
 address = 0x1003cf10
 args = ["ecx=jgl-palette", "int"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_invalidate]
 address = 0x1003cfa0
 args = ["ecx=jgl-palette"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_reset]
 address = 0x1003d090
 args = ["ecx=jgl-palette"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_animate]
 address = 0x1003d170
 args = ["ecx=jgl-palette"]
+globals = { global_hpalette = "jgl-gdi-palette" }
 level = "readable"
 
 [palette_get_entries]
 address = 0x1003d190
 args = ["ecx=jgl-palette", "jgl-rgb-out", "jgl-index", "jgl-count"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_set_entries]
 address = 0x1003d1d0
 args = ["ecx=jgl-palette", "jgl-rgb-in", "jgl-index", "jgl-count"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_rgb555_table]
 address = 0x1003d410
 args = ["ecx=jgl-palette"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_rgb565_table]
 address = 0x1003d420
 args = ["ecx=jgl-palette"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [palette_entry_rgb]
 address = 0x1003d370
 args = ["ecx=jgl-palette", "jgl-index"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [crt_operator_delete]
 address = 0x1004d760
@@ -190,76 +203,91 @@ recompiled = true
 address = 0x10007e80
 args = ["ecx=jgl-sprite-memory", "jgl-holder"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_destruct]
 address = 0x10007ed0
 args = ["ecx=jgl-sprite"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_delete]
 address = 0x10007e60
 args = ["ecx=jgl-sprite", "int"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_free]
 address = 0x10007f40
 args = ["ecx=jgl-sprite"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_make_8]
 address = 0x1000aa60
 args = ["ecx=jgl-sprite", "jgl-pixels-or-null", "jgl-size", "jgl-size", "int", "int"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_make_16]
 address = 0x10009f50
 args = ["ecx=jgl-sprite", "jgl-pixels-or-null", "jgl-size", "jgl-size", "int", "int"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_create]
 address = 0x10007fc0
 args = ["ecx=jgl-sprite", "jgl-pixels-or-null", "jgl-size", "jgl-size", "jgl-bits", "int", "jgl-palette-or-null"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_set_palette]
 address = 0x10009710
 args = ["ecx=jgl-sprite", "jgl-palette-or-null"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_palette]
 address = 0x10009720
 args = ["ecx=jgl-sprite"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_set_key]
 address = 0x10009730
 args = ["ecx=jgl-sprite", "int"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_pixels]
 address = 0x100098a0
 args = ["ecx=jgl-sprite"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_bits]
 address = 0x100098b0
 args = ["ecx=jgl-sprite"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_pitch]
 address = 0x100098c0
 args = ["ecx=jgl-sprite"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_width]
 address = 0x100098d0
 args = ["ecx=jgl-sprite"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_object_height]
 address = 0x100098e0
 args = ["ecx=jgl-sprite"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 # The palette's entries as a DIB section's colours, which a surface's slot
 # 0xec alone calls (jgl/palette.cpp).
@@ -268,32 +296,38 @@ address = 0x1003d3a0
 args = ["ecx=jgl-palette", "buffer"]
 returns = "none"
 level = "native"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 # The sprites' draws (jgl/sprite_draw.cpp).
 [sprite_blit]
 address = 0x10008180
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-palette-or-null"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_16]
 address = 0x1000a1d0
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_8_to_16]
 address = 0x1000ada0
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_direct]
 address = 0x10008050
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-palette-or-null"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_direct_8_to_16]
 address = 0x1000b980
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 # The keyed, shaded and filtered draws (jgl/sprite_blit_effects.cpp). The
 # keyed draw's argument after y is its colour, the others' a table of 16-bit
@@ -302,36 +336,43 @@ level = "native"
 address = 0x10008600
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int", "jgl-palette-or-null"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_keyed_8_to_16]
 address = 0x1000d120
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_shaded]
 address = 0x10008ee0
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table", "jgl-palette-or-null"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_shaded_8_to_16]
 address = 0x100141e0
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_shaded_16]
 address = 0x1000a740
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_filtered]
 address = 0x10008fc0
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table", "jgl-palette-or-null"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_filtered_8_to_16]
 address = 0x10014db0
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 # The translucent draw, sprite slot 0x94, and its kernels onto RGB555
 # surfaces, one for each number of sixteenths of the sprite's pixel that it
@@ -340,81 +381,97 @@ level = "native"
 address = 0x10009220
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "float", "jgl-palette-or-null", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_1]
 address = 0x1001a950
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_2]
 address = 0x10018b50
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_3]
 address = 0x100204b0
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_4]
 address = 0x10016df0
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_5]
 address = 0x100223b0
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_6]
 address = 0x1001c770
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_7]
 address = 0x1001e610
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_8]
 address = 0x10015f90
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_9]
 address = 0x1001f560
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_10]
 address = 0x1001d6c0
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_11]
 address = 0x10023340
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_12]
 address = 0x10017ca0
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_13]
 address = 0x10021430
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_14]
 address = 0x10019a50
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_15]
 address = 0x1001b860
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 # More of the sprites' draws (jgl/sprite_blit_more.cpp): 8-bit sprites onto
 # 8-bit surfaces, which slots 0x44, 0x5c and 0x74 call.
@@ -422,22 +479,26 @@ level = "native"
 address = 0x10036cc0
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_direct_8_to_8]
 address = 0x10036210
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 # The sprites' scale (jgl/sprite.cpp).
 [sprite_scale_set]
 address = 0x1003c0e0
 args = ["ecx=jgl-graphsy", "jgl-scale", "jgl-scale", "jgl-scale-unit"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 [sprite_scale_get]
 address = 0x1003c100
 args = ["ecx=jgl-graphsy", "jgl-int-out", "jgl-int-out", "jgl-int-out"]
 level = "readable"
+untested = "the tester has no world of jgl sprites and palettes yet (#376)"
 
 # The base of every jgl object and the list that tracks them
 # (jgl/object.cpp).
@@ -445,27 +506,32 @@ level = "readable"
 address = 0x10001310
 args = ["ecx=jgl-object"]
 level = "native"
+untested = "the tester has no world of jgl objects and their list yet (#375)"
 
 [object_destruct]
 address = 0x10001350
 args = ["ecx=jgl-object"]
 returns = "none"
 level = "native"
+untested = "the tester has no world of jgl objects and their list yet (#375)"
 
 [object_list_delete_all]
 address = 0x10001410
 args = []
 level = "native"
+untested = "the tester has no world of jgl objects and their list yet (#375)"
 
 [object_list_add]
 address = 0x100014b0
 args = ["ecx=jgl-object-list", "jgl-object", "byte"]
 level = "native"
+untested = "the tester has no world of jgl objects and their list yet (#375)"
 
 [object_node_delete]
 address = 0x10001530
 args = ["ecx=jgl-object-node", "flags"]
 level = "native"
+untested = "the tester has no world of jgl objects and their list yet (#375)"
 
 # The surfaces' lifecycle and the slots that work through their DCs
 # (jgl/surface.cpp). The exe's override names have surface_ (the engine's
@@ -474,92 +540,110 @@ level = "native"
 address = 0x100015d0
 args = ["ecx=jgl-surface", "flags"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_construct]
 address = 0x100015f0
 args = ["ecx=jgl-surface", "engine-surface"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_destruct]
 address = 0x10001710
 args = ["ecx=jgl-surface"]
 returns = "none"
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_destroy]
 address = 0x10001780
 args = ["ecx=jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_create]
 address = 0x10001800
 args = ["ecx=jgl-surface", "int", "int", "int", "flags"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_set_clip]
 address = 0x10001a40
 args = ["ecx=jgl-surface", "rect-or-null"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_hold_dc]
 address = 0x10001b20
 args = ["ecx=jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_release_dc]
 address = 0x10001b40
 args = ["ecx=jgl-surface", "int"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_set_palette]
 address = 0x10001ca0
 args = ["ecx=jgl-surface", "jgl-palette-or-null"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_select_font]
 address = 0x10001d10
 args = ["ecx=jgl-surface", "jgl-font-holder"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_deselect_font]
 address = 0x10001d40
 args = ["ecx=jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_text_rgb]
 address = 0x10001d70
 args = ["ecx=jgl-surface", "byte", "byte", "byte"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_text_index]
 address = 0x10001db0
 args = ["ecx=jgl-surface", "word"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_text_out]
 address = 0x10001de0
 args = ["ecx=jgl-surface", "int", "int", "string", "int"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_draw_behind]
 address = 0x10001e20
 args = ["ecx=jgl-surface", "jgl-surface", "int", "int", "int", "int", "int", "int", "byte"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_stretch_to]
 address = 0x10001ec0
 args = ["ecx=jgl-surface", "jgl-surface-or-null", "rect-or-null", "rect-or-null"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_draw_behind_8_to_16]
 address = 0x10006a90
 args = ["ecx=jgl-surface", "jgl-surface-or-null", "int", "int", "int", "int", "int", "int", "byte"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_draw_behind_8_to_8]
 address = 0x10007340
 args = ["ecx=jgl-surface", "jgl-surface-or-null", "int", "int", "int", "int", "int", "int", "byte"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 # The library object, graphsy (jgl/graphsy.cpp), its window procedure
 # (jgl/graphsy_window.cpp) and its message pumps (jgl/graphsy_pump.cpp). The
@@ -575,387 +659,462 @@ level = "native"
 [get_graphsy_object_ptr]
 address = 0x1003b290
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_construct]
 address = 0x1003b2e0
 args = ["ecx=jgl-graphsy-memory"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [copy_data_callback_clear]
 address = 0x1003c720
 args = ["ecx=jgl-graphsy-memory"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_destruct]
 address = 0x1003b380
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_delete]
 address = 0x1003b360
 args = ["ecx=jgl-graphsy", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_init]
 address = 0x1003b400
 args = ["ecx=jgl-graphsy", "jgl-event-sink", "string", "jgl-screen", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_shutdown]
 address = 0x1003b390
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_release]
 address = 0x1003b2c0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_show]
 address = 0x1003bea0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_window]
 address = 0x1003be80
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_instance]
 address = 0x1003be90
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_place_window]
 address = 0x1003bc10
 args = ["ecx=jgl-graphsy", "int", "int", "int", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pointer]
 address = 0x1003bbd0
 args = ["ecx=jgl-graphsy", "jgl-int-out", "jgl-int-out"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_invalidate]
 address = 0x1003bbb0
 args = ["ecx=jgl-graphsy", "jgl-rect-or-null"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_window_rect]
 address = 0x1003bb70
 args = ["ecx=jgl-graphsy", "jgl-rect-out"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_set_mode]
 address = 0x1003b870
 args = ["ecx=jgl-graphsy", "int", "int", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_set_mode_refresh]
 address = 0x1003b900
 args = ["ecx=jgl-graphsy", "int", "int", "int", "int", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_keep_mode]
 address = 0x1003b810
 args = ["ecx=jgl-graphsy", "int", "int", "int", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_modes]
 address = 0x1003b560
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_change_mode]
 address = 0x1003b9e0
 args = ["ecx=jgl-graphsy", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_switch_mode]
 address = 0x1003bc40
 args = ["ecx=jgl-graphsy", "int", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_restore_mode]
 address = 0x1003bcb0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_new_font]
 address = 0x1003bf20
 args = ["ecx=jgl-graphsy", "jgl-holder"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_new_palette]
 address = 0x1003bf80
 args = ["ecx=jgl-graphsy", "jgl-holder"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_new_surface]
 address = 0x1003bff0
 args = ["ecx=jgl-graphsy", "jgl-holder", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_new_sprite]
 address = 0x1003c060
 args = ["ecx=jgl-graphsy", "jgl-holder", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_delete_object]
 address = 0x1003c0c0
 args = ["ecx=jgl-graphsy", "jgl-object-or-null"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_present]
 address = 0x1003baa0
 args = ["ecx=jgl-graphsy", "jgl-rect-or-null"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_width]
 address = 0x1003bee0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_height]
 address = 0x1003bef0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_bits]
 address = 0x1003bf00
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [unimplemented_4]
 address = 0x1003be40
 args = ["ecx=jgl-object", "int", "int", "int", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [ignored_1]
 address = 0x1003be50
 args = ["ecx=jgl-object", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [is_rgb565]
 address = 0x1003bf10
 args = ["ecx=jgl-object"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_fonts_begin]
 address = 0x1003c130
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [measuring_dc_close]
 address = 0x1003c680
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_fonts_end]
 address = 0x1003c140
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_set_palette]
 address = 0x1003c150
 args = ["ecx=jgl-graphsy", "jgl-palette-holder", "jgl-palette-holder"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_release_palette]
 address = 0x1003c170
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [global_palette_set]
 address = 0x1003d220
 args = ["jgl-palette-holder", "jgl-palette-holder"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [global_palette_release]
 address = 0x1003d350
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_window_procedure]
 address = 0x1003c730
 args = ["jgl-window", "int", "int", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_realize_palette]
 address = 0x1003cc10
 args = ["jgl-window"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_palette_changed]
 address = 0x1003cc50
 args = ["jgl-window", "jgl-window"]
 returns = "none"
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_paint]
 address = 0x1003cc70
 args = ["jgl-window"]
 returns = "none"
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_activate]
 address = 0x1003ccd0
 args = ["jgl-window", "int", "int", "int"]
 returns = "none"
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_key]
 address = 0x1003cd30
 args = ["jgl-window", "int", "int", "int", "int"]
 returns = "none"
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_char]
 address = 0x1003cda0
 args = ["jgl-window", "int", "int"]
 returns = "none"
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_size]
 address = 0x1003cdc0
 args = ["jgl-window", "int", "int", "int"]
 returns = "none"
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_hit_test]
 address = 0x1003cde0
 args = ["jgl-window", "int", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_wheel]
 address = 0x1003ce00
 args = ["jgl-window", "int", "int", "int", "int"]
 returns = "none"
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_mouse_move]
 address = 0x1003ce20
 args = ["jgl-window", "int", "int", "int"]
 returns = "none"
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_left_down]
 address = 0x1003ce40
 args = ["jgl-window", "int", "int", "int", "int"]
 returns = "none"
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_left_up]
 address = 0x1003ce60
 args = ["jgl-window", "int", "int", "int"]
 returns = "none"
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_right_down]
 address = 0x1003ce80
 args = ["jgl-window", "int", "int", "int", "int"]
 returns = "none"
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_right_up]
 address = 0x1003cea0
 args = ["jgl-window", "int", "int", "int"]
 returns = "none"
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_on_copy_data]
 address = 0x1003cec0
 args = ["jgl-window", "int", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_frame]
 address = 0x1003d430
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_message]
 address = 0x1003d450
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_other]
 address = 0x1003d4c0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_paint]
 address = 0x1003d5a0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_key]
 address = 0x1003d5e0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_char]
 address = 0x1003d750
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_mouse]
 address = 0x1003d7a0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_discard_keys]
 address = 0x1003d7f0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_discard_mouse]
 address = 0x1003d820
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [graphsy_pump_timers]
 address = 0x1003d8a0
 args = ["ecx=jgl-graphsy"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 # The font object (jgl/font.cpp).
 [font_object_construct]
 address = 0x1003c190
 args = ["ecx=jgl-font-memory", "jgl-holder"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [font_object_destruct]
 address = 0x1003c200
 args = ["ecx=jgl-font"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [font_object_delete]
 address = 0x1003c6f0
 args = ["ecx=jgl-font", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [font_object_delete_from_base]
 address = 0x1003c710
 args = ["ecx=jgl-font-base", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [font_object_release]
 address = 0x1003c5b0
 args = ["ecx=jgl-font"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [font_object_load]
 address = 0x1003c3e0
 args = ["ecx=jgl-font", "string", "string", "int", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [font_object_create]
 address = 0x1003c270
 args = ["ecx=jgl-font", "string", "int", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [font_object_text_width]
 address = 0x1003c600
 args = ["ecx=jgl-font", "string-or-null", "int"]
 level = "readable"
+untested = "the tester has no world of graphsy, its window or the platform layer yet (#377)"
 
 [crt_operator_new]
 address = 0x1004d9d0
@@ -970,17 +1129,20 @@ recompiled = true
 address = 0x10037770
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 # Sprite slot 0x50 and its kernel: through an alpha sprite.
 [sprite_blit_alpha]
 address = 0x10009aa0
 args = ["ecx=jgl-sprite", "jgl-sprite", "jgl-surface", "jgl-surface", "int", "int", "jgl-palette-or-null"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_alpha_8_to_16]
 address = 0x10010ab0
 args = ["ecx=jgl-sprite", "jgl-sprite", "jgl-surface", "jgl-surface", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 # Sprite slots 0x8c and 0x88 and their kernels: blended through a table of
 # shades.
@@ -988,27 +1150,32 @@ level = "native"
 address = 0x100090a0
 args = ["ecx=jgl-sprite", "jgl-surface", "jgl-surface", "int", "int", "int", "jgl-palette-or-null"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_blended_scaled]
 address = 0x100090e0
 args = ["ecx=jgl-sprite", "jgl-surface", "jgl-surface", "int", "int", "int", "int", "int", "int", "jgl-palette-or-null"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_blended_8_to_16]
 address = 0x100159e0
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int", "jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_blended_scaled_8_to_16]
 address = 0x10015c90
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int", "int", "int", "jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 # Slot 0x84's draw of a 16-bit sprite, which draws nothing.
 [sprite_blit_unsupported_16]
 address = 0x1000aa40
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table"]
 level = "native"
+untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 # The surfaces' accessors (jgl/surface_draw.cpp), by their slots: 0x0c, 0x10,
 # 0x24, 0x14 and 0x1c, 0x18 and 0x20, and 0xc0 to 0xe8.
@@ -1016,81 +1183,97 @@ level = "native"
 address = 0x10001bc0
 args = ["ecx=jgl-surface", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_lock]
 address = 0x10001b70
 args = ["ecx=jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_unlock]
 address = 0x10001b90
 args = ["ecx=jgl-surface", "int"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_pixel_sized]
 address = 0x10002630
 args = ["ecx=jgl-surface", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_lock_sized]
 address = 0x10002620
 args = ["ecx=jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_clear_colour]
 address = 0x10002610
 args = ["ecx=jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_reset_clip]
 address = 0x10002640
 args = ["ecx=jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_get_clip]
 address = 0x10002650
 args = ["ecx=jgl-surface", "jgl-rect-out"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_clip]
 address = 0x10002670
 args = ["ecx=jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_get_bounds]
 address = 0x10002680
 args = ["ecx=jgl-surface", "jgl-rect-out"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_bounds]
 address = 0x100026a0
 args = ["ecx=jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_width]
 address = 0x100026b0
 args = ["ecx=jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_height]
 address = 0x100026c0
 args = ["ecx=jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_pitch]
 address = 0x100026d0
 args = ["ecx=jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_format]
 address = 0x100026e0
 args = ["ecx=jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_palette]
 address = 0x100026f0
 args = ["ecx=jgl-surface"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 
 # The surfaces' drawing (jgl/surface_draw.cpp): the slots 0x44 (fill), 0x64
@@ -1101,101 +1284,121 @@ level = "native"
 address = 0x10002270
 args = ["ecx=jgl-surface", "jgl-rect-or-null", "jgl-colour"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_fill_16]
 address = 0x10003f70
 args = ["ecx=jgl-surface", "jgl-rect-or-null", "jgl-colour"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_fill_all_16]
 address = 0x10003e90
 args = ["ecx=jgl-surface", "jgl-colour"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_fill_row_16]
 address = 0x10002700
 args = ["jgl-pixels", "jgl-colour", "int"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_fill_8]
 address = 0x10006510
 args = ["ecx=jgl-surface", "jgl-rect-or-null", "jgl-colour"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_fill_all_8]
 address = 0x10006440
 args = ["ecx=jgl-surface", "jgl-colour"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_line]
 address = 0x10002160
 args = ["ecx=jgl-surface", "int", "int", "int", "int", "jgl-colour", "int"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_line_16]
 address = 0x10002810
 args = ["ecx=jgl-surface", "int", "int", "int", "int", "jgl-colour"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_hline_16]
 address = 0x10002d60
 args = ["ecx=jgl-surface", "int", "int", "int", "jgl-colour"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_vline_16]
 address = 0x10002eb0
 args = ["ecx=jgl-surface", "int", "int", "int", "jgl-colour"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_tint]
 address = 0x10002320
 args = ["ecx=jgl-surface", "jgl-rect-or-null", "jgl-colour", "int"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_tint_16]
 address = 0x100040c0
 args = ["ecx=jgl-surface", "jgl-rect-or-null", "jgl-colour", "int"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_shade]
 address = 0x100022c0
 args = ["ecx=jgl-surface", "jgl-rect", "jgl-surface", "int", "jgl-shade-table"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_shade_16]
 address = 0x10004ec0
 args = ["ecx=jgl-surface", "jgl-rect", "jgl-surface", "int", "jgl-shade-table"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_replace]
 address = 0x10002070
 args = ["ecx=jgl-surface", "jgl-rect-or-null", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_replace_16]
 address = 0x10002740
 args = ["ecx=jgl-surface", "int", "int", "int", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_replace_8]
 address = 0x10004fd0
 args = ["ecx=jgl-surface", "int", "int", "int", "int", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_remap]
 address = 0x10002110
 args = ["ecx=jgl-surface", "jgl-rect", "jgl-byte-table-or-null"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_remap_8]
 address = 0x100050a0
 args = ["ecx=jgl-surface", "int", "int", "int", "int", "jgl-byte-table-or-null"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 [jgl_surface_draw]
 address = 0x10002410
 args = ["ecx=jgl-surface", "jgl-surface", "int", "int"]
 level = "native"
+untested = "the tester has no world of jgl surfaces yet (#375)"
 
 # What the surfaces' code calls that is still recompiled: the 8-bit line,
 # which no session draws.

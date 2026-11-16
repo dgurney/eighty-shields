@@ -65,6 +65,11 @@
 #               (tools/tester/crates/gen-dedicated/src/<test>.rs) or "heap"
 #               (tools/tester/crates/gen-core/src/heap.rs); such an entry has no args,
 #               returns, globals, thread or precision
+#   untested    in jgl/overrides.toml only: why the tester has no world of
+#               the function yet (the kinds its args name), which the
+#               overrides suite then lists in its report instead of testing
+#               it; the shadow check and the golden master check it
+#               meanwhile (#369's decisions)
 #   dropped     true for an entry of a library that is dropped rather than
 #               rewritten (tools/tester/data/areas.toml, its `issue`): it
 #               does what the original does on Windows today, without the

@@ -29,6 +29,11 @@ pub const REGIONS: [(i64, i64); 4] = [(DATA, DATA_SIZE), (ABS, ABS_SIZE), (OUT, 
 pub const BIG: i64 = 0x24000000;
 pub const BIG_SIZE: i64 = 0x1000000;
 pub const DEEP_STACK: i64 = STACK - 0xF8000;
+// jgl.dll's image (0x7c000 bytes at 0x10000000) in the tester, as the exe's is in ABS:
+// each of its addresses at a fixed distance from the game's (jgl_place).
+pub const JGL_BASE: i64 = 0x10000000;
+pub const JGL: i64 = 0x21A00000;
+pub const JGL_SIZE: i64 = 0x80000;
 // The flc test's mark (DATA + 0x160): the shared stubs of the palette's constructor and the FLC player's attach
 // (gen-dedicated's flc::stubs, which every world calls) do as the game's only in a world that holds it, and
 // fail elsewhere. Next to it the jgl palette the constructor gives; the attach gives the player the sprite at
@@ -118,8 +123,31 @@ pub const POPUP_CHOICES_MAX: i64 = 32;
 pub const SLOT_POPUP_VTABLE: i64 = OUT + 0x200;
 pub const SLOT_GOODS: i64 = OUT + 0x380;
 
+/// Where the overrides suite keeps the exe's address `a`. The instruction suites
+/// (forms, funcs) put every other absolute operand, jgl.dll's too, into ABS's first
+/// 64 KiB, where it reads the fill.
 pub fn game_place(a: i64) -> i64 {
     if (IMAGE_BASE..IMAGE_BASE + ABS_SIZE).contains(&a) { ABS + a - IMAGE_BASE } else { ABS + (a & 0xFFFF) }
+}
+
+/// Where the overrides suite keeps jgl.dll's address `a`, and the exe's as
+/// game_place does.
+pub fn image_place(a: i64) -> i64 {
+    if (JGL_BASE..JGL_BASE + JGL_SIZE).contains(&a) { JGL + a - JGL_BASE } else { game_place(a) }
+}
+
+/// The fixed regions of the tests without the BIG region and of those with it. A region's
+/// fill follows from the words of the regions before it (engine's memory.rs), so jgl's
+/// image comes last in both, and the others' fills are what they were before it.
+pub fn layouts() -> [Vec<(u32, u32)>; 2] {
+    let small: Vec<(u32, u32)> = REGIONS.iter().map(|(b, s)| (*b as u32, *s as u32)).collect();
+    let mut big = small.clone();
+    big.extend([(BIG as u32, BIG_SIZE as u32), (DEEP_STACK as u32, DEEP_STACK_SIZE as u32)]);
+    let mut small = small;
+    for l in [&mut small, &mut big] {
+        l.push((JGL as u32, JGL_SIZE as u32));
+    }
+    [small, big]
 }
 
 /// The low 32 bits, in hex with `0x`.

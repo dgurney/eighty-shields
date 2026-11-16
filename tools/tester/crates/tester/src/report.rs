@@ -75,6 +75,8 @@ pub struct Input<'a> {
     pub funcs: &'a [(u32, String)],
     pub forms: Option<&'a FormsInfo>,
     pub untested: &'a [((&'static str, u32), String)],
+    /// The hand-written functions the overrides suite has no world of yet, with why.
+    pub untested_overrides: &'a [(String, String)],
     /// (start, size, name), sorted.
     pub places: &'a [(i64, i64, String)],
     pub prog: &'a civ3_recomp::cfg::Program,
@@ -487,7 +489,7 @@ fn function_coverage(input: &Input) -> Vec<CoverageRow> {
     };
     let strip = |cxx: &str| -> String {
         let s = cxx.strip_prefix("civ3::").unwrap_or(cxx);
-        let Some(s) = s.strip_prefix("civ3_") else { return cxx.to_owned() };
+        let Some(s) = s.strip_prefix("civ3_").or_else(|| s.strip_prefix("jgl_")) else { return cxx.to_owned() };
         s.strip_prefix("tested_").unwrap_or(s).to_owned()
     };
     let mut names: HashMap<i64, String> = HashMap::new();
@@ -954,6 +956,9 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
         let (cov_summary, detail) = coverage_lines(&rows, &listed);
         coverage_detail = detail;
         summary.extend(cov_summary);
+        // Those that wait for a world, which the shadow check and the golden master
+        // check meanwhile: listed, so that the gap shows.
+        summary.push(format!("hand-written functions without a world yet (untested in overrides.toml): {}", input.untested_overrides.len()));
         // A listed function's blocks but those its entry excuses reach the floor, and a
         // state that reaches an excused block, or an excused address that is no block
         // of the function, makes the entry wrong.
@@ -1035,6 +1040,11 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
     }
     if !ranges_lines.is_empty() {
         lines.extend(ranges_lines);
+        lines.push(String::new());
+    }
+    if !input.untested_overrides.is_empty() {
+        lines.push("## overrides: the hand-written functions without a world yet (untested), which the shadow check and the golden master check meanwhile".to_owned());
+        lines.extend(input.untested_overrides.iter().map(|(name, why)| format!("  {name}: {why}")));
         lines.push(String::new());
     }
     if !coverage_detail.is_empty() {

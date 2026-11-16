@@ -16,6 +16,7 @@ gen-world      Ctx and Cx, world, files, formats, cities, players, paths, object
 gen-core       kinds, make_args, generate, heap, the call sequence, the registry
 gen-rules, gen-maps, gen-files, gen-dedicated, gen-units, gen-cities, gen-moves,
 gen-engine, gen-controls, gen-ui      module crates, one above another
+gen-jgl        the worlds of jgl.dll's objects, for jgl/overrides.toml's functions
 tester         the program: its `modules()` takes every module crate's
 ```
 

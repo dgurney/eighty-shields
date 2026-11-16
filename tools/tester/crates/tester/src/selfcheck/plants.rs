@@ -8,8 +8,9 @@ use std::path::Path;
 pub enum Code {
     /// Definitions that take the place of civ3/'s.
     Text(&'static str),
-    /// A copy of the file under civ3/, with each `old` changed to `new` in all of its
-    /// `count` places, so that the bug is the planted function's only difference.
+    /// A copy of the file under civ3/ (under jgl/ for a path that starts with `jgl/`),
+    /// with each `old` changed to `new` in all of its `count` places, so that the bug is
+    /// the planted function's only difference.
     File(&'static str, &'static [(&'static str, &'static str, usize)]),
 }
 use Code::{File, Text};
@@ -51,13 +52,13 @@ impl Plant {
         match &self.code {
             Text(text) => (*text).to_owned(),
             File(path, changes) => {
-                let full = root.join("civ3").join(path);
+                let full = if path.starts_with("jgl/") { root.join(path) } else { root.join("civ3").join(path) };
                 let here = full.parent().unwrap();
                 let original = std::fs::read_to_string(&full).unwrap_or_else(|e| panic!("{}: {e}", full.display()));
                 let mut src = full_includes(&original, here, false, true);
                 for (old, new, count) in *changes {
                     let found = src.matches(old).count();
-                    assert_eq!(found, *count, "civ3/{path} has {found} of {old:?}, not {count}");
+                    assert_eq!(found, *count, "{} has {found} of {old:?}, not {count}", full.display());
                     src = src.replace(old, new);
                 }
                 full_includes(&src, here, true, false)
@@ -582,4 +583,11 @@ CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"#), fails: false },
     Plant { name: "fighter_fight", bug: r#"starts the attack's animation as not started"#, code: File("game/fight.cpp", &[(r#"bool started = began;"#, r#"bool started = false;"#, 1)]), fails: false },
     // The trade routes' second searches take a target a worker already goes to (0x00462e5f, 0x004630a6).
     Plant { name: "unit_auto_trade_routes", bug: r#"skips a target a worker goes to in its second searches too"#, code: File("game/unit_orders.cpp", &[(r#"step = resource_target(false);"#, r#"step = resource_target(true);"#, 1), (r#"step = city_target(false);"#, r#"step = city_target(true);"#, 1)]), fails: true },
+    // jgl.dll's: an RGB565 pixel's green of five bits, and the tables rebuilt where a new
+    // serial number came out as the old one (the jgl-palette kind's stale tables).
+    Plant { name: "palette_update_tables", bug: r#"keeps five bits of green in RGB565"#, code: File("jgl/palette.cpp", &[(r#"(green >> 2) << 5"#, r#"(green >> 3) << 5"#, 1)]), fails: true },
+    Plant { name: "palette_update_tables", bug: r#"rebuilds the tables of the serial they were built for"#, code: File("jgl/palette.cpp", &[(r#"if (palette.tables_serial() == serial) return 0;"#, r#""#, 1)]), fails: true },
+    // jgl.dll's palette slot 0xc, through its import table and of its global.
+    Plant { name: "palette_animate", bug: r#"animates from the entry after the first free one"#, code: File("jgl/palette.cpp", &[(r#"{hpalette, 10, 0xec, c.ecx + 0x34}"#, r#"{hpalette, 10, 0xec, c.ecx + 0x38}"#, 1)]), fails: true },
+    Plant { name: "palette_animate", bug: r#"animates without a GDI palette"#, code: File("jgl/palette.cpp", &[(r#"if (const uint32_t hpalette = rc::rd32(c.mem, jgl::globals::global_hpalette))"#, r#"if (const uint32_t hpalette = rc::rd32(c.mem, jgl::globals::global_hpalette); true)"#, 1)]), fails: true },
 ];

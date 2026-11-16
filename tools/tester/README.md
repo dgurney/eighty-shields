@@ -306,12 +306,12 @@ the stack holds, the new game's setup's of 0x6cc20 bytes, reaches memory
 there; their dead stack starts at it, and the call log masks addresses in
 it as it does the stack's.
 
-Every state starts with the image's initialised data, as the game's
+Every state starts with the images' initialised data, as the game's
 memory does from its start (`relocation::ImageData`, `OPT_IMAGE`): the raw data of
-the image's sections but code and resources, at its relocated place in ABS, each
-aligned dword that points into the image's data relocated as the copies' references
-are, which the driver is given once and overlays on the fill of the ABS pages it
-fills. What a state writes takes their place. The uninitialised data after a
+each image's sections but code, resources and relocations, at its relocated place in
+ABS or JGL, each dword that points into the image's data (aligned in the exe's, as its
+relocations list them in jgl's) relocated as the copies' references are, which the
+driver is given once and overlays on the fill of the pages it fills. What a state writes takes their place. The uninitialised data after a
 section's raw data (the globals the game sets at run time) is the generators' and
 the fill's, but for a short reviewed list of its globals that the game never writes
 (`relocation::UNWRITTEN`, each with its evidence), which keep the loader's zeros. A
@@ -765,15 +765,17 @@ Like the main tester, the self-check requires `--long` for explicit tracing.
 
 `crates/gen-core/src/generate.rs` and the module crates over it (`gen-rules`,
 `gen-maps`, `gen-files`, `gen-dedicated`, `gen-units`, `gen-cities`, `gen-moves`,
-`gen-engine`, `gen-controls`, `gen-ui`, on `gen-stubs`, `gen-world` and `gen-checks`).
+`gen-engine`, `gen-controls`, `gen-ui`, `gen-jgl`, on `gen-stubs`, `gen-world` and `gen-checks`).
 `crates/gen-core/ADDING.md` is the guide to adding a kind or a test module.
 
 ### What is compared
 
-Every hand-written function of `civ3/overrides.toml` (`docs/ARCHITECTURE.md`,
-"Hand-written functions"), compiled from `civ3/` into the code under test, and its
-recompiled original, each against the original's bytes under the reference, in two
-tests from the same states and the same run of the original: the recompiled function's
+Every hand-written function of `civ3/overrides.toml` and of `jgl/overrides.toml`
+(`docs/ARCHITECTURE.md`, "Hand-written functions"), compiled from `civ3/` and `jgl/` into
+the code under test, and its recompiled original, each against the original's bytes under the reference, in two
+tests from the same states and the same run of the original (but for those of jgl's that
+have `untested`, why the suite has no world of them yet, which the report lists and the
+shadow check and the golden master check meanwhile): the recompiled function's
 test calls the original through a slot (`harness::SLOT_CALL`), and the hand-written
 one's is its variant (`Test::variant_of`), whose lifted code's calls through it go to
 the hand-written function instead, so the original runs under the reference once for
@@ -930,6 +932,15 @@ and the network object's queue of animations from the object and from its arrays
 the whole image, 9 MiB, filled only where a test touches it. The hand-written side is compiled with
 a `civ3_names.h` of the relocated places (`civ3::globals`, and in `civ3::imports` the relocated IAT
 slots), so both sides use the same memory.
+
+jgl.dll's functions are copied from its image the same way, its address A to JGL + A - 0x10000000
+(`harness::image_place`), in a region after all the others, so that their fills are what they were
+before it (`harness::layouts`), and its hand-written side is compiled with a `jgl_names.h` of its
+places (`jgl::globals`, `jgl::imports`). Its relocations say which dwords of its data and which
+fields of an instruction are addresses (`relocation::data_refs`), where the exe's are found by their
+values. Each module's tests are made from its own program, overrides, names and analyses
+(`generate`'s `module_gen`; the callers' reads of jgl's functions include the exe's after its
+indirect calls), the exe's first, so that jgl's tests change none of the exe's states.
 
 A copy's switch tables follow it, of its own case labels, and its jumps read them
 (`gen_funcs::function_info`: the entries of the game's table, as far as they are the targets the CFG
@@ -1131,7 +1142,8 @@ state on both sides.
 The test-only overrides of `tools/tester/overrides/overrides.toml`, with sources beside it, are tested the same way but built
 into the tester only: small game functions that use parts of the mechanism no hand-written game function uses yet (a COM call
 through a global's vtable, a thiscall virtual call). A function with a hand-written game override has no test-only one; the
-suite refuses one in both lists.
+suite refuses one in both lists. jgl.dll's are in `tools/tester/overrides/jgl/` (its globals, an import through its own import
+table and the thread world of a test that calls one), whose names are no exe function's.
 
 ## Unit tests
 

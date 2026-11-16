@@ -1081,12 +1081,12 @@ fn run_text(path: &str, max_print: u32) -> i32 {
             "L" => {
                 let code = std::fs::read(word(1)).unwrap_or_else(|_| die(&format!("cannot open {}", word(1))));
                 let (code_fd, code_size) = code_file(&code);
-                // Every test's regions, then after a `+` those that the BIG region's tests have more.
+                // The regions of the tests without the BIG region, then after a `+` those of
+                // the tests with it (harness::layouts).
                 let split = f[3..].iter().position(|w| *w == "+").map_or(f.len(), |k| 3 + k);
                 let pairs = |w: &[&str]| -> Vec<(u32, u32)> { w.chunks_exact(2).map(|p| (hx(p[0]) as u32, hx(p[1]) as u32)).collect() };
                 let regions = pairs(&f[3..split]);
-                let mut big = regions.clone();
-                big.extend(pairs(f.get(split + 1..).unwrap_or(&[])));
+                let big = pairs(f.get(split + 1..).unwrap_or(&[]));
                 setup(
                     Layout {
                         code_base: hx(word(0)) as u32,

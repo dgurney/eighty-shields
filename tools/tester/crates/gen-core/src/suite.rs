@@ -43,6 +43,8 @@ struct Names {
     hand_written: HashMap<String, String>,
     named: HashMap<String, String>,
     header: String,
+    jgl_header: String,
+    untested: Vec<(String, String)>,
     places: Vec<(i64, i64, String)>,
     image: Vec<(i64, Vec<u8>)>,
 }
@@ -58,12 +60,12 @@ impl Suite {
 
 impl OverridesSuite for Suite {
     fn generate(&self, programs: &[Program], o: &Options) -> Vec<Test> {
-        let prog = programs.iter().find(|p| p.exe == crate::generate::EXE).expect("the game's program");
         std::fs::create_dir_all(&o.data).unwrap();
         let game = o.game.as_ref().expect("the overrides suite needs --game or CIV3_DIR");
-        let Generated { tests, hand_written, named, header, masked, places, image } = generate(self.reg, self.tables, prog, &self.root, game, &o.data, o.filter.as_deref(), &o.corpus);
+        let Generated { tests, hand_written, named, header, jgl_header, untested, masked, places, image } =
+            generate(self.reg, self.tables, programs, &self.root, game, &o.data, o.filter.as_deref(), &o.corpus);
         *self.masked.lock().unwrap() = masked;
-        *self.names.lock().unwrap() = Names { hand_written, named, header, places, image };
+        *self.names.lock().unwrap() = Names { hand_written, named, header, jgl_header, untested, places, image };
         tests
     }
 
@@ -76,6 +78,10 @@ impl OverridesSuite for Suite {
         (resolve(&n.hand_written, snippets), resolve(&n.named, snippets))
     }
 
+    fn untested(&self) -> Vec<(String, String)> {
+        self.names.lock().unwrap().untested.clone()
+    }
+
     fn places(&self) -> Vec<(i64, i64, String)> {
         self.names.lock().unwrap().places.clone()
     }
@@ -84,7 +90,9 @@ impl OverridesSuite for Suite {
         std::mem::take(&mut self.names.lock().unwrap().image)
     }
 
-    fn sources(&self, snippets: &[Snip]) -> (String, String) {
-        copy_entries(&self.names.lock().unwrap().header, snippets)
+    fn sources(&self, snippets: &[Snip]) -> (Vec<(String, String)>, String) {
+        let n = self.names.lock().unwrap();
+        let (header, source) = copy_entries(&n.header, snippets);
+        (vec![("civ3_names.h".to_owned(), header), ("jgl_names.h".to_owned(), n.jgl_header.clone())], source)
     }
 }

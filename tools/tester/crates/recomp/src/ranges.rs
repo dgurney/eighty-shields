@@ -7,7 +7,7 @@
 
 use crate::overrides;
 use crate::pe::Image;
-use crate::util::{RecompileError, Res, data_dir, repo_root};
+use crate::util::{RecompileError, Res, data_dir};
 use std::collections::BTreeMap;
 
 const MAGIC: &[u8; 8] = b"CIV3RNG2";
@@ -702,16 +702,36 @@ impl Writer {
     }
 }
 
+/// The overrides.toml of each module that has one (module.rs), with the module's image:
+/// the exe at `exe`, jgl.dll beside it.
+fn module_tables(exe: &str) -> Res<Vec<(String, Image)>> {
+    let mut out = Vec::new();
+    for m in crate::module::MODULES {
+        let toml = m.overrides();
+        if !std::path::Path::new(&toml).exists() {
+            continue;
+        }
+        let path = std::path::Path::new(exe).with_file_name(m.file);
+        out.push((toml, Image::load(&path.to_string_lossy())?));
+    }
+    Ok(out)
+}
+
 /// CIV3R_RANGES_PROBES's lines: `<function> <global> <address> <size>` for each global
-/// that overrides.toml has the tester set for a hand-written function, a dword or the
+/// that an overrides.toml has the tester set for a hand-written function, a dword or the
 /// global's own bytes where it is narrower (the tester's value is the global's, the
 /// bytes after it other globals'), but for the image's data, which every state has as
 /// the image does.
 fn probes(exe: &str) -> Res<()> {
-    let toml = repo_root().join("civ3/overrides.toml").to_string_lossy().into_owned();
-    let img = Image::load(exe)?;
-    let names = overrides::names(&toml, &img)?;
-    let table = overrides::load(&toml)?;
+    for (toml, img) in module_tables(exe)? {
+        module_probes(&toml, &img)?;
+    }
+    Ok(())
+}
+
+fn module_probes(toml: &str, img: &Image) -> Res<()> {
+    let names = overrides::names(toml, img)?;
+    let table = overrides::load(toml)?;
     let mut listed: Vec<_> = table.values().filter(|ov| !ov.recompiled).collect();
     listed.sort_by(|a, b| a.name.cmp(&b.name));
     for ov in listed {
@@ -720,7 +740,7 @@ fn probes(exe: &str) -> Res<()> {
             if ["image", "table", "vtable", "cfltcvt-table", "onexit", "stdio-world"].contains(&family) {
                 continue;
             }
-            let (name, offset) = overrides::global_field(&toml, &ov.name, g)?;
+            let (name, offset) = overrides::global_field(toml, &ov.name, g)?;
             let size = if offset == 0 { names.sizes.get(&name).copied().unwrap_or(4).min(4) } else { 4 };
             let at = names.globals.get(&name).ok_or_else(|| RecompileError(format!("no global {name}")))?;
             println!("{} {g} {:x} {size}", ov.name, i64::from(*at) + offset);
@@ -1008,8 +1028,14 @@ fn merge(argv: &[String]) -> Res<()> {
     say("fields the code no longer has dropped", &record.drop_gone(&current));
     say("bases of arrays the code no longer has dropped", &record.drop_dead_bases(&current, &had));
     if !sessions.is_empty() {
-        let toml = repo_root().join("civ3/overrides.toml").to_string_lossy().into_owned();
-        let names: std::collections::BTreeSet<String> = overrides::load(&toml)?.values().map(|o| o.name.clone()).collect();
+        // Of each module's overrides.toml (module.rs): a name is one function's in all.
+        let mut names: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+        for m in crate::module::MODULES {
+            let toml = m.overrides();
+            if std::path::Path::new(&toml).exists() {
+                names.extend(overrides::load(&toml)?.values().map(|o| o.name.clone()));
+            }
+        }
         say("functions overrides.toml no longer has dropped", &record.drop_dead_functions(&names));
     }
     std::fs::write(&out, record.pack()).map_err(|e| RecompileError(format!("{out}: {e}")))?;

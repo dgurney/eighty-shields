@@ -612,8 +612,20 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
     let (save, game) = (reads_ints(&known, "save"), reads_ints(&known, "game"));
     let departure = reads_ints(&known, "departure");
     let ovr: Overrides = overrides::load(&overrides_path())?;
+    // jgl.dll's hand-written functions keep what its callers read of them too
+    // (module.rs); their names are no exe function's (overrides::check_unique).
+    let jgl_path = crate::module::JGL.overrides();
+    let jgl_ovr: Overrides = if std::path::Path::new(&jgl_path).exists() {
+        overrides::load(&jgl_path)?
+    } else {
+        Overrides::default()
+    };
+    // The module whose code has `va`.
+    let prog_of = |va: u32| progs.iter().find(|p| p.img.contains(va as u64));
+    let function = |va: u32| prog_of(va).and_then(|p| p.functions.get(&va));
     let noreturn: FxSet<u32> = ovr
         .values()
+        .chain(jgl_ovr.values())
         .filter(|ov| ov.noreturn)
         .map(|ov| ov.entry)
         .collect();
@@ -643,22 +655,24 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
 
     let hand: FxMap<u32, &Override> = ovr
         .values()
+        .chain(jgl_ovr.values())
         .filter(|ov| !ov.recompiled)
         .map(|ov| (ov.entry, ov))
         .collect();
     // Where each one's arguments end: those its ret pops, or those it addresses,
     // which a cdecl function's caller pops.
     let mut ends: FxMap<u32, i64> = FxMap::default();
-    let mut depths = StackDepths::new(prog);
+    let mut depths: Vec<StackDepths> = progs.iter().map(StackDepths::new).collect();
+    let depths_of = |va: u32| progs.iter().position(|p| p.img.contains(va as u64)).unwrap();
     let mut listed: Vec<u32> = hand
         .keys()
         .copied()
-        .filter(|va| prog.functions.contains_key(va))
+        .filter(|va| function(*va).is_some())
         .collect();
     listed.sort_unstable();
     for va in &listed {
-        let f = &prog.functions[va];
-        let addressed = frame::arguments_end(f, &mut depths);
+        let f = function(*va).unwrap();
+        let addressed = frame::arguments_end(f, &mut depths[depths_of(*va)]);
         if addressed.is_none() {
             eprintln!(
                 "audit: {}'s depths cannot be followed: its frame's bytes are only those up to the end of the arguments its ret pops",
@@ -705,10 +719,7 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
         // read in code of a lower level, which may read c.ecx or c.edx after a
         // call (the C runtime's 64-bit results).
         hand.get(&reader).is_some_and(|ov| ov.level == "native")
-            && prog
-                .functions
-                .get(&reader)
-                .is_some_and(|f| f.calls.contains(&producer))
+            && function(reader).is_some_and(|f| f.calls.contains(&producer))
     };
     let restored = |r: &RegRead| -> bool {
         r.kind == "left"
@@ -718,7 +729,10 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
     };
     let reserves = |r: &RegRead| r.push && overwritten(names.prog(r.ip as u64), r.ip);
 
-    let static_regs = static_register_reads(prog, &names, &game, &noreturn, &restore);
+    let static_regs: Vec<StaticRead> = progs
+        .iter()
+        .flat_map(|p| static_register_reads(p, &names, &game, &noreturn, &restore))
+        .collect();
 
     let call = |w: u64| -> String {
         let site = w & !HOST;
@@ -782,7 +796,7 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
             .collect(),
     );
     let recompiled_keeps = {
-        // The same of the exe's recompiled functions, by entry: the tester
+        // The same of the recompiled functions, by entry: the tester
         // compares those bytes of a recompiled callee's frame, not all of it
         // (tools/tester/README.md). Only those whose frames the runs read
         // are listed.
@@ -790,7 +804,7 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
         for (kind, w, _, _) in places.iter().map(|p| (&p.0, p.1, p.2, p.3)) {
             if kind == "dead" && w != 0 && w != NEVER && w & HOST == 0 {
                 if let Some(f) = names.function_of(w) {
-                    if !hand.contains_key(&f) && img.contains(f as u64) {
+                    if !hand.contains_key(&f) && function(f).is_some() {
                         writers.insert(f);
                     }
                 }
@@ -798,8 +812,8 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
         }
         let mut others: FxMap<u32, i64> = FxMap::default();
         for va in writers {
-            let f = &prog.functions[&va];
-            let addressed = frame::arguments_end(f, &mut depths);
+            let f = function(va).unwrap();
+            let addressed = frame::arguments_end(f, &mut depths[depths_of(va)]);
             others.insert(
                 va,
                 (4 + overrides::popped(f, &noreturn)?).max(addressed.unwrap_or(4)),
@@ -822,7 +836,7 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
         // follow.
         let mut callers: FxMap<u32, Vec<u32>> = FxMap::default();
         let mut tailed: FxSet<u32> = FxSet::default();
-        for f in prog.functions.values() {
+        for f in progs.iter().flat_map(|p| p.functions.values()) {
             for t in &f.calls {
                 callers.entry(*t).or_default().push(f.entry);
             }
@@ -834,9 +848,9 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
         }
         let is_native = |g: u32| hand.get(&g).is_some_and(|ov| ov.level == "native");
         let only_native_callers = |f: u32| {
-            prog.functions.contains_key(&f)
+            function(f).is_some()
                 && !tailed.contains(&f)
-                && !prog.code_pointers.contains(&f)
+                && !prog_of(f).unwrap().code_pointers.contains(&f)
                 && callers
                     .get(&f)
                     .is_some_and(|c| !c.is_empty() && c.iter().all(|g| is_native(*g)))
@@ -868,7 +882,7 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
                 continue;
             }
             if let Some(f) = f.filter(|f| hand.contains_key(f)) {
-                let mut written = with_info(&prog.decode(*w).unwrap().i, |info| {
+                let mut written = with_info(&names.prog(*w).decode(*w).unwrap().i, |info| {
                     info.used_registers()
                         .iter()
                         .filter(|u| matches!(u.access(), A::Write | A::ReadWrite))

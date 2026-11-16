@@ -1,0 +1,8 @@
+# Test-only hand-written functions of jgl.dll, as ../overrides.toml has the
+# exe's: the overrides suite tests them like those of jgl/overrides.toml (same
+# keys), but they are built into the tester only, for parts of the mechanism
+# that no hand-written function of jgl/overrides.toml uses yet. There are none
+# now: palette slot 0xc's (palette_animate, jgl/palette.cpp), which had one for
+# jgl's globals and its imports through its own import table, is hand-written.
+# A function that gets a hand-written override in jgl/overrides.toml loses its
+# test-only one, and a name is no function's of the exe too.

@@ -32,6 +32,7 @@ fn modules() -> Vec<Module> {
         civ3_gen_engine::modules(),
         civ3_gen_controls::modules(),
         civ3_gen_ui::modules(),
+        civ3_gen_jgl::modules(),
     ]
     .into_iter()
     .flatten()
@@ -349,7 +350,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
     phases.done("lifted");
     let warnings = report::check_warnings(&lifted.warnings, &tests);
 
-    let (header, source) = if hand_names.is_empty() { (String::new(), String::new()) } else { suite.sources(&snippets) };
+    let (headers, source) = if hand_names.is_empty() { (Vec::new(), String::new()) } else { suite.sources(&snippets) };
     let builder = cxx::Build {
         root: root.clone(),
         dir: build_dir.clone(),
@@ -364,7 +365,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
     let hand = cxx::HandWritten {
         names: hand_names.clone(),
         named,
-        header,
+        headers,
         source,
         files_header: civ3_gen_stubs::files_stubs::header(civ3_gen_stubs::consts::LAST_ERROR),
     };
@@ -375,16 +376,15 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
     } else { Vec::new() };
     let image: Vec<(u32, Vec<u8>)> = if on_overrides { suite.image().into_iter().map(|(a, d)| (a as u32, d)).collect() } else { Vec::new() };
     let (code_fd, code_size) = civ3_engine::driver::code_file(&assembled.code);
-    let small: Vec<(u32, u32)> = h::REGIONS.iter().map(|(b, s)| (*b as u32, *s as u32)).collect();
-    let mut big = small.clone();
-    big.extend([(h::BIG as u32, h::BIG_SIZE as u32), (h::DEEP_STACK as u32, h::DEEP_STACK_SIZE as u32)]);
+    let [small, big] = h::layouts();
     let mut places = if on_overrides { suite.places() } else { Vec::new() };
+    let untested_overrides = if on_overrides { suite.untested() } else { Vec::new() };
     places.extend(report::TESTER_SLOTS.iter().map(|(a, n)| (*a, 4, (*n).to_owned())));
     places.sort();
     civ3_gen_checks::ranges::preload();
 
     let keep = a.keep_specs.as_ref().map(|re| {
-        let mut layout = vec![layout_line(&assembled.code_path, &small, &big[small.len()..])];
+        let mut layout = vec![layout_line(&assembled.code_path, &small, &big)];
         for (at, data) in &image {
             let path = build_dir.join(format!("image-{at:08x}.bin"));
             std::fs::write(&path, data).unwrap();
@@ -470,6 +470,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
             funcs: &lifted.funcs,
             forms: made.forms.as_ref(),
             untested: &made.untested,
+            untested_overrides: &untested_overrides,
             places: &places,
             prog: &prog,
             hand_written: &hand_names,

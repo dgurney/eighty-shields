@@ -1901,6 +1901,21 @@ mod overrides_list {
     }
 
     #[test]
+    fn untested() {
+        // Why the tester has no world of a function yet, beside the args it will take.
+        let ov = load_raw("[f]\naddress = 0x401000\nlevel = \"faithful\"\nargs = [\"int\"]\nuntested = \"no world yet\"\n").unwrap();
+        assert_eq!(ov.get(&0x401000).unwrap().untested, "no world yet");
+        assert_eq!(load_raw("[f]\naddress = 0x401000\nlevel = \"faithful\"\n").unwrap().get(&0x401000).unwrap().untested, "");
+        for (text, error) in [
+            ("[f]\naddress = 1\nlevel = \"faithful\"\nuntested = \"\"\n", "untested = '', not why"),
+            ("[f]\naddress = 1\nlevel = \"faithful\"\nuntested = true\n", "untested = True, not why"),
+            ("[f]\naddress = 1\nrecompiled = true\nuntested = \"x\"\n", "unknown keys untested"),
+        ] {
+            assert_err(load_raw(text), error);
+        }
+    }
+
+    #[test]
     fn errors() {
         for (text, error) in [
             ("[00401000]\naddress = 1\n", "not a C identifier"),

@@ -46,6 +46,9 @@ fn import_stubs_0(t: &mut Tables) {
     // A key's state that the queue gives.
     t.import("GetKeyState", g(1, rl(&["ret 4"])));
     t.import("GetAsyncKeyState", g(1, rl(&["and eax, 0x8001", "movsx eax, ax", "ret 4"])));
+    // AnimatePalette(palette, start, count, entries) of jgl.dll's palette (slot 0xc): a
+    // BOOL, which the HLE's is (1, hle/src/gdi32.cpp), and Windows' 0 where it fails.
+    t.import("AnimatePalette", g(4, rl(&["test eax, eax", "setne al", "movzx eax, al", "ret 16"])));
     t.import("DeleteCriticalSection", g(1, rl(&["ret 4"])));
     // The count after the change (wctomb's and mbtowc's locale read lock).
     t.import("InterlockedIncrement", g(1, l(&["mov ecx, dword ptr [esp+4]", "mov eax, 1",

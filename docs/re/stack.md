@@ -104,7 +104,8 @@ minutes; the bisect of `government` under `stack:a5` took 7 minutes too
 
 `tools/tester/data/kept.toml` is written by `tools/tests/kept.sh`, never by
 hand: it brings the audit build up to date, runs `golden audit` on it
-and `recomp audit --kept` over the logs. The audit builds have no
+and `recomp audit --kept` over the logs, which lists the hand-written
+functions of `jgl/overrides.toml` too. The audit builds have no
 overrides, so a new hand-written function leaves their logs as they were,
 and only the analysis runs (about a minute, configuring the build
 included); the tester's overrides suite refuses a hand-written function
