@@ -1346,7 +1346,7 @@ void victory_movie(rc::Cpu& c, gaddr<void> screen, uint8_t race) {
 	const uint32_t path = c.esp - 0x110;
 	call_at(c, depth, civ3_game_cleanup);
 	method_at(c, depth, civ3_movie_player_construct, player.addr);
-	player.window() = call_virtual(c, rc::rd32(c.mem, globals::jgl), 0x20);
+	player.window() = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0x20);
 	call_at(c, depth, civ3_min_install);
 	const uint32_t movie = race ? globals::str_race_movie : globals::str_victory_movie_file;
 	const uint32_t file = direct_at<paths::scenario_resolve>(c, depth, the_scenario(c), gaddr<const char>(movie), false).addr;
