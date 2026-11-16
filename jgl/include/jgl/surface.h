@@ -42,23 +42,26 @@ struct SurfaceFormat : civ3::View<SurfaceFormat, SurfaceFormatLayout> {
 
 // The slots of a surface's vtable, all thiscall.
 namespace surface_slot {
-inline constexpr uint32_t lock = 0x10;    // (): its pixels, locked once more, or null for one without
-inline constexpr uint32_t bits8 = 0x18;   // (): its pixels, locked once more (lock again)
-inline constexpr uint32_t bits16 = 0x20;  // (): its pixels, locked once more (lock again)
-inline constexpr uint32_t unlock = 0x24;  // (count): as many locks undone
-inline constexpr uint32_t clip = 0xcc;    // (): its clip RECT
-inline constexpr uint32_t pitch = 0xe0;   // (): the pixels of a row
-inline constexpr uint32_t format = 0xe4;  // (): its SurfaceFormat
-inline constexpr uint32_t palette = 0xe8; // (): its palette, or null
-// Its lifecycle and its DC (jgl/surface.cpp).
 inline constexpr uint32_t destroy = 0x08;    // (): its DC, DIB section and clip region deleted
-inline constexpr uint32_t pixel8 = 0x14;     // (x, y): the pixel's address, locked once more (slot 0x0c's)
-inline constexpr uint32_t pixel16 = 0x1c;    // (x, y): the same
+inline constexpr uint32_t pixel = 0x0c;      // (x, y): the pixel's address, locked once more, or null
+inline constexpr uint32_t lock = 0x10;       // (): its pixels, locked once more, or null for one without
+inline constexpr uint32_t pixel8 = 0x14;     // (x, y): the same as pixel, through slot 0x0c
+inline constexpr uint32_t bits8 = 0x18;      // (): its pixels, locked once more (lock again)
+inline constexpr uint32_t pixel16 = 0x1c;    // (x, y): as pixel8
+inline constexpr uint32_t bits16 = 0x20;     // (): its pixels, locked once more (lock again)
+inline constexpr uint32_t unlock = 0x24;     // (count): as many locks undone
 inline constexpr uint32_t hold_dc = 0x28;    // (): its DC, held once more
 inline constexpr uint32_t release_dc = 0x2c; // (count): as many holds undone
-inline constexpr uint32_t set_clip = 0x34;   // (RECT): the clip, within its bounds
-inline constexpr uint32_t width = 0xd8;      // ()
-inline constexpr uint32_t height = 0xdc;     // ()
+inline constexpr uint32_t set_clip = 0x34;   // (RECT): the clip that RECT within its bounds
+inline constexpr uint32_t fill = 0x44;       // (RECT or null, colour)
+inline constexpr uint32_t get_clip = 0xc8;   // (RECT): its clip copied out
+inline constexpr uint32_t clip = 0xcc;       // (): its clip RECT
+inline constexpr uint32_t bounds = 0xd4;     // (): its bounds RECT
+inline constexpr uint32_t width = 0xd8;      // (): its bounds' width
+inline constexpr uint32_t height = 0xdc;     // (): its bounds' height
+inline constexpr uint32_t pitch = 0xe0;      // (): the pixels of a row
+inline constexpr uint32_t format = 0xe4;     // (): its SurfaceFormat
+inline constexpr uint32_t palette = 0xe8;    // (): its palette, or null
 } // namespace surface_slot
 
 // A BITMAPINFOHEADER.
@@ -129,8 +132,9 @@ struct SurfaceLayout {
 	int32_t dc_holds;         // slot 0x28's, which slot 0x2c undoes
 	int32_t locks;            // slot 0x10's, which slot 0x24 undoes
 	civ3::gaddr<void> locked; // the pixels while locked
-	// What clears it (slot 0xc0): RGB555's or RGB565's magenta with bit 31
-	// set, by graphsy's IsRGB565 at construction.
+	// What clears it (slot 0xc0; slot 0xbc sets it): RGB555's or RGB565's
+	// magenta with bit 31 set, by graphsy's IsRGB565 at construction. Slots
+	// 0x84 and 0x8c draw the surface with it as their sprite's key.
 	uint32_t clear_colour;
 };
 static_assert(offsetof(SurfaceLayout, lock) == 0xc);

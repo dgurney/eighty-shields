@@ -78,11 +78,25 @@ constexpr const char* blit_statics_8_to_8 =
 	"pointers are written by nothing (`... 1006c108 1006c120`). Each entry is a range of them that its blit "
 	"writes";
 
+// jgl.dll's surfaces' fills' row skips in its .data, which the hand-written
+// fills keep as C++ locals or drop (jgl/surface_draw.cpp).
+constexpr const char* fill_16_static =
+	"the row skip of jgl's 16-bit fill of a rectangle (0x10003f70), which it writes once (0x10004079) and nothing "
+	"in jgl.dll reads, and no instruction or data of jgl.dll holds its address (`recomp scratch "
+	"game_gog/Conquests/jgl.dll 10070d5c 10070d60`)";
+constexpr const char* fill_8_static =
+	"the row skip of jgl's 8-bit fill of a rectangle (0x10006510), which only its own rows' loop reads "
+	"(0x100065dd), after its write (0x100065a9) with no call between; no other function of jgl.dll writes or "
+	"reads it, and no instruction or data of jgl.dll holds its address (`recomp scratch "
+	"game_gog/Conquests/jgl.dll 10070d64 10070d68`)";
+
 constexpr Known table[] = {
 	{"jgl_surface_draw_behind_8_to_16", Reg::none, 0x10070d68, 0xc, draw_behind_statics},
 	{"jgl_surface_draw_behind_8_to_16", Reg::none, 0x10070d78, 0xc, draw_behind_statics},
 	{"jgl_surface_draw_behind_8_to_8", Reg::none, 0x10070d84, 4, draw_behind_statics},
 	{"jgl_surface_draw_behind_8_to_8", Reg::none, 0x10070d8c, 8, draw_behind_statics},
+	{"jgl_surface_fill_16", Reg::none, 0x10070d5c, 4, fill_16_static},
+	{"jgl_surface_fill_8", Reg::none, 0x10070d64, 4, fill_8_static},
 	{"sprite_blit_16", Reg::none, 0x10070da0, 0x30, blit_statics_16},
 	{"sprite_blit_8_to_16", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
 	{"sprite_blit_direct_8_to_16", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
