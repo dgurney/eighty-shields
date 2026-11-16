@@ -185,18 +185,19 @@ void set_goal(const Cpu& c, const Player& p, int32_t t) {
 
 // Whether it could research a tech now: one it lacks, below the count, of
 // its era or before, whose prerequisites it knows (has_tech's, which knows
-// -1).
-bool researchable(Cpu& c, const Player& p, int32_t t) {
-	if (civ3::direct<civ3::players::has_tech>(c, p, t) || t >= tech_count(c)) return false;
+// -1). Asked from `depth` below the entry esp, below choose_research's
+// frame objects.
+bool researchable(Cpu& c, uint32_t depth, const Player& p, int32_t t) {
+	if (civ3::direct_at<civ3::players::has_tech>(c, depth, p, t) || t >= tech_count(c)) return false;
 	const int32_t era = tech(c, t).era();
 	if (era > p.era() || era == -1) return false;
 	for (uint32_t k = 0; k < 4; ++k)
-		if (!civ3::direct<civ3::players::has_tech>(c, p, tech(c, t).prerequisites()[k])) return false;
+		if (!civ3::direct_at<civ3::players::has_tech>(c, depth, p, tech(c, t).prerequisites()[k])) return false;
 	return true;
 }
 // The goals that it can no longer research, dropped from the front.
-void drop_spent_goals(Cpu& c, const Player& p) {
-	while (p.ring().count() != 0 && !researchable(c, p, front(c, p))) pop_front(p);
+void drop_spent_goals(Cpu& c, uint32_t depth, const Player& p) {
+	while (p.ring().count() != 0 && !researchable(c, depth, p, front(c, p))) pop_front(p);
 }
 
 // The C runtime's strcat onto the game's temporary string, which the
@@ -438,7 +439,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 		text_param(0, method_at(c, depth, civ3_government_leader_title, globals::leader_titles, {u32(p.government()), u32(gender)}));
 		text_param(1, method_at(c, depth, civ3_scenario_researcher_name, globals::scenario, {u32(p.era())}));
 		method_at(c, depth, civ3_context_menu_make_window, research_popup, {0});
-		drop_spent_goals(c, p);
+		drop_spent_goals(c, depth, p);
 		const uint32_t depth = popup_depth;
 		const auto link = [&](int32_t t) { return method_at(c, depth, civ3_civilopedia_link, globals::civilopedia, {u32(t), link_tech}); };
 		const auto text_param = [&](uint32_t i, uint32_t text) { call_at(c, depth, civ3_text_param_string, {i, text, ~0u, ~0u}); };
@@ -478,7 +479,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 			call_at(c, depth, civ3_scroll_bar_defaults_small);
 			call_at(c, depth, civ3_text_param_list, {0, list, link(chosen)});
 			for (int32_t t = 0; t < tech_count(c); ++t) {
-				if (t == chosen || !researchable(c, p, t)) continue;
+				if (t == chosen || !researchable(c, depth, p, t)) continue;
 				line(t);
 				method_at(c, depth, civ3_picker_add, list, {globals::temp_str, link(t)});
 			}
@@ -542,7 +543,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 			Field<int32_t>(c.mem, globals::text_param_lists) = 0;
 		}
 	} else {
-		drop_spent_goals(c, p);
+		drop_spent_goals(c, depth, p);
 		if (p.ring().count() == 0)
 			push_back(c, p, static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::choose_research, {1})));
 	}
