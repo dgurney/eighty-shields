@@ -300,14 +300,17 @@ at = [0x100671d0, 0x100671f0, 0x10067210, 0x10067230, 0x10067250, 0x10067270, 0x
       0x100672f0, 0x10067310, 0x10067330, 0x10067350, 0x10067358, 0x10067390]
 why = "held only by the FuncInfo records' unwind maps (0x1006b214 to 0x1006b3f4), which only __CxxFrameHandler (0x1004dae0) reads while a throw unwinds, and guest throws are fatal"
 
-# Left of #375's: the 8-bit line (0x10005190, with 0x10005650 and
-# 0x10005740). The object list's static initializer and its atexit
-# destructor (0x10001250 to 0x10001290) and the static initializer
-# 0x10001560 are dropped with the start-up (`statics`).
+# Done: what is still recompiled only hand-written functions called, and
+# nothing reaches: the random step 0x10001580 (from 0x100015b0,
+# jgl/palette.cpp's random_below), and the RECT of a corner and size
+# 0x10007b50 and the IntersectRect 0x10007b80 (from 0x10007340, the draw
+# behind an 8-bit surface, jgl/surface.cpp). The object list's static
+# initializer and its atexit destructor (0x10001250 to 0x10001290) and the
+# static initializer 0x10001560 are dropped with the start-up (`statics`).
 [subsystems.surface]
 title = "surfaces, their software drawing and the PCX writer"
 code = [[0x10001000, 0x10007bb0]]
-rest = [375]
+done = true
 
 [subsystems.load_png]
 title = "LoadPNG"

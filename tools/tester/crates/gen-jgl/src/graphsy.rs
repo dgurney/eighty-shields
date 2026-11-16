@@ -48,8 +48,8 @@
 //! - jgl-changer: WM_PALETTECHANGED's wparam, the window that changed the palette: the game's
 //!   own, which realizes it, or another. jgl-activated: WM_ACTIVATE's lparam, the window that
 //!   lost or gains the activation, another or none.
-//! - jgl-key: a key's virtual-key code (1 to 254), those of the numeric keypad (0x60 to 0x6f),
-//!   whose characters the key handler discards, and their neighbours among the edges.
+//! - jgl-virtual-key: a key's virtual-key code (1 to 254), those of the numeric keypad (0x60 to
+//!   0x6f), whose characters the key handler discards, and their neighbours among the edges.
 //! - jgl-palette-holder: an exe palette (palette_primary, palette_secondary: civ3/engine/flc.h's
 //!   PaletteLayout, 0x58 bytes), which the global palette's set is given (0x005fc140's call of
 //!   slot 0xc0): its slot 0 makes its jgl palette (palette_make, 0x005fc000, which returns 0);
@@ -80,9 +80,9 @@
 //!   window_pointer.cpp, window_helpers.cpp, window_redraw.cpp, and the recompiled 0x00602540,
 //!   0x00606aa0, 0x00606b70, 0x00609bd0, 0x00609bf0 and 0x00609d60, of a local or the engine's
 //!   dirty RECTs), which the frame's border can take past the screen's edges, empty or not.
-//! - jgl-x, jgl-y, jgl-wheel, jgl-mouse-keys: the mouse's messages' point, wheel delta and keys
-//!   (`client`, `wheel`, `mouse_keys`), whose parameter names the button whose press or release
-//!   the message is.
+//! - jgl-mouse-x, jgl-mouse-y, jgl-wheel, jgl-mouse-keys: the mouse's messages' point, wheel
+//!   delta and keys (`client`, `wheel`, `mouse_keys`), whose parameter names the button whose
+//!   press or release the message is.
 //! - jgl-hpalette: the global palette's Windows palette (0x10070f44), none or a handle; with
 //!   `made`, as the window's palette messages find it after the global palette's set.
 
@@ -574,7 +574,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         "jgl-window" => Val::Int(WINDOW),
         "jgl-changer" => Val::Int(if edge == Some(0) || edge.is_none() && cx.rng.randrange_to(2) == 0 { WINDOW } else { other_window(cx) }),
         "jgl-activated" => Val::Int(if edge == Some(0) || edge.is_none() && cx.rng.randrange_to(2) == 0 { 0 } else { other_window(cx) }),
-        "jgl-key" => Val::Int(match edge {
+        "jgl-virtual-key" => Val::Int(match edge {
             Some(e) => KEY_EDGES[e],
             None if cx.rng.randrange_to(3) == 0 => cx.rng.randint(0x60, 0x6f),
             None => cx.rng.randint(1, 254),
@@ -611,9 +611,9 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             Val::Int(at)
         }
         "jgl-present-rect" => Val::Int(present_rect(cx)?),
-        "jgl-x" | "jgl-y" => {
+        "jgl-mouse-x" | "jgl-mouse-y" => {
             let (x, y) = client(cx);
-            Val::Int(if k.base == "jgl-x" { x } else { y })
+            Val::Int(if k.base == "jgl-mouse-x" { x } else { y })
         }
         "jgl-wheel" => Val::Int(wheel(cx, edge) & 0xffffffff),
         "jgl-mouse-keys" => Val::Int(mouse_keys(cx, k)),
@@ -641,7 +641,7 @@ pub fn module() -> Module {
             KindDecl::new("jgl-window", 1),
             KindDecl::new("jgl-changer", 2),
             KindDecl::new("jgl-activated", 2),
-            KindDecl::new("jgl-key", KEY_EDGES.len() as i64),
+            KindDecl::new("jgl-virtual-key", KEY_EDGES.len() as i64),
             KindDecl::new("jgl-message", MESSAGES.len() as i64),
             KindDecl::new("jgl-wparam", 1),
             KindDecl::new("jgl-lparam", 1),
@@ -659,8 +659,8 @@ pub fn module() -> Module {
             KindDecl::new("jgl-dc", 2),
             KindDecl::new("jgl-deletable", 1).guests(DELETABLE_GUESTS),
             KindDecl::new("jgl-present-rect", 1),
-            KindDecl::new("jgl-x", 1),
-            KindDecl::new("jgl-y", 1),
+            KindDecl::new("jgl-mouse-x", 1),
+            KindDecl::new("jgl-mouse-y", 1),
             KindDecl::new("jgl-wheel", 8),
             KindDecl::new("jgl-mouse-keys", 1).param(),
             KindDecl::new("jgl-hpalette", 2).param(),

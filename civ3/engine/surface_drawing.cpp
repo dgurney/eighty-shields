@@ -14,15 +14,17 @@ void rect(rc::Cpu& c, uint32_t p, uint32_t x, uint32_t y, uint32_t w, uint32_t h
 	r.left() = x; r.top() = y; r.right() = x + w; r.bottom() = y + h;
 }
 
-uint32_t copy(rc::Cpu& c, Surface to, Surface from, uint32_t slot,
+// The copies draw the surface onto another, `onto` (jgl's slots 0x40 and
+// 0x84 to 0xa4 draw their this onto their first argument: jgl/surface.h).
+uint32_t copy(rc::Cpu& c, Surface from, Surface onto, uint32_t slot,
               std::initializer_list<uint32_t> coordinates) {
-	if (!to.jgl_surface()) return 7;
-	if (!from) return 0x10;
-	uint32_t args[5] = {from.jgl_surface()};
+	if (!from.jgl_surface()) return 7;
+	if (!onto) return 0x10;
+	uint32_t args[5] = {onto.jgl_surface()};
 	uint32_t n = 1;
 	for (const uint32_t value : coordinates) args[n++] = value;
-	if (n == 3) return call_virtual(c, to.jgl_surface(), slot, {args[0], args[1], args[2]});
-	return call_virtual(c, to.jgl_surface(), slot, {args[0], args[1], args[2], args[3]});
+	if (n == 3) return call_virtual(c, from.jgl_surface(), slot, {args[0], args[1], args[2]});
+	return call_virtual(c, from.jgl_surface(), slot, {args[0], args[1], args[2], args[3]});
 }
 }
 
@@ -52,38 +54,40 @@ CIV3_THISCALL(surface_copy_filtered, 4) {
 CIV3_THISCALL(surface_copy_shaded, 4) {
 	return copy(c, Surface(c, c.ecx), Surface(c, A(0)), 0xa0, {A(1), A(2), A(3)});
 }
+// The area at (x, y) of its own drawn onto `onto` at (to_x, to_y).
 CIV3_THISCALL(surface_copy_area, 7) {
-	const uint32_t self = c.ecx, src = A(0), x = A(1), y = A(2), sx = A(3), sy = A(4), w = A(5), h = A(6);
-	return call_method(c, civ3_surface_copy_scaled, self, {src, x, y, w, h, sx, sy, w, h});
+	const uint32_t self = c.ecx, onto = A(0), x = A(1), y = A(2), to_x = A(3), to_y = A(4), w = A(5), h = A(6);
+	return call_method(c, civ3_surface_copy_scaled, self, {onto, x, y, w, h, to_x, to_y, w, h});
 }
 CIV3_THISCALL(surface_copy_same_area, 5) {
-	const Surface s(c, c.ecx), source(c, A(0));
-	if (!source) return 0x10;
-	if (!s.jgl_surface() || !source.jgl_surface()) return 7;
+	const Surface s(c, c.ecx), onto(c, A(0));
+	if (!onto) return 0x10;
+	if (!s.jgl_surface() || !onto.jgl_surface()) return 7;
 	const uint32_t r = c.esp - 0x10;
 	rect(c, r, A(1), A(2), A(3), A(4));
-	return virtual_at(c, 0x14, s.jgl_surface(), 0x40, {source.jgl_surface(), r, r});
+	return virtual_at(c, 0x14, s.jgl_surface(), 0x40, {onto.jgl_surface(), r, r});
 }
 CIV3_THISCALL(surface_copy_same_rect, 2) {
-	const Surface s(c, c.ecx), source(c, A(0));
-	if (!source) return 0x10;
-	if (!s.jgl_surface() || !source.jgl_surface()) return 7;
-	return call_virtual(c, s.jgl_surface(), 0x40, {source.jgl_surface(), A(1), A(1)});
+	const Surface s(c, c.ecx), onto(c, A(0));
+	if (!onto) return 0x10;
+	if (!s.jgl_surface() || !onto.jgl_surface()) return 7;
+	return call_virtual(c, s.jgl_surface(), 0x40, {onto.jgl_surface(), A(1), A(1)});
 }
+// Its rectangle `from` stretched onto `onto`'s rectangle `to`.
 CIV3_THISCALL(surface_copy_scaled, 9) {
-	const Surface s(c, c.ecx), source(c, A(0));
-	if (!source) return 0x10;
-	if (!s.jgl_surface() || !source.jgl_surface()) return 7;
-	const uint32_t dest = c.esp - 0x10, src = c.esp - 0x20;
-	rect(c, dest, A(1), A(2), A(3), A(4));
-	rect(c, src, A(5), A(6), A(7), A(8));
-	return virtual_at(c, 0x24, s.jgl_surface(), 0x40, {source.jgl_surface(), dest, src});
+	const Surface s(c, c.ecx), onto(c, A(0));
+	if (!onto) return 0x10;
+	if (!s.jgl_surface() || !onto.jgl_surface()) return 7;
+	const uint32_t from = c.esp - 0x10, to = c.esp - 0x20;
+	rect(c, from, A(1), A(2), A(3), A(4));
+	rect(c, to, A(5), A(6), A(7), A(8));
+	return virtual_at(c, 0x24, s.jgl_surface(), 0x40, {onto.jgl_surface(), from, to});
 }
 CIV3_THISCALL(surface_copy_rects, 3) {
-	const Surface s(c, c.ecx), source(c, A(0));
-	if (!source) return 0x10;
-	if (!s.jgl_surface() || !source.jgl_surface()) return 7;
-	return call_virtual(c, s.jgl_surface(), 0x40, {source.jgl_surface(), A(1), A(2)});
+	const Surface s(c, c.ecx), onto(c, A(0));
+	if (!onto) return 0x10;
+	if (!s.jgl_surface() || !onto.jgl_surface()) return 7;
+	return call_virtual(c, s.jgl_surface(), 0x40, {onto.jgl_surface(), A(1), A(2)});
 }
 CIV3_THISCALL(surface_outline, 5) {
 	const Surface s(c, c.ecx);

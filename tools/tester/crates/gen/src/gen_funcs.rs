@@ -197,6 +197,11 @@ pub struct FunctionInfo {
     pub starts: BTreeMap<i64, i64>,
     pub indexes: BTreeMap<i64, Vec<u8>>,
     pub code: BTreeMap<i64, i64>,
+    /// A jump through a register (`jmp edx`), by its offset -> its targets, which the
+    /// function's code loads as addresses (`lea edx, [target]`): those loads' fields, by
+    /// offset -> the target, are the copy's own labels.
+    pub reg_jumps: BTreeMap<i64, Vec<i64>>,
+    pub local: BTreeMap<i64, i64>,
 }
 
 /// `function_info`'s `relocate`: an instruction's bytes in the copy and the
@@ -233,6 +238,8 @@ pub fn function_info(
     let mut starts: BTreeMap<i64, i64> = BTreeMap::new();
     let mut indexes: BTreeMap<i64, Vec<u8>> = BTreeMap::new();
     let mut code: BTreeMap<i64, i64> = BTreeMap::new();
+    let mut reg_jumps: BTreeMap<i64, Vec<i64>> = BTreeMap::new();
+    let mut local: BTreeMap<i64, i64> = BTreeMap::new();
     let mut has_x87 = false;
     let mut globals: OrdMap<i64, Vec<u8>> = OrdMap::default();
     for b in &func.blocks {
@@ -241,7 +248,19 @@ pub fn function_info(
         // slot's function, outside this one (map_base_destruct's tail jump): it is copied as the
         // indirect jump it is.
         let outside = b.switch.iter().all(|t| !(lo..hi).contains(&(*t as i64)));
-        if b.kind == K::Jmpi && !b.switch.is_empty() && !outside {
+        let through_register = b.kind == K::Jmpi && prog.last(b).op0_kind() == OpKind::Register;
+        if b.kind == K::Jmpi && !b.switch.is_empty() && !outside && through_register {
+            // The targets the CFG resolved, each of this function; the loads of their
+            // addresses are found below.
+            if b.switch.iter().any(|t| !(lo..hi).contains(&(*t as i64))) {
+                return None;
+            }
+            let last = prog.last(b);
+            let mut targets: Vec<i64> = b.switch.iter().map(|t| *t as i64).collect();
+            targets.sort_unstable();
+            targets.dedup();
+            reg_jumps.insert(last.ip32() as i64 - lo, targets);
+        } else if b.kind == K::Jmpi && !b.switch.is_empty() && !outside {
             // The table's entries in order, as far as they are the switch's
             // targets (the CFG resolved them, and keeps each target once).
             let last = prog.last(b);
@@ -368,8 +387,37 @@ pub fn function_info(
             }
         }
     }
+    // The loads of a register jump's targets, `lea r, [target]` and `mov r, target`: every
+    // address of one of the function's blocks that it loads, which a jump through a register
+    // can reach, whether or not the CFG resolved it as one.
+    if !reg_jumps.is_empty() {
+        let starts: HashSet<i64> = func.blocks.iter().map(|b| b.start as i64).collect();
+        for b in &func.blocks {
+            for i in prog.block_insns(b) {
+                let co = offsets(img, i);
+                let off = i.ip32() as i64 - lo;
+                if i.op_count() == 2 && i.op1_kind() == OpKind::Memory && i.memory_base() == R::None && i.memory_index() == R::None
+                    && co.displacement_size() == 4 && starts.contains(&(i.memory_displacement64() as i64 & M32))
+                {
+                    local.insert(off + co.displacement_offset() as i64, i.memory_displacement64() as i64 & M32);
+                } else if i.op_count() == 2 && i.op1_kind() == OpKind::Immediate32 && starts.contains(&(i.immediate32() as i64)) {
+                    local.insert(off + co.immediate_offset() as i64, i.immediate32() as i64);
+                }
+            }
+        }
+        let loaded: Vec<i64> = local.values().copied().collect();
+        for targets in reg_jumps.values_mut() {
+            // Each target's address is loaded somewhere, or the copy would jump to the game's.
+            if !targets.iter().all(|t| loaded.contains(t)) {
+                return None;
+            }
+            targets.extend(loaded.iter().copied());
+            targets.sort_unstable();
+            targets.dedup();
+        }
+    }
     let problem = entry_problem(prog, func, ch, frame_lea);
-    Some(FunctionInfo { lo, raw, branches, has_x87, globals, problem, tables, starts, indexes, code })
+    Some(FunctionInfo { lo, raw, branches, has_x87, globals, problem, tables, starts, indexes, code, reg_jumps, local })
 }
 
 pub fn label(exe: &str, va: i64, prefix: &str) -> String {
@@ -384,16 +432,20 @@ pub fn label(exe: &str, va: i64, prefix: &str) -> String {
 pub fn copy_snippet(exe: &str, va: i64, info: &FunctionInfo, prefix: &str, callees: &str) -> Snippet {
     let (lo, raw) = (info.lo, &info.raw);
     let name = label(exe, va, prefix);
-    let cases: HashSet<i64> = info.tables.values().flatten().flatten().map(|t| t - lo).collect();
+    let mut cases: HashSet<i64> = info.tables.values().flatten().flatten().map(|t| t - lo).collect();
+    cases.extend(info.local.values().map(|t| t - lo));
     let mut lines = Vec::new();
     let mut pos = 0i64;
     let entry_off = va - lo;
-    // A switch's `jmp [reg*4+table]` starts 3 bytes before the table's address.
-    let jumps: HashMap<i64, i64> = info.tables.keys().map(|off| (off - 3, *off)).collect();
+    // A switch's `jmp [reg*4+table]` starts 3 bytes before the table's address; a jump
+    // through a register is labelled by its own offset.
+    let mut jumps: HashMap<i64, i64> = info.tables.keys().map(|off| (off - 3, *off)).collect();
+    jumps.extend(info.reg_jumps.keys().map(|off| (*off, *off)));
     let mut marks: Vec<i64> = info.branches.iter().map(|(o, _)| *o).collect();
     marks.extend(info.tables.keys());
     marks.extend(info.indexes.keys());
     marks.extend(info.code.keys());
+    marks.extend(info.local.keys());
     marks.extend(cases.iter());
     marks.extend(jumps.keys());
     marks.push(entry_off);
@@ -426,6 +478,9 @@ pub fn copy_snippet(exe: &str, va: i64, info: &FunctionInfo, prefix: &str, calle
         } else if let Some(target) = info.code.get(&off) {
             lines.push(format!(".long {}", label(exe, *target, callees)));
             pos = off + 4;
+        } else if let Some(target) = info.local.get(&off) {
+            lines.push(format!(".long {name}_c{:x}", target - lo));
+            pos = off + 4;
         }
     }
     if (pos as usize) < raw.len() {
@@ -454,6 +509,9 @@ pub fn copy_snippet(exe: &str, va: i64, info: &FunctionInfo, prefix: &str, calle
         }
     }
     let mut switches = Vec::new();
+    for (off, targets) in &info.reg_jumps {
+        switches.push((format!("{name}_j{off:x}"), targets.iter().map(|t| format!("{name}_c{:x}", t - lo)).collect()));
+    }
     for (off, entries) in &info.tables {
         let mut seen = HashSet::new();
         let targets: Vec<String> = entries.iter().flatten().filter(|t| seen.insert(**t)).map(|t| format!("{name}_c{:x}", t - lo)).collect();

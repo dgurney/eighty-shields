@@ -1893,9 +1893,11 @@ jgl_surface_get_bounds = { frame = [], registers = [] }
 jgl_surface_get_clip = { frame = [], registers = [] }
 jgl_surface_height = { frame = [], registers = [] }
 jgl_surface_hline_16 = { frame = [], registers = [] }
+jgl_surface_hline_8 = { frame = [], registers = [] }
 jgl_surface_hold_dc = { frame = [], registers = [] }
 jgl_surface_line = { frame = [], registers = [] }
 jgl_surface_line_16 = { frame = [], registers = [] }
+jgl_surface_line_8 = { frame = [], registers = [] }
 jgl_surface_lock = { frame = [], registers = [] }
 jgl_surface_lock_sized = { frame = [], registers = [] }
 jgl_surface_palette = { frame = [], registers = [] }
@@ -1922,6 +1924,7 @@ jgl_surface_tint = { frame = [], registers = [] }
 jgl_surface_tint_16 = { frame = [], registers = [] }
 jgl_surface_unlock = { frame = [], registers = [] }
 jgl_surface_vline_16 = { frame = [], registers = [] }
+jgl_surface_vline_8 = { frame = [], registers = [] }
 jgl_surface_width = { frame = [], registers = [] }
 key_sequence_differs = { frame = [], registers = [] }
 labels_load = { frame = [], registers = [] }

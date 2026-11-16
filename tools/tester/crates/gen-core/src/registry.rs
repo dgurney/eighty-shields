@@ -212,6 +212,7 @@ pub const COPY_SLOTS: &[&str] = &[
     "jgl_object",
     "jgl_palette",
     "jgl_sprite",
+    "jgl_surface",
 ];
 
 /// The dedicated tests, in the order generate() makes them.

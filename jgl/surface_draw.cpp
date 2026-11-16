@@ -29,7 +29,6 @@
 
 JGL_HAND_WRITTEN(sprite_object_construct);
 JGL_HAND_WRITTEN(sprite_object_destruct);
-JGL_RECOMPILED(jgl_surface_line_8);
 
 namespace jgl::surface {
 
@@ -62,6 +61,9 @@ uint32_t line(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t
 uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour);
 uint32_t hline_16(rc::Cpu& c, Surface s, int32_t x0, int32_t x1, int32_t y, int32_t colour);
 uint32_t vline_16(rc::Cpu& c, Surface s, int32_t x, int32_t y0, int32_t y1, int32_t colour);
+uint32_t line_8(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour);
+uint32_t hline_8(rc::Cpu& c, Surface s, int32_t x0, int32_t x1, int32_t y, int32_t colour);
+uint32_t vline_8(rc::Cpu& c, Surface s, int32_t x, int32_t y0, int32_t y1, int32_t colour);
 uint32_t tint(rc::Cpu& c, Surface s, Rect rect, int32_t colour, int32_t percent);
 uint32_t tint_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour, int32_t percent);
 uint32_t shade(rc::Cpu& c, Surface s, Rect rect, Surface from, int32_t level, civ3::gaddr<const uint16_t> table);
@@ -105,6 +107,9 @@ JGL_NATIVE(thiscall, jgl::surface::line, jgl_surface_line);
 JGL_NATIVE(thiscall, jgl::surface::line_16, jgl_surface_line_16);
 JGL_NATIVE(thiscall, jgl::surface::hline_16, jgl_surface_hline_16);
 JGL_NATIVE(thiscall, jgl::surface::vline_16, jgl_surface_vline_16);
+JGL_NATIVE(thiscall, jgl::surface::line_8, jgl_surface_line_8);
+JGL_NATIVE(thiscall, jgl::surface::hline_8, jgl_surface_hline_8);
+JGL_NATIVE(thiscall, jgl::surface::vline_8, jgl_surface_vline_8);
 JGL_NATIVE(thiscall, jgl::surface::tint, jgl_surface_tint);
 JGL_NATIVE(thiscall, jgl::surface::tint_16, jgl_surface_tint_16);
 JGL_NATIVE(thiscall, jgl::surface::shade, jgl_surface_shade);
@@ -378,21 +383,28 @@ uint32_t fill_all_8(rc::Cpu& c, Surface s, int32_t colour) {
 uint32_t line(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour, uint32_t) {
 	const int32_t bits = SurfaceFormat(c, call(c, s, surface_slot::format)).bits();
 	if (bits == 8)
-		civ3::call_method(c, jgl_jgl_surface_line_8, s.addr, {u32(x0), u32(y0), u32(x1), u32(y1), u32(colour)});
+		civ3::direct<line_8>(c, s, x0, y0, x1, y1, colour);
 	else if (bits == 16)
 		civ3::direct<line_16>(c, s, x0, y0, x1, y1, colour);
 	return 0;
 }
 
-// The 16-bit line: a vertical or horizontal one by its own kernel, else
-// Bresenham's from the left end, starting where the line enters the clip.
-// The lock the first pixel's address takes (slot 0x20) is never undone,
-// as the original leaves it.
-uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour) {
-	if (x0 == x1) return civ3::direct<vline_16>(c, s, x0, y0, y1, colour);
-	if (y0 == y1) return civ3::direct<hline_16>(c, s, x0, x1, y0, colour);
-	to_pixel(c, s, colour);
-	const uint16_t pixel = static_cast<uint16_t>(colour);
+namespace {
+
+// The line of 8 or 16 bits (the originals 0x10005190 and 0x10002810, the same
+// code but for the pixel's size): Bresenham's from the left end, starting
+// where the line enters the clip, of `pixel`, the first one's address
+// through `bits` (slot 0x18 or 0x20), whose lock is never undone, as the
+// originals leave it.
+template <class P>
+uint32_t bresenham(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, P pixel, uint32_t bits) {
+	constexpr uint32_t size = sizeof(P);
+	const auto put = [&](uint32_t at) {
+		if constexpr (size == 1)
+			rc::wr8(c.mem, at, pixel);
+		else
+			rc::wr16(c.mem, at, pixel);
+	};
 	if (x1 < x0) {
 		std::swap(x0, x1);
 		std::swap(y0, y1);
@@ -407,10 +419,10 @@ uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int3
 	const auto pitch = [&] { return call_at(c, depth, s, surface_slot::pitch); };
 	const int32_t dx = sub(x1, x0), dy = sub(y1, y0);
 	int32_t x = x0, y = y0;
-	// The first pixel's address, by the pitch and then slot 0x20.
+	// The first pixel's address, by the pitch and then `bits`.
 	const auto first = [&] {
 		const uint32_t row = pitch();
-		return call_at(c, depth, s, surface_slot::bits16) + 2 * (row * u32(y) + u32(x));
+		return call_at(c, depth, s, bits) + size * (row * u32(y) + u32(x));
 	};
 	if (y0 < y1) {
 		if (x0 > right || y0 > bottom || x1 < left || y1 < top) return done();
@@ -428,7 +440,7 @@ uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int3
 			}
 			if (x >= right || y >= bottom) return done();
 			uint32_t to = first();
-			rc::wr16(c.mem, to, pixel);
+			put(to);
 			if (x1 >= right) x1 = sub(right, 1);
 			if (x >= x1) return done();
 			do {
@@ -436,13 +448,13 @@ uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int3
 					y = add(y, 1);
 					if (y >= bottom) return done();
 					error = add(error, diagonal);
-					to += 2 * pitch();
+					to += size * pitch();
 				} else {
 					error = add(error, step);
 				}
-				to += 2;
+				to += size;
 				x = add(x, 1);
-				rc::wr16(c.mem, to, pixel);
+				put(to);
 			} while (x < x1);
 			return done();
 		}
@@ -459,7 +471,7 @@ uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int3
 		}
 		if (x >= right || y >= bottom) return done();
 		uint32_t to = first();
-		rc::wr16(c.mem, to, pixel);
+		put(to);
 		if (y1 >= bottom) y1 = sub(bottom, 1);
 		if (y >= y1) return done();
 		do {
@@ -467,13 +479,13 @@ uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int3
 				x = add(x, 1);
 				if (x >= right) return done();
 				error = add(error, diagonal);
-				to += 2;
+				to += size;
 			} else {
 				error = add(error, step);
 			}
 			y = add(y, 1);
-			to += 2 * pitch();
-			rc::wr16(c.mem, to, pixel);
+			to += size * pitch();
+			put(to);
 		} while (y < y1);
 		return done();
 	}
@@ -494,7 +506,7 @@ uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int3
 		}
 		if (x >= right || y < top) return done();
 		uint32_t to = first();
-		rc::wr16(c.mem, to, pixel);
+		put(to);
 		if (x1 >= right) x1 = sub(right, 1);
 		if (x >= x1) return done();
 		do {
@@ -502,13 +514,13 @@ uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int3
 				y = sub(y, 1);
 				if (y < top) return done();
 				error = add(error, diagonal);
-				to -= 2 * pitch();
+				to -= size * pitch();
 			} else {
 				error = add(error, step);
 			}
-			to += 2;
+			to += size;
 			x = add(x, 1);
-			rc::wr16(c.mem, to, pixel);
+			put(to);
 		} while (x < x1);
 		return done();
 	}
@@ -525,7 +537,7 @@ uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int3
 	}
 	if (x >= right || y < top) return done();
 	uint32_t to = first();
-	rc::wr16(c.mem, to, pixel);
+	put(to);
 	if (y1 < top) y1 = top;
 	if (y <= y1) return done();
 	do {
@@ -533,15 +545,33 @@ uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int3
 			x = add(x, 1);
 			if (x >= right) return done();
 			error = add(error, diagonal);
-			to += 2;
+			to += size;
 		} else {
 			error = add(error, step);
 		}
 		y = sub(y, 1);
-		to -= 2 * pitch();
-		rc::wr16(c.mem, to, pixel);
+		to -= size * pitch();
+		put(to);
 	} while (y > y1);
 	return done();
+}
+
+} // namespace
+
+// The 16-bit line: a vertical or horizontal one by its own kernel, else
+// Bresenham's.
+uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour) {
+	if (x0 == x1) return civ3::direct<vline_16>(c, s, x0, y0, y1, colour);
+	if (y0 == y1) return civ3::direct<hline_16>(c, s, x0, x1, y0, colour);
+	to_pixel(c, s, colour);
+	return bresenham(c, s, x0, y0, x1, y1, static_cast<uint16_t>(colour), surface_slot::bits16);
+}
+
+// The 8-bit line, as the 16-bit one of the colour's low byte, an index.
+uint32_t line_8(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour) {
+	if (x0 == x1) return civ3::direct<vline_8>(c, s, x0, y0, y1, colour);
+	if (y0 == y1) return civ3::direct<hline_8>(c, s, x0, x1, y0, colour);
+	return bresenham(c, s, x0, y0, x1, y1, static_cast<uint8_t>(colour), surface_slot::bits8);
 }
 
 // A horizontal 16-bit line from x0 to x1 on row y, both ends drawn, within
@@ -600,6 +630,63 @@ uint32_t vline_16(rc::Cpu& c, Surface s, int32_t x, int32_t y0, int32_t y1, int3
 	uint32_t n = u32(y1) - u32(y0) + 1;
 	do {
 		rc::wr16(c.mem, to, pixel);
+		to += step;
+	} while (--n != 0);
+	return call(c, s, surface_slot::unlock, {1});
+}
+
+// A horizontal 8-bit line, as hline_16 of the colour's low byte, an index,
+// and its first pixel's address through slot 0x14.
+uint32_t hline_8(rc::Cpu& c, Surface s, int32_t x0, int32_t x1, int32_t y, int32_t colour) {
+	const auto clip = [&] { return Rect(c, call(c, s, surface_slot::clip)); };
+	Rect r = clip();
+	if (y < r.top()) return r.addr;
+	r = clip();
+	if (y >= r.bottom()) return r.addr;
+	if (x0 == x1) return r.addr;
+	if (x0 > x1) std::swap(x0, x1);
+	r = clip();
+	if (x0 >= r.right()) return r.addr;
+	r = clip();
+	if (x1 < r.left()) return r.addr;
+	if (x0 < clip().left()) x0 = clip().left();
+	if (x1 >= clip().right()) x1 = sub(clip().right(), 1);
+	uint32_t to = call(c, s, surface_slot::pixel8, {u32(x0), u32(y)});
+	if (!to) return 0;
+	const uint32_t pixel = u32(colour) & 0xff;
+	const int32_t n = add(sub(x1, x0), 1);
+	if (n > 0) {
+		to = store<uint32_t>(c, to, pixel * 0x01010101u, u32(n) >> 2);
+		store<uint8_t>(c, to, pixel, u32(n) & 3);
+	}
+	return call(c, s, surface_slot::unlock, {1});
+}
+
+// A vertical 8-bit line, as vline_16 of the colour's low byte, its first
+// pixel's address through slot 0x14; where y0 is y1, the clip's address is
+// what the original leaves in eax.
+uint32_t vline_8(rc::Cpu& c, Surface s, int32_t x, int32_t y0, int32_t y1, int32_t colour) {
+	const auto clip = [&] { return Rect(c, call(c, s, surface_slot::clip)); };
+	Rect r = clip();
+	if (x < r.left()) return r.addr;
+	r = clip();
+	if (x >= r.right()) return r.addr;
+	if (y0 == y1) return r.addr;
+	if (y0 > y1) std::swap(y0, y1);
+	r = clip();
+	if (y0 >= r.bottom()) return r.addr;
+	r = clip();
+	if (y1 < r.top()) return r.addr;
+	if (y0 < clip().top()) y0 = clip().top();
+	if (y1 >= clip().bottom()) y1 = sub(clip().bottom(), 1);
+	uint32_t to = call(c, s, surface_slot::pixel8, {u32(x), u32(y0)});
+	if (!to) return 0;
+	const uint32_t step = call(c, s, surface_slot::pitch);
+	const uint8_t pixel = static_cast<uint8_t>(colour);
+	// The original's `loop`, which runs at least once.
+	uint32_t n = u32(y1) - u32(y0) + 1;
+	do {
+		rc::wr8(c.mem, to, pixel);
 		to += step;
 	} while (--n != 0);
 	return call(c, s, surface_slot::unlock, {1});
@@ -900,6 +987,9 @@ JGL_ADAPTER(jgl_surface_line, jgl::surface::line);
 JGL_ADAPTER(jgl_surface_line_16, jgl::surface::line_16);
 JGL_ADAPTER(jgl_surface_hline_16, jgl::surface::hline_16);
 JGL_ADAPTER(jgl_surface_vline_16, jgl::surface::vline_16);
+JGL_ADAPTER(jgl_surface_line_8, jgl::surface::line_8);
+JGL_ADAPTER(jgl_surface_hline_8, jgl::surface::hline_8);
+JGL_ADAPTER(jgl_surface_vline_8, jgl::surface::vline_8);
 JGL_ADAPTER(jgl_surface_tint, jgl::surface::tint);
 JGL_ADAPTER(jgl_surface_tint_16, jgl::surface::tint_16);
 JGL_ADAPTER(jgl_surface_shade, jgl::surface::shade);

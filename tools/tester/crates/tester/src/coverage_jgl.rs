@@ -32,4 +32,19 @@ pub static JGL_EXCEPTIONS: &[Unreachable] = &[
         blocks: &[0x10009F18],
         reason: "a trimmed sprite's rows' runs copied (+0x1c, 0x10009f11), which only the makes' trims set and no sprite has (jgl::sprite_flag::trimmed)",
     },
+    Unreachable {
+        name: "jgl_surface_replace",
+        blocks: &[0x1000209C],
+        reason: "a surface of neither 8 nor 16 bits (0x10002097): create (0x10001800) makes them of 8, 16 or the display's bits, 16 (graphsy slot 0xb0; hle/src/gdi32.cpp's CreateDIBSection takes only 8 and 16), and the exe releases a surface whose create failed (civ3/engine/surface.cpp, surface_init): jgl::SurfaceFormat",
+    },
+    Unreachable {
+        name: "jgl_surface_draw_behind_8_to_16",
+        blocks: &[0x10006BCC, 0x10006BCF, 0x10006BDD],
+        reason: "an RGB565 or other format (the format's +4 not 0, 0x10006bca): create (0x10001800) sets every surface's RGB555, whatever its bits (jgl::SurfaceFormat, #378)",
+    },
+    Unreachable {
+        name: "jgl_surface_stretch_to",
+        blocks: &[0x10001EFE, 0x10001F1B],
+        reason: "a surface without a DC (slot 0x28 gives null, 0x10001efc and 0x10001f19): create (0x10001800) gives each surface its DC or fails, and the exe releases a surface whose create failed (civ3/engine/surface.cpp, surface_init), whose callers of slot 0x40 test its jgl surface (civ3/engine/surface_drawing.cpp); slot 0x08 takes the DC only in create, before it makes another, and in the destructor",
+    },
 ];

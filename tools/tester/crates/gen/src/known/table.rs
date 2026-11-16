@@ -572,6 +572,42 @@ pub static KNOWN: &[Known] = &[
         allow: Allow { fsw: 0x4700, st: &[Tol { st: 0, mode: "any", ulps: 0 }], ..NONE },
         states: Count::Recorded(96),
     },
+    Known {
+        pattern: "^override jgl_surface_fill \\| jgl_jgl_surface_fill against ",
+        reason: "slot 0x44's fill (0x10002270), which the surface's bits give the 16-bit or the 8-bit fill: the row skip of jgl's 16-bit fill of a rectangle (0x10003f70, at 0x21a70d5c in the tests), which it writes once (0x10004079) and nothing in jgl.dll reads, and no instruction or data of jgl.dll holds its address (`recomp scratch game_gog/Conquests/jgl.dll 10070d5c 10070d60`); the hand-written fill keeps it as a C++ local (jgl/surface_draw.cpp, civ3/state/shadow_known.cpp's entry): that static only; and the row skip of jgl's 8-bit fill of a rectangle (0x10006510, at 0x21a70d64 in the tests), which only its own rows' loop reads (0x100065dd), after its write (0x100065a9) with no call between; no other function of jgl.dll writes or reads it, and no instruction or data of jgl.dll holds its address (`recomp scratch game_gog/Conquests/jgl.dll 10070d64 10070d68`); the hand-written fill keeps it as a C++ local (jgl/surface_draw.cpp, civ3/state/shadow_known.cpp's entry): that static only",
+        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x21a70d5c, size: 0x4 }, Range { base: Base::Zero, offset: 0x21a70d64, size: 0x4 }], ..NONE },
+        states: Count::Recorded(69),
+    },
+    Known {
+        pattern: "^override jgl_surface_fill_16 \\| jgl_jgl_surface_fill_16 against ",
+        reason: "the row skip of jgl's 16-bit fill of a rectangle (0x10003f70, at 0x21a70d5c in the tests), which it writes once (0x10004079) and nothing in jgl.dll reads, and no instruction or data of jgl.dll holds its address (`recomp scratch game_gog/Conquests/jgl.dll 10070d5c 10070d60`); the hand-written fill keeps it as a C++ local (jgl/surface_draw.cpp, civ3/state/shadow_known.cpp's entry): that static only",
+        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x21a70d5c, size: 0x4 }], ..NONE },
+        states: Count::Recorded(48),
+    },
+    Known {
+        pattern: "^override jgl_surface_fill_8 \\| jgl_jgl_surface_fill_8 against ",
+        reason: "the row skip of jgl's 8-bit fill of a rectangle (0x10006510, at 0x21a70d64 in the tests), which only its own rows' loop reads (0x100065dd), after its write (0x100065a9) with no call between; no other function of jgl.dll writes or reads it, and no instruction or data of jgl.dll holds its address (`recomp scratch game_gog/Conquests/jgl.dll 10070d64 10070d68`); the hand-written fill keeps it as a C++ local (jgl/surface_draw.cpp, civ3/state/shadow_known.cpp's entry): that static only",
+        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x21a70d64, size: 0x4 }], ..NONE },
+        states: Count::Recorded(55),
+    },
+    Known {
+        pattern: "^override jgl_surface_draw_behind \\| jgl_jgl_surface_draw_behind against ",
+        reason: "slot 0x38's draw behind (0x10001e20), which the surfaces' bits give the draw behind a 16-bit or an 8-bit one: the statics of jgl's draw of an 8-bit surface behind a 16-bit one (0x10006a90: a row's width and a quarter of it, the rows, the rows' steps and the palette's table at 0x10070d68, 0x10070d6c, 0x10070d70 and 0x10070d78 to 0x10070d80, at 0x21a70d68 to 0x21a70d84 in the tests). Each read of them in jgl.dll is in 0x10006a90, 0x10007340 or surface slot 0x3c's draw 0x10006d20, after a write of it by the same function on every path, and no direct call between them reaches a function that writes them; the indirect calls between them are the surfaces' and the palette's accessors, which write none of them; and no instruction or data of jgl.dll holds their addresses (`recomp scratch game_gog/Conquests/jgl.dll 10070d54 10070da0`); the hand-written draw keeps them as C++ locals (jgl/surface.cpp, civ3/state/shadow_known.cpp's entries): those statics only; and the statics of jgl's draw of an 8-bit surface behind an 8-bit one (0x10007340: the rows' steps and the count of 4-pixel groups at 0x10070d84, 0x10070d8c and 0x10070d90, at 0x21a70d84 to 0x21a70d94 in the tests). Each read of them in jgl.dll is in 0x10006a90, 0x10007340 or surface slot 0x3c's draw 0x10006d20, after a write of it by the same function on every path, and no direct call between them reaches a function that writes them; the indirect calls between them are the surfaces' accessors, which write none of them; and no instruction or data of jgl.dll holds their addresses (`recomp scratch game_gog/Conquests/jgl.dll 10070d54 10070da0`); the hand-written draw keeps them as C++ locals (jgl/surface.cpp, civ3/state/shadow_known.cpp's entries): those statics only",
+        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x21a70d68, size: 0xc }, Range { base: Base::Zero, offset: 0x21a70d78, size: 0xc }, Range { base: Base::Zero, offset: 0x21a70d84, size: 0x4 }, Range { base: Base::Zero, offset: 0x21a70d8c, size: 0x8 }], ..NONE },
+        states: Count::Recorded(372),
+    },
+    Known {
+        pattern: "^override jgl_surface_draw_behind_8_to_16 \\| jgl_jgl_surface_draw_behind_8_to_16 against ",
+        reason: "the statics of jgl's draw of an 8-bit surface behind a 16-bit one (0x10006a90: a row's width and a quarter of it, the rows, the rows' steps and the palette's table at 0x10070d68, 0x10070d6c, 0x10070d70 and 0x10070d78 to 0x10070d80, at 0x21a70d68 to 0x21a70d84 in the tests). Each read of them in jgl.dll is in 0x10006a90, 0x10007340 or surface slot 0x3c's draw 0x10006d20, after a write of it by the same function on every path, and no direct call between them reaches a function that writes them; the indirect calls between them are the surfaces' and the palette's accessors, which write none of them; and no instruction or data of jgl.dll holds their addresses (`recomp scratch game_gog/Conquests/jgl.dll 10070d54 10070da0`); the hand-written draw keeps them as C++ locals (jgl/surface.cpp, civ3/state/shadow_known.cpp's entries): those statics only",
+        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x21a70d68, size: 0xc }, Range { base: Base::Zero, offset: 0x21a70d78, size: 0xc }], ..NONE },
+        states: Count::Recorded(1315),
+    },
+    Known {
+        pattern: "^override jgl_surface_draw_behind_8_to_8 \\| jgl_jgl_surface_draw_behind_8_to_8 against ",
+        reason: "the statics of jgl's draw of an 8-bit surface behind an 8-bit one (0x10007340: the rows' steps and the count of 4-pixel groups at 0x10070d84, 0x10070d8c and 0x10070d90, at 0x21a70d84 to 0x21a70d94 in the tests). Each read of them in jgl.dll is in 0x10006a90, 0x10007340 or surface slot 0x3c's draw 0x10006d20, after a write of it by the same function on every path, and no direct call between them reaches a function that writes them; the indirect calls between them are the surfaces' accessors, which write none of them; and no instruction or data of jgl.dll holds their addresses (`recomp scratch game_gog/Conquests/jgl.dll 10070d54 10070da0`); the hand-written draw keeps them as C++ locals (jgl/surface.cpp, civ3/state/shadow_known.cpp's entries): those statics only",
+        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x21a70d84, size: 0x4 }, Range { base: Base::Zero, offset: 0x21a70d8c, size: 0x8 }], ..NONE },
+        states: Count::Recorded(6),
+    },
 ];
 
 /// aerial_view_load_cultures's: the walls' pieces 5 to 13 (the view's 0x1824 to 0x1844, a sprite each), the
