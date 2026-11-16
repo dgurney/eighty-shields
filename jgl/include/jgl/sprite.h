@@ -78,6 +78,8 @@ inline constexpr uint32_t draw_direct = 0x5c; // (surface, x, y, palette or null
 inline constexpr uint32_t draw_keyed = 0x74;    // (surface, x, y, colour, palette or null): its shape in one colour
 inline constexpr uint32_t draw_shaded = 0x7c;   // (surface, x, y, table, palette or null)
 inline constexpr uint32_t draw_filtered = 0x84; // (surface, x, y, table, palette or null)
+// (surface, x, y, level, palette or null, flag): blended with the surface's pixels
+inline constexpr uint32_t draw_translucent = 0x94;
 } // namespace sprite_slot
 
 namespace sprite {
@@ -122,6 +124,21 @@ uint32_t draw_filtered_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32
                                civ3::gaddr<const uint16_t> table);
 uint32_t draw_filtered_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
                           civ3::gaddr<const uint16_t> table);
+// Sprite slot 0x94: draws an 8-bit sprite onto a 16-bit `surface` with its
+// top left corner at (x, y), each pixel blended with the surface's, and
+// nothing onto an 8-bit one. `level_bits` is a float, the sprite's share from
+// 0 to 1, whose nearest sixteenth picks one of the kernels below; `palette`,
+// if not null, takes the place of the sprite's own. Where the low byte of
+// `skip_last_eight` is not 0, the indices 0xf8 to 0xfe are left out too, as
+// 0xff always is.
+uint32_t draw_translucent(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t level_bits,
+                          civ3::gaddr<Palette> palette, uint32_t skip_last_eight);
+
+// An 8-bit sprite onto a 16-bit RGB555 surface, each pixel `Sixteenths` of
+// the sprite's and the rest the surface's (jgl.dll has one function for each).
+template <uint32_t Sixteenths>
+uint32_t draw_translucent_555(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
+                              uint32_t skip_last_eight);
 
 } // namespace sprite
 
@@ -140,3 +157,19 @@ JGL_NATIVE(thiscall, jgl::sprite::draw_shaded_16, sprite_blit_shaded_16);
 JGL_NATIVE(thiscall, jgl::sprite::draw_filtered, sprite_blit_filtered);
 JGL_NATIVE(thiscall, jgl::sprite::draw_filtered_8_to_16, sprite_blit_filtered_8_to_16);
 JGL_NATIVE(thiscall, jgl::sprite::draw_filtered_16, sprite_blit_filtered_16);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent, sprite_blit_translucent);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<1>, sprite_blit_translucent_555_1);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<2>, sprite_blit_translucent_555_2);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<3>, sprite_blit_translucent_555_3);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<4>, sprite_blit_translucent_555_4);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<5>, sprite_blit_translucent_555_5);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<6>, sprite_blit_translucent_555_6);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<7>, sprite_blit_translucent_555_7);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<8>, sprite_blit_translucent_555_8);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<9>, sprite_blit_translucent_555_9);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<10>, sprite_blit_translucent_555_10);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<11>, sprite_blit_translucent_555_11);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<12>, sprite_blit_translucent_555_12);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<13>, sprite_blit_translucent_555_13);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<14>, sprite_blit_translucent_555_14);
+JGL_NATIVE(thiscall, jgl::sprite::draw_translucent_555<15>, sprite_blit_translucent_555_15);

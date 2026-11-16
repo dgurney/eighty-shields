@@ -1,12 +1,13 @@
 // The sprites' draws onto surfaces (jgl/include/jgl/sprite.h): sprite slot
-// 0x44, which picks the draw of the sprite's and the surface's kinds, and the
-// draws themselves.
+// 0x44, which picks the draw of the sprite's and the surface's kinds, slot
+// 0x94, which picks a translucent draw by its level, and the draws themselves.
 //
 // The original draws keep their loops' counters and row skips in statics of
 // jgl's .data, around 0x10070da0, rather than in registers or on the stack.
 // Every read of one of them in jgl.dll comes after its own function's write of
 // it on every path, and nothing holds their addresses (`recomp scratch
-// game_gog/Conquests/jgl.dll 10070da0 10070dd0`), so what a draw leaves there
+// game_gog/Conquests/jgl.dll 10070da0 10070dd0`, and `10070dd0 10070e34` but
+// for two pointers that shadow_known.cpp argues), so what a draw leaves there
 // is read by nothing, and the hand-written draws keep them as C++ locals
 // (civ3/state/shadow_known.cpp has them as the shadow check's known
 // differences). Nor do they keep the scale's two ratios that the originals
@@ -18,6 +19,21 @@
 JGL_RECOMPILED(sprite_blit_8_to_8);
 JGL_RECOMPILED(sprite_blit_trimmed_8_to_16);
 JGL_RECOMPILED(sprite_blit_direct_8_to_8);
+JGL_RECOMPILED(sprite_blit_translucent_565_1);
+JGL_RECOMPILED(sprite_blit_translucent_565_2);
+JGL_RECOMPILED(sprite_blit_translucent_565_3);
+JGL_RECOMPILED(sprite_blit_translucent_565_4);
+JGL_RECOMPILED(sprite_blit_translucent_565_5);
+JGL_RECOMPILED(sprite_blit_translucent_565_6);
+JGL_RECOMPILED(sprite_blit_translucent_565_7);
+JGL_RECOMPILED(sprite_blit_translucent_565_8);
+JGL_RECOMPILED(sprite_blit_translucent_565_9);
+JGL_RECOMPILED(sprite_blit_translucent_565_10);
+JGL_RECOMPILED(sprite_blit_translucent_565_11);
+JGL_RECOMPILED(sprite_blit_translucent_565_12);
+JGL_RECOMPILED(sprite_blit_translucent_565_13);
+JGL_RECOMPILED(sprite_blit_translucent_565_14);
+JGL_RECOMPILED(sprite_blit_translucent_565_15);
 
 namespace jgl::sprite {
 
@@ -26,8 +42,10 @@ namespace {
 constexpr uint32_t ok = 0;
 constexpr uint32_t bad_format = 1;
 constexpr uint32_t no_pixels = 3;
+constexpr uint32_t bad_level = 3;
 constexpr uint32_t not_drawable = 7;
 constexpr uint32_t no_palette = 0x10;
+constexpr uint32_t no_surface = 0x10;
 constexpr uint32_t bad_bits = 0x17;
 
 uint32_t virtual_call(rc::Cpu& c, uint32_t self, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
@@ -164,8 +182,10 @@ uint32_t draw_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t 
 namespace {
 
 // An 8-bit sprite onto a 16-bit surface, through the palette's table of the
-// surface's format, but for the indices from `transparent` on.
-uint32_t draw_8_to_16_from(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t transparent) {
+// surface's format: `pixel(table, index, to)` draws the sprite's pixel of
+// `index` onto the surface's at `to`, with the table's address.
+template <class Pixel>
+uint32_t draw_8_to_16_with(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, Pixel pixel) {
 	if (!sprite.pixels().get() || !surface || !virtual_call(c, surface.addr, surface_slot::lock)) return no_pixels;
 	// The sprite's palette, or the global holder's, which the original
 	// takes without asking whether there is a holder.
@@ -186,10 +206,14 @@ uint32_t draw_8_to_16_from(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x
 	}
 	const uint32_t table = virtual_call(c, palette, rgb565 ? palette_slot::rgb565 : palette_slot::rgb555);
 	return blit::walk_8_to_16(c, sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, 0x1c,
-	                          [&](uint32_t from, uint32_t to) {
-		                          const uint32_t index = rc::rd8(c.mem, from);
-		                          if (index < transparent) rc::wr16(c.mem, to, rc::rd16(c.mem, table + 2 * index));
-	                          });
+	                          [&](uint32_t from, uint32_t to) { pixel(table, rc::rd8(c.mem, from), to); });
+}
+
+// The same, but for the indices from `transparent` on.
+uint32_t draw_8_to_16_from(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t transparent) {
+	return draw_8_to_16_with(c, sprite, surface, x, y, [&](uint32_t table, uint32_t index, uint32_t to) {
+		if (index < transparent) rc::wr16(c.mem, to, rc::rd16(c.mem, table + 2 * index));
+	});
 }
 
 } // namespace
@@ -204,6 +228,137 @@ uint32_t draw_direct_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t
 	return draw_8_to_16_from(c, sprite, surface, x, y, 0xff);
 }
 
+// Through the RGB565 table where the surface's format says so, as the
+// original, but blended as RGB555 all the same: draw_translucent() takes the
+// RGB565 kernels for such a surface.
+template <uint32_t Sixteenths>
+uint32_t draw_translucent_555(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y,
+                              uint32_t skip_last_eight) {
+	const uint32_t transparent = static_cast<uint8_t>(skip_last_eight) ? 0xf8 : 0xff;
+	return draw_8_to_16_with(c, sprite, surface, x, y, [&](uint32_t table, uint32_t index, uint32_t to) {
+		if (index < transparent)
+			rc::wr16(c.mem, to, blit::blend_555(Sixteenths, rc::rd16(c.mem, table + 2 * index), rc::rd16(c.mem, to)));
+	});
+}
+
+namespace {
+
+// The edges between the levels' sixteenths lie 1/32 off them (jgl's float at
+// 0x1006843c).
+constexpr double thirty_second = 0.03125;
+
+// fld a; fcomp b, on the guest's x87.
+void fld_fcomp(rc::Cpu& c, double a, double b) {
+	rc::fpush(c, a);
+	rc::fcom(c, FST(0), b);
+	rc::fpop(c);
+}
+
+// The sixteenth nearest the level, from 0 (nothing drawn) to 15, as the
+// original finds it on the x87: in a tree of tests against the edges, each
+// made as a sixteenth plus or minus 1/32, whose ties go to the even sixteenth.
+// A NaN takes 8, and anything above 15/16 takes 15.
+uint32_t sixteenths_of(rc::Cpu& c, double level) {
+	// fld level; fld 1/32; fadd or fsubr `sixteenth`; fcompp: how the level
+	// and that edge order, unordered for a NaN.
+	const auto versus = [&](double sixteenth, char op) {
+		rc::fpush(c, level);
+		rc::fpush(c, thirty_second);
+		rc::farith(c, 0, sixteenth, op, op == '-');
+		const double edge = FST(0);
+		rc::fcom(c, edge, FST(1));
+		rc::fpop(c);
+		rc::fpop(c);
+		return level <=> edge;
+	};
+	// Whether the level is above k/16 + 1/32, or below k/16 - 1/32.
+	const auto above = [&](uint32_t k) { return versus(k / 16.0, '+') > 0; };
+	const auto below = [&](uint32_t k) { return versus(k / 16.0, '-') < 0; };
+	if (!above(8)) {
+		if (!below(8)) return 8;
+		if (above(4)) {
+			if (above(6)) return 7;
+			return below(6) ? 5 : 6;
+		}
+		if (!below(4)) return 4;
+		if (above(2)) return 3;
+		if (!below(2)) return 2;
+		fld_fcomp(c, level, thirty_second);
+		return level > thirty_second ? 1 : 0;
+	}
+	if (!above(12)) {
+		if (!below(12)) return 12;
+		if (above(10)) return 11;
+		return below(10) ? 9 : 10;
+	}
+	if (!above(14)) return below(14) ? 13 : 14;
+	// fld 100; fsub 1/32; fcomp level: the original draws the sprite whole
+	// (slot 0x44) where the level is above that, which the test against 1
+	// before has ruled out.
+	rc::fpush(c, 100.0);
+	rc::farith(c, 0, thirty_second, '-', false);
+	rc::fcom(c, FST(0), level);
+	rc::fpop(c);
+	return 15;
+}
+
+using Translucent = uint32_t (*)(rc::Cpu&, Sprite, Surface, int32_t, int32_t, uint32_t);
+
+template <uint32_t Sixteenths>
+uint32_t direct_555(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t skip_last_eight) {
+	return civ3::direct<&draw_translucent_555<Sixteenths>>(c, sprite, surface, x, y, skip_last_eight);
+}
+
+// The kernels of 1 to 15 sixteenths.
+constexpr Translucent translucent_555[] = {
+	&direct_555<1>, &direct_555<2>,  &direct_555<3>,  &direct_555<4>,  &direct_555<5>,
+	&direct_555<6>, &direct_555<7>,  &direct_555<8>,  &direct_555<9>,  &direct_555<10>,
+	&direct_555<11>, &direct_555<12>, &direct_555<13>, &direct_555<14>, &direct_555<15>,
+};
+constexpr rc::HostFn translucent_565[] = {
+	jgl_sprite_blit_translucent_565_1,  jgl_sprite_blit_translucent_565_2,  jgl_sprite_blit_translucent_565_3,
+	jgl_sprite_blit_translucent_565_4,  jgl_sprite_blit_translucent_565_5,  jgl_sprite_blit_translucent_565_6,
+	jgl_sprite_blit_translucent_565_7,  jgl_sprite_blit_translucent_565_8,  jgl_sprite_blit_translucent_565_9,
+	jgl_sprite_blit_translucent_565_10, jgl_sprite_blit_translucent_565_11, jgl_sprite_blit_translucent_565_12,
+	jgl_sprite_blit_translucent_565_13, jgl_sprite_blit_translucent_565_14, jgl_sprite_blit_translucent_565_15,
+};
+
+} // namespace
+
+uint32_t draw_translucent(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t level_bits,
+                          civ3::gaddr<Palette> palette, uint32_t skip_last_eight) {
+	const Palette own(c, sprite.palette().get());
+	if (palette.addr) sprite.palette() = Palette(c, palette.addr);
+	// Without a surface or pixels, the sprite keeps the palette it was given.
+	if (!surface) return no_surface;
+	if (!virtual_call(c, sprite.addr, sprite_slot::pixels)) return not_drawable;
+	const bool rgb565 = SurfaceFormat(c, virtual_call(c, surface.addr, surface_slot::format)).rgb565() == 1;
+	const auto done = [&](uint32_t result) {
+		sprite.palette() = own;
+		virtual_call(c, sprite.addr, sprite_slot::written, {1});
+		return result;
+	};
+	if (sprite.bits() != 8) return done(bad_bits);
+	const int32_t onto = SurfaceFormat(c, virtual_call(c, surface.addr, surface_slot::format)).bits();
+	if (onto == 8) return done(ok);
+	if (onto != 16) return done(bad_bits);
+	if (sprite.flags() & sprite_flag::trimmed) return done(ok);
+	// The level as fld loads it.
+	uint8_t bytes[4];
+	rc::wr32(bytes, 0, level_bits);
+	const double level = rc::ldf32(bytes, 0);
+	fld_fcomp(c, level, 0.0);
+	if (level < 0) return done(bad_level);
+	fld_fcomp(c, level, 1.0);
+	if (level > 1) return done(bad_level);
+	const uint32_t k = sixteenths_of(c, level);
+	if (k == 0) return done(ok);
+	if (rgb565)
+		return done(civ3::call_method(c, translucent_565[k - 1], sprite.addr,
+		                              {surface.addr, static_cast<uint32_t>(x), static_cast<uint32_t>(y), skip_last_eight}));
+	return done(translucent_555[k - 1](c, sprite, surface, x, y, skip_last_eight));
+}
+
 } // namespace jgl::sprite
 
 JGL_ADAPTER(sprite_blit, jgl::sprite::draw);
@@ -211,3 +366,19 @@ JGL_ADAPTER(sprite_blit_8_to_16, jgl::sprite::draw_8_to_16);
 JGL_ADAPTER(sprite_blit_direct, jgl::sprite::draw_direct);
 JGL_ADAPTER(sprite_blit_direct_8_to_16, jgl::sprite::draw_direct_8_to_16);
 JGL_ADAPTER(sprite_blit_16, jgl::sprite::draw_16);
+JGL_ADAPTER(sprite_blit_translucent, jgl::sprite::draw_translucent);
+JGL_ADAPTER(sprite_blit_translucent_555_1, jgl::sprite::draw_translucent_555<1>);
+JGL_ADAPTER(sprite_blit_translucent_555_2, jgl::sprite::draw_translucent_555<2>);
+JGL_ADAPTER(sprite_blit_translucent_555_3, jgl::sprite::draw_translucent_555<3>);
+JGL_ADAPTER(sprite_blit_translucent_555_4, jgl::sprite::draw_translucent_555<4>);
+JGL_ADAPTER(sprite_blit_translucent_555_5, jgl::sprite::draw_translucent_555<5>);
+JGL_ADAPTER(sprite_blit_translucent_555_6, jgl::sprite::draw_translucent_555<6>);
+JGL_ADAPTER(sprite_blit_translucent_555_7, jgl::sprite::draw_translucent_555<7>);
+JGL_ADAPTER(sprite_blit_translucent_555_8, jgl::sprite::draw_translucent_555<8>);
+JGL_ADAPTER(sprite_blit_translucent_555_9, jgl::sprite::draw_translucent_555<9>);
+JGL_ADAPTER(sprite_blit_translucent_555_10, jgl::sprite::draw_translucent_555<10>);
+JGL_ADAPTER(sprite_blit_translucent_555_11, jgl::sprite::draw_translucent_555<11>);
+JGL_ADAPTER(sprite_blit_translucent_555_12, jgl::sprite::draw_translucent_555<12>);
+JGL_ADAPTER(sprite_blit_translucent_555_13, jgl::sprite::draw_translucent_555<13>);
+JGL_ADAPTER(sprite_blit_translucent_555_14, jgl::sprite::draw_translucent_555<14>);
+JGL_ADAPTER(sprite_blit_translucent_555_15, jgl::sprite::draw_translucent_555<15>);

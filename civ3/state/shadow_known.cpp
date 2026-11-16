@@ -40,15 +40,16 @@ constexpr const char* blit_statics_16 =
 
 constexpr const char* blit_statics_8_to_16 =
 	"the statics of jgl's blits of 8-bit sprites onto 16-bit surfaces (0x1000ada0, 0x1000b980, 0x1000d120, "
-	"0x100141e0, 0x10014db0 and the others of 0x10009f50 to 0x10015f90 and 0x10032500 to 0x10034400 that use them): "
-	"their loops' counts, row skips, pitches, tables, colour, fixed-point steps and fractions, the scale's ratios, "
-	"and the two row steps (0x10070dec, 0x10070df0) that each walk writes through the pointers at 0x1006c108 and "
-	"0x1006c10c before its rows' loop and reads only in it (0x1000b417, 0x1000b42d and 0x1000b4d8 of one). On every "
-	"path of jgl.dll to each other read of them a write of it by the same function comes first, and no direct call "
-	"between them reaches a function that writes them; the indirect calls between them are the surface's and the "
-	"palette's accessors (surface slots 0x10, 0x20, 0x24, 0xcc, 0xe0, 0xe4 and palette slots 0x18 and 0x1c), which "
-	"write none of them; and nothing else of jgl.dll holds their addresses (`recomp scratch "
-	"game_gog/Conquests/jgl.dll 10070dd0 10070e34`): the two pointers are written by nothing";
+	"0x100141e0, 0x10014db0, the translucent ones of 0x10015f90 to 0x10032500, and the others of 0x10009f50 to "
+	"0x10015f90 and 0x10032500 to 0x10034400 that use them): their loops' counts, row skips, pitches, tables, colour, "
+	"fixed-point steps and fractions, the scale's ratios, and the two row steps (0x10070dec, 0x10070df0) that each "
+	"walk writes through the pointers at 0x1006c108 and 0x1006c10c before its rows' loop and reads only in it "
+	"(0x1000b417, 0x1000b42d and 0x1000b4d8 of one). On every path of jgl.dll to each other read of them a write of "
+	"it by the same function comes first, and no direct call between them reaches a function that writes them; the "
+	"indirect calls between them are the surface's and the palette's accessors (surface slots 0x10, 0x20, 0x24, "
+	"0xcc, 0xe0, 0xe4 and palette slots 0x18 and 0x1c), which write none of them; and nothing else of jgl.dll holds "
+	"their addresses (`recomp scratch game_gog/Conquests/jgl.dll 10070dd0 10070e34`): the two pointers are written "
+	"by nothing";
 
 constexpr Known table[] = {
 	{"sprite_blit_16", Reg::none, 0x10070da0, 0x30, blit_statics_16},
@@ -58,6 +59,21 @@ constexpr Known table[] = {
 	{"sprite_blit_shaded_8_to_16", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
 	{"sprite_blit_filtered_8_to_16", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
 	{"sprite_blit_shaded_16", Reg::none, 0x10070da0, 0x30, blit_statics_16},
+	{"sprite_blit_translucent_555_1", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
+	{"sprite_blit_translucent_555_2", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
+	{"sprite_blit_translucent_555_3", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
+	{"sprite_blit_translucent_555_4", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
+	{"sprite_blit_translucent_555_5", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
+	{"sprite_blit_translucent_555_6", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
+	{"sprite_blit_translucent_555_7", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
+	{"sprite_blit_translucent_555_8", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
+	{"sprite_blit_translucent_555_9", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
+	{"sprite_blit_translucent_555_10", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
+	{"sprite_blit_translucent_555_11", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
+	{"sprite_blit_translucent_555_12", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
+	{"sprite_blit_translucent_555_13", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
+	{"sprite_blit_translucent_555_14", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
+	{"sprite_blit_translucent_555_15", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
 	{"city_set_up", Reg::ecx, 0x36c, 4,
 	 "the city's teleports this turn, which neither the original's constructors nor its set-up (0x004ae2a0) set "
 	 "before the first upkeep clears them (0x004be999), and the rewrite's set-up sets to 0 (docs/re/departures.md, "

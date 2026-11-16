@@ -313,6 +313,89 @@ address = 0x1000aa40
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table"]
 level = "native"
 
+# The translucent draw, sprite slot 0x94, and its kernels onto RGB555
+# surfaces, one for each number of sixteenths of the sprite's pixel that it
+# blends with the surface's (jgl/sprite_draw.cpp).
+[sprite_blit_translucent]
+address = 0x10009220
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "float", "jgl-palette-or-null", "int"]
+level = "native"
+
+[sprite_blit_translucent_555_1]
+address = 0x1001a950
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
+[sprite_blit_translucent_555_2]
+address = 0x10018b50
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
+[sprite_blit_translucent_555_3]
+address = 0x100204b0
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
+[sprite_blit_translucent_555_4]
+address = 0x10016df0
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
+[sprite_blit_translucent_555_5]
+address = 0x100223b0
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
+[sprite_blit_translucent_555_6]
+address = 0x1001c770
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
+[sprite_blit_translucent_555_7]
+address = 0x1001e610
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
+[sprite_blit_translucent_555_8]
+address = 0x10015f90
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
+[sprite_blit_translucent_555_9]
+address = 0x1001f560
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
+[sprite_blit_translucent_555_10]
+address = 0x1001d6c0
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
+[sprite_blit_translucent_555_11]
+address = 0x10023340
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
+[sprite_blit_translucent_555_12]
+address = 0x10017ca0
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
+[sprite_blit_translucent_555_13]
+address = 0x10021430
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
+[sprite_blit_translucent_555_14]
+address = 0x10019a50
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
+[sprite_blit_translucent_555_15]
+address = 0x1001b860
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+level = "native"
+
 # The draws of the other kinds of sprites that the slots call, still
 # recompiled: 8-bit sprites onto 8-bit surfaces, and a trimmed 8-bit sprite
 # onto a 16-bit surface (#378: nothing makes one).
@@ -348,4 +431,67 @@ recompiled = true
 
 [sprite_blit_keyed_trimmed_8_to_16]
 address = 0x100356a0
+recompiled = true
+
+# The translucent kernels onto RGB565 surfaces, still recompiled (#378: the
+# surfaces are RGB555).
+
+[sprite_blit_translucent_565_1]
+address = 0x10028c20
+recompiled = true
+
+[sprite_blit_translucent_565_2]
+address = 0x10026e60
+recompiled = true
+
+[sprite_blit_translucent_565_3]
+address = 0x1002e720
+recompiled = true
+
+[sprite_blit_translucent_565_4]
+address = 0x10025120
+recompiled = true
+
+[sprite_blit_translucent_565_5]
+address = 0x10030600
+recompiled = true
+
+[sprite_blit_translucent_565_6]
+address = 0x1002aa20
+recompiled = true
+
+[sprite_blit_translucent_565_7]
+address = 0x1002c8a0
+recompiled = true
+
+[sprite_blit_translucent_565_8]
+address = 0x100242d0
+recompiled = true
+
+[sprite_blit_translucent_565_9]
+address = 0x1002d7e0
+recompiled = true
+
+[sprite_blit_translucent_565_10]
+address = 0x1002b960
+recompiled = true
+
+[sprite_blit_translucent_565_11]
+address = 0x10031580
+recompiled = true
+
+[sprite_blit_translucent_565_12]
+address = 0x10025fc0
+recompiled = true
+
+[sprite_blit_translucent_565_13]
+address = 0x1002f690
+recompiled = true
+
+[sprite_blit_translucent_565_14]
+address = 0x10027d40
+recompiled = true
+
+[sprite_blit_translucent_565_15]
+address = 0x10029b20
 recompiled = true

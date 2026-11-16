@@ -195,4 +195,17 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 	return 0;
 }
 
+// The RGB555 pixel that is `sixteenths` of `from` and the rest of `onto`, in
+// each channel rounded down; bit 15 of either is dropped. jgl.dll's 15
+// translucent kernels (0x10015f90 to 0x100242cf) do this with shifts and
+// masks, one kernel for each number of sixteenths, and give this pixel for
+// every pair of 16-bit pixels: their instructions, run over all 2^32 pairs,
+// and this function agree.
+inline uint16_t blend_555(uint32_t sixteenths, uint32_t from, uint32_t onto) {
+	const auto channel = [&](uint32_t shift) {
+		return (sixteenths * (from >> shift & 0x1f) + (16 - sixteenths) * (onto >> shift & 0x1f)) >> 4 << shift;
+	};
+	return static_cast<uint16_t>(channel(10) | channel(5) | channel(0));
+}
+
 } // namespace jgl::blit

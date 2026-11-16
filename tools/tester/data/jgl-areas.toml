@@ -39,12 +39,11 @@ title = "LoadPNG"
 code = [[0x10007bb0, 0x10007e60]]
 rest = [378]
 
-# Sprite slots 0x44 (0x10008180) and 0x84 to 0x90 are #373's, the translucent
-# draw (slot 0x94, 0x10009220) #374's.
+# Sprite slots 0x44 (0x10008180) and 0x84 to 0x90 are #373's.
 [subsystems.sprite]
 title = "the sprite object and its draw slots"
 code = [[0x10007e60, 0x10009f50]]
-rest = [373, 374, 376]
+rest = [373, 376]
 
 [subsystems.kernels]
 title = "the blit kernels"
@@ -64,7 +63,7 @@ rest = [379]
 [subsystems.translucent_555]
 title = "the translucent kernels, RGB555"
 code = [[0x10015f90, 0x100242d0]]
-rest = [374]
+done = true
 
 [subsystems.translucent_565]
 title = "the translucent kernels, RGB565"
