@@ -8,6 +8,8 @@
 #include "hle/gdi.h"
 
 #include "platform/cp1252.h"
+#include "platform/text.h"
+#include "hle/user.h"
 #include "hle/display.h"
 #include "platform/vfs.h"
 
@@ -221,65 +223,79 @@ std::shared_ptr<FontImpl> impl_of(uint32_t hfont) {
 
 // ------------------------------------------------------- font resources
 
-HLE_API("gdi32", CreateScalableFontResourceA, 4) {
-	// Windows writes a small .fot file that points at the .ttf; ours just
-	// contains the TrueType file's guest path.
-	const std::string fot = cstr(A(1)), ttf = cstr(A(2));
+namespace {
+
+// Windows writes a small .fot file that points at the .ttf; ours just
+// contains the TrueType file's guest path. ERROR_FILE_EXISTS where it is
+// there already, ERROR_ACCESS_DENIED where it cannot be written.
+uint32_t write_font_resource(const std::string& fot, const std::string& ttf) {
 	std::error_code ec;
-	if (std::filesystem::exists(platform::vfs::to_host(fot).value(), ec)) {
-		set_last_error(ERROR_FILE_EXISTS);
-		return 0;
-	}
+	if (std::filesystem::exists(platform::vfs::to_host(fot).value(), ec)) return ERROR_FILE_EXISTS;
 	const std::filesystem::path host = platform::vfs::to_host_write(fot, false).value();
 	std::ofstream out(host, std::ios::binary);
 	out << platform::vfs::absolute(ttf);
 	out.close();
 	if (!out) {
 		RC_ERROR("cannot write %s: %s", host.string().c_str(), std::strerror(errno));
-		set_last_error(ERROR_ACCESS_DENIED);
-		return 0;
+		return ERROR_ACCESS_DENIED;
 	}
 	platform::vfs::written(fot);
-	return 1;
+	return 0;
 }
 
-HLE_API("gdi32", AddFontResourceA, 1) {
-	const std::string name = cstr(A(0));
+bool add_font_resource(const std::string& name) {
 	auto host = platform::vfs::to_host(name);
-	if (!host) return 0;
+	if (!host) return false;
 	std::string ttf = host->string();
 	if (platform::cp1252::to_lower(host->extension().string()) == ".fot") {
 		std::ifstream in(*host, std::ios::binary);
 		std::string guest_ttf((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 		auto t = platform::vfs::to_host(guest_ttf);
-		if (!t) return 0;
+		if (!t) return false;
 		ttf = t->string();
 	}
 	std::lock_guard lk(g_ft_lock);
-	return register_file(ttf).empty() ? 0 : 1;
+	return !register_file(ttf).empty();
 }
+
+// The font that text measured in `font` in the DC `context` is measured in:
+// the DC's own where `font` is no font, as SelectObject selects nothing then.
+std::shared_ptr<FontImpl> font_of(uint32_t context, uint32_t hfont) {
+	const auto dc = get<DC>(context);
+	if (!dc) return nullptr;
+	return impl_of(get<Font>(hfont) ? hfont : dc->hfont);
+}
+
+} // namespace
+
+HLE_API("gdi32", CreateScalableFontResourceA, 4) {
+	const uint32_t error = write_font_resource(cstr(A(1)), cstr(A(2)));
+	if (error) set_last_error(error);
+	return error ? 0 : 1;
+}
+
+HLE_API("gdi32", AddFontResourceA, 1) { return add_font_resource(cstr(A(0))) ? 1 : 0; }
 
 HLE_API("gdi32", RemoveFontResourceA, 1) { return 1; }
 
 HLE_API("gdi32", CreateFontIndirectA, 1) {
 	const uint32_t p = A(0);
-	auto f = std::make_shared<Font>();
-	LogFont& lf = f->lf;
-	lf.height = static_cast<int32_t>(rd32(p));
-	lf.width = static_cast<int32_t>(rd32(p + 4));
-	lf.escapement = static_cast<int32_t>(rd32(p + 8));
-	lf.orientation = static_cast<int32_t>(rd32(p + 12));
-	lf.weight = static_cast<int32_t>(rd32(p + 16));
-	lf.italic = rd8(p + 20);
-	lf.underline = rd8(p + 21);
-	lf.strikeout = rd8(p + 22);
-	lf.charset = rd8(p + 23);
-	lf.out_precision = rd8(p + 24);
-	lf.clip_precision = rd8(p + 25);
-	lf.quality = rd8(p + 26);
-	lf.pitch_family = rd8(p + 27);
-	lf.face = rc::read_cstr(p + 28, 32);
-	return new_object(f);
+	platform::text::Spec spec;
+	spec.height = static_cast<int32_t>(rd32(p));
+	spec.width = static_cast<int32_t>(rd32(p + 4));
+	spec.escapement = static_cast<int32_t>(rd32(p + 8));
+	spec.orientation = static_cast<int32_t>(rd32(p + 12));
+	spec.weight = static_cast<int32_t>(rd32(p + 16));
+	spec.italic = rd8(p + 20) != 0;
+	spec.underline = rd8(p + 21) != 0;
+	spec.strikeout = rd8(p + 22) != 0;
+	spec.charset = rd8(p + 23);
+	spec.out_precision = rd8(p + 24);
+	spec.clip_precision = rd8(p + 25);
+	spec.quality = rd8(p + 26);
+	spec.pitch_family = rd8(p + 27);
+	spec.face = rc::read_cstr(p + 28, 32);
+	return platform::text::create(c, spec);
 }
 
 // -------------------------------------------------------- metrics/draw
@@ -287,18 +303,18 @@ HLE_API("gdi32", CreateFontIndirectA, 1) {
 HLE_API("gdi32", GetTextMetricsA, 2) {
 	auto dc = get<DC>(A(0));
 	if (!dc) return 0;
-	auto fi = impl_of(dc->hfont);
-	if (!fi) return 0;
+	const std::optional<platform::text::Metrics> m = platform::text::metrics(c, A(0), dc->hfont);
+	if (!m) return 0;
 	const uint32_t p = A(1);
 	std::memset(gw(p, 56), 0, 56);
-	wr32(p + 0, static_cast<uint32_t>(fi->height));
-	wr32(p + 4, static_cast<uint32_t>(fi->ascent));
-	wr32(p + 8, static_cast<uint32_t>(fi->descent));
-	wr32(p + 12, static_cast<uint32_t>(fi->internal_leading));
-	wr32(p + 16, static_cast<uint32_t>(fi->external_leading));
-	wr32(p + 20, static_cast<uint32_t>(fi->ave_width));
-	wr32(p + 24, static_cast<uint32_t>(fi->max_width));
-	wr32(p + 28, fi->bold ? 700 : 400);
+	wr32(p + 0, static_cast<uint32_t>(m->height));
+	wr32(p + 4, static_cast<uint32_t>(m->ascent));
+	wr32(p + 8, static_cast<uint32_t>(m->descent));
+	wr32(p + 12, static_cast<uint32_t>(m->internal_leading));
+	wr32(p + 16, static_cast<uint32_t>(m->external_leading));
+	wr32(p + 20, static_cast<uint32_t>(m->average_width));
+	wr32(p + 24, static_cast<uint32_t>(m->maximum_width));
+	wr32(p + 28, static_cast<uint32_t>(m->weight));
 	wr32(p + 32, 0);  // tmOverhang (0 for TrueType)
 	wr32(p + 36, 96); // tmDigitizedAspectX
 	wr32(p + 40, 96);
@@ -306,9 +322,9 @@ HLE_API("gdi32", GetTextMetricsA, 2) {
 	wr8(p + 45, 0xFF);  // tmLastChar
 	wr8(p + 46, 0x1F);  // tmDefaultChar
 	wr8(p + 47, 0x20);  // tmBreakChar
-	wr8(p + 48, fi->italic);
-	wr8(p + 49, fi->underline);
-	wr8(p + 50, fi->strikeout);
+	wr8(p + 48, m->italic);
+	wr8(p + 49, m->underline);
+	wr8(p + 50, m->strikeout);
 	wr8(p + 51, 0x27);  // FF_SWISS | TMPF_TRUETYPE | TMPF_VECTOR | TMPF_FIXED_PITCH (set means variable pitch)
 	wr8(p + 52, 0);     // ANSI_CHARSET
 	return 1;
@@ -317,11 +333,10 @@ HLE_API("gdi32", GetTextMetricsA, 2) {
 HLE_API("gdi32", GetTextExtentPoint32A, 4) {
 	auto dc = get<DC>(A(0));
 	if (!dc) return 0;
-	auto fi = impl_of(dc->hfont);
-	if (!fi) return 0;
-	const uint32_t n = A(2);
-	wr32(A(3), static_cast<uint32_t>(fi->text_width(gm() + A(1), n)));
-	wr32(A(3) + 4, static_cast<uint32_t>(fi->height));
+	const std::optional<platform::text::Extent> e = platform::text::extent(c, A(0), dc->hfont, A(1), A(2));
+	if (!e) return 0;
+	wr32(A(3), static_cast<uint32_t>(e->width));
+	wr32(A(3) + 4, static_cast<uint32_t>(e->height));
 	return 1;
 }
 
@@ -404,3 +419,66 @@ HLE_API("gdi32", TextOutA, 5) {
 }
 
 } // namespace hle::gdi
+
+namespace platform::text {
+
+Install install(rc::Cpu&, std::string_view resource, std::string_view file) {
+	const uint32_t error = hle::gdi::write_font_resource(std::string(resource), std::string(file));
+	if (error && error != hle::ERROR_FILE_EXISTS) return Install::unwritable;
+	if (!hle::gdi::add_font_resource(std::string(resource))) return Install::unreadable;
+	hle::user::post_to_window(0xFFFF, 0x1D, 0, 0); // HWND_BROADCAST, WM_FONTCHANGE
+	return Install::ok;
+}
+
+void uninstall(rc::Cpu&, std::string_view) { hle::user::post_to_window(0xFFFF, 0x1D, 0, 0); }
+
+uint32_t create(rc::Cpu&, const Spec& spec) {
+	auto f = std::make_shared<hle::gdi::Font>();
+	hle::gdi::LogFont& lf = f->lf;
+	lf.height = spec.height;
+	lf.width = spec.width;
+	lf.escapement = spec.escapement;
+	lf.orientation = spec.orientation;
+	lf.weight = spec.weight;
+	lf.italic = spec.italic;
+	lf.underline = spec.underline;
+	lf.strikeout = spec.strikeout;
+	lf.charset = spec.charset;
+	lf.out_precision = spec.out_precision;
+	lf.clip_precision = spec.clip_precision;
+	lf.quality = spec.quality;
+	lf.pitch_family = spec.pitch_family;
+	lf.face = spec.face;
+	return hle::gdi::new_object(f);
+}
+
+bool destroy(rc::Cpu&, uint32_t font) { return hle::gdi::delete_object(font); }
+
+uint32_t open_context(rc::Cpu&) { return hle::gdi::new_memory_dc(); }
+bool close_context(rc::Cpu&, uint32_t context) { return hle::gdi::delete_dc(context); }
+
+std::optional<Metrics> metrics(rc::Cpu&, uint32_t context, uint32_t font) {
+	const auto fi = hle::gdi::font_of(context, font);
+	if (!fi) return std::nullopt;
+	Metrics m;
+	m.height = fi->height;
+	m.ascent = fi->ascent;
+	m.descent = fi->descent;
+	m.internal_leading = fi->internal_leading;
+	m.external_leading = fi->external_leading;
+	m.average_width = fi->ave_width;
+	m.maximum_width = fi->max_width;
+	m.weight = fi->bold ? 700 : 400;
+	m.italic = fi->italic;
+	m.underline = fi->underline;
+	m.strikeout = fi->strikeout;
+	return m;
+}
+
+std::optional<Extent> extent(rc::Cpu&, uint32_t context, uint32_t font, uint32_t text, uint32_t length) {
+	const auto fi = hle::gdi::font_of(context, font);
+	if (!fi) return std::nullopt;
+	return Extent{fi->text_width(hle::gm() + text, length), fi->height};
+}
+
+} // namespace platform::text

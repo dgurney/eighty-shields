@@ -16,6 +16,9 @@ bool window_info(uint32_t hwnd, WindowInfo* out);
 uint32_t cursor_id();
 // Queue the same activation messages as a host focus change, for replays.
 void queue_focus(bool gained);
+// A message posted to the window's queue (PostMessageA's): HWND_BROADCAST
+// (0xffff) reaches no window of the game's.
+bool post_to_window(uint32_t hwnd, uint32_t message, uint32_t wparam, uint32_t lparam);
 
 #ifdef CIV3_SHADOW
 // What the shadow check (civ3/state/shadow.cpp) compares of USER32's state, a

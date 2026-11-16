@@ -236,7 +236,7 @@ HLE_API("kernel32", SetProcessAffinityMask, 2) { return 1; }
 // ------------------------------------------------------------- modules
 
 HLE_API("kernel32", GetModuleHandleA, 1) {
-	if (!A(0)) return 0x400000;
+	if (!A(0)) return platform::module::game(c);
 	const std::string n = base_name(cstr(A(0)));
 	if (n == "civ3conquests.exe") return 0x400000;
 	if (auto* m = system_module(n)) return m->base;
@@ -361,6 +361,8 @@ void debug_output(rc::Cpu&, uint32_t text) { hle::debug_output(text); }
 } // namespace platform::process
 
 namespace platform::module {
+
+Handle game(rc::Cpu&) { return 0x400000; }
 
 Handle open(rc::Cpu&, uint32_t name) { return hle::load_library(hle::cstr(name)); }
 

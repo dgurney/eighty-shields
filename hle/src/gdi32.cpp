@@ -17,6 +17,8 @@
 #include "hle/display.h"
 #include "hle/objects.h"
 #include "hle/user.h"
+#include "platform/display.h"
+#include "platform/window.h"
 
 #include <chrono>
 #include <cstring>
@@ -379,7 +381,7 @@ void blit(const Surface& dst, Rect drect, const Surface& src, Rect srect) {
 
 // ------------------------------------------------------------- DCs
 
-HLE_API("gdi32", CreateCompatibleDC, 1) {
+uint32_t new_memory_dc() {
 	make_stock();
 	auto dc = std::make_shared<DC>();
 	dc->hbitmap = g_default_bitmap;
@@ -387,26 +389,30 @@ HLE_API("gdi32", CreateCompatibleDC, 1) {
 	return new_object(dc);
 }
 
-HLE_API("gdi32", DeleteDC, 1) {
+bool delete_dc(uint32_t hdc) {
 	std::lock_guard lk(g_lock);
-	return g_objects.erase(A(0)) ? 1 : 0;
+	return g_objects.erase(hdc) != 0;
 }
 
-HLE_API("gdi32", DeleteObject, 1) {
-	auto o = get_object(A(0));
-	if (!o) return 0;
-	if (o->stock) return 1;
+bool delete_object(uint32_t h) {
+	auto o = get_object(h);
+	if (!o) return false;
+	if (o->stock) return true;
 	std::lock_guard lk(g_lock);
-	g_objects.erase(A(0));
-	return 1;
+	g_objects.erase(h);
+	return true;
 }
 
-HLE_API("gdi32", GetStockObject, 1) {
+uint32_t stock_object(uint32_t i) {
 	make_stock();
-	const uint32_t i = A(0);
 	if (i >= std::size(g_stock) || !g_stock[i]) rc::fatal("GetStockObject(%u) not implemented", i);
 	return g_stock[i];
 }
+
+HLE_API("gdi32", CreateCompatibleDC, 1) { return new_memory_dc(); }
+HLE_API("gdi32", DeleteDC, 1) { return delete_dc(A(0)) ? 1 : 0; }
+HLE_API("gdi32", DeleteObject, 1) { return delete_object(A(0)) ? 1 : 0; }
+HLE_API("gdi32", GetStockObject, 1) { return stock_object(A(0)); }
 
 HLE_API("gdi32", SelectObject, 2) {
 	auto dc = get<DC>(A(0));
@@ -431,13 +437,15 @@ HLE_API("gdi32", SelectObject, 2) {
 	return prev;
 }
 
-HLE_API("gdi32", SetBkMode, 2) {
-	auto dc = get<DC>(A(0));
+uint32_t set_bk_mode(uint32_t hdc, int32_t mode) {
+	auto dc = get<DC>(hdc);
 	if (!dc) return 0;
 	const int32_t prev = dc->bk_mode;
-	dc->bk_mode = static_cast<int32_t>(A(1));
+	dc->bk_mode = mode;
 	return static_cast<uint32_t>(prev);
 }
+
+HLE_API("gdi32", SetBkMode, 2) { return set_bk_mode(A(0), static_cast<int32_t>(A(1))); }
 
 HLE_API("gdi32", SetTextColor, 2) {
 	auto dc = get<DC>(A(0));
@@ -536,18 +544,14 @@ void charge_window_blit(const Surface& ds, const Rect& r) {
 	std::this_thread::sleep_for(std::chrono::microseconds(deadline_us - now));
 	autotest::charged(clock::now_us() - now);
 }
-} // namespace
 
-// The game only copies (SRCCOPY).
-HLE_API("gdi32", BitBlt, 9) {
-	auto dst = get<DC>(A(0));
-	const int32_t x = static_cast<int32_t>(A(1)), y = static_cast<int32_t>(A(2));
-	const int32_t w = static_cast<int32_t>(A(3)), h = static_cast<int32_t>(A(4));
-	auto src = get<DC>(A(5));
-	const int32_t sx = static_cast<int32_t>(A(6)), sy = static_cast<int32_t>(A(7));
-	if (A(8) != SRCCOPY) rc::fatal("BitBlt raster operation %08x not implemented", A(8));
+// A copy without stretching: BitBlt's, and the platform's presentation in
+// the window (platform::window::present, below).
+bool copy(uint32_t hdst, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t hsrc, int32_t sx, int32_t sy) {
+	auto dst = get<DC>(hdst);
+	auto src = get<DC>(hsrc);
 	Surface ds, ss;
-	if (!dst || !src || !surface_of(*dst, &ds) || !surface_of(*src, &ss)) return 0;
+	if (!dst || !src || !surface_of(*dst, &ds) || !surface_of(*src, &ss)) return false;
 	Rect drect{x, y, x + w, y + h}, srect{sx, sy, sx + w, sy + h};
 	order(drect, srect);
 	blit(ds, drect, ss, srect);
@@ -555,7 +559,16 @@ HLE_API("gdi32", BitBlt, 9) {
 		display::present();
 		charge_window_blit(ds, drect);
 	}
-	return 1;
+	return true;
+}
+} // namespace
+
+// The game only copies (SRCCOPY).
+HLE_API("gdi32", BitBlt, 9) {
+	if (A(8) != SRCCOPY) rc::fatal("BitBlt raster operation %08x not implemented", A(8));
+	const Rect area{static_cast<int32_t>(A(1)), static_cast<int32_t>(A(2)), static_cast<int32_t>(A(1) + A(3)),
+	                static_cast<int32_t>(A(2) + A(4))};
+	return platform::window::present(c, A(0), area, A(5), static_cast<int32_t>(A(6)), static_cast<int32_t>(A(7))) ? 1 : 0;
 }
 
 HLE_API("gdi32", StretchBlt, 11) {
@@ -602,18 +615,33 @@ HLE_API("gdi32", SelectClipRgn, 2) {
 
 // ---------------------------------------------------------- palettes
 
-HLE_API("gdi32", CreatePalette, 1) { return new_object(std::make_shared<Palette>()); }
-
-HLE_API("gdi32", SelectPalette, 3) {
-	auto dc = get<DC>(A(0));
+uint32_t select_palette(uint32_t hdc, uint32_t palette) {
+	auto dc = get<DC>(hdc);
 	if (!dc) return 0;
 	const uint32_t prev = dc->hpalette;
-	dc->hpalette = A(1);
+	dc->hpalette = palette;
 	return prev ? prev : g_stock[15];
 }
 
+HLE_API("gdi32", CreatePalette, 1) { return platform::display::make_palette(c, A(0)); }
+HLE_API("gdi32", SelectPalette, 3) { return select_palette(A(0), A(1)); }
 HLE_API("gdi32", RealizePalette, 1) { return 0; }
-
 HLE_API("gdi32", AnimatePalette, 4) { return 1; }
 
 } // namespace hle::gdi
+
+namespace platform::window {
+
+bool present(rc::Cpu&, uint32_t dc, const Rect& area, uint32_t source, int32_t source_x, int32_t source_y) {
+	return hle::gdi::copy(dc, area.left, area.top, area.width(), area.height(), source, source_x, source_y);
+}
+
+} // namespace platform::window
+
+namespace platform::display {
+
+// The LOGPALETTE's entries change no pixel of the 16-bit display.
+uint32_t make_palette(rc::Cpu&, uint32_t) { return hle::gdi::new_object(std::make_shared<hle::gdi::Palette>()); }
+bool delete_palette(rc::Cpu&, uint32_t palette) { return hle::gdi::delete_object(palette); }
+
+} // namespace platform::display

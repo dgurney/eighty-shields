@@ -12,12 +12,10 @@ sprite_scale_x = { address = 0x1006c0fc, size = 4 }
 sprite_scale_y = { address = 0x1006c100, size = 4 }
 sprite_scale_unit = { address = 0x1006c104, size = 4 }
 # The holder of the palette that a sprite without its own and a surface
-# without one draw with, at its +4: the second argument of the global
-# palette's set (0x1003d220).
+# without one draw with, at its +4: the first argument of the global
+# palette's set (0x1003d220), the exe's palette_primary; and its second,
+# palette_secondary.
 global_palette_holder = { address = 0x10070f48, size = 4 }
-# The graphsy object (the library's, which get_graphsy_object_ptr,
-# 0x1003b290, makes and returns).
-graphsy = { address = 0x10070d30, size = 4 }
 # The list of every jgl object (jgl/include/jgl/object.h), and the vtables of
 # the objects' base, the list's nodes and the surfaces.
 object_list = { address = 0x10070d34, size = 0x1c }
@@ -27,6 +25,7 @@ surface_vtable = { address = 0x10068238, size = 4 }
 # What a surface's create (slot 0x04) shows where it makes no DIB section.
 str_draw_buffer_failed = { address = 0x1006c050, size = 0x35 }
 str_fatal_error = { address = 0x1006c088, size = 12 }
+global_palette_second_holder = { address = 0x10070f4c, size = 4 }
 
 # The palette's vtable.
 palette_vtable = { address = 0x10068938, size = 0x24 }
@@ -45,6 +44,31 @@ global_hpalette = { address = 0x10070f44, size = 4 }
 sprite_vtable = { address = 0x10068440, size = 0xa4 }
 # The pixels of every sprite (jgl/sprite.cpp).
 sprite_pixels = { address = 0x10070d98, size = 4 }
+
+# The library object (jgl/include/jgl/graphsy.h), which the export makes:
+# the one jgl's code calls through, and the one Release deletes.
+graphsy = { address = 0x10070d30, size = 4 }
+graphsy_owned = { address = 0x10070f30, size = 4 }
+graphsy_vtable = { address = 0x100685f8, size = 0x158 }
+graphsy_base_vtable = { address = 0x10068750, size = 0x158 }
+# The exe's event sink that the window procedure calls (Init's first
+# argument), and the callback of WM_COPYDATA that slot 0x154 sets.
+event_sink = { address = 0x10070f3c, size = 4 }
+copy_data_callback = { address = 0x10070f38, size = 4 }
+# The window's class's name, "JackalClass".
+window_class_name = { address = 0x1006c12c, size = 12 }
+# The fonts' measuring context (a memory DC), which graphsy slot 0xb8 makes.
+measuring_dc = { address = 0x10070f34, size = 4 }
+# The display's modes that graphsy slot 0x68 lists, and their DEVMODEA
+# records (jgl/include/jgl/graphsy.h's GrowingArray).
+display_modes = { address = 0x10070ef4, size = 0x14 }
+display_mode_records = { address = 0x10070f1c, size = 0x14 }
+
+# The font's vtable, its base's (live while it is made and destroyed), and
+# the vtable of the jgl object base it holds at +0x08 (jgl/include/jgl/font.h).
+font_vtable = { address = 0x100688ac, size = 0x14 }
+font_object_vtable = { address = 0x100688c0, size = 4 }
+font_base_vtable = { address = 0x100688c4, size = 0x18 }
 
 [imports]
 user32 = [
@@ -536,6 +560,402 @@ level = "native"
 address = 0x10007340
 args = ["ecx=jgl-surface", "jgl-surface-or-null", "int", "int", "int", "int", "int", "int", "byte"]
 level = "native"
+
+# The library object, graphsy (jgl/graphsy.cpp), its window procedure
+# (jgl/graphsy_window.cpp) and its message pumps (jgl/graphsy_pump.cpp). The
+# window procedure reads the result of none of its handlers but the copy
+# data's, the hit test's and the palette's realization: the others return
+# what the event sink's slots leave in eax, which some of them leave as the
+# caller's (engine_sink_size).
+# Not here: what #378 shows nothing calls (graphsy slots 0x14 to 0x1c, 0x34,
+# 0x3c, 0x40 to 0x54, 0x84, 0x98, 0xc8 to 0x120, 0x140, 0x144 and 0x154,
+# and what only the abstract bases' vtables hold, but for the stubs that
+# other objects' called slots share); the sprites' scale (0x9c, 0xa0,
+# jgl/sprite.cpp), and the static initializers and DllMain (#379).
+[get_graphsy_object_ptr]
+address = 0x1003b290
+level = "readable"
+
+[graphsy_construct]
+address = 0x1003b2e0
+args = ["ecx=jgl-graphsy-memory"]
+level = "readable"
+
+[copy_data_callback_clear]
+address = 0x1003c720
+args = ["ecx=jgl-graphsy-memory"]
+level = "readable"
+
+[graphsy_destruct]
+address = 0x1003b380
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_delete]
+address = 0x1003b360
+args = ["ecx=jgl-graphsy", "int"]
+level = "readable"
+
+[graphsy_init]
+address = 0x1003b400
+args = ["ecx=jgl-graphsy", "jgl-event-sink", "string", "jgl-screen", "int"]
+level = "readable"
+
+[graphsy_shutdown]
+address = 0x1003b390
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_release]
+address = 0x1003b2c0
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_show]
+address = 0x1003bea0
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_window]
+address = 0x1003be80
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_instance]
+address = 0x1003be90
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_place_window]
+address = 0x1003bc10
+args = ["ecx=jgl-graphsy", "int", "int", "int", "int"]
+level = "readable"
+
+[graphsy_pointer]
+address = 0x1003bbd0
+args = ["ecx=jgl-graphsy", "jgl-int-out", "jgl-int-out"]
+level = "readable"
+
+[graphsy_invalidate]
+address = 0x1003bbb0
+args = ["ecx=jgl-graphsy", "jgl-rect-or-null"]
+level = "readable"
+
+[graphsy_window_rect]
+address = 0x1003bb70
+args = ["ecx=jgl-graphsy", "jgl-rect-out"]
+level = "readable"
+
+[graphsy_set_mode]
+address = 0x1003b870
+args = ["ecx=jgl-graphsy", "int", "int", "int"]
+level = "readable"
+
+[graphsy_set_mode_refresh]
+address = 0x1003b900
+args = ["ecx=jgl-graphsy", "int", "int", "int", "int", "int"]
+level = "readable"
+
+[graphsy_keep_mode]
+address = 0x1003b810
+args = ["ecx=jgl-graphsy", "int", "int", "int", "int"]
+level = "readable"
+
+[graphsy_modes]
+address = 0x1003b560
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_change_mode]
+address = 0x1003b9e0
+args = ["ecx=jgl-graphsy", "int"]
+level = "readable"
+
+[graphsy_switch_mode]
+address = 0x1003bc40
+args = ["ecx=jgl-graphsy", "int", "int"]
+level = "readable"
+
+[graphsy_restore_mode]
+address = 0x1003bcb0
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_new_font]
+address = 0x1003bf20
+args = ["ecx=jgl-graphsy", "jgl-holder"]
+level = "readable"
+
+[graphsy_new_palette]
+address = 0x1003bf80
+args = ["ecx=jgl-graphsy", "jgl-holder"]
+level = "readable"
+
+[graphsy_new_surface]
+address = 0x1003bff0
+args = ["ecx=jgl-graphsy", "jgl-holder", "int"]
+level = "readable"
+
+[graphsy_new_sprite]
+address = 0x1003c060
+args = ["ecx=jgl-graphsy", "jgl-holder", "int"]
+level = "readable"
+
+[graphsy_delete_object]
+address = 0x1003c0c0
+args = ["ecx=jgl-graphsy", "jgl-object-or-null"]
+level = "readable"
+
+[graphsy_present]
+address = 0x1003baa0
+args = ["ecx=jgl-graphsy", "jgl-rect-or-null"]
+level = "readable"
+
+[graphsy_width]
+address = 0x1003bee0
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_height]
+address = 0x1003bef0
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_bits]
+address = 0x1003bf00
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[unimplemented_4]
+address = 0x1003be40
+args = ["ecx=jgl-object", "int", "int", "int", "int"]
+level = "readable"
+
+[ignored_1]
+address = 0x1003be50
+args = ["ecx=jgl-object", "int"]
+level = "readable"
+
+[is_rgb565]
+address = 0x1003bf10
+args = ["ecx=jgl-object"]
+level = "readable"
+
+[graphsy_fonts_begin]
+address = 0x1003c130
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[measuring_dc_close]
+address = 0x1003c680
+level = "readable"
+
+[graphsy_fonts_end]
+address = 0x1003c140
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_set_palette]
+address = 0x1003c150
+args = ["ecx=jgl-graphsy", "jgl-palette-holder", "jgl-palette-holder"]
+level = "readable"
+
+[graphsy_release_palette]
+address = 0x1003c170
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[global_palette_set]
+address = 0x1003d220
+args = ["jgl-palette-holder", "jgl-palette-holder"]
+level = "readable"
+
+[global_palette_release]
+address = 0x1003d350
+level = "readable"
+
+[graphsy_window_procedure]
+address = 0x1003c730
+args = ["jgl-window", "int", "int", "int"]
+level = "readable"
+
+[graphsy_realize_palette]
+address = 0x1003cc10
+args = ["jgl-window"]
+level = "readable"
+
+[graphsy_on_palette_changed]
+address = 0x1003cc50
+args = ["jgl-window", "jgl-window"]
+returns = "none"
+level = "readable"
+
+[graphsy_on_paint]
+address = 0x1003cc70
+args = ["jgl-window"]
+returns = "none"
+level = "readable"
+
+[graphsy_on_activate]
+address = 0x1003ccd0
+args = ["jgl-window", "int", "int", "int"]
+returns = "none"
+level = "readable"
+
+[graphsy_on_key]
+address = 0x1003cd30
+args = ["jgl-window", "int", "int", "int", "int"]
+returns = "none"
+level = "readable"
+
+[graphsy_on_char]
+address = 0x1003cda0
+args = ["jgl-window", "int", "int"]
+returns = "none"
+level = "readable"
+
+[graphsy_on_size]
+address = 0x1003cdc0
+args = ["jgl-window", "int", "int", "int"]
+returns = "none"
+level = "readable"
+
+[graphsy_on_hit_test]
+address = 0x1003cde0
+args = ["jgl-window", "int", "int"]
+level = "readable"
+
+[graphsy_on_wheel]
+address = 0x1003ce00
+args = ["jgl-window", "int", "int", "int", "int"]
+returns = "none"
+level = "readable"
+
+[graphsy_on_mouse_move]
+address = 0x1003ce20
+args = ["jgl-window", "int", "int", "int"]
+returns = "none"
+level = "readable"
+
+[graphsy_on_left_down]
+address = 0x1003ce40
+args = ["jgl-window", "int", "int", "int", "int"]
+returns = "none"
+level = "readable"
+
+[graphsy_on_left_up]
+address = 0x1003ce60
+args = ["jgl-window", "int", "int", "int"]
+returns = "none"
+level = "readable"
+
+[graphsy_on_right_down]
+address = 0x1003ce80
+args = ["jgl-window", "int", "int", "int", "int"]
+returns = "none"
+level = "readable"
+
+[graphsy_on_right_up]
+address = 0x1003cea0
+args = ["jgl-window", "int", "int", "int"]
+returns = "none"
+level = "readable"
+
+[graphsy_on_copy_data]
+address = 0x1003cec0
+args = ["jgl-window", "int", "int"]
+level = "readable"
+
+[graphsy_pump_frame]
+address = 0x1003d430
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_pump_message]
+address = 0x1003d450
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_pump_other]
+address = 0x1003d4c0
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_pump_paint]
+address = 0x1003d5a0
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_pump_key]
+address = 0x1003d5e0
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_pump_char]
+address = 0x1003d750
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_pump_mouse]
+address = 0x1003d7a0
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_discard_keys]
+address = 0x1003d7f0
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_discard_mouse]
+address = 0x1003d820
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+[graphsy_pump_timers]
+address = 0x1003d8a0
+args = ["ecx=jgl-graphsy"]
+level = "readable"
+
+# The font object (jgl/font.cpp).
+[font_object_construct]
+address = 0x1003c190
+args = ["ecx=jgl-font-memory", "jgl-holder"]
+level = "readable"
+
+[font_object_destruct]
+address = 0x1003c200
+args = ["ecx=jgl-font"]
+level = "readable"
+
+[font_object_delete]
+address = 0x1003c6f0
+args = ["ecx=jgl-font", "int"]
+level = "readable"
+
+[font_object_delete_from_base]
+address = 0x1003c710
+args = ["ecx=jgl-font-base", "int"]
+level = "readable"
+
+[font_object_release]
+address = 0x1003c5b0
+args = ["ecx=jgl-font"]
+level = "readable"
+
+[font_object_load]
+address = 0x1003c3e0
+args = ["ecx=jgl-font", "string", "string", "int", "int"]
+level = "readable"
+
+[font_object_create]
+address = 0x1003c270
+args = ["ecx=jgl-font", "string", "int", "int"]
+level = "readable"
+
+[font_object_text_width]
+address = 0x1003c600
+args = ["ecx=jgl-font", "string-or-null", "int"]
+level = "readable"
 
 [crt_operator_new]
 address = 0x1004d9d0

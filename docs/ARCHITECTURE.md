@@ -51,7 +51,7 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
 | `tools/extract-gog.sh` | Extracts GOG's offline installer (innoextract) into `game_gog/`. |
 | `runtime/` | `rc::` runtime. `include/rc/guest.h` is included by the generated code: the CPU context, memory accessors, flag helpers, string ops, x87. |
 | `hle/` | `hle::` Win32 reimplementation, one file per DLL area, plus the platform layer (`display.cpp`, `config.cpp`). |
-| `platform/` | `platform::`, what the HLE and the hand-written code both stand on: the guest's paths on the host's (`vfs.h`), code page 1252 (`cp1252.h`) and the file system (`file.h`). |
+| `platform/` | `platform::`, what the HLE and the hand-written code both stand on: the guest's paths on the host's (`vfs.h`), code page 1252 (`cp1252.h`), the file system (`file.h`), and jgl.dll's window with its messages and presentation (`window.h`), the display's modes (`display.h`) and fonts with their measures (`text.h`). |
 | `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
 | `jgl/` | Hand-written code of jgl.dll, the same way (`overrides.toml`, "jgl.dll's hand-written functions"). |
 | `src/main.cpp` | Launcher. |
@@ -443,6 +443,21 @@ addresses are apart. `Civ3RemasterWithout` runs jgl's recompiled originals, so `
 check` compares jgl's hand-written functions as it does the exe's, and the shadow check
 compares them with their originals at their calls. The tester's `overrides` suite does
 not run jgl's code yet (#372).
+
+What jgl.dll does through Windows (its window and its procedure, the message pumps, the
+display's modes, Present's copy to the window, its fonts and their measures) is the
+platform's in its hand-written code (#377): `platform/window.h`, `display.h` and `text.h`,
+which the HLE implements, and on which its Win32 functions are adapters, so that recompiled
+callers and the build without hand-written code share the same window, queue, display and
+fonts and get the same results. A platform call stands for a Win32 sequence where the
+sequence is Windows' bookkeeping (a font selected into a DC to be measured and deselected,
+a class registered for the one window made of it), and for one call where the call takes in
+the host's events, advances the virtual clock or pays a modelled cost: a peek is
+`PeekMessageA`'s, a presentation a `BitBlt` to the window's, so that the pumps and Present
+keep the clock's sequence. What jgl.dll keeps in its own memory stays there: the DEVMODEA
+records of the modes it saves, which `platform::display`'s record functions write and read
+as `EnumDisplaySettingsA` and `ChangeDisplaySettingsA` do, the font resource's name, and the
+global palette's LOGPALETTE.
 
 ### Dropped libraries
 
@@ -1024,7 +1039,8 @@ functions and sites of the game's exe.
 ## Display and presentation
 
 - The game renders entirely in software into GDI DIB sections (16-bit
-  RGB555) in guest memory. jgl presents by `BitBlt`ing the primary surface
+  RGB555) in guest memory. jgl presents by copying the primary surface
+  (`platform::window::present`, `BitBlt`'s for recompiled callers)
   to its window DC.
 - `hle/src/gdi32.cpp`: a window DC draws into the virtual display's screen
   buffer (`display::screen()`, XRGB8888, current display mode sized).

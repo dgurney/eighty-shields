@@ -7,6 +7,8 @@
 namespace platform::module {
 
 using Handle = uint32_t;
+// The game's own module, the exe (GetModuleHandleA(NULL)'s).
+Handle game(rc::Cpu& c);
 Handle open(rc::Cpu& c, uint32_t name);
 void close(rc::Cpu& c, Handle handle);
 uint32_t symbol(rc::Cpu& c, Handle handle, uint32_t name);

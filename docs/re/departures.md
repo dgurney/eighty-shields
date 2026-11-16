@@ -35,6 +35,7 @@ differs from the original and isn't listed here is a bug.
 | [A disease of a terrain past the records](#a-disease-of-a-terrain-past-the-records) | A city's area tile of terrain 14, from a scenario or save that gives it | No disease from it | Whether the original goes on at all |
 | [An advisor's title past its local](#an-advisors-title-past-its-local) | A popup's advisor directive whose two names make a title of more than 0x103 letters, from a scenario's labels | The title cut to 0x103 letters | Whether the original goes on at all |
 | [The culture of a player not started](#the-culture-of-a-player-not-started) | A new game's random rival with culturally linked start locations, after another player is placed | No culture group | The rivals' civilizations, and the C runtime's draws |
+| [The message pump's earliest message](#the-message-pumps-earliest-message) | jgl.dll's pump of a message neither a key's nor the mouse's, found past its first range, whose time is 0xffffffff | The message found | The message taken off the queue and handled |
 
 ## Adding a case
 
@@ -593,3 +594,22 @@ reasons cite these sections by title, so a renamed section means updating them t
   doesn't share.
 - **Known:** none needed: no state of the tester's gives the record before the first the
   candidate's group (the original's block after a match, 0x005a0b9b, is never reached).
+
+## The message pump's earliest message
+
+- **Where:** jgl.dll's graphsy slot 0x12c, `graphsy_pump_other`, 0x1003d4c0 (the exe's
+  `cursor_update`, civ3/engine/message_pump.cpp).
+- **When:** the queue holds no message of up to 0xff, so that the first `PeekMessageA`
+  (0x1003d4ef) writes nothing to the first of the slot's three MSGs, and the one found by
+  the second or third (0x1003d506, 0x1003d51d) has the time 0xffffffff: the tick count of a
+  session past 49.7 days (`hle::tick_count` starts at 1000000 ms).
+- **Original:** it takes the MSG of the earliest time, comparing them unsigned with the
+  first one's as the earliest so far (0x1003d539 to 0x1003d550), whose time it set to -1
+  and nothing else: the found one's equals it, so it keeps the first, and takes off the
+  queue the message of the window and number that the first MSG's leftover stack holds
+  (0x1003d560 to 0x1003d570), then handles what that MSG holds.
+- **Rewrite:** takes and handles the message found.
+- **Differs:** the message taken off the queue and handled, where that state is reached.
+- **Known:** none: the tester runs no jgl.dll code yet (#372), and the golden master's
+  sessions are hours long at most.
+

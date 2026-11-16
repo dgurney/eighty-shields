@@ -1,0 +1,128 @@
+// The game's window: its creation, its message queue and pump, its painting,
+// and the presentation of the game's drawing in it. The game has one window
+// of its own, jgl.dll's popup over the whole screen, whose window procedure
+// (guest code) receives Windows' messages, numbered as Windows numbers them.
+//
+// The HLE implements it (hle/src/user32.cpp, gdi32.cpp), and its Win32
+// functions are adapters on it, so that the exe's recompiled code, the build
+// without hand-written code and jgl.dll's hand-written code share one window,
+// one queue and one display, and give the same results whichever path calls.
+// Each call pumps and advances the deterministic mode's virtual clock exactly
+// as the Win32 function it stands for does: a peek as PeekMessageA, a wait as
+// WaitMessage, a presentation as a BitBlt to the window, with its modelled
+// cost (docs/presentation.md, "The cost of a blit to the window").
+//
+// Windows, drawing contexts and the guest's strings and RECTs are guest
+// values (uint32_t handles and addresses), as the game keeps them.
+#pragma once
+
+#include "platform/rect.h"
+
+#include <cstdint>
+#include <optional>
+
+namespace rc { struct Cpu; }
+
+namespace platform::window {
+
+struct Point {
+	int32_t x = 0, y = 0;
+};
+
+// A message from the queue, as a Windows MSG holds it: the pointer's place
+// in screen coordinates when it was queued.
+struct Message {
+	uint32_t window = 0, message = 0, wparam = 0, lparam = 0, time = 0;
+	int32_t x = 0, y = 0;
+};
+
+// The game's window, as jgl.dll makes it: a class of the name, the class
+// style (Windows' CS_ bits, among them CS_DBLCLKS, which makes a second
+// press soon after the first a double click) and the window procedure, a
+// guest stdcall (window, message, wparam, lparam); the module that owns
+// them, whose icon resource `icon` the window shows (or the application's
+// where the module has none); the title, and Windows' window styles. Names
+// and titles are guest C strings.
+struct Spec {
+	uint32_t class_name = 0;
+	uint32_t class_style = 0;
+	uint32_t procedure = 0;
+	uint32_t instance = 0;
+	uint32_t icon = 0;
+	uint32_t title = 0;
+	uint32_t style = 0, ex_style = 0;
+};
+
+// What open made: whether the class was registered, the window (0 where it
+// could not be made) the size of the screen, and its drawing context, which
+// draws text over a transparent background.
+struct Opened {
+	bool registered = false;
+	uint32_t window = 0, dc = 0;
+	int32_t width = 0, height = 0;
+};
+
+// The class registered (black where the window is erased), then the window
+// made at the screen's top left over all of it; its procedure gets the
+// messages of its creation (WM_NCCREATE, WM_CREATE, WM_SIZE, WM_MOVE) before
+// this returns. No window is made where the class is not registered.
+Opened open(rc::Cpu& c, const Spec& spec);
+// The window destroyed, its procedure getting WM_DESTROY and WM_NCDESTROY,
+// its timers gone: false for no window.
+bool destroy(rc::Cpu& c, uint32_t window);
+// The class forgotten, once its windows are gone.
+bool unregister(rc::Cpu& c, uint32_t class_name, uint32_t instance);
+
+// ShowWindow's commands that jgl.dll gives.
+enum class Show : uint32_t { hide = 0, normal = 1, maximized = 3, minimized = 6 };
+// The window shown or hidden; whether it was visible before.
+bool show(rc::Cpu& c, uint32_t window, Show command);
+// The window moved and sized, at the top of the others (SetWindowPos's
+// HWND_TOP, its flags the SWP_ bits): false for no window.
+bool place(rc::Cpu& c, uint32_t window, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t flags);
+// The window's rectangle in screen coordinates, none for no window.
+std::optional<Rect> frame(rc::Cpu& c, uint32_t window);
+// The area of the window (all of it for none) to be painted, and erased
+// first where `erase`; window 0 is every window.
+bool invalidate(rc::Cpu& c, uint32_t window, const Rect* area, bool erase);
+// The pointer's place in the window's client coordinates (in the screen's
+// where there is no window), after the host's events are taken in, as
+// GetCursorPos takes them.
+Point pointer(rc::Cpu& c, uint32_t window);
+
+// The next message of the calling thread's queue for the window (0: any)
+// whose number is from `first` to `last` (both 0: any), taken off the queue
+// where `remove`. Each peek takes in the host's events and presents what
+// changed; one that finds nothing advances the virtual clock.
+bool peek(rc::Cpu& c, Message& out, uint32_t window, uint32_t first, uint32_t last, bool remove);
+// Waits until the queue has a message.
+bool wait(rc::Cpu& c);
+// A key's character posted (WM_CHAR, WM_SYSCHAR) for a key down message.
+bool translate(rc::Cpu& c, const Message& m);
+// The message given to its window's procedure (a WM_TIMER with a callback
+// to the callback), with what it returned.
+uint32_t dispatch(rc::Cpu& c, const Message& m);
+// What Windows does with a message the window procedure leaves.
+uint32_t default_procedure(rc::Cpu& c, uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam);
+
+// WM_PAINT's painting: the window's drawing context (0 for no window),
+// clipped to the area to be painted, which is no longer to be painted; the
+// window procedure erases it first (WM_ERASEBKGND) where that was asked for,
+// and `erase` is whether it is still to be erased. Then its end.
+struct Paint {
+	uint32_t dc = 0;
+	Rect area;
+	bool erase = false;
+};
+Paint begin_paint(rc::Cpu& c, uint32_t window);
+void end_paint(rc::Cpu& c, uint32_t window, uint32_t dc);
+// The palette selected into the window's drawing and realized.
+void realize_palette(rc::Cpu& c, uint32_t window, uint32_t palette);
+
+// `area` of the drawing context `dc` copied from the drawing context
+// `source` at (source_x, source_y): where `dc` is the window's, the frame is
+// presented and the copy charged its modelled cost. False where either is
+// not a drawing context.
+bool present(rc::Cpu& c, uint32_t dc, const Rect& area, uint32_t source, int32_t source_x, int32_t source_y);
+
+} // namespace platform::window

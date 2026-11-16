@@ -20,6 +20,8 @@
 #include "platform/timer.h"
 #include "platform/input.h"
 #include "platform/dialog.h"
+#include "platform/display.h"
+#include "platform/window.h"
 #include "hle/display.h"
 #include "hle/gdi.h"
 #include "hle/hle.h"
@@ -65,7 +67,7 @@ constexpr uint32_t HWND_BROADCAST = 0xFFFF;
 
 struct WndClass {
 	std::string name;
-	uint32_t style = 0, wndproc = 0, brush = 0;
+	uint32_t style = 0, wndproc = 0, brush = 0, icon = 0;
 	bool system = false; // built-in class with a host default procedure
 };
 
@@ -764,29 +766,38 @@ bool window_info(uint32_t hwnd, WindowInfo* out) {
 
 // --------------------------------------------------------------- classes
 
-HLE_API("user32", RegisterClassA, 1) {
-	const uint32_t p = A(0);
+namespace {
+
+uint32_t register_class(std::string name, uint32_t style, uint32_t procedure, uint32_t brush, uint32_t icon) {
 	auto cls = std::make_shared<WndClass>();
-	cls->style = rd32(p);
-	cls->wndproc = rd32(p + 4);
-	cls->brush = rd32(p + 28);
-	const uint32_t name = rd32(p + 36);
-	cls->name = name < 0x10000 ? "#" + std::to_string(name) : cstr(name);
+	cls->style = style;
+	cls->wndproc = procedure;
+	cls->brush = brush;
+	cls->icon = icon;
+	cls->name = std::move(name);
 	std::lock_guard lk(g_lock);
 	g_classes[platform::cp1252::to_lower(cls->name)] = cls;
 	return 0xC000 + static_cast<uint32_t>(g_classes.size());
 }
 
-HLE_API("user32", UnregisterClassA, 2) { return 1; }
+std::string class_name(uint32_t p) { return p < 0x10000 ? "#" + std::to_string(p) : cstr(p); }
+
+} // namespace
+
+HLE_API("user32", RegisterClassA, 1) {
+	const uint32_t p = A(0);
+	return register_class(class_name(rd32(p + 36)), rd32(p), rd32(p + 4), rd32(p + 28), rd32(p + 20));
+}
+
+HLE_API("user32", UnregisterClassA, 2) { return platform::window::unregister(c, A(0), A(1)) ? 1 : 0; }
 
 // ---------------------------------------------------------------- windows
 
-HLE_API("user32", CreateWindowExA, 12) {
-	const uint32_t exstyle = A(0), cls_p = A(1), title_p = A(2), style = A(3);
-	const int32_t x = static_cast<int32_t>(A(4)), y = static_cast<int32_t>(A(5));
-	const int32_t w = static_cast<int32_t>(A(6)), h = static_cast<int32_t>(A(7));
-	const uint32_t parent = A(8), instance = A(10), param = A(11);
-	std::string cname = cls_p < 0x10000 ? "#" + std::to_string(cls_p) : cstr(cls_p);
+namespace {
+
+uint32_t create_window(uint32_t exstyle, uint32_t cls_p, uint32_t title_p, uint32_t style, int32_t x, int32_t y,
+                       int32_t w, int32_t h, uint32_t parent, uint32_t menu, uint32_t instance, uint32_t param) {
+	const std::string cname = class_name(cls_p);
 	std::shared_ptr<WndClass> cls;
 	{
 		std::lock_guard lk(g_lock);
@@ -828,7 +839,7 @@ HLE_API("user32", CreateWindowExA, 12) {
 	const uint32_t cs = galloc(48);
 	wr32(cs + 0, param);
 	wr32(cs + 4, instance);
-	wr32(cs + 8, A(9));
+	wr32(cs + 8, menu);
 	wr32(cs + 12, parent);
 	wr32(cs + 16, static_cast<uint32_t>(wnd->h));
 	wr32(cs + 20, static_cast<uint32_t>(wnd->w));
@@ -856,67 +867,30 @@ HLE_API("user32", CreateWindowExA, 12) {
 	return hwnd;
 }
 
-HLE_API("user32", DestroyWindow, 1) {
-	auto w = win(A(0));
-	if (!w) return 0;
-	destroy_window(*w);
-	return 1;
+uint32_t load_icon(uint32_t id) { return 0x00CD0000 + (id & 0xFFFF); }
+
+} // namespace
+
+HLE_API("user32", CreateWindowExA, 12) {
+	return create_window(A(0), A(1), A(2), A(3), static_cast<int32_t>(A(4)), static_cast<int32_t>(A(5)),
+	                     static_cast<int32_t>(A(6)), static_cast<int32_t>(A(7)), A(8), A(9), A(10), A(11));
 }
 
-HLE_API("user32", ShowWindow, 2) {
-	auto w = win(A(0));
-	if (!w) return 0;
-	const uint32_t cmd = A(1);
-	const bool was = w->visible;
-	const bool show = cmd != 0; // SW_HIDE
-	if (show == was) return was;
-	w->visible = show;
-	send(w->hwnd, WM_SHOWWINDOW, show ? 1 : 0, 0);
-	if (show) {
-		if (w->hwnd == g_main) display::show();
-		if (cmd != 4 && cmd != 8 && cmd != 7 && cmd != 6 && cmd != 2) { // activating commands
-			send(w->hwnd, WM_ACTIVATEAPP, 1, 0);
-			send(w->hwnd, WM_NCACTIVATE, 1, 0);
-			send(w->hwnd, WM_ACTIVATE, 1, 0);
-			send(w->hwnd, WM_SETFOCUS, 0, 0);
-		}
-		invalidate(*w, nullptr, true);
-	}
-	return was;
-}
+HLE_API("user32", DestroyWindow, 1) { return platform::window::destroy(c, A(0)) ? 1 : 0; }
+
+HLE_API("user32", ShowWindow, 2) { return platform::window::show(c, A(0), static_cast<platform::window::Show>(A(1))) ? 1 : 0; }
 
 HLE_API("user32", SetWindowPos, 7) {
-	auto w = win(A(0));
-	if (!w) return 0;
-	const int32_t x = static_cast<int32_t>(A(2)), y = static_cast<int32_t>(A(3));
-	const int32_t cx = static_cast<int32_t>(A(4)), cy = static_cast<int32_t>(A(5));
-	const uint32_t flags = A(6);
-	const bool moved = !(flags & 2) && (x != w->x || y != w->y);
-	const bool sized = !(flags & 1) && (cx != w->w || cy != w->h);
-	if (!(flags & 2)) {
-		w->x = x;
-		w->y = y;
-	}
-	if (!(flags & 1)) {
-		w->w = cx;
-		w->h = cy;
-	}
-	RC_DEBUG("SetWindowPos(%08x, %d,%d %dx%d, flags %x)", w->hwnd, w->x, w->y, w->w, w->h, flags);
-	if (sized) send(w->hwnd, WM_SIZE, 0, lparam_xy(w->w, w->h));
-	if (moved) send(w->hwnd, WM_MOVE, 0, lparam_xy(w->x, w->y));
-	if (flags & 0x40) {
-		w->visible = true;
-		if (w->hwnd == g_main) display::show();
-	}
-	if (flags & 0x80) w->visible = false;
-	if (sized || moved) invalidate(*w, nullptr, true);
-	return 1;
+	return platform::window::place(c, A(0), static_cast<int32_t>(A(2)), static_cast<int32_t>(A(3)),
+	                               static_cast<int32_t>(A(4)), static_cast<int32_t>(A(5)), A(6))
+	           ? 1
+	           : 0;
 }
 
 HLE_API("user32", GetWindowRect, 2) {
-	auto w = win(A(0));
-	if (!w) return 0;
-	gdi::write_rect(A(1), {w->x, w->y, w->x + w->w, w->y + w->h});
+	const std::optional<Rect> r = platform::window::frame(c, A(0));
+	if (!r) return 0;
+	gdi::write_rect(A(1), *r);
 	return 1;
 }
 
@@ -973,7 +947,7 @@ uint32_t def_window_proc(uint32_t hwnd, uint32_t msg, uint32_t wp, uint32_t lp) 
 }
 } // namespace
 
-HLE_API("user32", DefWindowProcA, 4) { return def_window_proc(A(0), A(1), A(2), A(3)); }
+HLE_API("user32", DefWindowProcA, 4) { return platform::window::default_procedure(c, A(0), A(1), A(2), A(3)); }
 
 // ------------------------------------------------------------ painting
 
@@ -982,110 +956,52 @@ HLE_API("user32", GetDC, 1) { return win(A(0)) ? gdi::window_dc(A(0)) : 0; }
 HLE_API("user32", ReleaseDC, 2) { return 1; }
 
 HLE_API("user32", BeginPaint, 2) {
-	auto w = win(A(0));
-	if (!w) return 0;
 	const uint32_t ps = A(1);
-	const uint32_t hdc = gdi::window_dc(w->hwnd);
-	const Rect upd = w->has_update ? w->update : Rect{};
-	bool erased = false;
-	if (w->erase) erased = send(w->hwnd, WM_ERASEBKGND, hdc, 0) != 0;
+	const platform::window::Paint paint = platform::window::begin_paint(c, A(0));
+	if (!paint.dc) return 0;
 	std::memset(gw(ps, 64), 0, 64);
-	wr32(ps, hdc);
-	wr32(ps + 4, w->erase && !erased ? 1 : 0);
-	gdi::write_rect(ps + 8, upd);
-	w->has_update = false;
-	w->erase = false;
-	if (auto dc = gdi::get<gdi::DC>(hdc)) {
-		dc->paint_clip = true;
-		dc->paint_rect = upd;
-	}
-	return hdc;
+	wr32(ps, paint.dc);
+	wr32(ps + 4, paint.erase ? 1 : 0);
+	gdi::write_rect(ps + 8, paint.area);
+	return paint.dc;
 }
 
 HLE_API("user32", EndPaint, 2) {
-	if (auto dc = gdi::get<gdi::DC>(rd32(A(1)))) dc->paint_clip = false;
+	platform::window::end_paint(c, A(0), rd32(A(1)));
 	return 1;
 }
 
 HLE_API("user32", InvalidateRect, 3) {
-	const uint32_t hwnd = A(0), rp = A(1), erase = A(2);
-	std::lock_guard lk(g_lock);
-	const Rect r = rp ? gdi::read_rect(rp) : Rect{};
-	for (auto& [h, w] : g_windows) {
-		if (w->destroyed || (hwnd && h != hwnd)) continue;
-		invalidate(*w, rp ? &r : nullptr, erase != 0);
-	}
-	return 1;
+	const Rect r = A(1) ? gdi::read_rect(A(1)) : Rect{};
+	return platform::window::invalidate(c, A(0), A(1) ? &r : nullptr, A(2) != 0) ? 1 : 0;
 }
 
 // ------------------------------------------------------------ messages
 
+namespace {
+
+Msg msg_of(const platform::window::Message& m) { return Msg{m.window, m.message, m.wparam, m.lparam, m.time, m.x, m.y}; }
+platform::window::Message message_of(const Msg& m) { return {m.hwnd, m.message, m.wparam, m.lparam, m.time, m.ptx, m.pty}; }
+
+platform::window::Message read_msg(uint32_t p) {
+	return {rd32(p), rd32(p + 4), rd32(p + 8), rd32(p + 12), rd32(p + 16), static_cast<int32_t>(rd32(p + 20)),
+	        static_cast<int32_t>(rd32(p + 24))};
+}
+
+} // namespace
+
 HLE_API("user32", PeekMessageA, 5) {
-	pump_host_events();
-	deliver_sent();
-	display::present();
-	Msg m;
-	const uint32_t tid = rc::current_thread_id();
-	const bool input = in_range(WM_KEYDOWN, A(2), A(3)) || in_range(WM_LBUTTONDOWN, A(2), A(3));
-	bool found = find_message(tid, A(1), A(2), A(3), A(4) & PM_REMOVE, &m);
-	if (!found && input && pace_empty_poll()) found = find_message(tid, A(1), A(2), A(3), A(4) & PM_REMOVE, &m);
-	if (!found) {
-		// The main menu waits for input like this, not in WaitMessage, and the
-		// animated end-of-game screens poll keys and mouse separately.
-		if (input) {
-			autotest::polled(c);
-			g_last_empty_poll_us = clock::now_us();
-		}
-		// Polling loops must see time pass for their timers to ever fire.
-		clock::advance_us(100);
-		return 0;
-	}
-	if (A(4) & PM_REMOVE && (m.message == WM_KEYDOWN || m.message == WM_SYSKEYDOWN)) g_last_keydown = m;
-	write_msg(A(0), m);
+	platform::window::Message m;
+	if (!platform::window::peek(c, m, A(1), A(2), A(3), A(4) & PM_REMOVE)) return 0;
+	write_msg(A(0), msg_of(m));
 	return 1;
 }
 
-HLE_API("user32", WaitMessage, 0) {
-	const uint32_t tid = rc::current_thread_id();
-	for (;;) {
-		pump_host_events();
-		if (!g_sent.empty()) {
-			deliver_sent();
-			return 1;
-		}
-		Msg m;
-		if (find_message(tid, 0, 0, 0, false, &m)) return 1;
-		wait_for_input(c, tid);
-	}
-}
+HLE_API("user32", WaitMessage, 0) { return platform::window::wait(c) ? 1 : 0; }
 
-HLE_API("user32", TranslateMessage, 1) {
-	const uint32_t p = A(0);
-	const uint32_t hwnd = rd32(p), msg = rd32(p + 4), vk = rd32(p + 8), lp = rd32(p + 12), time = rd32(p + 16);
-	if (msg == WM_KEYUP || msg == WM_SYSKEYUP) return 1;
-	if (msg != WM_KEYDOWN && msg != WM_SYSKEYDOWN) return 0;
-	// A key down from the host is translated with its own key and modifiers.
-	// One the game posted itself (it re-posts the key that closed a screen)
-	// is translated from its VK and the key state, as Windows does.
-	const Msg& k = g_last_keydown;
-	const bool host = k.scancode != SDL_SCANCODE_UNKNOWN && k.message == msg && k.wparam == vk && k.lparam == lp &&
-	                  k.time == time;
-	const uint32_t ch = host ? char_for(vk, k.scancode, k.mod) : char_for(vk, scancode_for_vk(vk), key_state_mod());
-	if (!ch) return 1;
-	std::lock_guard lk(g_lock);
-	g_queues[rc::current_thread_id()].posted.push_back(
-		Msg{hwnd, msg == WM_KEYDOWN ? WM_CHAR : WM_SYSCHAR, ch, lp, time});
-	return 1;
-}
+HLE_API("user32", TranslateMessage, 1) { return platform::window::translate(c, read_msg(A(0))) ? 1 : 0; }
 
-HLE_API("user32", DispatchMessageA, 1) {
-	const uint32_t p = A(0);
-	const uint32_t hwnd = rd32(p), msg = rd32(p + 4), wp = rd32(p + 8), lp = rd32(p + 12);
-	if (msg == WM_TIMER && lp) return rc::guest_call(lp, {hwnd, msg, wp, rd32(p + 16)});
-	auto w = win(hwnd);
-	if (!w) return 0;
-	return call_wndproc(*w, msg, wp, lp);
-}
+HLE_API("user32", DispatchMessageA, 1) { return platform::window::dispatch(c, read_msg(A(0))); }
 
 bool post_to_window(uint32_t hwnd, uint32_t message, uint32_t wparam, uint32_t lparam) {
 	// jgl broadcasts WM_FONTCHANGE after each of its 296 AddFontResourceA calls; no window cares.
@@ -1248,7 +1164,7 @@ int32_t show_cursor(bool visible) {
 }
 HLE_API("user32", ShowCursor, 1) { return static_cast<uint32_t>(platform::input::show_cursor(c, A(0) != 0)); }
 
-HLE_API("user32", LoadIconA, 2) { return 0x00CD0000 + (A(1) & 0xFFFF); }
+HLE_API("user32", LoadIconA, 2) { return load_icon(A(1)); }
 
 // ------------------------------------------------------------- metrics
 
@@ -1304,40 +1220,23 @@ void write_devmode(uint32_t p, const display::Mode& m) {
 } // namespace
 
 HLE_API("user32", EnumDisplaySettingsA, 3) {
-	if (!display::ready()) display::init();
 	const uint32_t i = A(1), p = A(2);
-	if (i == 0xFFFFFFFF) { // ENUM_CURRENT_SETTINGS
-		write_devmode(p, display::current_mode());
-		return 1;
-	}
-	if (i == 0xFFFFFFFE) { // ENUM_REGISTRY_SETTINGS
-		write_devmode(p, display::desktop_mode());
-		return 1;
-	}
-	const auto& modes = display::modes();
-	if (i >= modes.size()) return 0;
-	write_devmode(p, modes[i]);
+	std::optional<platform::display::Mode> m;
+	if (i == 0xFFFFFFFF) m = platform::display::current(c);      // ENUM_CURRENT_SETTINGS
+	else if (i == 0xFFFFFFFE) m = platform::display::desktop(c); // ENUM_REGISTRY_SETTINGS
+	else m = platform::display::offered(c, i);
+	if (!m) return 0;
+	platform::display::write_record(c, p, *m);
 	return 1;
 }
 
 HLE_API("user32", ChangeDisplaySettingsA, 2) {
-	const uint32_t p = A(0);
-	if (!p) {
-		display::restore_desktop_mode();
+	const std::optional<platform::display::Mode> m = A(0) ? platform::display::read_record(c, A(0)) : std::nullopt;
+	if (!m) {
+		platform::display::restore(c);
 		return 0;
 	}
-	if (!declares_devmode(rd16(p + 36))) {
-		// The game "restores" a DEVMODE it never filled in on some paths.
-		display::restore_desktop_mode();
-		return 0;
-	}
-	const uint32_t fields = rd32(p + 40);
-	auto m = display::current_mode();
-	if (fields & 0x40000) m.bpp = rd32(p + 104);
-	if (fields & 0x80000) m.width = rd32(p + 108);
-	if (fields & 0x100000) m.height = rd32(p + 112);
-	if (fields & 0x400000) m.hz = rd32(p + 120);
-	return display::set_mode(m) ? 0 : static_cast<uint32_t>(-2); // DISP_CHANGE_BADMODE
+	return platform::display::set(c, *m) ? 0 : static_cast<uint32_t>(-2); // DISP_CHANGE_BADMODE
 }
 
 // ---------------------------------------------------------- message box
@@ -1585,3 +1484,273 @@ uint32_t message(rc::Cpu&, uint32_t owner, uint32_t text, uint32_t caption, uint
 	return hle::user::message_box(owner, text, caption, style);
 }
 } // namespace platform::dialog
+
+// ------------------------------------------------------ the platform's window
+//
+// What the Win32 functions above are adapters on (platform/window.h), each
+// as the function it stands for did it.
+
+namespace platform::window {
+
+using hle::user::Msg;
+using hle::user::Window;
+
+Opened open(rc::Cpu&, const Spec& spec) {
+	using namespace hle::user;
+	Opened out;
+	const uint32_t icon = load_icon(spec.icon);
+	const uint32_t brush = hle::gdi::stock_object(4); // BLACK_BRUSH
+	out.registered = register_class(class_name(spec.class_name), spec.class_style, spec.procedure, brush, icon) != 0;
+	if (!out.registered) return out;
+	// The height asked for first, as jgl.dll asks.
+	const int32_t h = static_cast<int32_t>(metric(1));
+	const int32_t w = static_cast<int32_t>(metric(0));
+	out.window = create_window(spec.ex_style, spec.class_name, spec.title, spec.style, 0, 0, w, h, 0, 0, spec.instance, 0);
+	if (!out.window) return out;
+	out.width = static_cast<int32_t>(metric(0));
+	out.height = static_cast<int32_t>(metric(1));
+	out.dc = win(out.window) ? hle::gdi::window_dc(out.window) : 0;
+	hle::gdi::set_bk_mode(out.dc, 1); // TRANSPARENT
+	return out;
+}
+
+bool destroy(rc::Cpu&, uint32_t window) {
+	auto w = hle::user::win(window);
+	if (!w) return false;
+	hle::user::destroy_window(*w);
+	return true;
+}
+
+bool unregister(rc::Cpu&, uint32_t, uint32_t) { return true; }
+
+bool show(rc::Cpu&, uint32_t window, Show command) {
+	using namespace hle::user;
+	auto w = win(window);
+	if (!w) return false;
+	const uint32_t cmd = static_cast<uint32_t>(command);
+	const bool was = w->visible;
+	const bool shown = cmd != 0; // SW_HIDE
+	if (shown == was) return was;
+	w->visible = shown;
+	send(w->hwnd, WM_SHOWWINDOW, shown ? 1 : 0, 0);
+	if (shown) {
+		if (w->hwnd == g_main) hle::display::show();
+		if (cmd != 4 && cmd != 8 && cmd != 7 && cmd != 6 && cmd != 2) { // activating commands
+			send(w->hwnd, WM_ACTIVATEAPP, 1, 0);
+			send(w->hwnd, WM_NCACTIVATE, 1, 0);
+			send(w->hwnd, WM_ACTIVATE, 1, 0);
+			send(w->hwnd, WM_SETFOCUS, 0, 0);
+		}
+		hle::user::invalidate(*w, nullptr, true);
+	}
+	return was;
+}
+
+bool place(rc::Cpu&, uint32_t window, int32_t x, int32_t y, int32_t cx, int32_t cy, uint32_t flags) {
+	using namespace hle::user;
+	auto w = win(window);
+	if (!w) return false;
+	const bool moved = !(flags & 2) && (x != w->x || y != w->y);
+	const bool sized = !(flags & 1) && (cx != w->w || cy != w->h);
+	if (!(flags & 2)) {
+		w->x = x;
+		w->y = y;
+	}
+	if (!(flags & 1)) {
+		w->w = cx;
+		w->h = cy;
+	}
+	RC_DEBUG("SetWindowPos(%08x, %d,%d %dx%d, flags %x)", w->hwnd, w->x, w->y, w->w, w->h, flags);
+	if (sized) send(w->hwnd, WM_SIZE, 0, lparam_xy(w->w, w->h));
+	if (moved) send(w->hwnd, WM_MOVE, 0, lparam_xy(w->x, w->y));
+	if (flags & 0x40) {
+		w->visible = true;
+		if (w->hwnd == g_main) hle::display::show();
+	}
+	if (flags & 0x80) w->visible = false;
+	if (sized || moved) hle::user::invalidate(*w, nullptr, true);
+	return true;
+}
+
+std::optional<Rect> frame(rc::Cpu&, uint32_t window) {
+	auto w = hle::user::win(window);
+	if (!w) return std::nullopt;
+	return Rect{w->x, w->y, w->x + w->w, w->y + w->h};
+}
+
+bool invalidate(rc::Cpu&, uint32_t window, const Rect* area, bool erase) {
+	using namespace hle::user;
+	std::lock_guard lk(g_lock);
+	for (auto& [h, w] : g_windows) {
+		if (w->destroyed || (window && h != window)) continue;
+		hle::user::invalidate(*w, area, erase);
+	}
+	return true;
+}
+
+Point pointer(rc::Cpu&, uint32_t window) {
+	using namespace hle::user;
+	pump_host_events();
+	Point p{g_mouse_x, g_mouse_y};
+	if (auto w = win(window)) {
+		p.x = static_cast<int32_t>(static_cast<uint32_t>(p.x) - static_cast<uint32_t>(w->x));
+		p.y = static_cast<int32_t>(static_cast<uint32_t>(p.y) - static_cast<uint32_t>(w->y));
+	}
+	return p;
+}
+
+bool peek(rc::Cpu& c, Message& out, uint32_t window, uint32_t first, uint32_t last, bool remove) {
+	using namespace hle::user;
+	pump_host_events();
+	deliver_sent();
+	hle::display::present();
+	Msg m;
+	const uint32_t tid = rc::current_thread_id();
+	const bool input = in_range(WM_KEYDOWN, first, last) || in_range(WM_LBUTTONDOWN, first, last);
+	bool found = find_message(tid, window, first, last, remove, &m);
+	if (!found && input && pace_empty_poll()) found = find_message(tid, window, first, last, remove, &m);
+	if (!found) {
+		// The main menu waits for input like this, not in WaitMessage, and the
+		// animated end-of-game screens poll keys and mouse separately.
+		if (input) {
+			hle::autotest::polled(c);
+			g_last_empty_poll_us = hle::clock::now_us();
+		}
+		// Polling loops must see time pass for their timers to ever fire.
+		hle::clock::advance_us(100);
+		return false;
+	}
+	if (remove && (m.message == WM_KEYDOWN || m.message == WM_SYSKEYDOWN)) g_last_keydown = m;
+	out = message_of(m);
+	return true;
+}
+
+bool wait(rc::Cpu& c) {
+	using namespace hle::user;
+	const uint32_t tid = rc::current_thread_id();
+	for (;;) {
+		pump_host_events();
+		if (!g_sent.empty()) {
+			deliver_sent();
+			return true;
+		}
+		Msg m;
+		if (find_message(tid, 0, 0, 0, false, &m)) return true;
+		wait_for_input(c, tid);
+	}
+}
+
+bool translate(rc::Cpu&, const Message& m) {
+	using namespace hle::user;
+	const uint32_t msg = m.message, vk = m.wparam, lp = m.lparam, time = m.time;
+	if (msg == WM_KEYUP || msg == WM_SYSKEYUP) return true;
+	if (msg != WM_KEYDOWN && msg != WM_SYSKEYDOWN) return false;
+	// A key down from the host is translated with its own key and modifiers.
+	// One the game posted itself (it re-posts the key that closed a screen)
+	// is translated from its VK and the key state, as Windows does.
+	const Msg& k = g_last_keydown;
+	const bool host = k.scancode != SDL_SCANCODE_UNKNOWN && k.message == msg && k.wparam == vk && k.lparam == lp &&
+	                  k.time == time;
+	const uint32_t ch = host ? char_for(vk, k.scancode, k.mod) : char_for(vk, scancode_for_vk(vk), key_state_mod());
+	if (!ch) return true;
+	std::lock_guard lk(g_lock);
+	g_queues[rc::current_thread_id()].posted.push_back(Msg{m.window, msg == WM_KEYDOWN ? WM_CHAR : WM_SYSCHAR, ch, lp, time});
+	return true;
+}
+
+uint32_t dispatch(rc::Cpu&, const Message& m) {
+	using namespace hle::user;
+	if (m.message == WM_TIMER && m.lparam) return rc::guest_call(m.lparam, {m.window, m.message, m.wparam, m.time});
+	auto w = win(m.window);
+	if (!w) return 0;
+	return call_wndproc(*w, m.message, m.wparam, m.lparam);
+}
+
+uint32_t default_procedure(rc::Cpu&, uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam) {
+	return hle::user::def_window_proc(window, message, wparam, lparam);
+}
+
+Paint begin_paint(rc::Cpu&, uint32_t window) {
+	using namespace hle::user;
+	auto w = win(window);
+	if (!w) return {};
+	Paint out;
+	out.dc = hle::gdi::window_dc(w->hwnd);
+	out.area = w->has_update ? w->update : Rect{};
+	bool erased = false;
+	if (w->erase) erased = send(w->hwnd, WM_ERASEBKGND, out.dc, 0) != 0;
+	out.erase = w->erase && !erased;
+	w->has_update = false;
+	w->erase = false;
+	if (auto dc = hle::gdi::get<hle::gdi::DC>(out.dc)) {
+		dc->paint_clip = true;
+		dc->paint_rect = out.area;
+	}
+	return out;
+}
+
+void end_paint(rc::Cpu&, uint32_t, uint32_t dc) {
+	if (auto d = hle::gdi::get<hle::gdi::DC>(dc)) d->paint_clip = false;
+}
+
+void realize_palette(rc::Cpu&, uint32_t window, uint32_t palette) {
+	// GetDC's, SelectPalette's; RealizePalette and ReleaseDC change nothing.
+	const uint32_t dc = hle::user::win(window) ? hle::gdi::window_dc(window) : 0;
+	hle::gdi::select_palette(dc, palette);
+}
+
+} // namespace platform::window
+
+// ----------------------------------------------------- the platform's display
+
+namespace platform::display {
+
+namespace {
+Mode of(const hle::display::Mode& m) { return {m.width, m.height, m.bpp, m.hz}; }
+
+void ready() {
+	if (!hle::display::ready()) hle::display::init();
+}
+} // namespace
+
+Mode current(rc::Cpu&) {
+	ready();
+	return of(hle::display::current_mode());
+}
+
+Mode desktop(rc::Cpu&) {
+	ready();
+	return of(hle::display::desktop_mode());
+}
+
+std::optional<Mode> offered(rc::Cpu&, uint32_t index) {
+	ready();
+	const auto& modes = hle::display::modes();
+	if (index >= modes.size()) return std::nullopt;
+	return of(modes[index]);
+}
+
+bool set(rc::Cpu&, const Mode& m) { return hle::display::set_mode({m.width, m.height, m.bits, m.frequency}); }
+void restore(rc::Cpu&) { hle::display::restore_desktop_mode(); }
+
+void write_record(rc::Cpu&, uint32_t record, const Mode& m) {
+	hle::user::write_devmode(record, {m.width, m.height, m.bits, m.frequency});
+}
+
+std::optional<Mode> read_record(rc::Cpu&, uint32_t p) {
+	using hle::rd16;
+	using hle::rd32;
+	if (!hle::user::declares_devmode(rd16(p + 36))) return std::nullopt;
+	const uint32_t fields = rd32(p + 40);
+	// ChangeDisplaySettingsA's: the display as it is, not made first.
+	Mode m = of(hle::display::current_mode());
+	if (fields & 0x40000) m.bits = rd32(p + 104);
+	if (fields & 0x80000) m.width = rd32(p + 108);
+	if (fields & 0x100000) m.height = rd32(p + 112);
+	if (fields & 0x400000) m.frequency = rd32(p + 120);
+	return m;
+}
+
+Mode record_mode(rc::Cpu&, uint32_t p) { return {hle::rd32(p + 108), hle::rd32(p + 112), hle::rd32(p + 104), hle::rd32(p + 120)}; }
+
+} // namespace platform::display

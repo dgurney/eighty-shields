@@ -98,6 +98,19 @@ template <class T> std::shared_ptr<T> get(uint32_t h) { return as<T>(get_object(
 uint32_t window_dc(uint32_t hwnd);
 void release_window(uint32_t hwnd);
 
+// What the platform's window, display and text functions (platform/window.h,
+// display.h, text.h) share with the Win32 functions: a stock object
+// (GetStockObject's), a new memory DC (CreateCompatibleDC's) and its
+// deletion, an object's deletion (DeleteObject's), a DC's background mode
+// and palette (SetBkMode's, SelectPalette's), each as those functions
+// return it.
+uint32_t stock_object(uint32_t index);
+uint32_t new_memory_dc();
+bool delete_dc(uint32_t hdc);
+bool delete_object(uint32_t h);
+uint32_t set_bk_mode(uint32_t hdc, int32_t mode);
+uint32_t select_palette(uint32_t hdc, uint32_t palette);
+
 #ifdef CIV3_SHADOW
 // What the shadow check (civ3/state/shadow.cpp) compares of GDI's state, a
 // line per object: its handle and kind, and a DC's selections.

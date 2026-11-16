@@ -192,20 +192,21 @@ why = "held only by graphsy's vtable's slots above, which nothing calls"
 # 0x10070ef4 and 0x10070f1c) are never read: the list's address is passed
 # only to 0x100014b0, which reads its fields, and graphsy slot 0x68 returns
 # 0x10070ef4 (0x1003b78f), of which its callers read +4 and +0xc. The
-# interfaces' destructors (0x10002100, 0x10008d80, 0x1003bdc0, 0x1003d3e0)
-# are called otherwise only by unwind funclets (0x100671d0, 0x100671f0,
-# 0x10067270, 0x10067290, 0x10067390), which run only while a throw unwinds,
-# and guest throws are fatal (docs/ARCHITECTURE.md, "Exceptions").
+# interfaces' destructors (0x10002100, 0x10008d80, 0x1003bdc0, 0x1003d3e0,
+# and the font's, 0x1003c6a0) are called otherwise only by unwind funclets
+# (0x100671d0, 0x100671f0, 0x10067270, 0x10067290, 0x10067390, and 0x10067330
+# and 0x10067350), which run only while a throw unwinds, and guest throws are
+# fatal (docs/ARCHITECTURE.md, "Exceptions").
 [libraries.interface_vtables]
 title = "The interface vtables' functions"
 issue = 378
 code = [[0x10001330, 0x10001350], [0x10001440, 0x100014b0], [0x10002100, 0x10002110], [0x10002150, 0x10002160],
         [0x100021d0, 0x100021e0], [0x100023b0, 0x100023d0], [0x10008d80, 0x10008db0], [0x1003bcd0, 0x1003be40],
-        [0x1003be60, 0x1003be80], [0x1003c6b0, 0x1003c6f0], [0x1003d3e0, 0x1003d410]]
+        [0x1003be60, 0x1003be80], [0x1003c6a0, 0x1003c6f0], [0x1003d3e0, 0x1003d410]]
 unreachable = [0x10001330, 0x10001440, 0x10002100, 0x10002150, 0x100021d0, 0x100023b0, 0x10008d80, 0x10008d90,
                0x1003bcd0, 0x1003bd20, 0x1003bd70, 0x1003bdc0, 0x1003bdd0, 0x1003bde0, 0x1003bdf0, 0x1003be00,
-               0x1003be10, 0x1003be20, 0x1003be30, 0x1003be60, 0x1003c6b0, 0x1003c6c0, 0x1003c6d0, 0x1003d3e0,
-               0x1003d3f0]
+               0x1003be10, 0x1003be20, 0x1003be30, 0x1003be60, 0x1003c6a0, 0x1003c6b0, 0x1003c6c0, 0x1003c6d0,
+               0x1003d3e0, 0x1003d3f0]
 
 [[libraries.interface_vtables.waivers]]
 at = [0x10001330, 0x10001440, 0x10002150, 0x100021d0, 0x100023b0, 0x10008d90, 0x1003bcd0, 0x1003bd20, 0x1003bd70,
@@ -216,17 +217,22 @@ why = "held only by an interface's, the object base's, the object list's or a di
 at = [0x1003bde0, 0x1003bdf0, 0x1003be00, 0x1003be10, 0x1003be20, 0x1003be30, 0x1003c6b0]
 why = "held only by the interfaces' vtables and by slots of graphsy's and the surface's that nothing calls (above)"
 
+# Left of #375's: the 8-bit line (0x10005190, with 0x10005650 and
+# 0x10005740). The object list's static initializer and its atexit
+# destructor (0x10001250 to 0x10001290) and the static initializer
+# 0x10001560 are #379's start-up.
 [subsystems.surface]
 title = "surfaces, their software drawing and the PCX writer"
 code = [[0x10001000, 0x10007bb0]]
-rest = [375]
+rest = [375, 379]
 
 [subsystems.load_png]
 title = "LoadPNG"
 code = [[0x10007bb0, 0x10007e60]]
 done = true
 
-# Sprite slots 0x44 (0x10008180) and 0x84 to 0x90 are #373's.
+# Left: slot 0x58's masked draw (0x10009b20), #373's, and slot 0x0c's copy
+# (0x10009eb0), #376's.
 [subsystems.sprite]
 title = "the sprite object and its draw slots"
 code = [[0x10007e60, 0x10009f50]]
@@ -235,7 +241,7 @@ rest = [373, 376]
 [subsystems.kernels]
 title = "the blit kernels"
 code = [[0x10009f50, 0x10015f90], [0x10032500, 0x1003b070]]
-rest = [373, 375]
+done = true
 
 # What the C runtime's start-up calls after the kernels' object: the
 # initializers of three static objects (0x1003b070, 0x1003b110, 0x1003b1b0,
@@ -257,12 +263,10 @@ title = "the translucent kernels, RGB565"
 code = [[0x100242d0, 0x10032500]]
 done = true
 
-# The palette object (about 0x1003cf10 to 0x1003d420) and the sprite scale
-# accessors are #376's.
 [subsystems.graphsy]
 title = "graphsy: the window, its procedure, display modes, message pumps, palettes and fonts"
 code = [[0x1003b290, 0x1003d900]]
-rest = [376, 377]
+done = true
 
 [subsystems.libpng]
 title = "libpng"
