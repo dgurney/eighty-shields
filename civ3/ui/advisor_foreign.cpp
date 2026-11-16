@@ -1216,7 +1216,7 @@ void foreign_advisor_on_right(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	} else {
 		for (int32_t k = 0; k < 8; ++k) {
 			if (!in_box(c, self + S::leader_boxes + 0x10 * u32(k), x, y)) continue;
-			if ((static_cast<uint16_t>(call_import(c, imports::GetAsyncKeyState, {0x10})) & 0xff00) && k != 0) {
+			if ((static_cast<uint16_t>(import_at(c, depth, imports::GetAsyncKeyState, {0x10})) & 0xff00) && k != 0) {
 				method_at(c, depth, civ3_context_menu_make_window, menu, {0});
 				int32_t items = 0;
 				each_unlisted(c, self, [&](int32_t p) {
