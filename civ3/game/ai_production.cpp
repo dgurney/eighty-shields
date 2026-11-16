@@ -159,6 +159,11 @@ struct Choice {
 	const Map map() const { return civ3::the_map(c); }
 	Tile tile(int32_t x, int32_t y) const { return civ3::direct_at<civ3::map::tile>(c, depth, map(), index_of(map(), x, y)); }
 	Tile tile_at(int32_t x, int32_t y) const { return civ3::direct_at<civ3::map::tile_at>(c, depth, x, y); }
+	// A tile's virtual method, called below the frame as the rest are: slot
+	// 0x68's answers (slot_68_a, slot_68_b) stay in the frame from count to
+	// the last unit_value.
+	uint32_t tile_call(const Tile& t, uint32_t slot) const { return civ3::virtual_at(c, depth, t.addr, slot); }
+	int16_t landmass_of(const Tile& t) const { return static_cast<int16_t>(tile_call(t, Tile::get_landmass)); }
 	int32_t count_flag(uint32_t flag) const {
 		return static_cast<int32_t>(civ3::method_at(c, depth, civ3_city_count_improvements_with_flag, city.addr, {flag}));
 	}
@@ -177,7 +182,7 @@ struct Choice {
 // What it counts before it values anything (in 0x0042c8a0).
 void Choice::count() {
 	using namespace civ3;
-	land = tile_at(city.x(), city.y()).landmass_of(c);
+	land = landmass_of(tile_at(city.x(), city.y()));
 	sea = static_cast<int32_t>(method_at(c, depth, civ3_city_largest_adjacent_sea, city.addr));
 	government = Field<uint32_t>(c.mem, globals::scenario_governments) +
 	             u32(others<int32_t>(c, globals::players_government, own)) * sizeof(biq::Government::Layout);
@@ -250,18 +255,18 @@ void Choice::count() {
 	};
 	for (int32_t n = 1; n < 21; ++n)
 		around(n, [&](int32_t x, int32_t y) {
-			const uint32_t t = static_cast<uint8_t>(tile(x, y).call_virtual(c, Tile::get_territory));
+			const uint32_t t = static_cast<uint8_t>(tile_call(tile(x, y), Tile::get_territory));
 			if (t != 0 && t != u32(own)) ++foreign_tiles;
 		});
 	for (int32_t n = 25; n < 81; ++n)
 		around(n, [&](int32_t x, int32_t y) {
-			if (tile_at(x, y).landmass_of(c) != land) return;
-			if (static_cast<uint8_t>(tile_at(x, y).call_virtual(c, Tile::is_water))) return;
-			if (!(tile(x, y).call_virtual(c, Tile::get_features) & (1u << 17))) ++land_ring;
+			if (landmass_of(tile_at(x, y)) != land) return;
+			if (static_cast<uint8_t>(tile_call(tile_at(x, y), Tile::is_water))) return;
+			if (!(tile_call(tile(x, y), Tile::get_features) & (1u << 17))) ++land_ring;
 		});
 	for (int32_t n = 1; n < 21; ++n)
 		around(n, [&](int32_t x, int32_t y) {
-			if (static_cast<uint8_t>(tile(x, y).call_virtual(c, Tile::is_water))) ++water_tiles;
+			if (static_cast<uint8_t>(tile_call(tile(x, y), Tile::is_water))) ++water_tiles;
 		});
 	rivals_on_land = direct_at<players::rivals_on_landmass>(c, depth, owner, int32_t{land});
 	foreign_on_sea = direct_at<players::foreign_cities_on>(c, depth, owner, sea);
@@ -272,7 +277,7 @@ void Choice::count() {
 	for (int32_t i = 0; i <= units.last(); ++i) {
 		const Unit u{c.mem, units.object(i)};
 		if (!u || u.owner() != own) continue;
-		const int32_t where = tile_at(u.x(), u.y()).landmass_of(c);
+		const int32_t where = landmass_of(tile_at(u.x(), u.y()));
 		const uint32_t s = type_of(c, u.type()).ai_strategies();
 		for (int32_t k = 0; k < strategies; ++k) {
 			if (!(s & bit(k))) continue;
@@ -311,7 +316,7 @@ void Choice::count() {
 		if (o.addr != city.addr &&
 		    direct_at<map::distance>(c, depth, map(), int32_t{city.x()}, int32_t{city.y()}, int32_t{o.x()}, int32_t{o.y()}) <= nearest)
 			nearest = direct_at<map::distance>(c, depth, map(), int32_t{city.x()}, int32_t{city.y()}, int32_t{o.x()}, int32_t{o.y()});
-		const int32_t where = tile_at(o.x(), o.y()).landmass_of(c);
+		const int32_t where = landmass_of(tile_at(o.x(), o.y()));
 		method_at(c, depth, civ3_city_get_order, o.addr, {order_type().addr, order_id().addr});
 		const auto unit_order = [&] { return Field<int32_t>(c.mem, order_type().addr) == 2; };
 		const auto id = [&] { return Field<int32_t>(c.mem, order_id().addr).get(); };
