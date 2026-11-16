@@ -121,8 +121,7 @@ struct SurfaceLayout {
 	uint8_t unknown_74; // the constructor clears it; nothing of the surface's own code reads it
 	uint8_t unknown_75[3];
 	// The serial number of the palette that the DIB section's colours were
-	// last set from (slot 0xec), which the constructor leaves as the heap
-	// gives it: jgl's debug heap fills it with 0xcd.
+	// last set from (slot 0xec), or none (jgl/surface.cpp's construct).
 	uint32_t colours_serial;
 	uint32_t palette; // its Palette, or null
 	// Its owner, which graphsy slot 0x7c (0x1003bff0) is given: the exe's

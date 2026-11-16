@@ -175,6 +175,11 @@ constexpr Known table[] = {
 	 "the copy and the fog of the changed tiles' rectangle leave by its size, which the original takes leftover "
 	 "stack into (docs/re/departures.md, \"The map's changed tiles' rectangle\"); on every path of jgl.dll to "
 	 "each of their reads a write of them comes first (0x1000af8b and 0x1000af96, of one blit)"},
+	{"jgl_surface_construct", Reg::ecx, 0x78, 4,
+	 "the serial number of the palette that its DIB section's colours are from, which the original's constructor "
+	 "(0x100015f0) leaves as jgl's heap gave it and the rewrite's sets to 0xffffffff, which no palette's serial "
+	 "number equals, as the debug heap's 0xcdcdcdcd does not: the palette's constructor and invalidate set 0 and "
+	 "its renew 1 to 0xffff (jgl/surface.cpp); its one reader is set_palette (0x10001ca0)"},
 	{"civilopedia_section_construct", Reg::ecx, 0x134, 4,
 	 "a head's chosen row, which the original's constructor (0x004d5c30) leaves as the heap had it and the "
 	 "rewrite's sets to none, -1 (docs/re/departures.md, \"A section's head's chosen row\")"},

@@ -47,6 +47,9 @@ constexpr uint32_t from_system = 0x1200;
 constexpr uint32_t lang_user_default = 0x400;
 constexpr uint32_t message_size = 0x400;
 
+// A colours_serial that no palette's serial number is.
+constexpr uint32_t no_serial = 0xffffffff;
+
 // RGB555's magenta, with bit 31 set: the colour that clears a surface.
 constexpr uint32_t clear_rgb555 = 0x80007c1f;
 
@@ -78,6 +81,11 @@ Surface construct(rc::Cpu& c, Surface self, uint32_t holder) {
 	bounds.right() = 0;
 	bounds.bottom() = 0;
 	self.unknown_74() = 0;
+	// None yet, so that the first set_palette sets the colours. The original
+	// leaves the debug heap's 0xcdcdcdcd, which no palette's serial number
+	// equals: its constructor (0x1003cee0) and invalidate (0x1003cfa0) set
+	// 0, and renew (0x1003cfb0) a number of 1 to 0xffff.
+	self.colours_serial() = no_serial;
 	self.palette() = 0;
 	self.holder() = holder;
 	const BitmapInfoHeader info = self.info();
