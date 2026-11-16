@@ -1270,23 +1270,31 @@ HLE_API("user32", GetSystemMetrics, 1) { return platform::input::metric(c, A(0))
 // ---------------------------------------------------- display settings
 
 namespace {
-// sizeof(DEVMODEA): 156, or 148 in headers before Windows 2000 (without the
-// panning fields), which jgl.dll (2004) uses. Windows accepts both.
-constexpr uint16_t kDevModeSize = 156, kDevModeSizeOld = 148;
+// sizeof(DEVMODEA): 156; 148 in headers before Windows 2000 (without the
+// panning fields), which jgl.dll (2004) uses; and 124 in those of Windows 95
+// and NT 4.0, which end at dmDisplayFrequency. Windows accepts each.
+constexpr uint16_t kDevModeSize = 156, kDevModeSizeOld = 148, kDevModeSizeNt4 = 124;
 // The fields up to dmDisplayFrequency, all that is filled in here.
-constexpr uint32_t kDevModeFilled = 124;
+constexpr uint32_t kDevModeFilled = kDevModeSizeNt4;
 
-// Writes no further than the size the caller declares. jgl.dll saves
-// the current mode into a 148-byte DEVMODEA without setting dmSize, and the
-// screen width and height it reports to the exe follow it in its object.
+bool declares_devmode(uint16_t size) {
+	return size == kDevModeSize || size == kDevModeSizeOld || size == kDevModeSizeNt4;
+}
+
+// Writes no further than the size the caller declares, and where it declares
+// none of a DEVMODEA's, the fields to dmDisplayFrequency, declaring that
+// much: so no later write covers more than the record held. jgl.dll saves
+// the current mode into a 148-byte DEVMODEA without setting dmSize (graphsy
+// slot 0x6c, at its +0x98), and the screen width and height it reports to the
+// exe follow it in its object: declaring 156 there had the second save write
+// them over with the panning fields' zeros.
 void write_devmode(uint32_t p, const display::Mode& m) {
 	const uint16_t declared = rd16(p + 36);
-	const bool valid = declared == kDevModeSize || declared == kDevModeSizeOld;
-	const uint32_t n = valid ? declared : kDevModeFilled;
+	const uint32_t n = declares_devmode(declared) ? declared : kDevModeFilled;
 	std::memset(gw(p, n), 0, n);
 	rc::write_cstr(p, "Civ3 Remaster Display");
 	wr16(p + 32, 0x0401);
-	wr16(p + 36, valid ? declared : kDevModeSize);
+	wr16(p + 36, static_cast<uint16_t>(n));
 	wr32(p + 40, 0x5C0000); // DM_BITSPERPEL|DM_PELSWIDTH|DM_PELSHEIGHT|DM_DISPLAYFREQUENCY
 	wr32(p + 104, m.bpp);
 	wr32(p + 108, m.width);
@@ -1318,7 +1326,7 @@ HLE_API("user32", ChangeDisplaySettingsA, 2) {
 		display::restore_desktop_mode();
 		return 0;
 	}
-	if (rd16(p + 36) != kDevModeSize && rd16(p + 36) != kDevModeSizeOld) {
+	if (!declares_devmode(rd16(p + 36))) {
 		// The game "restores" a DEVMODE it never filled in on some paths.
 		display::restore_desktop_mode();
 		return 0;
