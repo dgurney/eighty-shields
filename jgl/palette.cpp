@@ -4,8 +4,8 @@
 #include "jgl/override.h"
 #include "jgl/palette.h"
 
-JGL_RECOMPILED(object_construct);
-JGL_RECOMPILED(object_destruct);
+JGL_HAND_WRITTEN(object_construct);
+JGL_HAND_WRITTEN(object_destruct);
 JGL_RECOMPILED(crt_operator_delete);
 JGL_HAND_WRITTEN(palette_object_destruct);
 JGL_HAND_WRITTEN(palette_base_destruct);
@@ -232,17 +232,14 @@ JGL_THISCALL(palette_entry_rgb, 1) {
 	return jgl::globals::entry_rgb;
 }
 
-// The entries as a DIB's colour table of 256 RGBQUADs at `out` (the
-// surface's colour table's, 0x10001ca0).
-JGL_THISCALL(palette_to_quads, 1) {
-	const Palette palette(c, c.ecx);
-	for (uint32_t i = 0, out = A(0); i < 256; ++i, out += 4) {
+// Each entry's red, green and blue as an RGBQUAD's (blue, green, red, 0).
+void jgl::palette::colour_table(rc::Cpu& c, Palette palette, civ3::gaddr<void> quads) {
+	for (uint32_t i = 0; i < 256; ++i) {
 		const PaletteEntry e = palette.entries()[i];
-		rc::wr8(c.mem, out + 2, e.red());
-		rc::wr8(c.mem, out + 1, e.green());
-		rc::wr8(c.mem, out, e.blue());
-		rc::wr8(c.mem, out + 3, 0);
+		const uint32_t quad = static_cast<uint32_t>(e.blue()) | static_cast<uint32_t>(e.green()) << 8 |
+		                      static_cast<uint32_t>(e.red()) << 16;
+		rc::wr32(c.mem, quads.addr + 4 * i, quad);
 	}
-	// What the original's loop leaves in eax.
-	return A(0) + 0x401;
 }
+
+JGL_ADAPTER(palette_colour_table, jgl::palette::colour_table);

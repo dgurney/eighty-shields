@@ -73,9 +73,15 @@ struct Palette : civ3::View<Palette, PaletteLayout> {
 namespace palette {
 uint32_t random_below(rc::Cpu& c, civ3::gaddr<uint32_t> seed, uint32_t n);
 uint32_t renew(rc::Cpu& c, Palette palette);
+
+// Its entries as a DIB section's colour table (0x1003d3a0): 256 RGBQUADs
+// into `quads`, each reserved byte 0.
+void colour_table(rc::Cpu& c, Palette palette, civ3::gaddr<void> quads);
+
 } // namespace palette
 
 } // namespace jgl
 
 JGL_NATIVE(thiscall, jgl::palette::random_below, random_below);
 JGL_NATIVE(thiscall, jgl::palette::renew, palette_renew);
+JGL_NATIVE(thiscall, jgl::palette::colour_table, palette_colour_table);

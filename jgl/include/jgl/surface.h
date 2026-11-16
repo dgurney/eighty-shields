@@ -4,6 +4,9 @@
 // slots (civ3/include/civ3/engine/pcx.h's jgl_surface).
 #pragma once
 
+#include "jgl/override.h"
+#include "jgl/palette.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 #include <cstddef>
@@ -46,6 +49,15 @@ inline constexpr uint32_t clip = 0xcc;    // (): its clip RECT
 inline constexpr uint32_t pitch = 0xe0;   // (): the pixels of a row
 inline constexpr uint32_t format = 0xe4;  // (): its SurfaceFormat
 inline constexpr uint32_t palette = 0xe8; // (): its palette, or null
+// Its lifecycle and its DC (jgl/surface.cpp).
+inline constexpr uint32_t destroy = 0x08;    // (): its DC, DIB section and clip region deleted
+inline constexpr uint32_t pixel8 = 0x14;     // (x, y): the pixel's address, locked once more (slot 0x0c's)
+inline constexpr uint32_t pixel16 = 0x1c;    // (x, y): the same
+inline constexpr uint32_t hold_dc = 0x28;    // (): its DC, held once more
+inline constexpr uint32_t release_dc = 0x2c; // (count): as many holds undone
+inline constexpr uint32_t set_clip = 0x34;   // (RECT): the clip, within its bounds
+inline constexpr uint32_t width = 0xd8;      // ()
+inline constexpr uint32_t height = 0xdc;     // ()
 } // namespace surface_slot
 
 // A BITMAPINFOHEADER.
@@ -93,11 +105,16 @@ struct SurfaceLayout {
 	civ3::embed<Rect> clip;
 	civ3::embed<Rect> bounds; // (0, 0, width, height)
 	uint8_t unknown_64[0x10];
-	uint8_t unknown_74;
+	uint8_t unknown_74; // the constructor clears it; nothing of the surface's own code reads it
 	uint8_t unknown_75[3];
-	uint32_t unknown_78;
+	// The serial number of the palette that the DIB section's colours were
+	// last set from (slot 0xec), which the constructor leaves as the heap
+	// gives it: jgl's debug heap fills it with 0xcd.
+	uint32_t colours_serial;
 	uint32_t palette; // its Palette, or null
-	// Where its holder keeps it, which the destructor clears ([holder+4]).
+	// Its owner, which graphsy slot 0x7c (0x1003bff0) is given: the exe's
+	// engine surface, whose jgl_surface (its +4) keeps it and which the
+	// destructor clears.
 	uint32_t holder;
 	// The BITMAPINFO of its DIB section: the header and 256 colours.
 	civ3::embed<BitmapInfoHeader> info;
@@ -146,8 +163,99 @@ struct Surface : civ3::View<Surface, SurfaceLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, unknown_04, unknown_08, lock, bits, rgb565, red_shift, green_shift, blue_shift, red_mask,
 	            green_mask, blue_mask, width, height, pitch, clip, bounds, unknown_64, unknown_74, unknown_75,
-	            unknown_78, palette, holder, info, colours, clip_region, old_bitmap, bitmap, dc_held, dc, pixels,
+	            colours_serial, palette, holder, info, colours, clip_region, old_bitmap, bitmap, dc_held, dc, pixels,
 	            dc_holds, locks, locked, clear_colour)
 };
 
+
+// The surface's lifecycle and the slots that work through its DC, on the
+// HLE's GDI (jgl/surface.cpp): the exe's StretchBlt and OpenGL code use the
+// same DCs.
+namespace surface {
+
+// The constructor (0x100015f0), of the block of 0x4d4 bytes that graphsy slot
+// 0x7c makes for `holder`: no pixels, DC or palette yet, an 8-bit
+// BITMAPINFO of 256 colours, and added to the list of objects.
+Surface construct(rc::Cpu& c, Surface self, uint32_t holder);
+// The destructor (0x10001710): its holder's pointer to it cleared, its DC,
+// DIB section and clip region deleted, and out of the list of objects; and
+// the scalar deleting destructor (0x100015d0, slot 0x00).
+void destruct(rc::Cpu& c, Surface self);
+Surface scalar_deleting_destructor(rc::Cpu& c, Surface self, uint32_t flags);
+
+// Slot 0x04: a DIB section of `width` by `height` with rows top down, of
+// `bits` bits a pixel (0 for the display's, or 8 where it has none), in a
+// memory DC; `flags` is not read. 0, or 3 for a size below 0, 1 where no DC
+// is made, 0x17 for bits of no pitch (the DIB section kept). A surface of
+// that size and bits already (or any, for 0) is kept as it is. Where no DIB
+// section is made, it says so in a message box and ends the program.
+uint32_t create(rc::Cpu& c, Surface self, int32_t width, int32_t height, int32_t bits, uint32_t flags);
+// Slot 0x08: its DC (with its first bitmap selected back), DIB section and
+// clip region deleted. Returns DeleteObject's result for the clip region,
+// or 0 without one.
+uint32_t destroy(rc::Cpu& c, Surface self);
+
+// Slots 0x28 and 0x2c: its DC, held once more, and `count` holds undone,
+// which returns the holds left (none once they are 0 or fewer).
+uint32_t hold_dc(rc::Cpu& c, Surface self);
+int32_t release_dc(rc::Cpu& c, Surface self, int32_t count);
+
+// Slot 0x34: the clip, `rect` within its bounds, and the DC's clip region to
+// it (none for the whole surface). 0, 3 without a rect, 1 where it misses the
+// bounds or no region is made.
+uint32_t set_clip(rc::Cpu& c, Surface self, Rect rect);
+
+// Slot 0x38, for an 8-bit surface: the rectangle of `width` by `height` at
+// (x, y) of it drawn onto `onto` at (to_x, to_y), clipped to both, behind
+// onto's own pixels: only where onto has the key colour, palette index `key`
+// (a 16-bit surface's pixel of it in the surface's palette). 0, or 0x17 for
+// surfaces of other bits, 3 without `onto` or its pixels, 0x10 without a
+// palette, 1 for an unknown 16-bit format.
+uint32_t draw_behind(rc::Cpu& c, Surface self, Surface onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y,
+                     int32_t width, int32_t height, uint32_t key);
+// Its draws onto a 16-bit surface (0x10006a90) and an 8-bit one (0x10007340).
+uint32_t draw_behind_8_to_16(rc::Cpu& c, Surface self, Surface onto, int32_t x, int32_t y, int32_t to_x,
+                             int32_t to_y, int32_t width, int32_t height, uint32_t key);
+uint32_t draw_behind_8_to_8(rc::Cpu& c, Surface self, Surface onto, int32_t x, int32_t y, int32_t to_x,
+                            int32_t to_y, int32_t width, int32_t height, uint32_t key);
+
+// Slot 0x40: its rectangle `from` stretched onto `onto`'s `to`, with
+// StretchBlt. 0, 0x10 without one of the three, 7 where a DC is not held.
+uint32_t stretch_to(rc::Cpu& c, Surface self, Surface onto, Rect from, Rect to);
+
+// The text slots, each on its DC: the font of the jgl font that `font` holds
+// (0xa8; the exe passes its font's +4), the system font back (0xac), the
+// colour as a palette index (0xb0, DIBINDEX) or as RGB (0xb4), and TextOutA
+// (0xb8). Each returns 0.
+uint32_t select_font(rc::Cpu& c, Surface self, civ3::gaddr<uint32_t> font);
+uint32_t deselect_font(rc::Cpu& c, Surface self);
+uint32_t text_index(rc::Cpu& c, Surface self, uint16_t index);
+uint32_t text_rgb(rc::Cpu& c, Surface self, uint8_t red, uint8_t green, uint8_t blue);
+uint32_t text_out(rc::Cpu& c, Surface self, int32_t x, int32_t y, civ3::gaddr<const char> text, int32_t length);
+
+// Slot 0xec: its palette, and the DIB section's colours set from it, unless
+// they were for its serial number already.
+uint32_t set_palette(rc::Cpu& c, Surface self, Palette palette);
+
+} // namespace surface
+
 } // namespace jgl
+
+JGL_NATIVE(thiscall, jgl::surface::construct, jgl_surface_construct);
+JGL_NATIVE(thiscall, jgl::surface::destruct, jgl_surface_destruct);
+JGL_NATIVE(thiscall, jgl::surface::scalar_deleting_destructor, jgl_surface_delete);
+JGL_NATIVE(thiscall, jgl::surface::create, jgl_surface_create);
+JGL_NATIVE(thiscall, jgl::surface::destroy, jgl_surface_destroy);
+JGL_NATIVE(thiscall, jgl::surface::hold_dc, jgl_surface_hold_dc);
+JGL_NATIVE(thiscall, jgl::surface::release_dc, jgl_surface_release_dc);
+JGL_NATIVE(thiscall, jgl::surface::set_clip, jgl_surface_set_clip);
+JGL_NATIVE(thiscall, jgl::surface::draw_behind, jgl_surface_draw_behind);
+JGL_NATIVE(thiscall, jgl::surface::draw_behind_8_to_16, jgl_surface_draw_behind_8_to_16);
+JGL_NATIVE(thiscall, jgl::surface::draw_behind_8_to_8, jgl_surface_draw_behind_8_to_8);
+JGL_NATIVE(thiscall, jgl::surface::stretch_to, jgl_surface_stretch_to);
+JGL_NATIVE(thiscall, jgl::surface::select_font, jgl_surface_select_font);
+JGL_NATIVE(thiscall, jgl::surface::deselect_font, jgl_surface_deselect_font);
+JGL_NATIVE(thiscall, jgl::surface::text_index, jgl_surface_text_index);
+JGL_NATIVE(thiscall, jgl::surface::text_rgb, jgl_surface_text_rgb);
+JGL_NATIVE(thiscall, jgl::surface::text_out, jgl_surface_text_out);
+JGL_NATIVE(thiscall, jgl::surface::set_palette, jgl_surface_set_palette);

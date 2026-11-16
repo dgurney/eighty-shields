@@ -51,7 +51,24 @@ constexpr const char* blit_statics_8_to_16 =
 	"their addresses (`recomp scratch game_gog/Conquests/jgl.dll 10070dd0 10070e34`): the two pointers are written "
 	"by nothing";
 
+// The statics of jgl's draws behind (surface slot 0x38, jgl/surface.cpp),
+// which the hand-written draws keep as C++ locals.
+constexpr const char* draw_behind_statics =
+	"the statics of jgl's draws of an 8-bit surface behind a 16-bit one (0x10006a90: a row's width and a quarter "
+	"of it, the rows, the rows' steps and the palette's table at 0x10070d68, 0x10070d6c, 0x10070d70 and "
+	"0x10070d78 to 0x10070d80) and behind an 8-bit one (0x10007340: the rows' steps and the count of 4-pixel groups "
+	"at 0x10070d84, 0x10070d8c and 0x10070d90). Each read of them in jgl.dll is in 0x10006a90, 0x10007340 or "
+	"surface slot 0x3c's draw 0x10006d20, after a write of it by the same function on every path, and no direct "
+	"call between them reaches a function that writes them; the indirect calls between them are the surfaces' and "
+	"the palette's accessors (surface slots 0x14, 0x1c, 0x24, 0xcc, 0xd8, 0xdc, 0xe0, 0xe4 and palette slots 0x18 "
+	"and 0x1c), which write none of them; and no instruction or data of jgl.dll holds their addresses (`recomp "
+	"scratch game_gog/Conquests/jgl.dll 10070d54 10070da0`)";
+
 constexpr Known table[] = {
+	{"jgl_surface_draw_behind_8_to_16", Reg::none, 0x10070d68, 0xc, draw_behind_statics},
+	{"jgl_surface_draw_behind_8_to_16", Reg::none, 0x10070d78, 0xc, draw_behind_statics},
+	{"jgl_surface_draw_behind_8_to_8", Reg::none, 0x10070d84, 4, draw_behind_statics},
+	{"jgl_surface_draw_behind_8_to_8", Reg::none, 0x10070d8c, 8, draw_behind_statics},
 	{"sprite_blit_16", Reg::none, 0x10070da0, 0x30, blit_statics_16},
 	{"sprite_blit_8_to_16", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},
 	{"sprite_blit_direct_8_to_16", Reg::none, 0x10070dd0, 0x64, blit_statics_8_to_16},

@@ -15,6 +15,17 @@ sprite_scale_unit = { address = 0x1006c104, size = 4 }
 # without one draw with, at its +4: the second argument of the global
 # palette's set (0x1003d220).
 global_palette_holder = { address = 0x10070f48, size = 4 }
+# The graphsy object, which get_graphsy_object_ptr gives the exe.
+graphsy = { address = 0x10070d30, size = 4 }
+# The list of every jgl object (jgl/include/jgl/object.h), and the vtables of
+# the objects' base, the list's nodes and the surfaces.
+object_list = { address = 0x10070d34, size = 0x1c }
+object_vtable = { address = 0x1006821c, size = 4 }
+object_node_vtable = { address = 0x10068220, size = 4 }
+surface_vtable = { address = 0x10068238, size = 4 }
+# What a surface's create (slot 0x04) shows where it makes no DIB section.
+str_draw_buffer_failed = { address = 0x1006c050, size = 0x35 }
+str_fatal_error = { address = 0x1006c088, size = 12 }
 
 # The palette's and its abstract base's vtables.
 palette_vtable = { address = 0x10068938, size = 0x24 }
@@ -38,9 +49,35 @@ sprite_pixels = { address = 0x10070d98, size = 4 }
 sprite_trimmed_bytes = { address = 0x10070d9c, size = 4 }
 
 [imports]
-user32 = ["IntersectRect"]
-kernel32 = ["QueryPerformanceCounter", "InitializeCriticalSection", "DeleteCriticalSection"]
-gdi32 = ["AnimatePalette"]
+user32 = [
+	"IntersectRect",
+	"EqualRect",
+	"MessageBoxA",
+]
+kernel32 = [
+	"QueryPerformanceCounter",
+	"InitializeCriticalSection",
+	"DeleteCriticalSection",
+	"GetLastError",
+	"FormatMessageA",
+]
+gdi32 = [
+	"AnimatePalette",
+	"CreateCompatibleDC",
+	"CreateDIBSection",
+	"CreateRectRgnIndirect",
+	"DeleteDC",
+	"DeleteObject",
+	"GetStockObject",
+	"SelectClipRgn",
+	"SelectObject",
+	"SetBkMode",
+	"SetDIBColorTable",
+	"SetTextAlign",
+	"SetTextColor",
+	"StretchBlt",
+	"TextOutA",
+]
 
 # The palette object (jgl/palette.cpp).
 [palette_update_tables]
@@ -123,21 +160,6 @@ level = "readable"
 address = 0x1003d370
 args = ["ecx=jgl-palette", "jgl-index"]
 level = "readable"
-
-[palette_to_quads]
-address = 0x1003d3a0
-args = ["ecx=jgl-palette", "jgl-quads-out"]
-level = "readable"
-
-# The base of every jgl object, and jgl's C runtime, which the palette's
-# code calls (#375 and #379 take them).
-[object_construct]
-address = 0x10001310
-recompiled = true
-
-[object_destruct]
-address = 0x10001350
-recompiled = true
 
 [crt_operator_delete]
 address = 0x1004d760
@@ -241,6 +263,14 @@ level = "readable"
 address = 0x100098e0
 args = ["ecx=jgl-sprite"]
 level = "readable"
+
+# The palette's entries as a DIB section's colours, which a surface's slot
+# 0xec alone calls (jgl/palette.cpp).
+[palette_colour_table]
+address = 0x1003d3a0
+args = ["ecx=jgl-palette", "buffer"]
+returns = "none"
+level = "native"
 
 # The sprites' draws (jgl/sprite_draw.cpp).
 [sprite_blit]
@@ -494,4 +524,145 @@ recompiled = true
 
 [sprite_blit_translucent_565_15]
 address = 0x10029b20
+recompiled = true
+
+# The base of every jgl object and the list that tracks them
+# (jgl/object.cpp).
+[object_construct]
+address = 0x10001310
+args = ["ecx=jgl-object"]
+level = "native"
+
+[object_delete]
+address = 0x10001330
+args = ["ecx=jgl-object", "flags"]
+level = "native"
+
+[object_destruct]
+address = 0x10001350
+args = ["ecx=jgl-object"]
+returns = "none"
+level = "native"
+
+[object_list_delete_all]
+address = 0x10001410
+args = []
+level = "native"
+
+[object_list_delete]
+address = 0x10001440
+args = ["ecx=jgl-object-list", "flags"]
+level = "native"
+
+[object_list_add]
+address = 0x100014b0
+args = ["ecx=jgl-object-list", "jgl-object", "byte"]
+level = "native"
+
+[object_node_delete]
+address = 0x10001530
+args = ["ecx=jgl-object-node", "flags"]
+level = "native"
+
+# The surfaces' lifecycle and the slots that work through their DCs
+# (jgl/surface.cpp). The exe's override names have surface_ (the engine's
+# surface), so these are jgl_surface_.
+[jgl_surface_delete]
+address = 0x100015d0
+args = ["ecx=jgl-surface", "flags"]
+level = "native"
+
+[jgl_surface_construct]
+address = 0x100015f0
+args = ["ecx=jgl-surface", "engine-surface"]
+level = "native"
+
+[jgl_surface_destruct]
+address = 0x10001710
+args = ["ecx=jgl-surface"]
+returns = "none"
+level = "native"
+
+[jgl_surface_destroy]
+address = 0x10001780
+args = ["ecx=jgl-surface"]
+level = "native"
+
+[jgl_surface_create]
+address = 0x10001800
+args = ["ecx=jgl-surface", "int", "int", "int", "flags"]
+level = "native"
+
+[jgl_surface_set_clip]
+address = 0x10001a40
+args = ["ecx=jgl-surface", "rect-or-null"]
+level = "native"
+
+[jgl_surface_hold_dc]
+address = 0x10001b20
+args = ["ecx=jgl-surface"]
+level = "native"
+
+[jgl_surface_release_dc]
+address = 0x10001b40
+args = ["ecx=jgl-surface", "int"]
+level = "native"
+
+[jgl_surface_set_palette]
+address = 0x10001ca0
+args = ["ecx=jgl-surface", "jgl-palette-or-null"]
+level = "native"
+
+[jgl_surface_select_font]
+address = 0x10001d10
+args = ["ecx=jgl-surface", "jgl-font-holder"]
+level = "native"
+
+[jgl_surface_deselect_font]
+address = 0x10001d40
+args = ["ecx=jgl-surface"]
+level = "native"
+
+[jgl_surface_text_rgb]
+address = 0x10001d70
+args = ["ecx=jgl-surface", "byte", "byte", "byte"]
+level = "native"
+
+[jgl_surface_text_index]
+address = 0x10001db0
+args = ["ecx=jgl-surface", "word"]
+level = "native"
+
+[jgl_surface_text_out]
+address = 0x10001de0
+args = ["ecx=jgl-surface", "int", "int", "string", "int"]
+level = "native"
+
+[jgl_surface_draw_behind]
+address = 0x10001e20
+args = ["ecx=jgl-surface", "jgl-surface", "int", "int", "int", "int", "int", "int", "byte"]
+level = "native"
+
+[jgl_surface_stretch_to]
+address = 0x10001ec0
+args = ["ecx=jgl-surface", "jgl-surface-or-null", "rect-or-null", "rect-or-null"]
+level = "native"
+
+[jgl_surface_draw_behind_8_to_16]
+address = 0x10006a90
+args = ["ecx=jgl-surface", "jgl-surface-or-null", "int", "int", "int", "int", "int", "int", "byte"]
+level = "native"
+
+[jgl_surface_draw_behind_8_to_8]
+address = 0x10007340
+args = ["ecx=jgl-surface", "jgl-surface-or-null", "int", "int", "int", "int", "int", "int", "byte"]
+level = "native"
+
+[crt_operator_new]
+address = 0x1004d9d0
+recompiled = true
+
+[crt_exit]
+address = 0x1004df00
+noreturn = true
 recompiled = true
