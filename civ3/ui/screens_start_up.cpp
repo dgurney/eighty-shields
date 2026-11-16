@@ -220,8 +220,8 @@ void city_form_init(rc::Cpu& c, CityForm self) {
 		// surface again before the width.
 		uint32_t width = 0, height = 0;
 		if (surface.jgl_surface()) {
-			height = call_virtual(c, surface.jgl_surface(), jgl_surface::height);
-			if (surface.jgl_surface()) width = call_virtual(c, surface.jgl_surface(), jgl_surface::width);
+			height = virtual_at(c, depth, surface.jgl_surface(), jgl_surface::height);
+			if (surface.jgl_surface()) width = virtual_at(c, depth, surface.jgl_surface(), jgl_surface::width);
 		}
 		method_at(c, depth, civ3_sprite_from_surface, self.background().addr, {surface.addr, 0, 0, width, height, 1, 1});
 	}
