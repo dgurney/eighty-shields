@@ -399,22 +399,28 @@ uint64_t focus_lost_writes();
 // form's surface's width and height (its jgl
 // surface's slots 0xd8 and 0xdc, 0 without one), and the screen's (jgl's
 // slots 0xa8 and 0xac, 0 without jgl).
-inline int32_t form_width(rc::Cpu& c, const Form& f) {
+// Each also asked from `depth` below the entry esp, below the caller's kept
+// locals.
+inline int32_t form_width(rc::Cpu& c, uint32_t depth, const Form& f) {
 	const uint32_t s = f.surface().jgl_surface();
-	return s ? static_cast<int32_t>(call_virtual(c, s, 0xd8)) : 0;
+	return s ? static_cast<int32_t>(virtual_at(c, depth, s, 0xd8)) : 0;
 }
-inline int32_t form_height(rc::Cpu& c, const Form& f) {
+inline int32_t form_height(rc::Cpu& c, uint32_t depth, const Form& f) {
 	const uint32_t s = f.surface().jgl_surface();
-	return s ? static_cast<int32_t>(call_virtual(c, s, 0xdc)) : 0;
+	return s ? static_cast<int32_t>(virtual_at(c, depth, s, 0xdc)) : 0;
 }
-inline int32_t screen_width(rc::Cpu& c) {
+inline int32_t screen_width(rc::Cpu& c, uint32_t depth) {
 	const uint32_t j = rc::rd32(c.mem, globals::jgl);
-	return j ? static_cast<int32_t>(call_virtual(c, j, 0xa8)) : 0;
+	return j ? static_cast<int32_t>(virtual_at(c, depth, j, 0xa8)) : 0;
 }
-inline int32_t screen_height(rc::Cpu& c) {
+inline int32_t screen_height(rc::Cpu& c, uint32_t depth) {
 	const uint32_t j = rc::rd32(c.mem, globals::jgl);
-	return j ? static_cast<int32_t>(call_virtual(c, j, 0xac)) : 0;
+	return j ? static_cast<int32_t>(virtual_at(c, depth, j, 0xac)) : 0;
 }
+inline int32_t form_width(rc::Cpu& c, const Form& f) { return form_width(c, 0, f); }
+inline int32_t form_height(rc::Cpu& c, const Form& f) { return form_height(c, 0, f); }
+inline int32_t screen_width(rc::Cpu& c) { return screen_width(c, 0); }
+inline int32_t screen_height(rc::Cpu& c) { return screen_height(c, 0); }
 
 // The button's constructor: the control's, then the button's vtables,
 // defaults and colours (button_colors). Its `this`.

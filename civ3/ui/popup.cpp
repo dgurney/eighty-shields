@@ -100,10 +100,11 @@ constexpr uint32_t white = 0x80007FFFu;
 
 // The name list's cursor before its first node (the last), and its next
 // node's name, or none past the list's end.
-void list_seek_last(rc::Cpu& c, uint32_t list) { direct<name_list_seek>(c, NameList(c, list), -1); }
-uint32_t list_next_name(rc::Cpu& c, uint32_t list) {
+// Both from `depth` below the entry esp.
+void list_seek_last(rc::Cpu& c, uint32_t depth, uint32_t list) { direct_at<name_list_seek>(c, depth, NameList(c, list), -1); }
+uint32_t list_next_name(rc::Cpu& c, uint32_t depth, uint32_t list) {
 	const NameList l(c, list);
-	direct<name_list_next>(c, l);
+	direct_at<name_list_next>(c, depth, l);
 	return l.cursor() ? name_list_cursor_name(c, l).addr : 0;
 }
 constexpr uint32_t list_count = 0x10;
@@ -463,7 +464,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 	wr32(c, at_x, u32(first_x));
 	wr32(c, toggle, 0);
 	if (self.ok_pictures()[0] && self.ok_pictures()[1] && self.ok_pictures()[2] && !(self.flags() & Popup::no_ok)) {
-		const int32_t fw = form_width(c, form);
+		const int32_t fw = form_width(c, depth, form);
 		wr32(c, at_x, u32(fw - 3 * static_cast<int32_t>(rd32(c, u32(self.ok_pictures()[0]) + 0x18))));
 	}
 	virtual_at(c, depth, self.addr, place_buttons, {at_x, at_y, toggle});
@@ -501,12 +502,12 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 		int32_t bx = first_x;
 		if (first_x < 0) bx = first_x - (self.unknown_1f88() - 1) * step;
 		const uint32_t names = self.addr + Popup::name_list_13e8_at;
-		list_seek_last(c, names);
+		list_seek_last(c, depth, names);
 		for (int32_t k = 0; k < static_cast<int32_t>(rd32(c, names + list_count)); ++k) {
 			const uint32_t block = direct_at<crt::operator_new>(c, depth, Button::size).addr;
 			const uint32_t made_button = block ? direct_at<button_construct>(c, depth, Button(c, block)).addr : 0;
 			self.choice_buttons()[u32(k)].set(made_button);
-			const uint32_t text = list_next_name(c, names);
+			const uint32_t text = list_next_name(c, depth, names);
 			const Button b(c, made_button);
 			direct_at<button_create>(c, depth, b, gaddr<const char>(text), k + 1, bx, y, self.button_width(),
 			                         self.button_height(), gaddr<void>(self.addr), toggled);
@@ -548,7 +549,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 	if (!(self.flags() & Popup::buttons_hidden)) {
 		if (!(self.flags() & Popup::no_ok)) virtual_at(c, depth, self.ok_button().addr, Window::open, {0});
 		const uint32_t names = self.addr + Popup::name_list_13e8_at;
-		list_seek_last(c, names);
+		list_seek_last(c, depth, names);
 		for (int32_t k = 0; k < static_cast<int32_t>(rd32(c, names + list_count)); ++k)
 			virtual_at(c, depth, self.choice_buttons()[u32(k)].get(), Window::open, {0});
 		if (self.flags() & Popup::cancel) virtual_at(c, depth, self.cancel_button().addr, Window::open, {0});
@@ -596,9 +597,9 @@ int32_t popup_begin_showing(rc::Cpu& c, GamePopup self) {
 		const uint32_t line = c.esp - 0x100;
 		rc::wr8(c.mem, line, 0);
 		const uint32_t texts = popup.addr + Popup::texts_at;
-		list_seek_last(c, texts);
+		list_seek_last(c, depth, texts);
 		for (int32_t k = 0; k < static_cast<int32_t>(rd32(c, texts + list_count)); ++k) {
-			const uint32_t name = list_next_name(c, texts);
+			const uint32_t name = list_next_name(c, depth, texts);
 			const size_t used = std::strlen(ptr(c, line));
 			if (std::strlen(ptr(c, name)) + 1 >= 0x100 - used) break;
 			copy_str(c, line + static_cast<uint32_t>(used), name);
