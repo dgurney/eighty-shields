@@ -223,6 +223,12 @@ pub static KNOWN: &[Known] = &[
         states: Count::Recorded(6624),
     },
     Known {
+        pattern: "^override edit_field_character \\| civ3_edit_field_character against ",
+        reason: "a copy or cut of the selection (Ctrl+C, Ctrl+X): the original's strncpy (0x00624c89) fills its GlobalAlloc block of the selection's length and one (0x00624c42) but for its last byte, the NUL, which it leaves as the block held it and the clipboard takes as a character where it is not 0; the rewrite writes the NUL (docs/re/departures.md, \"The clipboard's copy past its selection\"). The block is the run's last of the tester's heap (alloc in gen-stubs' helpers.rs), so its last byte is one of the 8 below the heap's next free byte (HEAP, 0x2000001c) after it, the others written alike by both or the heap's slack: that byte only",
+        allow: Allow { ranges: &[Range { base: Base::At(0x2000001c), offset: -0x9, size: 0x8 }], when: &[Ran { all: &[0x624c89], none: &[], starts: &[] }], known_fill: true, ..NONE },
+        states: Count::Unset { recorded: 3, why: "the original's byte is what the tester's heap held, which can be 0, as the rewrite's is" },
+    },
+    Known {
         pattern: "^override edit_field_paint \\| civ3_edit_field_paint against ",
         reason: "a selection on one line of an edit field of several lines whose caret's line is scrolled out of view (the mouse's wheel, 0x006259e0): the original tints it at a top it reads from a local that it sets only where the caret's line is shown (0x00624307, read at 0x00624353 and in the tints from 0x00624691), which holds what earlier calls left on its stack; the rewrite takes that line's top as the caret's would be (docs/re/departures.md, \"The edit field's selection, scrolled out of view\"): only the tints' rectangles change, which the call log has; its change flag is clear (with it set, the paint first scrolls the caret's line into view)",
         allow: Allow { stub_traces: true, when: &[Ran { all: &[0x624353, 0x6245d8], none: &[], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Reg("ecx"), data: b"\x00\x00\x00\x00", offset: 0x1938 }], known_fill: true, ..NONE },

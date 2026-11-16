@@ -192,7 +192,11 @@ CIV3_THISCALL(edit_field_character, 2) {
 				if (!to) {
 					set = 0;
 				} else {
-					// The runtime's strncpy of the selection, without its NUL.
+					// The runtime's strncpy of the selection (0x00624c89), then
+					// its NUL, which the original leaves as GlobalAlloc gave it
+					// and the clipboard takes as a character where it is not 0
+					// (docs/re/departures.md, "The clipboard's copy past its
+					// selection").
 					const int32_t from = f.caret() < f.selection() ? f.caret() : f.selection();
 					const uint32_t source = f.text().get() + u(from);
 					bool ended = false;
@@ -201,6 +205,7 @@ CIV3_THISCALL(edit_field_character, 2) {
 						if (!ch) ended = true;
 						rc::wr8(c.mem, to + u(k), ch);
 					}
+					rc::wr8(c.mem, to + u(span), 0);
 					import(civ3::imports::GlobalUnlock, {block});
 					set = import(civ3::imports::SetClipboardData, {cf_text, block});
 				}

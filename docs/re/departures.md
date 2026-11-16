@@ -36,6 +36,7 @@ differs from the original and isn't listed here is a bug.
 | [An advisor's title past its local](#an-advisors-title-past-its-local) | A popup's advisor directive whose two names make a title of more than 0x103 letters, from a scenario's labels | The title cut to 0x103 letters | Whether the original goes on at all |
 | [The culture of a player not started](#the-culture-of-a-player-not-started) | A new game's random rival with culturally linked start locations, after another player is placed | No culture group | The rivals' civilizations, and the C runtime's draws |
 | [The message pump's earliest message](#the-message-pumps-earliest-message) | jgl.dll's pump of a message neither a key's nor the mouse's, found past its first range, whose time is 0xffffffff | The message found | The message taken off the queue and handled |
+| [The clipboard's copy past its selection](#the-clipboards-copy-past-its-selection) | A copy or cut of an edit field's selection, where the clipboard's block's last byte is not 0 | The selection alone | The clipboard's text, and what a paste of it puts in a field |
 | [jgl.dll's new blocks](#jgldlls-new-blocks) | A read of a jgl object's or buffer's bytes before anything writes them: a 0×0 surface's bits, an 8-bit surface's first colours, a palette's colours before they are set, a sprite's pixels that its make does not copy | Zeros | The surface's bits and clip as the exe sees them, the 0×0 create's early return, the colours and pixels drawn |
 
 ## Adding a case
@@ -616,6 +617,23 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Differs:** the message taken off the queue and handled, where that state is reached.
 - **Known:** none: the tester runs no jgl.dll code yet (#372), and the golden master's
   sessions are hours long at most.
+
+## The clipboard's copy past its selection
+
+- **Where:** `edit_field_character`, 0x00624b50, a one-line edit field's Ctrl+C and Ctrl+X.
+- **When:** a copy or cut of a selection: the field asks `GlobalAlloc` for the selection's
+  length and one (0x00624c42), and its `strncpy` (0x00624c89) fills the block but for its
+  last byte, the selection's NUL, which nothing writes before `SetClipboardData`
+  (0x00624c9b).
+- **Original:** the clipboard's text runs to the first 0, so a block whose last byte is not
+  0 gives the clipboard that byte as a character after the selection (on Windows, what
+  follows the block too, up to a 0); a paste then puts it in the field.
+- **Rewrite:** writes the NUL, so the clipboard holds the selection alone.
+- **Differs:** the clipboard's text and what a paste of it gives, only where the block's last
+  byte is not 0. The platform's `GlobalAlloc` gives zeroed blocks (hle/src/k32_memory.cpp),
+  so in the game both builds copy the selection alone.
+- **Known:** `edit_field_character`, where 0x00624c89 ran: the block's last byte, among the 8
+  below the tester's heap's next free byte after the run.
 
 ## jgl.dll's new blocks
 
