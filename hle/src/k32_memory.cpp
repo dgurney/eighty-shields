@@ -408,8 +408,16 @@ HLE_API("kernel32", VirtualFree, 3) {
 
 // --------------------------------------------------------- global memory
 
+// A block's bytes are zeros whether or not GMEM_ZEROINIT asks for them: what
+// Windows leaves in a block it does not zero is its heap's leftovers, which
+// are the platform's to choose, not the game's. Here they would be those of
+// the HLE's own allocations, which differ with what the hand-written code
+// asks of the HLE. The exe's one GlobalAlloc (0x00624c42, its edit field's
+// copy) leaves the block's last byte, the selection's NUL, unset, which the
+// clipboard takes as a character where it is not 0 (docs/re/departures.md,
+// "The clipboard's copy past its selection"); jgl.dll imports none.
 HLE_API("kernel32", GlobalAlloc, 2) {
-	const uint32_t a = galloc(std::max<uint32_t>(A(1), 1), (A(0) & 0x40) != 0); // GMEM_ZEROINIT
+	const uint32_t a = galloc(std::max<uint32_t>(A(1), 1), true);
 	track(a, std::max<uint32_t>(A(1), 1), rd32(c.esp), "GlobalAlloc");
 	return a;
 }
