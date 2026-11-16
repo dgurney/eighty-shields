@@ -92,12 +92,11 @@ enum WindowStyle : uint32_t {
 	style_20 = 0x20,                   // the popup's flag 0x20 [guess]
 };
 
-// The colour white in the screen's pixel format (an inlined getter's with
-// 255, 255, 255): jgl's slot 0xb4 gives the format, 1 for RGB565, with bit 31
-// marking the colour as RGB.
-uint32_t white(rc::Cpu& c) {
-	return call_virtual(c, rd32(c, globals::jgl), 0xb4) == 1 ? 0x8000FFFFu : 0x80007FFFu;
-}
+// The colour white (an inlined getter's with 255, 255, 255), RGB555's, with
+// bit 31 marking the colour as RGB. The originals ask jgl's IsRGB565 (slot
+// 0xb4) for it and for the list's frame, which answers 0
+// (jgl/include/jgl/surface.h, SurfaceFormat).
+constexpr uint32_t white = 0x80007FFFu;
 
 // The name list's cursor before its first node (the last), and its next
 // node's name, or none past the list's end.
@@ -380,7 +379,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 			return static_cast<int32_t>(error);
 		const Surface surface = form.surface();
 		for (uint32_t k = 0; k < 4; ++k) {
-			surface.text_colors()[k] = static_cast<int32_t>(white(c));
+			surface.text_colors()[k] = static_cast<int32_t>(white);
 			surface.shadow_colors()[k] = self.shadow_colors()[k];
 			surface.shadow_dx()[k] = self.shadow_dx()[k];
 			surface.shadow_dy()[k] = self.shadow_dy()[k];
@@ -611,7 +610,7 @@ int32_t popup_begin_showing(rc::Cpu& c, GamePopup self) {
 	}
 	call(c, civ3_window_frame_set_defaults, {globals::window_frame_initial});
 	popup.flags() |= Popup::no_texts;
-	const uint32_t color = call_virtual(c, rd32(c, globals::jgl), 0xb4) == 1 ? 0x8000ad72u : 0x800056b2u;
+	const uint32_t color = 0x800056b2u;
 	const uint32_t choices = popup.addr + Popup::choices_at;
 	const uint32_t list = choices + 4 + rd32(c, rd32(c, choices + 4) + 4);
 	call_method(c, civ3_window_set_margin, list, {1});

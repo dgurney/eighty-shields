@@ -593,7 +593,8 @@ CIV3_THISCALL(p_key_toggle, 0) {
 	rect.right() = static_cast<int32_t>(rd(c, g::screen_width));
 	rect.bottom() = static_cast<int32_t>(rd(c, g::screen_height));
 	if (!civ3::call_method(c, civ3_window_set_rect, prefs.addr, {rect.addr, 0, 0, 0, 0, 0})) {
-		civ3::call_virtual(c, rd(c, g::jgl), 0xb4);
+		// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and
+		// doesn't use the answer.
 		civ3::call_method(c, civ3_form_clear, prefs.addr, {0x80000000u});
 		const civ3::Sprite checkbox_image(c, g::check_box_sprites);
 		for (uint32_t i = 0; i < 33; ++i) {
@@ -882,7 +883,8 @@ CIV3_THISCALL(preferences_paint, 0) {
 	const int32_t y = (static_cast<int32_t>(rd(c, g::screen_height)) - prefs.background().height().get()) / 2;
 	const uint32_t surface = prefs.form().surface().addr;
 	civ3::call_method(c, civ3_sprite_draw, prefs.background().addr, {surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0});
-	civ3::call_virtual(c, rd(c, g::jgl), 0xb4);
+	// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and doesn't
+	// use the answer.
 	civ3::call_method(c, civ3_surface_set_style0, surface, {0x80000000u, 0xffffffffu, 2, 2});
 	preference_font(c, surface, 24);
 	preference_text(c, surface, 0xb88, x + 0x200, y + 0x1e, true);

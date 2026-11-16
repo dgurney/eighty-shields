@@ -2,6 +2,10 @@
 // civ3/include/civ3/ui/main_screen.h): its unit command buttons, set up
 // for the selected unit, what its buttons do, and a click on the unit's
 // status panel.
+//
+// Its colours are RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4) for
+// each, even for black, which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat).
 
 #include <algorithm>
 #include <array>
@@ -645,7 +649,6 @@ void main_gui_draw_passengers(rc::Cpu& c, MainGui self) {
 			method_at(c, depth, civ3_sprite_draw, sprite, {surface, u32(x), u32(top), 0});
 		}
 		if (v.id() == self.picture_unit()) {
-			virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
 			const uint32_t mine = rc::rd32(c.mem, globals::unit_icons) + own;
 			method_at(c, depth, civ3_surface_draw_frame, surface,
 			          {u32(x), u32(top), u32(x + width(mine) - 1), u32(top + height(mine) - 1), 0x8000001f, 0x8000001f});
@@ -752,7 +755,6 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 	const auto draw = [&](uint32_t sprite, int32_t x, int32_t y) {
 		method_at(c, depth, civ3_sprite_draw, sprite, {surface, u32(x), u32(y), 0});
 	};
-	const auto jgl_format = [&] { return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565); };
 	const auto style = [&](uint32_t colour) {
 		method_at(c, depth, civ3_surface_set_style0, surface, {colour, 0xffffffffu, 2, 2});
 	};
@@ -865,15 +867,9 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 				plain(0xe4);
 			}
 			name(k, p);
-			if (rc::rd8(c.mem, globals::mp_object + offsetof(MpObjectLayout, dropped) + u32(k))) {
-				style(jgl_format() != 1 ? 0x80007c00u : 0x8000f800u);
-			} else {
-				jgl_format();
-				style(0x80000000u);
-			}
+			style(rc::rd8(c.mem, globals::mp_object + offsetof(MpObjectLayout, dropped) + u32(k)) ? 0x80007c00u : 0x80000000u);
 			method_at(c, depth, civ3_surface_draw_text, surface, {globals::temp_str, u32(x + 0x2e), u32(row_y), length()});
 			temp[0] = 0;
-			jgl_format();
 			style(0x80000000u);
 			mark(k, row_y);
 			row_box += 0x10;
@@ -1021,7 +1017,6 @@ void main_gui_draw_unit_box(rc::Cpu& c, MainGui self) {
 			method_at(c, depth, civ3_sprite_draw, self.image(236 + u32(warming)),
 			          {surface, u32(self.status_left() + 0x25), u32(middle + 0xe), 0});
 		int32_t height = font(self.font_12().get());
-		virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
 		method_at(c, depth, civ3_surface_set_style0, surface, {0x80000000u, 0xffffffffu, 2, 2});
 		int32_t y = middle + 0x1b;
 		const Game game = the_game(c);
@@ -1326,9 +1321,8 @@ void main_gui_place_boxes(rc::Cpu& c, MainGui self) {
 // The interface's progress window opened over `rect` of the main screen, of
 // `steps` steps, in `font` (0 for font 12's): the wait cursor shown, the one
 // before kept; the boxes placed first where they are not; the window's
-// text, bar, fill and frame colours those of the screen's format (RGB565 or
-// 555), no border or margin, the interface's frame; and the paint messages
-// let through.
+// text, bar, fill and frame colours, no border or margin, the interface's
+// frame; and the paint messages let through.
 void main_gui_open_progress(rc::Cpu& c, MainGui self, int32_t steps, uint32_t rect, uint32_t font) {
 	constexpr uint32_t depth = 0xc;
 	constexpr uint32_t text_color = 0x60c, bar_color = 0x604, fill = 0x610, frame = 0x574;
@@ -1338,19 +1332,15 @@ void main_gui_open_progress(rc::Cpu& c, MainGui self, int32_t steps, uint32_t re
 	if (!font) font = call_at(c, depth, civ3_font_get, {0xc, 1, 0});
 	const uint32_t progress = self.addr + offsetof(MainGuiLayout, progress);
 	method_at(c, depth, civ3_progress_window_open, progress, {rect, globals::main_screen, u32(steps), font});
-	const auto pick = [&](uint32_t rgb565, uint32_t rgb555) {
-		return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565) == 1 ? rgb565 : rgb555;
-	};
-	const uint32_t text = pick(0x8000ffff, 0x80007fff);
-	rc::wr32(c.mem, progress + text_color, text);
-	rc::wr32(c.mem, progress + bar_color, pick(0x8000b676, 0x80005b36));
-	rc::wr32(c.mem, progress + fill, pick(0x8000ffbb, 0x80007fdb));
+	rc::wr32(c.mem, progress + text_color, 0x80007fff);
+	rc::wr32(c.mem, progress + bar_color, 0x80005b36);
+	rc::wr32(c.mem, progress + fill, 0x80007fdb);
 	method_at(c, depth, civ3_window_set_border, progress, {0});
 	method_at(c, depth, civ3_window_set_bottom_border, progress, {0});
 	method_at(c, depth, civ3_window_set_margin, progress, {0});
 	const Window window(c, progress);
-	window.frame_dark() = pick(0x8000ad72, 0x800056b2);
-	window.frame_light() = pick(0x8000ad72, 0x800056b2);
+	window.frame_dark() = 0x800056b2;
+	window.frame_light() = 0x800056b2;
 	rc::wr32(c.mem, progress + frame, globals::interface_frame);
 	virtual_at(c, depth, progress, Window::open, {0});
 	call_at(c, depth, civ3_flush_paint_messages);
@@ -1603,8 +1593,7 @@ CIV3_THISCALL(main_gui_draw_messages, 0) {
 				draw(civ3::globals::temp_str, x, y, 0x5a);
 				x += width(civ3::globals::temp_str) < 0x5a ? width(civ3::globals::temp_str) : 0x5a;
 			}
-			const uint32_t yellow = civ3::virtual_at(c, depth, rc::rd32(c.mem, civ3::globals::jgl), 0xb4) == 1 ? 0x8000ffffu : 0x80007fffu;
-			civ3::method_at(c, depth, civ3_surface_set_style0, surface, {yellow, ~0u, 2, 2});
+			civ3::method_at(c, depth, civ3_surface_set_style0, surface, {0x80007fffu, ~0u, 2, 2});
 			const int32_t bottom = draw(gui.messages()[u32(k)].addr, x, y, 0x118 - width(civ3::globals::temp_str));
 			if (bottom < line() + box_at(3)) {
 				if (top < bottom - line()) {
@@ -1619,7 +1608,6 @@ CIV3_THISCALL(main_gui_draw_messages, 0) {
 			y = bottom + 8;
 		}
 		civ3::method_at(c, depth, civ3_surface_set_font, surface, {font, 0, 0, 0});
-		civ3::virtual_at(c, depth, rc::rd32(c.mem, civ3::globals::jgl), 0xb4);
 		civ3::method_at(c, depth, civ3_surface_set_style0, surface, {0x80000000, ~0u, 2, 2});
 	}
 	civ3::method_at(c, depth, civ3_surface_set_clip, surface, {clip});
@@ -2099,13 +2087,10 @@ CIV3_THISCALL(main_gui_draw_navigator, 5) {
 	const int32_t right = (int32_t{nav[2]} - int32_t{nav[0]}) + left, bottom = (int32_t{nav[3]} - int32_t{nav[1]}) + top;
 	for (const auto& [k, v] : {std::pair{0u, left}, std::pair{1u, top}, std::pair{2u, right}, std::pair{3u, bottom}})
 		rc::wr32(c.mem, frame + 4 * k, u32(v));
-	const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl);
-	civ3::virtual_at(c, depth, jgl, 0xb4);
 	civ3::method_at(c, depth, civ3_form_fill_area, self, {frame, 0x80000000});
 	const civ3::MapView view(c, gui.navigator().addr);
 	const auto line = [&](int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
-		const uint32_t colour = civ3::virtual_at(c, depth, jgl, 0xb4) == 1 ? 0x8000ffffu : 0x80007fffu;
-		civ3::method_at(c, depth, civ3_surface_draw_line, own, {u32(x1), u32(y1), u32(x2), u32(y2), colour});
+		civ3::method_at(c, depth, civ3_surface_draw_line, own, {u32(x1), u32(y1), u32(x2), u32(y2), 0x80007fffu});
 	};
 	if (view.aspect() > 1) {
 		const int32_t dy = (view.box_height() - view.height()) / 2;

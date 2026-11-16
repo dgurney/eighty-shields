@@ -1074,4 +1074,64 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         blocks: &[0x0061FBCE, 0x0061FBDA],
         reason: "its one call (0x00610f1f in popup_read_script) is made only with a text (civ3/ui/popup_script.cpp, `if (text)`) and pushes index 0, so the clear of a label for no text never runs",
     },
+    Unreachable {
+        name: "civilization_civ_color",
+        blocks: &[0x00539E02],
+        reason: "the RGB565 pixel, where jgl's IsRGB565 (slot 0xb4, 0x00539ddc) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
+    Unreachable {
+        name: "civilization_dark_color",
+        blocks: &[0x00539EB2],
+        reason: "the RGB565 pixel, where jgl's IsRGB565 (slot 0xb4) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
+    Unreachable {
+        name: "civilization_color",
+        blocks: &[0x00539F62],
+        reason: "the RGB565 pixel, where jgl's IsRGB565 (slot 0xb4) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
+    Unreachable {
+        name: "civilization_text_color",
+        blocks: &[0x0053A012],
+        reason: "the RGB565 pixel, where jgl's IsRGB565 (slot 0xb4) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
+    Unreachable {
+        name: "player_dim_color",
+        blocks: &[0x0055A4CA],
+        reason: "the RGB565 pixel, where jgl's IsRGB565 (slot 0xb4) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
+    Unreachable {
+        name: "diplomacy_form_draw_advice",
+        blocks: &[0x00518391],
+        reason: "the RGB565 grey, where jgl's IsRGB565 (slot 0xb4, 0x0051836b) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
+    Unreachable {
+        name: "color_red_byte",
+        blocks: &[0x005508E7],
+        reason: "the RGB565 red, where jgl's IsRGB565 (slot 0xb4, 0x005508d8) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
+    Unreachable {
+        name: "color_green_byte",
+        blocks: &[0x0057B217],
+        reason: "the RGB565 green, where jgl's IsRGB565 (slot 0xb4, 0x0057b208) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
+    Unreachable {
+        name: "opengl_set_color",
+        blocks: &[0x0062B4AC, 0x0062B4F3],
+        reason: "the RGB565 red and green, where jgl's IsRGB565 (slot 0xb4, 0x0062b49d and 0x0062b4e8) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
+    Unreachable {
+        name: "map_view_tint_land",
+        blocks: &[0x00578CFF, 0x00578D2C, 0x00578D5E, 0x00578D8B, 0x00578E31],
+        reason: "the RGB565 channels and pixel, where jgl's IsRGB565 (slot 0xb4, 0x00578cf4 to 0x00578e0b) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
+    Unreachable {
+        name: "dotted_hline16",
+        blocks: &[0x0062F73F, 0x0062F746, 0x0062F74D],
+        reason: "the colour's conversion for a surface format other than RGB555: its +4 (the slot 0xe4 at 0x0062f72d) 1, whose palette's RGB565 table (slot 0x1c) it takes, or another value, which returns: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
+    Unreachable {
+        name: "dotted_vline16",
+        blocks: &[0x0062F90F, 0x0062F916, 0x0062F91D],
+        reason: "the colour's conversion for a surface format other than RGB555: its +4 (the slot 0xe4 at 0x0062f8fd) 1, whose palette's RGB565 table (slot 0x1c) it takes, or another value, which returns: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
 ];

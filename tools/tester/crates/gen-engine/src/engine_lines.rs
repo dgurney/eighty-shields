@@ -13,7 +13,6 @@ use crate::drawing;
 
 fn callbacks() -> Vec<(String, Guest)> {
     vec![
-        ("line_rgb565".to_owned(), g(0, l(&["mov eax, dword ptr [ecx+20]", "ret"])).this().returns(answers::one_of(&[0, 1], "jgl's selected RGB555 or RGB565 format"))),
         ("line_dc".to_owned(), g(0, l(&["mov eax, dword ptr [ecx+0x24]", "ret"])).this().returns(answers::span(-(1 << 31), (1 << 31) - 1, "an opaque DC handle, or zero when absent"))),
     ]
 }
@@ -22,10 +21,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     let w = drawing::world(cx)?;
     write_table(cx, w.jgl, &[
         (0x78, "drawing_new_palette"), (0x80, "drawing_new_sprite"), (0x90, "drawing_ok1"), (0x94, "drawing_destroy_sprite"), (0x9C, "drawing_ok3"),
-        (0xA0, "drawing_get_scale"), (0xB4, "line_rgb565"),
+        (0xA0, "drawing_get_scale"), (0xB4, "jgl_is_rgb565"),
     ])?;
-    let format = cx.rng.randrange_to(2);
-    cx.st.write(w.jgl + 20, &d(format));
     match base {
         "engine-line-memory" => {
             let a = place(cx, 0x20)?;
@@ -34,9 +31,6 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(a)
         }
         "engine-line" => {
-            if cx.ctx.function == "opengl_set_color" {
-                reached(cx, "s0", "the color caller531417 selects packed8000f800 for RGB565 or80007c00 for RGB555; the platform supports both formats");
-            }
             let a = place(cx, 0x20)?;
             let handle = cx.rng.choice(&[0, 0x10000]);
             // "<IBB2xIIffff".
@@ -103,7 +97,7 @@ fn imports() -> Vec<(String, Guest)> {
 
 pub fn module() -> Module {
     let mut names = drawing::GUEST_NAMES.to_vec();
-    names.extend_from_slice(&["line_rgb565", "line_dc"]);
+    names.extend_from_slice(&["line_dc"]);
     let kinds = ["engine-line-memory", "engine-line", "engine-line-surface"].iter().map(|b| kind(b, 4, &names)).collect();
     let mut m = crate::common::module("engine_lines", kinds, |cx, k: &Kind, edge| {
         hold_allocations(cx);

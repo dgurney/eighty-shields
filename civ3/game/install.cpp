@@ -80,12 +80,6 @@ void label_to_temp(rc::Cpu& c, uint32_t at, bool upper) {
 	if (upper) civ3::call_import(c, civ3::imports::CharUpperA, {globals::temp_str});
 }
 
-// The jgl surfaces' pixel format: 1 for RGB565, else RGB555.
-bool rgb565(rc::Cpu& c) {
-	const uint32_t jgl = rd32(c, globals::jgl);
-	return civ3::call_virtual(c, jgl, 0xb4, {}) == 1;
-}
-
 // A font of the font table, of a size and a style (bits: 1 bold, 2 italic,
 // 4 underlined).
 uint32_t font(rc::Cpu& c, uint32_t size, uint32_t style) {
@@ -149,9 +143,10 @@ void civ3::install::fonts_init(rc::Cpu& c) {
 	const uint32_t first = font(c, 16, 0), second = font(c, 16, 0), third = font(c, 16, 0);
 	civ3::call(c, civ3_button_set_default_fonts, {second, first, third});
 	wr32(c, globals::ui_defaults + ui_font, slot_font(c, 3));
-	// White, with the colour key's flag.
-	wr32(c, globals::ui_defaults + ui_color, rgb565(c) ? 0x8000ffff : 0x80007fff);
-	rgb565(c);
+	// White, with the colour key's flag. The colours are RGB555's: the
+	// original asks jgl's IsRGB565 (slot 0xb4) for each, which answers 0
+	// (jgl/include/jgl/surface.h, SurfaceFormat).
+	wr32(c, globals::ui_defaults + ui_color, 0x80007fff);
 	wr32(c, globals::text_back_color, 0x80000000);
 	set_font(c, 5, 24, 0);
 	set_font(c, 4, 20, 1);
@@ -170,10 +165,9 @@ void civ3::install::fonts_init(rc::Cpu& c) {
 	wr32(c, s + 0xc, 0xffffffff);
 	wr32(c, s + 0x10, 1);
 	wr32(c, s + 0x14, 1);
-	const bool c565 = rgb565(c);
 	wr32(c, s + 0x1c, 0xff);
 	// Grey.
-	wr32(c, s + 0x18, c565 ? 0x80008410 : 0x80004210);
+	wr32(c, s + 0x18, 0x80004210);
 	civ3::call(c, civ3_ui_styles_init);
 }
 

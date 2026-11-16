@@ -329,17 +329,13 @@ constexpr uint32_t width_slot = 0xd8, height_slot = 0xdc;
 int32_t sprite_width(rc::Cpu& c, uint32_t sprite) { return static_cast<int32_t>(rc::rd32(c.mem, sprite + 0x18)); }
 int32_t sprite_height(rc::Cpu& c, uint32_t sprite) { return static_cast<int32_t>(rc::rd32(c.mem, sprite + 0x1c)); }
 
-// jgl's slot 0xb4, which tells whether the screen is 16-bit 565 (1); the
-// picker's colours are 565's or 555's.
-uint32_t by_format(rc::Cpu& c, uint32_t rgb565, uint32_t rgb555) {
-	const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl);
-	return civ3::call_virtual(c, jgl, 0xb4) == 1 ? rgb565 : rgb555;
-}
+// The picker's colours are RGB555's: the originals ask jgl's IsRGB565 (slot
+// 0xb4) for each, even for one of both formats, which answers 0
+// (jgl/include/jgl/surface.h, SurfaceFormat).
 
 // The field's text style and font, where its flags have draws_background.
 // Its calls go `depth` below c.esp, under the caller's locals.
 void style_field(rc::Cpu& c, Picker p, uint32_t depth = 0) {
-	civ3::virtual_at(c, depth, rc::rd32(c.mem, civ3::globals::jgl), 0xb4);
 	civ3::method_at(c, depth, civ3_surface_set_style0, field_surface(p), {0x8000001f, 0xffffffffu, 2, 2});
 	civ3::method_at(c, depth, civ3_surface_set_font, field_surface(p),
 	                {rc::rd32(c.mem, civ3::globals::popup_fonts + 0xc), 0, 0, 0});
@@ -538,16 +534,15 @@ CIV3_THISCALL(picker_place, 2) {
 	rc::wr32(c.mem, part + 0x48, 0);
 	const uint32_t drop = p.addr + Picker::drop_list_at;
 	rc::wr32(c.mem, drop + 0x40, 0);
-	rc::wr32(c.mem, drop + 0x3c, by_format(c, 0x8000dc71, 0x80006e31));
-	rc::wr32(c.mem, drop + 0x38, by_format(c, 0x8000dc71, 0x80006e31));
-	rc::wr32(c.mem, drop + 0x18, by_format(c, 0x8000021f, 0x8000011f));
+	rc::wr32(c.mem, drop + 0x3c, 0x80006e31);
+	rc::wr32(c.mem, drop + 0x38, 0x80006e31);
+	rc::wr32(c.mem, drop + 0x18, 0x8000011f);
 	civ3::call_method(c, civ3_window_set_border, form, {0});
 	rc::wr32(c.mem, form + 0x168, 0);
-	rc::wr32(c.mem, form + 0x16c, by_format(c, 0x80000400, 0x80000200));
-	rc::wr32(c.mem, drop + 0x1c, by_format(c, 0x8000ff91, 0x80007fd1));
-	const uint32_t border = by_format(c, 0x80000400, 0x80000200);
-	rc::wr32(c.mem, form + 0x190, border);
-	rc::wr32(c.mem, form + 0x18c, by_format(c, 0x80000400, 0x80000200));
+	rc::wr32(c.mem, form + 0x16c, 0x80000200);
+	rc::wr32(c.mem, drop + 0x1c, 0x80007fd1);
+	rc::wr32(c.mem, form + 0x190, 0x80000200);
+	rc::wr32(c.mem, form + 0x18c, 0x80000200);
 	civ3::call_virtual(c, part, 4,
 	                 {p.window(), static_cast<uint32_t>(p.unknown_08()[0]),
 	                  static_cast<uint32_t>(field.area_bottom()), 0});
@@ -694,13 +689,13 @@ CIV3_THISCALL(picker_create, 6) {
 	}
 	const uint32_t drop = p.addr + Picker::drop_list_at;
 	rc::wr32(c.mem, drop + 0x40, 1);
-	rc::wr32(c.mem, drop + 0x3c, by_format(c, 0x8000ad72, 0x800056b2));
-	rc::wr32(c.mem, drop + 0x38, by_format(c, 0x8000ad72, 0x800056b2));
-	rc::wr32(c.mem, drop + 0x18, by_format(c, 0x80000185, 0x800000c5));
+	rc::wr32(c.mem, drop + 0x3c, 0x800056b2);
+	rc::wr32(c.mem, drop + 0x38, 0x800056b2);
+	rc::wr32(c.mem, drop + 0x18, 0x800000c5);
 	const uint32_t form = drop_form(c, p);
 	civ3::call_method(c, civ3_window_set_border, form, {1});
 	rc::wr32(c.mem, form + 0x168, 0);
-	rc::wr32(c.mem, drop + 0x1c, by_format(c, 0x8000fded, 0x80007eed));
+	rc::wr32(c.mem, drop + 0x1c, 0x80007eed);
 	rc::wr8(c.mem, drop + 8, rc::rd8(c.mem, drop + 8) | 1);
 	return result;
 }

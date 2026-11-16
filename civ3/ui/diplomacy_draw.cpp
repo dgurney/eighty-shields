@@ -118,7 +118,7 @@ uint32_t player_dim_color(rc::Cpu& c, Player p) {
 	const uint32_t palette = rc::rd32(c.mem, rc::rd32(c.mem, globals::player_palettes + 4 * u32(p.colour())) + 4);
 	const uint32_t entry = palette ? call_virtual(c, palette, 0x20, {0x44}) : 0;
 	const uint32_t r = rc::rd8(c.mem, entry) >> 1, g = rc::rd8(c.mem, entry + 1) >> 1, b = rc::rd8(c.mem, entry + 2) >> 1;
-	return pixel(c, r, g, b);
+	return pixel(r, g, b);
 }
 
 void diplomacy_form_draw_advice(rc::Cpu& c, DiplomacyForm self) {
@@ -127,7 +127,7 @@ void diplomacy_form_draw_advice(rc::Cpu& c, DiplomacyForm self) {
 	set_font(c, surface, 0);
 	if (!self.advice_fades()) self.advice_shade() = 0;
 	const uint32_t shade = u32(self.advice_shade()) & 0xff;
-	style(c, surface, pixel(c, shade, shade, shade));
+	style(c, surface, pixel(shade, shade, shade));
 	set_text(c, AdvisorWords(c, globals::advisor_words).trade_word().addr);
 	call_method(c, civ3_surface_draw_wrapped_at, surface, {temp, 0x32f, 0x6c, 0xc1});
 	set_font(c, surface, 2);

@@ -132,9 +132,8 @@ Size video_mode(int32_t mode) {
 int32_t bounded(int32_t v, int32_t least) { return v < least ? least : v > 0x2000 ? 0x2000 : v; }
 
 // jgl's slots that WinMain calls: the display set to a size and depth, with
-// a refresh rate, or kept at a size (KeepRes), its pixel format (1 for
-// RGB565), its window and instance, and the start of its frame timing
-// [guess].
+// a refresh rate, or kept at a size (KeepRes), its window and instance, and
+// the start of its frame timing [guess].
 enum JglSlot : uint32_t {
 	jgl_start = 0x10,
 	jgl_window = 0x20,
@@ -142,7 +141,6 @@ enum JglSlot : uint32_t {
 	jgl_set_mode = 0x58,
 	jgl_set_mode_refresh = 0x5c,
 	jgl_keep_mode = 0x60,
-	jgl_format = 0xb4,
 };
 uint32_t jgl(Cpu& c, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
 	return civ3::call_virtual(c, rd32(c, globals::jgl), slot, args);
@@ -154,8 +152,8 @@ constexpr int32_t depth_bits = 16;
 // one local whose address it passes on.
 constexpr uint32_t rect_depth = 0x31c;
 
-// The dimmed colour table's: four of a 15- or 16-bit colour each, 7/8 to
-// 4/8 of it, by the pixel format the screen has.
+// The dimmed colour table's: four of an RGB555 colour each, 7/8 to 4/8 of
+// it.
 constexpr uint32_t dim_tables = 4, dim_table_bytes = 0x10000;
 
 } // namespace
@@ -214,21 +212,16 @@ void civ3::unit_art::build_dim_tables(Cpu& c) {
 	const uint32_t tables = direct<crt::operator_new>(c, dim_tables * dim_table_bytes).addr;
 	wr32(c, globals::resource_shade, tables);
 	for (uint32_t t = 0; t < dim_tables; ++t) {
-		// Each step of 8 of a component scaled by (4 + t) / 8.
+		// Each step of 8 of a component scaled by (4 + t) / 8. The original
+		// asks jgl's IsRGB565 (slot 0xb4) for each index and value, which
+		// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 		const uint32_t step = 0x400 + 0x100 * t;
 		for (uint32_t r = 0, rs = 0; r < 0x100; r += 8, rs += step)
 			for (uint32_t g = 0, gs = 0; g < 0x100; g += 8, gs += step)
 				for (uint32_t b = 0, bs = 0; b < 0x100; b += 8, bs += step) {
-					const bool index_565 = jgl(c, jgl_format) == 1;
-					const uint32_t index = index_565 ? (r >> 3) << 11 | (g >> 2) << 5 | b >> 3
-					                                 : (r >> 3) << 10 | (g >> 3) << 5 | b >> 3;
+					const uint32_t index = (r >> 3) << 10 | (g >> 3) << 5 | b >> 3;
 					const uint32_t dr = rs >> 8 & 0xff, dg = gs >> 8 & 0xff, db = bs >> 8 & 0xff;
-					const bool value_565 = jgl(c, jgl_format) == 1;
-					const uint32_t value = value_565 ? (dr >> 3) << 11 | (dg >> 2) << 5 | db >> 3
-					                                 : (dr >> 3) << 10 | (dg >> 3) << 5 | db >> 3;
-					// The RGB565 index runs to 0xffdf, past the table's 0x8000
-					// entries, into the next table and past the last one's end,
-					// as the original's does.
+					const uint32_t value = (dr >> 3) << 10 | (dg >> 3) << 5 | db >> 3;
 					rc::wr16(c.mem, rd32(c, globals::resource_shade) + 2 * index + dim_table_bytes * t,
 					         static_cast<uint16_t>(value));
 				}
@@ -311,8 +304,10 @@ CIV3_STDCALL(win_main, 4) {
 		else mode_failed = jgl(c, jgl_set_mode, {w, h, depth_bits});
 		if (!mode_failed) {
 			wr32(c, globals::text_palette, globals::static_palette);
-			// Magenta, the colour key, in the screen's format.
-			wr32(c, globals::color_key, jgl(c, jgl_format) == 1 ? 0x8000f81f : 0x80007c1f);
+			// Magenta, the colour key, RGB555's: the original asks jgl's
+			// IsRGB565 (slot 0xb4), which answers 0 (jgl/include/jgl/surface.h,
+			// SurfaceFormat).
+			wr32(c, globals::color_key, 0x80007c1f);
 			if (!no_sound) {
 				const uint32_t window = jgl(c, jgl_window);
 				civ3::call(c, civ3_sound_open_device, {window, 2});

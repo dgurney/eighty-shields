@@ -27,7 +27,7 @@ pub const GUEST_NAMES: &[&str] = &[
     "drawing_palette_make", "drawing_palette_make_marked", "drawing_get_clip", "drawing_lut555", "drawing_lut565", "drawing_pixel8", "drawing_pixel16",
     "drawing_new_sprite", "drawing_destroy_sprite", "drawing_sprite_create", "drawing_get_scale", "drawing_set_rgb",
     "drawing_clip_rect", "drawing_stretch_rects", "drawing_fill_rect", "drawing_tint_rect", "drawing_shade_rect",
-    "drawing_free_palette_item", "drawing_text_out", "drawing_rgb565", "drawing_font_measure",
+    "drawing_free_palette_item", "drawing_text_out", "jgl_is_rgb565", "drawing_font_measure",
 ];
 
 /// jgl's world.
@@ -36,7 +36,6 @@ pub struct World {
     pub jgl: i64,
     pub palette: i64,
     pub new_sprite: i64,
-    pub format: i64,
     /// Whether engine_fonts' world is made on it.
     pub font_pool: bool,
 }
@@ -197,11 +196,6 @@ fn callbacks() -> Vec<(String, Guest)> {
             .this()
             .returns(answers::span(-(1 << 31), (1 << 31) - 1, "jgl returns the signed accumulated glyph advances")),
     );
-    // jgl's IsRGB565 (its object's slot 0xb4): the screen format's flag.
-    add(
-        "drawing_rgb565",
-        g(0, l(&["mov eax, dword ptr [ecx+12]", "mov eax, dword ptr [eax+4]", "ret"])).this().returns(answers::one_of(&[0, 1], "jgl's screen is RGB565 (1) or RGB555 (0)")),
-    );
     out
 }
 
@@ -343,12 +337,14 @@ pub fn world(cx: &mut Cx) -> R<World> {
         data.extend_from_slice(&[0; 0x18]);
         cx.st.write(sprite + i * 0x24, &data);
     }
+    // jgl's screen format: 16 bits, RGB555, as every jgl surface's
+    // (jgl/include/jgl/surface.h, SurfaceFormat).
     let fmt = place(cx, 8)?;
-    cx.st.write(fmt, &words(&[16, 1]));
+    cx.st.write(fmt, &words(&[16, 0]));
     let jgl = place(cx, 24)?;
     let t = table(cx, &[
         (0x78, "drawing_new_palette"), (0x80, "drawing_new_sprite"), (0x88, "drawing_ok1"), (0x90, "drawing_ok1"), (0x94, "drawing_destroy_sprite"), (0x9C, "drawing_ok3"),
-        (0xA0, "drawing_get_scale"), (0xB4, "drawing_rgb565"), (0xB8, "drawing_ok0"), (0xBC, "drawing_ok0"), (0xC0, "drawing_ok2"), (0xC4, "drawing_ok0"),
+        (0xA0, "drawing_get_scale"), (0xB4, "jgl_is_rgb565"), (0xB8, "drawing_ok0"), (0xBC, "drawing_ok0"), (0xC0, "drawing_ok2"), (0xC4, "drawing_ok0"),
     ])?;
     cx.st.write(jgl, &words(&[t, palette, sprite, fmt]));
     for name in ["palette_list_vtable", "palette_list_base_vtable"] {
@@ -358,7 +354,7 @@ pub fn world(cx: &mut Cx) -> R<World> {
     let at_start = STARTUP.contains(&cx.ctx.function.as_str());
     let released = AT_EXIT.contains(&cx.ctx.function.as_str()) && cx.rng.random() < 0.75;
     cx.st.write(cx.places["jgl"], &d(if at_start || released { 0 } else { jgl }));
-    let w = World { jgl, palette, new_sprite: sprite, format: fmt, font_pool: false };
+    let w = World { jgl, palette, new_sprite: sprite, font_pool: false };
     cx.ctx.set(w);
     cx.ctx.drawing = true;
     Ok(w)
@@ -603,9 +599,10 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "drawing-surface" | "drawing-surface-live" | "drawing-surface-pixels" => {
             let clip = rect(cx, [0, 0, 8, 8])?;
             let fmt = place(cx, 8)?;
+            // Its format: RGB555, as every jgl surface's (jgl/include/jgl/surface.h,
+            // SurfaceFormat).
             let bits = if base == "drawing-surface-pixels" { cx.rng.choice(&[8, 16, 24, 32]) } else { cx.rng.choice(&[8, 16]) };
-            let flag = cx.rng.randrange_to(2);
-            cx.st.write(fmt, &words(&[bits, flag]));
+            cx.st.write(fmt, &words(&[bits, 0]));
             let pixels = place(cx, 0x100)?;
             let bytes = cx.rng.randbytes(0x100);
             cx.st.write(pixels, &bytes);

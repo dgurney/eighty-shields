@@ -815,14 +815,13 @@ void tech_tree_reset(rc::Cpu& c, uint32_t self) {
 	rc::wr32(c.mem, self + 0x574, 0);
 	rc::wr32(c.mem, self + 0x578, 0);
 	rc::wr8(c.mem, self + F::quiet, 0);
-	const auto colour = [&](uint32_t rgb565, uint32_t rgb555) {
-		return call_virtual(c, rd(c, globals::jgl), 0xb4) == 1 ? rgb565 : rgb555;
-	};
-	rc::wr32(c.mem, self + 0x2784, colour(0x8000b2e0, 0x80005960));
-	call_virtual(c, rd(c, globals::jgl), 0xb4);
+	// RGB555's colours: the original asks jgl's IsRGB565 (slot 0xb4) for
+	// each, even black, which answers 0 (jgl/include/jgl/surface.h,
+	// SurfaceFormat).
+	rc::wr32(c.mem, self + 0x2784, 0x80005960);
 	rc::wr32(c.mem, self + F::text_colour, 0x80000000);
-	rc::wr32(c.mem, self + 0x2794, colour(0x80003165, 0x800018a5));
-	rc::wr32(c.mem, self + 0x279c, colour(0x80002992, 0x800014d2));
+	rc::wr32(c.mem, self + 0x2794, 0x800018a5);
+	rc::wr32(c.mem, self + 0x279c, 0x800014d2);
 	rc::wr32(c.mem, self + 0x2798, call(c, civ3_color_from_rgb, {0x82, 0x7b, 0}));
 	rc::wr32(c.mem, self + 0x27a0, call(c, civ3_color_from_rgb, {0, 0x73, 0xb9}));
 	static constexpr struct { uint32_t at, size, style; } fonts[] = {
@@ -1018,10 +1017,11 @@ void tech_tree_draw_icon(rc::Cpu& c, uint32_t self, uint32_t sprite, gaddr<int32
 	const uint32_t surface = self + Form::surface_at;
 	method_at(c, depth, civ3_sprite_draw, sprite, {surface, u32(x), u32(y), 0});
 	if (!crossed) return;
-	// The red of the screen's pixel format.
-	const auto red = [&] { return call_virtual(c, rd(c, globals::jgl), 0xb4) == 1 ? 0x8000f800u : 0x80007c00u; };
-	method_at(c, depth + 4, civ3_surface_draw_line, surface, {u32(x), u32(y), u32(x + 0x1f), u32(y + 0x1f), red()});
-	method_at(c, depth + 4, civ3_surface_draw_line, surface, {u32(x), u32(y + 0x1f), u32(x + 0x1f), u32(y), red()});
+	// Red, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4) for each
+	// line, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
+	constexpr uint32_t red = 0x80007c00u;
+	method_at(c, depth + 4, civ3_surface_draw_line, surface, {u32(x), u32(y), u32(x + 0x1f), u32(y + 0x1f), red});
+	method_at(c, depth + 4, civ3_surface_draw_line, surface, {u32(x), u32(y + 0x1f), u32(x + 0x1f), u32(y), red});
 }
 
 void tech_tree_draw_icons(rc::Cpu& c, uint32_t self, int32_t tech, gaddr<int32_t> place) {

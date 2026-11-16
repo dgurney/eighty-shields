@@ -400,16 +400,6 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(at, &bytes);
             int(at)
         }
-        "either-format-jgl" => {
-            // jgl, its screen's format RGB565 or RGB555 (its slot 0xb4, drawing_rgb565, reads its format's
-            // second word through the object's fourth), for the colours' bytes.
-            let slots = table(cx, &[(0xB4, "drawing_rgb565")])?;
-            let format = place(cx, 8)?;
-            cx.st.write(format, &[d(0), d(cx.rng.randrange_to(2))].concat());
-            let object = place(cx, 0x10)?;
-            cx.st.write(object, &[d(slots), d(0), d(0), d(format)].concat());
-            int(object)
-        }
         "bits-surface" => {
             // A surface (surface_bits16's `this`) whose 0x4 is its jgl surface, or none: one whose slot bits16
             // (0x20) gives its pixels.
@@ -939,7 +929,6 @@ pub fn module() -> Module {
         KindDecl::new("city-box-x", 1),
         KindDecl::new("city-box-y", 1),
         kind("bits-surface", 1, &["thiscall0"]),
-        kind("either-format-jgl", 1, &["drawing_rgb565"]),
         KindDecl::new("building-index", 1),
         KindDecl::new("foreign-leader", 1),
         KindDecl::new("advisor-line", 1),

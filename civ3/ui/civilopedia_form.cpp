@@ -46,8 +46,6 @@ using Entry = CivilopediaEntry;
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 uint32_t length(const rc::Cpu& c, uint32_t text) { return static_cast<uint32_t>(std::strlen(ptr(c, text))); }
 
-uint32_t rgb565(rc::Cpu& c) { return call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4); }
-
 uint32_t label(rc::Cpu& c, uint32_t offset) {
 	return call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer,
 	                   {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset)});
@@ -229,15 +227,15 @@ void civilopedia_draw_alphabet(rc::Cpu& c, Civilopedia self) {
 	for (int32_t i = 0; i < 26; ++i) {
 		rc::wr8(c.mem, temp + 1, 0);
 		rc::wr8(c.mem, temp, static_cast<uint8_t>('A' + i));
+		// RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
+		// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 		uint32_t colour = 0x80000000;
-		const uint32_t format = rgb565(c);
-		if (self.hover_letter() - 'A' == i) colour = format == 1 ? 0x8000b2e0 : 0x80005960;
-		else if (marked - 'A' == i) colour = format == 1 ? 0x80000397 : 0x800001d7;
+		if (self.hover_letter() - 'A' == i) colour = 0x80005960;
+		else if (marked - 'A' == i) colour = 0x800001d7;
 		call_method(c, civ3_surface_set_style0, surface, {colour, ~0u, 2, 2});
 		call_method(c, civ3_surface_draw_text_centered_at_with_font, surface,
 		            {self.fonts()[2], temp, u32(i % 4 * 20 + 0x22e), u32((i / 4 + 0xc) * 32 + down), length(c, temp)});
 	}
-	rgb565(c);
 	call_method(c, civ3_surface_set_style0, surface, {0x80000000, ~0u, 2, 2});
 }
 

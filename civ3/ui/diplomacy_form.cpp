@@ -411,7 +411,6 @@ void diplomacy_form_draw_tradeable_items(rc::Cpu& c, DiplomacyForm self, int32_t
 	};
 	const auto line_height = [&] { return static_cast<int32_t>(method_at(c, depth, civ3_surface_line_height, surface)); };
 	const auto style = [&](uint32_t color) { method_at(c, depth, civ3_surface_set_style0, surface, {color, ~0u, 2, 2}); };
-	const auto rgb565 = [&] { return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4) == 1; };
 	const auto draw_text = [&](int32_t x, int32_t y) {
 		method_at(c, depth, civ3_surface_draw_text, surface, {temp, u32(x), u32(y), u32(std::strlen(ptr(c, temp)))});
 	};
@@ -459,14 +458,11 @@ void diplomacy_form_draw_tradeable_items(rc::Cpu& c, DiplomacyForm self, int32_t
 	};
 	// A row's colour: grey in a trade that ended (0xeec 2) or where it
 	// cannot be traded, yellow [guess] where selected, else white.
+	// RGB555's: the original asks jgl's IsRGB565 (slot 0xb4) for each, which
+	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 	const auto color = [&](bool grey, int32_t row) {
-		if (grey) {
-			style(rgb565() ? 0x80008410u : 0x80004210u);
-		} else {
-			const bool sel = selected() == row - first();
-			rgb565();
-			style(sel ? 0x8000001fu : 0x80000000u);
-		}
+		if (grey) style(0x80004210u);
+		else style(selected() == row - first() ? 0x8000001fu : 0x80000000u);
 	};
 	int32_t y = 0xe4, row = 0;
 	const auto me_or_other = [&] { return ours ? static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player)) : self.other(); };

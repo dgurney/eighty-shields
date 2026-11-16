@@ -31,8 +31,6 @@ using namespace civilopedia_page;
 
 Civilopedia the_form(rc::Cpu& c) { return {c, globals::civilopedia}; }
 
-uint32_t rgb565(rc::Cpu& c, uint32_t depth) { return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4); }
-
 // The form at 0x74 of the list, where its destructors take it, and its
 // list's part.
 constexpr uint32_t list_form_at = 0x74, list_part_at = 0x5ec;
@@ -63,9 +61,8 @@ constexpr uint32_t small_icons[0x11] = {
     globals::str_civilopedia_lux_small,       globals::str_civilopedia_resources_small,
     globals::str_civilopedia_resources_small};
 
-// The title's green and the small picture's red, each in the display's two
-// formats.
-constexpr uint32_t green565 = 0x80008000, green555 = 0x80004000, red565 = 0x8000f800, red555 = 0x80007c00;
+// The title's green and the small picture's red.
+constexpr uint32_t green = 0x80004000, red = 0x80007c00;
 
 } // namespace
 
@@ -148,7 +145,7 @@ void civilopedia_section_page(rc::Cpu& c, CivilopediaSection self) {
 	const CivilopediaEntry e = self.entry();
 	const ListBox list = self.list().box();
 	const Page p(c, depth);
-	p.head(e, green565, green555);
+	p.head(e, green);
 	p.plain_blue_links();
 	if (form.step()->page() != 0) {
 		self.paged() = 1;
@@ -183,15 +180,14 @@ void civilopedia_section_page(rc::Cpu& c, CivilopediaSection self) {
 		list.row_draw() = entries::civilopedia_section_draw_row;
 		const uint32_t part = list.base().addr;
 		method_at(c, depth, civ3_window_set_font, part, {form.fonts()[2], 0, 0});
-		rgb565(c, depth);
+		// The colours are RGB555's: the original asks jgl's IsRGB565 (slot
+		// 0xb4) for each, even for black, which answers 0
+		// (jgl/include/jgl/surface.h, SurfaceFormat).
 		method_at(c, depth, civ3_window_set_text_color, part, {0x80000000, ~0u, 1, 1});
-		rgb565(c, depth);
 		method_at(c, depth, civ3_list_set_selected_text_style, part, {0x80000000, ~0u, 1, 1});
-		rgb565(c, depth);
 		method_at(c, depth, civ3_list_set_alternate_text_style, part, {0x80000000, ~0u, 1, 1});
-		const uint32_t format = rgb565(c, depth);
 		list.unknown_40() = 0;
-		list.unknown_18() = static_cast<int32_t>(format == 1 ? 0x8000b2e0 : 0x80005960);
+		list.unknown_18() = static_cast<int32_t>(0x80005960);
 		list.row_color() = ~0u;
 		list.unknown_20() = 0;
 		method_at(c, depth, civ3_window_set_margin, list.window().addr, {0});
@@ -262,7 +258,7 @@ void civilopedia_section_picture(rc::Cpu& c, CivilopediaSection self, int32_t x,
 }
 
 void civilopedia_section_icon(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y, uint32_t form) {
-	small_ground(c, form, x, y, red565, red555);
+	small_ground(c, form, x, y, red);
 	draw_file_sized(c, small_icons[u32(self.entry().record())], 0x20, window_surface(form), x + 2, y + 2);
 }
 

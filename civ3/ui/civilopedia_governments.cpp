@@ -36,7 +36,7 @@ void civilopedia_government_page(rc::Cpu& c, CivilopediaEntry self) {
 	const Page page(c, depth);
 	const biq::Government g = government(c, self);
 	record_at(self) = g.addr;
-	page.head(self, 0x800059cb, 0x80002ceb);
+	page.head(self, 0x80002ceb);
 	page.read_texts(self, reader, key);
 	if (Page::describes(self)) {
 		page.plain_blue_links();
@@ -131,7 +131,7 @@ void civilopedia_government_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, i
 	const auto draw = [&](uint32_t picture) {
 		method_at(c, depth, civ3_sprite_draw, picture, {window_surface(window), u32(x + 2), u32(y + 2), 0});
 	};
-	small_ground(c, window, x, y, 0x8000bb97, 0x80005dd7);
+	small_ground(c, window, x, y, 0x80005dd7);
 	method_at(c, depth, civ3_surface_construct, surface);
 	method_at(c, depth, civ3_sprite_construct, sprite);
 	method_at(c, depth, civ3_surface_init, surface, {0x80, 0x80, 0, 1, 0, 0});

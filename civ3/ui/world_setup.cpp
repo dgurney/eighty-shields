@@ -51,17 +51,11 @@ uint32_t label(rc::Cpu& c, uint32_t offset) {
 
 uint32_t length(rc::Cpu& c, uint32_t text) { return u32(static_cast<int32_t>(std::strlen(ptr(c, text)))); }
 
-bool rgb565(rc::Cpu& c) { return call_virtual(c, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565) == 1; }
-
-// The colours of a choice's text, chosen and under the mouse, by the
-// screen's pixel format (asked each time); a plain one's is black, the
-// format asked all the same.
-uint32_t chosen_colour(rc::Cpu& c) { return rgb565(c) ? 0x80000397 : 0x800001d7; }
-uint32_t hovered_colour(rc::Cpu& c) { return rgb565(c) ? 0x8000b2e0 : 0x80005960; }
-uint32_t plain_colour(rc::Cpu& c) {
-	rgb565(c);
-	return 0x80000000;
-}
+// The colours of a choice's text, chosen and under the mouse, RGB555's; a
+// plain one's is black. The original asks jgl's IsRGB565 (slot 0xb4) for
+// each, even black, which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat).
+constexpr uint32_t chosen_colour = 0x800001d7, hovered_colour = 0x80005960, plain_colour = 0x80000000;
 
 void style(rc::Cpu& c, WorldSetup self, uint32_t colour) {
 	call_method(c, civ3_surface_set_style0, surface_of(self), {colour, ~0u, 2, 2});
@@ -90,8 +84,8 @@ uint32_t round_button(WorldSetup::ButtonState state) { return globals::round_but
 WorldSetup::ButtonState state_of(bool chosen, bool hovered) {
 	return chosen ? WorldSetup::chosen : hovered ? WorldSetup::under_mouse : WorldSetup::plain;
 }
-uint32_t colour_of(rc::Cpu& c, bool chosen, bool hovered) {
-	return chosen ? chosen_colour(c) : hovered ? hovered_colour(c) : plain_colour(c);
+uint32_t colour_of(bool chosen, bool hovered) {
+	return chosen ? chosen_colour : hovered ? hovered_colour : plain_colour;
 }
 
 // The text of a choice of the lists (the world sizes and the
@@ -111,12 +105,12 @@ void draw_list(rc::Cpu& c, WorldSetup self, int32_t spot_x, int32_t button_x, in
 		spot(c, self, spot_x, y, 0xa6, 0x16, k + first);
 		const bool is_chosen = chosen == k, hovered = self.hovered() - first == k;
 		draw(c, self, round_button(state_of(is_chosen, hovered)), button_x, y);
-		style(c, self, colour_of(c, is_chosen, hovered));
+		style(c, self, colour_of(is_chosen, hovered));
 		const int32_t text_y = list_text_y(c, self, y);
 		draw_text(text_of(k), text_y);
 		y += 0x16;
 	}
-	style(c, self, plain_colour(c));
+	style(c, self, plain_colour);
 }
 
 // A row of three pictures' buttons (the climate's, the temperature's, the
@@ -130,7 +124,7 @@ void draw_row(rc::Cpu& c, WorldSetup self, uint32_t buttons, int32_t first_x, in
 		const auto state = state_of(chosen, self.hovered() - first == k);
 		draw(c, self, buttons + Sprite::size * (3 * state + u32(k)), x, 0x254);
 		spot(c, self, x, 0x254, 0x4b, 0x32, k + first);
-		style(c, self, chosen ? chosen_colour(c) : plain_colour(c));
+		style(c, self, chosen ? chosen_colour : plain_colour);
 		const uint32_t text = label(c, label_at + 4 * u32(k));
 		const uint32_t font = call(c, civ3_font_get, {0xc, 0, 0});
 		if (text)
@@ -146,7 +140,7 @@ uint32_t sprite_at(uint32_t first, int32_t k) { return first + Sprite::size * u3
 // A choice's large picture, the `k`th, and its heading.
 void draw_picture(rc::Cpu& c, WorldSetup self, uint32_t pictures, int32_t k, int32_t x, uint32_t heading_label) {
 	draw(c, self, sprite_at(pictures, k), x, 0x186);
-	style(c, self, plain_colour(c));
+	style(c, self, plain_colour);
 	heading(c, heading_label, [&](uint32_t text) {
 		call_method(c, civ3_surface_draw_text_centered_in, surface_of(self),
 		            {self.heading_font().get(), text, u32(x), 0x23d, 0x12c, length(c, text)});
@@ -306,7 +300,7 @@ void world_setup_draw_landmass(rc::Cpu& c, WorldSetup self) {
 		call_method(c, civ3_surface_draw_text_centered_in, surface_of(self),
 		            {self.heading_font().get(), text, 0x169, 0x10b, 0x12c, length(c, text)});
 	});
-	style(c, self, plain_colour(c));
+	style(c, self, plain_colour);
 	// The nine buttons, by water across (k % 3) and landmass down (k / 3);
 	// the one chosen is the one whose landmass is the picture's water and
 	// whose water its landmass's row.
@@ -328,9 +322,9 @@ void world_setup_draw_landmass(rc::Cpu& c, WorldSetup self) {
 			copy_str(c, globals::temp_str + length(c, globals::temp_str),
 			         label(c, 0x830 + 4 * u32(self.ocean_coverage().get())));
 			copy_str(c, globals::temp_str + length(c, globals::temp_str), globals::str_close_paren);
-			style(c, self, chosen_colour(c));
+			style(c, self, chosen_colour);
 		} else {
-			style(c, self, plain_colour(c));
+			style(c, self, plain_colour);
 		}
 		const uint32_t font = call(c, civ3_font_get, {0xc, 0, 0});
 		call_method(c, civ3_surface_draw_text_centered_at_with_font, surface_of(self),
@@ -339,14 +333,14 @@ void world_setup_draw_landmass(rc::Cpu& c, WorldSetup self) {
 	// The random.
 	spot(c, self, 0x95, 0x16d, 0x2d5, 0x14, S::spot_landmass_random);
 	const bool chosen = shown == 9, hovered = self.hovered() - S::spot_landmass == 9;
-	style(c, self, colour_of(c, chosen, hovered));
+	style(c, self, colour_of(chosen, hovered));
 	draw(c, self, round_button(state_of(chosen, hovered)), 0x1d6, 0x16d);
 	const int32_t h = DrawingFont(c, self.choice_font().get()).baseline_height();
 	heading(c, 0x884, [&](uint32_t text) {
 		call_method(c, civ3_surface_draw_text_at, surface_of(self),
 		            {self.choice_font().get(), text, 0x1ef, u32(0x182 - (h + 0x14) / 2), length(c, text)});
 	});
-	style(c, self, plain_colour(c));
+	style(c, self, plain_colour);
 }
 
 void world_setup_draw_climate(rc::Cpu& c, WorldSetup self) {
@@ -362,14 +356,14 @@ void world_setup_draw_climate(rc::Cpu& c, WorldSetup self) {
 		       self.aridity() == S::random_choice;
 	};
 	const bool hovered = self.hovered() == spot_random;
-	style(c, self, all_random() ? chosen_colour(c) : hovered ? hovered_colour(c) : plain_colour(c));
+	style(c, self, all_random() ? chosen_colour : hovered ? hovered_colour : plain_colour);
 	draw(c, self, round_button(state_of(all_random(), hovered)), 0x1d6, 0x2a1);
 	const int32_t h = DrawingFont(c, self.choice_font().get()).baseline_height();
 	heading(c, 0x884, [&](uint32_t text) {
 		call_method(c, civ3_surface_draw_text_at, surface_of(self),
 		            {self.choice_font().get(), text, 0x1ef, u32(0x2aa - h / 2), length(c, text)});
 	});
-	style(c, self, plain_colour(c));
+	style(c, self, plain_colour);
 }
 
 void world_setup_draw_temperature(rc::Cpu& c, WorldSetup self) {
@@ -379,14 +373,14 @@ void world_setup_draw_temperature(rc::Cpu& c, WorldSetup self) {
 	draw_picture(c, self, self.temperature_pictures()[0].addr, shown, 0x169, 0x858);
 	draw_row(c, self, self.temperature_buttons()[0].addr, 0x187, S::spot_temperature, 0x85c,
 	         [&](int32_t k) { return 2 - self.temperature() == k; });
-	style(c, self, plain_colour(c));
+	style(c, self, plain_colour);
 }
 
 void world_setup_draw_age(rc::Cpu& c, WorldSetup self) {
 	using S = WorldSetup;
 	draw_picture(c, self, self.age_pictures()[0].addr, picture_of(self.age()), 0x29b, 0x868);
 	draw_row(c, self, self.age_buttons()[0].addr, 0x2b9, S::spot_age, 0x86c, [&](int32_t k) { return self.age() == k; });
-	style(c, self, plain_colour(c));
+	style(c, self, plain_colour);
 }
 
 } // namespace civ3::ui

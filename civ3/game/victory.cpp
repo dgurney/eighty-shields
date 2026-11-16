@@ -1356,10 +1356,9 @@ void victory_movie(rc::Cpu& c, gaddr<void> screen, uint8_t race) {
 		if (!b) break;
 	}
 	const uint32_t jgl = rc::rd32(c.mem, globals::jgl);
-	const auto clear = [&](uint32_t form) {
-		call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4);
-		method_at(c, depth, civ3_form_clear, form, {0x80000000u});
-	};
+	// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and doesn't
+	// use the answer.
+	const auto clear = [&](uint32_t form) { method_at(c, depth, civ3_form_clear, form, {0x80000000u}); };
 	const auto fade = [&](uint32_t from, uint32_t to) {
 		if (const uint32_t music = rc::rd32(c.mem, globals::map_music)) virtual_at(c, depth, music, 0x34, {from, to, 0x7d0});
 	};

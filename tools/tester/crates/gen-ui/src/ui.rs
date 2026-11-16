@@ -1874,7 +1874,8 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         for k in 0..12 {
             let time = *cx.rng.choice_ref(&[0, 1, 5, 12, 0x5000, 0x7FFF_0000]);
             cx.st.write32(a + 0x106C0 + 4 * k, time);
-            let from = if cx.rng.random() < 0.5 { cx.rng.randrange(1, 9) } else { *cx.rng.choice_ref(&[-1, 0x8000FFFF_u32 as i32 as i64]) };
+            // A colour is message_log_add's white, RGB555's (civ3/ui/message_log.cpp).
+            let from = if cx.rng.random() < 0.5 { cx.rng.randrange(1, 9) } else { *cx.rng.choice_ref(&[-1, 0x80007FFF_u32 as i32 as i64]) };
             cx.st.write32(a + 0x106F0 + 4 * k, from);
         }
         let slots = table(cx, &[(0x20, "palette_entry")])?;

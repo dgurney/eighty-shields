@@ -878,11 +878,11 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 			}
 			int32_t wake = 0, fortify = 0, transported = 0;
 			rc::wr32(c.mem, globals::menu_font, call_at(c, depth, civ3_font_get, {0xe, 1, 0}));
-			const uint32_t format = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
-			// The coloured items' colours, in the screen's 16-bit format
-			// [guess: red].
+			// The coloured items' colours [guess: red], RGB555's: the original
+			// asks jgl's IsRGB565 (slot 0xb4), which answers 0
+			// (jgl/include/jgl/surface.h, SurfaceFormat).
 			rc::wr32(c.mem, globals::menu_item_colors + 4, 0xffffffffu);
-			rc::wr32(c.mem, globals::menu_item_colors, format == 1 ? 0x8000f800u : 0x80007c00u);
+			rc::wr32(c.mem, globals::menu_item_colors, 0x80007c00u);
 			for (int32_t k = 0; k < n; ++k) {
 				const MenuUnitItem item = item_at(u32(k));
 				const Unit v(c, item.unit());
@@ -1182,7 +1182,6 @@ void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t p
 	rc::wr32(c.mem, at_y, u32(top));
 	method_at(c, depth, civ3_window_create, self,
 	          {u32(left), u32(top), 0x100, 0xad, globals::str_none, 0x20, globals::main_screen, 0, 0});
-	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
 	method_at(c, depth, civ3_form_clear, self, {0x80000000});
 	// The close button, of the sprites' size, at the top right.
 	const uint32_t bw = rc::rd32(c.mem, globals::close_button_sprites + 0x18);
@@ -1205,7 +1204,6 @@ void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t p
 	const auto style = [&] {
 		const uint32_t font = call_at(c, depth, civ3_font_get, {0xc, 0, 0});
 		method_at(c, depth, civ3_surface_set_font, box, {font, 0, 0, 0});
-		virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
 		method_at(c, depth, civ3_surface_set_style0, box, {0x80000000, 0xffffffff, 2, 2});
 	};
 	const auto label = [&](uint32_t offset) {

@@ -125,7 +125,7 @@ pub fn world(cx: &mut Cx, pool_count: i64) -> R<drawing::World> {
     }
     write_table(cx, w.jgl, &[
         (0x74, "font_new"), (0x78, "drawing_new_palette"), (0x80, "drawing_new_sprite"), (0x88, "font_destroy"), (0x90, "drawing_ok1"),
-        (0x94, "drawing_destroy_sprite"), (0x9C, "drawing_ok3"), (0xA0, "drawing_get_scale"), (0xB4, "drawing_rgb565"), (0xB8, "drawing_ok0"), (0xBC, "drawing_ok0"),
+        (0x94, "drawing_destroy_sprite"), (0x9C, "drawing_ok3"), (0xA0, "drawing_get_scale"), (0xB4, "jgl_is_rgb565"), (0xB8, "drawing_ok0"), (0xBC, "drawing_ok0"),
     ])?;
     cx.st.write(w.jgl + 16, &d(pool));
     let made = drawing::World { font_pool: true, ..w };

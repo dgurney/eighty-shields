@@ -87,11 +87,9 @@ bool controls_inline(rc::Cpu& c, CityForm self) {
 	return (game.debug_bits() & 4) == 4;
 }
 
-// Whether the screen's colours are RGB565 (1) or RGB555, which the colours
-// depend on.
-uint32_t jgl_mode(rc::Cpu& c, uint32_t depth = 0) {
-	return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565);
-}
+// The colours are RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4) for
+// each, even black, which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat).
 
 void append(rc::Cpu& c, uint32_t dst, uint32_t src) { copy_str(c, dst + u32(std::strlen(ptr(c, dst))), src); }
 void append_decimal(rc::Cpu& c, uint32_t dst, int32_t value) {
@@ -108,8 +106,8 @@ void set_list_fonts(rc::Cpu& c, uint32_t depth, ListBoxBase part) {
 	method_at(c, depth, civ3_window_set_font, part.addr, {f, b, a});
 }
 
-// The chosen row's text colour, of jgl's mode.
-uint32_t chosen_color(rc::Cpu& c, uint32_t depth) { return jgl_mode(c, depth) == 1 ? 0x80000397u : 0x800001d7u; }
+// The chosen row's text colour.
+constexpr uint32_t chosen_color = 0x800001d7u;
 
 // The production queue's window's surface.
 uint32_t queue_surface(CityForm self) { return self.queue_window().surface().addr; }
@@ -336,13 +334,11 @@ void city_form_production_open(rc::Cpu& c, CityForm self, uint32_t) {
 	const ListBoxBase part = list_part(list);
 	part.unknown_4c() = 0x2a;
 	set_list_fonts(c, depth, part);
-	jgl_mode(c, depth);
 	method_at(c, depth, civ3_window_set_text_color, part.addr, {0x80000000u, ~0u, 1, 1});
-	const uint32_t chosen = jgl_mode(c, depth) == 1 ? 0x80008410u : 0x80004210u;
+	const uint32_t chosen = 0x80004210u;
 	method_at(c, depth, civ3_list_set_selected_text_style, part.addr, {chosen, ~0u, 1, 1});
-	jgl_mode(c, depth);
 	method_at(c, depth, civ3_list_set_alternate_text_style, part.addr, {0x80000000u, ~0u, 1, 1});
-	box.unknown_18() = s32(chosen_color(c, depth));
+	box.unknown_18() = s32(chosen_color);
 	box.unknown_40() = 0;
 	box.row_color() = ~0u;
 	box.unknown_20() = 0;
@@ -441,14 +437,11 @@ void city_form_queue_fill(rc::Cpu& c, CityForm self) {
 	const ListBoxBase part = list_part(list);
 	part.unknown_4c() = queue_row_height;
 	set_list_fonts(c, depth, part);
-	jgl_mode(c, depth);
 	method_at(c, depth, civ3_window_set_text_color, part.addr, {0x80000000u, ~0u, 1, 1});
-	jgl_mode(c, depth);
 	method_at(c, depth, civ3_list_set_selected_text_style, part.addr, {0x80000000u, ~0u, 1, 1});
-	jgl_mode(c, depth);
 	method_at(c, depth, civ3_list_set_alternate_text_style, part.addr, {0x80000000u, ~0u, 1, 1});
 	part.height() = rect.bottom() - rect.top();
-	const uint32_t chosen = chosen_color(c, depth);
+	const uint32_t chosen = chosen_color;
 	box.unknown_40() = 0;
 	box.unknown_18() = s32(chosen);
 	box.row_color() = ~0u;
@@ -536,8 +529,7 @@ uint32_t city_form_key_up_down(rc::Cpu& c, CityForm self, uint32_t key, uint32_t
 			call_virtual(c, list_form(self.queue_list()).addr, Window::close);
 			call_method(c, civ3_sprite_draw, self.queue_box().addr, {queue_surface(self), 0, 0, 0});
 			const uint32_t font = call(c, civ3_font_get, {0xa, 1, 0});
-			const uint32_t mode = jgl_mode(c);
-			const uint32_t color = color_held ? (mode == 1 ? 0x8000f800u : 0x80007c00u) : 0x80000000u;
+			const uint32_t color = color_held ? 0x80007c00u : 0x80000000u;
 			call_method(c, civ3_surface_set_style0, queue_surface(self), {color, ~0u, 2, 2});
 			draw_queue_title(c, self, font, title);
 			call_virtual(c, list_form(self.production_list()).addr, Window::open, {0});

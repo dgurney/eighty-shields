@@ -75,22 +75,16 @@ void draw_popup_frame(rc::Cpu& c, uint32_t surface) {
 	call_method(c, civ3_surface_draw_sprite_frame, surface, {rect, globals::popup_frame});
 }
 
-// jgl's pixel format, which the colours of the text are of.
-bool rgb565(rc::Cpu& c, uint32_t depth = 0) {
-	return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565) == 1;
-}
+// The text's colours are RGB555's: the originals ask jgl's IsRGB565 (slot
+// 0xb4) for each, even black, which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat).
 void set_style(rc::Cpu& c, uint32_t depth, uint32_t surface, uint32_t colour) {
 	method_at(c, depth, civ3_surface_set_style0, surface, {colour, ~0u, 2, 2});
 }
-// Black, which the original sets after asking jgl's format, as it does for
-// the other colours.
-void black(rc::Cpu& c, uint32_t depth, uint32_t surface) {
-	rgb565(c, depth);
-	set_style(c, depth, surface, 0x80000000u);
-}
+void black(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, 0x80000000u); }
 // The tab shown's colour, and the one under the pointer's.
-void tab_shown_colour(rc::Cpu& c, uint32_t surface) { set_style(c, 0, surface, rgb565(c) ? 0x80000397u : 0x800001d7u); }
-void tab_hovered_colour(rc::Cpu& c, uint32_t surface) { set_style(c, 0, surface, rgb565(c) ? 0x8000b2e0u : 0x80005960u); }
+void tab_shown_colour(rc::Cpu& c, uint32_t surface) { set_style(c, 0, surface, 0x800001d7u); }
+void tab_hovered_colour(rc::Cpu& c, uint32_t surface) { set_style(c, 0, surface, 0x80005960u); }
 
 uint32_t font(rc::Cpu& c, uint32_t depth, uint32_t size) { return call_at(c, depth, civ3_font_get, {size, 0, 0}); }
 void set_font(rc::Cpu& c, uint32_t depth, uint32_t surface, uint32_t with) {

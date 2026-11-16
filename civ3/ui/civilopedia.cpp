@@ -236,7 +236,8 @@ void civilopedia_show(rc::Cpu& c, Civilopedia self) {
 	constexpr uint32_t fonts[][2] = {{0x18, 0}, {0x12, 0}, {0xe, 0}, {0xc, 0}, {0xc, 1}, {0xc, 2}, {0xc, 4}};
 	for (uint32_t k = 0; k < std::size(fonts); ++k)
 		rc::wr32(c.mem, f + 0x2d2c + 4 * k, call_at(c, depth, civ3_font_get, {fonts[k][0], fonts[k][1], 0}));
-	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
+	// Blue, the same in both of jgl's formats, which the original asks
+	// IsRGB565 (slot 0xb4) about first.
 	method_at(c, depth, civ3_surface_set_style1, f + 0x274, {0x8000001f, ~0u, 2, 2});
 	const auto read = [&](uint32_t name) {
 		const uint32_t path =

@@ -70,17 +70,11 @@ uint32_t label(rc::Cpu& c, uint32_t offset) {
 
 uint32_t length(rc::Cpu& c, uint32_t text) { return u32(static_cast<int32_t>(std::strlen(ptr(c, text)))); }
 
-bool rgb565(rc::Cpu& c) { return call_virtual(c, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565) == 1; }
-
-// The colours of a choice's text, chosen and under the mouse, by the
-// screen's pixel format (asked each time); a plain one's is black, the
-// format asked all the same.
-uint32_t chosen_colour(rc::Cpu& c) { return rgb565(c) ? 0x80000397 : 0x800001d7; }
-uint32_t hovered_colour(rc::Cpu& c) { return rgb565(c) ? 0x8000b2e0 : 0x80005960; }
-uint32_t plain_colour(rc::Cpu& c) {
-	rgb565(c);
-	return 0x80000000;
-}
+// The colours of a choice's text, chosen and under the mouse, RGB555's; a
+// plain one's is black. The original asks jgl's IsRGB565 (slot 0xb4) for
+// each, even black, which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat).
+constexpr uint32_t chosen_colour = 0x800001d7, hovered_colour = 0x80005960, plain_colour = 0x80000000;
 
 void style(rc::Cpu& c, PlayerSetup self, uint32_t colour) {
 	call_method(c, civ3_surface_set_style0, surface_of(self), {colour, ~0u, 2, 2});
@@ -108,14 +102,14 @@ uint32_t sprite_of(uint32_t sprites, State state) { return sprites + Sprite::siz
 // plain.
 State style_choice(rc::Cpu& c, PlayerSetup self, bool is_chosen, bool hovered) {
 	if (is_chosen) {
-		style(c, self, chosen_colour(c));
+		style(c, self, chosen_colour);
 		return chosen;
 	}
 	if (hovered) {
-		style(c, self, hovered_colour(c));
+		style(c, self, hovered_colour);
 		return under_mouse;
 	}
-	style(c, self, plain_colour(c));
+	style(c, self, plain_colour);
 	return plain;
 }
 
@@ -195,7 +189,7 @@ void player_setup_draw_civilizations(rc::Cpu& c, PlayerSetup self) {
 	spot(c, self, 0x1a0, 0x11b, 0xc4, 0x5a, civ_count(c) + 1);
 	const bool hovered = self.hovered() == civ_count(c) + 1;
 	draw(c, self, self.custom_leader_buttons()[hovered ? 1 : 0].addr, 0x1a0, 0x11b);
-	style(c, self, plain_colour(c));
+	style(c, self, plain_colour);
 	direct<player_setup_draw_leader_title>(c, self, count);
 }
 
@@ -261,7 +255,7 @@ void player_setup_draw_aggression(rc::Cpu& c, PlayerSetup self) {
 		call_method(c, civ3_surface_draw_text, surface_of(self),
 		            {globals::temp_str, 0x33e, u32(text_y(c, self, y)), length(c, globals::temp_str)});
 	}
-	style(c, self, plain_colour(c));
+	style(c, self, plain_colour);
 }
 
 void player_setup_draw_difficulty(rc::Cpu& c, PlayerSetup self) {
@@ -299,7 +293,7 @@ void player_setup_draw_difficulty(rc::Cpu& c, PlayerSetup self) {
 		else if (k == difficulty_count(c) - 1) end_label(0x890);
 		draw(c, self, sprite_of(globals::radio_button_sprites, state), centre - 10, y + 0xf);
 	}
-	style(c, self, plain_colour(c));
+	style(c, self, plain_colour);
 }
 
 void player_setup_draw_all_random(rc::Cpu& c, PlayerSetup self) {
@@ -330,7 +324,7 @@ void player_setup_draw_all_random(rc::Cpu& c, PlayerSetup self) {
 				call_method(c, civ3_surface_draw_text, surface_of(self), {text, u32(x + 0x19), u32(y + dy), length(c, text)});
 		}
 	}
-	style(c, self, plain_colour(c));
+	style(c, self, plain_colour);
 }
 
 void player_setup_draw_rules(rc::Cpu& c, PlayerSetup self) {
@@ -385,7 +379,7 @@ void player_setup_draw_rules(rc::Cpu& c, PlayerSetup self) {
 		call_method(c, civ3_surface_draw_text, surface_of(self),
 		            {globals::temp_str, u32(x + 0x19), u32(text_y(c, self, y)), length(c, globals::temp_str)});
 	}
-	style(c, self, plain_colour(c));
+	style(c, self, plain_colour);
 }
 
 uint32_t player_setup_all_rules(rc::Cpu&) { return 0x481df; }

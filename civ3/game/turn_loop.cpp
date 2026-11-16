@@ -117,12 +117,13 @@ constexpr uint32_t book_year = 0x2758;
 // The people's turns: the popup's flags of the passwords, the text
 // field's length, the game's player of a
 // hotseat game and its master password (Game+0x158, 0x15d), the main
-// screen's and the log's windows' state of a turn [guess], the jgl slot
-// the original asks before each (IsRGB565), and the trade's lists between
-// two players (Player::hotseat_offers's head).
+// screen's and the log's windows' state of a turn [guess], and the trade's
+// lists between two players (Player::hotseat_offers's head). The original
+// asks jgl's IsRGB565 (slot 0xb4) before each window's state and doesn't
+// use the answer, which is 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 constexpr uint32_t popup_flags_password = 0x44, password_size = 0xe4;
 constexpr uint32_t game_hotseat_player = 0x158, game_master_password = 0x15d;
-constexpr uint32_t window_hidden = 0x80000000u, jgl_is_rgb565 = 0xb4;
+constexpr uint32_t window_hidden = 0x80000000u;
 constexpr uint32_t list_head = 8;
 // The game loop's mode of a loaded game with none to load [guess].
 constexpr int32_t loaded_none = 0x521;
@@ -425,9 +426,7 @@ void people_turns(rc::Cpu& c) {
 		Field<uint8_t>(c.mem, globals::back_to_menu) = 1;
 	};
 	const auto hide_windows = [&] {
-		virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
 		method_at(c, depth, civ3_form_clear, globals::main_screen, {window_hidden});
-		virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
 		method_at(c, depth, civ3_form_clear, globals::turn_window, {window_hidden});
 	};
 	const auto label = [&](uint32_t k) {
@@ -666,7 +665,6 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 			const int32_t y = quotient(c, t, half, "game_loop");
 			const int32_t x = (y & 1) + (t % half) * 2;
 			method_at(c, depth, civ3_window_open, globals::turn_window, {0});
-			virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
 			method_at(c, depth, civ3_form_clear, globals::main_screen, {window_hidden});
 			method_at(c, depth, civ3_main_gui_start, globals::main_gui);
 			const Unit selected{c.mem, Field<uint32_t>(c.mem, globals::current_unit)};
@@ -698,9 +696,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 				if (game.is_offline_mp()) {
 					ui::construct_game_popup(c, depth, GamePopup(c, popup));
 					call_at(c, depth, civ3_input_pause);
-					virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
 					method_at(c, depth, civ3_form_clear, globals::main_screen, {window_hidden});
-					virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
 					method_at(c, depth, civ3_form_clear, globals::turn_window, {window_hidden});
 					method_at(c, depth, civ3_main_gui_close, globals::main_gui, {0});
 					virtual_at(c, depth, popup, Popup::text_slot,

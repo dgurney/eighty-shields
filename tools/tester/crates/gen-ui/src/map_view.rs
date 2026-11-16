@@ -223,9 +223,8 @@ fn renderer(cx: &mut Cx, edge: Option<usize>, at: Option<i64>) -> R<i64> {
     let ry = if e != 2 { cx.rng.randrange(-1, m.height + 1) } else { cx.rng.getrandbits(32) };
     data.put(RENDERER_GRID, &words(&[grid, shown]));
     // The grid's and the range's colours as the renderer's init sets them (0x00604320), each with its 1
-    // after it, by whether jgl is RGB565.
-    let rgb565 = cx.rng.randrange_to(2) != 0;
-    data.put(RENDERER_GRID_COLOR, &words(&[if rgb565 { 0x8000630C } else { 0x8000318C }, 1, if rgb565 { 0x8000F800 } else { 0x80007C00 }, 1]));
+    // after it: RGB555's, as jgl's IsRGB565 answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
+    data.put(RENDERER_GRID_COLOR, &words(&[0x8000318C, 1, 0x80007C00, 1]));
     let mode = cx.rng.choice(&[0, 1, 2, 3, M32]);
     let flags = cx.rng.getrandbits(32);
     data.put(RENDERER_RANGE, &words(&[mode, rx, ry, flags, cx.places["map"]]));

@@ -255,20 +255,16 @@ void world_setup_load_art(rc::Cpu& c, WorldSetup self, WorldCharacteristics, uin
 	}
 	direct_at<text_field_set_text>(c, depth, seed, gaddr<int8_t>(text));
 	method_at(c, depth, civ3_text_field_set_limit, seed.addr, {10});
-	// The field's colours, by the screen's pixel format (jgl's slot 0xb4
-	// asked each time, 1 for 16 bits [guess]), and its text's style and font.
-	const auto colour = [&](uint32_t other, uint32_t one) {
-		return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4) == 1 ? one : other;
-	};
+	// The field's colours, RGB555's (the original asks jgl's IsRGB565, slot
+	// 0xb4, for each, even black, which answers 0: jgl/include/jgl/surface.h,
+	// SurfaceFormat), and its text's style and font.
 	const uint32_t style = f + 0x1480;
-	rc::wr32(c.mem, f + 0x2b50, colour(0x80007fdb, 0x8000ffbb));
-	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
+	rc::wr32(c.mem, f + 0x2b50, 0x80007fdb);
 	method_at(c, depth, civ3_surface_set_style0, style, {0x80000000, ~0u, 2, 2});
-	rc::wr32(c.mem, f + 0x2b60, colour(0x800056b2, 0x8000ad72));
-	rc::wr32(c.mem, f + 0x2b5c, colour(0x800056b2, 0x8000ad72));
-	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
+	rc::wr32(c.mem, f + 0x2b60, 0x800056b2);
+	rc::wr32(c.mem, f + 0x2b5c, 0x800056b2);
 	rc::wr32(c.mem, f + 0x2b54, 0x80000000);
-	rc::wr32(c.mem, f + 0x2b58, colour(0x80005b36, 0x8000b676));
+	rc::wr32(c.mem, f + 0x2b58, 0x80005b36);
 	virtual_at(c, depth, seed.addr, 0xf0, {1});
 	rc::wr32(c.mem, f + 0x2b68, 4);
 	method_at(c, depth, civ3_surface_set_font, style, {rc::rd32(c.mem, f + 0x578), 0, 0, 0});
@@ -718,7 +714,6 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 		return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
 		                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset)});
 	};
-	const auto jgl_format = [&] { return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4); };
 	// The music's and the effects' volumes, each its setting's share of
 	// the main one's (of 127).
 	const auto volumes = [&] {
@@ -740,7 +735,6 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 	method_at(c, depth, civ3_text_reader_construct, reader);
 	const bool grand = prefs_int(globals::str_grand_choice, 0) == 0xd5b;
 	const uint32_t form = call_at(c, depth, civ3_get_popup_form);
-	jgl_format();
 	const uint32_t screen = globals::main_screen;
 	method_at(c, depth, civ3_form_clear, screen, {0x80000000});
 	call_at(c, depth, civ3_prefs_read_setup, {0});
@@ -776,8 +770,11 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 		the_game(c).is_pbem() = 0;
 		method_at(c, depth, civ3_sprite_draw, title.addr,
 		          {surface, u32((screen_w() - title.width()) / 2), u32((screen_h() - title.height()) / 2), 0});
+		// White and black, RGB555's: the original asks jgl's IsRGB565 (slot
+		// 0xb4) for each, which answers 0 (jgl/include/jgl/surface.h,
+		// SurfaceFormat).
 		const auto style = [&](uint32_t colour) { method_at(c, depth, civ3_surface_set_style0, surface, {colour, none, 2, 2}); };
-		style(jgl_format() == 1 ? 0x8000ffff : 0x80007fff);
+		style(0x80007fff);
 		rc::wr8(c.mem, globals::version_line, 0);
 		copy_str(c, globals::version_line, globals::version_text);
 		if (rc::rd8(c.mem, globals::version_remark)) {
@@ -790,7 +787,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			method_at(c, depth, civ3_surface_draw_text_at, surface,
 			          {font, globals::version_line, 1, u32(y), u32(std::strlen(ptr(c, globals::version_line)))});
 		}
-		style(jgl_format() == 1 ? 0x8000ffff : 0x80007fff);
+		style(0x80007fff);
 		{
 			const int32_t x = (screen_w() - title.width()) / 2;
 			int32_t y = (screen_h() - title.height()) / 2 + 0x2c3;
@@ -800,7 +797,6 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 				    method_at(c, depth, civ3_surface_draw_text_lines, surface, {font, label(line), u32(x), u32(y), 0x400}));
 			}
 		}
-		jgl_format();
 		style(0x80000000);
 		method_at(c, depth, civ3_window_blit, screen);
 		// The choice: a quick start where asked (2), a game being joined

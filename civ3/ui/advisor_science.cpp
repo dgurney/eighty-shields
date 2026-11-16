@@ -56,7 +56,6 @@ void science_advisor_button(rc::Cpu& c, S self, int32_t id) {
 void science_advisor_reset(rc::Cpu& c, S self) {
 	const Advisor base(c, self.addr);
 	const auto font = [&](uint32_t size, uint32_t style) { return call(c, civ3_font_get, {size, style, 0}); };
-	const auto format = [&] { return call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4); };
 	base.said_at() = 0;
 	base.faded_at() = 0;
 	base.fade() = 0;
@@ -64,14 +63,13 @@ void science_advisor_reset(rc::Cpu& c, S self) {
 	self.font() = font(8, 0);
 	self.bold_font() = font(0xc, 1);
 	self.small_font() = font(8, 4);
-	self.colors()[0] = format() == 1 ? 0x80004945u : 0x800024a5u;
-	format();
+	// RGB555's: the original asks jgl's IsRGB565 (slot 0xb4) for each, which
+	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
+	self.colors()[0] = 0x800024a5u;
 	self.colors()[1] = 0x80000010u;
-	format();
 	self.colors()[2] = 0x8000001fu;
-	self.colors()[3] = format() == 1 ? 0x8000f800u : 0x80007c00u;
-	self.colors()[4] = format() == 1 ? 0x80004945u : 0x800024a5u;
-	format();
+	self.colors()[3] = 0x80007c00u;
+	self.colors()[4] = 0x800024a5u;
 	self.colors()[5] = 0x80000000u;
 	const Form form = self.form();
 	self.arrow_places()[0] = form_width(c, form) - 0x19;

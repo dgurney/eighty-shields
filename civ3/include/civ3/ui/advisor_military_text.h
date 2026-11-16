@@ -35,24 +35,18 @@ inline void text_add_number(rc::Cpu& c, int32_t v) {
 	std::strcat(ptr(c, temp), digits);
 }
 
-// jgl's slot 0xb4 says whether the screen is 565 (1), which the colours
-// depend on; the original asks even for black.
-inline constexpr uint32_t screen_format = 0xb4;
-inline uint32_t shade(rc::Cpu& c, uint32_t depth, uint32_t rgb565, uint32_t rgb555) {
-	return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), screen_format) == 1 ? rgb565 : rgb555;
-}
+// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
+// for each, even for black, which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat).
 inline void set_style(rc::Cpu& c, uint32_t depth, uint32_t surface, uint32_t color) {
 	method_at(c, depth, civ3_surface_set_style0, surface, {color, ~0u, 2, 2});
 }
-inline void style_black(rc::Cpu& c, uint32_t depth, uint32_t surface) {
-	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), screen_format);
-	set_style(c, depth, surface, 0x80000000u);
-}
-inline void style_gold(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, shade(c, depth, 0x80002992u, 0x800014d2u)); }
-inline void style_green(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, shade(c, depth, 0x80001bc5u, 0x80000de5u)); }
-inline void style_red(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, shade(c, depth, 0x8000e8e4u, 0x80007464u)); }
-inline void style_chosen(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, shade(c, depth, 0x80000397u, 0x800001d7u)); }
-inline void style_lit(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, shade(c, depth, 0x8000b2e0u, 0x80005960u)); }
+inline void style_black(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, 0x80000000u); }
+inline void style_gold(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, 0x800014d2u); }
+inline void style_green(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, 0x80000de5u); }
+inline void style_red(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, 0x80007464u); }
+inline void style_chosen(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, 0x800001d7u); }
+inline void style_lit(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, 0x80005960u); }
 
 inline uint32_t get_font(rc::Cpu& c, uint32_t depth, uint32_t size) { return call_at(c, depth, civ3_font_get, {size, 0, 0}); }
 

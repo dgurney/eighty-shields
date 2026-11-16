@@ -429,18 +429,15 @@ fn run_surface(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     }
     let hook = if cx.rng.random() < 0.15 { entry(cx, "surface_text_hook") } else { 0 };
     cx.st.write(a + 0x0C, &d(hook));
-    // The jgl surface's bits, which decide whether 0xff is a shadow, and jgl's screen format, by
-    // which an RGB colour is converted.
+    // The jgl surface's bits, which decide whether 0xff is a shadow, its format RGB555, as every
+    // jgl surface's (jgl/include/jgl/surface.h, SurfaceFormat).
     let jgl = word(cx, a + 4);
     if jgl != 0 {
         let fmt = word(cx, jgl + 0x18);
         let bits = cx.rng.choice(&[8, 16, 16]);
-        let flag = cx.rng.randrange_to(2);
-        cx.st.write(fmt, &words(&[bits, flag]));
+        cx.st.write(fmt, &words(&[bits, 0]));
     }
-    let w = drawing::world(cx)?;
-    let flag = cx.rng.randrange_to(2);
-    cx.st.write(w.format + 4, &d(flag));
+    drawing::world(cx)?;
     Ok(a)
 }
 

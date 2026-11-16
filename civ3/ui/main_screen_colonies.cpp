@@ -41,8 +41,9 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t rd(const rc::Cpu& c, uint32_t a) { return static_cast<int32_t>(rc::rd32(c.mem, a)); }
 
 // The label's text label (text_labels' 0xacc) and the colours of its box: the
-// frame's text and the resource's band, each in jgl's pixel format (RGB 565
-// or 555), and the name's background.
+// frame's text and the resource's band, RGB555's, and the name's background.
+// The original asks jgl's IsRGB565 (slot 0xb4) for each colour, even black,
+// which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 constexpr uint32_t colony_label = 0xacc;
 constexpr uint32_t name_back = 0x80000000;
 constexpr uint32_t good_record = 0x444f4f47; // "GOOD"
@@ -76,7 +77,6 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 	const uint32_t gl = globals::opengl_renderer;
 	method_at(c, outer, civ3_opengl_init, gl, {surface});
 	method_at(c, outer, civ3_opengl_set_opacity, gl, {0xff});
-	virtual_at(c, outer, rc::rd32(c.mem, globals::jgl), 0xb4);
 	method_at(c, outer, civ3_opengl_set_color, gl, {0x80000000});
 	method_at(c, outer, civ3_opengl_set_line_width, gl, {1});
 	const Map map = the_map(c);
@@ -84,7 +84,6 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 	// operand of the frame's and the boxes' sums; the getter only reads it,
 	// so the rewrite asks it once a label.
 	const auto zoomed = [&] { return static_cast<uint8_t>(virtual_at(c, depth, globals::map, Map::zoomed_slot)) != 0; };
-	const auto rgb565 = [&](uint32_t at) { return virtual_at(c, at, rc::rd32(c.mem, globals::jgl), 0xb4) == 1; };
 	const auto tile = [&](int32_t i) { return Tile(c, method_at(c, depth, civ3_map_tile, globals::map, {u32(i)})); };
 	const auto fill = [&](uint32_t rect, uint32_t color, uint32_t percent) {
 		if (const uint32_t jgl = rc::rd32(c.mem, surface + 4)) virtual_at(c, depth, jgl, jgl_surface::tint, {rect, color, percent});
@@ -96,8 +95,7 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 		rc::wr32(c.mem, rect + 0xc, u32(bottom));
 	};
 	const auto style = [&] {
-		const uint32_t color = rgb565(depth) ? 0x8000ffffu : 0x80007fffu;
-		method_at(c, depth, civ3_surface_set_style0, surface, {color, 0xffffffff, 2, 2});
+		method_at(c, depth, civ3_surface_set_style0, surface, {0x80007fffu, 0xffffffff, 2, 2});
 	};
 	const auto has_tech = [&](int32_t owner, int32_t good) {
 		const biq::Resource g = Ptr<biq::Resource>(c.mem, globals::scenario_goods)[u32(good)];
@@ -168,7 +166,6 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 		};
 		box(name_box, -half - 4, half + 4, 0, 0xa);
 		style();
-		rgb565(depth);
 		fill(name_box, name_back, 0x32);
 		method_at(c, depth, civ3_surface_draw_text_in_rect, surface, {owner_text, name_box, length(c, owner_text)});
 		// The bands of the owner's colour and of the resource, its name in the
@@ -176,7 +173,7 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 		box(owner_band, -half - 4, half + 4, 0xa, 0xb);
 		fill(owner_band, method_at(c, depth, civ3_player_color, player(c, u32(owner)).addr), 0x19);
 		box(good_band, -half - 4, half + 4, 0xb, 0x15);
-		fill(good_band, rgb565(depth) ? 0x80004945u : 0x800024a5u, 0x19);
+		fill(good_band, 0x800024a5u, 0x19);
 		style();
 		if (has_good && has_tech(owner, good))
 			method_at(c, depth, civ3_surface_draw_text_in_rect, surface, {good_text, good_band, length(c, good_text)});

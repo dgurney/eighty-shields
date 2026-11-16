@@ -24,7 +24,7 @@ struct MapMessageLayout {
 	uint32_t font;                     // 0x008, the font its text is drawn in
 	uint32_t flags;                    // 0x00c, 0x80000000 as the turns start [what: not known]
 	int32_t back_color;                // 0x010, its text style's second colour, -1 as the turns start [guess: none]
-	uint32_t color;                    // 0x014, white: 0x8000ffff in RGB 565, else 0x80007fff
+	uint32_t color;                    // 0x014, white: 0x80007fff (RGB555's)
 	int32_t x;                         // 0x018, the tile it is shown above
 	int32_t y;                         // 0x01c
 	int32_t index;                     // 0x020, its slot in the animator's messages

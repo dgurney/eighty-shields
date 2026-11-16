@@ -42,7 +42,7 @@ pub fn guests() -> Vec<&'static str> {
 /// rectangle (0x30) and GetWindowRect (0x38), the present's (0xa4) and the screen's size.
 pub const JGL_SLOTS: Slots = &[
     (0x78, "drawing_new_palette"), (0x80, "drawing_new_sprite"), (0x90, "drawing_ok1"), (0x94, "drawing_destroy_sprite"), (0x9C, "drawing_ok3"),
-    (0xA0, "drawing_get_scale"), (0xB4, "drawing_rgb565"), (0xB8, "drawing_ok0"), (0xBC, "drawing_ok0"), (0xC0, "drawing_ok2"), (0xC4, "drawing_ok0"),
+    (0xA0, "drawing_get_scale"), (0xB4, "jgl_is_rgb565"), (0xB8, "drawing_ok0"), (0xBC, "drawing_ok0"), (0xC0, "drawing_ok2"), (0xC4, "drawing_ok0"),
     (0x28, "thiscall4"), (0x2C, "thiscall2"), (0x30, "thiscall1"), (0x38, "window_host_rect"), (0xA4, "thiscall1"), (0xA8, "jgl_width"), (0xAC, "jgl_height"),
 ];
 
@@ -233,10 +233,11 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(rect(cx, r)?)
         }
         "window-tooltip-defaults" => {
-            // ui_defaults: the tooltips' font (startup's) and fill colour; +0x18 is never set.
+            // ui_defaults: the tooltips' font (startup's) and fill colour (fonts_init's white,
+            // RGB555's: civ3/game/install.cpp); +0x18 is never set.
             let mut result = whole(&[0; 0xA4]);
             result.put(0, &d(drawing::value_int(cx, "drawing-font", None)?));
-            result.put(0x10, &d(cx.rng.choice(&[0x80000000, 0x8000FFFF, 0xC0])));
+            result.put(0x10, &d(cx.rng.choice(&[0x80000000, 0x80007FFF, 0xC0])));
             Ok(Val::Bytes(result))
         }
         "window-tip-text" => {

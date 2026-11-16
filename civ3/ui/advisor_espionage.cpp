@@ -208,7 +208,6 @@ void espionage_screen_setup(rc::Cpu& c, uint32_t self, int32_t row) {
 		return;
 	}
 	rc::wr8(c.mem, self + S::restart, 0);
-	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
 	method_at(c, depth, civ3_form_clear, self, {0x80000000});
 	const auto make_button = [&](uint32_t at, int32_t id, int32_t x, uint32_t sprites, uint32_t tooltip) {
 		const Button button(c, self + at);
@@ -299,15 +298,14 @@ void espionage_screen_draw(rc::Cpu& c, uint32_t self) {
 	const auto draw_keyed = [&](uint32_t sprite, int32_t x, int32_t y, int32_t key) {
 		call_method(c, civ3_sprite_draw_keyed, self + sprite, {hit, u32(x), u32(y), u32(key), 0});
 	};
-	const auto rgb565 = [&] { return call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4) == 1; };
 	const auto style = [&](uint32_t color) { call_method(c, civ3_surface_set_style0, surface, {color, ~0u, 2, 2}); };
-	const auto black = [&] {
-		call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4);
-		style(0x80000000);
-	};
-	const auto yellow = [&] { style(rgb565() ? 0x8000ffb9 : 0x80007fd9); };
-	const auto white = [&] { style(rgb565() ? 0x8000ffff : 0x80007fff); };
-	const auto grey = [&] { style(rgb565() ? 0x8000ad55 : 0x800056b5); };
+	// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
+	// for each, even black, which answers 0 (jgl/include/jgl/surface.h,
+	// SurfaceFormat).
+	const auto black = [&] { style(0x80000000); };
+	const auto yellow = [&] { style(0x80007fd9); };
+	const auto white = [&] { style(0x80007fff); };
+	const auto grey = [&] { style(0x800056b5); };
 	const auto font = [&](uint32_t size) { return call(c, civ3_font_get, {size, 0, 0}); };
 	const auto set_font = [&](uint32_t size) { call_method(c, civ3_surface_set_font, surface, {font(size), 0, 0, 0}); };
 	const auto text = [&](uint32_t at, int32_t x, int32_t y) {

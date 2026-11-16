@@ -116,18 +116,15 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 int32_t i32(rc::Cpu& c, uint32_t at) { return static_cast<int32_t>(rc::rd32(c.mem, at)); }
 
-uint32_t jgl_mode(rc::Cpu& c) { return call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4); }
-
-// A colour of the drawing's, in the screen's pixels' format.
-uint32_t pixel(rc::Cpu& c, uint32_t r, uint32_t g, uint32_t b) {
+// A colour of the drawing's. Its colours are RGB555's: the originals ask
+// jgl's IsRGB565 (slot 0xb4) for each, which answers 0
+// (jgl/include/jgl/surface.h, SurfaceFormat).
+uint32_t pixel(uint32_t r, uint32_t g, uint32_t b) {
 	r &= 0xff;
 	g &= 0xff;
 	b &= 0xff;
-	return jgl_mode(c) == 1 ? 0x80000000u | (r >> 3) << 11 | (g >> 2) << 5 | b >> 3 : 0x80000000u | (r >> 3) << 10 | (g >> 3) << 5 | b >> 3;
+	return 0x80000000u | (r >> 3) << 10 | (g >> 3) << 5 | b >> 3;
 }
-
-// One of two colours by the screen's pixels' format.
-uint32_t either(rc::Cpu& c, uint32_t wide, uint32_t narrow) { return jgl_mode(c) == 1 ? wide : narrow; }
 
 // Whether the float at `at` is above 0, by the x87's compare, whose condition
 // codes the original leaves behind.
@@ -213,17 +210,17 @@ void spaceship_screen_animate(rc::Cpu& c, Form self) {
 		const auto add_glow = [&] {
 			Field<float>(c.mem, alpha).set(static_cast<float>(static_cast<double>(glow) + static_cast<double>(Field<float>(c.mem, alpha).get())));
 		};
-		const auto lit = [&] { rc::wr32(c.mem, color, pixel(c, lit_r, lit_g, lit_b)); };
+		const auto lit = [&] { rc::wr32(c.mem, color, pixel(lit_r, lit_g, lit_b)); };
 		const auto brightest = [&] {
 			add_glow();
-			rc::wr32(c.mem, color, pixel(c, u32(r) + lit_r, u32(g) + lit_g, u32(b) + lit_b));
+			rc::wr32(c.mem, color, pixel(u32(r) + lit_r, u32(g) + lit_g, u32(b) + lit_b));
 		};
 		const auto blend = [&](double share) {
 			// Blue, green and red in that order, as the x87's truncations are.
 			const uint32_t mix_b = lit_b + static_cast<uint32_t>(rc::fist_trunc<int64_t>(c, static_cast<double>(b) * share));
 			const uint32_t mix_g = lit_g + static_cast<uint32_t>(rc::fist_trunc<int64_t>(c, static_cast<double>(g) * share));
 			const uint32_t mix_r = lit_r + static_cast<uint32_t>(rc::fist_trunc<int64_t>(c, static_cast<double>(r) * share));
-			const uint32_t mixed = pixel(c, mix_r, mix_g, mix_b);
+			const uint32_t mixed = pixel(mix_r, mix_g, mix_b);
 			add_glow();
 			rc::wr32(c.mem, color, mixed);
 		};
@@ -270,10 +267,10 @@ void spaceship_screen_draw(rc::Cpu& c, Form self) {
 	// button's art with the close button's.
 	uint32_t sprite;
 	if ((built() & all_parts) == all_parts) {
-		set_style(c, surface, either(c, 0x8000f721, 0x80007b81));
+		set_style(c, surface, 0x80007b81);
 		sprite = f + Ship::launched_sprites + (spot() == launch_spot ? 0x2c : 0);
 	} else {
-		set_style(c, surface, either(c, 0x80004479, 0x80002239));
+		set_style(c, surface, 0x80002239);
 		sprite = f + Ship::launch_sprites + (spot() == launch_spot ? 0x2c : 0);
 		draw_at(c, surface, globals::exit_box_sprite, left + 0x3b8, top + 0x2ce);
 		draw_at(c, surface, globals::close_button_sprites + (spot() == close_spot ? 0x2c : 0), left + 0x3d5, top + 0x2dd);
@@ -282,7 +279,7 @@ void spaceship_screen_draw(rc::Cpu& c, Form self) {
 	if (launch_text) draw_centered(c, surface, launch_text, left + 0x35a, top + 0x1f6 - i32(c, rc::rd32(c.mem, f + Ship::font) + 0x10) / 2);
 	draw_at(c, surface, f + Ship::info_sprites + (spot() == info_spot ? 0x2c : 0), left + 0x319, top + 0x171);
 	call_method(c, civ3_surface_set_font, surface, {rc::rd32(c.mem, f + Ship::font), 0, 0, 0});
-	set_style(c, surface, either(c, 0x80004479, 0x80002239));
+	set_style(c, surface, 0x80002239);
 	const int32_t line_height = i32(c, rc::rd32(c.mem, surface + 0x5c) + 0x10);
 	if (const uint32_t info = label(c, 0x72c)) draw_left(c, surface, info, left + 0x341, (0x20 - line_height) / 2 + top + 0x171);
 	call_method(c, civ3_surface_reset_links, surface);
@@ -305,7 +302,7 @@ void spaceship_screen_draw(rc::Cpu& c, Form self) {
 				call_method(c, civ3_sprite_draw_tinted, part, {surface, u32(left), u32(top), rc::rd32(c.mem, alpha), 0, 0});
 		}
 	}
-	set_style(c, surface, either(c, 0x80004479, 0x80002239));
+	set_style(c, surface, 0x80002239);
 	const uint32_t font = rc::rd32(c.mem, f + Ship::font);
 	call_method(c, civ3_surface_set_font, surface, {font, font, font, rc::rd32(c.mem, f + Ship::underlined_font)});
 	if (const uint32_t text = label(c, 0x6dc)) draw_centered(c, surface, text, left + 0xf1, top + 0x1ff);
@@ -344,16 +341,16 @@ void spaceship_screen_draw(rc::Cpu& c, Form self) {
 			call_method(c, civ3_window_fill_rect, f, {u32(at_x), u32(at_y), u32(width), u32(height), color});
 		};
 		const bool some = above_zero(c, progress);
-		fill(x, y + 2, 0x8e, 8, some ? either(c, 0x8000cac6, 0x80006566) : either(c, 0x80006330, 0x80003190));
+		fill(x, y + 2, 0x8e, 8, some ? 0x80006566 : 0x80003190);
 		rc::wr8(c.mem, globals::temp_str, 0);
 		if (!some && i32(c, f + Ship::city + 4 * k) == -1) {
 			civ3::crt::format(c, globals::temp_str, globals::str_spaceship_unbuilt, civ3::crt::string_arg(c, label(c, 0x6f8)));
 			draw_left(c, surface, globals::temp_str, x + 0x9b, y);
-			fill(x + 1, y + 3, 0x8c, 6, either(c, 0x80003188, 0x800018c8));
+			fill(x + 1, y + 3, 0x8c, 6, 0x800018c8);
 		} else {
 			draw_at(c, surface, f + Ship::bar, x + 1, y + 3);
 			if (built() >> k & 1) {
-				set_style(c, surface, either(c, 0x80001783, 0x80000bc3));
+				set_style(c, surface, 0x80000bc3);
 				append(c, label(c, 0x6f4));
 				draw_left(c, surface, globals::temp_str, x + 0x9b, y);
 			} else {
@@ -379,7 +376,7 @@ void spaceship_screen_draw(rc::Cpu& c, Form self) {
 				rc::fcom(c, static_cast<double>(share), 1.0);
 				const double whole = static_cast<double>(share) < 1.0 ? static_cast<double>(share) : 1.0;
 				const int32_t start = x - static_cast<int32_t>(rc::fist_trunc<int64_t>(c, whole * -140.0)) + 1;
-				fill(start, y + 3, x - start + 0x8d, 6, either(c, 0x80003188, 0x800018c8));
+				fill(start, y + 3, x - start + 0x8d, 6, 0x800018c8);
 				draw_left(c, surface, globals::temp_str, x + 0x9b, y);
 			}
 		}
@@ -682,7 +679,6 @@ void spaceship_screen_load(rc::Cpu& c, Form self) {
 	method_at(c, depth, civ3_surface_fill, spots, {0, 0, sw, sh, u32(no_spot)});
 	rc::wr32(c.mem, f + Ship::font, call_at(c, depth, civ3_font_get, {0xe, 0, 0}));
 	rc::wr32(c.mem, f + Ship::underlined_font, call_at(c, depth + 0xc, civ3_font_get, {0xe, 4, 0}));
-	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565);
 	method_at(c, depth, civ3_surface_set_style_brackets, f + Form::surface_at, {0x8000001f, 0xffffffffu, 2, 2});
 	rc::wr32(c.mem, f + Ship::built, 0);
 	for (uint32_t k = 0; k < 10; ++k) {

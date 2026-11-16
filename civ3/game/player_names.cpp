@@ -41,15 +41,14 @@ void set_gender(Cpu& c, int32_t gender) {
 // Whether a text is set: its first byte, as the original tests it.
 template <size_t N> bool set(const civ3::Text<N>& t) { return rc::rd8(t.mem, t.addr) != 0; }
 
-// A colour scheme's palette entry, as an opaque pixel of the screen's format
-// (jgl's IsRGB565). A scheme's palette always has its jgl palette; without
-// one the original reads the bytes at address 0.
+// A colour scheme's palette entry, as an opaque RGB555 pixel: the original
+// asks jgl's IsRGB565 (slot 0xb4), which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat). A scheme's palette always has its jgl palette; without one
+// the original reads the bytes at address 0.
 uint32_t scheme_pixel(Cpu& c, int32_t scheme, uint32_t entry) {
 	const uint32_t palette = rc::rd32(c.mem, rc::rd32(c.mem, civ3::globals::player_palettes + 4 * u32(scheme)) + 4);
 	const uint32_t rgb = palette ? civ3::call_virtual(c, palette, 0x20, {entry}) : 0;
 	const uint32_t r = rc::rd8(c.mem, rgb), g = rc::rd8(c.mem, rgb + 1), b = rc::rd8(c.mem, rgb + 2);
-	const bool rgb565 = civ3::call_virtual(c, rc::rd32(c.mem, civ3::globals::jgl), civ3::jgl_object::is_rgb565) == 1;
-	if (rgb565) return ((r >> 3 | 0xfff00000u) << 6 | g >> 2) << 5 | b >> 3;
 	return ((r >> 3 | 0xffe00000u) << 5 | g >> 3) << 5 | b >> 3;
 }
 

@@ -175,20 +175,15 @@ void draw_offer_heads(rc::Cpu& c, DiplomacyForm self) {
 }
 
 // The grey of a deal's item that still binds: the fewer turns, the darker.
-// The original asks for the screen's format seven times.
+// Its level is 0x8000294a's green, RGB555's: the original asks jgl's
+// IsRGB565 (slot 0xb4) seven times, which answers 0
+// (jgl/include/jgl/surface.h, SurfaceFormat).
 uint32_t binding_grey(rc::Cpu& c, int32_t end_turn) {
-	const auto level = [&] {
-		const int32_t grey = static_cast<int32_t>(rgb565(c) ? 0x8000528au : 0x8000294au);
-		return rgb565(c) ? u32(grey >> 3) & 0xfc : u32(grey >> 2) & 0xf8;
-	};
-	rgb565(c);
-	rgb565(c);
-	const uint32_t step = level();
+	constexpr uint32_t level = (0x8000294au >> 2) & 0xf8;
 	const int32_t turn = the_game(c).turn();
-	const uint32_t full = level();
-	const int32_t faded = static_cast<int32_t>((u32(turn) - u32(end_turn) + 0x14) * step) / 0x14;
-	const uint32_t grey = (full - u32(faded)) & 0xff;
-	return pixel(c, grey, grey, grey);
+	const int32_t faded = static_cast<int32_t>((u32(turn) - u32(end_turn) + 0x14) * level) / 0x14;
+	const uint32_t grey = (level - u32(faded)) & 0xff;
+	return pixel(grey, grey, grey);
 }
 
 // The deals in force: each deal's items of both sides side by side, from the

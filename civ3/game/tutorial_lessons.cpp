@@ -418,8 +418,9 @@ void draw_pointer(rc::Cpu& c, Tutorial self, int32_t x1, int32_t y1, int32_t x2,
 	call_at(c, depth + 4, civ3_window_show, {window});
 	method_at(c, depth, civ3_opengl_init, lines, {window + Form::surface_at});
 	method_at(c, depth, civ3_opengl_set_line_width, lines, {4});
-	const bool rgb565 = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4) == 1;
-	method_at(c, depth, civ3_opengl_set_color, lines, {rgb565 ? 0x8000f800u : 0x80007c00u});
+	// Red, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
+	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
+	method_at(c, depth, civ3_opengl_set_color, lines, {0x80007c00u});
 	method_at(c, depth, civ3_opengl_set_opacity, lines, {0xff});
 	method_at(c, depth, civ3_opengl_draw_line, lines, {u32(x1), u32(y1), u32(x2), u32(y2)});
 	call_at(c, depth, civ3_window_set_host, {globals::main_screen});

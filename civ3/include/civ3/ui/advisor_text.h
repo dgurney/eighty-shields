@@ -34,22 +34,16 @@ inline void temp_append_int(rc::Cpu& c, int32_t v) {
 
 inline uint32_t font(rc::Cpu& c, uint32_t size) { return call(c, civ3_font_get, {size, 0, 0}); }
 
-// jgl's IsRGB565, as the choice of the colour's two encodings asks it.
-inline uint32_t colour(rc::Cpu& c, uint32_t rgb565, uint32_t rgb555) {
-	return call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4) == 1 ? rgb565 : rgb555;
-}
-
-// The colour text and lines take next, with no shadow.
+// The colour text and lines take next, with no shadow. The advisors'
+// colours are RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4) for
+// each, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 inline void style(rc::Cpu& c, uint32_t surface, uint32_t rgb) {
 	call_method(c, civ3_surface_set_style0, surface, {rgb, ~0u, 2, 2});
 }
 
 constexpr uint32_t black = 0x80000000;
 
-inline void style_black(rc::Cpu& c, uint32_t surface) {
-	call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4);
-	style(c, surface, black);
-}
+inline void style_black(rc::Cpu& c, uint32_t surface) { style(c, surface, black); }
 
 inline void set_font(rc::Cpu& c, uint32_t surface, uint32_t f) {
 	call_method(c, civ3_surface_set_font, surface, {f, 0, 0, 0});

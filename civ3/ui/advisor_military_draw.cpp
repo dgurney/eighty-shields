@@ -300,7 +300,9 @@ void military_advisor_draw_map(rc::Cpu& c, uint32_t self, bool redraw, int32_t x
 		const uint32_t gl = globals::opengl_renderer;
 		method_at(c, depth, civ3_opengl_set_opacity, gl, {0xc0});
 		method_at(c, depth, civ3_opengl_set_line_width, gl, {1});
-		method_at(c, depth, civ3_opengl_set_color, gl, {shade(c, depth, 0x800007ffu, 0x800003ffu)});
+		// RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
+		// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
+		method_at(c, depth, civ3_opengl_set_color, gl, {0x800003ffu});
 		const uint32_t across = rc::rd32(c.mem, map_y) + t;
 		method_at(c, depth, civ3_opengl_draw_line, gl, {l, across, w() + l, across});
 		const uint32_t along = rc::rd32(c.mem, map_x) + l;

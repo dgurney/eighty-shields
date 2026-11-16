@@ -962,10 +962,10 @@ void domestic_advisor_draw_cities(rc::Cpu& c, Form self) {
 		}
 		// The city's name: the row under the mouse's colour, else in disorder's, and bold by its flag.
 		if (field(c, self, hover_row_at) == k) {
-			style(c, surface, colour(c, 0x8000b2e0, 0x80005960));
+			style(c, surface, 0x80005960);
 		} else {
 			f = call(c, civ3_font_get, {0xc, rd(c, city + 0x34) & 1 ? 2u : 0u, 0});
-			if (rd(c, city + 0x30) & 1) style(c, surface, colour(c, 0x8000e8e4, 0x80007464));
+			if (rd(c, city + 0x30) & 1) style(c, surface, 0x80007464);
 			else style_black(c, surface);
 		}
 		draw_temp_at(c, surface, f, left + 0xf, y);
@@ -975,27 +975,27 @@ void domestic_advisor_draw_cities(rc::Cpu& c, Form self) {
 		int32_t x = left + 0x9f;
 		const std::string divider = label(0x1a08);
 		line_at(divider, f, x, y);
-		style(c, surface, colour(c, 0x8000e8e4, 0x80007464));
+		style(c, surface, 0x80007464);
 		line_right(number(rds(c, city + 0x244)), x, y);
-		style(c, surface, colour(c, 0x80007264, 0x80003924));
+		style(c, surface, 0x80003924);
 		line_at(number(rds(c, city + 0x250)), rd(c, self.addr + 0x3eb4), x + 4, y);
 		x += 0x2a;
 		style_black(c, surface);
 		line_at(divider, f, x, y);
-		style(c, surface, colour(c, 0x8000e8e4, 0x80007464));
+		style(c, surface, 0x80007464);
 		line_right(number(rds(c, city + 0x248)), x, y);
-		style(c, surface, colour(c, 0x80002992, 0x800014d2));
+		style(c, surface, 0x800014d2);
 		line_at(number(rds(c, city + 0x254)), rd(c, self.addr + 0x3eb4), x + 4, y);
 		x += 0x2a;
 		style_black(c, surface);
 		line_at(divider, f, x, y);
-		style(c, surface, colour(c, 0x8000e8e4, 0x80007464));
+		style(c, surface, 0x80007464);
 		line_right(number(rds(c, city + 0x24c)), x, y);
 		style_black(c, surface);
 		line_at(number(rds(c, city + 0x258)), rd(c, self.addr + 0x3eb4), x + 4, y);
 		x += 0x42;
 		// Its upkeep, under a government that charges one.
-		style(c, surface, colour(c, 0x8000e8e4, 0x80007464));
+		style(c, surface, 0x80007464);
 		const uint32_t owner = rc::rd8(c.mem, city + 0x28);
 		const uint32_t government = rd(c, globals::players_government + owner * player_size);
 		const bool charged = rd(c, rd(c, globals::scenario_governments) + government * 0x1e8 + 0x14) != 0;
@@ -1004,14 +1004,14 @@ void domestic_advisor_draw_cities(rc::Cpu& c, Form self) {
 		style_black(c, surface);
 		line_at(divider, f, x, y);
 		const int32_t content = s32(call_method(c, civ3_city_citizens_in_mood, city, {0}));
-		style(c, surface, colour(c, 0x80004479, 0x80002239));
+		style(c, surface, 0x80002239);
 		line_right(number(content), x, y);
 		line_at(number(s32(call_method(c, civ3_city_citizens_in_mood, city, {1}))), rd(c, self.addr + 0x3eb4), x + 4, y);
 		x += 0x2a;
-		style(c, surface, colour(c, 0x80009131, 0x80004891));
+		style(c, surface, 0x80004891);
 		line_centered(number(s32(call_method(c, civ3_city_net_commerce, city, {1, 1}))), x, y);
 		x += 0x2c;
-		style(c, surface, colour(c, 0x800083c0, 0x800041e0));
+		style(c, surface, 0x800041e0);
 		line_centered(number(s32(call_method(c, civ3_city_net_commerce, city, {2, 0}))), x, y);
 		direct<city_draw_citizens>(c, City(c, city), surface, UiRect(c, self.addr + order_boxes_at + 16 * row), uint8_t{1});
 		x += 5 + 0x13b;
@@ -1023,7 +1023,7 @@ void domestic_advisor_draw_cities(rc::Cpu& c, Form self) {
 		if (kind == 1) temp_append_at(c, rd(c, globals::scenario_buildings) + which * 0x110 + 0x44);
 		else if (kind == 2) temp_append_at(c, rd(c, globals::scenario_unit_types) + which * 0x138 + 8);
 		const uint32_t build_font = call(c, civ3_font_get, {0xa, rd(c, city + 0x34) & 0x10 ? 2u : 0u, 0});
-		style(c, surface, colour(c, 0x80002992, 0x800014d2));
+		style(c, surface, 0x800014d2);
 		set_font(c, surface, font(c, 0xa));
 		const int32_t room = 0x3b6 - x;
 		fit_cutting(c, 0, temp, surface, room);
@@ -1071,7 +1071,7 @@ void domestic_advisor_draw_income(rc::Cpu& c, Form self) {
 	const int32_t line_step = height(f) * 2 - 2;
 	gold_line(0x9c8, f, y + line_step, direct<game::player_small_wonder_income>(c, player));
 	const uint32_t title = font(c, 0xe);
-	style(c, surface, colour(c, 0x80001bc5, 0x80000de5));
+	style(c, surface, 0x80000de5);
 	temp_clear(c);
 	temp_append_at(c, self.addr + labels_at);
 	temp_append(c, " ");
@@ -1102,7 +1102,7 @@ void domestic_advisor_draw_income(rc::Cpu& c, Form self) {
 	const int32_t last_step = height(f) * 2 - 2;
 	temp_clear(c);
 	cost_line(y + last_step, s32(call_method(c, civ3_player_gold_paid, player)), 0xedc);
-	style(c, surface, colour(c, 0x8000e8e4, 0x80007464));
+	style(c, surface, 0x80007464);
 	const uint32_t expenses = font(c, 0xe);
 	temp_clear(c);
 	temp_append_at(c, self.addr + 0xacc);
@@ -1116,18 +1116,18 @@ void domestic_advisor_draw_income(rc::Cpu& c, Form self) {
 	const auto income = s32(call_method(c, civ3_player_compute_income, player));
 	uint32_t word;
 	if (income < 0) {
-		style(c, surface, colour(c, 0x8000e8e4, 0x80007464));
+		style(c, surface, 0x80007464);
 		word = 0x12ec;
 	} else if (income == 0) {
 		style_black(c, surface);
 		word = 0x11e8;
 	} else {
-		style(c, surface, colour(c, 0x80001bc5, 0x80000de5));
+		style(c, surface, 0x80000de5);
 		word = 0x10e4;
 	}
 	temp_append_at(c, self.addr + word);
 	draw_temp_at(c, surface, big, 0x187, 0xc6);
-	style(c, surface, colour(c, 0x80006b54, 0x800035b4));
+	style(c, surface, 0x800035b4);
 	temp_clear(c);
 	const uint32_t net = font(c, 0xe);
 	temp_append_at(c, self.addr + 0x2c50);
@@ -1148,7 +1148,7 @@ void domestic_advisor_draw_income(rc::Cpu& c, Form self) {
 	temp_append_at(c, self.addr + 0x2228);
 	draw_temp_centered(c, surface, net, 0x4b, 0xc6, 0xa3);
 	// What the player researches, and in how many turns.
-	style(c, surface, colour(c, 0x80009131, 0x80004891));
+	style(c, surface, 0x80004891);
 	temp_clear(c);
 	const uint32_t science = font(c, 0xc);
 	const int32_t research = rds(c, player_of(c, globals::players_research));
@@ -1364,7 +1364,8 @@ void domestic_advisor_arrange(rc::Cpu& c, Form self) {
 
 void domestic_advisor_draw_government(rc::Cpu& c, Form self) {
 	const uint32_t surface = surface_of(self);
-	call_virtual(c, rd(c, globals::jgl), 0xb4);
+	// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and doesn't
+	// use the answer.
 	call_method(c, civ3_surface_set_style0, surface, {0x80000000u, ~0u, 2, 2});
 	const auto label = [&](uint32_t text, uint32_t box) {
 		temp_clear(c);

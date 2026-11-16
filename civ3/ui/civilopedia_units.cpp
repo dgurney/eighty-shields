@@ -39,7 +39,7 @@ void civilopedia_unit_page(rc::Cpu& c, CivilopediaEntry self) {
 	const Page page(c, depth);
 	const biq::UnitType t = unit_type(c, self.record());
 	record_at(self) = t.addr;
-	page.head(self, 0x80000010, 0x80000010);
+	page.head(self, 0x80000010);
 	page.blue_links();
 	page.read_texts(self, reader, key);
 	if (Page::describes(self)) {
@@ -152,7 +152,7 @@ void civilopedia_unit_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int3
 }
 
 void civilopedia_unit_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t window) {
-	small_ground(c, window, x, y, blue, blue);
+	small_ground(c, window, x, y, blue);
 	if (self.small_picture().get().empty()) draw_scaled(c, unit_icon(c, self), window_surface(window), x + 2, y + 2, 0x20);
 	else draw_file(c, self.small_picture().addr, window_surface(window), x + 2, y + 2);
 }

@@ -72,7 +72,6 @@ void advisor_draw(rc::Cpu& c, Advisor self) {
 	if (kind(c, self) == 6) return;
 	const uint32_t surface = self.addr + Form::surface_at, temp = globals::temp_str;
 	const auto font = [&](uint32_t style) { return call(c, civ3_font_get, {0xc, style, 0}); };
-	const auto rgb565 = [&] { return call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4) == 1; };
 	const auto style = [&](uint32_t color) { call_method(c, civ3_surface_set_style0, surface, {color, ~0u, 2, 2}); };
 	const auto append_to_temp = [&](uint32_t text) {
 		rc::wr8(c.mem, temp, 0);
@@ -82,16 +81,16 @@ void advisor_draw(rc::Cpu& c, Advisor self) {
 	const uint32_t bold = font(2), italic = font(1), plain = font(0);
 	call_method(c, civ3_surface_set_font, surface, {plain, italic, bold, 0});
 	if (!self.fading()) self.fade() = 0;
-	// The fade's grey in the screen's format, with a solid colour's top bit.
+	// The fade's grey, RGB555's, with a solid colour's top bit: the original
+	// asks jgl's IsRGB565 (slot 0xb4) for it and for each colour after, even
+	// black, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 	const uint32_t grey = static_cast<uint8_t>(self.fade());
-	const uint32_t red = grey >> 3;
-	const uint32_t high = rgb565() ? (red | 0xfff00000u) << 6 | grey >> 2 : (red | 0xffe00000u) << 5 | grey >> 3;
-	style(high << 5 | grey >> 3);
+	style(((grey >> 3 | 0xffe00000u) << 5 | grey >> 3) << 5 | grey >> 3);
 	append_to_temp(direct<advisor_word>(c, AdvisorWords(c, globals::advisor_words), kind(c, self)));
 	call_method(c, civ3_surface_draw_wrapped_at, surface, {temp, 0x32c, 0x75, 0xbe});
 
 	// "More" in bold red, against the box's right.
-	style(rgb565() ? 0x8000f800u : 0x80007c00u);
+	style(0x80007c00u);
 	call_method(c, civ3_surface_set_font, surface, {font(2), 0, 0, 0});
 	append_to_temp(call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer,
 	                           {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + label_more)}));
@@ -99,7 +98,6 @@ void advisor_draw(rc::Cpu& c, Advisor self) {
 	call_method(c, civ3_surface_draw_text, surface,
 	            {temp, 0x3e6 - width, 0xdf, static_cast<uint32_t>(std::strlen(ptr(c, temp)))});
 	call_method(c, civ3_surface_set_font, surface, {font(0), 0, 0, 0});
-	call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4);
 	style(0x80000000u);
 }
 

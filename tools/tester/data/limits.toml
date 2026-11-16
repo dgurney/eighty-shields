@@ -2704,10 +2704,6 @@ lo = 0
 hi = 1074
 why = "the drawing order's count: windows_update (0x00607ec0) clears it and windows_append_drawing_order adds each shown window of the open roots with no check (0x00607ea7..0x00607eb4), into the 1074 dwords at 0x00cac338 before the count; 0 before the first update and with no shown window"
 
-["g:color_key"]
-values = [-2147420129, -2147451873]
-why = "the colour key that start-up sets by jgl's pixel format (slot 0xb4 at 0x0056c463): 0x8000f81f for RGB565, else 0x80007c1f"
-
 ["g:window_cursor_x"]
 lo = -31
 hi = 8191
@@ -3203,10 +3199,6 @@ why = "whether the window under the mouse holds a press: the left press's routin
 values = [0, 5550224]
 why = "0 until title_load_art first runs (0x0054b1bc, its only writer), which sets popup_paint_background (0x0054b090); the static popups are made before (choice_grid_construct's record has it 0)"
 
-["g:choice_grid_frame_color"]
-values = [0, -2147449856, -2147466752]
-why = "0 until ui_styles_init (0x0054d34a, its only writer) sets the colour 128, 128, 0 of 0x0048d180, which is 0x80008400 for jgl's 565 pixels and 0x80004200 for its 555 (0x0048d19f); the static popups' grids are made before (choice_grid_construct's record has it 0)"
-
 ["g:popup_owner"]
 values = [0]
 why = "0 until popup_set_owner (0x006141bc, its only writer) first gives the popups an owner"
@@ -3321,14 +3313,6 @@ why = "a choice's id: 0x0052378b passes one it computes, popup_add_choice's tail
 ["choice_list_add:s0"]
 values = [0]
 why = "popup_add_choice's tail jump (0x006193d9) passes its callers' text, which the code does not test for none: the label lookup 0x0060f6a0 gives 0 for an index past its table"
-
-["window_set_text_color:s0"]
-values = [-2147483648, -2147418183, -2147450919]
-why = "six calls push 0x80000000, 0x0059d39a a colour it computes; 0x8000ffb9 and 0x80007fd9 are one colour's 565 and 555 forms, by jgl's pixel format"
-
-["list_set_selected_text_style:s0"]
-values = [-2147483648, -2147449840, -2147466736]
-why = "four calls push 0x80000000, 0x0041cf46 one its screen keeps (+0x7c80); 0x80008410 and 0x80004210 are one grey's 565 and 555 forms, by jgl's pixel format"
 
 ["list_part_select_id:s0"]
 lo = -2147483648
@@ -3466,14 +3450,6 @@ why = "its one call (0x004e2b62) passes the word at 0x009c733c, unchecked"
 lo = -1
 hi = 2
 why = "the value that the popups' slot passes (called through their vtables), unchecked"
-
-["popup_set_choices_word_14e0:s0"]
-values = [-2147437856, -2147460768]
-why = "its one call (0x0049f415) passes a colour it computes; 0x8000b2e0 and 0x80005960 are one colour's 565 and 555 forms, by jgl's pixel format"
-
-["popup_set_choices_word_14e4:s0"]
-values = [-2147482729, -2147483177]
-why = "its one call passes a colour it computes; 0x80000397 and 0x800001d7 are one colour's 565 and 555 forms, by jgl's pixel format"
 
 ["popup_picture_set:s0"]
 values = [0]
@@ -5768,8 +5744,8 @@ why = "the player whose picture it is: a city's owner (the city screen's improve
 
 ["map_view_tint_land:s2"]
 lo = -2147483648
-hi = -2147418113
-why = "a player's civilization colour, 0x80000000 to 0x8000ffff: both callers (0x00578fba, 0x00579ec9) pass player_civ_color's (0x00578fb0, 0x00579eb9), scheme_pixel's (civ3/game/player_names.cpp), whose 0xfff00000 and 0xffe00000 masks shift out to leave bit 31 over the 16-bit pixel in both formats"
+hi = -2147450881
+why = "a player's civilization colour, 0x80000000 to 0x80007fff: both callers (0x00578fba, 0x00579ec9) pass player_civ_color's (0x00578fb0, 0x00579eb9), scheme_pixel's (civ3/game/player_names.cpp), whose 0xffe00000 mask shifts out to leave bit 31 over the RGB555 pixel, as jgl's IsRGB565 answers 0 (jgl/include/jgl/surface.h, SurfaceFormat)"
 
 ["g:popup_running"]
 mask = 0xFFFFFFFF

@@ -11,8 +11,8 @@
 //!   writes before it reads it (its value 0, the loader's: the instance's lock, the flavours'
 //!   relation type);
 //! - win-jgl: jgl's object, with the slots WinMain calls;
-//! - win-dim-jgl: jgl's object whose pixel format the dimmed tables ask (1 for RGB565, 2 for
-//!   555), as the explosions' shade tables' tests have it (shade_format);
+//! - win-dim-jgl: jgl's object whose IsRGB565 (slot 0xb4) the dimmed tables ask, which answers 0
+//!   (jgl_is_rgb565: every jgl surface is RGB555, jgl/include/jgl/surface.h, SurfaceFormat);
 //! - win-unit-art, win-screen-rect: the units' art at its global, and the screen's rectangle;
 //! - win-art-list: the units' art's lists before WinMain makes them: none, as the loader leaves
 //!   them (its only caller runs once, at the start), and allocations that hold (the lists'
@@ -131,7 +131,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             0
         }
         "win-jgl" | "win-dim-jgl" => {
-            let slots: &[(i64, &str)] = if k.base == "win-jgl" { &JGL_SLOTS } else { &[(0xb4, "shade_format")] };
+            let slots: &[(i64, &str)] = if k.base == "win-jgl" { &JGL_SLOTS } else { &[(0xb4, "jgl_is_rgb565")] };
             let size = slots.iter().map(|s| s.0).max().unwrap() + 4;
             let vtable = cx.lay.place(cx.rng, size, 0)?;
             for (slot, name) in slots {
@@ -139,12 +139,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             }
             // The tables' allocation, which the game writes through unchecked.
             cx.ctx.allocations_hold = true;
-            let jgl = cx.lay.place(cx.rng, 8, 0)?;
-            let format = match edge {
-                Some(e) => [1, 2][e % 2],
-                None => cx.rng.choice(&[1, 2]),
-            };
-            cx.st.write(jgl, &[d(vtable), d(format)].concat());
+            let jgl = cx.lay.place(cx.rng, 4, 0)?;
+            cx.st.write(jgl, &d(vtable));
             jgl
         }
         "win-unit-art" => {
@@ -198,7 +194,7 @@ pub fn module() -> Module {
                 ("jgl_set_mode4", None),
                 ("jgl_is_rgb565", None),
             ]),
-            KindDecl::new("win-dim-jgl", 2).guests(&[("shade_format", None)]).wide(),
+            KindDecl::new("win-dim-jgl", 1).guests(&[("jgl_is_rgb565", None)]).wide(),
             KindDecl::new("win-unit-art", 1),
             KindDecl::new("win-screen-rect", SIZES.len() as i64),
             KindDecl::new("win-art-list", 1),

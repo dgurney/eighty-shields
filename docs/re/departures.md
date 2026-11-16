@@ -404,7 +404,10 @@ reasons cite these sections by title, so a renamed section means updating them t
   5 to 13, as the files read would fill them, and the file reads made.
 - **Known:** `aerial_view_load_cultures`: no walls' case ran (0x0040e0da, 0x0040e0f0,
   0x0040e106, 0x0040e11c, 0x0040e132) and the walls' join did (0x0040e146); the call log and
-  those sprites only (#348).
+  those sprites only (#348). The tester's stubs answer the reads in turn, so the original's
+  reads of the palace's unnamed files also shift what its later claims and reads take (the
+  culture's fourth sheet, 0x0040db5d on), whose arts can be any building's: the view's claims
+  (`art_taken`, `art_of`) and any building's sprite and shadow may differ there too.
 
 ## A sentry's animation after a battle
 

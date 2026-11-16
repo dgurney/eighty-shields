@@ -350,14 +350,14 @@ void culture_advisor_draw_titles(rc::Cpu& c, Form self) {
 	temp_append_at(c, self.addr + labels_at);
 	draw_temp_at(c, surface, f, 0xed, 0x107);
 	label(0xcd4, f, 0x12d, 0x107);
-	style(c, surface, colour(c, 0x80002992, 0x800014d2));
+	style(c, surface, 0x800014d2);
 	label(labels_at, f, 0x180, 0x100);
 	int32_t y = rds(c, f + 0x10) + 0x107;
 	label(0x6bc, f, 0x180, y);
 	y -= rds(c, f + 0x10);
-	style(c, surface, colour(c, 0x800083c0, 0x800041e0));
+	style(c, surface, 0x800041e0);
 	label(0x8c4, f, 0x1cb, y);
-	style(c, surface, colour(c, 0x8000f324, 0x80007984));
+	style(c, surface, 0x80007984);
 	label(0xacc, f, 0x239, y);
 	temp_clear(c);
 	set_font(c, surface, font(c, 0x18));
@@ -393,8 +393,8 @@ void culture_advisor_draw_cities(rc::Cpu& c, Form self) {
 	for (uint32_t row = 0; slot(c, self, k) != -1 && row < rows; ++row, ++k) {
 		const uint32_t box = self.addr + row_boxes_at + 16 * row;
 		style_black(c, surface);
-		if (rd_field(c, self, hover_row_at) == row) style(c, surface, colour(c, 0x8000b2e0, 0x80005960));
-		if (field(c, self, selected_at) == k) style(c, surface, colour(c, 0x80000397, 0x800001d7));
+		if (rd_field(c, self, hover_row_at) == row) style(c, surface, 0x80005960);
+		if (field(c, self, selected_at) == k) style(c, surface, 0x800001d7);
 		const uint32_t f = font(c, 0xe);
 		const uint32_t city = city_at(c, slot(c, self, k));
 		temp_clear(c);
@@ -412,7 +412,7 @@ void culture_advisor_draw_cities(rc::Cpu& c, Form self) {
 		}
 		const auto fraction = static_cast<float>(rc::fop(c, static_cast<double>(culture), static_cast<double>(s32(next)), '/'));
 		if (culture > 0) {
-			const uint32_t rgb = colour(c, 0x8000de2a, 0x80006f0a);
+			const uint32_t rgb = 0x80006f0a;
 			rc::fpush(c, static_cast<double>(fraction));
 			rc::farith(c, 0, 69.0, '*', false);
 			const auto width = static_cast<uint32_t>(direct<crt::_ftol>(c));
@@ -444,7 +444,7 @@ void culture_advisor_draw_row(rc::Cpu& c, Form self, uint32_t city, int32_t row)
 	temp_append_int(c, rds(c, city + 0x5c));
 	draw_temp_centered(c, surface, f, 0x147, y, 0xa);
 	temp_clear(c);
-	style(c, surface, colour(c, 0x80002992, 0x800014d2));
+	style(c, surface, 0x800014d2);
 	temp_append_int(c, rds(c, city + 0x13c));
 	draw_temp_centered(c, surface, f, 0x191, y, 0xa);
 	temp_clear(c);
@@ -458,7 +458,7 @@ void culture_advisor_draw_row(rc::Cpu& c, Form self, uint32_t city, int32_t row)
 	direct_at<culture_city_points>(c, depth, screen_culture(c), city, gaddr<int32_t>(wonders), gaddr<int32_t>(others), gaddr<int32_t>(rest));
 	const int32_t earned_by_others = rds(c, others), earned_by_wonders = rds(c, wonders);
 	temp_clear(c);
-	style(c, surface, colour(c, 0x800083c0, 0x800041e0));
+	style(c, surface, 0x800041e0);
 	temp_append_int(c, earned_by_others);
 	draw_temp_centered(c, surface, f, 0x1eb, y, 0xa);
 	temp_clear(c);
@@ -466,7 +466,7 @@ void culture_advisor_draw_row(rc::Cpu& c, Form self, uint32_t city, int32_t row)
 	temp_append_at(c, self.addr + 0x9c8);
 	draw_temp_centered(c, surface, f, 0x21d, y, 0xa);
 	temp_clear(c);
-	style(c, surface, colour(c, 0x8000f324, 0x80007984));
+	style(c, surface, 0x80007984);
 	temp_append_int(c, earned_by_wonders);
 	draw_temp_centered(c, surface, f, 0x24f, y, 0xa);
 	temp_clear(c);
@@ -475,7 +475,7 @@ void culture_advisor_draw_row(rc::Cpu& c, Form self, uint32_t city, int32_t row)
 void culture_advisor_draw_total(rc::Cpu& c, Form self) {
 	const uint32_t surface = surface_of(self);
 	const uint32_t f = font(c, 0xc);
-	style(c, surface, colour(c, 0x80001bc5, 0x80000de5));
+	style(c, surface, 0x80000de5);
 	temp_clear(c);
 	temp_append_at(c, self.addr + 0x1c10);
 	draw_temp_centered(c, surface, f, 0x1ed, 0x74, 0xb0);
@@ -515,7 +515,7 @@ void culture_advisor_draw_buildings(rc::Cpu& c, Form self) {
 	// A wonder (or great wonder) in one colour, others in another.
 	const auto kind_colour = [&](uint32_t b) {
 		const uint32_t flags = rd(c, rd(c, globals::scenario_buildings) + b * building_size + 0xf0);
-		style(c, surface, !(flags & 4) && !(flags & 8) ? colour(c, 0x800083c0, 0x800041e0) : colour(c, 0x8000f324, 0x80007984));
+		style(c, surface, !(flags & 4) && !(flags & 8) ? 0x800041e0 : 0x80007984);
 	};
 	for (int32_t i = 0; i < rds(c, globals::scenario_building_count); ++i) {
 		const auto b = u32(i);
@@ -602,7 +602,7 @@ void culture_advisor_draw_map(rc::Cpu& c, Form self, bool redraw, int32_t x, int
 		const int32_t at_x = rds(c, px), at_y = rds(c, py);
 		call_method(c, civ3_opengl_set_opacity, globals::opengl_renderer, {0xc0});
 		call_method(c, civ3_opengl_set_line_width, globals::opengl_renderer, {1});
-		call_method(c, civ3_opengl_set_color, globals::opengl_renderer, {colour(c, 0x800007ff, 0x800003ff)});
+		call_method(c, civ3_opengl_set_color, globals::opengl_renderer, {0x800003ff});
 		const int32_t line_y = at_y + top;
 		call_method(c, civ3_opengl_draw_line, globals::opengl_renderer, {u32(left), u32(line_y), u32(rds(c, view + 0xb10) + left), u32(line_y)});
 		const int32_t line_x = left + at_x;

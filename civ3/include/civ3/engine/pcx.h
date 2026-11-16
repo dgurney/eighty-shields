@@ -202,12 +202,15 @@ struct Surface : View<Surface, SurfaceLayout> {
 // The vtable slots of jgl's object, which the global
 // `jgl` points to, that the surface's methods call, thiscall: a new jgl
 // surface of an owner (owner, flags), and the destruction of one (surface).
+// Its IsRGB565 (slot 0xb4), which the originals ask before most colours, is
+// `xor eax,eax; ret`: every surface is RGB555 (jgl/include/jgl/surface.h,
+// SurfaceFormat), so the hand-written code takes RGB555's colours and asks
+// it nothing.
 namespace jgl_object {
 inline constexpr uint32_t window = 0x20;      // (): the game's window (an HWND), which keys are posted to
 inline constexpr uint32_t instance = 0x24;    // (): the game's module (an HINSTANCE), as a window's GWL_HINSTANCE gives it [likely]
 inline constexpr uint32_t new_surface = 0x7c;
 inline constexpr uint32_t destroy_surface = 0x8c;
-inline constexpr uint32_t is_rgb565 = 0xb4;   // (): 1 where colours are RGB565, else RGB555
 } // namespace jgl_object
 
 // The vtable slots of jgl's surfaces that the decoders
@@ -247,7 +250,7 @@ inline constexpr uint32_t set_palette = 0xec; // (jgl palette)
 } // namespace jgl_surface
 
 // The clip RECT that jgl_surface::clip gives, and the pixel format that
-// jgl_surface::format gives: 0 for RGB555, 1 for RGB565.
+// jgl_surface::format gives (jgl::SurfaceFormat, jgl/include/jgl/surface.h).
 struct ClipLayout {
 	int32_t left, top, right, bottom;
 };
@@ -261,7 +264,7 @@ struct PixelFormatLayout {
 	static constexpr bool partial = true;
 
 	uint32_t bits;                     // 0x00
-	uint32_t rgb565;                   // 0x04, 0 for RGB555, 1 for RGB565
+	uint32_t rgb565;                   // 0x04, 0: RGB555, as every surface is
 };
 static_assert(offsetof(PixelFormatLayout, rgb565) == 0x04);
 struct PixelFormat : View<PixelFormat, PixelFormatLayout> {
@@ -273,7 +276,7 @@ struct PixelFormat : View<PixelFormat, PixelFormatLayout> {
 // the 16-bit decoder and lines convert palette indices through.
 namespace jgl_palette {
 inline constexpr uint32_t lut555 = 0x18;      // ()
-inline constexpr uint32_t lut565 = 0x1c;      // ()
+inline constexpr uint32_t lut565 = 0x1c;      // (): RGB565's, which no surface takes
 } // namespace jgl_palette
 
 } // namespace civ3

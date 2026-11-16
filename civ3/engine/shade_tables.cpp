@@ -13,8 +13,6 @@ CIV3_HAND_WRITTEN(pcx_read);
 
 namespace {
 
-// jgl's slot of its pixel format: 1 for RGB565, 555 otherwise.
-constexpr uint32_t format_slot = 0xb4;
 // A jgl palette's slot that copies its entries (buffer, first, count).
 constexpr uint32_t entries_slot = 0x10;
 
@@ -24,13 +22,11 @@ constexpr int32_t most_colours = 16;
 // The shades' tables before the blends'.
 constexpr int32_t shades = 15;
 
-bool rgb565(rc::Cpu& c) { return civ3::call_virtual(c, rc::rd32(c.mem, civ3::globals::jgl), format_slot) == 1; }
-
-// A colour of 8-bit components in the screen's format, as the original
-// packs it, which jgl's format slot is asked for each time.
-uint16_t pack(rc::Cpu& c, uint32_t r, uint32_t g, uint32_t b) {
-	return static_cast<uint16_t>(rgb565(c) ? (r >> 3) << 11 | (g >> 2) << 5 | b >> 3
-	                                       : (r >> 3) << 10 | (g >> 3) << 5 | b >> 3);
+// A colour of 8-bit components in the screen's format. The original asks
+// jgl's IsRGB565 (slot 0xb4) each time, which answers 0: RGB555
+// (jgl/include/jgl/surface.h, SurfaceFormat).
+uint16_t pack(uint32_t r, uint32_t g, uint32_t b) {
+	return static_cast<uint16_t>((r >> 3) << 10 | (g >> 3) << 5 | b >> 3);
 }
 
 struct Colour {
@@ -38,19 +34,17 @@ struct Colour {
 };
 
 // The tables' entries for every colour of 8-bit components a multiple of
-// 8: table `table`'s entry of the colour packed at (r, g, b), its index
-// asked of jgl's format first and its value second, the value's components
-// `start` and `step` scaled by 256 (the shift's arithmetic as the
-// original's, of signed sums).
+// 8: table `table`'s entry of the colour packed at (r, g, b), the value's
+// components `start` and `step` scaled by 256 (the shift's arithmetic as
+// the original's, of signed sums).
 template <typename Start>
 void fill(rc::Cpu& c, uint32_t out, uint32_t table, int32_t step, Start start) {
 	const uint32_t base = rc::rd32(c.mem, out);
 	for (int32_t r = 0, sr = start(0); r < 0x100; r += 8, sr += step) {
 		for (int32_t g = 0, sg = start(1); g < 0x100; g += 8, sg += step) {
 			for (int32_t b = 0, sb = start(2); b < 0x100; b += 8, sb += step) {
-				const uint16_t at = pack(c, static_cast<uint32_t>(r), static_cast<uint32_t>(g), static_cast<uint32_t>(b));
-				const uint16_t v = pack(c, static_cast<uint8_t>(sr >> 8), static_cast<uint8_t>(sg >> 8),
-				                        static_cast<uint8_t>(sb >> 8));
+				const uint16_t at = pack(static_cast<uint32_t>(r), static_cast<uint32_t>(g), static_cast<uint32_t>(b));
+				const uint16_t v = pack(static_cast<uint8_t>(sr >> 8), static_cast<uint8_t>(sg >> 8), static_cast<uint8_t>(sb >> 8));
 				rc::wr16(c.mem, base + 2 * (table + at), v);
 			}
 		}

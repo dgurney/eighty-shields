@@ -40,19 +40,16 @@ constexpr uint32_t plain_frame = 0x12c, plain_piece = 0x104;
 // Tabs move the pen to the next multiple of this many pixels.
 constexpr int32_t tab_stop = 30;
 
-// The colour set as the text's: with bit 31 an RGB colour of 16 bits, by
-// jgl's pixel format (asked again for each component, as the original
-// does), otherwise a palette index.
+// The colour set as the text's: with bit 31 an RGB555 colour, otherwise a
+// palette index. The original asks jgl's IsRGB565 (slot 0xb4) for each
+// component, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 void set_colour(rc::Cpu& c, uint32_t depth, uint32_t jgl, int32_t colour) {
 	if (colour >= 0) {
 		virtual_at(c, depth, jgl, jgl_surface::text_index, {static_cast<uint32_t>(colour)});
 		return;
 	}
-	const auto rgb565 = [&] {
-		return virtual_at(c, depth, rc::rd32(c.mem, civ3::globals::jgl), civ3::jgl_object::is_rgb565) == 1;
-	};
-	const uint32_t green = rgb565() ? colour >> 3 & 0xfc : colour >> 2 & 0xf8;
-	const uint32_t red = rgb565() ? colour >> 8 & 0xf8 : colour >> 7 & 0xf8;
+	const uint32_t green = colour >> 2 & 0xf8;
+	const uint32_t red = colour >> 7 & 0xf8;
 	virtual_at(c, depth, jgl, jgl_surface::text_rgb, {red, green, static_cast<uint32_t>(colour) << 3 & 0xff});
 }
 

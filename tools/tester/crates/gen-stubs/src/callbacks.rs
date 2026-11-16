@@ -61,13 +61,18 @@ fn callbacks_0(t: &mut Tables) {
     t.callback("thiscall7", g(7, rl(&["ret 28"])).this());
     t.callback("thiscall8", g(8, rl(&["ret 32"])).this());
     t.callback("thiscall10", g(0xa, rl(&["ret 40"])).this());
-    // The jgl object's window handle, size and pixel format (its slots 0x20,
-    // 0xa8, 0xac and 0xb4), and a jgl surface's colour key,
-    // width and height (its slots 0xc0, 0xd8 and 0xdc).
+    // The jgl object's window handle and size (its slots 0x20, 0xa8 and
+    // 0xac), and a jgl surface's colour key, width and height (its slots
+    // 0xc0, 0xd8 and 0xdc).
     t.callback("jgl_hwnd", g(0, rl(&["ret"])).this());
     t.callback("jgl_width", g(0, rl(&["ret"])).this());
     t.callback("jgl_height", g(0, rl(&["ret"])).this());
-    t.callback("jgl_is_rgb565", g(0, rl(&["ret"])).this());
+    // Its IsRGB565 (slot 0xb4), graphsy's 0x1003bf10, as it is: `xor eax,eax;
+    // ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h,
+    // SurfaceFormat; #378). It reads and writes nothing, so its calls are not
+    // logged and take no result, and hand-written code that leaves them out
+    // compares the same.
+    t.callback("jgl_is_rgb565", g(0, l(&["xor eax, eax", "ret"])).this().unrecorded());
     // Its instance (slot 0x24), and the display set to a size, depth and
     // refresh rate, or kept at a size (slots 0x58, 0x5c and 0x60), which
     // WinMain asks for (civ3/game/win_main.cpp).

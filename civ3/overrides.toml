@@ -3534,7 +3534,7 @@ window_jgl_hook_vtable = { address = 0x0067138c, size = 0x3c }
 window_pending_surface = { address = 0x00cacd78, size = 0x2b8 }
 window_screen_surface = { address = 0x00cad030, size = 0x2b8 }
 # The palette that the windows' surfaces are made in, the colour key (a
-# colour of bit 31, RGB565's magenta or RGB555's, set at start-up), the
+# colour of bit 31, RGB555's magenta, set at start-up), the
 # pointer's last place on the screen that the hit test starts from, and a
 # cell that the cursor's update sets as it shows a resize cursor, which
 # nothing reads.
@@ -8918,12 +8918,13 @@ level = "native"
 # The advisors' map view's tint of a land tile, which its refresh asks for
 # with a player's civilization colour (0x00578fba, 0x00579ec9, each after
 # player_civ_color at 0x00578fb0, 0x00579eb9): scheme_pixel's
-# (civ3/game/player_names.cpp), whose masks leave bit 31 set over a 16-bit
-# pixel in both formats, 0x80000000 to 0x8000ffff.
+# (civ3/game/player_names.cpp), whose mask leaves bit 31 set over an RGB555
+# pixel, 0x80000000 to 0x80007fff, as jgl's IsRGB565 answers 0
+# (jgl/include/jgl/surface.h, SurfaceFormat).
 [map_view_tint_land]
 address = 0x00578c30
-args = ["ecx=tint-view", "tint-target", "tint-tile", "one-of:0x80000000,0x80000092,0x80001234,0x80007f1f,0x8000aaaa,0x8000f81f,0x8000ffff"]
-globals = { map = "map-world", jgl = "either-format-jgl" }
+args = ["ecx=tint-view", "tint-target", "tint-tile", "one-of:0x80000000,0x80000092,0x80001234,0x80007f1f,0x80007fff"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4" }
 returns = "none"
 level = "readable"
 
@@ -18172,7 +18173,7 @@ level = "readable"
 
 [window_set_text_color]
 address = 0x60ca90
-args = ["ecx=list-box-base", "one-of:0x80000000,0x8000ffb9,0x80007fd9", "only-of:-1", "only-of:1", "only-of:1"]
+args = ["ecx=list-box-base", "one-of:0x80000000,0x80007fd9", "only-of:-1", "only-of:1", "only-of:1"]
 level = "readable"
 returns = "none"
 
@@ -18542,8 +18543,8 @@ level = "readable"
 # (0x0057ab56 to 0x0057aba4).
 [color_red_byte]
 address = 0x005508d0
-args = ["only-of:0,0x1f,0x7e0,0xf800,0x7fff,0xffff,0x80002515,0x80001295,0x80001c11,0x80000e11,0x8000026b,0x8000012b"]
-globals = { jgl = "either-format-jgl" }
+args = ["only-of:0,0x1f,0x7e0,0xf800,0x7fff,0xffff,0x80001295,0x80000e11,0x8000012b"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4" }
 level = "readable"
 
 # The static constructors of the interface's global art, in the C
@@ -21141,13 +21142,13 @@ level = "readable"
 
 [popup_set_choices_word_14e0]
 address = 0x00614270
-args = ["ecx=control-popup", "only-of:0x8000b2e0,0x80005960"]
+args = ["ecx=control-popup", "only-of:0x80005960"]
 returns = "none"
 level = "readable"
 
 [popup_set_choices_word_14e4]
 address = 0x00614280
-args = ["ecx=control-popup", "only-of:0x80000397,0x800001d7"]
+args = ["ecx=control-popup", "only-of:0x800001d7"]
 returns = "none"
 level = "readable"
 
@@ -21186,20 +21187,20 @@ level = "readable"
 [choice_grid_construct]
 address = 0x006142d0
 args = ["ecx=control-grid", "only-of:0"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", jgl = "drawing-jgl", choice_grid_vbtable = "image", choice_grid_names_vbtable = "image", choice_grid_form_vtable = "image", choice_grid_surface_vtable = "image", choice_grid_part_vtable = "image" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "only-of:0x80004200", jgl = "drawing-jgl", choice_grid_vbtable = "image", choice_grid_names_vbtable = "image", choice_grid_form_vtable = "image", choice_grid_surface_vtable = "image", choice_grid_part_vtable = "image" }
 level = "readable"
 
 [choice_grid_reset]
 address = 0x00614790
 args = ["ecx=control-grid"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "only-of:0x80004200", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
 returns = "none"
 level = "readable"
 
 [choice_grid_destruct]
 address = 0x00614630
 args = ["ecx=control-grid-form"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "only-of:0x80004200", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
 returns = "none"
 level = "readable"
 
@@ -21219,7 +21220,7 @@ level = "readable"
 [choice_grid_prepare]
 address = 0x00614940
 args = ["ecx=control-grid", "only-of:0"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "only-of:0x80004200", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
 level = "readable"
 
 [choice_grid_set_arena]
@@ -21231,7 +21232,7 @@ level = "readable"
 [popup_picture_set]
 address = 0x00614d90
 args = ["ecx=control-grid", "control-grid-picture", "control-list-text", "int32"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "only-of:0x80004200", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
 level = "readable"
 
 [choice_grid_layout]
@@ -21438,7 +21439,7 @@ level = "readable"
 [popup_reset]
 address = 0x0060fdf0
 args = ["ecx=control-popup-full"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "only-of:0x80004200", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8" }
 returns = "none"
 heap = 0x400
 level = "readable"
@@ -21446,7 +21447,7 @@ level = "readable"
 [popup_clear_choices]
 address = 0x00610510
 args = ["ecx=control-popup-full", "control-popup-flags", "only-of:0"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "only-of:0x80004200", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8" }
 heap = 0x400
 level = "readable"
 
@@ -21466,7 +21467,7 @@ level = "readable"
 [popup_read_script]
 address = 0x00610df0
 args = ["ecx=control-popup-script", "control-script-file", "control-script-key", "control-script-choice", "control-script-text", "control-script-flags", "control-script-frame"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8", entered_text = "image", text_param_colors = "image", text_param_plurals = "image", text_param_numbers = "image", text_param_links = "image", text_param_choices = "image", text_param_lists = "image", language = "image", scroll_bar_width = "only-of:10,20" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "only-of:0x80004200", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8", entered_text = "image", text_param_colors = "image", text_param_plurals = "image", text_param_numbers = "image", text_param_links = "image", text_param_choices = "image", text_param_lists = "image", language = "image", scroll_bar_width = "only-of:10,20" }
 heap = 0x2000
 level = "readable"
 
@@ -22975,7 +22976,7 @@ globals = { jgl = "drawing-jgl" }
 
 [opengl_set_color]
 address = 0x0062b490
-args = ["ecx=engine-line", "only-of:0x80000000,0x8000001f,0x8000f800"]
+args = ["ecx=engine-line", "only-of:0x80000000,0x8000001f,0x80007c00"]
 returns = "none"
 level = "readable"
 globals = { jgl = "drawing-jgl" }
@@ -26144,14 +26145,14 @@ level = "native"
 
 [foreign_advisor_draw_triangle]
 address = 0x0052ed60
-args = ["ecx=foreign-form", "span:0,7", "span:0,7", "span:0,7", "only-of:0x8000f324,0x80007984"]
+args = ["ecx=foreign-form", "span:0,7", "span:0,7", "span:0,7", "only-of:0x80007984"]
 globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
 returns = "none"
 level = "native"
 
 [foreign_advisor_draw_line]
 address = 0x0052ef80
-args = ["ecx=foreign-form", "span:0,7", "span:0,7", "only-of:0x8000001f,0x8000f800"]
+args = ["ecx=foreign-form", "span:0,7", "span:0,7", "only-of:0x8000001f,0x80007c00"]
 globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
 returns = "none"
 level = "native"
@@ -29278,13 +29279,12 @@ globals = { unit_art_palettes = "win-art-list", unit_art_sheets = "win-art-list"
 returns = "none"
 level = "native"
 
-# Its tables take 0x40000 bytes, and RGB565's index writes past their end
-# (civ3/game/win_main.cpp).
+# Its tables take 0x40000 bytes.
 [unit_art_build_dim_tables]
 address = 0x00403d10
 args = []
 globals = { jgl = "win-dim-jgl", resource_shade = "only-of:0" }
-heap = 0x60000
+heap = 0x48000
 returns = "none"
 level = "native"
 
@@ -31413,7 +31413,7 @@ level = "readable"
 
 [list_set_selected_text_style]
 address = 0x60cac0
-args = ["ecx=list-box-base", "one-of:0x80000000,0x80008410,0x80004210", "only-of:-1", "only-of:1", "only-of:1"]
+args = ["ecx=list-box-base", "one-of:0x80000000,0x80004210", "only-of:-1", "only-of:1", "only-of:1"]
 level = "readable"
 returns = "none"
 
@@ -37600,7 +37600,7 @@ level = "readable"
 [minimap_draw]
 address = 0x0057a7f0
 args = ["tint-target", "span:10,24", "span:5,24"]
-globals = { map = "map-world", jgl = "either-format-jgl" }
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4" }
 dead_args = true
 returns = "none"
 level = "readable"
@@ -38047,8 +38047,8 @@ level = "readable"
 # 0x0057ac3b).
 [color_green_byte]
 address = 0x0057b200
-args = ["only-of:0,0x1f,0x7e0,0xf800,0x7fff,0xffff,0x80002515,0x80001295,0x80001c11,0x80000e11,0x8000026b,0x8000012b"]
-globals = { jgl = "either-format-jgl" }
+args = ["only-of:0,0x1f,0x7e0,0xf800,0x7fff,0xffff,0x80001295,0x80000e11,0x8000012b"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4" }
 level = "readable"
 
 [surface_bits16]

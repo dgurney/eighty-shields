@@ -372,10 +372,12 @@ void demographics_reckon(rc::Cpu& c, D self) {
 	reckon(12, [&](uint32_t r) { return direct<demographics_productivity>(c, self, gaddr<int32_t>(r)); });
 }
 
+// The demographics' colours are RGB555's: the originals ask jgl's IsRGB565
+// (slot 0xb4) for each, even for black, which answers 0
+// (jgl/include/jgl/surface.h, SurfaceFormat).
 void demographics_draw_statistics(rc::Cpu& c, D self) {
 	const uint32_t surface = self.addr + Form::surface_at, temp = globals::temp_str;
 	const auto label = [&](uint32_t k) { return self.addr + offsetof(DemographicsLayout, labels) + k * 0x104; };
-	const auto rgb565 = [&] { return call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4) == 1; };
 	const auto style = [&](uint32_t color) { call_method(c, civ3_surface_set_style0, surface, {color, ~0u, 2, 2}); };
 	const auto plain_font = [&] { call_method(c, civ3_surface_set_font, surface, {call(c, civ3_font_get, {0xa, 0, 0}), 0, 0, 0}); };
 	const auto end_of_temp = [&] { return temp + static_cast<uint32_t>(std::strlen(ptr(c, temp))); };
@@ -391,7 +393,7 @@ void demographics_draw_statistics(rc::Cpu& c, D self) {
 	plain_font();
 	rc::wr8(c.mem, temp, 0);
 	append(label(D::rank));
-	style(rgb565() ? 0x8000f800u : 0x80007c00u);
+	style(0x80007c00u);
 	draw_temp(ranks_x, 0x6e);
 	plain_font();
 
@@ -408,12 +410,7 @@ void demographics_draw_statistics(rc::Cpu& c, D self) {
 	for (uint32_t k = 0; k < D::statistic_count; ++k) {
 		const uint32_t y = 0x98 + k * 0x2a;
 		// The first in rank stands out.
-		if (self.ranks()[k] == 1)
-			style(rgb565() ? 0x80000397u : 0x800001d7u);
-		else {
-			call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4);
-			style(0x80000000u);
-		}
+		style(self.ranks()[k] == 1 ? 0x800001d7u : 0x80000000u);
 		rc::wr8(c.mem, temp, 0);
 		append(label(D::statistics + k));
 		draw_temp(names_x, y);
@@ -438,7 +435,6 @@ void demographics_draw_headings(rc::Cpu& c, D self) {
 	const uint32_t surface = self.addr + Form::surface_at, temp = globals::temp_str;
 	const auto label = [&](uint32_t k) { return self.addr + offsetof(DemographicsLayout, labels) + k * 0x104; };
 	call_method(c, civ3_surface_set_font, surface, {call(c, civ3_font_get, {0x18, 0, 0}), 0, 0, 0});
-	call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4);
 	call_method(c, civ3_surface_set_style0, surface, {0x80000000u, ~0u, 2, 2});
 	const auto heading = [&](uint32_t text, uint32_t x) {
 		rc::wr8(c.mem, temp, 0);
@@ -464,7 +460,6 @@ void demographics_draw_cities(rc::Cpu& c, D self) {
 	constexpr uint32_t depth = 0x70;
 	const uint32_t rect = c.esp - 0x60;
 	const uint32_t surface = self.addr + Form::surface_at, temp = globals::temp_str, gl = globals::opengl_renderer;
-	const auto rgb565 = [&] { return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4) == 1; };
 	const auto style = [&](uint32_t color) { method_at(c, depth, civ3_surface_set_style0, surface, {color, ~0u, 2, 2}); };
 	const auto font = [&](uint32_t size) {
 		method_at(c, depth, civ3_surface_set_font, surface, {call_at(c, depth, civ3_font_get, {size, 0, 0}), 0, 0, 0});
@@ -488,7 +483,6 @@ void demographics_draw_cities(rc::Cpu& c, D self) {
 	};
 	const auto owner_color = [&](City city) { return method_at(c, depth, civ3_player_color, player(c, city.owner()).addr); };
 	method_at(c, depth, civ3_opengl_set_opacity, gl, {0xff});
-	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
 	method_at(c, depth, civ3_opengl_set_color, gl, {0x80000000u});
 	method_at(c, depth, civ3_opengl_set_line_width, gl, {1});
 	for (uint32_t k = 0; k < 5; ++k) {
@@ -509,22 +503,21 @@ void demographics_draw_cities(rc::Cpu& c, D self) {
 		line(left, bottom, right, bottom);
 		const int32_t name_left = 0x85 - half, name_right = 0x8d + half;
 		set_rect(name_left, y, name_right, y + 0xa);
-		style(rgb565() ? 0x8000ffffu : 0x80007fffu);
-		virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
+		style(0x80007fffu);
 		fill_rect(0x80000000u, 0x32);
 		text_in_rect();
 		set_rect(name_left, y + 0xa, name_right, y + 0xb);
 		fill_rect(owner_color(city), 0x19);
 		set_rect(name_left, y + 0xb, name_right, bottom);
-		fill_rect(rgb565() ? 0x80004945u : 0x800024a5u, 0x19);
+		fill_rect(0x800024a5u, 0x19);
 		set_rect(left, y, name_left, bottom);
 		fill_rect(owner_color(city), 0x19);
 		font(0x10);
 		// The size in the colour of the food it has over.
 		const int32_t surplus = city.yields()[City::food_surplus];
-		const uint32_t color = surplus > 0    ? (rgb565() ? 0x8000ffffu : 0x80007fffu)
-		                       : surplus == 0 ? (rgb565() ? 0x8000ffe0u : 0x80007fe0u)
-		                                      : (rgb565() ? 0x8000f800u : 0x80007c00u);
+		const uint32_t color = surplus > 0    ? 0x80007fffu
+		                       : surplus == 0 ? 0x80007fe0u
+		                                      : 0x80007c00u;
 		style(color);
 		rc::wr8(c.mem, temp, 0);
 		crt::write_decimal(c, temp, city.population().size());

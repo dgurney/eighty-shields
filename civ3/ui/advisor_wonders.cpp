@@ -105,7 +105,9 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 int32_t i32(rc::Cpu& c, uint32_t at) { return static_cast<int32_t>(rc::rd32(c.mem, at)); }
 
-uint32_t jgl_mode(rc::Cpu& c) { return call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4); }
+// The colours are RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4) for
+// each, even black, which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat).
 
 uint32_t building_of(rc::Cpu& c, int32_t b) { return rc::rd32(c.mem, globals::scenario_buildings) + 0x110 * u32(b); }
 
@@ -158,7 +160,6 @@ void wonder_splash_draw(rc::Cpu& c, Form self) {
 	const uint32_t jgl_surface = rc::rd32(c.mem, surface + 4);
 	call_method(c, civ3_form_clear, f, {jgl_surface ? call_virtual(c, jgl_surface, 0xc0) : 0xff});
 	call_method(c, civ3_sprite_draw, rc::rd32(c.mem, f + Splash::background), {surface, 0, 0, 0});
-	jgl_mode(c);
 	call_method(c, civ3_form_fill_area, f, {f + Splash::box, black});
 	const uint32_t left = rc::rd32(c.mem, f + Splash::box), top = rc::rd32(c.mem, f + Splash::box + 4);
 	if (Field<float>(c.mem, f + Splash::fade).get() == 1.0f)
@@ -172,7 +173,6 @@ void wonder_splash_draw(rc::Cpu& c, Form self) {
 		rc::wr8(c.mem, f + Splash::done, 1);
 	}
 	set_font(c, surface, call(c, civ3_font_get, {0x10, 0, 0}));
-	jgl_mode(c);
 	set_style(c, surface, black);
 	call_method(c, civ3_surface_draw_wrapped_at, surface, {f + Splash::text, 0x133, 0x21f, 0x154});
 	rc::wr8(c.mem, globals::temp_str, 0);
@@ -185,7 +185,7 @@ void wonder_splash_draw(rc::Cpu& c, Form self) {
 		level = static_cast<uint32_t>(rc::fist_trunc<int64_t>(c, 255.0 - fade * 255.0)) & 0xff;
 	}
 	const uint32_t five = level >> 3;
-	const uint32_t color = jgl_mode(c) == 1 ? black | five << 11 | level >> 2 << 5 | five : black | five << 10 | five << 5 | five;
+	const uint32_t color = black | five << 10 | five << 5 | five;
 	set_style(c, surface, color);
 	call_method(c, civ3_surface_draw_text_centered, surface, {globals::temp_str, 0x14e, 0x1bc, 0x161, temp_length(c)});
 }
@@ -199,7 +199,6 @@ void wonders_screen_draw(rc::Cpu& c, Form self) {
 	method_at(c, depth, civ3_sprite_draw, f + Screen::background, {surface, 0, 0, 0});
 	const uint32_t font = call_at(c, depth, civ3_font_get, {0x18, 0, 0});
 	method_at(c, depth, civ3_surface_set_font, surface, {font, 0, 0, 0});
-	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
 	method_at(c, depth, civ3_surface_set_style0, surface, {black, u32(-1), 2, 2});
 	rc::wr8(c.mem, globals::temp_str, 0);
 	append(c, f + Screen::title);
@@ -289,14 +288,12 @@ void wonders_screen_draw_row(rc::Cpu& c, Form self, int32_t player_id, int32_t b
 		method_at(c, depth, civ3_surface_release, picture);
 	}
 	method_at(c, depth, civ3_opengl_set_opacity, globals::opengl_renderer, {0xff});
-	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
 	method_at(c, depth, civ3_opengl_set_color, globals::opengl_renderer, {black});
 	method_at(c, depth, civ3_opengl_set_line_width, globals::opengl_renderer, {1});
 	draw_line(art_x - 1, art_y, art_x + 0x81, art_y);
 	draw_line(art_x, art_y, art_x, art_y + 0x80);
 	draw_line(art_x - 1, art_y + 0x80, art_x + 0x7f, art_y + 0x80);
 	draw_line(art_x + 0x80, art_y, art_x + 0x80, art_y + 0x80);
-	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
 	method_at(c, depth, civ3_surface_set_style0, surface, {black, u32(-1), 2, 2});
 	const uint32_t big = font_of(0x10, 1);
 	rc::wr8(c.mem, globals::temp_str, 0);

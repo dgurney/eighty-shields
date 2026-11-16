@@ -73,7 +73,6 @@ using civ3::call_virtual;
 using civ3::Clip;
 using civ3::method_at;
 using civ3::PcxHeader;
-using civ3::PixelFormat;
 using civ3::Surface;
 namespace jgl_surface = civ3::jgl_surface;
 namespace jgl_palette = civ3::jgl_palette;
@@ -246,8 +245,11 @@ CIV3_THISCALL(pcx_decode16, 5) {
 	method_at(c, depth, civ3_palette_construct, palette);
 	const uint32_t r = [&]() -> uint32_t {
 		if (!data) return 3;
-		const bool rgb565 = PixelFormat(c, jgl_at(c, depth, surface, jgl_surface::format)).rgb565() != 0;
-		const uint32_t table = jgl_at(c, depth, palette, rgb565 ? jgl_palette::lut565 : jgl_palette::lut555);
+		// The original asks the surface's format (slot 0xe4) whether it is
+		// RGB565 to pick the palette's table; it never is
+		// (jgl/include/jgl/surface.h, SurfaceFormat), so the table is RGB555's.
+		jgl_at(c, depth, surface, jgl_surface::format);
+		const uint32_t table = jgl_at(c, depth, palette, jgl_palette::lut555);
 		data = past_prefix(c, civ3::globals::pcx_magic16, data);
 		const PcxHeader h = copy_header(c, header_at, data);
 		if (!readable(h, to)) return 3;
@@ -355,9 +357,11 @@ uint32_t dotted_line(rc::Cpu& c, uint32_t across, uint32_t a, uint32_t b, uint32
 	if (words) {
 		if (sgn(colour) >= 0) {
 			if (const uint32_t palette = rd32(c, civ3::globals::default_palette)) {
-				const uint32_t rgb565 = PixelFormat(c, jgl(jgl_surface::format)).rgb565();
-				if (rgb565 > 1) return rgb565 - 1;
-				const uint32_t table = jgl_at(c, 0, palette, rgb565 ? jgl_palette::lut565 : jgl_palette::lut555);
+				// The surface's format (slot 0xe4) is RGB555, never RGB565 or
+				// another, whose tables the original also picks from
+				// (jgl/include/jgl/surface.h, SurfaceFormat).
+				jgl(jgl_surface::format);
+				const uint32_t table = jgl_at(c, 0, palette, jgl_palette::lut555);
 				colour = rd16(c, table + 2 * (colour & 0xFF));
 			}
 		}

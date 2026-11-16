@@ -5,6 +5,10 @@
 // and a unit's row, and the screen's parts that its draw draws through
 // them: the header, the stocks, the luxuries, the yields of a tile, the
 // improvements' list and the production's picture.
+//
+// Their colours are RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4)
+// for each, even black, which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat).
 
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
@@ -379,8 +383,7 @@ void city_form_lay_out_production(rc::Cpu& c, CityForm self) {
 	// The queue's title, red with Shift held (its orders then go into the
 	// queue rather than the city's production).
 	const bool shift = Field<uint8_t>(c.mem, globals::city_form_shift_held) != 0;
-	const uint32_t mode = call_virtual(c, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565);
-	const uint32_t color = shift ? (mode == 1 ? 0x8000f800u : 0x80007c00u) : 0x80000000u;
+	const uint32_t color = shift ? 0x80007c00u : 0x80000000u;
 	const Surface surface = window.surface();
 	call_method(c, civ3_surface_set_style0, surface.addr, {color, ~0u, 2, 2});
 	// The original reads the rectangle without a test, as the queue's window
@@ -846,14 +849,10 @@ void city_form_fill_improvements(rc::Cpu& c, CityForm self) {
 	const uint32_t b = call_at(c, depth, civ3_font_get, {0xa, 0, 0});
 	const uint32_t f = call_at(c, depth, civ3_font_get, {0xa, 0, 0});
 	method_at(c, depth, civ3_window_set_font, part.addr, {f, b, a});
-	const auto mode = [&] { return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565); };
-	mode();
 	method_at(c, depth, civ3_window_set_text_color, part.addr, {0x80000000u, ~0u, 1, 1});
-	mode();
 	method_at(c, depth, civ3_list_set_selected_text_style, part.addr, {0x80000000u, ~0u, 1, 1});
-	mode();
 	method_at(c, depth, civ3_list_set_alternate_text_style, part.addr, {0x80000000u, ~0u, 1, 1});
-	const uint32_t chosen = mode() == 1 ? 0x80000397u : 0x800001d7u;
+	const uint32_t chosen = 0x800001d7u;
 	box.unknown_40() = 0;
 	box.unknown_18() = static_cast<int32_t>(chosen);
 	box.row_color() = ~0u;
@@ -971,7 +970,6 @@ void city_form_draw_header(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	const auto font = [&](uint32_t size) {
 		method_at(c, depth, civ3_surface_set_font, surface.addr, {call_at(c, depth, civ3_font_get, {size, 0, 0}), 0, 0, 0});
 	};
-	const auto mode = [&] { return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565); };
 	const auto style = [&](uint32_t color) { method_at(c, depth, civ3_surface_set_style0, surface.addr, {color, ~0u, 2, 2}); };
 	const auto len = [&](uint32_t text) { return u32(std::strlen(ptr(c, text))); };
 	const auto append = [&](uint32_t text) { copy_str(c, temp + len(temp), text); };
@@ -984,12 +982,11 @@ void city_form_draw_header(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	};
 	// The city's name, across the screen.
 	font(0x18);
-	mode();
 	style(0x80000000);
 	if (const uint32_t name = city().addr + offsetof(CityLayout, name)) centred(name, y);
 	// Its founding.
 	font(0xc);
-	style(mode() == 1 ? 0x80004208u : 0x80002108u);
+	style(0x80002108u);
 	rc::wr8(c.mem, temp, 0);
 	append(self.city_name_texts()[0]);
 	append(globals::str_space);
@@ -997,7 +994,6 @@ void city_form_draw_header(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	centred(temp, y + 0x1b);
 	// Its owner's treasury.
 	rc::wr8(c.mem, temp, 0);
-	mode();
 	style(0x80000000);
 	crt::write_decimal(c, gold_digits, owner().gold_key() + owner().gold_rest());
 	append(gold_digits);
@@ -1074,7 +1070,6 @@ void city_form_draw_luxuries(rc::Cpu& c, CityForm self) {
 	// from the middle to its right; a row each, of a ninth of its height.
 	const int32_t column = left + 0x9e, faces_left = left + 0xce, right = left + 0x118;
 	method_at(c, depth, civ3_surface_set_font, surface.addr, {call_at(c, depth, civ3_font_get, {0xc, 0, 0}), 0, 0, 0});
-	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565);
 	method_at(c, depth, civ3_surface_set_style0, surface.addr, {0x80000000u, ~0u, 2, 2});
 	if (const uint32_t heading = self.section_labels()[CityForm::luxuries_label])
 		method_at(c, depth, civ3_surface_draw_text, surface.addr,

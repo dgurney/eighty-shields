@@ -101,8 +101,9 @@ struct Page {
 		return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
 		                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset)});
 	}
-	// jgl's IsRGB565, which chooses between a colour's two encodings.
-	bool rgb565() const { return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4) == 1; }
+	// The pages' colours are RGB555's: the originals ask jgl's IsRGB565
+	// (slot 0xb4) for each, even for black and for one of both formats,
+	// which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 	void text_colour(uint32_t rgb) const { method_at(c, depth, civ3_surface_set_style0, surface, {rgb, ~0u, 2, 2}); }
 	void link_colour(uint32_t rgb) const { method_at(c, depth, civ3_surface_set_style1, surface, {rgb, ~0u, 2, 2}); }
 	// The text's font and its three styles.
@@ -115,10 +116,8 @@ struct Page {
 		link_colour(call_at(c, depth, civ3_color_from_rgb, {0, 0, 0xff}));
 		text_fonts();
 	}
-	// The same, the colour as it is, after jgl was asked its format for
-	// nothing.
+	// The same, the colour as it is.
 	void plain_blue_links() const {
-		rgb565();
 		link_colour(blue);
 		text_fonts();
 	}
@@ -211,20 +210,19 @@ struct Page {
 	}
 
 	// The bar of the entry's kind, and its name on it at `y` in the title's
-	// colour (the one of the display's format).
+	// colour.
 	void bar(CivilopediaEntry self) const { draw_sprite(pedia.bars()[u32(self.kind())], 0x1a, 0x3c); }
-	void title(CivilopediaEntry self, uint32_t rgb565_colour, uint32_t rgb555_colour, int32_t y) const {
-		text_colour(rgb565() ? rgb565_colour : rgb555_colour);
+	void title(CivilopediaEntry self, uint32_t colour, int32_t y) const {
+		text_colour(colour);
 		text_in(font(title_font), self.name().addr, 0x33, y);
-		rgb565();
 		text_colour(black);
 	}
 	// The page's head: the bar, the entry's large picture and its name at
 	// `name_y`.
-	void head(CivilopediaEntry self, uint32_t rgb565_colour, uint32_t rgb555_colour, int32_t name_y = 0x43) const {
+	void head(CivilopediaEntry self, uint32_t colour, int32_t name_y = 0x43) const {
 		bar(self);
 		virtual_at(c, depth, self.addr, CivilopediaEntry::picture_slot, {0x20a, 0x30});
-		title(self, rgb565_colour, rgb555_colour, name_y);
+		title(self, colour, name_y);
 	}
 
 	// The entry's two texts read from the texts' file, where either is not
@@ -373,10 +371,11 @@ inline void draw_scaled(rc::Cpu& c, Sprite sprite, uint32_t target, int32_t x, i
 inline uint32_t form_surface(const rc::Cpu& c) { return Civilopedia(c, globals::civilopedia).form().surface().addr; }
 inline uint32_t window_surface(uint32_t window) { return window ? window + Form::surface_at : 0; }
 
-// The square behind a small picture, in one of a colour's two encodings.
-inline void small_ground(rc::Cpu& c, uint32_t window, int32_t x, int32_t y, uint32_t rgb565_colour, uint32_t rgb555_colour) {
-	const bool rgb565 = call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4) == 1;
-	call_method(c, civ3_window_fill_rect, window, {u32(x), u32(y), 0x24, 0x24, rgb565 ? rgb565_colour : rgb555_colour});
+// The square behind a small picture, in an RGB555 colour: the originals ask
+// jgl's IsRGB565 (slot 0xb4), which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat).
+inline void small_ground(rc::Cpu& c, uint32_t window, int32_t x, int32_t y, uint32_t colour) {
+	call_method(c, civ3_window_fill_rect, window, {u32(x), u32(y), 0x24, 0x24, colour});
 }
 
 // An entry deleted: destructed by its class's `Destruct`, and freed where

@@ -125,12 +125,12 @@ void cut(Cpu& c, uint32_t depth, uint32_t sprite, uint32_t surface, uint32_t x, 
 // The paint's font and colour, as each text sets them: a size and a style
 // (font_get's), and the style's colour.
 constexpr uint32_t black = 0x80000000u;
-// The font set, and the JGL's slot 0xb4 (whether the screen is RGB 565)
-// asked, as each text's set-up asks it; its answer.
-uint32_t set_font(Cpu& c, uint32_t surface, uint32_t size, uint32_t style) {
+// The font set, as each text's set-up sets it. The colours are RGB555's:
+// each set-up then asks jgl's IsRGB565 (slot 0xb4), which answers 0
+// (jgl/include/jgl/surface.h, SurfaceFormat).
+void set_font(Cpu& c, uint32_t surface, uint32_t size, uint32_t style) {
 	const uint32_t f = civ3::call(c, civ3_font_get, {size, style, 0});
 	civ3::call_method(c, civ3_surface_set_font, surface, {f, 0, 0, 0});
-	return civ3::call_virtual(c, rd(c, globals::jgl), 0xb4);
 }
 void set_color(Cpu& c, uint32_t surface, uint32_t color) {
 	civ3::call_method(c, civ3_surface_set_style0, surface, {color, 0xffffffffu, 2, 2});
@@ -333,7 +333,8 @@ void scenario_screen_draw_description(Cpu& c, uint32_t self) {
 		temp(c, t);
 		centered(c, s, globals::temp_str, 0x1f6, 0x5a, 0x1c5);
 	}
-	set_color(c, s, set_font(c, s, 0x16, 0) == 1 ? 0x8000ffb9u : 0x80007fd9u);
+	set_font(c, s, 0x16, 0);
+	set_color(c, s, 0x80007fd9u);
 	temp(c, text(c, sc.version().title().addr));
 	centered(c, s, globals::temp_str, 0x1f6, 0x7c, 0x1c5);
 	font(c, s, 0xe, 0, black);

@@ -39,10 +39,9 @@ bool zoomed(rc::Cpu& c, uint32_t depth) { return static_cast<uint8_t>(virtual_at
 int32_t half_width(rc::Cpu& c, uint32_t depth) { return (zoomed(c, depth) ? 0x40 : 0x80) / 2; }
 int32_t half_height(rc::Cpu& c, uint32_t depth) { return (zoomed(c, depth) ? 0x20 : 0x40) / 2; }
 
-// The path's colour: red, in jgl's pixel format (RGB 565 or 555).
-uint32_t path_color(rc::Cpu& c, uint32_t depth) {
-	return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4) == 1 ? 0x8000f800u : 0x80007c00u;
-}
+// The path's colour: red, RGB555's. The original asks jgl's IsRGB565 (slot
+// 0xb4) for it, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
+constexpr uint32_t path_color = 0x80007c00u;
 
 // The search's flags of a dragged go-to's path, and the command whose unit
 // asks for the map drawn anew.
@@ -57,7 +56,7 @@ void draw_step(rc::Cpu& c, uint32_t depth, MainScreen self, uint32_t x1, uint32_
 	rc::wr32(c.mem, y1, u32(rd(c, y1) + half_height(c, depth)));
 	rc::wr32(c.mem, x2, u32(rd(c, x2) + half_width(c, depth)));
 	rc::wr32(c.mem, y2, u32(rd(c, y2) + half_height(c, depth)));
-	const uint32_t color = path_color(c, depth);
+	const uint32_t color = path_color;
 	method_at(c, depth, civ3_surface_draw_line, self.turn_window().addr + Form::surface_at,
 	          {rc::rd32(c.mem, x1), rc::rd32(c.mem, y1), rc::rd32(c.mem, x2), rc::rd32(c.mem, y2), color});
 }
@@ -94,7 +93,7 @@ int32_t main_screen_draw_goto_path(rc::Cpu& c, MainScreen self, int32_t to_x, in
 			const int32_t x1 = rd(c, px2) + half_width(c, depth), y1 = rd(c, prev_x) + half_height(c, depth);
 			rc::wr32(c.mem, next_x, u32(rd(c, next_x) + half_width(c, depth)));
 			const int32_t y2 = rd(c, next_y) + half_height(c, depth);
-			const uint32_t color = path_color(c, depth);
+			const uint32_t color = path_color;
 			method_at(c, depth, civ3_surface_draw_line, self.turn_window().addr + Form::surface_at,
 			          {u32(x1), u32(y1), rc::rd32(c.mem, next_x), u32(y2), color});
 			return rd(c, cost);

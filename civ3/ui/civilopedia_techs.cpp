@@ -75,7 +75,7 @@ void civilopedia_tech_page(rc::Cpu& c, CivilopediaEntry self) {
 	const uint32_t rows_bar = pedia.row_scroll().addr, columns_bar = pedia.column_scroll().addr;
 	const biq::Tech tech = Ptr<biq::Tech>(c.mem, globals::scenario_techs)[u32(self.record())];
 	record_at(self) = tech.addr;
-	page.head(self, 0x80004208, 0x80002108);
+	page.head(self, 0x80002108);
 	page.read_texts(self, reader, key);
 	if (Page::describes(self)) {
 		virtual_at(c, depth, rows_bar, Window::close);
@@ -263,7 +263,7 @@ void civilopedia_tech_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int3
 }
 
 void civilopedia_tech_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t form) {
-	small_ground(c, form, x, y, 0x80008410, 0x80004210);
+	small_ground(c, form, x, y, 0x80004210);
 	const uint32_t icons = rc::rd32(c.mem, globals::tech_icons);
 	call_method(c, civ3_sprite_draw, icons + Sprite::size * u32(self.record()),
 	            {window_surface(form), u32(x + 2), u32(y + 2), 0});

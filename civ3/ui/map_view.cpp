@@ -207,13 +207,12 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 	const uint32_t gl = globals::opengl_renderer;
 	method_at(c, depth, civ3_opengl_init, gl, {surface});
 	method_at(c, depth, civ3_opengl_set_opacity, gl, {0xff});
-	const auto rgb565 = [&] {
-		return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565) == 1;
-	};
-	rgb565();
 	method_at(c, depth, civ3_opengl_set_color, gl, {0x80000000});
 	method_at(c, depth, civ3_opengl_set_line_width, gl, {1});
-	const auto white = [&] { return rgb565() ? 0x8000ffffu : 0x80007fffu; };
+	// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
+	// for each, even for black, which answers 0 (jgl/include/jgl/surface.h,
+	// SurfaceFormat).
+	constexpr uint32_t white = 0x80007fffu;
 	const auto style = [&](uint32_t color) { method_at(c, depth, civ3_surface_set_style0, surface, {color, 0xffffffff, 2, 2}); };
 	const auto font = [&](uint32_t f) { method_at(c, depth, civ3_surface_set_font, surface, {f, 0, 0, 0}); };
 	const auto shadow_font = [&](uint32_t shadow) { font(call_at(c, depth, civ3_font_get, {0x10, shadow, 0})); };
@@ -347,8 +346,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 			const int32_t l = left(), r = right(), t = top(0), b = top(0xa);
 			box(name_box, l, r, t, b);
 		}
-		style(white());
-		rgb565();
+		style(white);
 		tint(name_box, 0x80000000, 0x32);
 		draw_text(name_line, name_box);
 		{
@@ -360,7 +358,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 			const int32_t l = left(), r = right(), t = top(0xb), b = top(0x15);
 			box(order_box, l, r, t, b);
 		}
-		tint(order_box, rgb565() ? 0x80004945u : 0x800024a5u, 0x19);
+		tint(order_box, 0x800024a5u, 0x19);
 		{
 			const int32_t l = left() - 0x18, r = left(), t = top(0), b = top(0x15);
 			box(size_box, l, r, t, b);
@@ -369,13 +367,13 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 		// A frame where the governor manages it [guess]: bit 0x10 the
 		// production, bit 1 the citizens.
 		const auto governor_frame = [&](uint32_t b) {
-			const uint32_t color = white();
+			const uint32_t color = white;
 			method_at(c, depth, civ3_surface_draw_frame, surface,
 			          {u32(at(b, 0) - 1), u32(at(b, 1) - 1), u32(at(b, 2) - 1), u32(at(b, 3)), color, color});
 		};
 		if (own) {
 			if (city.governor() & 0x10) governor_frame(order_box);
-			style(white());
+			style(white);
 			draw_text(order_line, order_box);
 		}
 		// Its size, shadowed, in the colour of its growth.
@@ -384,18 +382,17 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 		append(size_text, size_digits);
 		if (game.preferences() & 0x2000000) {
 			shadow_font(1);
-			rgb565();
 			style(0x80000000);
 			draw_text(size_text, size_box);
 		}
 		shadow_font(0);
 		if (own) {
 			if (city.governor() & 1) governor_frame(size_box);
-			if (growth != never) style(white());
-			else if (city.yields()[City::food_surplus] < 0) style(rgb565() ? 0x8000f800u : 0x80007c00u);
-			else style(rgb565() ? 0x8000ffe0u : 0x80007fe0u);
+			if (growth != never) style(white);
+			else if (city.yields()[City::food_surplus] < 0) style(0x80007c00u);
+			else style(0x80007fe0u);
 		} else {
-			style(white());
+			style(white);
 		}
 		draw_text(size_text, size_box);
 		if (icon) {
@@ -433,8 +430,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 			icon_at(globals::barracks_icon, off + w() + sx.get() - 0x19, y);
 		}
 	}
-	rgb565();
-	method_at(c, depth, civ3_surface_set_style0, surface, {white(), 0x80000000, 1, 1});
+	method_at(c, depth, civ3_surface_set_style0, surface, {white, 0x80000000, 1, 1});
 	font(self.map_font());
 	method_at(c, depth, civ3_surface_set_clip, surface, {clip});
 }

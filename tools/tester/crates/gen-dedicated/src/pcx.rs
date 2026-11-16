@@ -129,7 +129,8 @@ const IN: i64 = BIG + 0x100000; // the file's bytes, up to 2 MiB
 const PIX: i64 = BIG + 0x300000; // the jgl surface's pixels, to the end of BIG
 const PIX_SIZE: i64 = 0xC00000;
 // The jgl surface's fields that its guest methods use: the pixels, width and height, pitch in pixels, the
-// pixel format (bits, then 0 for RGB555 or 1 for RGB565), the clip RECT, what LockBits gives, and its owner.
+// pixel format (bits, then 0: RGB555, as every jgl surface is, jgl/include/jgl/surface.h, SurfaceFormat),
+// the clip RECT, what LockBits gives, and its owner.
 const J_WIDTH: i64 = 8;
 const J_HEIGHT: i64 = 0xc;
 const J_PITCH: i64 = 0x10;
@@ -634,8 +635,8 @@ impl Script {
     }
 }
 
-/// A state: the file, the script and the world: the delegate, the screen's bits, the format, the pitch's extra
-/// pixels, the jgl surface's creation's result, whether LockBits gives the pixels, whether the decoder's local
+/// A state: the file, the script and the world: the delegate, the screen's bits, the pitch's extra pixels,
+/// the jgl surface's creation's result, whether LockBits gives the pixels, whether the decoder's local
 /// palette has a jgl palette, the default palette, the jgl surface's size, bits and clip RECT before the
 /// script; the name the file is found by, whether it opens, its mapping or view fails, a second file (at IN2),
 /// how many blocks the heap gives (operator new's and malloc's, the generic stubs') before they fail, the
@@ -648,7 +649,6 @@ struct Case {
     script: Arc<[u8]>,
     delegate: bool,
     screen_bits: i64,
-    rgb565: i64,
     pitch_extra: i64,
     create: i64,
     locks: bool,
@@ -679,7 +679,6 @@ impl Case {
             script: script.bytes(),
             delegate: false,
             screen_bits: 16,
-            rgb565: 0,
             pitch_extra: 0,
             create: 0,
             locks: true,
@@ -774,7 +773,7 @@ fn setup(rng: &mut Random, st: &mut State, case: &Case, w: &World) {
     let (x0, y0, x1, y1) = (word(4), word(6), word(8), word(10));
     let image = (((x1 - x0 + 1) & 0xFFFF) + case.pitch_extra) * ((y1 - y0 + 1) & 0xFFFF);
     st.write_zeros(PIX, PIX_SIZE.min(2 * ((width + case.pitch_extra) * height).max(image)));
-    w32(st, JGL_SURF, &[VT_JGL, PIX, width, height, width + case.pitch_extra, bits, case.rgb565, clip[0], clip[1], clip[2], clip[3], if case.locks { PIX } else { 0 }, SURF_AT]);
+    w32(st, JGL_SURF, &[VT_JGL, PIX, width, height, width + case.pitch_extra, bits, 0, clip[0], clip[1], clip[2], clip[3], if case.locks { PIX } else { 0 }, SURF_AT]);
     w32(st, PALETTE_AT, &[VT_PALETTE, JGL_PAL]);
     w32(st, PALETTE_EMPTY, &[VT_PALETTE, 0]);
     w32(st, JGL_PAL, &[VT_JGLPAL, LUTS, LUTS + 0x200]);
@@ -857,7 +856,6 @@ fn corpus_case(f: &corpus::Entry, dir: &std::path::Path) -> Case {
     Case {
         delegate: sixteen,
         screen_bits: 16,
-        rgb565: (pick[3] & 1) as i64,
         pitch_extra: (pick[4] % 5) as i64,
         list_nodes: (pick[6] % 3) as i64,
         list_arena: pick[7] & 1 != 0,
@@ -876,10 +874,7 @@ fn edge_cases(rng: &mut Random) -> Vec<Case> {
             let data = Input::of(&data);
             for (op, delegate) in [(OP_DECODE, false), (OP_DECODE, true), (OP_DECODE8, false), (OP_DECODE16, false)] {
                 for extra in [0, 3] {
-                    let formats: &[i64] = if op == OP_DECODE16 || delegate { &[0, 1] } else { &[0] };
-                    for rgb565 in formats {
-                        cases.push(Case { delegate, pitch_extra: extra, rgb565: *rgb565, ..Case::new(data.clone(), Script::default().decode_plain(n, op)) });
-                    }
+                    cases.push(Case { delegate, pitch_extra: extra, ..Case::new(data.clone(), Script::default().decode_plain(n, op)) });
                 }
             }
         }
@@ -1009,14 +1004,11 @@ fn line_cases() -> Vec<Case> {
         for (op, horizontal) in [(OP_HLINE16, true), (OP_VLINE16, false), (OP_HLINE8, true), (OP_VLINE8, false)] {
             let (ww, hh) = if horizontal { (w, h) } else { (h, w) };
             let sixteen = matches!(op, OP_HLINE16 | OP_VLINE16);
-            let formats: &[i64] = if sixteen { &[0, 1, 2] } else { &[0] };
             let defaults: &[i64] = if sixteen { &[PALETTE_AT, 0] } else { &[PALETTE_AT] };
-            for rgb565 in formats {
-                for default in defaults {
-                    let colours: &[i64] = if sixteen { &COLOURS16 } else { &[0x12, 0x1FE] };
-                    for script in lines_of(op, ww, hh, clip, colours) {
-                        cases.push(Case { surface: (w, h, if sixteen { 16 } else { 8 }), clip: Some(clip), rgb565: *rgb565, default_palette: *default, pitch_extra: 3, ..Case::empty(script) });
-                    }
+            for default in defaults {
+                let colours: &[i64] = if sixteen { &COLOURS16 } else { &[0x12, 0x1FE] };
+                for script in lines_of(op, ww, hh, clip, colours) {
+                    cases.push(Case { surface: (w, h, if sixteen { 16 } else { 8 }), clip: Some(clip), default_palette: *default, pitch_extra: 3, ..Case::empty(script) });
                 }
             }
         }
@@ -1142,10 +1134,8 @@ fn read_cases(rng: &mut Random) -> Vec<Case> {
     let s = Script::default().read(NAME, OWN).set(W_DATA, IN2).set(W_SIZE, other.len() as i64).read(NAME, FROM_LIST);
     let s = s.read_full(Some(NAME), OWN, 0, 5, 7, SURF_AT).set(W_DATA, IN).set(W_SIZE, n).read_full(Some(NAME), 0, PALETTE_AT, 0, 256, SURF_AT).destruct(SURF_AT);
     cases.push(Case { data2: Arc::from(&other[..]), list_nodes: 1, ..Case::new(data.clone(), s) });
-    for rgb565 in [0, 1] {
-        for flags in [0, OWN, FROM_LIST] {
-            cases.push(Case { delegate: true, rgb565, ..Case::new(data.clone(), Script::default().read(NAME, flags)) });
-        }
+    for flags in [0, OWN, FROM_LIST] {
+        cases.push(Case { delegate: true, ..Case::new(data.clone(), Script::default().read(NAME, flags)) });
     }
     cases.push(Case::new(data.clone(), Script::default().read_full(Some(NAME), OWN, 0, 0, 256, SURF_NONE)));
     // The size reader: by name, with and without a dot, none, without outputs, the file missing or not a PCX,

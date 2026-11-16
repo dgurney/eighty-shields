@@ -220,13 +220,12 @@ CIV3_THISCALL(game_popup_reset_style, 0) {
 	popup.style() = 1;
 	const uint32_t sprites = g::radio_button_sprites;
 	civ3::call_method(c, civ3_popup_set_choices_words, self.addr, {sprites, sprites + 0x58, sprites + 0x2c});
-	const uint32_t jgl = rd(c, g::jgl);
-	civ3::call_virtual(c, jgl, civ3::jgl_object::is_rgb565);
+	// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
+	// for each, even black, which answers 0 (jgl/include/jgl/surface.h,
+	// SurfaceFormat).
 	civ3::call_method(c, civ3_surface_set_style0, self.addr + 0x274, {0x80000000u, 0xffffffffu, 2, 2});
-	const bool rgb565 = civ3::call_virtual(c, rd(c, g::jgl), civ3::jgl_object::is_rgb565) == 1;
-	civ3::call_method(c, civ3_popup_set_choices_word_14e0, self.addr, {rgb565 ? 0x8000b2e0u : 0x80005960u});
-	const bool rgb565_again = civ3::call_virtual(c, rd(c, g::jgl), civ3::jgl_object::is_rgb565) == 1;
-	civ3::call_method(c, civ3_popup_set_choices_word_14e4, self.addr, {rgb565_again ? 0x80000397u : 0x800001d7u});
+	civ3::call_method(c, civ3_popup_set_choices_word_14e0, self.addr, {0x80005960u});
+	civ3::call_method(c, civ3_popup_set_choices_word_14e4, self.addr, {0x800001d7u});
 	self.centred() = 0;
 	wr(c, self.addr + title_hook_at, civ3::entries::game_popup_draw_title);
 	return c.eax;

@@ -111,7 +111,7 @@ pub static KNOWN: &[Known] = &[
             known_fill: true,
             ..NONE
         },
-        states: Count::Recorded(29),
+        states: Count::Recorded(35),
     },
     Known {
         pattern: "^override date_format \\| civ3_date_format against ",
@@ -154,7 +154,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override city_production_picker \\| civ3_city_production_picker against ",
         reason: "a city without an order (0x004b74fd to 0x004b77cc, which the AI's choice leaves where the city can build none of what it looks at): the original passes picker_select (0x004b77d8) the local its items' links are kept in, which nothing set yet, so the picker's choice is what the stack held; the rewrite chooses none, -1 (docs/re/departures.md, \"The production picker's choice without an order\"); only the choice's call and the picker's chosen (0x1c) can change",
         allow: Allow { ranges: &[Range { base: Base::Field("esp", -0x5ffc), offset: 0x1c, size: 0x4 }], stub_traces: true, when: &[Ran { all: &[0x4b77cc], none: &[], starts: &[] }], known_fill: true, ..NONE },
-        states: Count::Recorded(28),
+        states: Count::Recorded(32),
     },
     Known {
         pattern: "^override city_show_production_done \\| civ3_city_show_production_done against ",
@@ -266,15 +266,15 @@ pub static KNOWN: &[Known] = &[
     },
     Known {
         pattern: "^override shade_tables_make \\| civ3_shade_tables_make against ",
-        reason: "the explosion palette's PCX not opened (pcx_read returns 6 at 0x005fc9dd before it gives the palette its entries, and palette_construct, 0x005fbfa0, leaves no jgl palette): the original skips the entries' call (0x0062c10e) and picks the colours from its RGB buffer unset, while the rewrite takes none (docs/re/departures.md, \"The shade tables without a palette\"); only the tables past the 15 shades (the heap from 0x241f0008, the end of 15 tables of 0x10000 bytes, to 0x24300008, the end of the 31 that 16 colours make and the 0x10000 bytes past it that the last one's RGB565 indices, of 16 bits, write in both), the heap's next block and the call log, whose operator new's size and pixel-format calls follow the tables' count, can change",
-        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x2000001c, size: 0x4 }, Range { base: Base::Zero, offset: 0x241f0008, size: 0x110000 }], stub_traces: true, when: &[Ran { all: &[0x62c121], none: &[0x62c10e], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Field("esp", -24572), data: b"\x00\x00\x00\x00", offset: 0x0 }], known_fill: true, ..NONE },
-        states: Count::Recorded(21),
+        reason: "the explosion palette's PCX not opened (pcx_read returns 6 at 0x005fc9dd before it gives the palette its entries, and palette_construct, 0x005fbfa0, leaves no jgl palette): the original skips the entries' call (0x0062c10e) and picks the colours from its RGB buffer unset, while the rewrite takes none (docs/re/departures.md, \"The shade tables without a palette\"); only the tables past the 15 shades (the heap from 0x241f0008, the end of 15 tables of 0x10000 bytes, to 0x242f0008, the end of the 31 that 16 colours make, which the RGB555 indices, as jgl's IsRGB565 answers 0, stay in), the heap's next block and the call log, whose operator new's size follows the tables' count, can change",
+        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x2000001c, size: 0x4 }, Range { base: Base::Zero, offset: 0x241f0008, size: 0x100000 }], stub_traces: true, when: &[Ran { all: &[0x62c121], none: &[0x62c10e], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Field("esp", -24572), data: b"\x00\x00\x00\x00", offset: 0x0 }], known_fill: true, ..NONE },
+        states: Count::Recorded(24),
     },
     Known {
         pattern: "^override aerial_view_load_cultures \\| civ3_aerial_view_load_cultures against ",
-        reason: "a culture group past the editor's five (a scenario's RACE record's, which its reader takes unchecked, biq/civilization.cpp; the one caller passes any culture above -1, 0x0040cf53): the original's switches of the palace's and the walls' names (0x0040d6aa, 0x0040d892 and 0x0040e0ce) copy nothing, and it names their files from the buffer at its esp+0x3d8 that nothing set, where the rewrite loads none of them (docs/re/departures.md, \"The City View's unnamed culture\"): with no walls' case run (0x0040e0da, 0x0040e0f0, 0x0040e106, 0x0040e11c, 0x0040e132), only the call log and the sprites those loads fill, the walls' pieces 5 to 13 (the view's 0x1824 to 0x1844) and the palaces' pictures and shadows (its buildings 0 and 0x4e, at 0x1278, 0x13b0, 0x14f0 and 0x1628), can differ",
-        allow: Allow { ranges: &[Range { base: Base::Field("ecx", 0x1824), offset: 0x0, size: 0x2c }, Range { base: Base::Field("ecx", 0x1828), offset: 0x0, size: 0x2c }, Range { base: Base::Field("ecx", 0x182c), offset: 0x0, size: 0x2c }, Range { base: Base::Field("ecx", 0x1830), offset: 0x0, size: 0x2c }, Range { base: Base::Field("ecx", 0x1834), offset: 0x0, size: 0x2c }, Range { base: Base::Field("ecx", 0x1838), offset: 0x0, size: 0x2c }, Range { base: Base::Field("ecx", 0x183c), offset: 0x0, size: 0x2c }, Range { base: Base::Field("ecx", 0x1840), offset: 0x0, size: 0x2c }, Range { base: Base::Field("ecx", 0x1844), offset: 0x0, size: 0x2c }, Range { base: Base::Field("ecx", 0x1278), offset: 0x0, size: 0x2c }, Range { base: Base::Field("ecx", 0x13b0), offset: 0x0, size: 0x2c }, Range { base: Base::Field("ecx", 0x14f0), offset: 0x0, size: 0x2c }, Range { base: Base::Field("ecx", 0x1628), offset: 0x0, size: 0x2c }], stub_traces: true, when: &[Ran { all: &[0x40e146], none: &[0x40e0da, 0x40e0f0, 0x40e106, 0x40e11c, 0x40e132], starts: &[] }], ..NONE },
-        states: Count::Recorded(78),
+        reason: "a culture group past the editor's five (a scenario's RACE record's, which its reader takes unchecked, biq/civilization.cpp; the one caller passes any culture above -1, 0x0040cf53): the original's switches of the palace's and the walls' names (0x0040d6aa, 0x0040d892 and 0x0040e0ce) copy nothing, and it names their files from the buffer at its esp+0x3d8 that nothing set, where the rewrite loads none of them (docs/re/departures.md, \"The City View's unnamed culture\"): with no walls' case run (0x0040e0da, 0x0040e0f0, 0x0040e106, 0x0040e11c, 0x0040e132), only the call log and the sprites those loads fill, the walls' pieces 5 to 13 (the view's 0x1824 to 0x1844) and the palaces' pictures and shadows (its buildings 0 and 0x4e, at 0x1278, 0x13b0, 0x14f0 and 0x1628), can differ; and as the stubs answer the reads in turn, the original's reads of the palace's unnamed files shift the answers its later claims and reads take (the culture's fourth sheet, 0x0040db5d on), whose arts may be any building's (aerial_view_building_of): the claims (the view's art_taken at 0xf60 and art_of at 0x1000) and any building's sprite and shadow (those at 0x1278 and 0x14f0, 0x9e each)",
+        allow: Allow { ranges: &AERIAL_CULTURE_RANGES, stub_traces: true, when: &[Ran { all: &[0x40e146], none: &[0x40e0da, 0x40e0f0, 0x40e106, 0x40e11c, 0x40e132], starts: &[] }], ..NONE },
+        states: Count::Recorded(100),
     },
     Known {
         pattern: "^override spaceship_screen_fill \\| civ3_spaceship_screen_fill against ",
@@ -556,3 +556,27 @@ pub static KNOWN: &[Known] = &[
     },
 ];
 
+/// aerial_view_load_cultures's: the walls' pieces 5 to 13 (the view's 0x1824 to 0x1844, a sprite each), the
+/// claims (art_taken at 0xf60, art_of at 0x1000) and each building's sprite and shadow (0x1278 and 0x14f0, 0x9e
+/// each, a sprite each).
+static AERIAL_CULTURE_RANGES: [Range; 9 + 2 + 2 * 0x9e] = aerial_culture_ranges();
+
+const fn aerial_culture_ranges() -> [Range; 9 + 2 + 2 * 0x9e] {
+    const SPRITE: i64 = 0x2c;
+    const NO_RANGE: Range = Range { base: Base::Zero, offset: 0, size: 0 };
+    let mut out = [NO_RANGE; 9 + 2 + 2 * 0x9e];
+    let mut k = 0;
+    while k < 9 {
+        out[k] = Range { base: Base::Field("ecx", 0x1824 + 4 * k as i64), offset: 0, size: SPRITE };
+        k += 1;
+    }
+    out[9] = Range { base: Base::Reg("ecx"), offset: 0xf60, size: 0x9e };
+    out[10] = Range { base: Base::Reg("ecx"), offset: 0x1000, size: 4 * 0x9e };
+    let mut b = 0;
+    while b < 0x9e {
+        out[11 + 2 * b] = Range { base: Base::Field("ecx", 0x1278 + 4 * b as i64), offset: 0, size: SPRITE };
+        out[12 + 2 * b] = Range { base: Base::Field("ecx", 0x14f0 + 4 * b as i64), offset: 0, size: SPRITE };
+        b += 1;
+    }
+    out
+}

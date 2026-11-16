@@ -105,8 +105,9 @@ uint32_t treaties(rc::Cpu& c, int32_t a, int32_t b) { return rc::rd32(c.mem, pla
 bool met(rc::Cpu& c, int32_t a, int32_t b) { return (player(c, u32(a)).contact()[u32(b)] & 1) != 0; }
 uint32_t deals(rc::Cpu& c, int32_t a, int32_t b) { return rc::rd32(c.mem, player(c, u32(a)).addr + S::player_deals + 0x10 * u32(b)); }
 
-bool rgb565(rc::Cpu& c) { return call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4) == 1; }
-uint32_t opaque(rc::Cpu& c, uint32_t if_565, uint32_t otherwise) { return rgb565(c) ? if_565 : otherwise; }
+// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
+// for each, even for those of both formats, which answers 0
+// (jgl/include/jgl/surface.h, SurfaceFormat).
 
 uint32_t label(rc::Cpu& c, uint32_t depth, uint32_t offset) {
 	return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
@@ -322,7 +323,7 @@ void draw_triples(rc::Cpu& c, uint32_t self, uint32_t field, uint32_t shown) {
 				if (!flag(ia) && !flag(ib) && !flag(id)) continue;
 				if (!rc::rd8(c.mem, self + shown)) continue;
 				if (!direct<foreign_advisor_knows_triple>(c, self, a, b, d)) continue;
-				const uint32_t color = opaque(c, 0x8000f324, 0x80007984);
+				const uint32_t color = 0x80007984;
 				direct<foreign_advisor_draw_triangle>(c, self, ia, ib, id, color);
 			}
 		}
@@ -343,14 +344,11 @@ void foreign_advisor_draw_relations(rc::Cpu& c, uint32_t self) {
 		const auto line = [&](uint32_t color) { direct<foreign_advisor_draw_line>(c, self, ia, ib, color); };
 		const auto knows = [&] { return direct<foreign_advisor_knows_pair>(c, self, a, b); };
 		const bool war = player(c, u32(a)).at_war()[u32(b)] != 0;
-		if (war && either && shown(0x600) && knows()) line(opaque(c, 0x8000f800, 0x80007c00));
-		if (!war && met(c, a, b) && either && shown(0x601) && knows()) {
-			rgb565(c);
-			line(0x8000001f);
-		}
-		if ((treaties(c, a, b) & 5) && met(c, a, b) && either && shown(0x602) && knows()) line(opaque(c, 0x80000410, 0x80000210));
-		if ((treaties(c, a, b) & 2) && met(c, a, b) && either && shown(0x603) && knows()) line(opaque(c, 0x80000400, 0x80000200));
-		if (shown(0x605) && (treaties(c, a, b) & 4) && met(c, a, b) && either) line(opaque(c, 0x80008410, 0x80004210));
+		if (war && either && shown(0x600) && knows()) line(0x80007c00);
+		if (!war && met(c, a, b) && either && shown(0x601) && knows()) line(0x8000001f);
+		if ((treaties(c, a, b) & 5) && met(c, a, b) && either && shown(0x602) && knows()) line(0x80000210);
+		if ((treaties(c, a, b) & 2) && met(c, a, b) && either && shown(0x603) && knows()) line(0x80000200);
+		if (shown(0x605) && (treaties(c, a, b) & 4) && met(c, a, b) && either) line(0x80004210);
 	});
 }
 
@@ -363,13 +361,11 @@ void foreign_advisor_draw_trade(rc::Cpu& c, uint32_t self) {
 		const Player pa = player(c, u32(a));
 		const auto trades = [&] { return direct<players::trades_resource_with>(c, pa, b); };
 		const auto knows = [&] { return direct<foreign_advisor_knows_pair>(c, self, a, b); };
-		if (trades() && (flag(ia) || flag(ib)) && shown(0x606) && knows()) {
-			rgb565(c);
+		if (trades() && (flag(ia) || flag(ib)) && shown(0x606) && knows())
 			direct<foreign_advisor_draw_line>(c, self, ia, ib, 0x8000001f);
-		}
 		if (met(c, a, b) && static_cast<uint8_t>(call_method(c, civ3_player_trade_route_to, pa.addr, {u32(b), 1})) && !trades() &&
 		    (flag(ia) || flag(ib)) && shown(0x607) && knows())
-			direct<foreign_advisor_draw_line>(c, self, ia, ib, opaque(c, 0x80008400, 0x80004200));
+			direct<foreign_advisor_draw_line>(c, self, ia, ib, 0x80004200);
 	});
 }
 
@@ -443,14 +439,14 @@ struct Legend {
 
 	// The legend's text, centred over its line, whose ends reach the text from
 	// each side, with a tick at each end. `dashed` dashes the line's left part.
-	void show(uint32_t text, int32_t y, uint32_t if_565, uint32_t otherwise, bool dashed = false) {
+	void show(uint32_t text, int32_t y, uint32_t colour, bool dashed = false) {
 		const uint32_t surface = self + Form::surface_at, gl = globals::opengl_renderer;
-		call_method(c, civ3_surface_set_style0, surface, {opaque(c, if_565, otherwise), ~0u, 2, 2});
+		call_method(c, civ3_surface_set_style0, surface, {colour, ~0u, 2, 2});
 		set(c, buffer, text);
 		call_method(c, civ3_surface_draw_text_centered_in, surface, {font, buffer, 0x302, u32(y), 0xb4, length(c, buffer)});
 		const auto width = static_cast<int32_t>(call_method(c, civ3_surface_text_width, surface, {buffer}));
 		const int32_t inset = (0x9b - width) / 2;
-		call_method(c, civ3_opengl_set_color, gl, {opaque(c, if_565, otherwise)});
+		call_method(c, civ3_opengl_set_color, gl, {colour});
 		const int32_t left = inset + 0x302, right = 0x3b6 - inset;
 		if (dashed) call_method(c, civ3_opengl_stipple_on, gl);
 		call_method(c, civ3_opengl_draw_line, gl, {0x302, u32(y + 5), u32(left), u32(y + 5)});
@@ -487,13 +483,7 @@ void tab_sprite(rc::Cpu& c, uint32_t self, uint32_t sprite) {
 void tab_title(rc::Cpu& c, uint32_t self, uint32_t font, uint32_t text, int32_t x, int32_t hover) {
 	const uint32_t surface = self + Form::surface_at, temp = globals::temp_str;
 	set(c, temp, self + text);
-	uint32_t color;
-	if (i32(c, self + S::hover_tab) == hover) {
-		color = opaque(c, 0x8000b2e0, 0x80005960);
-	} else {
-		rgb565(c);
-		color = 0x80000000;
-	}
+	const uint32_t color = i32(c, self + S::hover_tab) == hover ? 0x80005960 : 0x80000000;
 	call_method(c, civ3_surface_set_style0, surface, {color, ~0u, 2, 2});
 	call_method(c, civ3_surface_draw_text_at, surface, {font, temp, u32(x), 0x128, length(c, temp)});
 }
@@ -502,7 +492,7 @@ void tab_title(rc::Cpu& c, uint32_t self, uint32_t font, uint32_t text, int32_t 
 void this_tab(rc::Cpu& c, uint32_t self, uint32_t font, uint32_t text, int32_t x) {
 	const uint32_t surface = self + Form::surface_at, temp = globals::temp_str;
 	rc::wr8(c.mem, temp, 0);
-	call_method(c, civ3_surface_set_style0, surface, {opaque(c, 0x80000397, 0x800001d7), ~0u, 2, 2});
+	call_method(c, civ3_surface_set_style0, surface, {0x800001d7, ~0u, 2, 2});
 	append(c, temp, self + text);
 	call_method(c, civ3_surface_draw_text_at, surface, {font, temp, u32(x), 0x128, length(c, temp)});
 }
@@ -525,9 +515,9 @@ void foreign_advisor_draw_relations_panel(rc::Cpu& c, uint32_t self) {
 	font = call(c, civ3_font_get, {0xe, 0, 0});
 	Legend legend{c, self, buffer, font};
 
-	legend.show(self + S::text_war, 0x14e, 0x8000f800, 0x80007c00);
+	legend.show(self + S::text_war, 0x14e, 0x80007c00);
 	refresh_box(c, self + S::box_war);
-	legend.show(self + S::text_peace, 0x16f, 0x8000001f, 0x8000001f);
+	legend.show(self + S::text_peace, 0x16f, 0x8000001f);
 	refresh_box(c, self + S::box_peace);
 
 	bool any = false;
@@ -539,7 +529,7 @@ void foreign_advisor_draw_relations_panel(rc::Cpu& c, uint32_t self) {
 		}
 	}
 	if (any) {
-		legend.show(self + S::text_pact, 400, 0x80000410, 0x80000210);
+		legend.show(self + S::text_pact, 400, 0x80000210);
 		show_box(c, self + S::box_pact);
 	} else {
 		call_virtual(c, box_base(c, self + S::box_pact), Window::close);
@@ -553,7 +543,7 @@ void foreign_advisor_draw_relations_panel(rc::Cpu& c, uint32_t self) {
 		}
 	}
 	if (any) {
-		legend.show(self + S::text_passage, 0x1b1, 0x80000400, 0x80000200);
+		legend.show(self + S::text_passage, 0x1b1, 0x80000200);
 		show_box(c, self + S::box_passage);
 	} else {
 		call_virtual(c, box_base(c, self + S::box_passage), Window::close);
@@ -572,13 +562,13 @@ void foreign_advisor_draw_relations_panel(rc::Cpu& c, uint32_t self) {
 		}
 	}
 	if (any) {
-		legend.show(self + S::text_alliance, 0x1d2, 0x8000f324, 0x80007984, true);
+		legend.show(self + S::text_alliance, 0x1d2, 0x80007984, true);
 		legend.words(0x1dc);
 		show_box(c, self + S::box_alliance);
 	} else {
 		call_virtual(c, box_base(c, self + S::box_alliance), Window::close);
 	}
-	legend.show(self + S::text_mpp, 499, 0x80008410, 0x80004210);
+	legend.show(self + S::text_mpp, 499, 0x80004210);
 	show_box(c, self + S::box_mpp);
 	c.esp = saved_esp;
 }
@@ -600,9 +590,9 @@ void foreign_advisor_draw_trade_panel(rc::Cpu& c, uint32_t self) {
 	call_method(c, civ3_opengl_set_line_width, globals::opengl_renderer, {3});
 	font = call(c, civ3_font_get, {0xe, 0, 0});
 	Legend legend{c, self, buffer, font};
-	legend.show(self + S::text_trading, 0x14e, 0x8000001f, 0x8000001f);
+	legend.show(self + S::text_trading, 0x14e, 0x8000001f);
 	refresh_box(c, self + S::box_trading);
-	legend.show(self + S::text_route, 0x16f, 0x80008400, 0x80004200);
+	legend.show(self + S::text_route, 0x16f, 0x80004200);
 	refresh_box(c, self + S::box_route);
 	bool any = false;
 	for (int32_t a = 0; a < 32; ++a) {
@@ -622,7 +612,7 @@ void foreign_advisor_draw_trade_panel(rc::Cpu& c, uint32_t self) {
 		c.esp = saved_esp;
 		return;
 	}
-	legend.show(self + S::text_embargo, 400, 0x8000f324, 0x80007984, true);
+	legend.show(self + S::text_embargo, 400, 0x80007984, true);
 	legend.words(0x19a);
 	show_box(c, self + S::box_embargo);
 	c.esp = saved_esp;
@@ -664,23 +654,12 @@ void foreign_advisor_draw_deals_panel(rc::Cpu& c, uint32_t self) {
 		const int32_t now = the_game(c).turn();
 		uint32_t color = 0x80000000;
 		if (now < until) {
-			rgb565(c);
-			rgb565(c);
-			const int32_t a = static_cast<int32_t>(opaque(c, 0x8000528a, 0x8000294a));
-			const uint32_t scale = u32(rgb565(c) ? (a >> 3) & 0xfc : (a >> 2) & 0xf8);
-			const int32_t b = static_cast<int32_t>(opaque(c, 0x8000528a, 0x8000294a));
-			const uint32_t base = u32(rgb565(c) ? (b >> 3) & 0xfc : (b >> 2) & 0xf8);
-			const bool is_565 = rgb565(c);
-			const int32_t step = static_cast<int32_t>(u32(the_game(c).turn().get() - until + 0x14) * scale) / 0x14;
-			const uint32_t v = (base - u32(step)) & 0xff;
-			if (is_565) {
-				color = (((v >> 3 | 0xfff00000u) << 6 | v >> 2) << 5) | v >> 3;
-			} else {
-				const uint32_t w = v >> 3;
-				color = (((w | 0xffe00000u) << 5 | w) << 5) | w;
-			}
-		} else {
-			rgb565(c);
+			// A grey's green (0x8000294a's), darker by a twentieth of it for
+			// each turn since the 20th before `until`.
+			constexpr uint32_t green = (0x8000294au >> 2) & 0xf8;
+			const int32_t step = static_cast<int32_t>(u32(the_game(c).turn().get() - until + 0x14) * green) / 0x14;
+			const uint32_t w = ((green - u32(step)) & 0xff) >> 3;
+			color = (((w | 0xffe00000u) << 5 | w) << 5) | w;
 		}
 		call_method(c, civ3_surface_set_style0, surface, {color, ~0u, 2, 2});
 		const int32_t left = the_game(c).turn();
@@ -715,7 +694,7 @@ void foreign_advisor_draw_deals_panel(rc::Cpu& c, uint32_t self) {
 			}
 			if (!theirs) break;
 			if (ours) {
-				call_method(c, civ3_window_fill_rect, self, {0x2e9, u32(y), 0xcc, 4, opaque(c, 0x8000fd14, 0x80007e94)});
+				call_method(c, civ3_window_fill_rect, self, {0x2e9, u32(y), 0xcc, 4, 0x80007e94});
 				y += static_cast<int32_t>(call_method(c, civ3_surface_baseline_height, surface));
 			}
 		}
@@ -729,7 +708,6 @@ void foreign_advisor_draw_deals_panel(rc::Cpu& c, uint32_t self) {
 		call_virtual(c, bar.addr, Window::open, {0});
 	}
 	if (deals(c, other, m)) {
-		rgb565(c);
 		call_method(c, civ3_surface_set_style0, surface, {0x8000001f, ~0u, 2, 2});
 		rc::wr8(c.mem, temp, 0);
 		append(c, temp, call_method(c, civ3_player_leader_name, player(c, u32(other)).addr));
@@ -738,7 +716,6 @@ void foreign_advisor_draw_deals_panel(rc::Cpu& c, uint32_t self) {
 		call_method(c, civ3_surface_draw_text, surface, {temp, 0x2e9, 0x145, length(c, temp)});
 	}
 	if (!deals(c, m, other)) return;
-	rgb565(c);
 	call_method(c, civ3_surface_set_style0, surface, {0x8000001f, ~0u, 2, 2});
 	rc::wr8(c.mem, temp, 0);
 	append(c, temp, label(c, 0, 0x32c));
@@ -752,7 +729,6 @@ void foreign_advisor_draw_title(rc::Cpu& c, uint32_t self) {
 	constexpr uint32_t depth = 0x20;
 	const uint32_t box = c.esp - 0x10, surface = self + Form::surface_at, temp = globals::temp_str;
 	method_at(c, depth, civ3_surface_set_font, surface, {call_at(c, depth, civ3_font_get, {0x18, 0, 0}), 0, 0, 0});
-	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
 	method_at(c, depth, civ3_surface_set_style0, surface, {0x80000000, ~0u, 2, 2});
 	set(c, temp, self + S::text_title);
 	static constexpr int32_t rect[] = {0xf7, 0x15, 0x309, 0x2f};
@@ -813,13 +789,7 @@ void foreign_advisor_draw_buttons(rc::Cpu& c, uint32_t self) {
 	const uint32_t surface = self + Form::surface_at, temp = globals::temp_str;
 	const uint32_t font = call(c, civ3_font_get, {0xc, 0, 0});
 	const auto style = [&](uint32_t at) {
-		uint32_t color;
-		if (rc::rd8(c.mem, self + at)) {
-			color = opaque(c, 0x8000b2e0, 0x80005960);
-		} else {
-			rgb565(c);
-			color = 0x80000000;
-		}
+		const uint32_t color = rc::rd8(c.mem, self + at) ? 0x80005960 : 0x80000000;
 		call_method(c, civ3_surface_set_style0, surface, {color, ~0u, 2, 2});
 	};
 	style(S::hover_all);
@@ -1014,14 +984,11 @@ void foreign_advisor_reset(rc::Cpu& c, uint32_t self) {
 	rc::wr32(c.mem, self + 0x35e8, call(c, civ3_font_get, {8, 0, 0}));
 	rc::wr32(c.mem, self + 0x35f0, call(c, civ3_font_get, {0xc, 1, 0}));
 	rc::wr32(c.mem, self + 0x35ec, call(c, civ3_font_get, {8, 4, 0}));
-	rc::wr32(c.mem, self + 0x35fc, opaque(c, 0x80004945, 0x800024a5));
-	rgb565(c);
+	rc::wr32(c.mem, self + 0x35fc, 0x800024a5);
 	dword(0x3600, static_cast<int32_t>(0x80000010));
-	rgb565(c);
 	dword(0x3604, static_cast<int32_t>(0x8000001f));
-	rc::wr32(c.mem, self + 0x3608, opaque(c, 0x8000f800, 0x80007c00));
-	rc::wr32(c.mem, self + 0x360c, opaque(c, 0x80004945, 0x800024a5));
-	rgb565(c);
+	rc::wr32(c.mem, self + 0x3608, 0x80007c00);
+	rc::wr32(c.mem, self + 0x360c, 0x800024a5);
 	dword(S::box_all + 4, 0x219);
 	dword(S::box_all + 0xc, 0x229);
 	dword(S::box_none + 4, 0x219);

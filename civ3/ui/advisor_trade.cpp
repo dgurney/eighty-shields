@@ -84,7 +84,6 @@ constexpr uint32_t resource_record = 0x5c, resource_icon = 0x48;
 // The game's list of cities: its slots (8 bytes each, the item at +4) and
 // the last one's index; an item is at 0x1c in its city.
 constexpr uint32_t city_slots = 0x814, city_last = 0x820, city_item = 0x1c, city_owner = 0x28, city_name = 0x1e0;
-constexpr uint32_t rgb565_slot = 0xb4;
 // A player's bytes of what it gets of each good past the first.
 constexpr uint32_t player_received = 0x1618;
 // Its deals with each other player, 0x10 bytes each: their first item at 0.
@@ -104,19 +103,20 @@ void append(rc::Cpu& c, uint32_t to, const char* s) {
 void append_guest(rc::Cpu& c, uint32_t to, uint32_t from) { append(c, to, civ3::ptr(c, from)); }
 uint32_t temp_length(rc::Cpu& c) { return static_cast<uint32_t>(std::strlen(civ3::ptr(c, temp()))); }
 
-uint32_t rgb565(rc::Cpu& c) { return call_virtual(c, rd(c, globals::jgl), rgb565_slot); }
+// The advisor's colours are RGB555's: the originals ask jgl's IsRGB565 (slot
+// 0xb4) for each, even for black, which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat).
 
 // A font of the size, on the surface, its text black.
 void small_font(rc::Cpu& c, uint32_t self, uint32_t size) {
 	const uint32_t font = call(c, civ3_font_get, {size, 0, 0});
 	call_method(c, civ3_surface_set_font, surface_of(self), {font, 0, 0, 0});
-	rgb565(c);
 	call_method(c, civ3_surface_set_style0, surface_of(self), {0x80000000, ~0u, 2, 2});
 }
 
 // The lists' headings' colour.
 void red_text(rc::Cpu& c, uint32_t self) {
-	const uint32_t colour = rgb565(c) == 1 ? 0x8000e8e4 : 0x80007464;
+	const uint32_t colour = 0x80007464;
 	call_method(c, civ3_surface_set_style0, surface_of(self), {colour, ~0u, 2, 2});
 }
 
@@ -323,7 +323,6 @@ void trade_draw_heading(rc::Cpu& c, uint32_t self) {
 	const uint32_t rect = c.esp - 0x10;
 	const uint32_t font = call_at(c, depth, civ3_font_get, {0x18, 0, 0});
 	method_at(c, depth, civ3_surface_set_font, surface_of(self), {font, 0, 0, 0});
-	virtual_at(c, depth, rd(c, globals::jgl), rgb565_slot);
 	method_at(c, depth, civ3_surface_set_style0, surface_of(self), {0x80000000, ~0u, 2, 2});
 	clear_temp(c);
 	append_guest(c, temp(), self + F::heading);
@@ -354,7 +353,7 @@ void trade_draw_resources(rc::Cpu& c, uint32_t self) {
 void trade_draw_connected(rc::Cpu& c, uint32_t self) {
 	const uint32_t font = call(c, civ3_font_get, {0xc, 0, 0});
 	call_method(c, civ3_surface_set_font, surface_of(self), {font, 0, 0, 0});
-	const uint32_t colour = rgb565(c) == 1 ? 0x80001bc5 : 0x80000de5;
+	const uint32_t colour = 0x80000de5;
 	call_method(c, civ3_surface_set_style0, surface_of(self), {colour, ~0u, 2, 2});
 	clear_temp(c);
 	append_guest(c, temp(), self + F::connected);
@@ -424,7 +423,6 @@ void trade_draw_civs(rc::Cpu& c, uint32_t self) {
 		draw_temp(c, self, rdi(c, box(n)) + 10, rdi(c, box(n) + 4) + 0x11);
 	};
 	const auto black = [&] {
-		rgb565(c);
 		call_method(c, civ3_surface_set_style0, surface_of(self), {0x80000000, ~0u, 2, 2});
 	};
 	if (partners == 0 && routes == 0 && none == 0) {
@@ -1006,7 +1004,6 @@ void trade_draw_city_goods(rc::Cpu& c, uint32_t self, uint32_t box, uint32_t cit
 void trade_draw_civ(rc::Cpu& c, uint32_t self, uint32_t box, int32_t other) {
 	const Player them = player(c, u32(other));
 	const uint32_t font = call(c, civ3_font_get, {0xc, 0, 0});
-	rgb565(c);
 	call_method(c, civ3_surface_set_style0, surface_of(self), {0x80000000, ~0u, 2, 2});
 	clear_temp(c);
 	append_guest(c, temp(), call_method(c, civ3_player_civ_formal_name, them.addr));

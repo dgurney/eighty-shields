@@ -23,17 +23,15 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 constexpr int32_t messages_kept = 12;
 
-// jgl's pixel format (its slot 0xb4), 1 for RGB565.
-bool rgb565(rc::Cpu& c, uint32_t depth) { return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4) == 1; }
-
 } // namespace
 
 // (0x005540d0) A message at (x, y), unless the last one says the same: its
 // text in the next slot, its place first among the places (the others
-// moved down one), its colour (white, in either pixel format) and time;
-// the jump starting again at the newest, and the interface refreshed. The
-// last one's slot before slot 0 is the thirteenth, which no message is put
-// in.
+// moved down one), its colour and time; the jump starting again at the
+// newest, and the interface refreshed. The last one's slot before slot 0 is
+// the thirteenth, which no message is put in. The colour is RGB555's white:
+// the original asks jgl's IsRGB565 (slot 0xb4), which answers 0
+// (jgl/include/jgl/surface.h, SurfaceFormat).
 void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0xc;
 	const int32_t last = self.next_message() - 1 < 0 ? 12 : self.next_message() - 1;
@@ -51,7 +49,7 @@ void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x
 	const uint32_t slot = u32(self.next_message());
 	self.message_y()[0] = y;
 	import_at(c, depth, imports::lstrcpynA, {self.messages()[slot].addr, text.addr, 0x100});
-	self.message_from()[u32(self.next_message())] = static_cast<int32_t>(rgb565(c, depth) ? 0x8000ffffu : 0x80007fffu);
+	self.message_from()[u32(self.next_message())] = static_cast<int32_t>(0x80007fffu);
 	self.message_time()[u32(self.next_message())] = import_at(c, depth, imports::timeGetTime);
 	self.next_message() += 1;
 	if (self.next_message() >= messages_kept) self.next_message() = 0;

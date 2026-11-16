@@ -71,12 +71,6 @@ constexpr uint32_t ok_at = 0xd08, cancel_at = 0x13dc, field_at = 0x1ab0, field_s
 uint32_t list_window(const Cpu& c, uint32_t self) { return self + vbptr_at + rd(c, rd(c, self + vbptr_at) + 4); }
 uint32_t list_part(const Cpu& c, uint32_t self) { return self + vbptr_at + rd(c, rd(c, self + vbptr_at) + 8); }
 
-// A colour that the screen's RGB 565 (the JGL's slot 0xb4, asked each time)
-// makes `on`, else `off`.
-uint32_t by_565(Cpu& c, uint32_t on, uint32_t off) {
-	return civ3::call_virtual(c, rd(c, globals::jgl), 0xb4) == 1 ? on : off;
-}
-
 // The text field's destructor as both destructors inline it, with its
 // scroll bar's (`whole_last`: its last button's destructor inlined, the
 // first it destroys, as the browser's has it).
@@ -168,9 +162,11 @@ void file_window_create(Cpu& c, FileWindow self) {
 	for (const auto& i : icons) method_at(c, depth, civ3_sprite_from_surface, i.sprite, {surface, i.x, 1, 0x10, 0xe, 1, 1});
 	const uint32_t part = list_part(c, s);
 	wr(c, part + 0x38, u32(static_cast<int32_t>(rd(c, globals::file_browser_folder_icon + 0x18)) * 3 / 2));
-	call_virtual(c, rd(c, globals::jgl), 0xb4);
+	// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
+	// for each, even for black, which answers 0 (jgl/include/jgl/surface.h,
+	// SurfaceFormat).
 	method_at(c, depth, civ3_window_set_text_color, list_part(c, s), {0x80000000u, 0xffffffffu, 1, 1});
-	wr(c, s + 0x346c, by_565(c, 0x8000f800u, 0x80007c00u));
+	wr(c, s + 0x346c, 0x80007c00u);
 	wr(c, list_part(c, s) + 0x4c, 0x18);
 	wr(c, list_part(c, s) + 0x50, 1);
 	wr(c, list_part(c, s) + 0xb8, 0);
@@ -179,15 +175,13 @@ void file_window_create(Cpu& c, FileWindow self) {
 	wr(c, s + 0x3470, 0xffffffffu);
 	wr(c, s + 0x3474, 0);
 	wr(c, list_part(c, s) + 0x24, rd(c, list_part(c, s) + 0x24) & ~4u);
-	wr(c, s + 0x33f4, by_565(c, 0x8000ffbbu, 0x80007fdbu));
-	call_virtual(c, rd(c, globals::jgl), 0xb4);
+	wr(c, s + 0x33f4, 0x80007fdbu);
 	method_at(c, depth, civ3_surface_set_style0, s + field_surface_at, {0x80000000u, 0xffffffffu, 2, 2});
 	method_at(c, depth, civ3_text_field_set_limit, s + field_at, {0x40});
-	wr(c, s + 0x3400, by_565(c, 0x8000ad72u, 0x800056b2u));
-	wr(c, s + 0x3404, by_565(c, 0x8000ad72u, 0x800056b2u));
-	call_virtual(c, rd(c, globals::jgl), 0xb4);
+	wr(c, s + 0x3400, 0x800056b2u);
+	wr(c, s + 0x3404, 0x800056b2u);
 	wr(c, s + 0x33f8, 0x80000000u);
-	wr(c, s + 0x33fc, by_565(c, 0x8000b676u, 0x80005b36u));
+	wr(c, s + 0x33fc, 0x80005b36u);
 	virtual_at(c, depth, s + field_at, 0xf0, {1});
 	method_at(c, depth, civ3_surface_set_font, s + field_surface_at, {rd(c, globals::file_field_font), 0, 0, 0});
 	virtual_at(c, depth, s + ok_at, 8);

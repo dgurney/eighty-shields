@@ -36,9 +36,11 @@ namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-// jgl's slots that these call: its window (0x20), whether it draws in
-// RGB 565 (0xb4), and the display's mode set to a size and back (0x6c, 0x70).
-constexpr uint32_t jgl_hwnd = 0x20, jgl_is_rgb565 = 0xb4, jgl_set_mode = 0x6c, jgl_restore_mode = 0x70;
+// jgl's slots that these call: its window (0x20), and the display's mode set
+// to a size and back (0x6c, 0x70). The originals also ask its IsRGB565 (slot
+// 0xb4) before each colour, even black, which answers 0
+// (jgl/include/jgl/surface.h, SurfaceFormat).
+constexpr uint32_t jgl_hwnd = 0x20, jgl_set_mode = 0x6c, jgl_restore_mode = 0x70;
 
 bool multiplayer(rc::Cpu& c) { return static_cast<uint8_t>(call(c, civ3_is_multiplayer)) != 0; }
 
@@ -61,7 +63,6 @@ void main_screen_new_game(rc::Cpu& c, MainScreen self) {
 		if (!b) break;
 	}
 	call_at(c, depth, civ3_pump_messages_idle);
-	virtual_at(c, depth, jgl, jgl_is_rgb565);
 	method_at(c, depth, civ3_form_clear, self.addr, {0x80000000});
 	// At 640 by 480 where the display takes the mode, else in the middle of
 	// the screen.
@@ -74,7 +75,6 @@ void main_screen_new_game(rc::Cpu& c, MainScreen self) {
 		const uint32_t device = method_at(c, depth, civ3_sound_wave_device_direct_sound, globals::sound_wave_manager);
 		method_at(c, depth, civ3_movie_player_play, movie, {path, u32((width - 0x280) / 2), u32((height - 0x168) / 2), device});
 	}
-	virtual_at(c, depth, jgl, jgl_is_rgb565);
 	method_at(c, depth, civ3_form_clear, self.addr, {0x80000000});
 	Field<uint8_t>(c.mem, globals::key_swallowed) = 0;
 	method_at(c, depth, civ3_movie_player_destruct, movie);
@@ -111,18 +111,15 @@ void main_screen_start_turns(rc::Cpu& c, MainScreen self) {
 	self.map_font_size() = 0xc;
 	self.city_font() = static_cast<uint32_t>(call(c, civ3_font_get, {0xa, 0, 0}));
 	self.map_font() = static_cast<uint32_t>(call(c, civ3_font_get, {0xc, 2, 0}));
-	// The map's messages: their font and white, of 15 or 16 bits by the
-	// display's, with the flag 0x80000000.
-	const uint32_t jgl = rc::rd32(c.mem, globals::jgl);
+	// The map's messages: their font and white, RGB555's, with the flag
+	// 0x80000000.
 	for (uint32_t k = 0; k < 50; ++k) {
 		const MapMessage m = self.map_messages()[k];
 		const uint32_t font = static_cast<uint32_t>(call(c, civ3_font_get, {0xa, 0, 0}));
-		call_virtual(c, jgl, jgl_is_rgb565);
 		m.flags() = 0x80000000;
 		m.back_color() = -1;
-		const uint32_t rgb565 = call_virtual(c, jgl, jgl_is_rgb565);
 		m.font() = font;
-		m.color() = rgb565 == 1 ? 0x8000ffffu : 0x80007fffu;
+		m.color() = 0x80007fffu;
 	}
 }
 

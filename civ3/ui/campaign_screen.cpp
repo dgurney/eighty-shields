@@ -90,10 +90,11 @@ void draw_text(Cpu& c, uint32_t depth, uint32_t surface, uint32_t font, uint32_t
 	civ3::method_at(c, depth, civ3_surface_draw_text_at, surface, {font, globals::temp_str, u32(x), u32(y), temp_length(c)});
 }
 
-// The style of the table's black text, its outline -1, as each draw sets it
-// after the screen's RGB 565 is asked (the jgl's slot 0xb4).
+// The style of the table's black text, its outline -1, as each draw sets it.
+// The screen's colours are RGB555's: the originals ask jgl's IsRGB565 (slot
+// 0xb4) for each, even black, which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat).
 void black_text(Cpu& c, uint32_t depth, uint32_t surface, uint32_t color = 0x80000000u) {
-	civ3::call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4);
 	civ3::method_at(c, depth, civ3_surface_set_style0, surface, {color, 0xffffffffu, 2, 2});
 }
 
@@ -157,7 +158,6 @@ void screen_paint(Cpu& c, CampaignScreen self) {
 	const uint32_t surface = self.addr + Form::surface_at, rect = c.esp - 0x10;
 	const int32_t x = (screen_width(c) - self.width()) / 2, y = (screen_height(c) - self.height()) / 2;
 	method_at(c, depth, civ3_opengl_init, globals::opengl_renderer, {surface});
-	call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4);
 	method_at(c, depth, civ3_form_clear, self.addr, {0x80000000u});
 	method_at(c, depth, civ3_sprite_draw, self.addr + 0x574, {surface, u32(x), u32(y), 0});
 	method_at(c, depth, civ3_surface_set_font, surface, {call_at(c, depth, civ3_font_get, {0x18, 0, 0}), 0, 0, 0});
@@ -191,7 +191,6 @@ void screen_draw_table(Cpu& c, CampaignScreen self) {
 	draw_text(c, depth, surface, heads, label(civilization_label), left + civilization_column, top + 0x19);
 	draw_text(c, depth, surface, heads, label(difficulty_label), left + difficulty_column, top + 0x19);
 	rule_style(c, depth);
-	call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4);
 	method_at(c, depth, civ3_opengl_set_color, globals::opengl_renderer, {0x80000000u});
 	for (const int32_t below : {0x31, 0x34}) {
 		const uint32_t y = u32(top + below);
@@ -229,8 +228,7 @@ void screen_draw_table(Cpu& c, CampaignScreen self) {
 				next_shown = true;
 			}
 			draw_text(c, depth, surface, rows, e.name().addr, left, y);
-			const bool rgb565 = call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4) == 1;
-			method_at(c, depth, civ3_surface_set_style0, surface, {rgb565 ? 0x80008410u : 0x80004210u, 0xffffffffu, 2, 2});
+			method_at(c, depth, civ3_surface_set_style0, surface, {0x80004210u, 0xffffffffu, 2, 2});
 			draw_text(c, depth, surface, rows, label(unplayed_label), left + score_column, y);
 		}
 	}

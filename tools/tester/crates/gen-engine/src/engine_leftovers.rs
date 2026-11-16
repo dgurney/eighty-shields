@@ -37,8 +37,8 @@
 //!   draws its rows in, with its surface, or none.
 //! - shade-tables-out: the explosion palette's global (0x009c7344), as its callers pass it: no tables
 //!   yet (they free and clear it first).
-//! - shade-jgl: jgl with its pixel format (slot 0xb4, shade_format: 1 for RGB565, 2 for 555, the same
-//!   for the whole run) and, through the FLC world's mark that palette_construct's stub reads (flc),
+//! - shade-jgl: jgl with its IsRGB565 (slot 0xb4, jgl_is_rgb565: 0, as every jgl surface is RGB555,
+//!   jgl/include/jgl/surface.h, SurfaceFormat) and, through the FLC world's mark that palette_construct's stub reads (flc),
 //!   the palette's jgl palette, whose entries (slot 0x10, shade_entries) are a palette of the PCX's
 //!   transparent blue (0, 0, 255) with some colours among it: none, a few, and more than the 16 the
 //!   tables take; or no jgl palette, as pcx_read leaves it where it can't open the file (its return
@@ -65,7 +65,6 @@ use civ3_gen::args::{Kind, Val};
 use civ3_gen::pack::{pack_into, unpack1};
 use civ3_gen::state::{Sparse, M32};
 use civ3_gen_core::registry::{KindDecl, Module};
-use civ3_gen_stubs::answers;
 use civ3_gen_stubs::guest::{g, l, Guest};
 use civ3_gen_stubs::tables::Contribution;
 use civ3_gen_world::cx::Cx;
@@ -76,8 +75,9 @@ use crate::engine_window_parts;
 use crate::engine_window_pointer as pointer;
 use crate::{drawing, engine_fonts, engine_legacy, engine_surface_text};
 
-// The opener's colours for a jgl format of 1 and otherwise (0x005584f0).
-const COLOURS: [[i64; 3]; 2] = [[0x8000FFFF, 0x8000B676, 0x8000FFBB], [0x80007FFF, 0x80005B36, 0x80007FDB]];
+// The opener's colours (0x005584f0), RGB555's: it picks RGB565's where jgl's IsRGB565 answers 1, which
+// it never does (jgl/include/jgl/surface.h, SurfaceFormat).
+const COLOURS: [i64; 3] = [0x80007FFF, 0x80005B36, 0x80007FDB];
 // The keys of the grid's key slot: the arrows, the keypad's 2, 4, 6 and 8, others (Enter,
 // Escape, a letter, the keypad's 5), and an arrow with the Shift bit, as the window's key slot
 // passes them.
@@ -87,7 +87,7 @@ use civ3_gen::harness::{FLC_WORLD_MAGIC, FLC_WORLD_MARK};
 pub fn guests() -> Vec<&'static str> {
     let mut names = engine_legacy::progress_guests();
     names.extend(pointer::guests());
-    names.extend_from_slice(&["engine_pump", "thiscall2", "shade_format", "shade_entries", "browser_instance", "jgl_width", "jgl_height"]);
+    names.extend_from_slice(&["engine_pump", "thiscall2", "jgl_is_rgb565", "shade_entries", "browser_instance", "jgl_width", "jgl_height"]);
     distinct(&names)
 }
 
@@ -327,7 +327,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "progress-window-painted" => {
             let a = engine_legacy::value_int(cx, "progress-window", edge)?;
-            let [text, bar, fill] = COLOURS[cx.rng.randrange_to(2) as usize];
+            let [text, bar, fill] = COLOURS;
             cx.st.write(a + 0x604, &d(bar));
             cx.st.write(a + 0x60C, &d(text));
             cx.st.write(a + 0x610, &d(fill));
@@ -471,10 +471,9 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "shade-jgl" => {
             let e = edge_or_randrange(cx, edge, 6);
-            let jgl = place(cx, 8)?;
-            let t = table(cx, &[(0xB4, "shade_format")])?;
-            let format = cx.rng.choice(&[1, 2]);
-            cx.st.write(jgl, &words(&[t, format]));
+            let jgl = place(cx, 4)?;
+            let t = table(cx, &[(0xB4, "jgl_is_rgb565")])?;
+            cx.st.write(jgl, &d(t));
             if e == 5 {
                 cx.st.write(FLC_WORLD_MARK, &words(&[FLC_WORLD_MAGIC, 0]));
                 return int(jgl);
@@ -517,7 +516,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             data.extend_from_slice(&[0; 8]);
             let t = table(cx, &[
                 (0x24, "browser_instance"), (0x78, "drawing_new_palette"), (0x80, "drawing_new_sprite"), (0x90, "drawing_ok1"), (0x94, "drawing_destroy_sprite"), (0x9C, "drawing_ok3"),
-                (0xA0, "drawing_get_scale"), (0xA8, "jgl_width"), (0xAC, "jgl_height"), (0xB4, "drawing_rgb565"), (0xB8, "drawing_ok0"), (0xBC, "drawing_ok0"), (0xC0, "drawing_ok2"), (0xC4, "drawing_ok0"),
+                (0xA0, "drawing_get_scale"), (0xA8, "jgl_width"), (0xAC, "jgl_height"), (0xB4, "jgl_is_rgb565"), (0xB8, "drawing_ok0"), (0xBC, "drawing_ok0"), (0xC0, "drawing_ok2"), (0xC4, "drawing_ok0"),
             ])?;
             pack_into("<I", &mut data, 0, &[t]);
             let jgl = place(cx, 24)?;
@@ -532,8 +531,6 @@ fn callbacks() -> Vec<(String, Guest)> {
     vec![
         // jgl's module instance (slot 0x24), the game's, which it holds as it is made.
         ("browser_instance".to_owned(), g(0, l(&["mov eax, 0x400000", "ret"])).this()),
-        // jgl's pixel format (slot 0xb4): the run's, which the jgl object of shade-jgl holds at +4.
-        ("shade_format".to_owned(), g(0, l(&["mov eax, dword ptr [ecx+4]", "ret"])).this().returns(answers::one_of(&[1, 2], "jgl's pixel format: 1 for RGB565, 2 for 555"))),
         // A jgl palette's entries (slot 0x10: buffer, first, count): `count` of its RGB triples
         // from `first`, which the palette holds at +8.
         (

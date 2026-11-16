@@ -353,7 +353,8 @@ uint8_t aerial_view_read_site(rc::Cpu& c, AerialView self, gaddr<City> city, uin
 void aerial_view_paint(rc::Cpu& c, AerialView self) {
 	if (!call_method(c, civ3_window_shown, self.addr)) return;
 	direct<aerial_view_choose_layout>(c, self);
-	call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4);
+	// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and doesn't
+	// use the answer.
 	call_method(c, civ3_form_clear, self.addr, {0x80000000});
 	direct<aerial_view_load_background>(c, self, owner_era(c, self), uint8_t{0});
 	const uint32_t surface = self.addr + AerialView::surface_at;

@@ -74,7 +74,7 @@ void civilopedia_building_page(rc::Cpu& c, CivilopediaEntry self) {
 	const Page page(c, depth);
 	const biq::Building b = building(c, self.record());
 	record_at(self) = b.addr;
-	page.head(self, 0x80008400, 0x80004200);
+	page.head(self, 0x80004200);
 	page.blue_links();
 	page.read_texts(self, reader, key);
 	if (Page::describes(self)) {
@@ -160,7 +160,7 @@ void civilopedia_building_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, 
 }
 
 void civilopedia_building_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t window) {
-	small_ground(c, window, x, y, 0x8000ffe0, 0x80007fe0);
+	small_ground(c, window, x, y, 0x80007fe0);
 	const uint32_t path = art_path(c, self, false);
 	if (!rc::rd8(c.mem, path)) draw_scaled(c, city_icon(c, self), window_surface(window), x + 2, y + 2, 0x20);
 	else draw_file(c, path, window_surface(window), x + 2, y + 2);

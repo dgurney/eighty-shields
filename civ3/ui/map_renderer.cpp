@@ -1222,10 +1222,9 @@ void map_renderer_toggle_grid(rc::Cpu& c, MapRenderer self) {
 void map_renderer_draw_screen(rc::Cpu& c, MapRenderer self, int32_t player, uint32_t surface, int32_t a2) {
 	constexpr uint32_t depth = 4;
 	const uint32_t area = self.addr + MapRenderer::area_at;
-	if (rc::rd8(c.mem, globals::city_form_open)) {
-		virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
-		method_at(c, depth, civ3_surface_fill_rect, self.addr, {area, 0x80000000});
-	}
+	// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and doesn't
+	// use the answer.
+	if (rc::rd8(c.mem, globals::city_form_open)) method_at(c, depth, civ3_surface_fill_rect, self.addr, {area, 0x80000000});
 	method_at(c, depth, civ3_map_renderer_base_forward, self.addr, {u32(player), self.addr, u32(a2)});
 	if (!static_cast<uint8_t>(virtual_at(c, depth, self.addr, MapRenderer::clean_map))) {
 		method_at(c, depth, civ3_main_screen_draw_city_hud, globals::main_screen, {self.addr});
@@ -1400,16 +1399,14 @@ void map_renderer_base_draw_layers(rc::Cpu& c, MapRenderer self, int32_t player,
 	pass(0x100);
 }
 
-void map_renderer_set_map(rc::Cpu& c, MapRenderer self, uint32_t map) {
-	// The grid's and the range's colours as jgl's pixels: RGB565's or 555's
-	// (jgl's slot 0xb4 asked anew for each), with the 1 after each.
-	const auto rgb565 = [&] { return virtual_at(c, 4, rc::rd32(c.mem, globals::jgl), 0xb4) == 1; };
-	const bool grid = rgb565();
+void map_renderer_set_map(rc::Cpu&, MapRenderer self, uint32_t map) {
+	// The grid's and the range's colours as RGB555 pixels, with the 1 after
+	// each: the original asks jgl's IsRGB565 (slot 0xb4) for each, which
+	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 	self.unknown_2c4() = 1;
-	self.grid_color() = grid ? 0x8000630cu : 0x8000318cu;
-	const bool range = rgb565();
+	self.grid_color() = 0x8000318cu;
 	self.unknown_2cc() = 1;
-	self.range_color() = range ? 0x8000f800u : 0x80007c00u;
+	self.range_color() = 0x80007c00u;
 	self.map_at() = map;
 }
 

@@ -20,8 +20,8 @@ use civ3_gen_world::cx::Cx;
 use crate::common::*;
 use crate::{drawing, engine_window_parts};
 
-// The RGB565 colour key's pixel (color_key 0x8000f81f).
-const KEY16: i64 = 0xF81F;
+// The colour key's pixel (color_key 0x80007c1f, RGB555's magenta).
+const KEY16: i64 = 0x7C1F;
 
 pub fn guests() -> Vec<&'static str> {
     let mut names = engine_window_parts::guests();

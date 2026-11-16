@@ -8,7 +8,7 @@
 //!   other says and the moods' names; the player's choices, messages of the player's with the lines
 //!   each takes, nine lines at most; its 16 boxes, as its start-up makes them; the game's turn; the
 //!   two parties' deals in force, on each one's list a head for each deal (its items' count and the
-//!   turn it binds until) and then its items; and jgl with its screen's format, 565 or 555.
+//!   turn it binds until) and then its items; and jgl, whose IsRGB565 answers 0.
 //! - diplomacy-text: the text an item's words are added to: empty, or the turns a deal binds for.
 //! - diplomacy-item-kind, diplomacy-item-id: a deal's item: its kind, one of the 11 categories, and one
 //!   of the items the screen's list of that kind holds (gold's two; a player for an alliance, an
@@ -165,13 +165,11 @@ fn callbacks() -> Vec<(String, Guest)> {
     )]
 }
 
-/// jgl, whose slot 0xb4 says whether the screen's format is 565, which the object's fourth word
-/// points to here (drawing_rgb565).
+/// jgl, whose IsRGB565 (slot 0xb4) answers 0, as every jgl surface is RGB555
+/// (jgl/include/jgl/surface.h, SurfaceFormat).
 fn jgl(cx: &mut Cx) -> R<()> {
-    let slots = table(cx, &[(0xB4, "drawing_rgb565")])?;
-    let rgb565 = cx.rng.randrange_to(2);
-    let format = place_bytes(cx, &words(&[0, rgb565]))?;
-    let object = place_bytes(cx, &words(&[slots, 0, 0, format]))?;
+    let slots = table(cx, &[(0xB4, "jgl_is_rgb565")])?;
+    let object = place_bytes(cx, &d(slots))?;
     cx.st.write(cx.places["jgl"], &d(object));
     Ok(())
 }
@@ -427,12 +425,12 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
 
 pub fn module() -> Module {
     let kinds = vec![
-        kind("diplomacy-shown", 5, &["thiscall0", "thiscall1", "thiscall3", "surface_color_key", "drawing_rgb565"]).wide(),
+        kind("diplomacy-shown", 5, &["thiscall0", "thiscall1", "thiscall3", "surface_color_key", "jgl_is_rgb565"]).wide(),
         KindDecl::new("diplomacy-text", 1),
         KindDecl::new("diplomacy-item-kind", KINDS),
         KindDecl::new("diplomacy-item-id", 6),
         KindDecl::new("diplomacy-item-label", 1),
-        kind("diplomacy-colours", 4, &["palette_entry", "drawing_rgb565"]).wide(),
+        kind("diplomacy-colours", 4, &["palette_entry", "jgl_is_rgb565"]).wide(),
         KindDecl::new("diplomacy-mouse-x", 8),
         KindDecl::new("diplomacy-mouse-y", 1),
     ];

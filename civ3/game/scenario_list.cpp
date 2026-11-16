@@ -134,9 +134,6 @@ void delete_object(Cpu& c, uint32_t depth, uint32_t object) {
 	civ3::virtual_at(c, depth, object + rd32(c, rd32(c, object) + 4), 0, {1});
 }
 
-// The screen's display's pixel format (jgl's slot 0xb4): RGB565 or 555.
-bool rgb565(Cpu& c) { return civ3::call_virtual(c, rd32(c, globals::jgl), 0xb4) == 1; }
-
 // The sprites' field that the set-up reads of the icons: their width.
 constexpr uint32_t sprite_width = 0x18;
 
@@ -238,11 +235,13 @@ void civ3::scenario_list::show(Cpu& c, ScenarioScreen screen) {
 	box.unknown_40() = 0;
 	box.frame() = screen.addr + static_cast<uint32_t>(offsetof(ScenarioScreenLayout, frame));
 	box.unknown_18() = -1;
-	box.row_color() = rgb565(c) ? 0x80004a27 : 0x80002507;
+	// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
+	// for each, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
+	box.row_color() = 0x80002507;
 	box.unknown_20() = 0x24;
 	const uint32_t font = call(c, civ3_font_get, {0x12, 0, 0});
 	call_method(c, civ3_window_set_font, base.addr, {font, 0, 0});
-	call_method(c, civ3_window_set_text_color, base.addr, {rgb565(c) ? 0x8000ffb9 : 0x80007fd9, 0xffffffff, 1, 1});
+	call_method(c, civ3_window_set_text_color, base.addr, {0x80007fd9, 0xffffffff, 1, 1});
 	for (const NameList list : lists(c)) {
 		list.rewind();
 		for (int32_t i = 0; i < list.count(); ++i) {

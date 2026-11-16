@@ -183,9 +183,9 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "form-resize-how" => int([1, 0, 2][edge_or_randrange(cx, edge, 3)]),
         "form-resize-size" => int([0, 64, 640][edge_or_randrange(cx, edge, 3)]),
         "window-color-key" => {
-            // The colour key that start-up sets (0x0072fed8, at 0x0056c463): RGB565's or
-            // RGB555's magenta.
-            int([0x8000F81F, 0x80007C1F][edge_or_randrange(cx, edge, 2)])
+            // The colour key that start-up sets (0x0072fed8, at 0x0056c463): RGB555's magenta,
+            // as jgl's IsRGB565 answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
+            int(0x80007C1F)
         }
         _ => panic!("engine_window_drawing: no kind {base}"),
     }
@@ -193,10 +193,11 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
 
 fn callbacks() -> Vec<(String, Guest)> {
     vec![
-        // A jgl surface's colour key (slot 0xc0): the start-up's.
+        // A jgl surface's colour key (slot 0xc0): the start-up's, RGB555's magenta, which jgl's
+        // surfaces clear to (jgl/include/jgl/surface.h, SurfaceLayout's clear_colour).
         (
             "window_color_key".to_owned(),
-            g(0, l(&["mov eax, 0x8000f81f", "ret"])).this().returns(answers::one_of(&[0x8000F81F - (1 << 32)], "the colour key that start-up sets")),
+            g(0, l(&["mov eax, 0x80007c1f", "ret"])).this().returns(answers::one_of(&[0x80007C1F - (1 << 32)], "the colour key that start-up sets")),
         ),
         // jgl's new surface (slot 0x7c): the fixture's jgl surface, which the jgl object holds
         // at +0x14.
@@ -213,7 +214,7 @@ pub fn module() -> Module {
     let names = guests();
     const KINDS: [(&str, i64); 8] = [
         ("window-jgl-surfaces", 1), ("window-drawn", 4), ("form-drawn", 4), ("window-draw-which", 2), ("window-draw-rect-or-null", 3),
-        ("form-resize-how", 3), ("form-resize-size", 3), ("window-color-key", 2),
+        ("form-resize-how", 3), ("form-resize-size", 3), ("window-color-key", 1),
     ];
     let kinds = KINDS.iter().map(|(b, e)| kind(b, *e, &names)).collect();
     let mut m = crate::common::module("engine_window_drawing", kinds, |cx, k: &Kind, edge| {

@@ -53,10 +53,9 @@ int32_t the_screen_height(rc::Cpu& c) { return static_cast<int32_t>(rc::rd32(c.m
 int32_t left_margin(rc::Cpu& c) { return (the_screen_width(c) - 0x400) / 2; }
 int32_t top_margin(rc::Cpu& c) { return (the_screen_height(c) - 0x300) / 2; }
 
-// jgl's colours: whether they are RGB565 (else RGB555), which the original
-// asks before each colour it picks.
-bool rgb565(rc::Cpu& c) { return call_virtual(c, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565) == 1; }
-uint32_t by_format(rc::Cpu& c, uint32_t c565, uint32_t c555) { return rgb565(c) ? c565 : c555; }
+// The colours are RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4)
+// before each, even black, which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat).
 
 // window_create's flags of a window drawn in its parent [guess], and of the
 // main screen's child form.
@@ -82,9 +81,7 @@ void main_screen_init(rc::Cpu& c, MainScreen self) {
 	const uint32_t jgl_surface = child.surface().jgl_surface();
 	call_method(c, civ3_form_clear, child.addr, {jgl_surface ? call_virtual(c, jgl_surface, jgl_clear_color) : no_clear_color});
 	call_virtual(c, child.addr, Window::open, {0});
-	// The original asks jgl twice, the first answer unused.
-	rgb565(c);
-	call_method(c, civ3_surface_set_style0, child.surface().addr, {by_format(c, 0x8000ffff, 0x80007fff), 0x80000000, 2, 2});
+	call_method(c, civ3_surface_set_style0, child.surface().addr, {0x80007fff, 0x80000000, 2, 2});
 	direct<animator_init>(c, Animator(c, self.addr + MainScreen::animator_at));
 }
 
@@ -307,14 +304,12 @@ void diplomacy_form_init(rc::Cpu& c, DiplomacyForm self) {
 	direct<text_field_set_text>(c, chat, gaddr<int8_t>(globals::str_none));
 	call_method(c, civ3_text_field_set_limit, chat.addr, {0x104});
 	const uint32_t chat_surface = chat.addr + TextField::surface_at;
-	chat.background() = static_cast<int32_t>(by_format(c, 0x8000ffbb, 0x80007fdb));
-	rgb565(c);
+	chat.background() = static_cast<int32_t>(0x80007fdb);
 	call_method(c, civ3_surface_set_style0, chat_surface, {0x80000000, 0xffffffff, 2, 2});
-	chat.frame_dark() = static_cast<int32_t>(by_format(c, 0x8000ad72, 0x800056b2));
-	chat.frame_light() = static_cast<int32_t>(by_format(c, 0x8000ad72, 0x800056b2));
-	rgb565(c);
+	chat.frame_dark() = static_cast<int32_t>(0x800056b2);
+	chat.frame_light() = static_cast<int32_t>(0x800056b2);
 	chat.selected_text() = static_cast<int32_t>(0x80000000);
-	chat.selected_background() = static_cast<int32_t>(by_format(c, 0x8000b676, 0x80005b36));
+	chat.selected_background() = static_cast<int32_t>(0x80005b36);
 	call_virtual(c, chat.addr, Window::set_focus, {1});
 	chat.padding() = 4;
 	call_method(c, civ3_surface_set_font, chat_surface, {call(c, civ3_font_get, {0x10, 0, 0}), 0, 0, 0});

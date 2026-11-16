@@ -3,11 +3,10 @@
 // made, which the start-up sets once its fonts are made (fonts_init), and
 // game_start again before it shows the title; and the font table's lookup.
 //
-// Many colours depend on the screen's pixel format, which jgl's slot 0xb4
-// gives (1 for RGB565, else RGB555): a colour with bit 31 set is a pixel
-// value of that format, as color_from_rgb makes them. The original asks jgl
-// again before most of them, also where it does not use the answer, and so
-// does this.
+// A colour with bit 31 set is an RGB555 pixel value, as color_from_rgb makes
+// them. The original asks jgl's IsRGB565 (slot 0xb4) before most of them,
+// also where it does not use the answer, and picks RGB565's where it answers
+// 1; it answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 #include "civ3/override.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/window_defaults.h"
@@ -35,13 +34,6 @@ namespace {
 namespace globals = civ3::globals;
 
 void wr32(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
-
-// jgl's pixel format, asked: whether it is RGB565.
-bool rgb565(rc::Cpu& c) { return civ3::call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4) == 1; }
-
-// A pixel value of either format, as the original picks it: `if565` where
-// jgl answers RGB565, else `if555`.
-uint32_t pick(rc::Cpu& c, uint32_t if565, uint32_t if555) { return rgb565(c) ? if565 : if555; }
 
 uint32_t rgb(rc::Cpu& c, uint32_t r, uint32_t g, uint32_t b) { return civ3::call(c, civ3_color_from_rgb, {r, g, b}); }
 
@@ -92,17 +84,14 @@ CIV3_CDECL(ui_styles_init) {
 	// The windows' frame and title.
 	const civ3::WindowFrameDefaults frame(c, globals::window_frame_settings);
 	const civ3::WindowResourceDefaults resources(c, globals::window_resource_defaults);
-	rgb565(c);
 	frame.background_color() = key;
-	rgb565(c);
 	resources.title_color() = key;
 	frame.title_colors()[0] = -1;
 	frame.title_colors()[1] = 2;
 	frame.title_colors()[2] = 1;
 	frame.margin() = 0;
-	const bool dark565 = rgb565(c);
-	frame.frame_light() = pick(c, 0x8000defb, 0x80006f7b);
-	resources.frame_dark() = dark565 ? 0x80004208 : 0x80002108;
+	frame.frame_light() = 0x80006f7b;
+	resources.frame_dark() = 0x80002108;
 
 	// The popups' and lists' fonts.
 	civ3::call(c, civ3_popup_set_default_fonts, {slot(c, 24), slot(c, 19), slot(c, 20), slot(c, 12)});
@@ -110,51 +99,37 @@ CIV3_CDECL(ui_styles_init) {
 	civ3::call(c, civ3_popup_set_heading_fonts, {slot(c, 22), slot(c, 15), slot(c, 16)});
 	wr32(c, globals::popup_text_flags, 0xf);
 	wr32(c, globals::popup_text_flags + 4, 4);
-	rc::wr8(c.mem, globals::popup_defaults + popup::button_setting_5fc, pick(c, 0xb6, 0xd6));
+	rc::wr8(c.mem, globals::popup_defaults + popup::button_setting_5fc, 0xd6);
 
 	// The popups' button and text styles: (colour, shadow, dx, dy).
-	rgb565(c);
-	rgb565(c);
 	civ3::call(c, civ3_popup_set_button_style0, {0, none, 1, 1});
-	rgb565(c);
-	rgb565(c);
 	civ3::call(c, civ3_popup_set_button_style1, {0, none, 1, 1});
-	rgb565(c);
-	rgb565(c);
 	civ3::call(c, civ3_popup_set_button_style2, {0, none, 1, 1});
-	rgb565(c);
 	civ3::call(c, civ3_popup_set_text_style0, {key, none, 0, 1});
-	rgb565(c);
 	civ3::call(c, civ3_popup_set_text_style1, {key, none, 0, 1});
-	rgb565(c);
 	civ3::call(c, civ3_popup_set_text_style2, {key, none, 0, 1});
 
 	// The list parts'.
 	const civ3::ListPartImageDefaults image(c, globals::list_part_image_defaults);
 	const civ3::ListPartLiveDefaults live(c, globals::list_part_live_defaults);
-	image.unknown_70() = pick(c, 0x8000ffbb, 0x80007fdb);
-	rgb565(c);
+	image.unknown_70() = 0x80007fdb;
 	civ3::call(c, civ3_list_set_default_text_style, {key, none, 0, 1, 0});
-	live.unknown_b0() = pick(c, 0x8000dc71, 0x80006e31);
-	const bool live565 = rgb565(c);
+	live.unknown_b0() = 0x80006e31;
 	live.unknown_b8() = 0;
 	live.unknown_bc() = none;
-	live.unknown_b4() = live565 ? 0x8000dc71 : 0x80006e31;
-	rgb565(c);
+	live.unknown_b4() = 0x80006e31;
 	civ3::call(c, civ3_popup_set_text_style3, {0x8000001f, none, 1, 1});
 
 	// More of the popups'.
-	rgb565(c);
 	wr32(c, globals::popup_defaults + popup::unknown_1fdc_2, key);
-	wr32(c, globals::popup_defaults + popup::button_settings_0, pick(c, 0x8000dc71, 0x80006e31));
-	wr32(c, globals::popup_defaults + popup::button_settings_1, pick(c, 0x8000dc71, 0x80006e31));
-	wr32(c, globals::popup_button_settings + 4, pick(c, 0x80007264, 0x80003924));
-	rgb565(c);
+	wr32(c, globals::popup_defaults + popup::button_settings_0, 0x80006e31);
+	wr32(c, globals::popup_defaults + popup::button_settings_1, 0x80006e31);
+	wr32(c, globals::popup_button_settings + 4, 0x80003924);
 	wr32(c, globals::popup_button_settings, key);
 
 	// The menu bar's, which nothing reads.
 	const uint32_t bar = globals::menu_bar_defaults;
-	wr32(c, bar, pick(c, 0x8000b5b6, 0x80005ad6));
+	wr32(c, bar, 0x80005ad6);
 	wr32(c, globals::menu_bar_colors, rgb(c, 0x75, 0x4c, 0x24));
 	wr32(c, globals::menu_bar_colors + 4, rgb(c, 0, 0x31, 0x28));
 	wr32(c, bar + 0x14, none);

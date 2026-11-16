@@ -138,7 +138,7 @@ void civilopedia_terrain_page(rc::Cpu& c, CivilopediaMadeEntry self) {
 	const Page page(c, depth);
 	const CivilopediaEntry e = self.entry();
 	if (!self.made()) self.record_at() = Ptr<biq::Terrain>(c.mem, globals::scenario_terrains)[u32(e.record())].addr;
-	page.head(e, 0x80000400, 0x80000200, 0x41);
+	page.head(e, 0x80000200, 0x41);
 	page.blue_links();
 	page.read_texts(e, reader, key);
 	if (Page::describes(e)) {
@@ -230,8 +230,9 @@ void civilopedia_terrain_icon(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, 
 	const uint32_t picture = c.esp - icon_surface_at, cut = c.esp - icon_sprite_at;
 	method_at(c, depth, civ3_surface_construct, picture);
 	method_at(c, depth, civ3_sprite_construct, cut);
-	const bool rgb565 = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565) == 1;
-	method_at(c, depth, civ3_window_fill_rect, form, {u32(x), u32(y), 0x24, 0x24, rgb565 ? 0x800007e0 : 0x800003e0});
+	// Green, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
+	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
+	method_at(c, depth, civ3_window_fill_rect, form, {u32(x), u32(y), 0x24, 0x24, 0x800003e0});
 	method_at(c, depth, civ3_surface_init, picture, {0x80, 0x80, 0, 1, 0, 0});
 	cut_whole(c, depth, picture, cut, e.small_picture().bytes()[0] ? e.small_picture().addr : globals::str_concepts_small);
 	method_at(c, depth, civ3_sprite_draw, cut, {window_surface(form), u32(x + 2), u32(y + 2), 0});

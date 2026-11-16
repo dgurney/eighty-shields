@@ -84,14 +84,14 @@ CIV3_THISCALL(opengl_draw_line,4) {
 	graphics::end(c);graphics::flush(c);
 	return c.eax;
 }
+// The pixel's channels as RGB555's: the original asks jgl's IsRGB565 (slot
+// 0xb4) for its red and its green, which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat).
 CIV3_THISCALL(opengl_set_color,1) {
-	const LineRenderer line(c,c.ecx);const uint32_t pixel=A(0),jgl=rc::rd32(c.mem,civ3::globals::jgl);
-	const uint32_t red=(pixel>>(call_virtual(c,jgl,0xb4)==1?8:7))&0xf8;
+	const LineRenderer line(c,c.ecx);const uint32_t pixel=A(0);
 	constexpr float scale=1.0f/255.0f;
-	line.rgba()[0]=static_cast<float>(red)*scale;
-	const bool rgb565=call_virtual(c,jgl,0xb4)==1;
-	const uint32_t green=rgb565?(pixel>>3)&0xfc:(pixel>>2)&0xf8;
-	line.rgba()[1]=static_cast<float>(green)*scale;
+	line.rgba()[0]=static_cast<float>((pixel>>7)&0xf8)*scale;
+	line.rgba()[1]=static_cast<float>((pixel>>2)&0xf8)*scale;
 	line.rgba()[2]=static_cast<float>(static_cast<uint8_t>(pixel<<3))*scale;
 	color(c,line);
 	return c.eax;

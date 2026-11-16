@@ -30,8 +30,9 @@ use crate::engine_list_controls::{self, LIST_PART};
 use crate::engine_picker;
 use crate::ui_parts::{begin, button_settings, join, list_box, list_box_bytes, slots_with, LIST_BOX_BASE, LIST_BOX_FORM};
 
-// The startup's (0x0054cc30) colours of the defaults: of the two outcomes of its theme test.
-const LIST_B0: [i64; 2] = [0x8000DC71, 0x80006E31];
+// The startup's (0x0054cc30) colour of the defaults, RGB555's: it picks RGB565's where jgl's
+// IsRGB565 answers 1, which it never does (jgl/include/jgl/surface.h, SurfaceFormat).
+const LIST_B0: i64 = 0x80006E31;
 
 // The grid's place in the popup's choices (0x00619150, which makes it at +0xa0 with the vbtable
 // 0x00671a78) and its virtual bases' from it. Its destructor's callers pass the grid's address plus
@@ -367,10 +368,9 @@ fn grid(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let mut data = vec![0u8; size];
     pack_into("<I", &mut data, 0, &[cx.places["popup_choices_grid_vbtable"]]);
     // The frame's colour, of the default that the startup sets (ui_styles_init, 0x0054d34a: 128, 128,
-    // 0 by jgl's pixel format, 555 or 565).
+    // 0, RGB555's, as jgl's IsRGB565 answers 0: jgl/include/jgl/surface.h, SurfaceFormat).
     let framed = cx.rng.randrange_to(2);
-    let colour = cx.rng.choice(&[0x80004200, 0x80008400]);
-    pack_into("<IIi", &mut data, 4, &[framed, colour, 0]);
+    pack_into("<IIi", &mut data, 4, &[framed, 0x80004200, 0]);
     let table_at = regions(cx, edge.map(|e| e % 8), Regions::Plain)?;
     data[0x10..0x70].copy_from_slice(&read(cx, table_at, 0x60));
     pack_into("<ii", &mut data, 0x70, &[1, 1]);
@@ -961,11 +961,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 drawing::value_int(cx, "drawing-font-or-null", None)?,
                 drawing::value_int(cx, "drawing-font-or-null", None)?,
             ];
-            let b0 = match edge {
-                Some(e) => LIST_B0[e - 1],
-                None => cx.rng.choice(&LIST_B0),
-            };
-            Ok(Val::Bytes(whole(&pack("<iiI3I4I", &[0, 0, 0, fonts[0], fonts[1], fonts[2], b0, b0, 0, 0xFFFFFFFF]))))
+            Ok(Val::Bytes(whole(&pack("<iiI3I4I", &[0, 0, 0, fonts[0], fonts[1], fonts[2], LIST_B0, LIST_B0, 0, 0xFFFFFFFF]))))
         }
         "control-list-text" => {
             // popup_add_choice passes its callers' text, which the code does not test for none.
@@ -1275,7 +1271,7 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("engine-region-index", 3),
         kind("engine-region-owner", 4, engine_windows::TREE),
         kind("control-list-part-full", 6, LIST_PART),
-        kind("control-list-live-defaults", 3, d3),
+        kind("control-list-live-defaults", 2, d3),
         KindDecl::new("control-list-text", 4),
         KindDecl::new("control-list-rect", 3),
         kind("engine-control", 8, &control),

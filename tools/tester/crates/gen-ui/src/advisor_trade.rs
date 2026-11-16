@@ -192,7 +192,9 @@ fn form(cx: &mut Cx) -> R<i64> {
         // score is at least a city's size). Only a scenario's cities without a palace leave it none, where the
         // original reads the capital's tile through a null city (0x005ae9a4, 0x005aefc2) and crashes.
         // A player without cities, before its first, has none either, and the original crashes there too:
-        // the screen's player has one of the world's cities, never another's capital.
+        // the screen's player has one of the world's cities, another's capital only where every one is,
+        // whose owner's capital then moves to its next city or none (invariants::settle, as the game moves
+        // the palace where a player loses its capital).
         let q = cx.ctx.get::<cq::CityQuery>().expect("a trader-screen's cities").clone();
         let mut own: Vec<i64> = q.listed.iter().copied().filter(|c| q.city_owners[*c as usize] == me).collect();
         let capital_of = |cx: &mut Cx, p: i64| {
@@ -201,6 +203,7 @@ fn form(cx: &mut Cx) -> R<i64> {
         if own.is_empty() {
             let capitals: Vec<i64> = (0..cq::PLAYERS).filter(|p| *p != me).filter_map(|p| capital_of(cx, p)).collect();
             let free: Vec<i64> = q.listed.iter().copied().filter(|c| !capitals.contains(c)).collect();
+            let free = if free.is_empty() { q.listed.clone() } else { free };
             if !free.is_empty() {
                 let city = cx.rng.choice(&free);
                 cx.st.write(q.cities[city as usize] + cq::CITY_OWNER, &[me as u8]);
@@ -230,8 +233,11 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "trade-form" => int(trade(cx)?.form),
         // Now and then on the first icons of the spare and unused goods' rows (their boxes' left, 0x54, and
         // 0x46 on, the explanations' first row), which a draw over the whole window seldom meets.
+        // The unused goods' explanation tells of an offer only over its icon, whose deals' walk most states'
+        // offers fill past one icon's room (0x24 wide from 0x9a, icon_step): it is on the first icon in half.
         "trade-x" => int(match edge {
             Some(e) => [0x60, 0x180, 0x300, 0xF4, 0x216, 0x3C0, 0x60, 0x180][e % 8],
+            None if cx.ctx.function == "trade_explain_unused" && cx.rng.random() < 0.5 => cx.rng.randrange(0x9B, 0x9B + 0x1F),
             None if cx.rng.random() < 0.3 => cx.rng.randrange(0x9A, 0x100),
             None => cx.rng.randrange(0, 0x400),
         }),

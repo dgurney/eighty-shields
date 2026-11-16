@@ -58,26 +58,18 @@ inline uint32_t label(rc::Cpu& c, uint32_t offset) {
 	                   {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset)});
 }
 
-// Whether the screen is 565, which the colours depend on; the original asks
-// jgl even for those that don't.
-inline bool rgb565(rc::Cpu& c) { return call_virtual(c, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565) == 1; }
+// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
+// for each, even for those of both formats, which answers 0
+// (jgl/include/jgl/surface.h, SurfaceFormat).
 // An opaque pixel of three bytes' colour.
-inline uint32_t pixel(rc::Cpu& c, uint32_t r, uint32_t g, uint32_t b) {
-	return rgb565(c) ? ((r >> 3 | 0xfff00000u) << 6 | g >> 2) << 5 | b >> 3 : ((r >> 3 | 0xffe00000u) << 5 | g >> 3) << 5 | b >> 3;
-}
+inline uint32_t pixel(uint32_t r, uint32_t g, uint32_t b) { return ((r >> 3 | 0xffe00000u) << 5 | g >> 3) << 5 | b >> 3; }
 inline void style(rc::Cpu& c, uint32_t surface, uint32_t color) {
 	call_method(c, civ3_surface_set_style0, surface, {color, ~0u, 2, 2});
 }
-inline void style_black(rc::Cpu& c, uint32_t surface) {
-	rgb565(c);
-	style(c, surface, 0x80000000u);
-}
-inline void style_blue(rc::Cpu& c, uint32_t surface) {
-	rgb565(c);
-	style(c, surface, 0x8000001fu);
-}
-inline void style_red(rc::Cpu& c, uint32_t surface) { style(c, surface, rgb565(c) ? 0x8000f800u : 0x80007c00u); }
-inline void style_grey(rc::Cpu& c, uint32_t surface) { style(c, surface, rgb565(c) ? 0x80008410u : 0x80004210u); }
+inline void style_black(rc::Cpu& c, uint32_t surface) { style(c, surface, 0x80000000u); }
+inline void style_blue(rc::Cpu& c, uint32_t surface) { style(c, surface, 0x8000001fu); }
+inline void style_red(rc::Cpu& c, uint32_t surface) { style(c, surface, 0x80007c00u); }
+inline void style_grey(rc::Cpu& c, uint32_t surface) { style(c, surface, 0x80004210u); }
 
 // The screen's font of size 0xe, plain (0) or of the style 2.
 inline void set_font(rc::Cpu& c, uint32_t surface, uint32_t font_style) {

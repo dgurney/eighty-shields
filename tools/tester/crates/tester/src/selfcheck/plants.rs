@@ -496,9 +496,9 @@ CIV3_HAND_WRITTEN(strcmp);
     // The PCX decoders' (the pcx test, with the edge cases and the lines).
     Plant { name: "pcx_decode8", bug: r#"and pcx_decode16 take a run one pixel longer"#, code: File("engine/pcx.cpp", &[(r#"count = b & PcxHeader::run_count;"#, r#"count = (b & PcxHeader::run_count) + 1;"#, 1)]), fails: true },
     Plant { name: "pcx_decode8", bug: r#"loads a negative palette entry at its low byte"#, code: File("engine/pcx.cpp", &[(r#"if (sgn(k) < 0) k = ((k - 1) | 0xFFFFFF00u) + 1;"#, r#"k &= 0xFF;"#, 1)]), fails: true },
-    Plant { name: "dotted_hline16", bug: r#"converts through the other format's table"#, code: File("engine/pcx.cpp", &[(r#"rgb565 ? jgl_palette::lut565 : jgl_palette::lut555);
-				colour"#, r#"rgb565 ? jgl_palette::lut555 : jgl_palette::lut565);
-				colour"#, 1)]), fails: true },
+    // The original's RGB565 table is for a surface that no jgl surface is (jgl/include/jgl/surface.h,
+    // SurfaceFormat; #378): the bug takes it on the RGB555 path the lines run.
+    Plant { name: "dotted_hline16", bug: r#"converts through the RGB565 table"#, code: File("engine/pcx.cpp", &[(r#"jgl_at(c, 0, palette, jgl_palette::lut555);"#, r#"jgl_at(c, 0, palette, jgl_palette::lut565);"#, 1)]), fails: true },
     // The engine surface's (the pcx test, with the surface's and the reader's
     // cases).
     Plant { name: "surface_release", bug: r#"leaves the links' names it frees in the surface"#, code: File("engine/surface.cpp", &[(r#"civ3::direct<civ3::crt::free>(c, block);

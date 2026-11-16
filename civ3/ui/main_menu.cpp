@@ -81,11 +81,9 @@ bool under_mouse(const rc::Cpu& c, Place at, int32_t k, int32_t width) {
 	       y < s32(u32(Sprite(c, globals::title_button_sprites).height()) + u32(top));
 }
 
-// jgl's pixel format, asked: whether it is RGB565.
-bool rgb565(rc::Cpu& c, uint32_t depth) {
-	return civ3::virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4) == 1;
-}
-uint32_t pick(rc::Cpu& c, uint32_t depth, uint32_t if565, uint32_t if555) { return rgb565(c, depth) ? if565 : if555; }
+// The menu's colours are RGB555's: the originals ask jgl's IsRGB565 (slot
+// 0xb4) for each, even black, which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat).
 
 // The item under the mouse, or -1 for none: the first of the items shown.
 int32_t item_under_mouse(rc::Cpu& c, Place at) {
@@ -119,7 +117,7 @@ CIV3_CDECL(main_menu_click) {
 // another, the messages pumped between.
 CIV3_CDECL(main_menu_choose) {
 	const Place at = place(c);
-	civ3::call_method(c, civ3_surface_set_style0, surface, {pick(c, 0, 0x8000ffff, 0x80007fff), none, 2, 2});
+	civ3::call_method(c, civ3_surface_set_style0, surface, {0x80007fff, none, 2, 2});
 	const uint32_t font = civ3::call_method(c, civ3_font_table_get, globals::font_table, {0x12, 0});
 	civ3::call_method(c, civ3_surface_set_font, surface, {font, 0, 0, 0});
 	int32_t hovered = item_under_mouse(c, at);
@@ -185,7 +183,7 @@ CIV3_CDECL(main_menu_draw) {
 	const int32_t width = rd(c, globals::screen_width), height = rd(c, globals::screen_height);
 	civ3::method_at(c, depth, civ3_sprite_draw, title.addr,
 	                {surface, u32((width - title.width()) / 2), u32((height - title.height()) / 2), 0});
-	style(pick(c, depth, 0x8000ffff, 0x80007fff), none, 2, 2);
+	style(0x80007fff, none, 2, 2);
 
 	// "<version> - <remark>", or the version alone.
 	rc::wr8(c.mem, globals::version_line, 0);
@@ -198,7 +196,7 @@ CIV3_CDECL(main_menu_draw) {
 	const uint32_t small = font(0xc, 0);
 	civ3::method_at(c, depth, civ3_surface_draw_text_at, surface,
 	                {small, globals::version_line, 1, u32(bottom), length(globals::version_line)});
-	style(pick(c, depth, 0x8000ffff, 0x80007fff), none, 2, 2);
+	style(0x80007fff, none, 2, 2);
 
 	{
 		const int32_t x = rd(c, globals::screen_width) / 4;
@@ -212,7 +210,6 @@ CIV3_CDECL(main_menu_draw) {
 			y = s32(civ3::method_at(c, depth, civ3_surface_draw_text_lines, surface, {f, text, u32(x), u32(y), 0x400}));
 		}
 	}
-	rgb565(c, depth);
 	style(0x80000000, none, 2, 2);
 
 	// The items: lit (the button's second state) under the mouse, marked
@@ -227,10 +224,10 @@ CIV3_CDECL(main_menu_draw) {
 		                                                                                        : 0;
 		civ3::method_at(c, depth, civ3_sprite_draw, globals::title_button_sprites + Sprite::size * state,
 		                {surface, u32(at.left), u32(top), 0});
-		const uint32_t shadow = pick(c, depth, 0x80002104, 0x80001084);
-		const uint32_t colour = state == 1   ? pick(c, depth, 0x8000d69a, 0x80006b5a)
-		                        : state == 2 ? pick(c, depth, 0x8000ffff, 0x80007fff)
-		                                     : pick(c, depth, 0x8000b5b6, 0x80005ad6);
+		const uint32_t shadow = 0x80001084;
+		const uint32_t colour = state == 1   ? 0x80006b5a
+		                        : state == 2 ? 0x80007fff
+		                                     : 0x80005ad6;
 		style(colour, shadow, 1, 4);
 		const uint32_t big = font(0x14, 1);
 		if (text)

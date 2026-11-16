@@ -49,8 +49,9 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 // A surface's jgl surface's slots: its changed rectangle, its width and
 // height, and the address of its pixel at (x, y).
 constexpr uint32_t jgl_changed = 0xd4, jgl_width = 0xd8, jgl_height = 0xdc, jgl_pixel_at = 0x1c;
-// jgl's slot of its pixel format: 1 for RGB565.
-constexpr uint32_t jgl_format = 0xb4;
+// The colours are RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4) for
+// each, even for black, which answers 0 (jgl/include/jgl/surface.h,
+// SurfaceFormat).
 
 // A surface's jgl surface (Surface's 4).
 uint32_t jgl_of(rc::Cpu& c, uint32_t surface) { return rc::rd32(c.mem, surface + 4); }
@@ -97,11 +98,11 @@ void present(rc::Cpu& c, uint32_t depth, MapView self, MapViewTile t) {
 } // namespace
 
 // (0x00578780) Its terrain drawn (minimap_draw) and copied to the shaded
-// surface, each of whose pixels goes halfway to a grey (0x39e7 in RGB565,
-// 0x1ce7 in RGB555) by its red, green and blue apart; that copied to the
-// territory's surface; the drawn surface cleared, each of the view's pixels
-// listed first among its tile's (map_minimap_tile), the tile dirty; the
-// territory drawn over, and the tiles drawn.
+// surface, each of whose pixels goes halfway to a grey (0x1ce7) by its red,
+// green and blue apart; that copied to the territory's surface; the drawn
+// surface cleared, each of the view's pixels listed first among its tile's
+// (map_minimap_tile), the tile dirty; the territory drawn over, and the
+// tiles drawn.
 void map_view_update(rc::Cpu& c, MapView self) {
 	// Its locals that the original passes on: the pixel's tile and point.
 	constexpr uint32_t depth = 0x2c;
@@ -113,7 +114,7 @@ void map_view_update(rc::Cpu& c, MapView self) {
 		return jgl ? virtual_at(c, depth, jgl, jgl_changed) : 0;
 	};
 	method_at(c, depth, civ3_surface_copy_same_rect, self.terrain().addr, {shaded, changed(shaded)});
-	const uint32_t grey = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_format) != 1 ? 0x80001ce7u : 0x800039e7u;
+	const uint32_t grey = 0x80001ce7u;
 	const auto size = [&](uint32_t slot) {
 		const uint32_t jgl = jgl_of(c, shaded);
 		return jgl ? static_cast<int32_t>(virtual_at(c, depth, jgl, slot)) : 0;
@@ -135,7 +136,6 @@ void map_view_update(rc::Cpu& c, MapView self) {
 		rc::wr16(c.mem, at, static_cast<uint16_t>(call_at(c, depth, civ3_color_from_rgb, {red, green, blue})));
 	}
 	method_at(c, depth, civ3_surface_copy_same_rect, shaded, {territory, changed(territory)});
-	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_format);
 	method_at(c, depth, civ3_surface_clear, self.drawn().addr, {0x80000000});
 	for (int32_t y = 0; y < self.height(); ++y)
 		for (int32_t x = 0; x < self.width(); ++x) {
@@ -317,9 +317,9 @@ void map_view_lay_out(rc::Cpu& c, MapView self, int32_t width, int32_t height, u
 
 // (0x005784c0) Its four surfaces made at its size (surface_init, 16 bits),
 // its terrain drawn (minimap_draw) and copied to the shaded surface, each of
-// whose pixels goes halfway to a grey (0x39e7 in RGB565, 0x1ce7 in RGB555),
-// that copied to the territory's, the drawn surface cleared, and each of
-// its pixels listed first among its tile's (map_minimap_tile).
+// whose pixels goes halfway to a grey (0x1ce7), that copied to the
+// territory's, the drawn surface cleared, and each of its pixels listed
+// first among its tile's (map_minimap_tile).
 void map_view_make_surfaces(rc::Cpu& c, MapView self) {
 	// Its locals that the original passes on: the pixel's tile and point.
 	constexpr uint32_t depth = 0x2c;
@@ -333,7 +333,7 @@ void map_view_make_surfaces(rc::Cpu& c, MapView self) {
 		return jgl ? virtual_at(c, depth, jgl, jgl_changed) : 0;
 	};
 	method_at(c, depth, civ3_surface_copy_same_rect, self.terrain().addr, {shaded, changed(shaded)});
-	const uint32_t grey = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_format) != 1 ? 0x80001ce7u : 0x800039e7u;
+	const uint32_t grey = 0x80001ce7u;
 	const auto size = [&](uint32_t slot) {
 		const uint32_t jgl = jgl_of(c, shaded);
 		return jgl ? static_cast<int32_t>(virtual_at(c, depth, jgl, slot)) : 0;
@@ -355,7 +355,6 @@ void map_view_make_surfaces(rc::Cpu& c, MapView self) {
 		rc::wr16(c.mem, at, static_cast<uint16_t>(call_at(c, depth, civ3_color_from_rgb, {red, green, blue})));
 	}
 	method_at(c, depth, civ3_surface_copy_same_rect, shaded, {territory, changed(territory)});
-	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_format);
 	method_at(c, depth, civ3_surface_clear, self.drawn().addr, {0x80000000});
 	for (int32_t y = 0; y < self.height(); ++y)
 		for (int32_t x = 0; x < self.width(); ++x) {
@@ -412,7 +411,7 @@ void map_view_draw_city(rc::Cpu& c, MapView self, MapViewTile tile) {
 			if (col > (self.tile_pixels() >> 2) + px + r) break;
 			if (col <= 0 || row <= 0) continue;
 			if (col >= size(jgl_width) || row >= size(jgl_height)) continue;
-			const uint32_t white = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_format) != 1 ? 0x80007fffu : 0x8000ffffu;
+			const uint32_t white = 0x80007fffu;
 			const uint32_t jgl = jgl_of(c, territory);
 			const uint32_t at = jgl ? virtual_at(c, depth, jgl, jgl_pixel_at, {u32(col), u32(row)}) : 0;
 			rc::wr16(c.mem, at, static_cast<uint16_t>(white));

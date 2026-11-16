@@ -182,6 +182,9 @@ void city_form_draw_yields(rc::Cpu& c, CityForm self) {
 	}
 }
 
+// The city screen's colours are RGB555's: the originals ask jgl's IsRGB565
+// (slot 0xb4) for each, even for black, which answers 0
+// (jgl/include/jgl/surface.h, SurfaceFormat).
 void city_form_draw_border(rc::Cpu& c, CityForm self) {
 	// The neighbour's offset and the tile's place on the screen, where the
 	// original's frame has them; the calls go below it.
@@ -217,7 +220,7 @@ void city_form_draw_border(rc::Cpu& c, CityForm self) {
 			                                     gaddr<int32_t>(sx_at), gaddr<int32_t>(sy_at));
 			sx = sx.get() + w() / 2;
 			sy = sy.get() + h() / 2;
-			const uint32_t color = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565) == 1 ? 0x8000ffffu : 0x80007fffu;
+			const uint32_t color = 0x80007fffu;
 			const int32_t th = h(), tw = w();
 			method_at(c, depth, civ3_surface_draw_line, self.addr + Form::surface_at,
 			          {u32(sx.get() + tw / 2 * ox), u32(sy.get()), u32(sx.get()), u32(sy.get() + th / 2 * oy), color});
@@ -1106,7 +1109,6 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 		return static_cast<int32_t>(method_at(c, depth, civ3_player_food_cost_factor, owner().addr, {0}));
 	};
 	const auto size_level = [&] { return direct_at<cities::size_level>(c, depth, city); };
-	const auto jgl_rgb565 = [&] { return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565) == 1; };
 	const auto font = [&](uint32_t size, uint32_t shadow) {
 		method_at(c, depth, civ3_surface_set_font, surface, {call_at(c, depth, civ3_font_get, {size, shadow, 0}), 0, 0, 0});
 	};
@@ -1114,7 +1116,6 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 	// The usual fonts: the headings' (0xc) and the values' (0xa), white.
 	const auto font_style = [&](uint32_t size) {
 		font(size, 0);
-		jgl_rgb565();
 		style(0x80000000);
 	};
 	const auto draw_text = [&](uint32_t text, int32_t x, int32_t y) {
@@ -1156,7 +1157,6 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 	const int32_t top = (Field<int32_t>(c.mem, globals::screen_height) - self.background().height()) / 2;
 	const auto jgl = [&] { return self.form().surface().jgl_surface().get(); };
 	if (const uint32_t j = jgl()) virtual_at(c, depth, j, jgl_surface::reset_clip);
-	jgl_rgb565();
 	method_at(c, depth, civ3_form_clear, form, {0x80000000});
 	{
 		const uint32_t j = jgl();
@@ -1196,7 +1196,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 		draw_text(temp, end + 10, top + 8);
 	}
 	if (culture > 0) {
-		const uint32_t color = jgl_rgb565() ? 0x8000de2au : 0x80006f0au;
+		const uint32_t color = 0x80006f0au;
 		method_at(c, depth, civ3_window_fill_rect, form,
 		          {u32(left + 0x2d0), u32(top + 0x26), u32(static_cast<int32_t>(rc::fist_trunc<int64_t>(c, static_cast<double>(share) * 105.0))), 0xe,
 		           color});
@@ -1231,7 +1231,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 		const int32_t surplus = city.yields()[City::food_surplus];
 		if (surplus < 0) {
 			font(0xe, 1);
-			style(jgl_rgb565() ? 0x8000f800u : 0x80007c00u);
+			style(0x80007c00u);
 			text = label_text(CityForm::starving_label);
 		} else if (surplus == 0) {
 			text = label_text(CityForm::stagnant_label);
@@ -1301,7 +1301,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 			const int32_t x = box(0) + 3;
 			const uint32_t text = label_text(CityForm::granary_label);
 			const int32_t end = text ? draw_text(text, x, box(1) - 8) : x;
-			const uint32_t color = jgl_rgb565() ? 0x80000400u : 0x80000200u;
+			const uint32_t color = 0x80000200u;
 			const int32_t y = box(1) - 4;
 			method_at(c, depth, civ3_surface_draw_line, surface, {u32(end + 4), u32(y), u32(box(2) - 0x28), u32(y), color});
 			const int32_t box_top = self.food_box()[1];

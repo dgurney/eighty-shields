@@ -177,8 +177,8 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         cx.st.write(e + ESPIONAGE_SIZE * k + 0x28, &d(k + 1));
     }
 
-    // The cities of the selected civilization the player has explored, which the list shows from its first.
-    let mut known = Vec::new();
+    // The cities of the selected civilization the player has explored, which the list shows from its first:
+    // those whose tile it has explored once every city's is set, as cities can share a tile here.
     for id in &q.listed {
         let i = *id as usize;
         let seen = cx.rng.random() < 0.7;
@@ -186,10 +186,11 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let v = cx.st.read_word32(at).unwrap_or(0);
         cx.st.write32(at, if seen { v | 1 << me } else { v & !(1 << me) });
         cx.st.write(q.cities[i] + CITY_NAME, b"City\0");
-        if seen && q.city_owners[i] == civ {
-            known.push(*id);
-        }
     }
+    let known: Vec<i64> = q.listed.iter().copied().filter(|id| {
+        let i = *id as usize;
+        q.city_owners[i] == civ && cx.st.read_word32(q.city_tiles[i] + TILE_EXPLORED).unwrap_or(0) >> me & 1 != 0
+    }).collect();
     let first = cx.rng.randrange_to((known.len() as i64 - 12).max(1));
     data.put(FIRST_CITY, &d(first));
     data.put(CITY_COUNT, &d(known.len() as i64));

@@ -227,9 +227,8 @@ namespace {
 // The frame of a page's builder: the text reader and the description's
 // key, where the originals have them; the calls go below `depth`.
 constexpr uint32_t page_depth = 0x27c, key_at = 0x268;
-// The title's green and the small pictures' red, each in the display's two
-// formats.
-constexpr uint32_t green565 = 0x80008000, green555 = 0x80004000, red565 = 0x8000f800, red555 = 0x80007c00;
+// The title's green and the small pictures' red.
+constexpr uint32_t green = 0x80004000, red = 0x80007c00;
 
 } // namespace
 
@@ -243,7 +242,7 @@ void civilopedia_concept_destruct(rc::Cpu& c, CivilopediaEntry self) {
 
 void civilopedia_concept_page(rc::Cpu& c, CivilopediaEntry self) {
 	const Page p(c, page_depth);
-	p.head(self, green565, green555);
+	p.head(self, green);
 	p.plain_blue_links();
 	p.read_texts(self, c.esp - reader_at, c.esp - key_at);
 	if (Page::describes(self)) p.paragraphs(self.more_lines(), self.more_count());
@@ -256,7 +255,7 @@ void civilopedia_concept_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, i
 }
 
 void civilopedia_concept_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t form) {
-	small_ground(c, form, x, y, red565, red555);
+	small_ground(c, form, x, y, red);
 	const uint32_t path = self.small_picture().get().empty() ? globals::str_concepts_small : self.small_picture().addr;
 	draw_file_sized(c, path, 0x20, window_surface(form), x + 2, y + 2);
 }
@@ -274,7 +273,7 @@ void civilopedia_invalid_destruct(rc::Cpu& c, CivilopediaEntry self) {
 void civilopedia_invalid_page(rc::Cpu& c, CivilopediaEntry self) {
 	const Page p(c, page_depth);
 	p.bar(self);
-	p.title(self, green565, green555, 0x41);
+	p.title(self, green, 0x41);
 	p.plain_blue_links();
 	p.read_texts(self, c.esp - reader_at, c.esp - key_at);
 	int32_t y = p.paragraphs_from(0x36, 0x77, self.lines(), self.line_count(), false);
@@ -283,12 +282,11 @@ void civilopedia_invalid_page(rc::Cpu& c, CivilopediaEntry self) {
 }
 
 void civilopedia_invalid_picture(rc::Cpu& c, CivilopediaEntry, int32_t x, int32_t y) {
-	call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4);
 	call_method(c, civ3_window_fill_rect, globals::civilopedia, {u32(x), u32(y), 0x82, 0x82, black});
 }
 
 void civilopedia_invalid_icon(rc::Cpu& c, CivilopediaEntry, int32_t x, int32_t y, uint32_t form) {
-	small_ground(c, form, x, y, red565, red555);
+	small_ground(c, form, x, y, red);
 }
 
 } // namespace civ3::ui
