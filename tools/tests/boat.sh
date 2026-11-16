@@ -28,6 +28,8 @@ if [[ ${1:-} == --remote || ${1:-} == --worker ]]; then
 	# registry home's metadata while a verification audit keys its config paths.
 	registry=${CARGO_HOME:-$HOME/.cargo}/registry
 	export CARGO_HOME=$root/bootstrap-cargo
+	# A fresh sandbox has no registry yet, and the link must not dangle.
+	mkdir -p "$registry"
 	if [[ ! -e $CARGO_HOME/registry ]]; then
 		mkdir -p "$CARGO_HOME"
 		ln -s "$registry" "$CARGO_HOME/registry"
