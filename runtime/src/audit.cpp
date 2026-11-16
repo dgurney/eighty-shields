@@ -261,6 +261,8 @@ const char* state_name(uint32_t st) {
 	case heap_freed: return "freed";
 	case heap_unset | heap_copied: return "unset-copied";
 	case heap_freed | heap_copied: return "freed-copied";
+	case heap_own: return "own";
+	case heap_own | heap_copied: return "own-copied";
 	}
 	return "mixed";
 }
@@ -279,9 +281,9 @@ void write_heap_log() {
 	}
 	std::fprintf(f, "# heap: state by function reader caller site size offset run pos read count\n");
 	for (const auto& [k, n] : g_heap_reads)
-		std::fprintf(f, "heap\t%s\t%s\t%08x\t%08x\t%08x\t%08x\t%u\t%u\t%u\t%u\t%u\t%llu\n",
-		             state_name(k.state), k.host ? "host" : "guest", k.entry, k.ip, k.caller, k.site, k.size, k.offset,
-		             k.run, k.pos, k.read, static_cast<unsigned long long>(n));
+		std::fprintf(f, "heap\t%s\t%s\t%08x\t%08x\t%08x\t%08x\t%u\t%d\t%u\t%u\t%u\t%llu\n",
+		             state_name(k.state), k.host ? "host" : "guest", k.entry, k.ip, k.caller, k.site, k.size,
+		             static_cast<int32_t>(k.offset), k.run, k.pos, k.read, static_cast<unsigned long long>(n));
 	std::fprintf(f, "# blocks %llu\n", static_cast<unsigned long long>(g_heap_blocks));
 	std::fclose(f);
 }
@@ -342,6 +344,20 @@ uint32_t add_block(uint32_t a, uint32_t n, uint32_t site) {
 	carve(a, end);
 	g_pieces.emplace(a, Piece{end, a, n, site, true});
 	return end - a;
+}
+
+// Notes a debug heap's block of n bytes at a (HeapRole::debug_alloc): its
+// piece holds its header before it and its guard after it, the heap's own,
+// so that a read of them has the block's offset, below 0 for the header.
+void add_debug_block(uint32_t a, uint32_t n, uint32_t site) {
+	++g_heap_blocks;
+	if (a < debug_header || a + uint64_t{n} + debug_guard > 0xFFFFFFFFu) return;
+	const uint32_t lo = a - debug_header, end = a + n + debug_guard;
+	carve(lo, end);
+	g_pieces.emplace(lo, Piece{end, a, n, site, true});
+	heap_set(lo, debug_header, heap_own);
+	heap_set(a, n, heap_unset);
+	heap_set(a + n, debug_guard, heap_own);
 }
 
 // The return address of the call into the heap that the heap's frames on
@@ -964,7 +980,7 @@ void write_heap_blocks(std::FILE* f) {
 	std::lock_guard lk(g_lock);
 	for (const auto& [a, p] : g_pieces)
 		if (!p.live) std::fprintf(f, "%08x %x %08x freed\n", a, p.end - a, p.site);
-		else if (p.base == a) std::fprintf(f, "%08x %x %08x live\n", p.base, p.size, p.site);
+		else if (a <= p.base && p.base < p.end) std::fprintf(f, "%08x %x %08x live\n", p.base, p.size, p.site);
 }
 
 void heap_copy(uint32_t dst, uint32_t src, uint32_t n) {
@@ -1013,6 +1029,8 @@ HeapScope::HeapScope(const Cpu& c, HeapRole role) : c_(c), role_(role) {
 		}
 		break;
 	}
+	case HeapRole::debug_alloc: size_ = arg(0); break;
+	case HeapRole::debug_free: block_ = arg(0); break;
 	}
 }
 
@@ -1057,6 +1075,19 @@ HeapScope::~HeapScope() {
 		heap_put(block_, old_.data(), static_cast<uint32_t>(old_.size()), true);
 		break;
 	case HeapRole::free: break;
+	case HeapRole::debug_alloc:
+		if (!r) break;
+		add_debug_block(r, size_, site);
+		if (poisons(poison_alloc, site)) std::memset(mem() + r, poison_alloc, size_);
+		break;
+	case HeapRole::debug_free:
+		// The runtime has filled the block, header and guard, and given it to
+		// HeapFree; none of it is written since.
+		if (Piece* p = block_at(block_)) {
+			p->live = false;
+			heap_set(block_ - debug_header, p->end - (block_ - debug_header), heap_freed);
+		}
+		break;
 	}
 }
 

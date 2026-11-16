@@ -145,7 +145,7 @@ extern uint32_t poison_from, poison_to;
 
 // The shadow: a byte per guest address and 8 past the end, so that an access
 // of up to 8 bytes reads its shadow as one load. The heap audit's states
-// (heap_unset, heap_freed, with heap_copied for what `rep movs` copied); a
+// (heap_unset, heap_freed, heap_own, with heap_copied for what `rep movs` copied); a
 // stack byte's kind (stack_dead, stack_stale, and stack_sourced where it has
 // a push's source, which a stale byte that died keeps); and slow_write on
 // the watched addresses (CIV3R_STACK_AUDIT_WATCH) and past the end, so that
@@ -153,6 +153,9 @@ extern uint32_t poison_from, poison_to;
 // A stack byte's kind is set and read only by the thread whose stack it is
 // in, as the audit follows each thread's own stack.
 inline constexpr uint8_t heap_unset = 1, heap_freed = 2, heap_copied = 4, heap_bits = 7;
+// A debug heap's own bytes of a live block, its header and guard
+// (HeapRole::debug_alloc): the two states at once, which nothing else is.
+inline constexpr uint8_t heap_own = heap_unset | heap_freed;
 inline constexpr uint8_t stack_dead = 8, stack_stale = 16, stack_sourced = 32, stack_bits = 56;
 inline constexpr uint8_t slow_write = 64;
 // Mapped by memory_init.
@@ -574,10 +577,20 @@ private:
 // `size` unset bytes, `calloc` count * size written ones, `realloc` moves a
 // block's states with it and hands out the rest unset, and `free` takes a
 // block back; `copy` (memcpy, memmove) copies the states with the bytes, as
-// `rep movs` does. The recompiler gives each of the exe's a HeapScope after its
-// Scope (tools/tester/crates/recomp/src/lift.rs). The poison option (CIV3R_HEAP_AUDIT_POISON)
-// fills what they hand out and what free takes back.
-enum class HeapRole { alloc, calloc, realloc, free, copy };
+// `rep movs` does. jgl.dll's debug C runtime has its own two:
+// `debug_alloc` (_heap_alloc_dbg) hands out `size` unset bytes after its
+// fill, between its header of debug_header bytes and its guard of
+// debug_guard, which are the heap's own; `debug_free` (_free_dbg) takes a
+// block back, header and guard too, once the runtime has filled it and
+// handed it to HeapFree, which is when the bytes stop being written. The
+// recompiler gives each of the modules' a HeapScope after its Scope
+// (tools/tester/crates/recomp/src/lift.rs). The poison option
+// (CIV3R_HEAP_AUDIT_POISON) fills what they hand out, the debug runtime's
+// over its own fill (0xCD), and what free takes back; not what debug_free
+// does, whose fill (0xDD) the runtime writes after the scope begins, and
+// whose block HeapFree's links are in by its end (docs/re/heap.md).
+enum class HeapRole { alloc, calloc, realloc, free, copy, debug_alloc, debug_free };
+inline constexpr uint32_t debug_header = 0x20, debug_guard = 4;
 
 class HeapScope {
 public:

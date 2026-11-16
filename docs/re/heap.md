@@ -22,10 +22,8 @@ such a byte gets what the heap held there: an earlier block's data, or the
 heap's own links. A heap that lays out memory otherwise gives it something
 else.
 
-The audit follows the C runtime's heap only. jgl.dll links the debug C
-runtime, whose heap fills new blocks with 0xCD and freed ones with 0xDD,
-so what its code reads of them does not depend on where
-they are. The engine's arena hands out pieces of a
+The audit follows the C runtimes' heaps: the exe's, and jgl.dll's debug one
+("jgl.dll's debug heap" below). The engine's arena hands out pieces of a
 block of the heap, and is followed as that block. The exe's only call of an
 allocator past the C runtime's heap is a GlobalAlloc for the clipboard
 (0x00624b50).
@@ -196,3 +194,30 @@ The others don't depend on what they read:
 
 `tools/tester/data/heap-reads.toml` records the classes that the instruction
 alone does not give.
+
+## jgl.dll's debug heap
+
+jgl.dll links MSVC 6's debug C runtime. Every allocation of it, `malloc` and
+`operator new` and the runtime's own, goes through `_heap_alloc_dbg`
+(0x1004e1c0), which takes `size + 0x24` bytes of a heap of jgl's own
+(`HeapAlloc` on the `HeapCreate` of `_heap_init`, 0x10056be0; `__heap_select`
+picks no small-block heap): a header of 0x20 bytes whose last four are a
+guard, the block, and a guard of four bytes. It fills the guards with 0xFD
+and the block with 0xCD (`_bNoMansLandFill`, `_bCleanLandFill`: 0x1006c5f4,
+0x1006c5f6, which no instruction writes), and every free goes through
+`_free_dbg` (0x1004ec00), which fills the whole of it with 0xDD
+(`_bDeadLandFill`, 0x1006c5f5) before `HeapFree`. So what jgl's code reads of a
+block it never wrote is a constant, wherever the block is.
+
+The audit follows it by jgl/overrides.toml's names of these functions
+(`crt_heap_alloc_dbg`, `crt_free_dbg`, and those that only call them, as
+`heap_functions` in tools/tester/crates/recomp/src/emit.rs lists): a block is
+unset from `_heap_alloc_dbg`'s return, after its fill, its header and guards
+are the heap's own (*own*, at offsets below 0 and from the block's size), and
+all of it is freed from `_free_dbg`'s return, after its fill. The heap poison
+fills what `_heap_alloc_dbg` hands out over its 0xCD, so that it gives the
+experiment another clean-land fill, and does nothing at `_free_dbg`, whose
+0xDD the runtime writes after the poison's place at the free's start, and
+whose block holds `HeapFree`'s links by its end; whether a freed byte matters
+is the audit's freed reads. `CIV3R_HEAP_AUDIT_POISON_SITES=10000000-10080000`
+poisons jgl's blocks alone, as their sites are jgl's code.

@@ -198,6 +198,51 @@ recompiled = true
 address = 0x1004ebe0
 recompiled = true
 
+# The rest of the debug C runtime's heap, which the heap audit follows in a
+# stack audit build (docs/re/heap.md, tools/tester/crates/recomp/src/emit.rs's
+# heap_functions): _heap_alloc_dbg and _free_dbg, which every allocation and
+# free of jgl.dll goes through, _realloc_dbg, memcpy, and what only calls them
+# (_nh_malloc, _nh_malloc_dbg, _malloc_dbg, calloc, _calloc_dbg, _msize_dbg).
+[crt_heap_alloc_dbg]
+address = 0x1004e1c0
+recompiled = true
+
+[crt_free_dbg]
+address = 0x1004ec00
+recompiled = true
+
+[crt_realloc_dbg]
+address = 0x1004e570
+recompiled = true
+
+[crt_memcpy]
+address = 0x10050400
+recompiled = true
+
+[crt_nh_malloc]
+address = 0x1004e100
+recompiled = true
+
+[crt_nh_malloc_dbg]
+address = 0x1004e120
+recompiled = true
+
+[crt_malloc_dbg]
+address = 0x1004e0d0
+recompiled = true
+
+[crt_calloc]
+address = 0x1004e4e0
+recompiled = true
+
+[crt_calloc_dbg]
+address = 0x1004e510
+recompiled = true
+
+[crt_msize_dbg]
+address = 0x1004f060
+recompiled = true
+
 # The sprite object (jgl/sprite.cpp).
 [sprite_object_construct]
 address = 0x10007e80

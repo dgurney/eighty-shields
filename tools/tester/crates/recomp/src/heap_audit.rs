@@ -51,8 +51,10 @@ struct Read {
     sites: BTreeSet<u64>,
     sizes: BTreeSet<i64>,
     offsets: BTreeSet<i64>,
-    past_end: bool, // bytes of the block's last dword past its size
-    within: bool,   // bytes within the block's size
+    // bytes of the block outside its size: of its last dword past it, or a debug
+    // heap's header (offsets below 0) and guard (rc/audit.h, HeapRole::debug_alloc)
+    past_end: bool,
+    within: bool, // bytes within the block's size
     inside: bool,   // runs that are not the last bytes of a read that has others
     counts: OrdMap<String, i64>,
 }
@@ -99,12 +101,10 @@ fn load_logs(paths: &[String]) -> Res<Logs> {
                 r.sites.insert(site);
                 r.sizes.insert(size);
                 r.offsets.extend(offset..offset + run);
-                if offset + run <= size {
+                if offset < size && offset + run > 0 {
                     r.within = true;
-                } else if offset >= size {
-                    r.past_end = true;
-                } else {
-                    r.within = true;
+                }
+                if offset < 0 || offset + run > size {
                     r.past_end = true;
                 }
             }
@@ -313,7 +313,7 @@ pub fn markdown(rep: &Value) -> String {
             crate::audit::classes_text(rows)
         ),
         String::new(),
-        "Offsets are from the block's start; those at or past its size are of its last dword. A block is named by the call that allocated it (past `malloc`, `operator new` and their wrappers). *unset* bytes were never written since the block was handed out, *freed* ones since it was freed; *-copied*, `rep movs` carried them from another block.".into(),
+        "Offsets are from the block's start; those at or past its size are of its last dword, or of jgl.dll's debug heap's guard, and those below 0 of that heap's header. A block is named by the call that allocated it (past `malloc`, `operator new` and their wrappers). *unset* bytes were never written since the block was handed out, *freed* ones since it was freed, *own* ones are the debug heap's header and guard of a live block; *-copied*, `rep movs` carried them from another block.".into(),
         String::new(),
         "| reader | called from | state | block sizes | allocated at | offsets | reads | sessions | class |".into(),
         "|---|---|---|---|---|---|---|---|---|".into(),

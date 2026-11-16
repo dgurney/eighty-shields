@@ -143,8 +143,9 @@ fn recompile(argv: &[String]) -> i32 {
             };
             let t1 = Instant::now();
             let listed = overrides_path.as_ref().or(names_path.as_ref());
-            // The heap audit's functions are the exe's C runtime's.
-            let heap = match listed.filter(|_| stack_audit && is_exe) {
+            // The heap audit's functions are the C runtimes': the exe's, and
+            // jgl.dll's debug one.
+            let heap = match listed.filter(|_| stack_audit) {
                 Some(p) => Some(heap_functions(p)?),
                 None => None,
             };

@@ -415,6 +415,16 @@ pub fn heap_functions(path: &str) -> Res<FxMap<u32, &'static str>> {
             "memcpy" | "memmove" => "copy",
             "operator_new" | "operator_delete" | "malloc" | "_nh_malloc" | "_msize"
             | "arena_new" => "wrapper",
+            // jgl.dll's debug C runtime: its blocks are _heap_alloc_dbg's and
+            // _free_dbg's, which every other allocator and free of it calls
+            // (_calloc_dbg through _malloc_dbg, and zeroes the block itself).
+            "crt_heap_alloc_dbg" => "debug_alloc",
+            "crt_free_dbg" => "debug_free",
+            "crt_realloc_dbg" => "realloc",
+            "crt_memcpy" => "copy",
+            "crt_operator_new" | "crt_operator_delete" | "crt_malloc" | "crt_free"
+            | "crt_nh_malloc" | "crt_nh_malloc_dbg" | "crt_malloc_dbg" | "crt_calloc"
+            | "crt_calloc_dbg" | "crt_msize_dbg" => "wrapper",
             _ => continue,
         };
         out.insert(ov.entry, role);
@@ -422,7 +432,12 @@ pub fn heap_functions(path: &str) -> Res<FxMap<u32, &'static str>> {
     let mut roles: Vec<&str> = out.values().copied().collect();
     roles.sort_unstable();
     roles.dedup();
-    if roles != ["alloc", "calloc", "copy", "free", "realloc", "wrapper"] {
+    // The exe's C runtime, or jgl.dll's debug one.
+    let whole: [&[&str]; 2] = [
+        &["alloc", "calloc", "copy", "free", "realloc", "wrapper"],
+        &["copy", "debug_alloc", "debug_free", "realloc", "wrapper"],
+    ];
+    if !whole.contains(&roles.as_slice()) {
         bail!("{path}: the heap audit's functions are not all there");
     }
     Ok(out)
