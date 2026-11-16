@@ -32,6 +32,10 @@
 //!   unknown for every one of those functions, and what such a target may
 //!   read or leave is unknown at the call: these reads are "maybe" rather
 //!   than known, and are kept apart.
+//! - Another module's indirect calls reach this one's functions too: the exe
+//!   calls all of jgl.dll through its objects' vtables. analyze_across() takes
+//!   what that module's code reads after its indirect calls as maybe for
+//!   every function here that a pointer reaches (callers_reads()).
 //!
 //! Each part has four flags: read as a value (known, or maybe) and read by a
 //! push (known, or maybe). A level vector holds them in four planes of 9 bits,
@@ -755,9 +759,22 @@ impl<'a> Analysis<'a> {
     /// What the callers of each function read after it returns: the reads
     /// after its direct call sites, its tail-jump sources' and, for a function
     /// reachable through a pointer, the reads after every indirect call, as maybe.
-    fn propagate(&self, sites: &[Site], tails: &FxMap<u32, FxSet<u32>>) -> (FxMap<u32, u64>, u64) {
+    fn propagate(
+        &self,
+        sites: &[Site],
+        tails: &FxMap<u32, FxSet<u32>>,
+        foreign: u64,
+    ) -> (FxMap<u32, u64>, u64) {
         let prog = self.prog;
         let mut ret: FxMap<u32, u64> = prog.functions.keys().map(|va| (*va, 0)).collect();
+        // What another module reads after its indirect calls, which reach every
+        // function here that a pointer reaches.
+        let foreign = foreign & MAYBE;
+        for t in &self.indirect {
+            if let Some(cur) = ret.get_mut(t) {
+                *cur |= foreign;
+            }
+        }
         let mut by_caller: FxMap<u32, Vec<&Site>> = FxMap::default();
         for s in sites {
             by_caller.entry(s.caller).or_default().push(s);
@@ -773,7 +790,7 @@ impl<'a> Analysis<'a> {
             .filter(|f| f.blocks.iter().any(|b| self.jumps_through_pointer(b)))
             .map(|f| f.entry)
             .collect();
-        let mut ind = 0u64;
+        let mut ind = foreign;
         let mut dirty: FxSet<u32> = prog.functions.keys().copied().collect();
         let mut stack: Vec<u32> = dirty.iter().copied().collect();
         while let Some(h) = stack.pop() {
@@ -1091,6 +1108,14 @@ impl<'a> Analysis<'a> {
 /// The analysis of a discovered program; `readers` also finds the instructions
 /// that read each call's registers.
 pub fn analyze(prog: &Program, readers: bool) -> Analysis<'_> {
+    analyze_across(prog, readers, 0)
+}
+
+/// analyze() of a module whose functions another module's code also calls
+/// through pointers: `foreign` is what that code reads after its indirect calls
+/// (its Analysis::indirect_reads), which counts as maybe for every function
+/// that a pointer reaches here, as this module's own indirect calls' reads do.
+pub fn analyze_across(prog: &Program, readers: bool, foreign: u64) -> Analysis<'_> {
     let elems: FxMap<u32, Elems> = prog
         .functions
         .par_iter()
@@ -1111,7 +1136,7 @@ pub fn analyze(prog: &Program, readers: bool) -> Analysis<'_> {
     };
     a.summaries();
     let (sites, tails) = a.find_sites();
-    let (ret, ind) = a.propagate(&sites, &tails);
+    let (ret, ind) = a.propagate(&sites, &tails, foreign);
     for (k, s) in sites.iter().enumerate() {
         if let Target::Direct(t) = s.target {
             a.by_target.entry(t).or_default().push(k);
@@ -1306,4 +1331,22 @@ pub fn to_value(prog: &Program, res: &Analysis) -> Value {
 pub fn write(path: &str, prog: &Program, res: &Analysis) -> Res<()> {
     std::fs::write(path, to_value(prog, res).encode())
         .map_err(|e| RecompileError(format!("{path}: {e}")))
+}
+
+/// What the other modules' code reads after its indirect calls, which can reach
+/// the functions of the module at `path` (analyze_across): for jgl.dll, the exe's
+/// beside it, which calls jgl through its objects' vtables; for the exe, none,
+/// as jgl's calls into the exe (its event sink, its palette holders) reach
+/// hand-written functions that keep nothing for them.
+pub fn callers_reads(path: &str) -> Res<u64> {
+    let module = crate::module::Module::of(path)?;
+    if module.is_exe() {
+        return Ok(0);
+    }
+    let exe = std::path::Path::new(path).with_file_name(crate::module::EXE.file);
+    let img = crate::pe::Image::load(&exe.to_string_lossy())?;
+    let meta = crate::metadata::metadata_for(&img)?;
+    let mut prog = Program::new(img, &meta)?;
+    prog.discover()?;
+    Ok(analyze(&prog, false).indirect_reads)
 }

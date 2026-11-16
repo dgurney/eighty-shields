@@ -15,6 +15,7 @@
 #include "civ3/engine/flc.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/scroll_bar.h"
+#include "civ3/override.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
 

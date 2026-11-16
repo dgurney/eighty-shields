@@ -8,6 +8,7 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/timer.h"
 #include "civ3/ui/regions.h"
+#include "civ3/override.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
 

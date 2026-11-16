@@ -5,6 +5,7 @@
 
 #include "civ3/engine/flc.h"
 #include "civ3/ui/controls.h"
+#include "civ3/override.h"
 #include "civ3/view.h"
 
 namespace civ3 {

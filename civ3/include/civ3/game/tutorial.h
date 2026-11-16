@@ -7,6 +7,7 @@
 #include "civ3/engine/dataio.h"
 #include "civ3/game/city.h"
 #include "civ3/game/unit.h"
+#include "civ3/override.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
 

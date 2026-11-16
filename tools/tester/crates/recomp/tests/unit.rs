@@ -2121,6 +2121,43 @@ mod overrides_list {
             "namespace civ3::globals {\ninline constexpr uint32_t mode = 0x009d24e4u;\n}"
         ));
         assert!(text.contains("namespace civ3::imports {\ninline constexpr uint32_t TlsGetValue = 0x00682108u; // KERNEL32.dll\n}"));
+        // jgl.dll's are in its own namespace.
+        let text = overrides::header_in(&names, "test", "jgl");
+        assert!(text.contains(
+            "namespace jgl::entries {\ninline constexpr uint32_t _lock = 0x0066cf25u;\n}"
+        ));
+        assert!(!text.contains("civ3::"));
+    }
+
+    #[test]
+    fn names_of_two_modules() {
+        // A name is one function's in both modules.
+        let dir = TempDir::new();
+        let ours = dir.join("ours.toml");
+        let theirs = dir.join("theirs.toml");
+        std::fs::write(&ours, "[blit]\naddress = 0x401000\nlevel = \"readable\"\n[fill]\naddress = 0x401010\nlevel = \"readable\"\n").unwrap();
+        std::fs::write(&theirs, "[fill]\naddress = 0x402000\nlevel = \"readable\"\n").unwrap();
+        let ovr = overrides::load(&ours).unwrap();
+        assert_err(overrides::check_unique(&ours, &theirs, &ovr), "fill are names of");
+        overrides::check_unique(&ours, &dir.join("none.toml"), &ovr).unwrap();
+        std::fs::write(&theirs, "[copy]\naddress = 0x402000\nlevel = \"readable\"\n").unwrap();
+        overrides::check_unique(&ours, &theirs, &ovr).unwrap();
+    }
+
+    #[test]
+    fn sources_of_modules() {
+        // Each module's folder of hand-written code, but for what APART names.
+        let dir = TempDir::new();
+        for f in ["civ3/a.cpp", "civ3/state/b.cpp", "jgl/c.cpp", "jgl/sprite/d.cpp", "jgl/e.h"] {
+            let p = dir.join(f);
+            std::fs::create_dir_all(std::path::Path::new(&p).parent().unwrap()).unwrap();
+            std::fs::write(&p, "").unwrap();
+        }
+        let rel = |v: Vec<String>| -> Vec<String> {
+            v.iter().map(|p| p.strip_prefix(dir.path()).unwrap().replace('\\', "/")).collect()
+        };
+        assert_eq!(rel(overrides::sources(dir.path())), ["/civ3/a.cpp"]);
+        assert_eq!(rel(overrides::sources_of(dir.path(), "jgl")), ["/jgl/c.cpp", "/jgl/sprite/d.cpp"]);
     }
 
     #[test]
@@ -3310,6 +3347,33 @@ mod scratch_registers {
             levels(res.indirect_reads),
             vec![("maybe", vec!["edx".to_string()])]
         );
+    }
+
+    #[test]
+    fn across_modules() {
+        // As indirect, but another module's code makes the indirect call: what it
+        // reads after its indirect calls (ecx here) is maybe read after every
+        // function that a pointer reaches, and nothing else changes.
+        let prog = prog_of(&[
+            (TEXT, b"\xc3".to_vec()),
+            (CALLEE, b"\xc3".to_vec()),
+            (CALLEE2, b"\xc3".to_vec()),
+            (DATA + 0x10, le(&[CALLEE as i64])),
+        ]);
+        let alone = registers::analyze(&prog, true);
+        assert_eq!(reads_of(&alone, CALLEE), no_reads());
+        let foreign = (mask(R::ECX) as u64) << registers::VALUE;
+        let res = registers::analyze_across(&prog, true, foreign);
+        let maybe = vec![("maybe".to_string(), vec!["ecx".to_string()])];
+        assert_eq!(reads_of(&res, CALLEE), maybe);
+        assert_eq!(reads_of(&res, CALLEE2), no_reads());
+        assert_eq!(
+            levels(res.indirect_reads),
+            vec![("maybe", vec!["ecx".to_string()])]
+        );
+        // Known reads of the other module's are maybe here: its calls are indirect.
+        let res = registers::analyze_across(&prog, true, (mask(R::ECX) as u64) << registers::VALUE_KNOWN);
+        assert_eq!(reads_of(&res, CALLEE), no_reads());
     }
 
     #[test]

@@ -4,6 +4,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
+#include "civ3/override.h"
 #include "civ3/native.h"
 
 namespace civ3::continent {

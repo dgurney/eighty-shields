@@ -6,6 +6,7 @@
 // `fourcc, size, bytes`, and reads it back.
 #pragma once
 
+#include "civ3/override.h"
 #include "civ3/view.h"
 
 CIV3_HAND_WRITTEN(dataio_set_block);

@@ -5,6 +5,7 @@
 #pragma once
 
 #include "civ3/engine/animation.h"
+#include "civ3/override.h"
 #include "civ3/view.h"
 
 namespace civ3 {

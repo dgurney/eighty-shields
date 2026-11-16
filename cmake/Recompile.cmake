@@ -34,7 +34,9 @@ function(recompile_module prefix input metadata)
 	cmake_parse_arguments(PARSE_ARGV 3 arg "" "OVERRIDES;NAMES" "")
 	set(out "${RECOMP_OUT}/${prefix}")
 	set(stamp "${out}/.stamp")
-	set(deps ${RECOMP_TOOL_SOURCES} "${RECOMP}" "${metadata}" "${input}")
+	# jgl.dll's analysis of scratch registers reads the exe's too (registers.rs,
+	# callers_reads).
+	set(deps ${RECOMP_TOOL_SOURCES} "${RECOMP}" "${metadata}" "${input}" "${CIV3_EXE}")
 	set(extra_args "")
 	if(arg_OVERRIDES)
 		list(APPEND deps "${arg_OVERRIDES}")

@@ -113,10 +113,15 @@ fn signed_hex(v: i64) -> String {
 
 impl<'a> Names<'a> {
     pub fn new(progs: &'a [Program]) -> Res<Names<'a>> {
-        let names = overrides::load(&overrides_path())?
+        let mut names: FxMap<u32, String> = overrides::load(&overrides_path())?
             .values()
             .map(|ov| (ov.entry, ov.name.clone()))
             .collect();
+        // jgl.dll's hand-written functions, by their names (module.rs).
+        let jgl = crate::module::JGL.overrides();
+        if std::path::Path::new(&jgl).exists() {
+            names.extend(overrides::load(&jgl)?.values().map(|ov| (ov.entry, ov.name.clone())));
+        }
         let mut functions: FxMap<u32, &'a Function> = FxMap::default();
         for p in progs {
             functions.extend(p.functions.iter().map(|(va, f)| (*va, f)));

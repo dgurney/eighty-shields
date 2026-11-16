@@ -5,7 +5,7 @@
 //!
 //! `recomp report` is the readable source's progress report, `recomp audit` the
 //! stack audit's, `recomp heap-audit` the heap audit's, `recomp value-coverage` what
-//! the value hash leaves out, `recomp ranges` the record of real games' values, `recomp handwritten-sources <repo>` the hand-written
+//! the value hash leaves out, `recomp ranges` the record of real games' values, `recomp handwritten-sources <repo> [<module>]` the hand-written
 //! code's files, a line each, `recomp trim-ghidra` the metadata of a
 //! Ghidra export, and `recomp dump <file>` any of the binary files as text.
 
@@ -54,6 +54,15 @@ fn recompile(argv: &[String]) -> i32 {
         args.flag("--shadow"),
     );
     let key_bool = |b: bool| if b { "True" } else { "False" };
+    let callers = civ3_recomp::module::Module::of(&input)
+        .ok()
+        .filter(|m| !m.is_exe())
+        .map(|_| {
+            std::path::Path::new(&input)
+                .with_file_name(civ3_recomp::module::EXE.file)
+                .to_string_lossy()
+                .into_owned()
+        });
     let mut key = String::new();
     if let Some(dir) = &cache_dir {
         let files = [
@@ -61,6 +70,8 @@ fn recompile(argv: &[String]) -> i32 {
             ("metadata", Some(metadata_path.as_str())),
             ("overrides", overrides_path.as_deref()),
             ("names", names_path.as_deref()),
+            // jgl.dll's analysis of scratch registers takes the exe's reads.
+            ("callers", callers.as_deref()),
         ];
         let options = [
             format!("prefix={prefix}"),
@@ -111,6 +122,11 @@ fn recompile(argv: &[String]) -> i32 {
             // hand-written is not recompiled, and what their original code
             // writes is left out of the state hash, with overrides or without.
             let is_exe = basename(&input).to_lowercase() == "civ3conquests.exe";
+            // A name is one function's in all the modules, so that the shadow
+            // check and the data files that name functions need no module.
+            if !is_exe && let Some(p) = &overrides_path {
+                overrides::check_unique(p, &civ3_recomp::module::EXE.overrides(), &ovr)?;
+            }
             let areas = if is_exe {
                 Some(libraries::load_areas()?)
             } else {
@@ -126,7 +142,8 @@ fn recompile(argv: &[String]) -> i32 {
             };
             let t1 = Instant::now();
             let listed = overrides_path.as_ref().or(names_path.as_ref());
-            let heap = match listed.filter(|_| stack_audit) {
+            // The heap audit's functions are the exe's C runtime's.
+            let heap = match listed.filter(|_| stack_audit && is_exe) {
                 Some(p) => Some(heap_functions(p)?),
                 None => None,
             };
@@ -150,7 +167,7 @@ fn recompile(argv: &[String]) -> i32 {
                 // The named globals and imports that hand-written code uses.
                 let names = overrides::names(p, &prog.img)?;
                 let path = std::path::Path::new(&out).join(format!("{prefix}_names.h"));
-                std::fs::write(&path, overrides::header(&names, basename(p)))
+                std::fs::write(&path, overrides::header_in(&names, basename(p), &prefix))
                     .map_err(|e| RecompileError(e.to_string()))?;
                 // The globals that are fields of their containers' layouts.
                 let (ties, headers) = overrides::ties(p)?;
@@ -161,7 +178,7 @@ fn recompile(argv: &[String]) -> i32 {
             let t2 = Instant::now();
             // Which scratch registers callers read after each call, for the
             // hand-written code (docs/ARCHITECTURE.md).
-            let res = registers::analyze(&prog, true);
+            let res = registers::analyze_across(&prog, true, registers::callers_reads(&input)?);
             overrides::check_returns(&ovr, &res)?;
             overrides::check_dead_args(&prog, &ovr)?;
             let path = std::path::Path::new(&out).join(format!("{prefix}_registers.bin"));
@@ -233,7 +250,7 @@ usage: recomp --input <pe> --metadata <meta> --prefix <prefix> --out <dir> [--ov
        recomp value-coverage <exe> <dir> [--out <file>] [--top N]
        recomp ranges probes <exe>
        recomp ranges merge [--out <file>] [--onto <record>] <session>...
-       recomp handwritten-sources <repo>
+       recomp handwritten-sources <repo> [jgl.dll]
        recomp trim-ghidra <export> <binary> <meta>
        recomp dump <file>";
 
@@ -250,8 +267,17 @@ fn main() {
         Some("heap-audit") => heap_audit::main(rest),
         Some("value-coverage") => value_coverage::main(rest),
         Some("ranges") => ranges::main(rest),
-        Some("handwritten-sources") if rest.len() == 1 => {
-            println!("{}", overrides::sources(&rest[0]).join("\n"));
+        Some("handwritten-sources") if rest.len() == 1 || rest.len() == 2 => {
+            // The exe's civ3/, or the folder of the module named second (module.rs).
+            let folder = match rest.get(1).map(|m| civ3_recomp::module::Module::of(m)) {
+                None => "civ3",
+                Some(Ok(m)) => m.folder,
+                Some(Err(e)) => {
+                    eprintln!("error: {e}");
+                    std::process::exit(1);
+                }
+            };
+            println!("{}", overrides::sources_of(&rest[0], folder).join("\n"));
             0
         }
         Some("trim-ghidra") => exit_of(trim(rest)),

@@ -129,6 +129,8 @@
 
 extern const rc::ShadowDesc civ3_originals[];
 extern const uint32_t civ3_original_count;
+extern const rc::ShadowDesc jgl_originals[];
+extern const uint32_t jgl_original_count;
 
 namespace civ3::state {
 void ranges_call(const char* name, const rc::Cpu& c);
@@ -1144,10 +1146,15 @@ void setup() {
 	if (const char* path = std::getenv("CIV3R_SHADOW_LOG")) {
 		if (!(s.log = std::fopen(path, "w"))) RC_ERROR("CIV3R_SHADOW_LOG: cannot write %s", path);
 	}
-	for (uint32_t i = 0; i < civ3_original_count; ++i) {
-		const rc::ShadowDesc& d = civ3_originals[i];
-		if (s.all || std::find(s.names.begin(), s.names.end(), d.name) != s.names.end()) s.descs[d.name] = &d;
-	}
+	// Each module's hand-written functions' originals: the recompiler refuses a
+	// name of jgl.dll's that the exe's overrides.toml has too.
+	const std::pair<const rc::ShadowDesc*, uint32_t> tables[] = {{civ3_originals, civ3_original_count},
+	                                                             {jgl_originals, jgl_original_count}};
+	for (const auto& [descs, count] : tables)
+		for (uint32_t i = 0; i < count; ++i) {
+			const rc::ShadowDesc& d = descs[i];
+			if (s.all || std::find(s.names.begin(), s.names.end(), d.name) != s.names.end()) s.descs[d.name] = &d;
+		}
 	for (const std::string& n : s.names)
 		if (n != "all" && !s.descs.count(n)) RC_ERROR("CIV3R_SHADOW: %s is not a hand-written function", n.c_str());
 	for (const Apart& a : apart()) {

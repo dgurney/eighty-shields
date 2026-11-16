@@ -1,0 +1,30 @@
+// jgl.dll's hand-written functions, which take the place of recompiled ones
+// as civ3/include/civ3/override.h's do of the exe's (docs/ARCHITECTURE.md,
+// "Hand-written functions"). jgl/overrides.toml names each one and gives its
+// entry; the recompiler then emits no body for it, and direct calls, tail
+// jumps and indirect calls reach `jgl_<name>`, which one of the macros below
+// defines. jgl_names.h, which the recompiler writes, has the globals,
+// imports and entries that jgl/overrides.toml names, as jgl::globals::<name>,
+// the IAT slots jgl::imports::<name> and jgl::entries::<name>. The calls
+// into guest code and the stack's helpers are the exe's (civ3::call and the
+// others, civ3/include/civ3/hand_written.h).
+#pragma once
+
+#include "jgl_names.h"
+#include "civ3/hand_written.h"
+
+// Declares the recompiled function jgl/overrides.toml names `name`, or a
+// hand-written one of another file, for civ3::call.
+#define JGL_RECOMPILED(name) CIV3_DECLARE_IN(jgl_, name)
+#define JGL_HAND_WRITTEN(name) CIV3_DECLARE_IN(jgl_, name)
+
+// The conventions, as civ3/include/civ3/override.h's CIV3_CDECL and the
+// others.
+#define JGL_CDECL(name) CIV3_CDECL_IN(jgl_, name)
+#define JGL_THISCALL(name, nargs) CIV3_THISCALL_IN(jgl_, name, nargs)
+#define JGL_STDCALL(name, nargs) CIV3_STDCALL_IN(jgl_, name, nargs)
+#define JGL_REGISTERS(name) CIV3_REGISTERS_IN(jgl_, name)
+
+// A native function's convention and adapter (civ3/include/civ3/native.h).
+#define JGL_NATIVE(convention, fn, name) CIV3_NATIVE_IN(jgl_, convention, fn, name)
+#define JGL_ADAPTER(name, fn) CIV3_ADAPTER_IN(jgl_, name, fn)

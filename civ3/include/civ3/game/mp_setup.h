@@ -3,6 +3,7 @@
 // (globals::mp_slot_names, 0x104 bytes each) and two words.
 #pragma once
 
+#include "civ3/override.h"
 #include "civ3/view.h"
 
 #include <cstdint>

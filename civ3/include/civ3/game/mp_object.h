@@ -2,6 +2,7 @@
 // far as the senders of its messages read it.
 #pragma once
 
+#include "civ3/override.h"
 #include "civ3/view.h"
 
 namespace civ3 {

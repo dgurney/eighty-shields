@@ -249,7 +249,13 @@ pub fn parse_int(text: &str) -> Option<i64> {
 
 /// The hand-written code's .cpp files under the repository's civ3/, sorted.
 pub fn sources(root: &str) -> Vec<String> {
-    let civ3 = std::path::Path::new(root).join("civ3");
+    sources_of(root, "civ3")
+}
+
+/// sources() of a module's folder of hand-written code (module.rs: `civ3`,
+/// `jgl`), but for what APART names in it.
+pub fn sources_of(root: &str, folder: &str) -> Vec<String> {
+    let civ3 = std::path::Path::new(root).join(folder);
     let apart: Vec<std::path::PathBuf> = APART.iter().map(|d| civ3.join(d)).collect();
     let mut out = Vec::new();
     fn walk(dir: &std::path::Path, apart: &[std::path::PathBuf], out: &mut Vec<String>) {
@@ -883,6 +889,26 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
 /// [strays]: the places in recompiled functions that the scan for code pointers
 /// takes for entries of their own from data that holds no pointer, as
 /// `0x<function> = [addresses]`. The report leaves them out.
+/// Refuses a function of `ovr` (the overrides at `path`) whose name the
+/// overrides at `other`, another module's, has too: CIV3R_SHADOW and the data
+/// files name functions without their module.
+pub fn check_unique(path: &str, other: &str, ovr: &Overrides) -> Res<()> {
+    if !std::path::Path::new(other).exists() {
+        return Ok(());
+    }
+    let theirs: FxSet<String> = load(other)?.values().map(|ov| ov.name.clone()).collect();
+    let mut both: Vec<&str> = ovr
+        .values()
+        .map(|ov| ov.name.as_str())
+        .filter(|n| theirs.contains(*n))
+        .collect();
+    both.sort_unstable();
+    if !both.is_empty() {
+        bail!("{path}: {} are names of {other} too", both.join(", "));
+    }
+    Ok(())
+}
+
 pub fn load_strays(path: &str) -> Res<OrdMap<u32, Vec<i64>>> {
     let table = read(path)?;
     let mut out = OrdMap::new();
@@ -978,6 +1004,12 @@ pub fn names(path: &str, img: &Image) -> Res<Names> {
 /// The C++ header with `names`' constants (civ3/include/civ3/override.h includes
 /// it as civ3_names.h). `what` says where they come from.
 pub fn header(names: &Names, what: &str) -> String {
+    header_in(names, what, "civ3")
+}
+
+/// header() of a module whose names are in namespace `ns` (`jgl::globals`, as
+/// jgl/include/jgl/override.h includes jgl_names.h).
+pub fn header_in(names: &Names, what: &str, ns: &str) -> String {
     fn sorted<'a, V>(m: &'a OrdMap<String, V>) -> Vec<(&'a String, &'a V)> {
         let mut v: Vec<_> = m.iter().collect();
         v.sort_by_key(|(n, _)| n.as_str());
@@ -989,7 +1021,7 @@ pub fn header(names: &Names, what: &str) -> String {
         String::new(),
         "#include <cstdint>".into(),
         String::new(),
-        "namespace civ3::globals {".into(),
+        format!("namespace {ns}::globals {{"),
     ];
     out.extend(
         sorted(&names.globals)
@@ -997,10 +1029,10 @@ pub fn header(names: &Names, what: &str) -> String {
             .map(|(n, a)| format!("inline constexpr uint32_t {n} = 0x{a:08x}u;")),
     );
     out.extend([
-        "} // namespace civ3::globals".into(),
+        format!("}} // namespace {ns}::globals"),
         String::new(),
         "// The IAT slots of the imports.".into(),
-        "namespace civ3::imports {".into(),
+        format!("namespace {ns}::imports {{"),
     ]);
     out.extend(
         sorted(&names.imports)
@@ -1008,17 +1040,17 @@ pub fn header(names: &Names, what: &str) -> String {
             .map(|(n, (dll, a))| format!("inline constexpr uint32_t {n} = 0x{a:08x}u; // {dll}")),
     );
     out.extend([
-        "} // namespace civ3::imports".into(),
+        format!("}} // namespace {ns}::imports"),
         String::new(),
         "// The entries of the functions.".into(),
-        "namespace civ3::entries {".into(),
+        format!("namespace {ns}::entries {{"),
     ]);
     out.extend(
         sorted(&names.entries)
             .iter()
             .map(|(n, a)| format!("inline constexpr uint32_t {n} = 0x{a:08x}u;")),
     );
-    out.extend(["} // namespace civ3::entries".into(), String::new()]);
+    out.extend([format!("}} // namespace {ns}::entries"), String::new()]);
     out.join("\n")
 }
 

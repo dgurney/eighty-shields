@@ -15,6 +15,8 @@ struct Site {
 	Counts* entry = nullptr; // null where it is not shadowed
 };
 
+// `name` is one function's of all the modules (the recompiler refuses a name
+// of jgl.dll's that the exe's overrides.toml has too).
 void run(::rc::Cpu& c, Site& site, const char* name, ::rc::HostFn hand_written);
 
 } // namespace civ3::shadow

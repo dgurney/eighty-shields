@@ -11,6 +11,7 @@
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
+#include "civ3/override.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
 

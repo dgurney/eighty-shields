@@ -214,7 +214,9 @@ results are collected.
   `civ3/include/civ3/override.h`, and is listed with its address in
   `civ3/overrides.toml`. A code address it passes is a `recompiled = true` entry's
   `civ3::entries::<name>`. Check each one with the tester's `overrides` suite and with
-  `civ3-tester golden check`.
+  `civ3-tester golden check`. jgl.dll's lives in `jgl/` in the same way, with the `JGL_*`
+  macros of `jgl/include/jgl/override.h`, `jgl/overrides.toml` and `jgl::entries`
+  (`docs/ARCHITECTURE.md`, "jgl.dll's hand-written functions").
 - Recompiler failures show up at runtime as traps with a guest address and a host
   backtrace. The usual cause is a missed indirect-jump target, such as a switch table:
   see `resolve_switch` in `tools/tester/crates/recomp/src/cfg.rs`.

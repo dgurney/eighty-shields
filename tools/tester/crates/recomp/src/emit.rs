@@ -456,6 +456,10 @@ fn write_originals(out: &mut String, prefix: &str, ovs: &[&Override]) -> Res<()>
     out.push_str(&format!(
         "\nextern const rc::ShadowDesc {prefix}_originals[] = {{\n"
     ));
+    if ovs.is_empty() {
+        // A module with no hand-written function yet: an array has an element.
+        out.push_str("    {nullptr, 0u, nullptr, rc::ShadowReturns::none, 0u, nullptr, 0u, 0u},\n");
+    }
     for (k, ov) in ovs.iter().enumerate() {
         let regs = registers::parse(&ov.keeps_registers).map_err(RecompileError)?;
         let returns = match ov.returns.as_str() {

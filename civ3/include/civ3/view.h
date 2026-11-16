@@ -52,7 +52,7 @@
 // values. A layout embeds a partial one (below) only as its last field.
 #pragma once
 
-#include "civ3/override.h"
+#include "civ3/hand_written.h"
 
 #include <cstddef>
 #include <cstdint>

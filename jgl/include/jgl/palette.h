@@ -1,0 +1,65 @@
+// jgl.dll's palette object (vtable 0x10068938, 0x820 bytes, made by graphsy
+// slot 0x78, 0x1003bf80, and its constructor 0x1003cee0): a LOGPALETTE of
+// 256 entries, and the tables that turn an entry's index into the pixel of
+// a 16-bit surface, rebuilt when the palette's serial number changes.
+#pragma once
+
+#include "jgl/override.h"
+#include "civ3/view.h"
+
+#include <cstddef>
+#include <cstdint>
+
+namespace jgl {
+
+// A PALETTEENTRY.
+struct PaletteEntryLayout {
+	uint8_t red;
+	uint8_t green;
+	uint8_t blue;
+	uint8_t flags;
+};
+static_assert(sizeof(PaletteEntryLayout) == 4);
+
+struct PaletteEntry : civ3::View<PaletteEntry, PaletteEntryLayout> {
+	using View::View;
+	CIV3_FIELDS(red, green, blue, flags)
+};
+
+struct PaletteLayout {
+	uint32_t vtable;
+	uint32_t unknown_04; // the constructor leaves it
+	// The LOGPALETTE that CreatePalette is given (0x1003d220).
+	uint16_t version;
+	uint16_t count;
+	civ3::embed<PaletteEntry> entries[256];
+	// Each entry as an RGB555 and as an RGB565 pixel.
+	uint16_t rgb555[256];
+	uint16_t rgb565[256];
+	// What the constructor is given (graphsy slot 0x78's argument).
+	uint32_t holder;
+	// A new number whenever the entries change (0x1003cfb0), and the number
+	// the tables were built for.
+	uint32_t serial;
+	uint32_t tables_serial;
+	// The QueryPerformanceCounter value the serial number is made from.
+	uint32_t counter_low;
+	uint32_t counter_high;
+};
+static_assert(offsetof(PaletteLayout, version) == 0x8);
+static_assert(offsetof(PaletteLayout, entries) == 0xc);
+static_assert(offsetof(PaletteLayout, rgb555) == 0x40c);
+static_assert(offsetof(PaletteLayout, rgb565) == 0x60c);
+static_assert(offsetof(PaletteLayout, holder) == 0x80c);
+static_assert(offsetof(PaletteLayout, serial) == 0x810);
+static_assert(offsetof(PaletteLayout, tables_serial) == 0x814);
+static_assert(offsetof(PaletteLayout, counter_low) == 0x818);
+static_assert(sizeof(PaletteLayout) == 0x820);
+
+struct Palette : civ3::View<Palette, PaletteLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, unknown_04, version, count, entries, rgb555, rgb565, holder, serial, tables_serial,
+	            counter_low, counter_high)
+};
+
+} // namespace jgl

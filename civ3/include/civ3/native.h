@@ -29,7 +29,7 @@
 // can take the place.
 #pragma once
 
-#include "civ3/override.h"
+#include "civ3/hand_written.h"
 #include "civ3/view.h"
 
 #include <array>
@@ -258,16 +258,21 @@ template <auto Fn, class... Args> decltype(auto) direct_at(rc::Cpu& c, uint32_t 
 } // namespace civ3
 
 // Declares the convention of the native function `fn` (cdecl, stdcall or
-// thiscall) and its adapter, `civ3_<name>` for the function overrides.toml
-// names `name`, next to its declaration.
-#define CIV3_NATIVE(convention, fn, name)                                                                         \
-	CIV3_HAND_WRITTEN(name);                                                                                       \
+// thiscall) and its adapter, `<prefix><name>` for the function its module's
+// overrides.toml names `name`, next to its declaration.
+#define CIV3_NATIVE_IN(prefix, convention, fn, name)                                                              \
+	CIV3_DECLARE_IN(prefix, name);                                                                                 \
 	template <> inline constexpr ::civ3::Convention civ3::convention_of<&::fn> = ::civ3::Convention::convention; \
-	template <> inline constexpr ::rc::HostFn civ3::adapter_of<&::fn> = &CIV3_CAT(civ3_, name)
+	template <> inline constexpr ::rc::HostFn civ3::adapter_of<&::fn> = &CIV3_CAT(prefix, name)
 
-// Defines `civ3_<name>`, which the recompiler gives recompiled callers and
-// the dispatch table for the function overrides.toml names `name`: it takes
-// the arguments of the native function `fn` where its convention has them.
-#define CIV3_ADAPTER(name, fn)                                     \
-	CIV3_ENTRY(name) { ::civ3::detail::Native<&::fn>::adapter(c); } \
+// Defines `<prefix><name>`, which the recompiler gives recompiled callers and
+// the dispatch table for the function its module's overrides.toml names
+// `name`: it takes the arguments of the native function `fn` where its
+// convention has them.
+#define CIV3_ADAPTER_IN(prefix, name, fn)                                     \
+	CIV3_ENTRY_IN(prefix, name) { ::civ3::detail::Native<&::fn>::adapter(c); } \
 	static_assert(true, "so that a semicolon follows")
+
+// The exe's: `civ3_<name>`, for civ3/overrides.toml's `name`.
+#define CIV3_NATIVE(convention, fn, name) CIV3_NATIVE_IN(civ3_, convention, fn, name)
+#define CIV3_ADAPTER(name, fn) CIV3_ADAPTER_IN(civ3_, name, fn)

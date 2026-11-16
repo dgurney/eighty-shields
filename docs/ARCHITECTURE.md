@@ -53,6 +53,7 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
 | `hle/` | `hle::` Win32 reimplementation, one file per DLL area, plus the platform layer (`display.cpp`, `config.cpp`). |
 | `platform/` | `platform::`, what the HLE and the hand-written code both stand on: the guest's paths on the host's (`vfs.h`), code page 1252 (`cp1252.h`) and the file system (`file.h`). |
 | `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
+| `jgl/` | Hand-written code of jgl.dll, the same way (`overrides.toml`, "jgl.dll's hand-written functions"). |
 | `src/main.cpp` | Launcher. |
 | `docs/testing.md` | Running the checks: the gate a change must pass, the instruments, the machine's lock for heavy work, profiling, prefix replay, verified checkpoints, Boat and containers. |
 | `docs/re/` | `departures.md` (where the rewrite deliberately differs from the original), `stack.md` and `heap.md` (the audits of reads of dead stack, scratch registers and heap), `install.md` (the install's files). The game's systems are not documented (AGENTS.md, "The code is the only account of the game"). |
@@ -406,9 +407,9 @@ difference can be bisected against. Every override is checked twice:
   aids") and the saves without the bytes the game never set (`docs/re/heap.md`).
   `Civ3RemasterWithout`, which `ninja` builds only when named, shares with the
   game every object that doesn't depend on the overrides: the generated code of
-  the functions not replaced (`recomp` writes them apart from the originals and
-  the thunks, `tools/tester/crates/recomp/src/emit.rs`), jgl's, the HLE's and the
-  platform's. Two trees, one with `-DCIV3_OVERRIDES=OFF`, can be named instead:
+  the functions not replaced, the exe's and jgl's (`recomp` writes them apart
+  from the originals and the thunks, `tools/tester/crates/recomp/src/emit.rs`),
+  the HLE's and the platform's. Two trees, one with `-DCIV3_OVERRIDES=OFF`, can be named instead:
   `civ3-tester golden check <build> <build-off>`.
 
 The finished program keeps only the original's game logic, not its memory,
@@ -423,6 +424,25 @@ read ("What a hand-written function keeps"). What a heap with another
 layout has to keep of the original's is in `docs/re/heap.md`, "What the game
 reads". The `overrides` suite compares guest state under its reference, which
 holds until whole subsystems are native.
+
+### jgl.dll's hand-written functions
+
+jgl.dll's functions are replaced the same way (#369, #371): `jgl/overrides.toml` lists
+them, with the keys of `civ3/overrides.toml`, and `jgl/` defines them with the macros of
+`jgl/include/jgl/override.h` (`JGL_CDECL`, `JGL_THISCALL` and the others, and
+`JGL_RECOMPILED`), which name them `jgl_<name>`. Its globals, imports and entries are
+`jgl::globals::<name>`, `jgl::imports::<name>` and `jgl::entries::<name>`, from the
+`jgl_names.h` that the recompiler writes for jgl. The calls into guest code, the stack's
+helpers, the typed views and native functions' adapters are the exe's:
+`civ3/include/civ3/hand_written.h`, which both modules' macros stand on, `civ3::call` and
+the others, `civ3/include/civ3/view.h` and `civ3/include/civ3/native.h`. A name is one
+function's in both modules, which the recompiler checks of jgl's, so the shadow check's
+`CIV3R_SHADOW` and the data files that name functions (`kept.toml`, `limits.toml`) need no
+module, nor those keyed by address (`dead-copies.toml`, `ranges.bin`), as the two images'
+addresses are apart. `Civ3RemasterWithout` runs jgl's recompiled originals, so `golden
+check` compares jgl's hand-written functions as it does the exe's, and the shadow check
+compares them with their originals at their calls. The tester's `overrides` suite does
+not run jgl's code yet (#372).
 
 ### Dropped libraries
 
@@ -982,11 +1002,14 @@ which call sites and tail jumps read it; and for each call site with reads, the 
 instructions that read them, how (`use`, `store`, `push`, `call` for a callee's entry,
 `ret` for the caller's callers, `tail`). `Analysis::trace` follows `ret`, `call`
 and `tail` to the instructions that read the value in the end, which is what the report
-counts. Each module is analysed alone: its indirect calls into another module (the
-exe's of jgl's interfaces, jgl's of the exe's callbacks) and into the HLE's host
-functions, whose ecx and edx are not Windows', count as calls of its own functions whose
-addresses it takes, and what another module's code reads after calling one of its
-functions is not seen.
+counts. A module's indirect calls into another module (the exe's of jgl's interfaces,
+jgl's of the exe's callbacks) and into the HLE's host functions, whose ecx and edx are
+not Windows', count as calls of its own functions whose addresses it takes. The exe calls
+all of jgl through its objects' vtables, so jgl's analysis takes what the exe's code
+reads after its indirect calls as maybe for each of jgl's functions that a pointer
+reaches (`registers::analyze_across`, `callers_reads`). jgl's calls into the exe reach
+hand-written functions (the event sink, the palette holders), and what jgl reads after
+them is not added to the exe's.
 
 The reads are the original's, whatever the caller is: a hand-written caller that keeps
 the original's registers passes them on as the original does. They are of three kinds

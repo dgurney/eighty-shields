@@ -2,6 +2,7 @@
 // memory, and of the game's layouts, whose static_asserts compile here. Run
 // with `ctest --test-dir build`.
 
+#include "civ3/override.h"
 #include "civ3/view.h"
 
 #include "civ3/engine/arena.h"

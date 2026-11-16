@@ -25,6 +25,7 @@
 #include "civ3/game/biq/world_size.h"
 #include "civ3/game/fighter.h"
 #include "civ3/game/map.h"
+#include "civ3/override.h"
 #include "civ3/view.h"
 
 namespace civ3 {

@@ -1062,7 +1062,7 @@ pub fn report(
         .collect();
     // What holds a hand-written function at its level: its callers' reads of the
     // scratch registers it leaves (registers.rs).
-    let regs = registers::analyze(prog, false);
+    let regs = registers::analyze_across(prog, false, registers::callers_reads(path)?);
     let mut by_level: Vec<&Override> = hand.values().copied().collect();
     by_level.sort_by(|a, b| a.name.cmp(&b.name));
     let mut held: Vec<Value> = Vec::new();

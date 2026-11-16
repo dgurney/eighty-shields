@@ -1,0 +1,332 @@
+// What the hand-written functions of every module stand on
+// (docs/ARCHITECTURE.md, "Hand-written functions"): calls into guest code as
+// the original's `call` makes them, the guest stack's helpers, and the
+// macros that define `<prefix><name>`, the function that takes the place of
+// a recompiled one. Each module's header gives the macros its prefix and
+// includes the names the recompiler writes for it: civ3/include/civ3/override.h
+// the exe's (`CIV3_CDECL`, `civ3_<name>`, civ3_names.h), and
+// jgl/include/jgl/override.h jgl.dll's (`JGL_CDECL`, `jgl_<name>`,
+// jgl_names.h).
+//
+// The code runs in the tester too (tools/tester), which has guest memory of
+// its own and none of the HLE: guest memory is `c.mem`, never rc::mem(), and
+// only rc/guest.h and the log (rc/log.h) are available.
+#pragma once
+
+#include "rc/guest.h"
+#ifdef CIV3_COVERAGE
+#include "rc/coverage.h"
+#endif
+#include "rc/log.h"
+
+#include <cstdint>
+#include <cstring>
+#include <initializer_list>
+
+namespace civ3 {
+
+inline uint32_t arg(const rc::Cpu& c, int i) { return rc::rd32(c.mem, c.esp + 4 + 4 * static_cast<uint32_t>(i)); }
+
+// Guest memory at a guest address, and back. Guest memory is one flat block,
+// so host functions such as std::strlen work on it directly.
+template <class T = char> inline T* ptr(const rc::Cpu& c, uint32_t a) { return reinterpret_cast<T*>(c.mem + a); }
+inline uint32_t addr(const rc::Cpu& c, const void* p) {
+	return static_cast<uint32_t>(static_cast<const uint8_t*>(p) - c.mem);
+}
+// strcpy of guest strings that don't overlap, which the compiler cannot tell
+// of two pointers into the same block.
+inline void copy_str(const rc::Cpu& c, uint32_t dst, uint32_t src) {
+	std::memcpy(ptr(c, dst), ptr(c, src), std::strlen(ptr(c, src)) + 1);
+}
+
+// A divide error (#DE) in a function whose original divides with `div`: the
+// recompiled `div` traps the same way. The return address says where the
+// function was called from.
+[[noreturn]] inline void divide_error(rc::Cpu& c, const char* fn) {
+	char what[64] = "divide error in ";
+	std::strncat(what, fn, sizeof what - std::strlen(what) - 1);
+	rc::trap(c, rc::rd32(c.mem, c.esp), what);
+}
+
+// `rep movsd` then `rep movsb`, as the compiler inlines memcpy and the string
+// copies: n bytes from src to dst, forwards and a dword at a time, so that a
+// destination above an overlapping source reads what the copy wrote.
+inline void copy_forward(rc::Cpu& c, uint32_t dst, uint32_t src, uint32_t n) {
+	uint32_t eax = 0, count = n >> 2;
+	rc::rep_movs<uint32_t>(c, c.mem, eax, count, src, dst);
+	count = n & 3;
+	rc::rep_movs<uint8_t>(c, c.mem, eax, count, src, dst);
+}
+
+// The original's pushes and pops, for code that follows it register by
+// register: the DCL's internal functions, which are not overrides, and the
+// calls of _chkstk, which takes its size in eax and moves esp.
+inline void push(rc::Cpu& c, uint32_t v) {
+	c.esp -= 4;
+	rc::wr32(c.mem, c.esp, v);
+}
+inline uint32_t pop(rc::Cpu& c) {
+	const uint32_t v = rc::rd32(c.mem, c.esp);
+	c.esp += 4;
+	return v;
+}
+
+namespace detail {
+
+// Pushes `args` right to left and rc::guest_call's return address, as the
+// original's `call` does.
+inline void push_call(rc::Cpu& c, std::initializer_list<uint32_t> args) {
+	for (auto it = args.end(); it != args.begin();) {
+		--it;
+		push(c, *it);
+	}
+	push(c, rc::return_to_host);
+}
+
+// Traps where the callee popped neither none of the `n` arguments (cdecl)
+// nor all of them (stdcall, thiscall): it was passed another number than it
+// takes, and reads one it was not given or leaves one on the stack. A host
+// helper that models no `ret` (dcl.cpp's) leaves the return address, and
+// what it pushed, which tells nothing: a function as the game's pops the
+// return address at least.
+inline void check_pops(rc::Cpu& c, uint32_t esp, size_t n) {
+	const uint32_t popped = c.esp - (esp - 4 * static_cast<uint32_t>(n));
+	if (static_cast<int32_t>(popped) < 0 || popped == 0 || popped == 4 * n) return;
+	static thread_local char what[64];
+	char* at = what;
+	const auto put = [&](const char* text) {
+		while (*text) *at++ = *text++;
+	};
+	const auto number = [&](uint32_t v) {
+		char digits[10];
+		int k = 0;
+		do digits[k++] = static_cast<char>('0' + v % 10); while (v /= 10);
+		while (k) *at++ = digits[--k];
+	};
+	put("a call popped ");
+	number(popped);
+	put(" bytes of its arguments' ");
+	number(4 * static_cast<uint32_t>(n));
+	*at = 0;
+	rc::trap(c, rc::return_to_host, what);
+}
+
+} // namespace detail
+
+// Calls `fn` as the original's `call` would: `args` pushed right to left,
+// then a return address, which recompiled code never returns to. Afterwards
+// the arguments are popped, whether the callee popped them (stdcall) or not
+// (cdecl); one that popped some of them was given the wrong number
+// (detail::check_pops). Returns eax (edx is c.edx); `fn` keeps ebx, esi, edi
+// and ebp, as the original's callee does.
+inline uint32_t call(rc::Cpu& c, rc::HostFn fn, std::initializer_list<uint32_t> args = {}) {
+	const uint32_t esp = c.esp;
+	detail::push_call(c, args);
+	fn(c);
+	detail::check_pops(c, esp, args.size());
+	c.esp = esp;
+	return c.eax;
+}
+
+// Calls the guest function at `target` as the original's `call eax` or
+// `call [mem]` would, through rc::call_indirect, which reaches recompiled and
+// hand-written functions, the HLE's imports and, in the tester, its stubs and
+// callbacks. Otherwise like civ3::call.
+inline uint32_t call_indirect(rc::Cpu& c, uint32_t target, std::initializer_list<uint32_t> args = {}) {
+	const uint32_t esp = c.esp;
+	detail::push_call(c, args);
+	rc::call_indirect(c, target);
+	detail::check_pops(c, esp, args.size());
+	c.esp = esp;
+	return c.eax;
+}
+
+// civ3::call and civ3::call_indirect from `depth` bytes below the entry esp:
+// below the locals whose addresses a function passes on, which are where the
+// original's frame has them, or where later code reads the callee's frame
+// (docs/ARCHITECTURE.md, "What a hand-written function keeps").
+inline uint32_t call_at(rc::Cpu& c, uint32_t depth, rc::HostFn fn, std::initializer_list<uint32_t> args = {}) {
+	c.esp -= depth;
+	call(c, fn, args);
+	c.esp += depth;
+	return c.eax;
+}
+inline uint32_t call_indirect_at(rc::Cpu& c, uint32_t depth, uint32_t target,
+                                 std::initializer_list<uint32_t> args = {}) {
+	c.esp -= depth;
+	call_indirect(c, target, args);
+	c.esp += depth;
+	return c.eax;
+}
+
+// The same for a thiscall target: `self` in ecx.
+inline uint32_t call_thiscall(rc::Cpu& c, uint32_t target, uint32_t self, std::initializer_list<uint32_t> args = {}) {
+	c.ecx = self;
+	return call_indirect(c, target, args);
+}
+
+// The thiscall method `fn` of `self`.
+inline uint32_t call_method(rc::Cpu& c, rc::HostFn fn, uint32_t self, std::initializer_list<uint32_t> args = {}) {
+	c.ecx = self;
+	return call(c, fn, args);
+}
+
+// A virtual call: the thiscall method at byte offset `slot` of the vtable that
+// `self` starts with.
+inline uint32_t call_virtual(rc::Cpu& c, uint32_t self, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
+	return call_thiscall(c, rc::rd32(c.mem, rc::rd32(c.mem, self) + slot), self, args);
+}
+
+// Calls an import as the original's `call [import]` does, through its IAT
+// slot (civ3::imports::<name>).
+inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
+	return call_indirect(c, rc::rd32(c.mem, slot), args);
+}
+
+// The same from `depth` bytes below the entry esp (civ3::call_at): the
+// thiscall method `fn` of `self`, the method at byte offset `slot` of the
+// vtable of `self`, and an import through its IAT slot.
+inline uint32_t method_at(rc::Cpu& c, uint32_t depth, rc::HostFn fn, uint32_t self,
+                          std::initializer_list<uint32_t> args = {}) {
+	c.ecx = self;
+	return call_at(c, depth, fn, args);
+}
+inline uint32_t virtual_at(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t slot,
+                           std::initializer_list<uint32_t> args = {}) {
+	c.ecx = self;
+	return call_indirect_at(c, depth, rc::rd32(c.mem, rc::rd32(c.mem, self) + slot), args);
+}
+inline uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
+	return call_indirect_at(c, depth, rc::rd32(c.mem, slot), args);
+}
+
+// Says that the dword at `at` is left holding a pointer that may be into a
+// frame that is gone once the call returns, at a place that nothing reads
+// before it is written again (its caller says why): the shadow check takes
+// such a pointer there for a known difference while it still holds it.
+inline void frame_pointer_left([[maybe_unused]] const ::rc::Cpu& c, [[maybe_unused]] uint32_t at) {
+#ifdef CIV3_SHADOW
+	::rc::shadow_frame_place(c.mem, at);
+#endif
+}
+} // namespace civ3
+
+#define A(i) ::civ3::arg(c, (i))
+
+#define CIV3_CAT2(a, b) a##b
+#define CIV3_CAT(a, b) CIV3_CAT2(a, b)
+
+// What the definitions below start with: nothing, but the tester builds civ3/
+// with weak definitions, so that the stub of a function that ends the
+// process (exit, tools/tester/README.md, `overrides`) takes its place
+// for the code that calls it, and the self-check's hand-written functions
+// with planted bugs take the others'.
+#ifndef CIV3_DEFINE
+#define CIV3_DEFINE
+#endif
+
+// The tester (CIV3_TESTER) also gives each function an entry of its own,
+// `civ3_tested_<name>`, through which the function's own tests reach it where
+// a stub takes the place of `civ3_<name>`.
+#ifdef CIV3_TESTER
+#define CIV3_TESTER_ENTRY(prefix, name) \
+	CIV3_DEFINE void CIV3_CAT(CIV3_CAT(prefix, tested_), name)(::rc::Cpu & c) { CIV3_CAT(wrap_, name)(c); }
+#else
+#define CIV3_TESTER_ENTRY(prefix, name)
+#endif
+
+// The coverage build (CIV3_COVERAGE, rc/coverage.h) counts the calls of
+// `<prefix><name>` in the counter of its entry in its module's function table.
+#ifdef CIV3_COVERAGE
+#define CIV3_COVERAGE_HIT(prefix, name)                                                           \
+	static uint64_t& coverage_ = ::rc::coverage::counter(CIV3_CAT(prefix, name));                  \
+	::rc::coverage::hit(coverage_);
+#else
+#define CIV3_COVERAGE_HIT(prefix, name)
+#endif
+
+// The shadow build (CIV3_SHADOW, civ3/state/shadow.cpp) runs `<prefix><name>`
+// through the shadow check, which runs the original beside it where
+// CIV3R_SHADOW names it.
+#ifdef CIV3_SHADOW
+#include "civ3/shadow_run.h"
+#define CIV3_SHADOW_RUN(prefix, name, c)                                                           \
+	do {                                                                                           \
+		static ::civ3::shadow::Site site_;                                                         \
+		::civ3::shadow::run(c, site_, #name, CIV3_CAT(wrap_, name));                                \
+	} while (0)
+#else
+#define CIV3_SHADOW_RUN(prefix, name, c) CIV3_CAT(wrap_, name)(c)
+#endif
+
+namespace civ3 {
+// Says that the `size` bytes at `at` were just written where the original
+// copies stack that nothing set (an empty class's allocator, a record's
+// padding, a date's text past its end: docs/re/stack.md, "What the reads
+// change"), with what earlier calls left there, or a value of the rewrite's
+// own: the shadow check does not hold them against a run that calls at
+// other depths.
+inline void dead_stack_copied([[maybe_unused]] const ::rc::Cpu& c, [[maybe_unused]] uint32_t at,
+                              [[maybe_unused]] uint32_t size) {
+#ifdef CIV3_SHADOW
+	::rc::shadow_dead_copy(c.mem, at, size);
+#endif
+}
+} // namespace civ3
+
+// `<prefix><name>`, which runs the body that follows (the wrapper of a macro
+// below).
+#define CIV3_ENTRY_IN(prefix, name)                                                                \
+	static void CIV3_CAT(wrap_, name)(::rc::Cpu & c);                                               \
+	CIV3_DEFINE void CIV3_CAT(prefix, name)(::rc::Cpu & c) {                                        \
+		CIV3_COVERAGE_HIT(prefix, name)                                                             \
+		CIV3_SHADOW_RUN(prefix, name, c);                                                           \
+	}                                                                                               \
+	CIV3_TESTER_ENTRY(prefix, name)                                                                 \
+	static void CIV3_CAT(wrap_, name)(::rc::Cpu & c)
+
+// Declares a function of the module by its name, recompiled or hand-written,
+// for civ3::call.
+#define CIV3_DECLARE_IN(prefix, name) void CIV3_CAT(prefix, name)(::rc::Cpu & c)
+
+// cdecl, result in eax: the caller pops the arguments.
+#define CIV3_CDECL_IN(prefix, name)                               \
+	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c);         \
+	CIV3_ENTRY_IN(prefix, name) {                                 \
+		const uint32_t r_ = CIV3_CAT(impl_, name)(c);             \
+		c.eax = r_;                                               \
+		c.esp += 4;                                               \
+	}                                                             \
+	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c)
+
+// thiscall, result in eax: `this` in ecx, and the wrapper pops `nargs` stack
+// dwords (`ret 4 * nargs`).
+#define CIV3_THISCALL_IN(prefix, name, nargs)                     \
+	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c);         \
+	CIV3_ENTRY_IN(prefix, name) {                                 \
+		const uint32_t r_ = CIV3_CAT(impl_, name)(c);             \
+		c.eax = r_;                                               \
+		c.esp += 4 + 4 * (nargs);                                 \
+	}                                                             \
+	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c)
+
+// stdcall, result in eax: the wrapper pops `nargs` stack dwords (`ret 4 *
+// nargs`).
+#define CIV3_STDCALL_IN(prefix, name, nargs)                      \
+	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c);         \
+	CIV3_ENTRY_IN(prefix, name) {                                 \
+		const uint32_t r_ = CIV3_CAT(impl_, name)(c);             \
+		c.eax = r_;                                               \
+		c.esp += 4 + 4 * (nargs);                                 \
+	}                                                             \
+	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c)
+
+// Arguments and results in registers: the body reads and sets c's registers
+// itself, and the wrapper pops only the return address.
+#define CIV3_REGISTERS_IN(prefix, name)                           \
+	static void CIV3_CAT(impl_, name)(::rc::Cpu & c);             \
+	CIV3_ENTRY_IN(prefix, name) {                                 \
+		CIV3_CAT(impl_, name)(c);                                 \
+		c.esp += 4;                                               \
+	}                                                             \
+	static void CIV3_CAT(impl_, name)(::rc::Cpu & c)

@@ -5,6 +5,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
+#include "civ3/override.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
 

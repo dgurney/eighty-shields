@@ -4,6 +4,7 @@
 // name to the kind of player.
 #pragma once
 
+#include "civ3/override.h"
 #include "civ3/view.h"
 
 #include <cstdint>

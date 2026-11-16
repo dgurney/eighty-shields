@@ -9,6 +9,7 @@
 #include "civ3/engine/dataio.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
+#include "civ3/override.h"
 #include "civ3/view.h"
 
 namespace civ3 {

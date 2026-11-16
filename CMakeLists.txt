@@ -133,14 +133,19 @@ if(CIV3_STACK_AUDIT OR CIV3_COVERAGE OR CIV3_SHADOW)
 else()
 	set(civ3_one_build FALSE)
 endif()
+# jgl.dll's hand-written functions (jgl/) are listed in jgl/overrides.toml in
+# the same way.
 if(CIV3_OVERRIDES OR NOT civ3_one_build)
 	recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.meta"
 		OVERRIDES "${CMAKE_SOURCE_DIR}/civ3/overrides.toml")
+	recompile_module(jgl "${CIV3_JGL}" "${CIV3_METADATA}/jgl.dll.meta"
+		OVERRIDES "${CMAKE_SOURCE_DIR}/jgl/overrides.toml")
 else()
 	recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.meta"
 		NAMES "${CMAKE_SOURCE_DIR}/civ3/overrides.toml")
+	recompile_module(jgl "${CIV3_JGL}" "${CIV3_METADATA}/jgl.dll.meta"
+		NAMES "${CMAKE_SOURCE_DIR}/jgl/overrides.toml")
 endif()
-recompile_module(jgl "${CIV3_JGL}" "${CIV3_METADATA}/jgl.dll.meta")
 
 # Never fuse multiplies and adds: GCC does it by default in GNU modes and Clang
 # in all modes, and it would change the game's x87 arithmetic and the
@@ -178,11 +183,11 @@ function(recompiled_library name)
 	target_include_directories(${name} PRIVATE runtime/include ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
 	target_compile_options(${name} PRIVATE -w -O2 -fno-strict-aliasing ${CIV3_GAME_FLAGS})
 endfunction()
-recompiled_library(recompiled ${CIV3_GENERATED_SOURCES} ${JGL_GENERATED_SOURCES} ${JGL_WITH_SOURCES})
+recompiled_library(recompiled ${CIV3_GENERATED_SOURCES} ${JGL_GENERATED_SOURCES})
 # Compiled only for an executable that takes them.
-recompiled_library(recompiled_with EXCLUDE_FROM_ALL ${CIV3_WITH_SOURCES})
+recompiled_library(recompiled_with EXCLUDE_FROM_ALL ${CIV3_WITH_SOURCES} ${JGL_WITH_SOURCES})
 if(CIV3_WITHOUT_SOURCES)
-	recompiled_library(recompiled_without EXCLUDE_FROM_ALL ${CIV3_WITHOUT_SOURCES})
+	recompiled_library(recompiled_without EXCLUDE_FROM_ALL ${CIV3_WITHOUT_SOURCES} ${JGL_WITHOUT_SOURCES})
 endif()
 
 add_library(rcruntime STATIC
@@ -279,6 +284,20 @@ if(CIV3_OVERRIDES)
 	target_precompile_headers(handwritten PRIVATE <civ3/pch.h>)
 	target_compile_options(handwritten PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 	target_link_libraries(Civ3Remaster PRIVATE handwritten platform)
+	# jgl.dll's, which builds against its own names (jgl_names.h), not the
+	# exe's.
+	file(GLOB_RECURSE jgl_files CONFIGURE_DEPENDS jgl/*.cpp)
+	execute_process(COMMAND "${RECOMP}" handwritten-sources "${CMAKE_SOURCE_DIR}" jgl.dll
+		OUTPUT_VARIABLE JGL_SOURCES OUTPUT_STRIP_TRAILING_WHITESPACE
+		RESULT_VARIABLE rv)
+	if(NOT rv EQUAL 0)
+		message(FATAL_ERROR "listing jgl.dll's hand-written sources failed")
+	endif()
+	string(REPLACE "\n" ";" JGL_SOURCES "${JGL_SOURCES}")
+	add_library(handwritten_jgl OBJECT ${JGL_SOURCES})
+	target_include_directories(handwritten_jgl PRIVATE runtime/include civ3/include jgl/include ${RECOMP_OUT}/jgl)
+	target_compile_options(handwritten_jgl PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
+	target_link_libraries(Civ3Remaster PRIVATE handwritten_jgl)
 endif()
 # The golden master's state hash by value (civ3/state/value_hash.cpp), a
 # testing aid that builds without overrides too: it walks the typed views,
@@ -304,13 +323,16 @@ if(CIV3_STACK_AUDIT)
 	target_compile_definitions(recompiled_with PRIVATE RC_STACK_AUDIT)
 	if(CIV3_OVERRIDES)
 		target_compile_definitions(handwritten PRIVATE RC_STACK_AUDIT)
+		target_compile_definitions(handwritten_jgl PRIVATE RC_STACK_AUDIT)
 	endif()
 endif()
 if(CIV3_COVERAGE AND CIV3_OVERRIDES)
 	target_compile_definitions(handwritten PRIVATE CIV3_COVERAGE)
+	target_compile_definitions(handwritten_jgl PRIVATE CIV3_COVERAGE)
 endif()
 if(CIV3_SHADOW AND CIV3_OVERRIDES)
 	target_compile_definitions(handwritten PRIVATE CIV3_SHADOW)
+	target_compile_definitions(handwritten_jgl PRIVATE CIV3_SHADOW)
 	# The paths of the original's copy (rc::in_shadow_copy), in the runtime,
 	# the platform and the HLE.
 	target_compile_definitions(rcruntime PUBLIC CIV3_SHADOW)

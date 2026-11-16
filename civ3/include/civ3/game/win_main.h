@@ -3,6 +3,7 @@
 // colour tables.
 #pragma once
 
+#include "civ3/override.h"
 #include "civ3/native.h"
 
 namespace civ3 {
