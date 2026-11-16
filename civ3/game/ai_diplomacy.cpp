@@ -163,7 +163,7 @@ bool human(const Cpu& c, int32_t id) { return (civ3::the_game(c).human_players()
 int32_t player_id(const Cpu& c, int32_t q) { return Field<int32_t>(c.mem, civ3::globals::players_id + u32(q) * player_size); }
 bool in_game(const Cpu& c, int32_t q) { return (civ3::the_game(c).player_bits() & bit(player_id(c, q))) != 0; }
 Player player_at(const Cpu& c, int32_t q) { return {c.mem, civ3::globals::players + u32(q) * player_size}; }
-bool multiplayer(Cpu& c) { return static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer)) != 0; }
+bool multiplayer(Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::call_at(c, depth, civ3_is_multiplayer)) != 0; }
 civ3::biq::UnitType type_of(const Cpu& c, int32_t t) {
 	return civ3::Ptr<civ3::biq::UnitType>(c.mem, civ3::globals::scenario_unit_types)[u32(t)];
 }
@@ -301,7 +301,7 @@ bool knows(const Cpu& c, int32_t q, int32_t third) {
 // is a person, its contact's bit of new units cleared on all machines, else
 // here.
 void clear_contact_new(Cpu& c, Player p, int32_t q) {
-	if (multiplayer(c) && (human(c, p.id()) || human(c, player_id(c, q)))) {
+	if (multiplayer(c, 0) && (human(c, p.id()) || human(c, player_id(c, q)))) {
 		civ3::call_method(c, civ3_mp_send_diplomacy, civ3::globals::mp_object, {u32(p.id()), u32(q), contact_new, 1});
 		return;
 	}
@@ -377,7 +377,7 @@ void warn_intruder(Cpu& c, Player p, int32_t q) {
 void threaten_intruder(Cpu& c, Player p, int32_t q) {
 	if (human(c, player_id(c, q))) {
 		Field<int32_t> threats{c.mem, (globals::players_relations + 4 * 18) + u32(q) * player_size + u32(p.id()) * 19 * 4};
-		if (multiplayer(c)) {
+		if (multiplayer(c, 0)) {
 			call_method(c, civ3_mp_send_relation, globals::mp_object,
 			            {u32(q), u32(p.id()), Player::threats, u32(threats) + 1});
 		} else {
@@ -953,7 +953,7 @@ void expire_deals(Cpu& c, Player p) {
 	// machines in a network game, from `from` to `to`).
 	const auto end_item = [&](Player who, int32_t other, int32_t from, int32_t to, uint32_t node) {
 		const TripleNode n{c.mem, node};
-		if (multiplayer(c)) {
+		if (multiplayer(c, depth)) {
 			if (p.id() == screen_player(c) || (!human(c, p.id()) && host()))
 				method_at(c, depth, civ3_mp_send_end_deal_item, globals::mp_object,
 				          {u32(from), u32(to), u32(n.item()[0]), u32(n.item()[1]), u32(n.item()[2])});
@@ -1053,7 +1053,7 @@ void expire_deals(Cpu& c, Player p) {
 			method_at(c, depth, civ3_player_queue_ai_deal, player_at(c, k).addr,
 			          {kind, 0, u32(p.id()), 1, again, 0, offer_b.addr, offer_a.addr});
 		} else if (k == screen_player(c)) {
-			if (!multiplayer(c)) {
+			if (!multiplayer(c, depth)) {
 				method_at(c, depth, civ3_diplomacy_form_do_diplomacy, globals::diplomacy_form,
 				          {kind, 0, u32(p.id()), 1, again, 0, offer_b.addr, offer_a.addr});
 			} else if (const uint32_t pending = globals::mp_pending_deal; !Field<uint8_t>(c.mem, pending)) {
@@ -1298,10 +1298,10 @@ void hold_meeting(Cpu& c, Player p, int32_t q, bool propose) {
 		}
 		if (q == screen_player(c))
 			call_method(c, civ3_diplomacy_form_do_diplomacy, globals::diplomacy_form, {0, 0, u32(p.id()), 1, 0, 0, 0, 0});
-		if (!multiplayer(c)) p.unknown_b30()[u32(q)] = meeting_wait;
+		if (!multiplayer(c, 0)) p.unknown_b30()[u32(q)] = meeting_wait;
 		return;
 	}
-	if (multiplayer(c) && (human(c, p.id()) || human(c, player_id(c, q)))) {
+	if (multiplayer(c, 0) && (human(c, p.id()) || human(c, player_id(c, q)))) {
 		call_method(c, civ3_mp_send_diplomacy, globals::mp_object, {u32(p.id()), u32(q), contact_meeting, 1});
 		call_method(c, civ3_mp_send_diplomacy, globals::mp_object, {u32(q), u32(p.id()), contact_meeting, 1});
 	} else {
@@ -1590,7 +1590,7 @@ bool crowded_by(Cpu& c, Player p, int32_t q) {
 int32_t ai_adjust_value(Cpu& c, Player p, int32_t other, int32_t value, bool haggle, bool by_attitude) {
 	const civ3::Game game = civ3::the_game(c);
 	int32_t v = value;
-	if (haggle && !multiplayer(c)) {
+	if (haggle && !multiplayer(c, 0)) {
 		const int32_t share = static_cast<int32_t>(direct<random::draw>(c, game.random(), static_cast<int32_t>(u32(game.difficulty()) * 2)) & 0xFFFF);
 		v = static_cast<int32_t>(u32(share + 100) * u32(value)) / 100;
 	}
@@ -1651,7 +1651,7 @@ void ai_add_gold(Cpu& c, Player, int32_t other, gaddr<int32_t> gold, gaddr<int32
 			return;
 		}
 	} else {
-		multiplayer(c);
+		multiplayer(c, 0);
 		const int32_t g = out;
 		if (g > 0x14 && g % 10 > 0) out = static_cast<int32_t>(u32(g) - u32(g % 10));
 	}
