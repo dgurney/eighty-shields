@@ -887,12 +887,7 @@ HLE_API("user32", SetWindowPos, 7) {
 	           : 0;
 }
 
-HLE_API("user32", GetWindowRect, 2) {
-	const std::optional<Rect> r = platform::window::frame(c, A(0));
-	if (!r) return 0;
-	gdi::write_rect(A(1), *r);
-	return 1;
-}
+HLE_API("user32", GetWindowRect, 2) { return platform::window::frame(c, A(0), A(1)) ? 1 : 0; }
 
 HLE_API("user32", GetWindowLongA, 2) {
 	// The game only asks for GWL_HINSTANCE (of the focus window).
@@ -971,10 +966,7 @@ HLE_API("user32", EndPaint, 2) {
 	return 1;
 }
 
-HLE_API("user32", InvalidateRect, 3) {
-	const Rect r = A(1) ? gdi::read_rect(A(1)) : Rect{};
-	return platform::window::invalidate(c, A(0), A(1) ? &r : nullptr, A(2) != 0) ? 1 : 0;
-}
+HLE_API("user32", InvalidateRect, 3) { return platform::window::invalidate(c, A(0), A(1), A(2) != 0) ? 1 : 0; }
 
 // ------------------------------------------------------------ messages
 
@@ -1219,24 +1211,9 @@ void write_devmode(uint32_t p, const display::Mode& m) {
 }
 } // namespace
 
-HLE_API("user32", EnumDisplaySettingsA, 3) {
-	const uint32_t i = A(1), p = A(2);
-	std::optional<platform::display::Mode> m;
-	if (i == 0xFFFFFFFF) m = platform::display::current(c);      // ENUM_CURRENT_SETTINGS
-	else if (i == 0xFFFFFFFE) m = platform::display::desktop(c); // ENUM_REGISTRY_SETTINGS
-	else m = platform::display::offered(c, i);
-	if (!m) return 0;
-	platform::display::write_record(c, p, *m);
-	return 1;
-}
-
+HLE_API("user32", EnumDisplaySettingsA, 3) { return platform::display::describe(c, A(1), A(2)) ? 1 : 0; }
 HLE_API("user32", ChangeDisplaySettingsA, 2) {
-	const std::optional<platform::display::Mode> m = A(0) ? platform::display::read_record(c, A(0)) : std::nullopt;
-	if (!m) {
-		platform::display::restore(c);
-		return 0;
-	}
-	return platform::display::set(c, *m) ? 0 : static_cast<uint32_t>(-2); // DISP_CHANGE_BADMODE
+	return static_cast<uint32_t>(platform::display::change(c, A(0), A(1)));
 }
 
 // ---------------------------------------------------------- message box
@@ -1572,18 +1549,20 @@ bool place(rc::Cpu&, uint32_t window, int32_t x, int32_t y, int32_t cx, int32_t 
 	return true;
 }
 
-std::optional<Rect> frame(rc::Cpu&, uint32_t window) {
+bool frame(rc::Cpu&, uint32_t window, uint32_t rect) {
 	auto w = hle::user::win(window);
-	if (!w) return std::nullopt;
-	return Rect{w->x, w->y, w->x + w->w, w->y + w->h};
+	if (!w) return false;
+	hle::gdi::write_rect(rect, {w->x, w->y, w->x + w->w, w->y + w->h});
+	return true;
 }
 
-bool invalidate(rc::Cpu&, uint32_t window, const Rect* area, bool erase) {
+bool invalidate(rc::Cpu&, uint32_t window, uint32_t area, bool erase) {
 	using namespace hle::user;
 	std::lock_guard lk(g_lock);
+	const Rect r = area ? hle::gdi::read_rect(area) : Rect{};
 	for (auto& [h, w] : g_windows) {
 		if (w->destroyed || (window && h != window)) continue;
-		hle::user::invalidate(*w, area, erase);
+		hle::user::invalidate(*w, area ? &r : nullptr, erase);
 	}
 	return true;
 }
@@ -1705,52 +1684,36 @@ void realize_palette(rc::Cpu&, uint32_t window, uint32_t palette) {
 
 namespace platform::display {
 
-namespace {
-Mode of(const hle::display::Mode& m) { return {m.width, m.height, m.bpp, m.hz}; }
-
-void ready() {
+bool describe(rc::Cpu&, uint32_t index, uint32_t record) {
 	if (!hle::display::ready()) hle::display::init();
-}
-} // namespace
-
-Mode current(rc::Cpu&) {
-	ready();
-	return of(hle::display::current_mode());
-}
-
-Mode desktop(rc::Cpu&) {
-	ready();
-	return of(hle::display::desktop_mode());
-}
-
-std::optional<Mode> offered(rc::Cpu&, uint32_t index) {
-	ready();
-	const auto& modes = hle::display::modes();
-	if (index >= modes.size()) return std::nullopt;
-	return of(modes[index]);
+	hle::display::Mode m;
+	if (index == current_mode) {
+		m = hle::display::current_mode();
+	} else if (index == desktop_mode) {
+		m = hle::display::desktop_mode();
+	} else {
+		const auto& modes = hle::display::modes();
+		if (index >= modes.size()) return false;
+		m = modes[index];
+	}
+	hle::user::write_devmode(record, m);
+	return true;
 }
 
-bool set(rc::Cpu&, const Mode& m) { return hle::display::set_mode({m.width, m.height, m.bits, m.frequency}); }
-void restore(rc::Cpu&) { hle::display::restore_desktop_mode(); }
-
-void write_record(rc::Cpu&, uint32_t record, const Mode& m) {
-	hle::user::write_devmode(record, {m.width, m.height, m.bits, m.frequency});
-}
-
-std::optional<Mode> read_record(rc::Cpu&, uint32_t p) {
+int32_t change(rc::Cpu&, uint32_t p, uint32_t) {
 	using hle::rd16;
 	using hle::rd32;
-	if (!hle::user::declares_devmode(rd16(p + 36))) return std::nullopt;
+	if (!p || !hle::user::declares_devmode(rd16(p + 36))) {
+		hle::display::restore_desktop_mode();
+		return 0;
+	}
 	const uint32_t fields = rd32(p + 40);
-	// ChangeDisplaySettingsA's: the display as it is, not made first.
-	Mode m = of(hle::display::current_mode());
-	if (fields & 0x40000) m.bits = rd32(p + 104);
+	hle::display::Mode m = hle::display::current_mode();
+	if (fields & 0x40000) m.bpp = rd32(p + 104);
 	if (fields & 0x80000) m.width = rd32(p + 108);
 	if (fields & 0x100000) m.height = rd32(p + 112);
-	if (fields & 0x400000) m.frequency = rd32(p + 120);
-	return m;
+	if (fields & 0x400000) m.hz = rd32(p + 120);
+	return hle::display::set_mode(m) ? 0 : -2; // DISP_CHANGE_BADMODE
 }
-
-Mode record_mode(rc::Cpu&, uint32_t p) { return {hle::rd32(p + 108), hle::rd32(p + 112), hle::rd32(p + 104), hle::rd32(p + 120)}; }
 
 } // namespace platform::display

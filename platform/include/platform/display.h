@@ -1,51 +1,37 @@
-// The display the game sees: its modes, the change of one and the way back
-// to the desktop's, and its palettes. The HLE implements it (the virtual
-// display, hle/src/display.cpp, and hle/src/user32.cpp), and its Win32
-// functions (EnumDisplaySettingsA, ChangeDisplaySettingsA, CreatePalette)
-// are adapters on it.
+// The display the game sees: its modes, a change of mode and the way back,
+// and its palettes. The HLE implements it (the virtual display,
+// hle/src/display.cpp, and hle/src/user32.cpp), and its Win32 functions
+// (EnumDisplaySettingsA, ChangeDisplaySettingsA, CreatePalette) are adapters
+// on it; the tester's definitions (tools/tester/platform/display.cpp) call
+// the stubs of those functions, so that the overrides suite's tests of
+// jgl.dll see one display either way.
 //
-// jgl.dll keeps the modes it saves as Windows' DEVMODEA records in its
-// object, which the record functions write and read as those Win32
-// functions do: the record is jgl's memory, and how much of it a write
+// jgl.dll keeps the modes as Windows' DEVMODEA records in its own memory
+// (its object's saved modes, its list of the display's modes), which a mode
+// is written into and a change of mode read from: how much of one a write
 // covers is what the record declares.
 #pragma once
 
 #include <cstdint>
-#include <optional>
 
 namespace rc { struct Cpu; }
 
 namespace platform::display {
 
-struct Mode {
-	uint32_t width = 0, height = 0, bits = 0, frequency = 0;
-};
-
-// The mode the display is in. This and the two below make the display
-// first where it is not yet, as EnumDisplaySettingsA does.
-Mode current(rc::Cpu& c);
-// The mode the display had before the game changed it, which `restore`
-// returns to.
-Mode desktop(rc::Cpu& c);
-// The `index`th of the modes the display offers, none past the last.
-std::optional<Mode> offered(rc::Cpu& c, uint32_t index);
-// The display changed to the mode: false where it offers no mode of that
-// size and depth (a depth of 0 takes any).
-bool set(rc::Cpu& c, const Mode& m);
-// The desktop's mode back.
-void restore(rc::Cpu& c);
-
-// The mode written to the DEVMODEA record at `record` (EnumDisplaySettingsA's):
-// as far as the size it declares where that is a DEVMODEA's (124, 148 or
-// 156 bytes), else to its display frequency, declaring that (124).
-void write_record(rc::Cpu& c, uint32_t record, const Mode& m);
-// The mode the record at `record` asks for (ChangeDisplaySettingsA's): the
-// current mode with the fields it gives, none where it declares no
-// DEVMODEA's size (on some paths the game passes one that nothing filled in).
-std::optional<Mode> read_record(rc::Cpu& c, uint32_t record);
-// The mode the record at `record` holds: its depth, size and refresh rate,
-// whatever fields it declares.
-Mode record_mode(rc::Cpu& c, uint32_t record);
+// EnumDisplaySettingsA's indexes of the mode the display is in and of the
+// desktop's, besides the offered modes' from 0.
+inline constexpr uint32_t current_mode = 0xffffffff, desktop_mode = 0xfffffffe;
+// The display's mode of `index` written to the DEVMODEA record at `record`,
+// as far as the size it declares where that is a DEVMODEA's (124, 148 or 156
+// bytes), else to its display frequency, declaring that (124): false past
+// the last offered mode. Makes the display first where it is not yet.
+bool describe(rc::Cpu& c, uint32_t index, uint32_t record);
+// The display changed to the mode the record at `record` asks for (the
+// current mode with the fields it gives; `flags` ChangeDisplaySettingsA's
+// CDS_ ones): 0, or DISP_CHANGE_BADMODE (-2) where the display offers no such
+// mode. A null record, or one that declares no DEVMODEA's size (on some paths
+// the game passes one that nothing filled in), takes the desktop's mode back.
+int32_t change(rc::Cpu& c, uint32_t record, uint32_t flags);
 
 // A palette made of the LOGPALETTE at `logpalette`, and its deletion. The
 // game's display is 16 bits deep, where palettes change no pixel.

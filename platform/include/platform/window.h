@@ -1,5 +1,8 @@
 // The game's window: its creation, its message queue and pump, its painting,
-// and the presentation of the game's drawing in it. The game has one window
+// and the presentation of the game's drawing in it. The tester's definitions
+// (tools/tester/platform/window.cpp) call the stubs of the Win32 functions
+// each one stands for, as jgl.dll's originals call them, so that the
+// overrides suite's tests of jgl see one window either way. The game has one window
 // of its own, jgl.dll's popup over the whole screen, whose window procedure
 // (guest code) receives Windows' messages, numbered as Windows numbers them.
 //
@@ -80,11 +83,12 @@ bool show(rc::Cpu& c, uint32_t window, Show command);
 // The window moved and sized, at the top of the others (SetWindowPos's
 // HWND_TOP, its flags the SWP_ bits): false for no window.
 bool place(rc::Cpu& c, uint32_t window, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t flags);
-// The window's rectangle in screen coordinates, none for no window.
-std::optional<Rect> frame(rc::Cpu& c, uint32_t window);
-// The area of the window (all of it for none) to be painted, and erased
-// first where `erase`; window 0 is every window.
-bool invalidate(rc::Cpu& c, uint32_t window, const Rect* area, bool erase);
+// The window's rectangle in screen coordinates written to the RECT at `rect`:
+// false for no window, which leaves it.
+bool frame(rc::Cpu& c, uint32_t window, uint32_t rect);
+// The area of the window that the RECT at `area` gives (all of it for null)
+// to be painted, and erased first where `erase`; window 0 is every window.
+bool invalidate(rc::Cpu& c, uint32_t window, uint32_t area, bool erase);
 // The pointer's place in the window's client coordinates (in the screen's
 // where there is no window), after the host's events are taken in, as
 // GetCursorPos takes them.

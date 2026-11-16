@@ -8,13 +8,14 @@
 //
 // A font is a handle that the drawing contexts take (SelectObject); text is
 // measured in a measuring context, a drawing context of no window, which
-// keeps its own selection: measuring leaves it as it was.
+// keeps its own selection: measuring leaves it as it was. The tester's
+// definitions (tools/tester/platform/text.cpp) call the stubs of the Win32
+// functions each one stands for, as jgl.dll's originals call them.
 #pragma once
 
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <string_view>
 
 namespace rc { struct Cpu; }
 
@@ -26,10 +27,12 @@ enum class Install { ok, unwritable, unreadable };
 // The TrueType font file `file` added for the session's text through
 // `resource`, the font resource file that names it (Windows' old route for
 // TrueType fonts, a .fot file, written where it is missing); then every
-// window told that the fonts changed (WM_FONTCHANGE). Guest paths.
-Install install(rc::Cpu& c, std::string_view resource, std::string_view file);
-// The resource's fonts no longer installed, and every window told.
-void uninstall(rc::Cpu& c, std::string_view resource);
+// window told that the fonts changed. Guest paths, as C strings.
+Install install(rc::Cpu& c, uint32_t resource, uint32_t file);
+// The resource's fonts no longer installed.
+void uninstall(rc::Cpu& c, uint32_t resource);
+// Every window told that the fonts changed (WM_FONTCHANGE).
+void changed(rc::Cpu& c);
 
 // A font, as a LOGFONTA asks for one: its height (below 0 the em's, above
 // the cell's, in pixels), weight (700 is bold) and the rest, and its face.

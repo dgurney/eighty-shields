@@ -120,9 +120,10 @@ JGL_THISCALL(font_object_release, 0) {
 		f.font() = 0;
 	}
 	if (const uint32_t resource = f.resource().get()) {
-		platform::text::uninstall(c, guest_string(c, resource));
+		platform::text::uninstall(c, resource);
 		civ3::call(c, jgl_crt_free, {resource});
 		f.resource() = nullptr;
+		platform::text::changed(c);
 		return 1;
 	}
 	return 0;
@@ -148,10 +149,15 @@ JGL_THISCALL(font_object_load, 4) {
 	const uint32_t end = resource + guest_length(c, resource);
 	for (uint32_t i = 0; i < 5; ++i) rc::wr8(c.mem, end + i, static_cast<uint8_t>(".fot"[i]));
 	// The file's full path, as the original makes it of GetCurrentDirectoryA's
-	// and the path: its buffer of 0x104 bytes holds any current directory the
-	// platform gives the game, the install's.
-	const std::string file = platform::file::current_directory(c) + "\\" + guest_string(c, path);
-	const platform::text::Install installed = platform::text::install(c, guest_string(c, resource), file);
+	// and the path, in its buffer of 0x104 bytes where its frame has it, which
+	// holds any current directory the platform gives the game, the install's.
+	const std::string full = platform::file::current_directory(c) + "\\" + guest_string(c, path);
+	constexpr uint32_t file_depth = 0x104, call_depth = 0x114;
+	const uint32_t entry = c.esp, file = entry - file_depth;
+	for (uint32_t i = 0; i <= full.size(); ++i) rc::wr8(c.mem, file + i, i < full.size() ? static_cast<uint8_t>(full[i]) : 0);
+	c.esp = entry - call_depth;
+	const platform::text::Install installed = platform::text::install(c, resource, file);
+	c.esp = entry;
 	if (installed != platform::text::Install::ok) {
 		civ3::call(c, jgl_crt_free, {resource});
 		f.resource() = nullptr;

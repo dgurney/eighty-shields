@@ -422,15 +422,18 @@ HLE_API("gdi32", TextOutA, 5) {
 
 namespace platform::text {
 
-Install install(rc::Cpu&, std::string_view resource, std::string_view file) {
-	const uint32_t error = hle::gdi::write_font_resource(std::string(resource), std::string(file));
+Install install(rc::Cpu& c, uint32_t resource, uint32_t file) {
+	const uint32_t error = hle::gdi::write_font_resource(hle::cstr(resource), hle::cstr(file));
 	if (error && error != hle::ERROR_FILE_EXISTS) return Install::unwritable;
-	if (!hle::gdi::add_font_resource(std::string(resource))) return Install::unreadable;
-	hle::user::post_to_window(0xFFFF, 0x1D, 0, 0); // HWND_BROADCAST, WM_FONTCHANGE
+	if (!hle::gdi::add_font_resource(hle::cstr(resource))) return Install::unreadable;
+	changed(c);
 	return Install::ok;
 }
 
-void uninstall(rc::Cpu&, std::string_view) { hle::user::post_to_window(0xFFFF, 0x1D, 0, 0); }
+// RemoveFontResourceA's: the session's fonts stay registered.
+void uninstall(rc::Cpu&, uint32_t) {}
+
+void changed(rc::Cpu&) { hle::user::post_to_window(0xFFFF, 0x1D, 0, 0); } // HWND_BROADCAST, WM_FONTCHANGE
 
 uint32_t create(rc::Cpu&, const Spec& spec) {
 	auto f = std::make_shared<hle::gdi::Font>();

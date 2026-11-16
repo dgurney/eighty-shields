@@ -16,20 +16,55 @@
 
 namespace jgl {
 
-// The size of a DEVMODEA as jgl.dll declares it, without the panning fields:
-// what EnumDisplaySettingsA writes a mode into (platform::display's record),
-// as far as the size the record declares at its dmSize.
-inline constexpr uint32_t devmode_size = 0x94, devmode_declared_size = 36;
+// A DEVMODEA as jgl.dll declares it, without the panning fields (0x94
+// bytes): the record of a mode that the display writes and reads
+// (platform/display.h), as far as the size it declares.
+struct DevModeLayout {
+	uint8_t device_name[32];
+	uint16_t spec_version;
+	uint16_t driver_version;
+	uint16_t size;
+	uint16_t driver_extra;
+	uint32_t fields; // the DM_ bits of the fields it gives
+	uint8_t unknown_2c[0x3c]; // the printers' fields
+	uint32_t bits;
+	uint32_t width;
+	uint32_t height;
+	uint32_t display_flags;
+	uint32_t frequency;
+	uint8_t unknown_7c[0x18]; // the ICM fields
+};
+static_assert(offsetof(DevModeLayout, size) == 36);
+static_assert(offsetof(DevModeLayout, fields) == 40);
+static_assert(offsetof(DevModeLayout, bits) == 104);
+static_assert(offsetof(DevModeLayout, width) == 108);
+static_assert(offsetof(DevModeLayout, height) == 112);
+static_assert(offsetof(DevModeLayout, frequency) == 120);
+static_assert(sizeof(DevModeLayout) == 0x94);
+struct DevMode : civ3::View<DevMode, DevModeLayout> {
+	using View::View;
+	CIV3_FIELDS(device_name, spec_version, driver_version, size, driver_extra, fields, unknown_2c, bits, width, height,
+	            display_flags, frequency, unknown_7c)
+};
+inline constexpr uint32_t devmode_size = sizeof(DevModeLayout);
+
+// The fields a change of mode gives (DM_BITSPERPEL, DM_PELSWIDTH,
+// DM_PELSHEIGHT, DM_DISPLAYFREQUENCY), and its CDS_FULLSCREEN: for the game's
+// run, not kept in the registry.
+namespace devmode_field {
+inline constexpr uint32_t bits = 0x40000, width = 0x80000, height = 0x100000, frequency = 0x400000;
+} // namespace devmode_field
+inline constexpr uint32_t change_for_run = 4;
 
 struct GraphsyLayout {
 	uint32_t vtable;
 	// The mode the display was in when slot 0x64 (0x1003b9e0) changed it,
-	// which only that slot writes; Shutdown restores the desktop's.
-	uint8_t desktop_mode[devmode_size];
+	// which only that slot writes; Shutdown changes back to it.
+	civ3::embed<DevMode> desktop_mode;
 	// The mode slot 0x6c saved before its change, which slot 0x70 restores.
 	// Nothing sets its dmSize, so EnumDisplaySettingsA writes it to its
 	// display frequency (124 bytes) and declares that much.
-	uint8_t saved_mode[devmode_size];
+	civ3::embed<DevMode> saved_mode;
 	// The screen's, as the slots 0xa8, 0xac and 0xb0 report them.
 	int32_t width;
 	int32_t height;

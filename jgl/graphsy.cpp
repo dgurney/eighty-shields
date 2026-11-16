@@ -63,6 +63,10 @@ constexpr uint32_t failed = 1, mode_failed = 2, bad_index = 3;
 // The objects that slots 0x74 to 0x80 make, and their sizes.
 constexpr uint32_t font_size = 0x24, palette_size = 0x820, surface_size = 0x4d4, sprite_size = 0x50;
 
+// How far below their entries the display slots' records are (one DEVMODEA,
+// as their originals' frames have it), which their calls go below.
+constexpr uint32_t frame_depth = 0xa0;
+
 // The refresh rate that slot 0x58 takes at most where a lower one is offered.
 constexpr int32_t highest_frequency = 75;
 
@@ -156,18 +160,17 @@ JGL_THISCALL(graphsy_init, 4) {
 	return 0;
 }
 
-// Slot 0x08, Shutdown (0x1003b390): the display in the desktop's mode, the
-// window destroyed, the screen surface released and the class forgotten.
-// The original restores the mode at +0x04, which only slot 0x64 (0x1003b9e0)
-// writes, with the display's mode before the one change it makes, which
-// WinMain's set of the game's mode (slot 0x58 or 0x5c) is: the desktop's.
-// Where it never ran (an Init that failed, or slot 0x60's mode, which calls
-// no slot 0x64), +0x04 holds what jgl's debug heap filled it with (0xcd),
-// which declares no DEVMODEA's size, and ChangeDisplaySettingsA restores the
-// desktop's mode for such a record too (platform::display::read_record).
+// Slot 0x08, Shutdown (0x1003b390): the display back in the mode saved at
+// +0x04, the window destroyed, the screen surface released and the class
+// forgotten. Only slot 0x64 (0x1003b9e0) writes +0x04, with the mode the
+// display was in before the one change of mode it makes, WinMain's (slots
+// 0x58 and 0x5c): the desktop's. Where it never ran (an Init that failed, or
+// slot 0x60's kept mode), +0x04 holds what jgl's debug heap filled it with
+// (0xcd), which declares no DEVMODEA's size, and the display takes the
+// desktop's mode back for that too.
 JGL_THISCALL(graphsy_shutdown, 0) {
 	const Graphsy g(c, c.ecx);
-	platform::display::restore(c);
+	platform::display::change(c, g.desktop_mode().addr, 0);
 	if (g.window()) {
 		platform::window::destroy(c, g.window());
 		g.window() = 0;
@@ -210,23 +213,12 @@ JGL_THISCALL(graphsy_pointer, 2) {
 // Slot 0x30 (0x1003bbb0): the RECT of the window (all of it for null) to be
 // painted, not erased.
 JGL_THISCALL(graphsy_invalidate, 1) {
-	const uint32_t rect = A(0);
-	const platform::Rect area = rect ? read_rect(c, rect) : platform::Rect{};
-	return platform::window::invalidate(c, Graphsy(c, c.ecx).window(), rect ? &area : nullptr, false) ? 1 : 0;
+	return platform::window::invalidate(c, Graphsy(c, c.ecx).window(), A(0), false) ? 1 : 0;
 }
 
 // Slot 0x38 (0x1003bb70): the window's rectangle in screen coordinates,
 // written to `rect`; 0 for no window.
-JGL_THISCALL(graphsy_window_rect, 1) {
-	const std::optional<platform::Rect> r = platform::window::frame(c, Graphsy(c, c.ecx).window());
-	if (!r) return 0;
-	const jgl::Rect out(c, A(0));
-	out.left() = r->left;
-	out.top() = r->top;
-	out.right() = r->right;
-	out.bottom() = r->bottom;
-	return 1;
-}
+JGL_THISCALL(graphsy_window_rect, 1) { return platform::window::frame(c, Graphsy(c, c.ecx).window(), A(0)) ? 1 : 0; }
 
 // Slot 0x58 (0x1003b870): the display in the listed mode of the size and
 // bits with the highest refresh rate, but the first one found where a
@@ -290,90 +282,107 @@ JGL_THISCALL(graphsy_keep_mode, 4) {
 
 // Appends an element of `size` bytes to the array, which grows by its growth
 // when full, as the original's code grows it (into a new block from jgl's
-// heap, the old one copied and deleted, null or not): the element's address.
-uint32_t append(rc::Cpu& c, const jgl::GrowingArray& a, uint32_t size) {
+// heap, the old one copied and deleted, null or not), its calls `depth`
+// bytes below the entry: the element's address.
+uint32_t append(rc::Cpu& c, const jgl::GrowingArray& a, uint32_t size, uint32_t depth) {
 	const int32_t count = a.count();
 	if (count < a.capacity()) {
 		a.count() = count + 1;
 		return a.elements().get() + static_cast<uint32_t>(count) * size;
 	}
 	const int32_t growth = a.growth();
-	const uint32_t grown = civ3::call(c, jgl_crt_operator_new, {static_cast<uint32_t>(growth + a.capacity()) * size});
+	const uint32_t grown =
+		civ3::call_at(c, depth, jgl_crt_operator_new, {static_cast<uint32_t>(growth + a.capacity()) * size});
 	a.capacity() = a.capacity() + growth;
 	const uint32_t old = a.elements().get();
 	if (old) civ3::copy_forward(c, grown, old, static_cast<uint32_t>(count) * size);
 	a.count() = count + 1;
-	civ3::call(c, jgl_crt_operator_delete, {old});
+	civ3::call_at(c, depth, jgl_crt_operator_delete, {old});
 	a.elements().set(grown);
 	return grown + static_cast<uint32_t>(count) * size;
 }
 
-// Slot 0x68 (0x1003b560): the display's modes listed afresh, each with the
-// DEVMODEA record EnumDisplaySettingsA gives it, of the size jgl declares:
+// Slot 0x68 (0x1003b560): the display's modes listed afresh, each with its
+// DEVMODEA record, of the size jgl declares, as the display describes it:
 // the list of the modes.
 JGL_THISCALL(graphsy_modes, 0) {
+	// The record each mode is described in, where the original's frame has
+	// it, which the calls go below.
+	constexpr uint32_t record_depth = 0x128, call_depth = 0x150;
+	const uint32_t entry = c.esp;
+	const jgl::DevMode record(c, entry - record_depth);
+	c.esp = entry - call_depth;
+	record.size() = jgl::devmode_size;
+	record.fields() = 0;
+	record.driver_extra() = 0;
 	const jgl::GrowingArray modes(c, jgl::globals::display_modes), records(c, jgl::globals::display_mode_records);
 	modes.count() = 0;
 	records.count() = 0;
-	for (uint32_t i = 0;; ++i) {
-		const std::optional<platform::display::Mode> m = platform::display::offered(c, i);
-		if (!m) break;
-		const jgl::Mode mode(c, append(c, modes, sizeof(jgl::ModeLayout)));
-		mode.width() = static_cast<int32_t>(m->width);
-		mode.height() = static_cast<int32_t>(m->height);
-		mode.width_again() = static_cast<int32_t>(m->width);
-		mode.bits() = static_cast<int32_t>(m->bits);
-		mode.frequency() = static_cast<int32_t>(m->frequency);
-		const uint32_t record = append(c, records, jgl::devmode_size);
-		rc::wr16(c.mem, record + jgl::devmode_declared_size, jgl::devmode_size);
-		platform::display::write_record(c, record, *m);
+	for (uint32_t i = 0; platform::display::describe(c, i, record.addr); ++i) {
+		const jgl::Mode mode(c, append(c, modes, sizeof(jgl::ModeLayout), 0));
+		mode.width() = static_cast<int32_t>(record.width().get());
+		mode.height() = static_cast<int32_t>(record.height().get());
+		mode.width_again() = static_cast<int32_t>(record.width().get());
+		mode.bits() = static_cast<int32_t>(record.bits().get());
+		mode.frequency() = static_cast<int32_t>(record.frequency().get());
+		civ3::copy_forward(c, append(c, records, jgl::devmode_size, 0), record.addr, jgl::devmode_size);
 	}
+	c.esp = entry;
 	return jgl::globals::display_modes;
 }
 
 // Slot 0x64 (0x1003b9e0): the display's mode saved at +0x04, then the display
-// in the listed mode of the index (all four of its record's fields), and the
-// screen surface made its size: the surface's result, 3 for an index past
-// the list, 2 where the display has no such mode.
+// in the listed mode of the index, all four of its fields, and the screen
+// surface made its size: the surface's result, 3 for an index past the
+// list, 2 where the display has no such mode. The change is of a copy of the
+// listed record, where the original's frame has it, that declares its size.
 JGL_THISCALL(graphsy_change_mode, 1) {
 	const Graphsy g(c, c.ecx);
 	const int32_t index = static_cast<int32_t>(A(0));
-	platform::display::write_record(c, g.addr + offsetof(jgl::GraphsyLayout, desktop_mode), platform::display::current(c));
+	platform::display::describe(c, platform::display::current_mode, g.desktop_mode().addr);
 	const jgl::GrowingArray records(c, jgl::globals::display_mode_records);
 	if (index >= records.count()) return bad_index;
-	const platform::display::Mode m =
-		platform::display::record_mode(c, records.elements().get() + static_cast<uint32_t>(index) * jgl::devmode_size);
-	if (!platform::display::set(c, m)) return mode_failed;
-	g.width() = static_cast<int32_t>(m.width);
-	g.height() = static_cast<int32_t>(m.height);
-	g.bits() = static_cast<int32_t>(m.bits);
-	return virtual_call(c, g.screen(), jgl::screen_slot::make, {m.width, m.height, m.bits, 1});
+	const uint32_t entry = c.esp;
+	const jgl::DevMode change(c, entry - jgl::devmode_size);
+	civ3::copy_forward(c, change.addr, records.elements().get() + static_cast<uint32_t>(index) * jgl::devmode_size,
+	                   jgl::devmode_size);
+	change.size() = jgl::devmode_size;
+	change.fields() = jgl::devmode_field::bits | jgl::devmode_field::width | jgl::devmode_field::height |
+	                  jgl::devmode_field::frequency;
+	c.esp = entry - frame_depth;
+	const int32_t changed = platform::display::change(c, change.addr, jgl::change_for_run);
+	c.esp = entry;
+	if (changed) return mode_failed;
+	const uint32_t width = change.width(), height = change.height(), bits = change.bits();
+	g.width() = static_cast<int32_t>(width);
+	g.height() = static_cast<int32_t>(height);
+	g.bits() = static_cast<int32_t>(bits);
+	return virtual_call(c, g.screen(), jgl::screen_slot::make, {width, height, bits, 1});
 }
 
 // Slot 0x6c (0x1003bc40): the display's mode saved at +0x98, then the
-// display at the size in its depth and refresh rate: 0, or 2 where it offers
-// no such mode. The original changes a copy of the saved record with the
-// size and DM_BITSPERPEL, DM_PELSWIDTH and DM_PELSHEIGHT, whose depth is the
-// current one the record was just given.
+// display at the size, in the saved mode's depth: 0, or 2 where it offers no
+// such mode. The change is of a copy of the saved record, where the
+// original's frame has it, with the size, DM_BITSPERPEL, DM_PELSWIDTH and
+// DM_PELSHEIGHT.
 JGL_THISCALL(graphsy_switch_mode, 2) {
 	const Graphsy g(c, c.ecx);
-	const platform::display::Mode now = platform::display::current(c);
-	platform::display::write_record(c, g.addr + offsetof(jgl::GraphsyLayout, saved_mode), now);
-	platform::display::Mode m = now;
-	m.width = A(0);
-	m.height = A(1);
-	return platform::display::set(c, m) ? 0 : mode_failed;
+	const uint32_t width = A(0), height = A(1), entry = c.esp;
+	platform::display::describe(c, platform::display::current_mode, g.saved_mode().addr);
+	const jgl::DevMode change(c, entry - jgl::devmode_size);
+	civ3::copy_forward(c, change.addr, g.saved_mode().addr, jgl::devmode_size);
+	change.width() = width;
+	change.height() = height;
+	change.fields() = jgl::devmode_field::bits | jgl::devmode_field::width | jgl::devmode_field::height;
+	c.esp = entry - frame_depth;
+	const int32_t changed = platform::display::change(c, change.addr, jgl::change_for_run);
+	c.esp = entry;
+	return changed ? mode_failed : 0;
 }
 
 // Slot 0x70 (0x1003bcb0): the mode saved at +0x98 back: 0, or 2.
 JGL_THISCALL(graphsy_restore_mode, 0) {
-	const std::optional<platform::display::Mode> m =
-		platform::display::read_record(c, c.ecx + offsetof(jgl::GraphsyLayout, saved_mode));
-	if (!m) {
-		platform::display::restore(c);
-		return 0;
-	}
-	return platform::display::set(c, *m) ? 0 : mode_failed;
+	return platform::display::change(c, Graphsy(c, c.ecx).saved_mode().addr, jgl::change_for_run) ? mode_failed : 0;
 }
 
 // Slots 0x74 to 0x80 (0x1003bf20, 0x1003bf80, 0x1003bff0, 0x1003c060): a

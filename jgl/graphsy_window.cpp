@@ -157,7 +157,7 @@ JGL_CDECL(graphsy_on_paint) {
 // is activated and not minimized; the sink told, and Windows.
 JGL_CDECL(graphsy_on_activate) {
 	const uint32_t window = A(0), state = A(1), lparam = A(2), minimized = A(3);
-	platform::window::invalidate(c, window, nullptr, false);
+	platform::window::invalidate(c, window, 0, false);
 	if (state && !minimized) civ3::call(c, jgl_graphsy_realize_palette, {window});
 	to_sink(c, sink_slot::activate, {state, minimized});
 	return platform::window::default_procedure(c, window, message::activate, (minimized & 0xffff) << 16 | (state & 0xffff),
