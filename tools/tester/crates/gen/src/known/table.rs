@@ -229,6 +229,12 @@ pub static KNOWN: &[Known] = &[
         states: Count::Unset { recorded: 3, why: "the original's byte is what the tester's heap held, which can be 0, as the rewrite's is" },
     },
     Known {
+        pattern: "^override jgl_surface_construct \\| jgl_jgl_surface_construct against ",
+        reason: "a new jgl surface's colours_serial (0x78), the serial number of the palette its DIB section's colours came from, which the original's constructor (0x100015f0) leaves as jgl's heap gave it and the rewrite's sets to 0xffffffff, which no palette's serial number is, as the debug heap's 0xcdcdcdcd is not: the palette's constructor and invalidate set 0 and its renew 1 to 0xffff (jgl/surface.cpp); its one reader is set_palette (0x10001ca0), which sets the colours for any other number: those four bytes only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x78, size: 0x4 }], ..NONE },
+        states: Count::Unset { recorded: 0, why: "the original leaves the world's bytes there, which can be 0xffffffff, as the rewrite's are; the constructor has no tester world yet (jgl/overrides.toml)" },
+    },
+    Known {
         pattern: "^override edit_field_paint \\| civ3_edit_field_paint against ",
         reason: "a selection on one line of an edit field of several lines whose caret's line is scrolled out of view (the mouse's wheel, 0x006259e0): the original tints it at a top it reads from a local that it sets only where the caret's line is shown (0x00624307, read at 0x00624353 and in the tints from 0x00624691), which holds what earlier calls left on its stack; the rewrite takes that line's top as the caret's would be (docs/re/departures.md, \"The edit field's selection, scrolled out of view\"): only the tints' rectangles change, which the call log has; its change flag is clear (with it set, the paint first scrolls the caret's line into view)",
         allow: Allow { stub_traces: true, when: &[Ran { all: &[0x624353, 0x6245d8], none: &[], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Reg("ecx"), data: b"\x00\x00\x00\x00", offset: 0x1938 }], known_fill: true, ..NONE },
