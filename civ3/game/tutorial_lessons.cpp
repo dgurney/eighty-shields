@@ -109,12 +109,14 @@ uint32_t index_of(rc::Cpu& c, Unit u) {
 uint32_t tile_of(rc::Cpu& c, uint32_t depth, Unit u) { return method_at(c, depth, civ3_map_tile, globals::map, {index_of(c, u)}); }
 
 // The city nearest the unit of its owner on its landmass (find_nearest_city),
-// or 0: asked with the landmass's three arguments still pushed, as the
-// original leaves them (the tile's slot 0xb8 does not take them off).
+// or 0. The original pushes only the first four of its seven arguments: the
+// last three are the landmass's, which the tile's slot 0xb8 leaves pushed.
+// Here all seven are passed, which puts the same values in the same slots.
 uint32_t nearest_city(rc::Cpu& c, uint32_t depth, Unit u) {
 	const uint32_t tile = tile_of(c, depth, u);
 	const auto landmass = static_cast<int16_t>(virtual_at(c, depth, tile, Tile::get_landmass, {none, none, 0}));
-	return call_at(c, depth + 0xc, civ3_find_nearest_city, {u32(u.x()), u32(u.y()), u32(u.owner()), u32(int32_t{landmass})});
+	return call_at(c, depth, civ3_find_nearest_city,
+	               {u32(u.x()), u32(u.y()), u32(u.owner()), u32(int32_t{landmass}), none, none, 0});
 }
 
 // Whether the unit's owner can do the job on its tile.
