@@ -291,15 +291,17 @@ fn player_record(w: &World, a: i64, who: Arguments) -> GenResult {
 // No player is at war with itself, and wars, contact and treaties are the same
 // both ways.
 fn relations(w: &World, base: i64) -> GenResult {
-    let row = |p: usize, field: i64| base + PLAYER_SIZE * p as i64 + field;
+    // Read each row in address order once. Alternating between both players
+    // and all three arrays otherwise searches the entire write index per field.
+    let rows: [Relations; PLAYERS] = std::array::from_fn(|p| Relations::read(w, base, p));
     for p in 0..PLAYERS {
         if !w.in_game(p) {
             continue;
         }
-        if w.u8(row(p, PLAYER_AT_WAR) + p as i64).is_some_and(|v| v != 0) {
+        if rows[p].war[p].is_some_and(|v| v != 0) {
             return Err(invalid("war-with-itself", format_args!("player {p} is at war with itself")));
         }
-        if let Some(t) = w.read32(row(p, PLAYER_TREATIES) + 4 * p as i64) {
+        if let Some(t) = rows[p].treaties[p] {
             if t & TREATY_BITS != 0 {
                 return Err(invalid("treaty-with-itself", format_args!("player {p} has treaties {t:#x} with itself")));
             }
@@ -308,14 +310,13 @@ fn relations(w: &World, base: i64) -> GenResult {
             if !w.in_game(q) {
                 continue;
             }
-            let (a, b) = (w.u8(row(p, PLAYER_AT_WAR) + q as i64), w.u8(row(q, PLAYER_AT_WAR) + p as i64));
+            let (a, b) = (rows[p].war[q], rows[q].war[p]);
             if let (Some(a), Some(b)) = (a, b) {
                 if (a != 0) != (b != 0) {
                     return Err(invalid("war-mutual", format_args!("player {p}'s war with {q} is {a}, {q}'s with {p} {b}")));
                 }
             }
-            let at = |r: usize, field: i64, other: usize| row(r, field) + 4 * other as i64;
-            let (a, b) = (w.read32(at(p, PLAYER_CONTACT, q)), w.read32(at(q, PLAYER_CONTACT, p)));
+            let (a, b) = (rows[p].contact[q], rows[q].contact[p]);
             if let (Some(a), Some(b)) = (a, b) {
                 if (a ^ b) & CONTACT != 0 {
                     return Err(invalid(
@@ -324,7 +325,7 @@ fn relations(w: &World, base: i64) -> GenResult {
                     ));
                 }
             }
-            let (a, b) = (w.read32(at(p, PLAYER_TREATIES, q)), w.read32(at(q, PLAYER_TREATIES, p)));
+            let (a, b) = (rows[p].treaties[q], rows[q].treaties[p]);
             if let (Some(a), Some(b)) = (a, b) {
                 if (a ^ b) & TREATY_BITS != 0 {
                     return Err(invalid(
@@ -336,6 +337,24 @@ fn relations(w: &World, base: i64) -> GenResult {
         }
     }
     Ok(())
+}
+
+struct Relations {
+    war: [Option<i64>; PLAYERS],
+    contact: [Option<i64>; PLAYERS],
+    treaties: [Option<i64>; PLAYERS],
+}
+
+impl Relations {
+    fn read(w: &World, base: i64, p: usize) -> Self {
+        let row = base + PLAYER_SIZE * p as i64;
+        let active = |q| w.in_game(p) && w.in_game(q);
+        Self {
+            war: std::array::from_fn(|q| active(q).then(|| w.u8(row + PLAYER_AT_WAR + q as i64)).flatten()),
+            contact: std::array::from_fn(|q| (active(q) && p != q).then(|| w.read32(row + PLAYER_CONTACT + 4 * q as i64)).flatten()),
+            treaties: std::array::from_fn(|q| active(q).then(|| w.read32(row + PLAYER_TREATIES + 4 * q as i64)).flatten()),
+        }
+    }
 }
 
 // A player's treasury (the sum of its two words, at the players' or at their
@@ -781,4 +800,41 @@ pub fn check(st: &State, places: &Places, placed: &[(i64, i64)], mem: &mut Memor
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn relation_rows_preserve_partial_overlapping_writes() {
+        let mut rng = Random::from_int(361);
+        let base = 0x21000000;
+        let places = Places::new(&HashMap::new());
+        for _ in 0..40 {
+            let mut st = State::default();
+            for _ in 0..500 {
+                let p = rng.randrange_to(PLAYERS as i64);
+                let field = rng.choice(&[PLAYER_AT_WAR, PLAYER_CONTACT, PLAYER_TREATIES]);
+                let q = rng.randrange_to(PLAYERS as i64);
+                let at = base + PLAYER_SIZE * p + field + q * if field == PLAYER_AT_WAR { 1 } else { 4 };
+                let n = rng.randrange(1, 7) as usize;
+                st.write(at, &rng.randbytes(n));
+            }
+            let mut mem = Memory::default();
+            mem.sync(&st);
+            let bits = Some(rng.getrandbits(32));
+            let w = World { st: &st, mem: &mut mem, places: &places, counts: [None; SECTIONS.len()], bits };
+            for p in 0..PLAYERS {
+                let row = Relations::read(&w, base, p);
+                for q in 0..PLAYERS {
+                    let active = w.in_game(p) && w.in_game(q);
+                    let at = base + PLAYER_SIZE * p as i64;
+                    assert_eq!(row.war[q], active.then(|| w.u8(at + PLAYER_AT_WAR + q as i64)).flatten());
+                    assert_eq!(row.contact[q], (active && p != q).then(|| w.read32(at + PLAYER_CONTACT + 4 * q as i64)).flatten());
+                    assert_eq!(row.treaties[q], active.then(|| w.read32(at + PLAYER_TREATIES + 4 * q as i64)).flatten());
+                }
+            }
+        }
+    }
 }

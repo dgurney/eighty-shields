@@ -181,6 +181,9 @@ pub struct Engine {
     /// EFLAGS at a run's start.
     pub entry_flags: u64,
     running: bool,
+    profiled: bool,
+    /// Entry lookup hits/misses and requests to translate a previously unseen target.
+    pub cache_counts: [u64; 3],
 }
 
 static mut ENGINE: *mut Engine = std::ptr::null_mut();
@@ -227,6 +230,8 @@ impl Engine {
             zones: Vec::new(),
             entry_flags: 0x202,
             running: false,
+            profiled: std::env::var_os("CIV3R_PROFILE").is_some(),
+            cache_counts: [0; 3],
         });
         unsafe {
             ENGINE = &mut *e;
@@ -264,6 +269,7 @@ impl Engine {
     }
 
     fn translate(&mut self, guest: u32) -> u64 {
+        if self.profiled { self.cache_counts[2] += 1; }
         let t = self.translations[self.current].as_mut().expect("translations of the mode");
         Translator::new(t, self.code, self.code_base, self.fs_base, &self.watch, &self.zones).translate(guest)
     }
@@ -288,8 +294,14 @@ impl Engine {
         }
         let current = engine().current;
         let target = match unsafe { *engine().translations[current].as_ref().unwrap().table.add(entry as usize) } {
-            0 => engine().translate(entry),
-            h => h,
+            0 => {
+                if engine().profiled { engine().cache_counts[1] += 1; }
+                engine().translate(entry)
+            }
+            h => {
+                if engine().profiled { engine().cache_counts[0] += 1; }
+                h
+            }
         };
         let t = engine().translations[current].as_ref().unwrap();
         let (table, cover) = (t.table, t.cover);

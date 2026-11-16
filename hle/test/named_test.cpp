@@ -3,6 +3,7 @@
 // calls the APIs. Run with `ctest --test-dir build`.
 
 #include "guest_api.h"
+#include "hle/objects.h"
 #include "platform/vfs.h"
 
 #include <dlfcn.h>
@@ -163,6 +164,28 @@ int main() {
 	int status = 0;
 	CHECK(waitpid(child, &status, 0) == child);
 	CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+	CHECK(lock_files() == 0);
+
+	// Prefix children keep the guest handle and ownership, but releasing their
+	// copy must neither unlink nor unlock the root's name.
+	const uint32_t inherited = create_mutex("Civ3 Prefix");
+	const fs::path parent_name = only_lock_file();
+	fs::create_directory(root / "branch");
+	const pid_t branch = fork();
+	if (branch == 0) {
+		platform::vfs::move_overlay(root / "branch");
+		hle::move_names();
+		CHECK(lock_files() == 2);
+		CHECK(lock_elsewhere(parent_name) < 0);
+		api("CloseHandle", {inherited});
+		CHECK(lock_files() == 1);
+		CHECK(fs::exists(parent_name));
+		std::_Exit(g_fail ? 2 : 0);
+	}
+	CHECK(waitpid(branch, &status, 0) == branch);
+	CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+	CHECK(lock_elsewhere(parent_name) < 0);
+	api("CloseHandle", {inherited});
 	CHECK(lock_files() == 0);
 
 	fs::remove_all(root);

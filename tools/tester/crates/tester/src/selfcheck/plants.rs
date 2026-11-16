@@ -67,6 +67,17 @@ impl Plant {
 }
 
 pub const PLANTS: &[Plant] = &[
+    // The send logger excludes only receiver-proven padding and text tails.
+    // A live flag or the first text byte must still differ (#351).
+    Plant { name: "mp_send_sell_improvement", bug: "flips the receiver's live flag byte", code: File("ui/city_form_units.cpp", &[(
+        "m.flag() = static_cast<uint8_t>(flag);", "m.flag() = static_cast<uint8_t>(flag ^ 1u);", 1
+    )]), fails: true },
+    Plant { name: "mp_send_sell_improvement", bug: "sets unread padding after the flag", code: File("ui/city_form_units.cpp", &[(
+        "m.flag() = static_cast<uint8_t>(flag);", "m.flag() = static_cast<uint8_t>(flag); rc::wr8(c.mem, m.addr + 0x39, 0xa5);", 1
+    )]), fails: false },
+    Plant { name: "diplomacy_form_send_chat", bug: "drops the first text byte", code: File("ui/diplomacy_window.cpp", &[(
+        "copy_str(c, message + 0x34, copy);", "copy_str(c, message + 0x34, copy + 1);", 1
+    )]), fails: true },
     Plant { name: "strncpy", bug: r#"pads one byte too few"#, code: File("crt/string.cpp", &[(r#"void pad(rc::Cpu& c, uint32_t d, uint32_t n) {
 "#, r#"void pad(rc::Cpu& c, uint32_t d, uint32_t n) {
 	if (n) --n;

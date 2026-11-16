@@ -1429,115 +1429,15 @@ lo = -128
 hi = 255
 why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
 
-["write_char:s0"]
-lo = -128
-hi = 255
-why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
-
-["write_multi_char:s0"]
-lo = -128
-hi = 255
-why = "a character of the game's texts as its callers pass one: a byte unsigned (0 to 255) or sign-extended by a movsx (-128 to -1, EOF among them)"
-
 ["strncpy:s2"]
 lo = 0
 hi = 4096
 why = "a count of bytes within one of the game's text buffers, the largest of which is temp_str's 0x1000 (overrides.toml)"
 
-["write_string:s1"]
-lo = 0
-hi = 4096
-why = "a count of bytes within one of the game's text buffers, the largest of which is temp_str's 0x1000 (overrides.toml)"
-
-["_read:s2"]
-lo = 0
-hi = 2147483647
-why = "the bytes a stream's read asks for: its buffer's size (_filbuf, 0x00651ec1) or fread's count less its remainder by the buffer's size (0x0064b4a2), as large as fread's caller's count"
-
-["_read_lk:s2"]
-lo = 0
-hi = 2147483647
-why = "the bytes a stream's read asks for: its buffer's size (_filbuf) or fread's count less its remainder by the buffer's size, as large as fread's caller's count"
-
-["_write:s2"]
-lo = 0
-hi = 2147483647
-why = "the bytes a stream's write passes: its buffer's (fflush and _flsbuf, up to its size), or fwrite's count less its remainder by the buffer's size (0x0064b006), as large as fwrite's caller's count"
-
-["_write_lk:s2"]
-lo = 0
-hi = 2147483647
-why = "the bytes a stream's write passes: its buffer's (fflush and _flsbuf, up to its size), or fwrite's count less its remainder by the buffer's size, as large as fwrite's caller's count"
-
 ["fgets:s1"]
 lo = 0
 hi = 4096
 why = "a count of bytes a read or write passes, at most a stream's buffer, the C runtime's 0x1000 (_bufsiz)"
-
-["_get_osfhandle:s0"]
-lo = -1
-hi = 2047
-why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
-
-["_set_osfhnd:s0"]
-lo = -1
-hi = 2047
-why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
-
-["_free_osfhnd:s0"]
-lo = -1
-hi = 2047
-why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
-
-["_lock_fhandle:s0"]
-lo = -1
-hi = 2047
-why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
-
-["_unlock_fhandle:s0"]
-lo = -1
-hi = 2047
-why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
-
-["_close:s0"]
-lo = -1
-hi = 2047
-why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
-
-["_close_lk:s0"]
-lo = -1
-hi = 2047
-why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
-
-["_lseek:s0"]
-lo = -1
-hi = 2047
-why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
-
-["_lseek_lk:s0"]
-lo = -1
-hi = 2047
-why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
-
-["_read:s0"]
-lo = -1
-hi = 2047
-why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
-
-["_read_lk:s0"]
-lo = -1
-hi = 2047
-why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
-
-["_write:s0"]
-lo = -1
-hi = 2047
-why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
-
-["_write_lk:s0"]
-lo = -1
-hi = 2047
-why = "a stream's handle (_file): one of the handle table's 64 blocks of 32, or -1 where the stream is not open"
 
 ["game|preferences"]
 mask = 0x7fffffff
@@ -2266,16 +2166,6 @@ lo = 256
 hi = 279
 why = "a directory search's handle as _findfirst returned it, which the one caller (0x00593ac0) compared with -1: FindFirstFileA's, the HLE's from 0x58000000 or the tester's stdio world's, its handle records 0x100 to 0x117 (tools/tester/crates/gen-stubs/src/files_stubs.rs, HANDLE_BASE and NHANDLES)"
 
-["_lock_file2:s0"]
-lo = 0
-hi = 511
-why = "the index in __piob of a stream there: _getstream (0x00651c75) locks each from 3 on as it looks for a free one, adding streams up to _nstream (512), _flsall (0x0064c5f6) each from 0, and 0x0064b8b3 stdout's, 1"
-
-["write_multi_char:s1"]
-lo = 0
-hi = 32
-why = "_output's padding, a field's width less its text's length: the widest field of the image's format strings is %32S's (the DirectPlay providers' list), and none takes its width from an argument (*)"
-
 ["g:new_game+0x1b4"]
 lo = -2147483648
 hi = 2147483647
@@ -2455,11 +2345,6 @@ why = "a terrain type, a TERR record's index: its four calls pass a terrain a jo
 lo = 0
 hi = 2147483647
 why = "the elements written: explode's last write (civ3/dcl/dcl.cpp, expand) passes what is left after its 0x1000-byte writes, 0 where the output is a multiple of 0x1000, which its write callback hands fwrite whole (0x005f7518, fwrite(buf, 1, size)); the BIQ writers' 13 calls of a list (0x005e0b6d to 0x005f404d) test the count first"
-
-["_fwrite_lk:s2"]
-lo = 0
-hi = 2147483647
-why = "fwrite's count, which it passes on (fwrite:s2): 0 from explode's last write of an output a multiple of 0x1000"
 
 ["terrain_set_resource_count:s0"]
 lo = 0
@@ -2723,30 +2608,10 @@ lo = 0
 hi = 2147483647
 why = "its calls' counts: constants, a BIQ section's count from the file, and 0x00493300's (0x004933dc, 0x00493552, 0x0049367e) a whole file's length (_filelength), 0 for an empty file and as long as the file"
 
-["_fread_lk:s2"]
-lo = 0
-hi = 2147483647
-why = "fread's count, which it passes on (0x0064b3fb)"
-
 ["fseek:s1"]
 lo = -2147483648
 hi = 2147483647
 why = "an offset that nothing bounds: the scenario reader's seeks past a section's records by a length the file holds (civ3/game/biq/scenario_file.cpp, its 32-bit lengths as read, and the VER# record's rest), which nothing bounds"
-
-["_fseek_lk:s1"]
-lo = -2147483648
-hi = 2147483647
-why = "fseek's offset, which it passes on, and so any of the scenario reader's (fseek:s1)"
-
-["_lseek:s1"]
-lo = -2147483648
-hi = 2147483647
-why = "fseek's offset as _fseek_lk passes it on, less the buffered bytes for SEEK_CUR, and so any: the scenario reader's seeks past a section's records by a length the file holds (civ3/game/biq/scenario_file.cpp, its 32-bit lengths as read, and the VER# record's rest), which nothing bounds"
-
-["_lseek_lk:s1"]
-lo = -2147483648
-hi = 2147483647
-why = "_lseek's offset, which it passes on, and so any (_lseek:s1)"
 
 ["civilopedia_link:s1"]
 lo = -2147483648

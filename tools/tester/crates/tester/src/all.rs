@@ -10,33 +10,58 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
-pub const USAGE: &str = "usage: civ3-tester all --scratch DIR [--game DIR] [--cxx COMPILER] [--fresh-ffmpeg] [--keep] [--skip PHASE,...]
+pub const USAGE: &str = "usage: civ3-tester all --scratch DIR [--game DIR] [--cxx COMPILER] [--fresh-ffmpeg] [--dependencies DIR] [--keep] [--skip PHASE,...]
   DIR/civ3-all holds everything the run makes and is emptied first; it goes at the end
   but for the logs, unless --keep. Phases: differential, selfcheck, configure, build,
-  ctest, golden. FFmpeg's pinned libraries come from the user's cache, where any build
+  ctest, golden, unit. FFmpeg's pinned libraries come from the user's cache, where any build
   keeps them (cmake/FFmpeg.cmake), unless --fresh-ffmpeg: its download takes longer
   than the rest of a build, and nothing of this repository goes into them.";
 
+const PHASES: &[&str] = &["differential", "selfcheck", "configure", "build", "ctest", "golden", "unit"];
+
+fn check_skips(skip: &[String]) -> Result<(), String> {
+    for (k, name) in skip.iter().enumerate() {
+        if !PHASES.contains(&name.as_str()) {
+            return Err(format!("unknown phase {name}"));
+        }
+        if skip[..k].contains(name) {
+            return Err(format!("phase {name} is skipped twice"));
+        }
+    }
+    Ok(())
+}
+
 struct Outcome {
     name: &'static str,
+    pid: u32,
     wall: f64,
     cpu: f64,
     ok: bool,
     log: PathBuf,
+    started: f64,
+    usage: libc::rusage,
 }
 
 /// Runs a command with its output in a log; its wall and CPU time, its children's too.
-fn run(name: &'static str, mut cmd: Command, logs: &Path) -> Outcome {
+fn run(name: &'static str, mut cmd: Command, logs: &Path, epoch: Instant) -> Outcome {
     let log = logs.join(format!("{name}.log"));
     let file = std::fs::File::create(&log).unwrap_or_else(|e| panic!("{}: {e}", log.display()));
     let start = Instant::now();
+    let started = start.duration_since(epoch).as_secs_f64();
     cmd.stdin(Stdio::null()).stdout(file.try_clone().expect("the log again")).stderr(file);
     let child = cmd.spawn();
+    let pid = child.as_ref().map_or(0, |c| c.id());
+    let mut usage = unsafe { std::mem::zeroed::<libc::rusage>() };
     let (ok, cpu) = match child {
         Ok(child) => unsafe {
-            let (mut status, mut usage): (i32, libc::rusage) = (0, std::mem::zeroed());
+            let mut status = 0;
             let seconds = |t: libc::timeval| t.tv_sec as f64 + t.tv_usec as f64 * 1e-6;
-            let waited = libc::wait4(child.id() as i32, &mut status, 0, &mut usage);
+            let waited = loop {
+                let waited = libc::wait4(child.id() as i32, &mut status, 0, &mut usage);
+                if waited >= 0 || std::io::Error::last_os_error().raw_os_error() != Some(libc::EINTR) {
+                    break waited;
+                }
+            };
             (waited > 0 && libc::WIFEXITED(status) && libc::WEXITSTATUS(status) == 0, seconds(usage.ru_utime) + seconds(usage.ru_stime))
         },
         Err(e) => {
@@ -44,7 +69,7 @@ fn run(name: &'static str, mut cmd: Command, logs: &Path) -> Outcome {
             (false, 0.0)
         }
     };
-    let o = Outcome { name, wall: start.elapsed().as_secs_f64(), cpu, ok, log };
+    let o = Outcome { name, pid, wall: start.elapsed().as_secs_f64(), cpu, ok, log, started, usage };
     println!("{:<14}{:>8.1} s wall {:>8.0} CPU-s  {}", o.name, o.wall, o.cpu, if o.ok { "ok".to_owned() } else { format!("FAILED, see {}", o.log.display()) });
     o
 }
@@ -56,6 +81,7 @@ struct Options {
     keep: bool,
     fresh_ffmpeg: bool,
     skip: Vec<String>,
+    dependencies: Option<PathBuf>,
 }
 
 fn parse(argv: &[String], root: &Path) -> Options {
@@ -70,6 +96,7 @@ fn parse(argv: &[String], root: &Path) -> Options {
         keep: false,
         fresh_ffmpeg: false,
         skip: Vec::new(),
+        dependencies: None,
     };
     let mut args = argv.iter();
     while let Some(arg) = args.next() {
@@ -81,12 +108,14 @@ fn parse(argv: &[String], root: &Path) -> Options {
             "--skip" => o.skip = value().split(',').map(str::to_owned).collect(),
             "--keep" => o.keep = true,
             "--fresh-ffmpeg" => o.fresh_ffmpeg = true,
+            "--dependencies" => o.dependencies = Some(value().into()),
             other => die(&format!("unknown argument {other}")),
         }
     }
     if o.scratch.as_os_str().is_empty() {
         die("--scratch is required");
     }
+    check_skips(&o.skip).unwrap_or_else(|e| die(&e));
     o
 }
 
@@ -137,11 +166,19 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
     let tester_log = logs.join("selfcheck.log");
     let selfcheck_done = AtomicBool::new(false);
     std::thread::scope(|scope| {
+        if !skipped("unit") {
+            scope.spawn(|| {
+                let mut unit = Command::new("bash");
+                unit.env("CXX", &o.cxx).current_dir(root.join("tools/tester"))
+                    .args(["-c", "cargo test --workspace --release --locked && python3 -B \"$1/tools/tests/verify_test.py\"", "unit"]).arg(root);
+                note(run("unit", unit, &logs, start));
+            });
+        }
         if skipped("selfcheck") {
             selfcheck_done.store(true, Ordering::Relaxed);
         } else {
             scope.spawn(|| {
-                note(run("selfcheck", tester("selfcheck"), &logs));
+                note(run("selfcheck", tester("selfcheck"), &logs, start));
                 selfcheck_done.store(true, Ordering::Relaxed);
             });
         }
@@ -160,19 +197,30 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
                 .arg("-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG")
                 .arg("-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG")
                 .arg(format!("-DCIV3_DIR={}", o.game.display()))
-                .arg(format!("-DRECOMP_TARGET={}", exe.parent().and_then(Path::parent).expect("target/release/civ3-tester").display()))
+                .arg(format!("-DRECOMP_TARGET={}", std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from)
+                    .unwrap_or_else(|| exe.parent().and_then(Path::parent).expect("target/release/civ3-tester").to_owned()).display()))
                 .arg(format!("-DCMAKE_CXX_COMPILER={}", o.cxx))
                 .arg(format!("-DCMAKE_C_COMPILER={}", c_compiler(&o.cxx)));
             if o.fresh_ffmpeg {
                 configure.arg(format!("-DCIV3_CACHE_DIR={}", dir.join("cache").display()));
             }
-            let configured = run("configure", configure, &logs);
+            if let Some(dependencies) = &o.dependencies {
+                // Frozen source dependencies still get fresh objects. A verified
+                // checkpoint hashes these source trees as part of its identity.
+                for name in ["sdl3", "tlsf", "miniaudio", "imgui", "freetype", "glslang"] {
+                    let path = dependencies.join(format!("{name}-src"));
+                    if path.is_dir() {
+                        configure.arg(format!("-DFETCHCONTENT_SOURCE_DIR_{}={}", name.to_uppercase(), path.display()));
+                    }
+                }
+            }
+            let configured = run("configure", configure, &logs, start);
             let ok = configured.ok;
             note(configured);
             if ok && !skipped("build") {
                 let mut ninja = Command::new("ninja");
                 ninja.env("CCACHE_DISABLE", "1").arg("-C").arg(&build).args(["all", civ3_golden::check::OFF]);
-                let result = run("build", ninja, &logs);
+                let result = run("build", ninja, &logs, start);
                 built = result.ok;
                 note(result);
             }
@@ -183,7 +231,7 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
         wait_for_compile(&tester_log, &selfcheck_done);
         scope.spawn(|| {
             if !skipped("differential") {
-                note(run("differential", tester("differential"), &logs));
+                note(run("differential", tester("differential"), &logs, start));
             }
         });
         if built {
@@ -191,22 +239,32 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
                 scope.spawn(|| {
                     let mut ctest = Command::new("ctest");
                     ctest.arg("--test-dir").arg(&build).args(["--output-on-failure", "-j", &heavy::jobs().to_string()]);
-                    note(run("ctest", ctest, &logs));
+                    note(run("ctest", ctest, &logs, start));
                 });
             }
             if !skipped("golden") {
                 scope.spawn(|| {
                     let mut golden = Command::new(&exe);
                     // Its hashes go with the logs, to compare with another run's.
-                    golden.env("CIV3_DIR", &o.game).env("CIV3R_GOLDEN_WORK", &dir).arg("golden").arg("check").arg("--no-build").arg(format!("--keep={}", logs.join("golden").display())).arg(&build);
-                    note(run("golden", golden, &logs));
+                    golden.env("CIV3_DIR", &o.game).env("CIV3R_GOLDEN_WORK", &dir).env("CIV3R_PREFIX_REPLAY", "0")
+                        .arg("golden").arg("check").arg("--no-build").arg(format!("--keep={}", logs.join("golden").display())).arg(&build);
+                    note(run("golden", golden, &logs, start));
                 });
             }
         }
     });
-    let outcomes = outcomes.into_inner().unwrap();
+    let mut outcomes = outcomes.into_inner().unwrap();
+    outcomes.sort_by(|a, b| a.started.total_cmp(&b.started));
+    let mut timeline = String::from("phase\tstart_s\tend_s\tuser_s\tsystem_s\tmax_rss_kib\tminor_faults\tmajor_faults\tblocks_in\tblocks_out\tverdict\tpid\n");
+    let seconds = |t: libc::timeval| t.tv_sec as f64 + t.tv_usec as f64 * 1e-6;
+    for o in &outcomes {
+        use std::fmt::Write;
+        let u = &o.usage;
+        writeln!(timeline, "{}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", o.name, o.started, o.started + o.wall, seconds(u.ru_utime), seconds(u.ru_stime), civ3_golden::usage::peak_rss_kib(u), u.ru_minflt, u.ru_majflt, u.ru_inblock, u.ru_oublock, if o.ok { "ok" } else { "failed" }, o.pid).unwrap();
+    }
+    std::fs::write(logs.join("timeline.tsv"), timeline).expect("the phase resource measurements");
     let (wall, cpu) = (start.elapsed().as_secs_f64(), outcomes.iter().map(|o| o.cpu).sum::<f64>());
-    let ok = outcomes.iter().all(|o| o.ok) && outcomes.len() + o.skip.len() >= 6;
+    let ok = PHASES.iter().all(|name| skipped(name) || outcomes.iter().any(|o| o.name == *name && o.ok));
     heavy::release(lock);
     if !o.keep {
         // The saves' worth is in their hashes once they compared the same.
@@ -220,4 +278,16 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
     }
     println!("{} in {wall:.1} s wall, {cpu:.0} CPU-s; logs in {}", if ok { "PASS" } else { "FAIL" }, logs.display());
     i32::from(!ok)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn skips_name_distinct_phases() {
+        assert!(check_skips(&["unit".into(), "golden".into()]).is_ok());
+        assert!(check_skips(&["units".into()]).is_err());
+        assert!(check_skips(&["build".into(), "build".into()]).is_err());
+    }
 }

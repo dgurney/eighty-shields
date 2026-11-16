@@ -228,12 +228,13 @@ struct State {
 	bool copied = false;
 	std::vector<DeadByte> dead;
 	uint64_t befores = 0;
+	std::vector<uint32_t> page_addresses, copied_screen;
+	uint64_t pages_made_at = ~uint64_t{0};
 };
 
-State& state() {
-	static State s;
-	return s;
-}
+// Native exit reports after the game's statics; its owner must predate them.
+State g_state;
+State& state() { return g_state; }
 
 std::string hex(uint32_t v) {
 	char b[16];
@@ -258,8 +259,8 @@ void say(const std::string& line) {
 // and the stacks' committed pages. Made again only where the address space
 // changed since.
 const std::vector<uint32_t>& state_pages() {
-	static std::vector<uint32_t> at;
-	static uint64_t made_at = ~uint64_t{0};
+	auto& at = state().page_addresses;
+	auto& made_at = state().pages_made_at;
 	if (rc::vm_changes() == made_at) return at;
 	made_at = rc::vm_changes();
 	at.clear();
@@ -629,7 +630,7 @@ std::string compare_screen(const Report& r, [[maybe_unused]] pid_t pid) {
 #ifdef __linux__
 	// The copy's pixels, where either process drew since the fork, and the
 	// game's elsewhere: with pagemap, they are not in the report.
-	static std::vector<uint32_t> theirs;
+	auto& theirs = state().copied_screen;
 	if (state().pagemap) {
 		const uint32_t* mine = hle::display::screen();
 		const size_t bytes = size_t{4} * r.pitch * r.height;

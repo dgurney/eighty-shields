@@ -6,8 +6,11 @@
 # many times.
 set -euo pipefail
 tester=$(cd "$(dirname "$0")/../tester" && pwd)
-cargo build --quiet --release --locked -p civ3-golden --target-dir "$tester/target" --manifest-path "$tester/Cargo.toml"
-tool=$tester/target/release/civ3-golden
+target=${CARGO_TARGET_DIR:-$tester/target}
+mkdir -p "$target"
+target=$(cd "$target" && pwd)
+cargo build --quiet --release --locked -p civ3-golden --target-dir "$target" --manifest-path "$tester/Cargo.toml"
+tool=$target/release/civ3-golden
 if [[ ${1:-} == --path ]]; then
 	echo "$tool"
 	exit 0

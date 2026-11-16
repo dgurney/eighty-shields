@@ -377,12 +377,13 @@ std::vector<std::string> whiteouts() {
 	return {g_whiteout.begin(), g_whiteout.end()};
 }
 
+#endif
+
 void move_overlay(const fs::path& dir) {
 	std::lock_guard lk(g_lock);
 	g_overlay = dir;
 	g_dir_cache.clear();
 }
-#endif
 
 bool wildcard_match(std::string_view pat, std::string_view name) {
 	// Classic glob with backtracking on the last '*'. "*.*" matches names

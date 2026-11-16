@@ -36,7 +36,7 @@ fn leak<T>(v: Vec<T>) -> &'static [T] {
 }
 
 fn known_of(allow: Allow) -> &'static Known {
-    Box::leak(Box::new(Known { pattern: "", reason: "", allow, states: 0 }))
+    Box::leak(Box::new(Known { pattern: "", reason: "", allow, states: known::Count::Recorded(0) }))
 }
 
 fn tols(st: &[i64], mode: &'static str, ulps: i64) -> &'static [Tol] {
@@ -301,6 +301,11 @@ fn known_cases() -> Vec<Case> {
         case(shld_test(Some(Allow { kinds: STATUS, ..NO_ALLOW })), KNOWN4, false),
         case(shld_test(None), FAIL4, false),
         case(test(plain(&[&code_store]), "trap", "store into the code, both sides fault", StateGen::new(Vec::new()), 0, 4), (0, 0, 4, 0, 0), true),
+        // #355: a compiler can keep or drop a dead load. Both cases are
+        // inconclusive for whole functions; stores and instruction tests stay strict.
+        case(test(plain(&["mov eax, dword ptr [0x12345000]"]), "trap", "retained data read faults", StateGen::new(Vec::new()), OPT_FUNC | h::OPT_NO_DEMAND, 4), (0, 0, 0, 4, 0), true),
+        case(test(plain(&["mov eax, dword ptr [0x12345000]", "xor eax, eax"]), "trap", "dead data read may be dropped", StateGen::new(Vec::new()), OPT_FUNC | h::OPT_NO_DEMAND, 4), (0, 0, 0, 4, 0), true),
+        case(test(plain(&["mov eax, dword ptr [0x0e0e0000]"]), "trap", "intentional EXIT read still compares memory", StateGen::new(Vec::new()), OPT_FUNC | h::OPT_NO_DEMAND, 4), PASS4, false),
         case(test(plain(&[&code_store]), "trap", "store into the code, a trap is expected", StateGen::new(Vec::new()), 0, 4).traps(true), (0, 0, 4, 0, 0), false),
         case(bad_return_test(), (0, 0, 0, 4, 0), true),
         case(test(plain(&["2:", "jmp 2b"]), "loop", "endless loop in a function: the reference's limit", StateGen::new(Vec::new()), OPT_FUNC, 3), (0, 0, 0, 3, 0), true),
@@ -393,7 +398,8 @@ impl Builder {
             tests,
             work: tests.iter().filter(|t| t.variant_of.is_none()).map(|t| t.tid).collect(),
             symbols: &assembled.symbols,
-            masked: &[],
+            masked: &[0x00402001],
+            copied_stores: &[(0x00401005, (3, 1))],
             nstates: 4,
             seed: 1,
             max_print: 3,
@@ -492,15 +498,18 @@ fn check_rebuild(b: &Builder) -> usize {
     let flags: Vec<String> = lines(&["-std=c++20", "-I", d.to_str().unwrap()]);
     let mut build = b.build();
     build.dir = d;
-    let compiled = |flags: &[String]| build.compile_object(&Job { src: source.clone(), flags: flags.to_vec(), dir: build.dir.clone() }).unwrap_or_else(|e| crate::die(&e)).1;
-    let mut steps = vec![compiled(&flags), compiled(&flags)];
+    let compiled = |flags: &[String]| build.compile_object(&Job { src: source.clone(), flags: flags.to_vec(), dir: build.dir.clone(), pch: None }).unwrap_or_else(|e| crate::die(&e)).1;
+    let first = compiled(&flags);
+    let cacheable = build.dir.join("selfcheck.cpp.o.flags").is_file();
+    let mut steps = vec![first, compiled(&flags)];
     let later = std::time::SystemTime::now() + std::time::Duration::from_secs(10);
     std::fs::File::options().write(true).open(&header).unwrap().set_modified(later).unwrap();
     steps.push(compiled(&flags));
     let mut more = flags.clone();
     more.push("-O1".to_owned());
     steps.push(compiled(&more));
-    report(steps == [true, false, true, true], "rebuild when an included header or the flags change", format!("compiled: {steps:?} (expected [true, false, true, true])"))
+    let expected = [true, !cacheable, true, true];
+    report(steps == expected, "rebuild when an included header or the flags change", format!("compiled: {steps:?} (expected {expected:?})"))
 }
 
 /// The flag-passing edge cases pass, and fail (in the groups and numbers of tests
@@ -574,6 +583,16 @@ fn check_fills(b: &Builder) -> usize {
         (make("unset register result", code(&[&unset])), 4),
         (make("computed unset memory", code(&[&unset, "add eax, 1", &format!("mov dword ptr [{}], eax", at(0xf000)), "xor eax, eax"])), 4),
         (make("copied padding", code(&[&unset, &format!("mov dword ptr [{}], eax", at(0xf000)), "xor eax, eax"])), 0),
+        // #351: reproducing the original's unset local can still change a later
+        // game decision. A matching copy is no evidence that the field is padding.
+        (
+            {
+                let mut x = make("unset local copied into a live field", code(&["mov eax, dword ptr [esp-8]", &format!("mov dword ptr [{}], eax", at(0xf000)), "xor eax, eax"]));
+                x.dead = Some((h::STACK, h::ESP0));
+                x
+            },
+            4,
+        ),
         (make("masked register", code(&[&unset])).gpr(h::Masks::from([(EAX as i64, 0)])), 0),
         (
             {
@@ -584,6 +603,52 @@ fn check_fills(b: &Builder) -> usize {
             0,
         ),
     ];
+    // The synthetic audit marks only byte 3 of the store at 0x00401005.
+    // Its padding passes; live bytes copied by the very same dword store fail.
+    for (partial, mixed, want) in [(true, false, 0), (false, false, 4), (true, true, 0), (false, true, 4)] {
+        let extra = if mixed { format!("mov dl, byte ptr [{}]\nmov byte ptr [{}], dl\nxor edx, edx", at(0xf080), at(0xf100)) } else { String::new() };
+        let mut snip = code(&["mov eax, dword ptr [esp-8]", &format!("mov dword ptr [{}], eax", at(0xf000)), &extra, "xor eax, eax"]);
+        snip.copy_of = Some((0x00401000, 0, 0x100));
+        let mut x = make(if mixed && partial { "ordinary copies beside audited stack padding" } else if mixed { "ordinary copies do not excuse unaudited stack bytes" } else if partial { "audited stack padding byte" } else { "unaudited bytes beside stack padding" }, snip);
+        x.dead = Some((h::STACK, h::ESP0));
+        if partial {
+            let mut cons = x.gen_.cons.clone();
+            cons.push(h::con(|_, st| st.write(h::ESP0 - 4, &[1, 2, 3])));
+            x.gen_ = StateGen::new(cons);
+        }
+        cases.push((x, want));
+    }
+    for (partial, arithmetic, want) in [(false, false, 0), (true, false, 0), (false, true, 4)] {
+        let mut snip = code(&["mov eax, dword ptr [esp-8]", if arithmetic { "add eax, 1" } else { "nop" }, &format!("mov dword ptr [{}], eax", at(0xf000)), "xor eax, eax"]);
+        snip.copy_of = Some((0x00402000, 0, 0x100));
+        let mut x = make(if arithmetic { "an audited reader does not excuse arithmetic" } else if partial { "audited mixed stack read" } else { "audited stack reader" }, snip);
+        x.dead = Some((h::STACK, h::ESP0));
+        if partial {
+            let mut cons = x.gen_.cons.clone();
+            cons.push(h::con(|_, st| st.write(h::ESP0 - 4, &[1])));
+            x.gen_ = StateGen::new(cons);
+        }
+        cases.push((x, want));
+    }
+    for (changed, want) in [(false, 0), (true, 4)] {
+        // Like terrain_read after its array's constructors: a later unset
+        // read belongs to another object, while these reserved bits survive.
+        let mut snip = code(&[
+            &format!("mov eax, dword ptr [{}]", at(0xf000)),
+            "and eax, -16",
+            &format!("mov dword ptr [{}], eax", at(0xf000)),
+            "mov edx, dword ptr [esp-8]",
+            &format!("mov eax, dword ptr [{}]", at(0xf000)),
+            if changed { "not eax" } else { "or eax, 3" },
+            &format!("mov dword ptr [{}], eax", at(0xf000)),
+            "xor edx, edx",
+            "xor eax, eax",
+        ]);
+        snip.copy_of = Some((0x00402000, 0, 0x100));
+        let mut x = make(if changed { "an earlier audited read does not excuse changed bits" } else { "masked bits survive intervening unset reads" }, snip);
+        x.dead = Some((h::STACK, h::ESP0));
+        cases.push((x, want));
+    }
     let slot = h::SLOT_CALL;
     let callee = |name: &str, body: Vec<String>| {
         let mut list = vec![format!("{name}:")];
@@ -679,6 +744,36 @@ fn check_known_fills(b: &Builder) -> usize {
         }));
         tests.push(x);
         wants.push((failing, classified));
+    }
+    for (desc, kind, want) in [
+        ("store-qualified unset local", 0, (0, 4)),
+        ("unlisted store beside a departure", 1, (4, 0)),
+        ("unlisted overwrite of a departure", 2, (4, 0)),
+    ] {
+        // popfd is byte 0; the skipped setter is at 3, the read at 11,
+        // and the audited five-byte moffs store at 18.
+        let store = format!("mov dword ptr [{M1:#x}], eax");
+        let extra = match kind {
+            0 => String::new(),
+            1 => format!("mov dword ptr [{:#x}], eax", M1 + 4),
+            _ => format!("add eax, 1\n{store}"),
+        };
+        let jump = format!("jmp short fill_unset_{kind}");
+        let label = format!("fill_unset_{kind}:");
+        let mut snip = plain(&[&jump, "mov dword ptr [esp-8], 1", &label, "mov eax, dword ptr [esp-8]", "add eax, 1", &store, &extra, "xor eax, eax"]);
+        snip.copy_of = Some((COPIED, 0, 0x100));
+        let mut x = Test::new(snip.share(), "overrides", "known-fill-selfcheck", desc, StateGen::new(Vec::new())).opts(OPT_COVER);
+        x.dead = Some((h::STACK, h::ESP0));
+        x.nstates = 4;
+        x.known = Some(known_of(Allow {
+            ranges: absolute(M1, 8),
+            when: leak(vec![Ran { all: leak(vec![COPIED]), none: leak(vec![COPIED + 3]), starts: &[] }]),
+            known_fill: true,
+            fill_stores: leak(vec![COPIED + 18]),
+            ..NO_ALLOW
+        }));
+        tests.push(x);
+        wants.push(want);
     }
     number(&mut tests);
     let out = b.run(&tests, FlagBug::None, |_| {});

@@ -49,6 +49,8 @@
 // ran with the time it started, a script that replays the session exactly.
 
 #include "hle/autotest.h"
+#include "prefix.h"
+#include "profile.h"
 
 #include "hle/clock.h"
 #include "hle/display.h"
@@ -104,6 +106,7 @@ constexpr uint64_t kScreenCheckUs = 10000;
 enum class Wait { None, Time, Idle, Change, Stable };
 
 struct Step {
+	uint64_t profile_start = 0;
 	bool timed = false;
 	uint64_t at = 0;
 	std::string cmd;
@@ -120,6 +123,7 @@ struct Step {
 	bool control = false;         // from CIV3R_CONTROL, answered there
 };
 std::deque<Step> g_steps;
+size_t g_completed = 0;
 SDL_Keymod g_held_mod = SDL_KMOD_NONE;
 
 struct Frame {
@@ -294,6 +298,7 @@ std::pair<uint32_t, uint32_t> exe_data_section() {
 // run of contiguous memory of its address and size (little-endian dwords)
 // and its bytes.
 uint64_t state_hash(const char* dump_dir, int dump_id) {
+	profile::Span measured(profile::Phase::MemoryHash);
 	uint64_t h = rc::kFnvBasis;
 	std::vector<uint8_t> copy;
 	FILE* dump = nullptr;
@@ -377,6 +382,7 @@ Frame capture_screen() {
 // what the game drew, which neither the value hash nor a save holds. Its text
 // is FreeType's, so it is of one machine and its library versions.
 uint64_t screen_hash() {
+	profile::Span measured(profile::Phase::ScreenHash);
 	const auto mode = display::current_mode();
 	const uint32_t size[2] = {mode.width, mode.height};
 	uint64_t h = rc::fnv1a64(size, sizeof size);
@@ -688,6 +694,7 @@ void log_step(const std::string& line, uint64_t start_us) {
 
 // Ends a step: answers it, or fails it.
 void finish(const Step& st, uint64_t start_us, bool ok, const std::string& result) {
+	profile::interval(st.wait == Wait::None ? profile::Phase::Input : profile::Phase::Wait, st.profile_start);
 	if (!ok) {
 		RC_ERROR("autotest: %s: %s", st.line.c_str(), result.c_str());
 		if (!st.control) rc::process_exit(1);
@@ -699,6 +706,7 @@ void finish(const Step& st, uint64_t start_us, bool ok, const std::string& resul
 }
 
 void start(Step st) {
+	st.profile_start = profile::stamp();
 	const uint64_t now = clock::now_us();
 	RC_INFO("autotest: %s (%s)", st.line.c_str(), report().c_str());
 	if (st.wait != Wait::None) {
@@ -795,6 +803,7 @@ void start(Step st) {
 			result += " ";
 		}
 		if (g_value_hash) {
+			profile::Span measured(profile::Phase::ValueHash);
 			// The values' dump is <n>_values.txt, beside the memory's, or in
 			// CIV3R_VALUE_DUMP without it.
 			const char* values_dir = std::getenv("CIV3R_VALUE_DUMP");
@@ -877,7 +886,34 @@ bool wait_over(Active& a) {
 
 } // namespace
 
+void load_script(const std::string& text, const std::string& where) {
+	std::stringstream all(text);
+	std::string item;
+	std::vector<std::string> errors;
+	uint64_t last_at = 0;
+	for (int n = 1; std::getline(all, item, ';'); ++n) {
+		const std::vector<std::string> words = split_words(item);
+		if (words.empty()) continue;
+		Step st;
+		std::string err = parse(words, st);
+		if (err.empty() && st.timed && st.at < last_at) err = "steps must be in time order";
+		if (!err.empty()) errors.push_back(where + " step " + std::to_string(n) + " (\"" + item + "\"): " + err);
+		else if (st.cmd == "cancel") errors.push_back(where + " step " + std::to_string(n) + ": cancel is for CIV3R_CONTROL only");
+		else {
+			if (st.timed) last_at = st.at;
+			g_steps.push_back(std::move(st));
+		}
+	}
+	if (!errors.empty()) {
+		for (const auto& e : errors) std::fprintf(stderr, "%s\n", e.c_str());
+		std::exit(1);
+	}
+	RC_INFO("autotest: %zu scripted steps", g_steps.size());
+}
+
 void init() {
+	profile::interval(profile::Phase::Startup, 1);
+	if (std::getenv("CIV3R_NATIVE_PROFILE")) rc::at_process_exit(profile::write);
 	if (const char* s = std::getenv("CIV3R_SCRIPT")) {
 		std::string text = s;
 		std::string where = "CIV3R_SCRIPT";
@@ -894,30 +930,7 @@ void init() {
 			text = all;
 			where = std::string("CIV3R_SCRIPT file ") + (s + 1);
 		}
-		std::stringstream all(text);
-		std::string item;
-		std::vector<std::string> errors;
-		uint64_t last_at = 0;
-		for (int n = 1; std::getline(all, item, ';'); ++n) {
-			const std::vector<std::string> words = split_words(item);
-			if (words.empty()) continue; // e.g. a trailing ';'
-			Step st;
-			std::string err = parse(words, st);
-			if (err.empty() && st.timed && st.at < last_at) err = "steps must be in time order";
-			if (!err.empty()) {
-				errors.push_back(where + " step " + std::to_string(n) + " (\"" + item + "\"): " + err);
-			} else if (st.cmd == "cancel") {
-				errors.push_back(where + " step " + std::to_string(n) + ": cancel is for CIV3R_CONTROL only");
-			} else {
-				if (st.timed) last_at = st.at;
-				g_steps.push_back(std::move(st));
-			}
-		}
-		if (!errors.empty()) {
-			for (auto& e : errors) std::fprintf(stderr, "%s\n", e.c_str());
-			std::exit(1);
-		}
-		RC_INFO("autotest: %zu scripted steps", g_steps.size());
+		load_script(text, where);
 	}
 	if (const char* path = std::getenv("CIV3R_CONTROL")) control_init(path);
 	if (const char* path = std::getenv("CIV3R_CONTROL_LOG")) {
@@ -958,9 +971,15 @@ void tick() {
 			if (!control || !clock::deterministic()) return;
 			control_block();
 		}
+		std::string suffix;
+		if (fork_prefix(g_completed, suffix)) {
+			g_steps.clear();
+			load_script(suffix, "prefix suffix");
+		}
 		if (g_steps.front().timed && g_steps.front().at > ticks_ms()) return;
 		Step st = std::move(g_steps.front());
 		g_steps.pop_front();
+		++g_completed;
 		start(std::move(st));
 	}
 }

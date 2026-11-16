@@ -7,6 +7,7 @@
 //!                                    the tests with OPT_IMAGE start with
 //!   T <id> <entry> <opts> [<first>]  begin a test; its states are numbered from <first> (default 0)
 //!   K <addr> <mask>                  compare only these bits of a memory dword
+//!   H <store> <offset> <size>        audited unread bytes of a store (dead-copies.toml); size 0 is the whole store
 //!   G <reg> <mask>                   compare only these bits of a register
 //!   S <seed> <eax> <ecx> <edx> <ebx> <esp> <ebp> <esi> <edi> <eflags>
 //!   V                                the states after this run only while none was compared
@@ -31,6 +32,7 @@
 //!   A <kinds> <fsw bits>             differences allowed as known (civ3_gen::known)
 //!   f                                opt in to known-fill classification through this allowance's exact
 //!                                    initial inputs, path, registers and memory ranges
+//!   h <store>                        further require differing fill bytes to come from these stores
 //!   P <st> <mode> <ulps>             tolerance on ST(st) after the run
 //!   Q <addr> <ulps>                  tolerance on a float in memory
 //!   J <header> <size> <word>...      a call that may be in the call log more or fewer times, as these
@@ -162,6 +164,7 @@ pub struct Allow {
     pub when: Vec<Ran>,
     pub initial: Vec<InitialBytes>,
     pub known_fill: bool,
+    pub fill_stores: Vec<u32>,
     pub calls: Calls,
 }
 
@@ -208,6 +211,7 @@ pub struct Test {
     pub max_seconds: i64,
     pub fill_check: bool,           // Z line
     pub masked: Vec<u32>,           // Z line's addresses: the copies' readers that the heap audit lists as masked
+    pub copied_stores: Vec<(u32, u32, u32)>, // H lines: audited store, byte offset and size (0: whole store)
 }
 
 impl Test {
@@ -231,6 +235,7 @@ impl Test {
             max_seconds: MAX_SECONDS,
             fill_check: false,
             masked: Vec::new(),
+            copied_stores: Vec::new(),
         }
     }
 
@@ -280,6 +285,7 @@ pub fn head_line(t: &mut Test, tag: &str, f: &[&str], line: &str) -> bool {
     let word = |k: usize| f.get(k).copied().unwrap_or("");
     match tag {
         "K" => t.masks.push((hx(word(0)) as u32, hx(word(1)) as u32)),
+        "H" => t.copied_stores.push((hx(word(0)) as u32, hx(word(1)) as u32, hx(word(2)) as u32)),
         "G" => t.gpr_mask[(hx(word(0)) & 7) as usize] = hx(word(1)) as u32,
         "Y" => {
             t.ret_addr = hx(word(0)) as u32;
@@ -378,6 +384,7 @@ pub fn head_line(t: &mut Test, tag: &str, f: &[&str], line: &str) -> bool {
             t.variants.last_mut().unwrap().allow.ranges.push(r);
         }
         "f" => t.variants.last_mut().unwrap().allow.known_fill = true,
+        "h" => t.variants.last_mut().unwrap().allow.fill_stores.push(hx(word(0)) as u32),
         "b" => {
             let base = word(0);
             let bytes = word(2);

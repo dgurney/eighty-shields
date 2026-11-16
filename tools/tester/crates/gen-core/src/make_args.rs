@@ -1536,10 +1536,14 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
             }
         }
     }
+    slot!("settle");
     let used = lay.used();
     with_memory(|mem| {
-        invariants::settle(st, &m.invariant_places, mem);
-        invariants::check(st, &m.invariant_places, used, mem)?;
+        {
+            let _profile = civ3_gen::profile::span("invariants");
+            invariants::settle(st, &m.invariant_places, mem);
+            invariants::check(st, &m.invariant_places, used, mem)?;
+        }
         if !name.is_empty() {
             for (w, why) in &m.reached_inputs {
                 st.mark_reached(civ3_gen::state::Where::Name(w.clone()), *why, 4);
@@ -1550,6 +1554,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
                 }
             }
             if let Some(plan) = &m.plan {
+                let _profile = civ3_gen::profile::span("real-values");
                 ranges::check(st, plan, &vals, own, edge, used, mem);
             }
         }

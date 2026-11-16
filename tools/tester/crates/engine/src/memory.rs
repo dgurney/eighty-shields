@@ -10,6 +10,7 @@
 //! words follow from the seed and where the page is in the regions.
 
 use std::arch::x86_64::*;
+use std::cell::Cell;
 
 pub const PAGE: u32 = 0x1000;
 /// 4 GiB plus room for accesses that run past the top.
@@ -57,6 +58,9 @@ pub struct Fill {
     pub no_demand: bool,
     pub small: bool,
     has_avx512: bool,
+    profiled: bool,
+    // Filled bytes, explicit copies, and lengths offered to exact comparisons.
+    pub byte_counts: Cell<[u64; 4]>,
 }
 
 #[inline]
@@ -78,12 +82,15 @@ impl Fill {
             no_demand: false,
             small: false,
             has_avx512: is_x86_feature_detected!("avx512f") && is_x86_feature_detected!("avx512dq"),
+            profiled: std::env::var_os("CIV3R_PROFILE").is_some(),
+            byte_counts: Cell::new([0; 4]),
         }
     }
 
     /// A mix of pointers into the data region, small signed values and random
     /// (or small unsigned) words.
     fn words(&self, p: *mut u32, n: u32, state: &mut u64) {
+        self.count_bytes(0, n as usize * 4);
         let data = self.regions[0];
         let index = data.size / 4;
         let mut k = 0;
@@ -106,6 +113,15 @@ impl Fill {
             };
             unsafe { p.add(k as usize).write_unaligned(w) };
             k += 1;
+        }
+    }
+
+    #[inline]
+    pub fn count_bytes(&self, kind: usize, bytes: usize) {
+        if self.profiled {
+            let mut counts = self.byte_counts.get();
+            counts[kind] += bytes as u64;
+            self.byte_counts.set(counts);
         }
     }
 

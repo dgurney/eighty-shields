@@ -616,7 +616,6 @@ bool is_search(Search search) {
 	return search_slot(search).has_value();
 }
 
-#ifdef CIV3_SHADOW
 std::vector<std::pair<Handle, int>> descriptors() {
 	std::lock_guard lk(g_lock);
 	std::vector<std::pair<Handle, int>> out;
@@ -625,6 +624,7 @@ std::vector<std::pair<Handle, int>> descriptors() {
 	return out;
 }
 
+#ifdef CIV3_SHADOW
 std::string describe() {
 	std::lock_guard lk(g_lock);
 	std::string out;

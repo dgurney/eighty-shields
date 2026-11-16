@@ -27,10 +27,10 @@
 //!   and fills, also of -128 words, BYTE_RUN's copies, repeats and empty packets, COLOR_256 and
 //!   COLOR_64 packets of 256 entries and with skips, BLACK, FLI_COPY, DELTA_FLI and unknown types,
 //!   frames inside frames), Civ3's files and others, which get a header of the decoder's own, odd
-//!   widths, direction masks, open's flags and palette modes (the palette list empty or not, with
+//!   widths, direction masks, palette modes (the palette list empty or not, with
 //!   an arena or its virtual base's), its failures (the file not found, not FLC, not 8 bits, each
 //!   allocation that it checks failing), open without a path, decode_frame's directions and frames
-//!   out of range and -1, a target sprite, another player, the player's cache and close with the
+//!   out of range and -1, a target sprite, another player and close with the
 //!   objects the FLC owns;
 //! - files cut short after a frame, which the index and the decoder read past (empty frames follow
 //!   the cut, so that they end). Not made: FLCs that no install has and the decoder runs into the
@@ -150,9 +150,7 @@ const DELTA_FLI: u16 = 12;
 const BLACK: u16 = 13;
 const BYTE_RUN: u16 = 15;
 const FLI_COPY: u16 = 16;
-// open's flags and palette modes (civ3/include/civ3/engine/flc.h).
-const COPY: i64 = 4;
-const CACHED: i64 = 2;
+// palette modes (civ3/include/civ3/engine/flc.h).
 const OWN_PALETTE: i64 = 1;
 const FROM_LIST: i64 = 2;
 // The original's (translation blocks) and the lifted code's (seconds) limits: the largest FLCs have
@@ -624,12 +622,15 @@ impl Script {
         self.op(OP_CONSTRUCT, FLC_AT, [0; 4], FLC_AT)
     }
 
-    fn open(self, path: i64, flags: i64, palette: i64, mode: i64) -> Script {
-        self.op(OP_OPEN, FLC_AT, [path, flags, palette, mode], FLC_AT)
+    // #302: 0x4c8277, 0x4c82b0 and 0x5895a9 pass zero; 0x404786 reads
+    // the fresh private FLC's flags, cleared by flc_construct at 0x600cd0.
+    // Its constructors publish nothing and call no callback that could change it.
+    fn open(self, path: i64, palette: i64, mode: i64) -> Script {
+        self.op(OP_OPEN, FLC_AT, [path, 0, palette, mode], FLC_AT)
     }
 
     fn open_plain(self) -> Script {
-        self.open(PATH, 0, PALETTE_AT, 0)
+        self.open(PATH, PALETTE_AT, 0)
     }
 
     fn decode(self, direction: i64, frame_: i64, player: i64, target: i64) -> Script {
@@ -800,19 +801,16 @@ fn header_of(data: &[u8]) -> (i64, i64, i64, i64, u32) {
     (width, height, u16_at(data, 0x60), u16_at(data, 0x62), u32_at(data, 0x70))
 }
 
-/// An FLC of the installs, decoded frame by frame: with a copy of its bytes or its view, now and
-/// then with the player's cache, as its hash picks.
+/// An FLC of the installs, decoded frame by frame with the callers' zero flags.
 fn corpus_case(f: &corpus::Entry, dir: &std::path::Path) -> Case {
     let (width, height, directions, per, mask) = header_of(&f.data);
-    let pick = f.sha1[0] as i64;
-    let flags = (if pick & 1 != 0 { COPY } else { 0 }) | (if pick & 6 == 6 { CACHED } else { 0 });
-    let s = Script::default().construct().open(PATH, flags, PALETTE_AT, 0).decode(0, -1, FLC_AT, 0).play(directions, per, mask, FLC_AT, 0).close().decode(0, 1, FLC_AT, 0);
+    let s = Script::default().construct().open(PATH, PALETTE_AT, 0).decode(0, -1, FLC_AT, 0).play(directions, per, mask, FLC_AT, 0).close().decode(0, 1, FLC_AT, 0);
     let link: Arc<str> = Arc::from(dir.join(format!("{}.flc", f.hex())).to_str().unwrap());
     Case::new(Input::File(link, f.data.clone()), s, width, height)
 }
 
-fn standard(directions: i64, per: i64, mask: u32, flags: i64, target: i64, player: i64, mode: i64, palette: i64) -> Script {
-    let mut s = Script::default().construct().open(PATH, flags, palette, mode).decode(0, -1, player, 0).play(directions, per, mask, player, target);
+fn standard(directions: i64, per: i64, mask: u32, target: i64, player: i64, mode: i64, palette: i64) -> Script {
+    let mut s = Script::default().construct().open(PATH, palette, mode).decode(0, -1, player, 0).play(directions, per, mask, player, target);
     // Out of range: past the directions and frames, which wrap around; a negative direction only
     // with a mask, as without one it wraps to a negative index, before the directions' table.
     // Frame -1 does not wrap the direction around.
@@ -827,18 +825,16 @@ fn standard(directions: i64, per: i64, mask: u32, flags: i64, target: i64, playe
 /// The edge cases.
 fn edge_cases(rng: &mut Random) -> Vec<Case> {
     let mut cases = Vec::new();
-    // Every chunk, over sizes and creators, with and without a mask, and open's flags.
+    // Every chunk, over sizes and creators, with and without a mask. Non-Civ3 creators still exercise flc_load's copy branch with flags zero.
     for (w, h) in [(16, 8), (13, 7), (2, 1), (40, 3)] {
         for (creator, mask, directions) in [(CIV3, 0, 3), (CIV3, 0b1011, 3), (CIV3, 0x80000001, 2), (0, 0, 1), (0x30314C46, 0, 1)] {
             let per = 4;
             let data = edge_flc(rng, w, h, directions, per, creator, mask, w == 16);
             let (directions, per) = if creator != CIV3 { (1, u16_at(&data, 6)) } else { (directions, per) };
             let data = Input::of(&data);
-            for flags in [0, COPY, CACHED, COPY | CACHED] {
-                cases.push(Case::new(data.clone(), standard(directions, per, mask, flags, 0, FLC_AT, 0, PALETTE_AT), w, h));
-            }
-            cases.push(Case { target: (w, h), ..Case::new(data.clone(), standard(directions, per, mask, 0, TARGET_AT, FLC_AT, 0, PALETTE_AT), w, h) });
-            cases.push(Case { target: (w, h), ..Case::new(data.clone(), standard(directions, per, mask, CACHED, 0, PLAYER_AT, 0, PALETTE_AT), w, h) });
+            cases.push(Case::new(data.clone(), standard(directions, per, mask, 0, FLC_AT, 0, PALETTE_AT), w, h));
+            cases.push(Case { target: (w, h), ..Case::new(data.clone(), standard(directions, per, mask, TARGET_AT, FLC_AT, 0, PALETTE_AT), w, h) });
+            cases.push(Case { target: (w, h), ..Case::new(data.clone(), standard(directions, per, mask, 0, PLAYER_AT, 0, PALETTE_AT), w, h) });
         }
     }
     let raw = edge_flc(rng, 16, 8, 2, 3, CIV3, 0, false);
@@ -848,26 +844,32 @@ fn edge_cases(rng: &mut Random) -> Vec<Case> {
         for palette in [PALETTE_AT, 0] {
             let lists: &[(i64, bool)] = if mode == 2 { &[(0, false), (0, true), (2, false), (3, true)] } else { &[(0, false)] };
             for (nodes, arena) in lists {
-                cases.push(Case { list_nodes: *nodes, list_arena: *arena, ..Case::new(data.clone(), standard(2, 3, 0, 0, 0, FLC_AT, mode, palette), 16, 8) });
+                cases.push(Case { list_nodes: *nodes, list_arena: *arena, ..Case::new(data.clone(), standard(2, 3, 0, 0, FLC_AT, mode, palette), 16, 8) });
             }
         }
     }
-    let s = Script::default().construct().open(PATH, 0, 0, OWN_PALETTE).open(PATH, 0, 0, OWN_PALETTE).open(PATH, 0, 0, FROM_LIST).open(PATH, 0, 0, FROM_LIST).play(2, 3, 0, FLC_AT, 0).close().destruct();
+    let s = Script::default().construct().open(PATH, 0, OWN_PALETTE).open(PATH, 0, OWN_PALETTE).open(PATH, 0, FROM_LIST).open(PATH, 0, FROM_LIST).play(2, 3, 0, FLC_AT, 0).close().destruct();
     cases.push(Case { list_nodes: 1, ..Case::new(data.clone(), s, 16, 8) });
     let open_decode_close = || Script::default().construct().open_plain().decode(0, 0, FLC_AT, 0).close();
     // open's failures, and open without a path.
     cases.push(Case { opens: false, ..Case::new(data.clone(), open_decode_close(), 16, 8) });
-    // The allocations open checks: not the mapped file's block (the first), whose open goes on
-    // with none, nor the directions' and the frames' tables (after the file's copy, and the own
-    // palette's in mode 1), as index clears the frames' table unchecked and the allocations after
-    // a failed one fail too; the game would crash where one of those failed.
-    for k in 0..6 {
-        for mode in [0, 1] {
-            if k == 0 || k == 2 + mode || k == 3 + mode {
-                continue;
+    // open allocates the mapped file first (unchecked), then an own palette in
+    // mode 1. flc_load copies only non-Civ3 files with flags zero; index allocates
+    // the directions and frames next, both unchecked (civ3/engine/flc.cpp).
+    for copied in [false, true] {
+        let mut bytes = raw.clone();
+        if copied {
+            bytes[0x1a..0x1e].fill(0);
+        }
+        for k in 0..6 {
+            for mode in [0, 1] {
+                let directions = 1 + mode + i64::from(copied);
+                if k == 0 || k == directions || k == directions + 1 {
+                    continue;
+                }
+                let s = Script::default().construct().open(PATH, if mode != 0 { 0 } else { PALETTE_AT }, mode).decode(0, 0, FLC_AT, 0).close();
+                cases.push(Case { news_left: k, ..Case::new(Input::of(&bytes), s, 16, 8) });
             }
-            let s = Script::default().construct().open(PATH, COPY, if mode != 0 { 0 } else { PALETTE_AT }, mode).decode(0, 0, FLC_AT, 0).close();
-            cases.push(Case { news_left: k, ..Case::new(data.clone(), s, 16, 8) });
         }
     }
     let mut bad = raw.clone();
@@ -876,12 +878,12 @@ fn edge_cases(rng: &mut Random) -> Vec<Case> {
     let mut bad = raw.clone();
     bad[0xc..0xe].copy_from_slice(b"\x10\x00");
     cases.push(Case::new(Input::of(&bad), open_decode_close(), 16, 8));
-    let s = Script::default().construct().open(0, 0, PALETTE_AT, 0).open_plain().open(0, CACHED, PALETTE_AT, 0).play(2, 3, 0, FLC_AT, 0).close().open(0, 0, PALETTE_AT, 0);
+    let s = Script::default().construct().open(0, PALETTE_AT, 0).open_plain().open(0, PALETTE_AT, 0).play(2, 3, 0, FLC_AT, 0).close().open(0, PALETTE_AT, 0);
     cases.push(Case::new(data.clone(), s, 16, 8));
-    let s = Script::default().construct().open_plain().play(2, 3, 0, FLC_AT, 0).open(PATH, COPY, PALETTE_AT, 0).play(2, 3, 0, FLC_AT, 0).destruct();
+    let s = Script::default().construct().open_plain().play(2, 3, 0, FLC_AT, 0).open(PATH, PALETTE_AT, 0).play(2, 3, 0, FLC_AT, 0).destruct();
     cases.push(Case::new(data.clone(), s, 16, 8));
     // close with the objects the FLC owns.
-    let mut s = Script::default().construct().open(PATH, 0, 0, OWN_PALETTE);
+    let mut s = Script::default().construct().open(PATH, 0, OWN_PALETTE);
     for (off, obj) in [(0x5c, OWNED_AT), (0x60, OWNED_AT + 4), (0x64, POOL + 8 * PALETTE_SIZE), (0x68, POOL + 9 * PALETTE_SIZE), (0x6c, OWNED_AT + 8), (0x70, OWNED_AT + 12)] {
         s = s.set(FLC_AT + off, obj);
     }
@@ -895,7 +897,7 @@ fn edge_cases(rng: &mut Random) -> Vec<Case> {
     }
     let after = frame(&[]).repeat(64);
     for k in [1, 3, 5, 7] {
-        cases.push(Case { after: after.clone(), ..Case::new(Input::of(&raw[..ends[k]]), standard(2, 3, 0, 0, 0, FLC_AT, 0, PALETTE_AT), 16, 8) });
+        cases.push(Case { after: after.clone(), ..Case::new(Input::of(&raw[..ends[k]]), standard(2, 3, 0, 0, FLC_AT, 0, PALETTE_AT), 16, 8) });
     }
     cases
 }

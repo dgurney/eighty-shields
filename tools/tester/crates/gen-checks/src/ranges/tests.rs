@@ -61,6 +61,7 @@ struct I {
     lo: Option<i64>,
     hi: Option<i64>,
     pointees: Vec<(&'static str, u64)>,
+    source: u32,
 }
 
 /// One record's bytes in ranges.bin's format (record.rs), its names sorted as the file's.
@@ -94,7 +95,7 @@ fn bytes(mut bases: Vec<B>, inputs: Vec<I>) -> Vec<u8> {
         strings.extend(i.pointees.iter().map(|p| p.0));
     }
     let id = |text: &str| strings.iter().position(|x| *x == text).unwrap() as u64;
-    let mut out = b"CIV3RNG1".to_vec();
+    let mut out = b"CIV3RNG2".to_vec();
     u(&mut out, strings.len() as u64);
     for text in &strings {
         u(&mut out, text.len() as u64);
@@ -153,6 +154,9 @@ fn bytes(mut bases: Vec<B>, inputs: Vec<I>) -> Vec<u8> {
                     u(&mut out, *n);
                 }
             }
+            u(&mut out, i.source as u64);
+            u(&mut out, i.pointers);
+            u(&mut out, 0);
         }
     }
     out
@@ -179,6 +183,24 @@ fn check_none(st: &mut State, rec: &'static Record, used: &[(i64, i64)], mem: &m
 
 fn labels(found: &[(String, String)]) -> HashSet<&str> {
     found.iter().map(|(i, _)| i.as_str()).collect()
+}
+
+#[test]
+fn legacy_pointees_cannot_type_an_object_but_keep_numeric_checks() {
+    for source in [0, 1] {
+        let rec = record(
+            vec![root("units", 0x500000, 4, vec![number("value", 0)]), root("settings", 0x500080, 4, vec![int("amount", 0, -9, 9)])],
+            vec![I { name: "ecx", n: 1, pointers: 1, pointees: vec![("units+0x0", 1)], source, ..I::default() }],
+        );
+        let mut st = State::default();
+        let item = DATA + 0x200;
+        st.write32(item, 99);
+        st.write32(game_place(0x500080), 99);
+        let found = check_ecx(&mut st, rec, "fighter", item, &[(item, item + 4)]);
+        let names = labels(&found);
+        assert!(names.contains("settings|amount"), "historical numeric bounds still apply: {found:?}");
+        assert_eq!(names.contains("ecx->units|value"), source != 0, "only a lifetime-checked source establishes the layout: {found:?}");
+    }
 }
 
 /// `field_finding` of one field, written by itself.
@@ -564,7 +586,7 @@ fn partial_record_does_not_claim_another_pointer() {
             root("scenario", 0x500000, 8, vec![pointer("terrains", 4)]),
             B { name: "scenario.terrains[]", parent: "scenario", kind: b'h', size: 12, fields: vec![number("value", 8)], ..B::default() },
         ],
-        vec![I { name: "ecx", n: 1, pointers: 1, pointees: vec![("scenario+0x0", 1)], ..I::default() }],
+        vec![I { name: "ecx", n: 1, pointers: 1, pointees: vec![("scenario+0x0", 1)], source: 1, ..I::default() }],
     );
     for anchored in [false, true] {
         let mut st = State::default();
@@ -593,7 +615,7 @@ fn partial_records_with_same_base_keep_their_own_fields() {
             B { name: "scenario.jobs[]", parent: "scenario", kind: b'h', size: 12, fields: vec![number("unread", 0), number("value", 8)], ..B::default() },
             B { name: "scenario.peers[]", parent: "scenario", kind: b'h', size: 12, fields: vec![pointer("vtable", 0), number("neighbour", 8)], ..B::default() },
         ],
-        vec![I { name: "ecx", n: 1, pointers: 1, pointees: vec![("scenario+0x0", 1)], ..I::default() }],
+        vec![I { name: "ecx", n: 1, pointers: 1, pointees: vec![("scenario+0x0", 1)], source: 1, ..I::default() }],
     );
     let mut st = State::default();
     st.write(place, &pack("<II", &[item, item]));
@@ -625,28 +647,28 @@ fn partial_records_with_same_base_keep_their_own_fields() {
 #[test]
 fn limits_name_recorded_fields() {
     let raw = &super::record().expect("the record is in the repository").raw;
+    let mut invalid = Vec::new();
     for key in super::limits().keys() {
         if key.starts_with("kind:") || key.starts_with("input:") {
             continue;
         }
-        if key.starts_with("g:") {
-            assert!(raw.functions.iter().any(|f| raw.input(f, key).is_some()), "{key}");
+        let valid = if key.starts_with("g:") {
+            raw.functions.iter().any(|f| raw.input(f, key).is_some())
         } else if let Some((base, field)) = key.split_once('|') {
-            let b = raw.base_id(base).unwrap_or_else(|| panic!("{key}: no such base"));
-            assert!(raw.field_of(&raw.bases[b], field).is_some(), "{key}");
+            raw.base_id(base).is_some_and(|b| raw.field_of(&raw.bases[b], field).is_some())
         } else {
             let (function, input) = key.split_once(':').unwrap_or((key, ""));
-            match raw.function(function) {
-                Some(f) => assert!(raw.input(f, input).is_some(), "{key}"),
-                // A function no recorded session runs: one of its entry's
-                // inputs, as the record would name it.
-                None => {
-                    let names = override_inputs(function).unwrap_or_else(|| panic!("{key}: no such function"));
-                    assert!(names.iter().any(|n| n == input), "{key}");
-                }
-            }
+            // A session may record the function without ever capturing this
+            // input. The entry, as for an entirely unrecorded function, names it.
+            raw.function(function).is_some_and(|f| raw.input(f, input).is_some())
+                || override_inputs(function).is_some_and(|names| names.iter().any(|n| n == input))
+        };
+        if !valid {
+            invalid.push(key.as_str());
         }
     }
+    invalid.sort_unstable();
+    assert!(invalid.is_empty(), "limits with no recorded field or declared input:\n{}", invalid.join("\n"));
 }
 
 /// The inputs of overrides.toml's entry of `function` (its args and globals)

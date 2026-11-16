@@ -9,11 +9,29 @@ if [[ ${1:-} == --remote || ${1:-} == --worker ]]; then
 	mode=$2
 	shift 2
 	repo=$(cd "$(dirname "$0")/../.." && pwd)
-	run=$(dirname "$repo")
+	run=${CIV3R_BOAT_RUN:-$(dirname "$repo")}
 	root=/home/user/civ3-tests
+	stable_cargo_reports() {
+		local name file
+		# Cargo rewrites these reports on a warm build without changing their
+		# bytes. Fixed output times keep bootstrap bookkeeping from invalidating
+		# an otherwise identical audit; their contents remain in its identity.
+		for name in civ3-golden libciv3_golden civ3-tester; do
+			file=$CARGO_TARGET_DIR/release/$name.d
+			if [[ -f $file ]]; then touch -d @0 "$file"; fi
+		done
+	}
 	export CIV3_REPO=$repo CIV3_DIR=$root/game
 	export XDG_CACHE_HOME=$root/cache
 	export CARGO_TARGET_DIR=$root/cache/cargo
+	# Bootstrap Cargo's mutable access database must not change the original
+	# registry home's metadata while a verification audit keys its config paths.
+	registry=${CARGO_HOME:-$HOME/.cargo}/registry
+	export CARGO_HOME=$root/bootstrap-cargo
+	if [[ ! -e $CARGO_HOME/registry ]]; then
+		mkdir -p "$CARGO_HOME"
+		ln -s "$registry" "$CARGO_HOME/registry"
+	fi
 	CIV3R_JOBS=$(getconf _NPROCESSORS_ONLN)
 	export CIV3R_JOBS
 	export CMAKE_BUILD_PARALLEL_LEVEL=$CIV3R_JOBS
@@ -25,18 +43,59 @@ if [[ ${1:-} == --remote || ${1:-} == --worker ]]; then
 		# heavy-run lock for the whole job, including its builds.
 		exec 9>"$root/run.lock"
 		flock 9
+		export CIV3R_BOAT_LOCK_FD=9
+		# A queued snapshot can predate the previous run's Cargo outputs. Installing
+		# its contents under run.lock makes changed files newer than those outputs.
+		# Keep the archive immutable, and use checksums at one stable source path:
+		# changed bytes with old timestamps are copied, while omitting -t leaves
+		# identical files' timestamps alone for Cargo's cache.
+		mkdir -p "$root/source"
+		rsync -rlpc --delete "$repo/" "$root/source/"
+		export CIV3R_BOAT_RUN=$run
+		cd "$root/source"
+		printf 'Frozen source: %s/src; build source: %s/source\n' "$run" "$root"
 		cargo build --release --locked --manifest-path tools/tester/Cargo.toml -p civ3-golden
+		stable_cargo_reports
 		exec "$CARGO_TARGET_DIR/release/civ3-golden" golden lock "Boat $mode in $run" -- \
-			bash "$0" --worker "$mode" "$@"
+			bash "$root/source/tools/tests/boat.sh" --worker "$mode" "$@"
 	fi
-	if [[ $mode == check ]]; then
+	forward=()
+	for arg in "$@"; do
+		case $arg in
+		--profile) export CIV3R_PROFILE=$run/results/profile ;;
+		--native-profile) export CIV3R_NATIVE_PROFILE=$run/results/profile-native ;;
+		--state-proof) export CIV3R_STATE_PROOF=$run/results/state-proof ;;
+		--prefix-replay) export CIV3R_PREFIX_REPLAY=1 ;;
+		--prefix-crosscheck) export CIV3R_PREFIX_REPLAY=1 CIV3R_PREFIX_CROSSCHECK=1 ;;
+		*) forward+=("$arg") ;;
+		esac
+	done
+	set -- "${forward[@]}"
+	if [[ $mode == ranges ]]; then
+		build=$root/build-ranges
+		fresh=()
+		if [[ -f $build/CMakeCache.txt ]] && ! rg -Fqx "CMAKE_HOME_DIRECTORY:INTERNAL=$repo" "$build/CMakeCache.txt"; then fresh=(--fresh); fi
+		cmake "${fresh[@]}" -S "$repo" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+			-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+			-DCIV3_DIR="$CIV3_DIR" -DRECOMP_TARGET="$CARGO_TARGET_DIR" -DCIV3_SHADOW=ON
+		cmake --build "$build" --parallel "$CIV3R_JOBS"
+		tools/tests/ranges.sh "$build" "$run/results/ranges" "--merged=$run/results/ranges.bin" "$@"
+	elif [[ $mode == check ]]; then
+		builds=$run
+		if [[ ${1:-} == --reuse-builds=* ]]; then
+			builds=${1#--reuse-builds=}
+			shift
+		fi
 		for compiler in clang gcc; do
 			cc=clang cxx=clang++
 			if [[ $compiler == gcc ]]; then cc=gcc cxx=g++; fi
-			build=$run/build-$compiler
-			cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+			build=$builds/build-$compiler
+			fresh=()
+			if [[ -f $build/CMakeCache.txt ]] && ! rg -Fqx "CMAKE_HOME_DIRECTORY:INTERNAL=$repo" "$build/CMakeCache.txt"; then fresh=(--fresh); fi
+			cmake "${fresh[@]}" -S "$repo" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
 				-DCMAKE_C_COMPILER="$cc" -DCMAKE_CXX_COMPILER="$cxx" \
-				-DCIV3_DIR="$CIV3_DIR" -DRECOMP_TARGET="$CARGO_TARGET_DIR"
+				-DCIV3_DIR="$CIV3_DIR" -DRECOMP_TARGET="$CARGO_TARGET_DIR" \
+				-DCIV3_SHADOW=OFF -DCIV3_STACK_AUDIT=OFF -DCIV3_COVERAGE=OFF
 			cmake --build "$build" --parallel "$CIV3R_JOBS" --target all Civ3RemasterWithout
 			ctest --test-dir "$build" --output-on-failure -j "$CIV3R_JOBS"
 			status=0
@@ -47,9 +106,19 @@ if [[ ${1:-} == --remote || ${1:-} == --worker ]]; then
 			if ((status)); then exit "$status"; fi
 		done
 	else
+		if [[ $mode == verified ]]; then
+			# SSH gets a new systemd session cgroup each time. Keep a stable
+			# resource identity while this foreground job stays under both locks.
+			sudo mkdir -p /sys/fs/cgroup/civ3-tests
+			printf '%s\n' "$$" | sudo tee /sys/fs/cgroup/civ3-tests/cgroup.procs > /dev/null
+		fi
 		cargo build --release --locked --manifest-path tools/tester/Cargo.toml -p civ3-tester
+		stable_cargo_reports
 		tester=$CARGO_TARGET_DIR/release/civ3-tester
-		if [[ $mode == all ]]; then
+		if [[ $mode == verified ]]; then
+			python3 -B tools/tests/verify.py --repo "$repo" --game "$CIV3_DIR" --tester "$tester" \
+				--cache "$root/cache/verification" --scratch "$root/verified-work" --out "$run/results/verified" "$@"
+		elif [[ $mode == all ]]; then
 			status=0
 			"$tester" all --scratch "$run/work" "$@" || status=$?
 			cp -a "$run/work/civ3-all/logs" "$run/results/all"
@@ -63,8 +132,8 @@ fi
 
 sandbox=${1:-}
 mode=${2:-}
-if [[ -z $sandbox || ! $mode =~ ^(setup|check|tester|all)$ ]]; then
-	echo "usage: tools/tests/boat.sh <sandbox-id> <setup|check|tester|all> [test arguments]" >&2
+if [[ -z $sandbox || ! $mode =~ ^(setup|check|tester|all|ranges|verified)$ ]]; then
+	echo "usage: tools/tests/boat.sh <sandbox-id> <setup|check|tester|all|ranges|verified> [test arguments]" >&2
 	exit 2
 fi
 shift 2
@@ -80,7 +149,7 @@ if [[ $mode == setup ]]; then
 set -euo pipefail
 sudo apt-get update
 sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y \
-	build-essential clang cmake ninja-build git rsync pkg-config nasm ccache gdb \
+	build-essential clang cmake ninja-build git rsync pkg-config nasm ccache gdb strace \
 	libfreetype-dev libvulkan-dev libx11-dev libxext-dev libxrandr-dev \
 	libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev \
 	libwayland-dev libxkbcommon-dev libegl1-mesa-dev libgl1-mesa-dev \

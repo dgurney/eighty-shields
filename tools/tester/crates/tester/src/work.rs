@@ -28,6 +28,7 @@ struct WorkerSlot {
     /// The test it runs, plus one.
     current: AtomicU64,
     make_micros: AtomicU64,
+    cpu_micros: AtomicU64,
     /// When it ran out of tests, from the workers' start: how evenly they ended.
     done_micros: AtomicU64,
 }
@@ -82,6 +83,14 @@ impl Shared {
 
     pub fn make_micros(&self) -> u64 {
         self.control().workers.iter().map(|w| w.make_micros.load(Ordering::Relaxed)).sum()
+    }
+
+    pub fn cpu_micros(&self) -> u64 {
+        self.control().workers.iter().map(|w| w.cpu_micros.load(Ordering::Relaxed)).sum()
+    }
+
+    pub fn run_micros(&self) -> u64 {
+        (0..self.ntests).map(|k| self.slot(k).micros).sum()
     }
 
     /// When the first and the last worker ran out of tests, in seconds.
@@ -426,6 +435,7 @@ pub struct Plan<'a> {
     pub work: Vec<usize>,
     pub symbols: &'a HashMap<String, u32>,
     pub masked: &'a [i64],
+    pub copied_stores: &'a [(u32, (u32, u32))],
     pub nstates: usize,
     pub seed: i64,
     pub max_print: u32,
@@ -491,8 +501,9 @@ fn worker(plan: &Plan, patches: &mut Patches, shared: &Shared, index: usize, sta
             (planted.test, Some(planted))
         };
         let t = &plan.tests[test];
+        civ3_gen::profile::family(&t.group);
         slot.current.store(test as u64 + 1, Ordering::Relaxed);
-        let mut d = crate::conv::driver_test(t, plan.tests, plan.symbols, plan.masked, plan.nstates);
+        let mut d = crate::conv::driver_test(t, plan.tests, plan.symbols, plan.masked, plan.copied_stores, plan.nstates);
         let mut spec = if planted.is_none() { keep_spec(plan, t, &d) } else { None };
         if let Some(planted) = planted {
             for (v, variant) in d.variants.iter_mut().enumerate() {
@@ -507,8 +518,13 @@ fn worker(plan: &Plan, patches: &mut Patches, shared: &Shared, index: usize, sta
         let mut found: Vec<Finding> = Vec::new();
         let mut at = 0;
         while run.wants_next(&d) {
+            civ3_gen::profile::state(test, at);
             let start = Instant::now();
-            let Some(st) = states.next() else { break };
+            let st = {
+                let _profile = civ3_gen::profile::span("generation");
+                states.next()
+            };
+            let Some(st) = st else { break };
             make_micros += start.elapsed().as_micros() as u64;
             if !st.ranges.is_empty() {
                 found_states += 1;
@@ -549,7 +565,21 @@ fn worker(plan: &Plan, patches: &mut Patches, shared: &Shared, index: usize, sta
         sink.publish();
     }
     slot.make_micros.store(make_micros, Ordering::Relaxed);
+    // Once per worker, not per state. Children start with zero resource usage;
+    // elapsed spans above include descheduling and are not CPU measurements.
+    let mut usage = unsafe { std::mem::zeroed::<libc::rusage>() };
+    assert_eq!(unsafe { libc::getrusage(libc::RUSAGE_SELF, &mut usage) }, 0);
+    let micros = |t: libc::timeval| t.tv_sec as u64 * 1_000_000 + t.tv_usec as u64;
+    slot.cpu_micros.store(micros(usage.ru_utime) + micros(usage.ru_stime), Ordering::Relaxed);
+    if let Some(dir) = std::env::var_os("CIV3R_PROFILE") {
+        std::fs::create_dir_all(&dir).expect("create resource profile directory");
+        let bytes = driver::g().fill.byte_counts.get();
+        let cache = driver::g().engine.cache_counts;
+        let text = format!("user_us\tsystem_us\tpeak_rss_kib\tminor_faults\tmajor_faults\tfilled_bytes\tinput_reference_restore_copied_bytes\tcomparison_span_bytes\tfill_snapshot_copied_bytes\tdbt_entry_hits\tdbt_entry_misses\tdbt_translation_requests\tparent_pid\n{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n", micros(usage.ru_utime), micros(usage.ru_stime), civ3_golden::usage::peak_rss_kib(&usage), usage.ru_minflt, usage.ru_majflt, bytes[0], bytes[1], bytes[2], bytes[3], cache[0], cache[1], cache[2], unsafe { libc::getppid() });
+        std::fs::write(std::path::Path::new(&dir).join(format!("resource-{}.tsv", std::process::id())), text).expect("write worker resource profile");
+    }
     slot.done_micros.store(start.elapsed().as_micros() as u64, Ordering::Relaxed);
+    civ3_gen::profile::finish();
     unsafe { &mut *sink }.publish();
 }
 
@@ -560,7 +590,7 @@ fn keep_spec(plan: &Plan, t: &Test, d: &civ3_engine::spec::Test) -> Option<std::
     if keep.filter.as_ref().is_some_and(|re| !re.search(&t.group) && !re.search(&t.desc)) {
         return None;
     }
-    let head = crate::conv::head_lines(t, plan.tests, plan.symbols, plan.masked);
+    let head = crate::conv::head_lines(t, plan.tests, plan.symbols, plan.masked, plan.copied_stores);
     let mut parsed = crate::conv::from_lines(&head);
     parsed.reserve = d.reserve;
     assert!(parsed == *d, "the spec of test {} says other than its fields:\n{}\n{parsed:?}\n{d:?}", t.tid, head.join("\n"));

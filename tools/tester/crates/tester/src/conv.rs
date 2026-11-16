@@ -32,7 +32,10 @@ fn reg_index(name: &str) -> u32 {
 
 /// The allowance of a known difference, in a test with these places and copies.
 fn allow(a: &known::Allow, places: &HashMap<String, i64>, copies: &[h::Snip]) -> spec::Allow {
+    known::validate_fill(a);
     let mut out = spec::Allow { kinds: a.kinds as u32, fsw: a.fsw as u16, known_fill: a.known_fill, ..Default::default() };
+    out.fill_stores = a.fill_stores.iter().flat_map(|pc| known::relocated(*pc, copies)).map(|pc| pc as u32).collect();
+    assert!(a.fill_stores.is_empty() || !out.fill_stores.is_empty(), "no copy of a known fill's stores");
     out.st = a.st.iter().map(|t| spec::Tol { mode: known::mode(t.mode) as u32, st: t.st as u32, n: t.ulps as u32 }).collect();
     out.mem = a.mem.iter().map(|(addr, ulps)| spec::MemTol { addr: *addr as u32, n: *ulps as u32 }).collect();
     out.regs = a.regs.iter().map(|r| 1u32 << reg_index(r)).sum();
@@ -121,7 +124,7 @@ fn allow(a: &known::Allow, places: &HashMap<String, i64>, copies: &[h::Snip]) ->
 
 /// The driver's test of `t`, whose variants are in `tests`. `masked` are the heap
 /// audit's masked readers, in game addresses.
-pub fn driver_test(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, masked: &[i64], nstates: usize) -> spec::Test {
+pub fn driver_test(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, masked: &[i64], stores: &[(u32, (u32, u32))], nstates: usize) -> spec::Test {
     let mut d = spec::Test::new();
     d.entry = t.snip.entry() as u32;
     d.opts = (t.opts | if t.traps { h::OPT_TRAPS } else { 0 } | if t.suite == "overrides" { h::OPT_COVER } else { 0 }) as u32;
@@ -161,6 +164,7 @@ pub fn driver_test(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, mas
     if t.suite == "overrides" && !t.desc.starts_with("hand-written ") {
         d.fill_check = true;
         d.masked = h::masked_readers(t, masked).iter().map(|a| *a as u32).collect();
+        d.copied_stores = copied_stores(t, stores);
     }
     for v in &t.variants {
         let v = &tests[*v];
@@ -177,7 +181,7 @@ pub fn driver_test(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, mas
 }
 
 /// A test's spec lines before its states: what Build.write_spec writes.
-pub fn head_lines(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, masked: &[i64]) -> Vec<String> {
+pub fn head_lines(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, masked: &[i64], stores: &[(u32, (u32, u32))]) -> Vec<String> {
     let mut head = t.head(symbols);
     head[0] = format!("T {:x} {}", t.tid, &head[0][2..]);
     if t.suite == "overrides" && !t.desc.starts_with("hand-written ") {
@@ -186,6 +190,9 @@ pub fn head_lines(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, mask
             let _ = write!(z, " {a:x}");
         }
         head.push(z);
+        for (eip, off, size) in copied_stores(t, stores) {
+            head.push(format!("H {eip:x} {off:x} {size:x}"));
+        }
     }
     let copies = h::copies_of(&t.snip);
     for v in &t.variants {
@@ -214,4 +221,18 @@ pub fn from_lines(head: &[String]) -> spec::Test {
         }
     }
     d
+}
+
+/// The audit's stores in every relocated copy, as the readers are in Z lines.
+fn copied_stores(t: &Test, stores: &[(u32, (u32, u32))]) -> Vec<(u32, u32, u32)> {
+    let mut out = Vec::new();
+    for copy in h::copies_of(&t.snip) {
+        let (lo, entry_off, size) = copy.copy_of.unwrap();
+        for &(eip, (off, n)) in stores {
+            if lo <= eip as i64 && (eip as i64) < lo + size {
+                out.push(((copy.entry() - entry_off + eip as i64 - lo) as u32, off, n));
+            }
+        }
+    }
+    out
 }

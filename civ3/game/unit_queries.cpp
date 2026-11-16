@@ -465,7 +465,7 @@ int32_t max_move_points(rc::Cpu& c, UnitType t, int32_t owner) {
 	uint32_t moves = static_cast<uint32_t>(t.movement()) * static_cast<uint32_t>(road_rate(c));
 	if (owner > 0 && t.unit_class() == UnitType::sea) {
 		const Player p = civ3::player(c, static_cast<uint32_t>(owner));
-		const City any(c, 0);
+		const civ3::City any(c, 0);
 		if (direct<players::count_wonders_with_flag>(c, p, uint32_t{Building::plus_one_ship_movement}, any) > 0)
 			moves += static_cast<uint32_t>(road_rate(c));
 		if (direct<players::count_wonders_with_flag>(c, p, uint32_t{Building::plus_two_ship_movement}, any) > 0)

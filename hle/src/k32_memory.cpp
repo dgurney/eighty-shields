@@ -11,6 +11,7 @@
 #include <tlsf.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
@@ -130,20 +131,39 @@ constexpr uint32_t HEAP_REALLOC_IN_PLACE_ONLY = 0x10;
 struct Tracked {
 	uint32_t size, caller;
 	const char* kind;
+	uint64_t generation;
 };
-const bool g_track = std::getenv("CIV3R_VALUE_COVERAGE") != nullptr;
+const bool g_track = std::getenv("CIV3R_VALUE_COVERAGE") != nullptr || std::getenv("CIV3R_RANGES") != nullptr;
 std::mutex g_tracked_lock;
 std::map<uint32_t, Tracked> g_tracked;
+uint64_t g_generation = 0;
+std::atomic<uint64_t> g_allocation_revision{0};
 
 void track(uint32_t a, uint32_t size, uint32_t caller, const char* kind) {
 	if (!g_track || !a) return;
 	std::lock_guard lk(g_tracked_lock);
-	g_tracked[a] = {size, caller, kind};
+	const auto old = g_tracked.find(a);
+	const uint64_t generation = old == g_tracked.end() ? ++g_generation : old->second.generation;
+	const bool changed = old == g_tracked.end() || old->second.size != size;
+	g_tracked[a] = {size, caller, kind, generation};
+	if (changed) g_allocation_revision.fetch_add(1, std::memory_order_release);
 }
 void untrack(uint32_t a) {
 	if (!g_track) return;
 	std::lock_guard lk(g_tracked_lock);
-	g_tracked.erase(a);
+	if (g_tracked.erase(a)) g_allocation_revision.fetch_add(1, std::memory_order_release);
+}
+
+void untrack_region(uint32_t address, uint32_t size) {
+	if (!g_track) return;
+	std::lock_guard lk(g_tracked_lock);
+	const auto first = g_tracked.lower_bound(address);
+	const uint64_t end = uint64_t{address} + size;
+	const auto last = end > UINT32_MAX ? g_tracked.end() : g_tracked.lower_bound(static_cast<uint32_t>(end));
+	if (first != last) {
+		g_tracked.erase(first, last);
+		g_allocation_revision.fetch_add(1, std::memory_order_release);
+	}
 }
 
 } // namespace
@@ -152,6 +172,28 @@ void autotest::write_allocations(std::FILE* f) {
 	std::lock_guard lk(g_tracked_lock);
 	for (const auto& [a, t] : g_tracked) std::fprintf(f, "%08x %x %08x %s\n", a, t.size, t.caller, t.kind);
 }
+
+autotest::Allocation autotest::allocation_at(uint32_t address) {
+	if (!g_track) return {};
+	std::lock_guard lk(g_tracked_lock);
+	auto it = g_tracked.upper_bound(address);
+	if (it == g_tracked.begin()) return {};
+	--it;
+	const Tracked& t = it->second;
+	// Commits can overlap within a VirtualAlloc reservation. The heap's
+	// disjoint blocks have exact lifetimes; do not infer one for a commit.
+	if (std::strcmp(t.kind, "VirtualAlloc") == 0 || address - it->first >= std::max(t.size, 1u)) return {};
+	return {it->first, t.size, t.generation};
+}
+
+bool autotest::allocation_alive(Allocation allocation, uint32_t address, uint32_t size) {
+	std::lock_guard lk(g_tracked_lock);
+	const auto it = g_tracked.find(allocation.address);
+	return it != g_tracked.end() && it->second.generation == allocation.generation
+		&& address >= allocation.address && uint64_t{address} + size <= uint64_t{allocation.address} + it->second.size;
+}
+
+uint64_t autotest::allocation_revision() { return g_allocation_revision.load(std::memory_order_acquire); }
 
 uint32_t galloc(uint32_t size, bool zero) {
 	const uint32_t a = internal_heap()->alloc(size, zero);
@@ -228,7 +270,10 @@ HLE_API("kernel32", HeapDestroy, 1) {
 		h = std::move(it->second);
 		g_heaps.erase(it);
 	}
-	for (auto [base, size] : h->regions) rc::vm_release(base);
+	for (auto [base, size] : h->regions) {
+		untrack_region(base, size);
+		rc::vm_release(base);
+	}
 	return 1;
 }
 
@@ -344,10 +389,7 @@ HLE_API("kernel32", VirtualFree, 3) {
 			set_last_error(ERROR_INVALID_PARAMETER);
 			return 0;
 		}
-		if (g_track && found) {
-			std::lock_guard lk(g_tracked_lock);
-			g_tracked.erase(g_tracked.lower_bound(r.base), g_tracked.lower_bound(r.base + r.size));
-		}
+		if (found) untrack_region(r.base, r.size);
 		return 1;
 	}
 	if (type & MEM_DECOMMIT) {

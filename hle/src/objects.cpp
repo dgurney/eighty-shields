@@ -126,6 +126,29 @@ void release_all_names() {
 }
 } // namespace
 
+#ifndef _WIN32
+std::vector<int> name_descriptors() {
+	std::lock_guard lk(g_name_locks_lock);
+	std::vector<int> fds;
+	for (const auto& [name, lock] : g_name_locks) fds.push_back(lock.fd);
+	return fds;
+}
+
+void move_names() {
+	std::lock_guard lk(g_name_locks_lock);
+	for (auto& [name, lock] : g_name_locks) {
+		// Closing this inherited descriptor leaves the parent's open file
+		// description locked. Never unlink its name from the child.
+		::close(lock.fd);
+		lock.path = lock_path(name);
+		lock.fd = lock_file(lock.path);
+		if (lock.fd < 0) rc::fatal("prefix: name already held in the new overlay");
+	}
+}
+
+void release_names_for_exit() { release_all_names(); }
+#endif
+
 std::mutex& dispatcher_lock() { return g_dispatch; }
 void dispatcher_notify() { g_cv.notify_all(); }
 

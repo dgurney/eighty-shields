@@ -70,6 +70,7 @@
 #include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <initializer_list>
 #include <map>
 #include <set>
@@ -155,17 +156,15 @@ struct BaseStat {
 	// name none.
 	std::set<std::string> declared;
 };
-// An object of the last walk, which a pointer argument can point into.
-// An object of a walk, and how to tell that it still lives: the start of
-// the heap object it is in (itself, or the one it is an element of) and that
-// object's first dword at the walk, its vtable, where that is an address in
-// the exe; 0 for a static object or a heap object without one. A heap object
-// freed since the walk has its block's free links or a later allocation's
-// bytes there instead, and is no longer what a pointer into it points to.
+// A last-walk object: its allocation identity rejects freed/reused buffers,
+// including ones with no vtable. The vtable check also detects a different
+// object constructed in a still-live block. Fixed objects live in the image.
 struct Instance {
 	uint32_t addr, size;
 	const std::string* key;
 	uint32_t check_addr, check;
+	hle::autotest::Allocation allocation;
+	bool fixed;
 };
 struct Ranges {
 	std::map<std::string, BaseStat> bases;
@@ -393,6 +392,7 @@ private:
 		size_t indices;                    // where its own indices start in `indices_`
 		BaseStat* stat;
 		uint32_t check_addr, check;        // Instance's
+		bool fixed;
 	};
 	// A heap object's liveness check (Instance): its own vtable, else the
 	// heap object `parent` is reached through, which owns it.
@@ -416,8 +416,8 @@ private:
 				b.size = size;
 				++b.n;
 				const auto [check_addr, check] = index < 0 ? std::pair{0u, 0u} : h.heap_check(addr, nullptr);
-				h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b, check_addr, check});
-				r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first, check_addr, check});
+				h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b, check_addr, check, index < 0});
+				r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first, check_addr, check, index < 0 ? hle::autotest::Allocation{} : hle::autotest::allocation_at(addr), index < 0});
 				pushed_ = 1;
 				return;
 			}
@@ -432,8 +432,11 @@ private:
 				b.size = size;
 				b.offset = h.offset(cur, addr, &b.dims);
 				++b.n;
-				h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b, cur.check_addr, cur.check});
-				r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first, cur.check_addr, cur.check});
+				// push_back can invalidate cur.
+				const uint32_t check_addr = cur.check_addr, check = cur.check;
+				const bool fixed = cur.fixed;
+				h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b, check_addr, check, fixed});
+				r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first, check_addr, check, fixed ? hle::autotest::Allocation{} : hle::autotest::allocation_at(addr), fixed});
 				pushed_ = 1;
 				return;
 			}
@@ -443,8 +446,8 @@ private:
 			b.size = size;
 			++b.n;
 			const auto [check_addr, check] = h.heap_check(addr, &cur);
-			h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b, check_addr, check});
-			r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first, check_addr, check});
+			h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b, check_addr, check, false});
+			r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first, check_addr, check, hle::autotest::allocation_at(addr), false});
 			pushed_ = 1;
 		}
 		~Scope() {
@@ -1066,7 +1069,8 @@ struct InputStat {
 	uint32_t last = 0;
 	uint64_t last_walk = ~0ull;
 	std::pair<const std::string*, uint32_t> last_pointee{nullptr, 0};
-	uint32_t last_check_addr = 0, last_check = 0;
+	const Instance* last_instance = nullptr;
+	uint64_t last_allocation_revision = 0;
 
 	// A value: null, an address of guest memory or the image (a pointer), or
 	// another, as a signed int of its size.
@@ -1110,14 +1114,17 @@ struct Record {
 	std::map<std::string, std::vector<Probe>> probes;
 };
 
+// Native WinMain return runs the platform's final callback after game statics.
+// A record first constructed during play would already have been destroyed.
+Record g_record;
+
 std::string input_name(int k) {
 	static const char* regs[] = {"eax", "ecx", "edx"};
 	return k < 3 ? regs[k] : "s" + std::to_string(k - 3);
 }
 
 Record& record() {
-	static Record r;
-	return r;
+	return g_record;
 }
 
 void write_dims(std::FILE* f, const std::vector<Dim>& dims) {
@@ -1136,12 +1143,13 @@ void write_values(std::FILE* f, const std::vector<int64_t>& values, bool many) {
 // each function with its inputs after it and each input's pointees after that.
 void write_record() {
 	Record& r = record();
-	std::FILE* f = std::fopen(r.out.c_str(), "w");
+	const std::string temporary = r.out + ".tmp";
+	std::FILE* f = std::fopen(temporary.c_str(), "w");
 	if (!f) {
 		RC_ERROR("CIV3R_RANGES: cannot write %s", r.out.c_str());
-		return;
+		std::_Exit(1);
 	}
-	std::fprintf(f, "record\t%" PRIu64 "\t%" PRIu64 "\n", r.ranges.walks, r.calls);
+	std::fprintf(f, "record\t%" PRIu64 "\t%" PRIu64 "\nrecorder\t1\n", r.ranges.walks, r.calls);
 	for (const auto& [key, b] : r.ranges.bases) {
 		std::fprintf(f, "base\t%s\t%c\t%s\t%u\t%u\t%u\t%" PRIu64 "\t", key.c_str(), b.kind, b.parent.c_str(), b.addr, b.size, b.offset, b.n);
 		write_dims(f, b.dims);
@@ -1176,7 +1184,14 @@ void write_record() {
 				std::fprintf(f, "pointee\t%s+%#x\t%" PRIu64 "\n", where.first->c_str(), where.second, count);
 		}
 	}
-	std::fclose(f);
+	const bool failed = std::ferror(f) != 0;
+	const int closed = std::fclose(f);
+	std::error_code error;
+	if (!failed && !closed) std::filesystem::rename(temporary, r.out, error);
+	if (failed || closed || error) {
+		RC_ERROR("CIV3R_RANGES: cannot finish %s", r.out.c_str());
+		std::_Exit(1);
+	}
 }
 
 void setup_record() {
@@ -1216,8 +1231,13 @@ void walk_ranges() {
 
 // Whether the heap object of an Instance's check still holds what the walk
 // saw there.
-bool still_there(uint32_t check_addr, uint32_t check) {
-	return !check_addr || (rc::vm_is_committed(check_addr, 4) && rc::rd32(rc::mem(), check_addr) == check);
+bool still_there(const Instance& instance, bool check_allocation = true) {
+	if (instance.allocation.generation) {
+		if (check_allocation && !hle::autotest::allocation_alive(instance.allocation, instance.addr, instance.size)) return false;
+	} else if (!instance.fixed) {
+		return false;
+	}
+	return !instance.check_addr || (rc::vm_is_committed(instance.check_addr, 4) && rc::rd32(rc::mem(), instance.check_addr) == instance.check);
 }
 
 // The innermost object of the last walk that `a` is in, as its base and
@@ -1232,7 +1252,7 @@ const Instance* pointee(uint32_t a) {
 		--it;
 		if (a - it->addr < it->size) best = &*it;
 	}
-	if (!best || !still_there(best->check_addr, best->check)) return nullptr;
+	if (!best || !still_there(*best)) return nullptr;
 	return best;
 }
 
@@ -1264,14 +1284,15 @@ void ranges_call(const char* name, const rc::Cpu& c) {
 		const bool pointer = size == 4 && is_address(v);
 		in.add(v, size, pointer);
 		if (!pointer) return;
-		if (in.last != v || in.last_walk != r.ranges.walks || !still_there(in.last_check_addr, in.last_check)) {
+		const uint64_t allocation_revision = hle::autotest::allocation_revision();
+		if (in.last != v || in.last_walk != r.ranges.walks || (in.last_instance && !still_there(*in.last_instance, in.last_allocation_revision != allocation_revision))) {
 			in.last = v;
 			in.last_walk = r.ranges.walks;
 			const Instance* at = pointee(v);
 			in.last_pointee = at ? std::pair{at->key, v - at->addr} : std::pair<const std::string*, uint32_t>{nullptr, 0};
-			in.last_check_addr = at ? at->check_addr : 0;
-			in.last_check = at ? at->check : 0;
+			in.last_instance = at;
 		}
+		in.last_allocation_revision = allocation_revision;
 		if (in.last_pointee.first) ++in.pointees[in.last_pointee];
 	};
 	add(fs.fixed[0], c.eax, 4);

@@ -110,6 +110,8 @@ pub struct Allow {
     pub initial: &'static [InitialBytes],
     pub within: &'static [Within],
     pub known_fill: bool,
+    /// A path-only departure must also name the original's exact output stores.
+    pub fill_stores: &'static [i64],
 }
 
 pub const NONE: Allow = Allow {
@@ -126,13 +128,54 @@ pub const NONE: Allow = Allow {
     initial: &[],
     within: &[],
     known_fill: false,
+    fill_stores: &[],
 };
+
+/// Counts are a regression signal only where the outcome is independent of
+/// bytes the original never set. Such bytes can equal the rewrite's value by
+/// accident; the entry's path and output checks still apply to every state.
+pub enum Count {
+    Recorded(i64),
+    Unset { recorded: i64, why: &'static str },
+}
+
+impl Count {
+    pub fn mismatch(&self, actual: i64, filtered: bool) -> bool {
+        match self {
+            Self::Recorded(n) => actual > *n || actual == 0 && *n != 0 && !filtered,
+            Self::Unset { .. } => false,
+        }
+    }
+
+    pub fn recorded(&self) -> i64 {
+        match self {
+            Self::Recorded(n) | Self::Unset { recorded: n, .. } => *n,
+        }
+    }
+}
 
 pub struct Known {
     pub pattern: &'static str,
     pub reason: &'static str,
     pub allow: Allow,
-    pub states: i64,
+    pub states: Count,
+}
+
+#[cfg(test)]
+mod count_tests {
+    use super::Count;
+
+    #[test]
+    fn only_unset_outcomes_have_variable_counts() {
+        let fixed = Count::Recorded(5);
+        assert!(fixed.mismatch(6, false));
+        assert!(fixed.mismatch(0, false));
+        assert!(!fixed.mismatch(3, false));
+        assert!(!fixed.mismatch(0, true));
+        let unset = Count::Unset { recorded: 5, why: "a synthetic unset local may equal the replacement" };
+        assert!(!unset.mismatch(6, false));
+        assert!(!unset.mismatch(0, false));
+    }
 }
 
 fn compiled() -> &'static [Regex] {
@@ -231,21 +274,40 @@ pub fn crc32(data: &[u8]) -> u32 {
     !c
 }
 
-/// The driver's spec lines for an allowance, with `places` the named globals'
-/// places in the tester and `copies` the copies of game functions in the
-/// test's code, where Ran's addresses are.
-pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> Vec<String> {
-    let mut out = vec![format!("A {} {}", signed_hex(a.kinds), signed_hex(a.fsw))];
+/// Check the same fill boundary for both typed tests and replay specs.
+pub fn validate_fill(a: &Allow) {
+    assert!(a.fill_stores.is_empty() || a.known_fill, "fill stores need known_fill");
     if a.known_fill {
+        let stores = !a.fill_stores.is_empty() && a.when.iter().all(|r| !r.all.is_empty() && !r.none.is_empty());
         assert!(
-            !(a.initial.is_empty() && a.within.is_empty()) && !a.when.is_empty() && a.kinds == 0 && a.fsw == 0 && a.st.is_empty() && a.mem.is_empty() && a.calls.is_empty(),
-            "a known fill needs exact initial bytes or a global's range and a path, and only named register/range outputs"
+            !a.when.is_empty() && a.when.iter().all(|r| !r.all.is_empty() || !r.starts.is_empty()) && a.kinds == 0 && a.fsw == 0 && a.st.is_empty() && a.mem.is_empty() && a.calls.is_empty(),
+            "a known fill needs a positive path condition and only named register/range outputs"
         );
         assert!(
-            !a.ranges.iter().any(|r| matches!(r.base, Base::Vtable(_) | Base::Items(..) | Base::Elements(..) | Base::FieldElements(..))),
+            stores || !a.ranges.iter().any(|r| matches!(r.base, Base::Vtable(_) | Base::Items(..) | Base::Elements(..) | Base::FieldElements(..))),
             "a known fill names exact output ranges, not every object of a class"
         );
+        assert!(!stores || a.regs.is_empty() && a.reg_bits.is_empty(), "store-qualified fills allow only memory outputs");
+    }
+}
+
+/// Every relocated instruction corresponding to an original address.
+pub fn relocated(game: i64, copies: &[Snip]) -> impl Iterator<Item = i64> + '_ {
+    copies.iter().filter_map(move |s| {
+        let (lo, entry_off, size) = s.copy_of.unwrap();
+        (lo <= game && game < lo + size).then(|| s.entry() - entry_off + game - lo)
+    })
+}
+
+/// The driver's spec lines, with globals and instruction addresses relocated.
+pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> Vec<String> {
+    validate_fill(a);
+    let mut out = vec![format!("A {} {}", signed_hex(a.kinds), signed_hex(a.fsw))];
+    if a.known_fill {
         out.push("f".to_owned());
+        for pc in a.fill_stores.iter().flat_map(|pc| relocated(*pc, copies)) {
+            out.push(format!("h {pc:x}"));
+        }
     }
     for t in a.st {
         out.push(format!("P {} {:x} {}", signed_hex(t.st), mode(t.mode), signed_hex(t.ulps)));

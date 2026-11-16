@@ -537,7 +537,7 @@ impl Test {
     /// Its states from the start, for a run with `nstates` a test.
     pub fn states(&self, seed: i64, nstates: usize) -> States<'_> {
         let (n, end) = self.state_counts(nstates);
-        States { test: self, rng: self.state_rng(seed), state: State::default(), k: 0, n, end }
+        States { test: self, rng: self.state_rng(seed), state: State::default(), k: 0, n, end, proof: crate::proof::Proof::new(self, seed) }
     }
 
     /// The spec lines of a test before its states: its T line
@@ -608,6 +608,7 @@ pub struct States<'a> {
     k: usize,
     n: usize,
     end: usize,
+    proof: Option<crate::proof::Proof>,
 }
 
 impl States<'_> {
@@ -621,6 +622,7 @@ impl States<'_> {
         if let Err(e) = g.make(&mut self.rng, self.k, &mut self.state) {
             panic!("{} | {}, state {}: {e:?}", t.group, t.desc, self.k);
         }
+        if let Some(proof) = &mut self.proof { proof.state(&self.state, &self.rng); }
         self.k += 1;
         Some(&mut self.state)
     }

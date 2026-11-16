@@ -18,6 +18,7 @@
 // SDL_Renderer cannot vsync without blocking, so it is only paced.
 
 #include "hle/display.h"
+#include "profile.h"
 
 #include "hle/config.h"
 #include "hle/overlay.h"
@@ -797,6 +798,7 @@ void damage(int x, int y, int w, int h) {
 }
 
 void present(bool force) {
+	profile::Span measured(profile::Phase::Present);
 	// The shadow check's copy shares the game's GPU device and window.
 	if (rc::in_shadow_copy()) return;
 	std::lock_guard lk(g_lock);

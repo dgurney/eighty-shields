@@ -10,6 +10,7 @@ pub mod play;
 pub mod save;
 pub mod seeds;
 pub mod sessions;
+pub mod usage;
 
 use play::{Job, LogDirs, Options};
 use std::path::{Path, PathBuf};

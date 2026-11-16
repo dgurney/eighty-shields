@@ -51,6 +51,16 @@ pub struct LogDirs {
 }
 
 impl LogDirs {
+    /// Paired checks keep each executable's audit/range/coverage evidence.
+    pub fn child(&self, side: &str) -> LogDirs {
+        let child = |p: &Option<PathBuf>| p.as_ref().map(|p| p.join(side));
+        LogDirs {
+            stack_audit: child(&self.stack_audit), heap_audit: child(&self.heap_audit),
+            coverage: child(&self.coverage), shadow: child(&self.shadow), ranges: child(&self.ranges),
+            value_dump: child(&self.value_dump), value_coverage: child(&self.value_coverage),
+        }
+    }
+
     pub fn from_env() -> LogDirs {
         let dir = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
         LogDirs {
@@ -149,7 +159,7 @@ pub fn autosaves(overlay: &Path) -> Vec<PathBuf> {
 }
 
 /// Plays a session with the executable, into `dir`, and says what it left.
-pub fn session(exe: &Path, s: &Session, o: &Options, dir: &Path) -> Result<Report, String> {
+fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path>) -> Result<(std::process::ExitStatus, String, PathBuf), String> {
     let overlay = dir.join("overlay");
     set_up(s, o, &overlay)?;
     let log_path = dir.join("log");
@@ -163,6 +173,8 @@ pub fn session(exe: &Path, s: &Session, o: &Options, dir: &Path) -> Result<Repor
         .stdin(Stdio::null())
         .stdout(log.try_clone().map_err(|e| e.to_string())?)
         .stderr(log);
+    if let Some(plan) = prefix { cmd.env("CIV3R_PREFIX_PLAN", plan); }
+    else { cmd.env_remove("CIV3R_PREFIX_PLAN"); }
     if o.watch {
         // The scripts click where the game's screen is 1024x768, as on the offscreen
         // display, whatever the window.
@@ -171,6 +183,10 @@ pub fn session(exe: &Path, s: &Session, o: &Options, dir: &Path) -> Result<Repor
         cmd.env("CIV3R_WATCH", "1").env("CIV3R_SETTINGS", settings);
     } else {
         cmd.env("SDL_VIDEO_DRIVER", "offscreen").env("SDL_AUDIO_DRIVER", "dummy").env("CIV3R_HEADLESS", "1");
+        // SDL initializes D-Bus even with offscreen video. Headless playback has
+        // no desktop services; prevent its persistent external connection from
+        // entering a prefix snapshot (or the deterministic test's inputs).
+        cmd.env("DBUS_SESSION_BUS_ADDRESS", "disabled:").env("DBUS_SYSTEM_BUS_ADDRESS", "disabled:");
     }
     if !o.memory {
         cmd.env("CIV3R_NO_MEMORY_HASH", "1");
@@ -197,10 +213,15 @@ pub fn session(exe: &Path, s: &Session, o: &Options, dir: &Path) -> Result<Repor
             cmd.env(var, v);
         }
     }
-    let status = cmd.status().map_err(|e| format!("{}: {e}", exe.display()))?;
+    let status = crate::usage::status(&mut cmd, &format!("golden-session:{n}")).map_err(|e| format!("{}: {e}", exe.display()))?;
     let text = String::from_utf8_lossy(&io(&log_path, std::fs::read(&log_path))?).into_owned();
+    Ok((status, text, overlay))
+}
+
+pub fn session(exe: &Path, s: &Session, o: &Options, dir: &Path) -> Result<Report, String> {
+    let (status, text, overlay) = launch(exe, s, o, dir, None)?;
     if !status.success() {
-        return Ok(Report { lines: Vec::new(), error: Some(format!("{}\n{n}: the game failed", tail(&text))) });
+        return Ok(Report { lines: Vec::new(), error: Some(format!("{}\n{}: the game failed", tail(&text), s.name)) });
     }
     report(s, o, &overlay, &text)
 }
@@ -236,7 +257,8 @@ fn report(s: &Session, o: &Options, overlay: &Path, log: &str) -> Result<Report,
         return Ok(r);
     }
     for (k, path) in saves.iter().chain(&saved).enumerate() {
-        r.lines.push(format!("{n}: save {} {}", save::hash(path, o.unset)?, path.file_name().unwrap().to_string_lossy()));
+        let hash = crate::usage::measure("save-normalize-hash", || save::hash(path, o.unset))?;
+        r.lines.push(format!("{n}: save {hash} {}", path.file_name().unwrap().to_string_lossy()));
         if let Some(keep) = &o.keep_saves {
             io(keep, std::fs::create_dir_all(keep))?;
             let name = if k >= saves.len() {
@@ -274,9 +296,126 @@ pub struct Job<'a> {
     pub tag: String,
 }
 
+fn steps(s: &Session) -> Vec<&str> {
+    s.script.split(';').map(str::trim).filter(|s| !s.is_empty()).collect()
+}
+
+fn same_fixture(a: &Job, b: &Job) -> bool {
+    a.exe == b.exe && std::ptr::eq(a.options, b.options)
+        && a.session.save == b.session.save && a.session.seed == b.session.seed
+        && a.session.seeded == b.session.seeded && a.session.ini == b.session.ini
+        && steps(a.session).first() == steps(b.session).first()
+}
+
+fn prefix_rejection(o: &Options) -> Option<String> {
+    if !cfg!(target_os = "linux") { return Some("requires Linux".into()); }
+    if o.watch { return Some("watch mode".into()); }
+    let l = &o.logs;
+    if [&l.stack_audit, &l.heap_audit, &l.coverage, &l.shadow, &l.ranges, &l.value_dump, &l.value_coverage].iter().any(|v| v.is_some()) {
+        return Some("audit or coverage logs require fresh processes".into());
+    }
+    // New instrumentation needs explicit resource/counter ownership first.
+    let unknown: Vec<_> = std::env::vars_os().filter_map(|(k, _)| {
+        let k = k.to_string_lossy();
+        (k.starts_with("CIV3R_") && !matches!(&*k, "CIV3R_JOBS" | "CIV3R_HEAVY" | "CIV3R_HEAVY_OWNER" | "CIV3R_HEAVY_PID" | "CIV3R_BOAT_RUN" | "CIV3R_BOAT_LOCK_FD" | "CIV3R_GOLDEN_WORK" | "CIV3R_PREFIX_REPLAY" | "CIV3R_PREFIX_CROSSCHECK" | "CIV3R_PROFILE" | "CIV3R_PROFILE_EVERY" | "CIV3R_SETTINGS")).then(|| k.into_owned())
+    }).collect();
+    (!unknown.is_empty()).then(|| format!("unsupported instrumentation: {}", unknown.join(", ")))
+}
+
+fn groups(jobs: &[Job]) -> Vec<Vec<usize>> {
+    let enabled = !std::env::var("CIV3R_PREFIX_REPLAY").is_ok_and(|s| s == "0");
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    let mut declined = std::collections::BTreeSet::new();
+    for (k, j) in jobs.iter().enumerate() {
+        let safe = enabled && match prefix_rejection(j.options) {
+            None => true,
+            Some(reason) => {
+                if declined.insert(j.options as *const Options as usize) {
+                    eprintln!("prefix replay fallback: {reason}");
+                }
+                false
+            }
+        };
+        if safe {
+            if let Some(g) = groups.iter_mut().find(|g| same_fixture(&jobs[g[0]], j)) {
+                g.push(k);
+                continue;
+            }
+        }
+        groups.push(vec![k]);
+    }
+    if enabled {
+        eprintln!("prefix replay: {} candidate groups for {} sessions", groups.iter().filter(|g| g.len() > 1).count(), jobs.len());
+    }
+    groups
+}
+
+fn prefix_group(jobs: &[Job], group: &[usize]) -> Result<Option<Vec<Report>>, String> {
+    if group.len() < 2 { return Ok(None); }
+    if group.iter().any(|k| jobs[*k].session.script.trim_start().starts_with('@')) { return Ok(None); }
+    let first = &jobs[group[0]];
+    let all: Vec<Vec<&str>> = group.iter().map(|k| steps(jobs[*k].session)).collect();
+    let mut cut = 0;
+    for k in 0..all.iter().map(Vec::len).min().unwrap() {
+        if !all.iter().all(|s| s[k] == all[0][k]) || all[0][k] == "quit" { break; }
+        cut += 1;
+    }
+    cut = cut.min(all.iter().map(Vec::len).min().unwrap().saturating_sub(1));
+    if cut == 0 || all.iter().flatten().any(|s| s.starts_with("shot ") || s.starts_with("pshot ") || s.starts_with("dialog ") || s.split_whitespace().next().is_some_and(|w| w.parse::<u64>().is_ok())) { return Ok(None); }
+    let root = first.options.work.join(format!("prefix-{}{}", first.tag, first.session.name));
+    std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    let mut plan = format!("{cut}\n");
+    let mut dirs = Vec::new();
+    for (n, k) in group.iter().enumerate() {
+        let j = &jobs[*k];
+        let dir = j.options.work.join(format!("{}{}", j.tag, j.session.name));
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let suffix = dir.join("suffix.txt");
+        std::fs::write(&suffix, all[n][cut..].join(";")).map_err(|e| e.to_string())?;
+        let line = format!("{}\t{}\t{}\n", dir.join("overlay").display(), suffix.display(), dir.join("branch.log").display());
+        if line.matches('\t').count() != 2 || line.matches('\n').count() != 1 { return Err("prefix paths contain a tab or newline".into()); }
+        plan.push_str(&line);
+        dirs.push(dir);
+    }
+    let plan_path = root.join("plan.tsv");
+    std::fs::write(&plan_path, plan).map_err(|e| e.to_string())?;
+    let (status, prefix, _) = launch(first.exe, first.session, first.options, &root, Some(&plan_path))?;
+    if status.code() == Some(77) {
+        eprintln!("{}: fresh replay fallback: {}", first.session.name, prefix.lines().last().unwrap_or("snapshot unavailable"));
+        let _ = std::fs::remove_dir_all(root);
+        return Ok(None);
+    }
+    let crosscheck = std::env::var("CIV3R_PREFIX_CROSSCHECK").is_ok_and(|s| s == "1");
+    let mut out = Vec::new();
+    for (k, dir) in group.iter().zip(&dirs) {
+        let j = &jobs[*k];
+        let log = std::fs::read_to_string(dir.join("branch.log")).unwrap_or_default();
+        let code = std::fs::read_to_string(dir.join("branch.log.status")).unwrap_or_default();
+        let mut r = if code.split_whitespace().next() == Some("0") {
+            report(j.session, j.options, &dir.join("overlay"), &format!("{prefix}{log}"))?
+        } else { Report { lines: Vec::new(), error: Some(format!("{}\n{}\nprefix branch {} failed", tail(&prefix), tail(&log), j.session.name)) } };
+        if crosscheck {
+            let fresh = dir.join("fresh");
+            std::fs::create_dir(&fresh).map_err(|e| e.to_string())?;
+            let cold = session(j.exe, j.session, j.options, &fresh)?;
+            if r.lines != cold.lines || r.error != cold.error {
+                r.error = Some(format!("prefix/fresh disagreement in {}\nprefix: {:?}\nfresh: {:?}", j.session.name, r, cold));
+            }
+        }
+        out.push(r);
+    }
+    if !status.success() && out.iter().all(|r| r.error.is_none()) {
+        out[0].error = Some(format!("prefix root failed: {status}\n{}", tail(&prefix)));
+    }
+    eprintln!("prefix replay: {}{} shared {cut} steps for {} sessions{}", first.tag, first.session.name, group.len(), if crosscheck { "; fresh crosscheck" } else { "" });
+    let _ = std::fs::remove_dir_all(root);
+    Ok(Some(out))
+}
+
 /// Plays the jobs, as many at once as `jobs`, refilling a slot as soon as a game ends;
 /// the reports are in the jobs' order.
 pub fn all(jobs: &[Job], max: usize) -> Vec<Report> {
+    let groups = groups(jobs);
     let next = AtomicUsize::new(0);
     let results: Mutex<Vec<Option<Report>>> = Mutex::new(jobs.iter().map(|_| None).collect());
     std::thread::scope(|scope| {
@@ -284,13 +423,20 @@ pub fn all(jobs: &[Job], max: usize) -> Vec<Report> {
             scope.spawn(|| {
                 loop {
                     let k = next.fetch_add(1, Ordering::Relaxed);
-                    let Some(j) = jobs.get(k) else { return };
-                    let dir = j.options.work.join(format!("{}{}", j.tag, j.session.name));
-                    let r = std::fs::create_dir_all(&dir).map_err(|e| e.to_string()).and_then(|()| session(j.exe, j.session, j.options, &dir));
-                    let r = r.unwrap_or_else(|e| Report { lines: Vec::new(), error: Some(e) });
-                    // The overlay's bytes are hashed; the disk is the next session's.
-                    let _ = std::fs::remove_dir_all(&dir);
-                    results.lock().unwrap()[k] = Some(r);
+                    let Some(group) = groups.get(k) else { return };
+                    let played = prefix_group(jobs, group);
+                    for (n, id) in group.iter().enumerate() {
+                        let j = &jobs[*id];
+                        let dir = j.options.work.join(format!("{}{}", j.tag, j.session.name));
+                        let r = match &played {
+                            Ok(Some(reports)) => Ok(reports[n].clone()),
+                            Ok(None) => std::fs::create_dir_all(&dir).map_err(|e| e.to_string()).and_then(|()| session(j.exe, j.session, j.options, &dir)),
+                            Err(e) => Err(e.clone()),
+                        };
+                        let r = r.unwrap_or_else(|e| Report { lines: Vec::new(), error: Some(e) });
+                        let _ = std::fs::remove_dir_all(&dir);
+                        results.lock().unwrap()[*id] = Some(r);
+                    }
                 }
             });
         }
@@ -306,5 +452,37 @@ mod tests {
     fn finds_hashes_as_the_log_has_them() {
         let log = "[ 1.0] info  autotest: state hash 00ff\n[ 1.0] info  autotest: value hash abc (3 pointers hashed as not null)\nnothing\n[ 1.1] info  autotest: screen hash 12\n";
         assert_eq!(hashes_in(log), [("state", "00ff"), ("value", "abc"), ("screen", "12")]);
+    }
+
+    #[test]
+    fn snapshot_identity_separates_executables_and_every_fixture_input() {
+        let o = Options::default();
+        let s = Session { script: "wait idle;hash;quit".into(), save: Some("save.SAV".into()), seed: Some("seed.SAV".into()), seeded: vec!["1000".into()], ini: vec!["AutosaveInterval=1".into()], ..Session::default() };
+        let a = Job { exe: Path::new("on"), session: &s, options: &o, tag: String::new() };
+        let b = Job { exe: Path::new("off"), session: &s, options: &o, tag: String::new() };
+        assert!(!same_fixture(&a, &b));
+        for field in 0..5 {
+            let mut changed = s.clone();
+            match field {
+                0 => changed.save = Some("other.SAV".into()),
+                1 => changed.seed = Some("other.SAV".into()),
+                2 => changed.seeded.push("1001".into()),
+                3 => changed.ini.push("AutoSave=0".into()),
+                _ => changed.script = "wait 1;hash;quit".into(),
+            }
+            let b = Job { exe: a.exe, session: &changed, options: &o, tag: String::new() };
+            assert!(!same_fixture(&a, &b));
+        }
+        let other = Options::default();
+        assert!(!same_fixture(&a, &Job { exe: a.exe, session: &s, options: &other, tag: String::new() }));
+    }
+
+    #[test]
+    fn paired_checks_keep_separate_evidence_paths() {
+        let logs = LogDirs { ranges: Some("records".into()), coverage: Some("coverage".into()), ..LogDirs::default() };
+        assert_eq!(logs.child("on").ranges, Some(PathBuf::from("records/on")));
+        assert_eq!(logs.child("off").ranges, Some(PathBuf::from("records/off")));
+        assert_eq!(logs.child("off").coverage, Some(PathBuf::from("coverage/off")));
+        assert_eq!(logs.child("on").shadow, None);
     }
 }

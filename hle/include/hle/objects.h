@@ -48,6 +48,14 @@ bool handle_close(uint32_t h);
 std::shared_ptr<KObject> find_named(const std::string& name);
 bool add_named(const std::string& name, std::shared_ptr<KObject> obj);
 
+#ifndef _WIN32
+// A single-threaded prefix child keeps the guest objects but takes their names
+// in its new overlay's namespace, without releasing the parent's locks.
+std::vector<int> name_descriptors();
+void move_names();
+void release_names_for_exit();
+#endif
+
 constexpr uint32_t WAIT_OBJECT_0 = 0;
 constexpr uint32_t WAIT_ABANDONED = 0x80;
 constexpr uint32_t WAIT_TIMEOUT = 0x102;

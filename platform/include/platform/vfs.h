@@ -80,6 +80,9 @@ bool set_cwd(std::string_view guest);
 // renaming or deleting entries).
 void invalidate(const fs::path& host_dir);
 
+// Makes a private snapshot's copy of the overlay current, dropping cached listings.
+void move_overlay(const fs::path& dir);
+
 bool wildcard_match(std::string_view pattern, std::string_view name); // case-insensitive
 
 #ifdef CIV3_SHADOW
@@ -92,8 +95,6 @@ void set_change_hook(void (*hook)(bool outside));
 void changing(bool outside);
 // The install's files that the overlay hides, by their lower-cased paths.
 std::vector<std::string> whiteouts();
-// Makes `dir`, a copy of the overlay, the overlay, with no cached listings.
-void move_overlay(const fs::path& dir);
 #endif
 
 } // namespace platform::vfs

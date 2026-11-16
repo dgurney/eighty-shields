@@ -797,14 +797,14 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
     let any_fills = input.slots.iter().any(|s| s.has_fills != 0);
     let fill_groups: Vec<(&str, [u64; 5])> = by_fill_group.iter().filter(|(_, c)| c[1] != 0).map(|(g, c)| (*g, *c)).collect();
 
-    // In the default run, a known difference that shows up in more states than
-    // recorded is a regression, and one that no longer shows up is a stale entry
-    // (entries recorded with 0 only occur in larger runs).
+    // Counts independent of unset values are a regression signal in the default
+    // run. Count::Unset keeps the precise per-state allowance, with evidence why
+    // its sample count cannot bound another code/stack layout.
     let mut miscounted = Vec::new();
     if args.default_run {
         for kn in KNOWN {
             let n = known_states.get(kn.pattern).copied().unwrap_or(0) as i64;
-            if n > kn.states || (n == 0 && kn.states != 0 && args.filter.is_none()) {
+            if kn.states.mismatch(n, args.filter.is_some()) {
                 miscounted.push((kn, n));
             }
         }
@@ -894,7 +894,14 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
         summary.push(format!("tests without a result (driver crash?): {missing}"));
     }
     for (kn, n) in &miscounted {
-        summary.push(format!("known difference in {n} states, recorded {} for the default run (known.rs): {}", kn.states, kn.pattern));
+        summary.push(format!("known difference in {n} states, recorded {} for the default run (known.rs): {}", kn.states.recorded(), kn.pattern));
+    }
+    for kn in KNOWN {
+        if let civ3_gen::known::Count::Unset { recorded, why } = &kn.states
+            && tests.iter().any(|t| t.known.is_some_and(|k| k.pattern == kn.pattern)) {
+            let n = known_states.get(kn.pattern).copied().unwrap_or(0);
+            summary.push(format!("known difference in {n} states (previous sample {recorded}, count not invariant): {} -- {why}", kn.pattern));
+        }
     }
     for (g, n) in uncompared_groups.iter().take(20) {
         summary.push(format!("{n} states the original does not run to its end: [overrides] {g} (states that no game makes; see where the original stopped below)"));

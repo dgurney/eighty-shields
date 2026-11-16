@@ -488,11 +488,18 @@ fn stubs() -> Vec<(String, Guest)> {
         // head says), in the static form nothing else uses here, so that memory compares it; of the tech tree's
         // (kind 0x14), but for the three bytes after its flag that nothing sets, and of a pillage (kind 0x61,
         // mp_send_pillage) the same after its bombard's flag, of which the receiver reads only the byte
-        // (0x00479e3b).
+        // (0x00479e3b). Rate changes (0x18, receiver 0x00477337) and improvement sales
+        // (0x43, 0x00470216) likewise read only their flag byte at 0x38. Chat (0x1f)
+        // goes through 0x00468b70 to message_log_add_chat (0x00554050), whose copy stops
+        // at the NUL (0x00554067..6f): the 256-byte text's remaining bytes are unread.
         ("mp_message_send".to_owned(), g(3, l(&["push esi", "push edi", "push ecx", "mov esi, dword ptr [esp+20]", "mov ecx, dword ptr [esi]",
             "sub ecx, 0x30", "shr ecx, 2", "add esi, 0x30", "lea edi, dword ptr [{tech_tree}]", "rep movsd",
-            "mov esi, dword ptr [esp+20]", "cmp dword ptr [esi+4], 0x14", "jne 1f", "and dword ptr [{tech_tree}+8], 0xff", "1:",
-            "cmp dword ptr [esi+4], 0x61", "jne 2f", "and dword ptr [{tech_tree}], 0xff", "2:",
+            "mov esi, dword ptr [esp+20]", "cmp dword ptr [esi+4], 0x14", "je 1f", "cmp dword ptr [esi+4], 0x18", "je 1f",
+            "cmp dword ptr [esi+4], 0x43", "jne 2f", "1:", "and dword ptr [{tech_tree}+8], 0xff", "2:",
+            "cmp dword ptr [esi+4], 0x61", "jne 3f", "and dword ptr [{tech_tree}], 0xff", "3:",
+            "cmp dword ptr [esi+4], 0x1f", "jne 6f", "cmp dword ptr [esi], 0x134", "jne 6f",
+            "lea edi, dword ptr [{tech_tree}+4]", "mov ecx, 0x100", "4:", "dec ecx", "cmp byte ptr [edi], 0", "lea edi, [edi+1]", "je 5f",
+            "test ecx, ecx", "jnz 4b", "jmp 6f", "5:", "push eax", "xor eax, eax", "rep stosb", "pop eax", "6:",
             "pop ecx", "pop edi", "pop esi", "ret"])).game()),
         ("tech_tree_destruct".to_owned(), g(0, rl(&["ret"])).this().game()),
     ]

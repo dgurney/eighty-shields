@@ -10,8 +10,13 @@ use crate::pe::Image;
 use crate::util::{RecompileError, Res, data_dir, repo_root};
 use std::collections::BTreeMap;
 
-const MAGIC: &[u8; 8] = b"CIV3RNG1";
+const MAGIC: &[u8; 8] = b"CIV3RNG2";
+const LEGACY_MAGIC: &[u8; 8] = b"CIV3RNG1";
 const GENERATED: &str = "tools/tests/ranges.sh (recomp ranges merge): the golden master's sessions' values of the hand-written functions' inputs";
+
+pub fn dump(data: &[u8]) -> Option<Res<String>> {
+    (data.starts_with(MAGIC) || data.starts_with(LEGACY_MAGIC)).then(|| unpack(data).map(|(text, sessions)| format!("# {sessions} sessions\n{text}")))
+}
 
 /// A bound of a field: as a session wrote it, an integer or a float. A float that
 /// prints as an integer stays one, as the record has always held it.
@@ -96,6 +101,21 @@ struct Base {
 }
 
 #[derive(Default)]
+struct Pointees {
+    pointers: u64,
+    places: BTreeMap<String, u64>,
+}
+
+impl Pointees {
+    fn add(&mut self, pointers: u64, places: BTreeMap<String, u64>) {
+        self.pointers += pointers;
+        for (place, n) in places {
+            *self.places.entry(place).or_default() += n;
+        }
+    }
+}
+
+#[derive(Default)]
 struct Input {
     n: u64,
     nulls: u64,
@@ -105,6 +125,30 @@ struct Input {
     hi: Option<i64>,
     values: Option<Values>,
     pointees: BTreeMap<String, u64>,
+    pointee_source: u32,
+    pointee_pointers: u64,
+    historical: BTreeMap<u32, Pointees>,
+}
+
+impl Input {
+    fn add_pointees(&mut self, source: u32, pointers: u64, places: BTreeMap<String, u64>) {
+        if source < self.pointee_source {
+            self.historical.entry(source).or_default().add(pointers, places);
+            return;
+        }
+        if source > self.pointee_source {
+            if self.pointee_pointers != 0 || !self.pointees.is_empty() {
+                self.historical.entry(self.pointee_source).or_default()
+                    .add(self.pointee_pointers, std::mem::take(&mut self.pointees));
+            }
+            self.pointee_source = source;
+            self.pointee_pointers = 0;
+        }
+        self.pointee_pointers += pointers;
+        for (place, n) in places {
+            *self.pointees.entry(place).or_default() += n;
+        }
+    }
 }
 
 #[derive(Default)]
@@ -207,14 +251,17 @@ impl Record {
     /// `stale`.
     fn add(&mut self, text: &str, current: &Current, stale: &mut std::collections::BTreeSet<(String, String)>) -> Res<()> {
         self.sessions += 1;
-        let (mut base, mut function, mut input) = (String::new(), String::new(), String::new());
-        for line in text.lines() {
+        let (mut base, mut function) = (String::new(), String::new());
+        let mut recorder = 0;
+        let mut lines = text.lines().peekable();
+        while let Some(line) = lines.next() {
             let f: Vec<&str> = line.split('\t').collect();
             match f.as_slice() {
                 ["record", walks, calls] => {
                     self.walks += number::<u64>(walks)?;
                     self.calls += number::<u64>(calls)?;
                 }
+                ["recorder", version] => recorder = number(version)?,
                 ["base", key, kind, parent, addr, size, offset, n, dims] => {
                     base = (*key).to_owned();
                     let o = self.bases.entry(base.clone()).or_insert_with(|| Base {
@@ -255,18 +302,34 @@ impl Record {
                     self.functions.entry(function.clone()).or_default().calls += number::<u64>(calls)?;
                 }
                 ["input", name, n, nulls, pointers, scalars, rest @ ..] => {
-                    input = (*name).to_owned();
-                    let i = self.functions.get_mut(&function).ok_or_else(|| RecompileError("an input before its function".into()))?.inputs.entry(input.clone()).or_default();
+                    let i = self.functions.get_mut(&function).ok_or_else(|| RecompileError("an input before its function".into()))?.inputs.entry((*name).to_owned()).or_default();
                     i.n += number::<u64>(n)?;
                     i.nulls += number::<u64>(nulls)?;
                     i.pointers += number::<u64>(pointers)?;
                     add_input_range(i, number(scalars)?, rest)?;
+                    let mut source = recorder;
+                    let mut pointer_calls = number(pointers)?;
+                    let mut places = BTreeMap::new();
+                    let mut explicit = false;
+                    while lines.peek().is_some_and(|l| l.starts_with("pointee\t") || l.starts_with("pointee-source\t")) {
+                        let line = lines.next().unwrap();
+                        let parts: Vec<&str> = line.split('\t').collect();
+                        match parts.as_slice() {
+                            ["pointee-source", version, calls] => {
+                                if explicit || !places.is_empty() {
+                                    i.add_pointees(source, pointer_calls, std::mem::take(&mut places));
+                                }
+                                source = number(version)?;
+                                pointer_calls = number(calls)?;
+                                explicit = true;
+                            }
+                            ["pointee", place, n] => *places.entry((*place).to_owned()).or_default() += number::<u64>(n)?,
+                            _ => return Err(RecompileError(format!("what is {line}?"))),
+                        }
+                    }
+                    i.add_pointees(source, pointer_calls, places);
                 }
                 ["declare", _] => {}
-                ["pointee", place, n] => {
-                    let i = self.functions.get_mut(&function).and_then(|o| o.inputs.get_mut(&input)).ok_or_else(|| RecompileError("a pointee before its input".into()))?;
-                    *i.pointees.entry((*place).to_owned()).or_default() += number::<u64>(n)?;
-                }
                 _ => return Err(RecompileError(format!("what is {line}?"))),
             }
         }
@@ -344,6 +407,18 @@ impl Record {
                 if !r.pointees.is_empty() {
                     w.u(r.pointees.len() as u64);
                     for (place, n) in &r.pointees {
+                        w.string(place);
+                        w.u(*n);
+                    }
+                }
+                w.u(r.pointee_source as u64);
+                w.u(r.pointee_pointers);
+                w.u(r.historical.len() as u64);
+                for (source, historical) in &r.historical {
+                    w.u(*source as u64);
+                    w.u(historical.pointers);
+                    w.u(historical.places.len() as u64);
+                    for (place, n) in &historical.places {
                         w.string(place);
                         w.u(*n);
                     }
@@ -428,7 +503,9 @@ fn unpack(data: &[u8]) -> Res<(String, u64)> {
             Ok(f64::from_le_bytes(b).to_string())
         }
     }
-    let body = data.strip_prefix(MAGIC).ok_or_else(|| RecompileError("that is no record".into()))?;
+    let versioned = data.starts_with(MAGIC);
+    let body = data.strip_prefix(MAGIC).or_else(|| data.strip_prefix(LEGACY_MAGIC))
+        .ok_or_else(|| RecompileError("that is no record".into()))?;
     let mut r = Reader { data: body, at: 0, strings: Vec::new() };
     for _ in 0..r.u()? {
         let n = r.u()? as usize;
@@ -482,10 +559,26 @@ fn unpack(data: &[u8]) -> Res<(String, u64)> {
             } else {
                 writeln!(out, "input\t{input}\t{n}\t{nulls}\t{pointers}\t{scalars}").unwrap();
             }
+            let mut places = Vec::new();
             if flags & 8 != 0 {
                 for _ in 0..r.u()? {
                     let place = r.string()?;
-                    writeln!(out, "pointee\t{place}\t{}", r.u()?).unwrap();
+                    places.push((place, r.u()?));
+                }
+            }
+            let (source, calls) = if versioned { (r.u()?, r.u()?) } else { (0, pointers) };
+            writeln!(out, "pointee-source\t{source}\t{calls}").unwrap();
+            for (place, n) in places {
+                writeln!(out, "pointee\t{place}\t{n}").unwrap();
+            }
+            if versioned {
+                for _ in 0..r.u()? {
+                    let (source, calls) = (r.u()?, r.u()?);
+                    writeln!(out, "pointee-source\t{source}\t{calls}").unwrap();
+                    for _ in 0..r.u()? {
+                        let place = r.string()?;
+                        writeln!(out, "pointee\t{place}\t{}", r.u()?).unwrap();
+                    }
                 }
             }
         }
@@ -657,10 +750,12 @@ impl Record {
     /// the bases whose parent it is and the inputs' pointees into it.
     fn rename_base(&mut self, old: &str, new: &str) {
         for i in self.functions.values_mut().flat_map(|f| f.inputs.values_mut()) {
-            let moved: Vec<String> = i.pointees.keys().filter(|k| k.strip_prefix(old).is_some_and(|r| r.starts_with('+'))).cloned().collect();
-            for k in moved {
-                let n = i.pointees.remove(&k).expect("the pointee");
-                *i.pointees.entry(format!("{new}{}", &k[old.len()..])).or_default() += n;
+            for places in std::iter::once(&mut i.pointees).chain(i.historical.values_mut().map(|p| &mut p.places)) {
+                let moved: Vec<String> = places.keys().filter(|k| k.strip_prefix(old).is_some_and(|r| r.starts_with('+'))).cloned().collect();
+                for k in moved {
+                    let n = places.remove(&k).expect("the pointee");
+                    *places.entry(format!("{new}{}", &k[old.len()..])).or_default() += n;
+                }
             }
         }
         for b in self.bases.values_mut() {
@@ -963,6 +1058,65 @@ mod tests {
         r.add(old, &current, &mut stale).unwrap();
         r.add(new, &current, &mut stale).unwrap();
         (r, current, stale.into_iter().map(|(b, f)| format!("{b}|{f}")).collect())
+    }
+
+    #[test]
+    fn pointee_sources_preserve_history_without_downgrading_evidence() {
+        let old = "record\t1\t100\nfunction\tf\t100\ninput\tecx\t105\t0\t100\t5\t-9\t99\t-9,99\npointee\tunits[]+0x0\t100\n";
+        let new = "record\t1\t4\nrecorder\t1\nfunction\tf\t4\ninput\tecx\t4\t0\t4\t0\npointee\teffects[]+0x0\t3\n";
+        for (first, second) in [(old, new), (new, old)] {
+            let (r, _, _) = merged(first, second);
+            let input = &r.functions["f"].inputs["ecx"];
+            assert_eq!((input.n, input.lo, input.hi), (109, Some(-9), Some(99)));
+            assert_eq!((input.pointee_source, input.pointee_pointers), (1, 4));
+            assert_eq!(input.pointees.len(), 1);
+            assert_eq!(input.pointees["effects[]+0x0"], 3);
+            assert_eq!(input.historical[&0].pointers, 100);
+            assert_eq!(input.historical[&0].places["units[]+0x0"], 100);
+            let packed = r.pack();
+            let (text, sessions) = unpack(&packed).unwrap();
+            let mut roundtrip = Record::default();
+            roundtrip.add(&text, &Current::default(), &mut Default::default()).unwrap();
+            roundtrip.sessions = sessions;
+            assert_eq!(roundtrip.pack(), packed);
+        }
+    }
+
+    #[test]
+    fn trusted_unknown_pointees_replace_legacy_guesses() {
+        let old = "record\t1\t1\nfunction\tf\t1\ninput\tecx\t1\t0\t1\t0\npointee\tunits[]+0x0\t1\n";
+        let new = "record\t1\t1\nrecorder\t1\nfunction\tf\t1\ninput\tecx\t1\t0\t1\t0\n";
+        let (r, _, _) = merged(old, new);
+        let i = &r.functions["f"].inputs["ecx"];
+        assert!(i.pointees.is_empty());
+        assert_eq!((i.pointee_source, i.pointee_pointers), (1, 1));
+        assert_eq!(i.historical[&0].places.len(), 1);
+    }
+
+    #[test]
+    fn legacy_binary_keeps_its_bounds_and_unverified_pointees() {
+        let mut w = Writer::default();
+        w.string("legacy fixture");
+        for n in [1, 2, 3, 0, 1] { w.u(n); }
+        w.string("f"); w.u(2); w.u(1);
+        w.string("ecx");
+        for n in [2, 0, 1, 1] { w.u(n); }
+        w.body.push(1 | 2 | 8);
+        w.s(-9); w.s(99);
+        w.u(1); w.string("units[]+0x0"); w.u(1);
+        let mut legacy = LEGACY_MAGIC.to_vec();
+        let mut head = Writer::default();
+        head.u(w.strings.len() as u64);
+        for s in &w.strings { head.u(s.len() as u64); head.body.extend_from_slice(s.as_bytes()); }
+        legacy.extend(head.body); legacy.extend(w.body);
+        let (text, sessions) = unpack(&legacy).unwrap();
+        assert_eq!(sessions, 3);
+        let mut r = Record::default();
+        r.add(&text, &Current::default(), &mut Default::default()).unwrap();
+        let i = &r.functions["f"].inputs["ecx"];
+        assert_eq!((i.n, i.lo, i.hi), (2, Some(-9), Some(99)));
+        assert_eq!((i.pointee_source, i.pointee_pointers), (0, 1));
+        assert_eq!(i.pointees["units[]+0x0"], 1);
     }
 
     // A field the code renamed keeps the older record's values under its new name.

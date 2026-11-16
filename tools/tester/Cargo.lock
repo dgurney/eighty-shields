@@ -42,6 +42,7 @@ version = "0.1.0"
 dependencies = [
  "civ3-recomp",
  "iced-x86",
+ "libc",
  "rayon",
  "regex",
  "sha2",

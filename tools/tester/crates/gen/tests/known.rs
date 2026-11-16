@@ -21,6 +21,14 @@ fn serialization_rejects_an_empty_match() {
         initial: &[InitialBytes { base: InitialBase::Reg("eax"), data: b"", offset: 0 }],
         within: &[],
         known_fill: false,
+        fill_stores: &[],
     };
     spec_lines(&allow, &HashMap::new(), &[]);
+}
+
+#[test]
+fn every_known_fill_has_a_bounded_allowance() {
+    for k in civ3_gen::known::KNOWN {
+        civ3_gen::known::validate_fill(&k.allow);
+    }
 }

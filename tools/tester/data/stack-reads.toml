@@ -6,15 +6,24 @@
 #
 #   copy    copies the byte into a field nothing reads (the saves keep it)
 
-# The replay entry's setter (called by replay_add) copies the entry's last
-# byte from a local the caller leaves: the RPLE bytes 0x07 to 0x09 that a
-# saved game's replay holds unset (the RPLE write, 0x0058aca0, saves them). And
-# the inlined copy constructor of a DataIO's derived class copies the base's
-# last_error (+0x04) from a stack temporary, which the constructor leaves
-# and only fail sets (heap-reads.toml's copy
-# of the same field for the CITY read).
+# replay_add's list constructor (0x0058bea0) copies its caller's unset
+# allocator byte at 0x0058bea9 into the list (store 0x0058beab in
+# dead-copies.toml), an empty class's byte that no list operation reads.
+# The inlined DataIO copy at 0x004ab7b5 copies last_error (+0x04) from a
+# stack temporary, which the constructor leaves and only dataio_fail sets;
+# nothing reads it for a decision (heap-reads.toml's same CITY field).
 # And the unit's base constructor (0x005b2850) copies a byte of its frame
 # that it never writes (0x005b289a) into its escorters' vector's allocator,
 # an empty class's byte that nothing reads (dead-copies.toml's store at
 # 0x005b28a1).
-copy = [0x0058bea9, 0x004ab7b5, 0x005b289a]
+# world_climate copies its temporary date to game.date: dataio_assign's
+# last_error (0x004f4c86, also heap-reads.toml's copy) is only set by
+# dataio_fail, never read for a decision. The rep at 0x004f48a7 copies the
+# 64-byte text at Date+0x1c, whose constructor and set_turn write an empty
+# string (dates.cpp, 0x005df250/0x005df100); its 63 bytes after the NUL are
+# unread by date_format's strcat and masked in DATE saves (golden/save.rs).
+# flavors_write takes its default flavour's relations allocator from unset
+# [esp+3bh] at 0x0052d578 (dead-copies.toml's store 0x0052d581). The vector
+# insert's memcpy copies it with the flavour; int_vector's operations use
+# only the pointers, and the FLAV writer saves the count and ints alone.
+copy = [0x0058bea9, 0x004ab7b5, 0x005b289a, 0x004f4c86, 0x004f48a7, 0x0052d578]

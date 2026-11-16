@@ -110,8 +110,10 @@ pub fn run(pair: &Pair, sessions: &[&Session], base: &Options, by_memory: bool, 
     let saves_in = keep.unwrap_or(&base.work);
     let on_saves = saves_in.join("saves-on");
     let off_saves = saves_in.join("saves-off");
-    let options = |saves: &PathBuf| Options { keep_saves: Some(saves.clone()), unset: !by_memory, memory: by_memory, ..base.clone() };
-    let (on_options, off_options) = (options(&on_saves), options(&off_saves));
+    let options = |saves: &PathBuf, side: &str| Options { keep_saves: Some(saves.clone()), unset: !by_memory, memory: by_memory, logs: base.logs.child(side), ..base.clone() };
+    let (on_options, off_options) = (options(&on_saves, "on"), options(&off_saves, "off"));
+    crate::make_dirs(&on_options.logs);
+    crate::make_dirs(&off_options.logs);
     let mut jobs = Vec::new();
     // Each session's two plays next to each other, so that a pair ends about together
     // and the saves it leaves don't wait for long.

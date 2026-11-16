@@ -42,5 +42,14 @@ std::string state_report();
 // each of `address size caller kind`, the caller the guest call's return
 // address, 0 for the HLE's (hle/src/k32_memory.cpp).
 void write_allocations(std::FILE* f);
+// Allocation identity for ranges recording. A reused address is a new lifetime;
+// shrinking in place keeps the identity and shortens its bounds.
+struct Allocation {
+	uint32_t address = 0, size = 0;
+	uint64_t generation = 0;
+};
+Allocation allocation_at(uint32_t address);
+bool allocation_alive(Allocation allocation, uint32_t address, uint32_t size);
+uint64_t allocation_revision();
 
 } // namespace hle::autotest

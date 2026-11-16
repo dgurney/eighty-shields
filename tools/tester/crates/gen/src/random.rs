@@ -15,6 +15,11 @@ pub struct Random {
 }
 
 impl Random {
+    /// The complete stream position, for opt-in generator equivalence checks.
+    pub fn proof(&self, out: &mut Vec<u8>) {
+        out.extend_from_slice(&(self.index as u64).to_le_bytes());
+        for word in self.mt { out.extend_from_slice(&word.to_le_bytes()); }
+    }
     /// Seeds from a string: the string and its SHA-512, as one big-endian
     /// integer that seeds the generator.
     pub fn from_str(seed: &str) -> Self {

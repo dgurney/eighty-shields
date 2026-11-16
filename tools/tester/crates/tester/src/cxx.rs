@@ -1,10 +1,13 @@
 //! Compiling the code under test: the lifted functions and the hand-written game
 //! code, with the game's code-generation flags, into a shared object that this
 //! program opens, so that cargo's build knows nothing of them. An object is
-//! compiled again when its source, its flags or a header it includes changed.
+//! cached only for identical preprocessed inputs, flags and compiler components.
 //! The self-check's planted bugs each become a small shared object of their own,
 //! which `selfcheck::patch` puts over the common one.
 
+mod inputs;
+
+use inputs::Inputs;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -57,6 +60,8 @@ pub struct Job {
     pub flags: Vec<String>,
     /// Where its object goes.
     pub dir: PathBuf,
+    /// The precompiled prefix, whose rebuild invalidates this object too.
+    pub pch: Option<PathBuf>,
 }
 
 /// What `compile` makes for the self-check: the planted sources' objects, by index.
@@ -70,41 +75,85 @@ impl Build {
         if self.verbose {
             eprintln!("{cmd:?}");
         }
-        let out = cmd.output().map_err(|e| format!("{cmd:?}: {e}"))?;
+        let label = if cmd.get_args().any(|a| a == "c++-header") { "compile-prefix" }
+            else if cmd.get_args().any(|a| a == "-shared") { "link" }
+            else if cmd.get_args().any(|a| a.to_string_lossy().contains("/planted/") && a.to_string_lossy().ends_with(".cpp")) { "compile-planted" }
+            else if cmd.get_args().any(|a| a == "-DCIV3_TESTER") { "compile-handwritten" }
+            else { "compile-lifted-runtime" };
+        cmd.env("SOURCE_DATE_EPOCH", "0");
+        let out = civ3_golden::usage::output(cmd, label).map_err(|e| format!("{cmd:?}: {e}"))?;
         if !out.status.success() {
             return Err(format!("command failed: {cmd:?}\n{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)));
         }
         Ok(())
     }
 
-    /// As Build.compile_object: unless its object is newer than it and every
-    /// header it included, with the same flags.
-    /// With whether it had to compile.
     pub fn compile_object(&self, job: &Job) -> Result<(PathBuf, bool), String> {
+        self.object_with(job, &Inputs::new(&self.cxx))
+    }
+
+    fn object_with(&self, job: &Job, inputs: &Inputs) -> Result<(PathBuf, bool), String> {
         let name = job.src.file_name().unwrap().to_str().unwrap();
-        let obj = job.dir.join(format!("{name}.o"));
-        let stamp = job.dir.join(format!("{name}.o.flags"));
-        let depfile = job.dir.join(format!("{name}.o.d"));
-        let key = format!("{} {}", self.cxx, job.flags.join(" "));
-        if let (Ok(meta), Ok(old), Ok(deps)) = (std::fs::metadata(&obj), std::fs::read_to_string(&stamp), std::fs::read_to_string(&depfile))
-            && old == key
+        self.compile_with(job, job.dir.join(format!("{name}.o")), inputs)
+    }
+
+    #[cfg(test)]
+    fn compile_to(&self, job: &Job, obj: PathBuf) -> Result<(PathBuf, bool), String> {
+        self.compile_with(job, obj, &Inputs::new(&self.cxx))
+    }
+
+    fn compile_with(&self, job: &Job, obj: PathBuf, inputs: &Inputs) -> Result<(PathBuf, bool), String> {
+        let stamp = obj.with_added_extension("flags");
+        let depfile = obj.with_added_extension("d");
+        let key = inputs.key(&self.cxx, job, &obj.with_added_extension("inputs.d"))?;
+        if let (Some(key), Ok(old)) = (&key, std::fs::read_to_string(&stamp))
+            && let Some(hash) = inputs.file(&obj)
+            && old == format!("{key} {hash:02x?}")
         {
-            let built = meta.modified().unwrap();
-            let deps = deps.replace("\\\n", " ");
-            let (_, deps) = deps.split_once(':').unwrap_or(("", ""));
-            if deps.split_whitespace().all(|d| std::fs::metadata(d).is_ok_and(|m| m.modified().unwrap() <= built)) {
-                return Ok((obj, false));
-            }
+            civ3_golden::usage::cache_hit(&job.src).map_err(|e| e.to_string())?;
+            return Ok((obj, false));
         }
-        self.sh(Command::new(&self.cxx).args(&job.flags).arg("-MMD").arg("-MF").arg(&depfile).arg("-c").arg(&job.src).arg("-o").arg(&obj))?;
-        std::fs::write(&stamp, key).map_err(|e| e.to_string())?;
+        self.sh(Command::new(&self.cxx).args(&job.flags).arg("-MD").arg("-MF").arg(&depfile).arg("-c").arg(&job.src).arg("-o").arg(&obj))?;
+        inputs.changed(&obj);
+        if let Some(key) = key {
+            let hash = inputs.file(&obj).ok_or_else(|| format!("cannot hash {}", obj.display()))?;
+            std::fs::write(&stamp, format!("{key} {hash:02x?}")).map_err(|e| e.to_string())?;
+        } else {
+            let _ = std::fs::remove_file(stamp);
+        }
         Ok((obj, true))
+    }
+
+    /// One prefix per flag set: the common and planted objects differ in visibility
+    /// and patch space, so they must not share a PCH. Preprocessing checks its
+    /// headers before workers start; consumers also hash the serialized PCH.
+    fn precompile(&self, jobs: &mut [Job], dir: &Path, inputs: &Inputs) -> Result<(), String> {
+        let Some(first) = jobs.first() else { return Ok(()) };
+        let header = write_if_changed(&dir.join("tester-prefix.h"), "#include \"civ3/pch.h\"\n");
+        let mut flags = first.flags.clone();
+        assert!(jobs.iter().all(|j| j.flags == flags));
+        flags.extend(["-x".to_owned(), "c++-header".to_owned()]);
+        let pch = header.with_added_extension("gch");
+        self.compile_with(&Job { src: header.clone(), flags, dir: dir.to_owned(), pch: None }, pch.clone(), inputs)?;
+        for job in jobs {
+            job.flags.extend(["-include".to_owned(), header.display().to_string(), "-Werror=invalid-pch".to_owned()]);
+            job.pch = Some(pch.clone());
+        }
+        Ok(())
     }
 
     /// A planted bug's shared object, which keeps none of the common build's objects:
     /// what it does not define it finds in the common one as it is opened.
+    #[cfg(test)]
     fn compile_plant(&self, job: &Job, so: &Path) -> Result<PathBuf, String> {
-        self.sh(Command::new(&self.cxx).args(&job.flags).arg("-shared").arg(&job.src).arg("-o").arg(so))?;
+        self.plant_with(job, so, &Inputs::new(&self.cxx))
+    }
+
+    fn plant_with(&self, job: &Job, so: &Path, inputs: &Inputs) -> Result<PathBuf, String> {
+        // Keep the frontend's output under the same source/header/flag checks
+        // as common objects. Relinking still observes the current host libraries.
+        let (obj, _) = self.object_with(job, inputs)?;
+        self.sh(Command::new(&self.cxx).arg("-shared").arg(obj).arg("-o").arg(so))?;
         Ok(so.to_owned())
     }
 
@@ -146,7 +195,7 @@ impl Build {
         let gen_flags = with(&["-std=c++20", "-O2", "-ffp-contract=off", "-fwrapv", "-fno-builtin-pow", "-fno-tree-slp-vectorize", "-fno-strict-aliasing", "-w"]);
         let mut jobs = Vec::new();
         for (k, text) in parts.iter().enumerate() {
-            jobs.push(Job { src: write_if_changed(&dir.join(format!("dt_part_{k:03}.cpp")), text), flags: gen_flags.clone(), dir: dir.clone() });
+            jobs.push(Job { src: write_if_changed(&dir.join(format!("dt_part_{k:03}.cpp")), text), flags: gen_flags.clone(), dir: dir.clone(), pch: None });
         }
         let mut entries: Vec<(u32, String)> = funcs.iter().map(|(e, _)| (*e, lifted_name(*e))).chain(hand.names.iter().cloned()).collect();
         entries.sort();
@@ -155,11 +204,11 @@ impl Build {
             table.push_str(&format!("    {{0x{e:08x}u, {name}}},\n"));
         }
         table.push_str(&format!("}};\nextern const uint32_t difftest_function_count = {}u;\n", entries.len()));
-        jobs.push(Job { src: write_if_changed(&dir.join("dt_table.cpp"), &table), flags: gen_flags.clone(), dir: dir.clone() });
+        jobs.push(Job { src: write_if_changed(&dir.join("dt_table.cpp"), &table), flags: gen_flags.clone(), dir: dir.clone(), pch: None });
         let engine = self.root.join("tools/tester/crates/engine/cpp/lifted.cpp");
-        jobs.push(Job { src: engine, flags: with(&["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra"]), dir: dir.clone() });
+        jobs.push(Job { src: engine, flags: with(&["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra"]), dir: dir.clone(), pch: None });
         for name in ["cpu.cpp", "log.cpp"] {
-            jobs.push(Job { src: rt.join("src").join(name), flags: with(&["-std=c++20", "-O2", "-ffp-contract=off", "-fwrapv", "-fno-builtin-pow"]), dir: dir.clone() });
+            jobs.push(Job { src: rt.join("src").join(name), flags: with(&["-std=c++20", "-O2", "-ffp-contract=off", "-fwrapv", "-fno-builtin-pow"]), dir: dir.clone(), pch: None });
         }
         let mut hw_jobs = Vec::new();
         if !hand.names.is_empty() {
@@ -205,11 +254,11 @@ impl Build {
             let mut hw = hw_of(hand_dir);
             let mut weak = hw.clone();
             weak.push("-DCIV3_DEFINE=__attribute__((weak))".to_owned());
-            hw_jobs = sources.into_iter().map(|src| Job { src, flags: weak.clone(), dir: hand_dir.clone() }).collect();
+            hw_jobs = sources.into_iter().map(|src| Job { src, flags: weak.clone(), dir: hand_dir.clone(), pch: None }).collect();
             hw = hw_of(hand_dir);
             hw.extend(["-I".to_owned(), dir.display().to_string()]);
             if !hand.source.is_empty() {
-                jobs.push(Job { src: write_if_changed(&dir.join("civ3_entry_copies.cpp"), &hand.source), flags: hw.clone(), dir: dir.clone() });
+                jobs.push(Job { src: write_if_changed(&dir.join("civ3_entry_copies.cpp"), &hand.source), flags: hw.clone(), dir: dir.clone(), pch: None });
             }
             // A hand-written source is linked whole where a test needs one of its
             // functions, and its others call recompiled functions that a filtered
@@ -228,7 +277,7 @@ impl Build {
             for n in &recompiled {
                 text.push_str(&format!("__attribute__((weak)) void civ3_{n}(rc::Cpu& c) {{ rc::trap(c, rc::rd32(c.mem, c.esp), \"{n} not lifted\"); }}\n"));
             }
-            jobs.push(Job { src: write_if_changed(&dir.join("recompiled_fallbacks.cpp"), &text), flags: hw, dir: dir.clone() });
+            jobs.push(Job { src: write_if_changed(&dir.join("recompiled_fallbacks.cpp"), &text), flags: hw, dir: dir.clone(), pch: None });
         }
         let nlifted = jobs.len();
         jobs.extend(hw_jobs);
@@ -245,19 +294,22 @@ impl Build {
             flags.extend(inc_of(&self.hand_dir));
             flags.push("-DCIV3_DEFINE=__attribute__((weak))".to_owned());
             for (k, text) in planted.iter().enumerate() {
-                plants.push(Job { src: write_if_changed(&planted_dir.join(format!("{k:03}.cpp")), text), flags: flags.clone(), dir: planted_dir.clone() });
+                plants.push(Job { src: write_if_changed(&planted_dir.join(format!("{k:03}.cpp")), text), flags: flags.clone(), dir: planted_dir.clone(), pch: None });
             }
         }
+        let inputs = Inputs::new(&self.cxx);
+        self.precompile(&mut jobs[nlifted..], &self.hand_dir, &inputs)?;
+        self.precompile(&mut plants, &planted_dir, &inputs)?;
         let start = std::time::Instant::now();
         let results = civ3_gen::build::par_map(jobs.len() + plants.len(), self.jobs, |k| {
             if k < jobs.len() {
                 let job = &jobs[k];
-                let done = self.compile_object(job).map(|(obj, _)| obj);
+                let done = self.object_with(job, &inputs).map(|(obj, _)| obj);
                 common_done.fetch_max(start.elapsed().as_millis() as u64, std::sync::atomic::Ordering::Relaxed);
                 done
             } else {
                 let plant = &plants[k - jobs.len()];
-                self.compile_plant(plant, &plant.src.with_extension("so"))
+                self.plant_with(plant, &plant.src.with_extension("so"), &inputs)
             }
         });
         if !planted.is_empty() {
@@ -306,5 +358,117 @@ pub fn open(so: &Path, global: bool) -> *mut libc::c_void {
         assert!(!api.is_null(), "the shared object has no civ3_lifted_api");
         civ3_engine::lifted::set_api(api.cast());
         handle
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn opaque_compilers_rebuild_without_publishing_cache_entries() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("civ3-opaque-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let compiler = std::env::var("CXX").unwrap_or("c++".into()).replace('\'', "'\\''");
+        let wrapper = write_if_changed(&dir.join("compiler"), &format!("#!/bin/sh\nexec '{compiler}' \"$@\"\n"));
+        std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let build = Build { root: dir.clone(), dir: dir.clone(), hand_dir: dir.clone(), jobs: 1, verbose: false, defines: Vec::new(), cxx: wrapper.display().to_string() };
+        let source = write_if_changed(&dir.join("main.cpp"), "int main() { return 7; }\n");
+        let job = Job { src: source, flags: vec!["-std=c++20".into()], dir: dir.clone(), pch: None };
+        let (obj, compiled) = build.compile_object(&job).unwrap();
+        assert!(compiled);
+        assert!(build.compile_object(&job).unwrap().1);
+        assert!(!obj.with_added_extension("flags").exists());
+        let modified = std::fs::metadata(&job.src).unwrap().modified().unwrap();
+        write_if_changed(&job.src, "int main() { return 9; }\n");
+        std::fs::File::options().write(true).open(&job.src).unwrap().set_modified(modified).unwrap();
+        assert!(build.compile_object(&job).unwrap().1);
+        let exe = dir.join("check");
+        build.sh(Command::new(&build.cxx).arg(&obj).arg("-o").arg(&exe)).unwrap();
+        assert_eq!(Command::new(exe).status().unwrap().code(), Some(9));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn plants_reuse_exact_inputs_and_reject_stale_objects() {
+        let dir = std::env::temp_dir().join(format!("civ3-plant-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let build = Build { root: dir.clone(), dir: dir.clone(), hand_dir: dir.clone(), jobs: 1, verbose: false, defines: Vec::new(), cxx: std::env::var("CXX").unwrap_or("c++".into()) };
+        let header = write_if_changed(&dir.join("value.h"), "inline int answer() { return 7; }\n");
+        let src = write_if_changed(&dir.join("plant.cpp"), "#include \"value.h\"\n#if __has_include(\"extra.h\")\n#include \"extra.h\"\n#else\n#define EXTRA 0\n#endif\nextern \"C\" int value() { return answer() + EXTRA; }\n");
+        let job = Job { src, flags: vec!["-std=c++20".into(), "-O2".into(), "-fPIC".into()], dir: dir.clone(), pch: None };
+        let so = dir.join("plant.so");
+        build.compile_plant(&job, &so).unwrap();
+        let (obj, compiled) = build.compile_object(&job).unwrap();
+        let cacheable = obj.with_added_extension("flags").is_file();
+        assert_eq!(compiled, !cacheable);
+        let built = std::fs::metadata(&obj).unwrap().modified().unwrap();
+        let client = write_if_changed(&dir.join("client.cpp"), "extern \"C\" int value(); int main() { return value(); }\n");
+        let exe = dir.join("check");
+        build.sh(Command::new(&build.cxx).arg(client).arg(&so).arg(format!("-Wl,-rpath,{}", dir.display())).arg("-o").arg(&exe)).unwrap();
+        assert_eq!(Command::new(&exe).status().unwrap().code(), Some(7));
+        build.compile_plant(&job, &so).unwrap();
+        if cacheable { assert_eq!(std::fs::metadata(&obj).unwrap().modified().unwrap(), built); }
+        let modified = std::fs::metadata(&header).unwrap().modified().unwrap();
+        write_if_changed(&header, "inline int answer() { return 9; }\n");
+        std::fs::File::options().write(true).open(&header).unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(modified)).unwrap();
+        build.compile_plant(&job, &so).unwrap();
+        assert_eq!(Command::new(&exe).status().unwrap().code(), Some(9));
+        // A negative include lookup is absent from the old depfile.
+        write_if_changed(&dir.join("extra.h"), "#define EXTRA 2\n");
+        build.compile_plant(&job, &so).unwrap();
+        assert_eq!(Command::new(&exe).status().unwrap().code(), Some(11));
+        let modified = std::fs::metadata(&obj).unwrap().modified().unwrap();
+        let mut broken = std::fs::read(&obj).unwrap();
+        broken[0] ^= 1;
+        std::fs::write(&obj, broken).unwrap();
+        std::fs::File::options().write(true).open(&obj).unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(modified)).unwrap();
+        build.compile_plant(&job, &so).unwrap();
+        assert_eq!(Command::new(&exe).status().unwrap().code(), Some(11));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn pch_invalidates_objects_when_a_nested_header_changes() {
+        let dir = std::env::temp_dir().join(format!("civ3-pch-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let build = Build { root: dir.clone(), dir: dir.clone(), hand_dir: dir.clone(), jobs: 1, verbose: false, defines: Vec::new(), cxx: std::env::var("CXX").unwrap_or("c++".into()) };
+        let header = write_if_changed(&dir.join("nested.h"), "inline int value() { return 7; }\n");
+        let prefix = write_if_changed(&dir.join("prefix.h"), "#include \"nested.h\"\n");
+        let pch = prefix.with_added_extension("gch");
+        let prefix_job = Job { src: prefix.clone(), flags: vec!["-std=c++20".into(), "-x".into(), "c++-header".into()], dir: dir.clone(), pch: None };
+        let src = write_if_changed(&dir.join("main.cpp"), "int main() { return value(); }\n");
+        let job = Job { src, flags: vec!["-std=c++20".into(), "-include".into(), prefix.display().to_string(), "-Werror=invalid-pch".into()], dir: dir.clone(), pch: Some(pch.clone()) };
+        assert!(build.compile_to(&prefix_job, pch.clone()).unwrap().1);
+        let cacheable = pch.with_added_extension("flags").is_file();
+        assert_eq!(build.compile_to(&prefix_job, pch.clone()).unwrap().1, !cacheable);
+        let check = |want| {
+            let (obj, compiled) = build.compile_object(&job).unwrap();
+            assert!(compiled);
+            assert_eq!(build.compile_object(&job).unwrap().1, !cacheable);
+            let exe = dir.join("check");
+            build.sh(Command::new(&build.cxx).arg(&obj).arg("-o").arg(&exe)).unwrap();
+            assert_eq!(Command::new(exe).status().unwrap().code(), Some(want));
+        };
+        check(7);
+        let modified = std::fs::metadata(&header).unwrap().modified().unwrap();
+        write_if_changed(&header, "inline int value() { return 9; }\n");
+        std::fs::File::options().write(true).open(&header).unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(modified)).unwrap();
+        assert!(build.compile_to(&prefix_job, pch.clone()).unwrap().1);
+        check(9);
+        let modified = std::fs::metadata(&header).unwrap().modified().unwrap();
+        std::fs::File::options().write(true).open(&header).unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(modified + std::time::Duration::from_secs(1))).unwrap();
+        assert!(build.compile_to(&prefix_job, pch.clone()).unwrap().1);
+        check(9);
+        let mut changed = Job { flags: prefix_job.flags.clone(), ..prefix_job };
+        changed.flags.push("-O2".into());
+        assert!(build.compile_to(&changed, pch).unwrap().1);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -189,6 +189,7 @@ pub const SLOTS: &[&str] = &[
     "ini_file",
     "save_dialogs",
     "map_cities",
+    "settle",
 ];
 
 /// The slots of generate()'s `*_methods`, in the order their copies join a

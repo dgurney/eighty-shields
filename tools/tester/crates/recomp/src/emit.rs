@@ -378,8 +378,11 @@ fn find_far_returns(
 /// (civ3::dead_stack_copied). An entry is the instruction's address, all of
 /// whose store is such bytes, or [address, offset, size] for those of it.
 pub fn dead_copies() -> Res<FxMap<u32, (u32, u32)>> {
-    let path = data_dir().join("dead-copies.toml");
-    let path = path_str(&path);
+    dead_copies_from(&data_dir().join("dead-copies.toml"))
+}
+
+pub fn dead_copies_from(path: &Path) -> Res<FxMap<u32, (u32, u32)>> {
+    let path = path_str(path);
     let table = overrides::parse_table(&read_text(&path)?).map_err(|e| RecompileError(format!("{path}: {e}")))?;
     let Some(stores) = table.get("stores").and_then(toml::Value::as_array) else {
         bail!("{path}: no stores");
@@ -535,7 +538,7 @@ pub fn emit_module(
     prog: &mut Program,
     prefix: &str,
     out_dir: &str,
-    opts: EmitOptions,
+    mut opts: EmitOptions,
 ) -> Res<Stats> {
     let out = Path::new(out_dir);
     std::fs::create_dir_all(out).map_err(|e| RecompileError(format!("{out_dir}: {e}")))?;
@@ -547,6 +550,29 @@ pub fn emit_module(
         .filter(|ov| !ov.recompiled)
         .map(|ov| ov.entry)
         .collect();
+    if opts.originals {
+        // Inlined helpers are unreachable from the rewrite, but its shadow's
+        // original still calls them (#352). Keep those bodies and the dropped
+        // callees/code addresses they need. Ordinary builds keep their traps.
+        let mut pending: Vec<u32> = hand_written.iter()
+            .filter_map(|va| prog.functions.get(va))
+            .flat_map(|f| crate::libraries::edges(f).into_iter().chain(crate::libraries::taken(f)))
+            .filter(|va| opts.traps.contains(va))
+            .collect();
+        while let Some(va) = pending.pop() {
+            let gone = opts.dropped.remove(&va);
+            let trapped = opts.traps.remove(&va);
+            if !gone && !trapped {
+                continue;
+            }
+            let f = &prog.functions[&va];
+            for callee in crate::libraries::edges(f).into_iter().chain(crate::libraries::taken(f)) {
+                if opts.dropped.contains(&callee) || opts.traps.contains(&callee) {
+                    pending.push(callee);
+                }
+            }
+        }
+    }
     let all_entries: Vec<u32> = prog.sorted_entries();
     let entries: Vec<u32> = all_entries
         .iter()

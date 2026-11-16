@@ -13,12 +13,14 @@
 //! instruction by instruction, and it is native, so the check adds one lifted
 //! run, not another reference's. A byte that both runs left as its fill
 //! differs between them and is no outcome; a byte that each run copied from
-//! the same place of its fill is a copy, not a decision (copied_from), and
-//! fails nothing. For the first failing states of a test, the reference runs
+//! the same place of its fill is a copy. Copies from unset stack locals need
+//! the stack audit's evidence that no decision reads them (traced_masked).
+//! For the first failing states of a test, the reference runs
 //! the original on both fills with a trace, which gives where the runs went
 //! apart and the last read of a byte of the fill before it.
 
 use rustc_hash::FxHashMap as HashMap;
+use std::mem::MaybeUninit;
 
 use crate::compare::{Final, is_nan};
 use crate::lifted;
@@ -28,14 +30,14 @@ use crate::spec::{Allow, MemRange, REG_NAMES, RangeBase, State, Test};
 pub const SECOND_FILL: u64 = 0xC2B2_AE3D_27D4_EB4F;
 const PAGE_SIZE: usize = PAGE as usize;
 /// The differing bytes that no copy explains kept of a state (split_copies).
-const SHOWN_BYTES: usize = 64;
+// A copied DATE can carry 63 text-tail bytes plus DataIO's four-byte last_error.
+const SHOWN_BYTES: usize = 128;
 
 pub type PageBytes = Box<[u8; PAGE_SIZE]>;
 
-/// A page to fill: all its users write it before they read it, and a state makes
-/// many of them.
-fn new_page() -> PageBytes {
-    unsafe { Box::<[u8; PAGE_SIZE]>::new_uninit().assume_init() }
+/// Scratch storage stays uninitialized until a whole page has been written.
+fn new_page() -> Box<MaybeUninit<[u8; PAGE_SIZE]>> {
+    Box::new_uninit()
 }
 
 /// Copies of pages by address, in one buffer that a worker's states reuse.
@@ -57,7 +59,7 @@ impl PageStore {
     }
 
     /// Copies these pages of `side`, sorted and each once.
-    fn keep(&mut self, side: &Side, pages: &[u32]) {
+    fn keep(&mut self, side: &Side, pages: &[u32], fill: &Fill) {
         self.at.clear();
         self.at.extend_from_slice(pages);
         self.bytes.clear();
@@ -66,6 +68,7 @@ impl PageStore {
             unsafe { std::ptr::copy_nonoverlapping(side.at(page), self.bytes.as_mut_ptr().add(k).cast::<u8>(), PAGE_SIZE) };
         }
         unsafe { self.bytes.set_len(pages.len()) };
+        fill.count_bytes(3, pages.len() * PAGE_SIZE);
     }
 }
 
@@ -89,7 +92,7 @@ impl Default for FillRun {
 
 impl FillRun {
     /// Before the run: what fill_regions left in `side`.
-    pub fn begin(&mut self, seed: u64, side: &Side) {
+    pub fn begin(&mut self, seed: u64, side: &Side, fill: &Fill) {
         self.seed = seed;
         self.end.clear();
         self.memory = std::ptr::null();
@@ -98,7 +101,7 @@ impl FillRun {
         self.touched.extend([MAGIC, GDT]);
         self.touched.sort_unstable();
         self.touched.dedup();
-        self.start.keep(side, &self.touched);
+        self.start.keep(side, &self.touched, fill);
         self.touched.clear();
     }
 
@@ -136,6 +139,7 @@ impl FillRun {
             for &page in &pages[k..k + n] {
                 let from = self.start.get(page).expect("a page begin kept");
                 unsafe { std::ptr::copy_nonoverlapping(from.as_ptr(), side.at(page), PAGE_SIZE) };
+                f.count_bytes(1, PAGE_SIZE);
             }
             k += n;
         }
@@ -147,11 +151,11 @@ impl FillRun {
     }
 
     /// Copies the pages as the run left them, before its memory runs anything else.
-    pub fn keep_ends(&mut self) {
+    pub fn keep_ends(&mut self, fill: &Fill) {
         if self.memory.is_null() {
             return;
         }
-        self.end.keep(unsafe { &*self.memory }, &self.touched);
+        self.end.keep(unsafe { &*self.memory }, &self.touched, fill);
         self.memory = std::ptr::null();
     }
 
@@ -164,16 +168,25 @@ impl FillRun {
         Some(unsafe { &*(*self.memory).at(page).cast::<[u8; PAGE_SIZE]>() })
     }
 
-    pub fn initial(&self, f: &Fill, page: u32, out: &mut [u8; PAGE_SIZE]) {
+    pub fn initial<'a>(&self, f: &Fill, page: u32, out: &'a mut MaybeUninit<[u8; PAGE_SIZE]>) -> &'a [u8; PAGE_SIZE] {
         match self.start.get(page) {
-            Some(p) => out.copy_from_slice(&p[..]),
-            None => f.initial_words(out.as_mut_ptr(), page, self.seed),
+            Some(p) => unsafe { std::ptr::copy_nonoverlapping(p.as_ptr(), out.as_mut_ptr().cast::<u8>(), PAGE_SIZE) },
+            None => f.initial_words(out.as_mut_ptr().cast::<u8>(), page, self.seed),
         }
+        unsafe { out.assume_init_ref() }
     }
 
-    pub fn final_bytes(&self, f: &Fill, page: u32, out: &mut [u8; PAGE_SIZE]) {
+    fn initial_bytes<'a>(&self, f: &Fill, page: u32, out: &'a mut MaybeUninit<[u8; PAGE_SIZE]>) -> &'a [u8; PAGE_SIZE] {
+        self.initial(f, page, out)
+    }
+
+    pub fn final_bytes<'a>(&self, f: &Fill, page: u32, out: &'a mut MaybeUninit<[u8; PAGE_SIZE]>) -> &'a [u8; PAGE_SIZE] {
         match self.end_page(page) {
-            Some(p) => out.copy_from_slice(&p[..]),
+            Some(p) => {
+                unsafe { std::ptr::copy_nonoverlapping(p.as_ptr(), out.as_mut_ptr().cast::<u8>(), PAGE_SIZE) };
+                f.count_bytes(1, PAGE_SIZE);
+                unsafe { out.assume_init_ref() }
+            },
             None => self.initial(f, page, out),
         }
     }
@@ -185,7 +198,8 @@ impl FillRun {
             return p;
         }
         let mut p = new_page();
-        f.initial_words(p.as_mut_ptr(), page, self.seed);
+        f.initial_words(p.as_mut_ptr().cast::<u8>(), page, self.seed);
+        let p = unsafe { p.assume_init() };
         let at: *const [u8; PAGE_SIZE] = &*p;
         made.push(p);
         // A box's bytes stay where they are when the box moves, and `made` outlives the
@@ -242,7 +256,7 @@ fn rd32(b: &[u8], o: usize) -> u32 {
 /// once in 2^64, and goes on while the bytes after it are at the same shift;
 /// fewer bytes are copies only at a shift found so for the state, as the tail
 /// of a copy whose other bytes the state wrote.
-fn split_copies(pages: &HashMap<u32, &FillPage<'_>>, d: &[u32], others: &mut Vec<u32>, copied: &mut usize, more: &mut bool) {
+fn split_copies(t: &Test, pages: &HashMap<u32, &FillPage<'_>>, d: &[u32], others: &mut Vec<u32>, copied: &mut usize, more: &mut bool) {
     if d.is_empty() {
         return;
     }
@@ -253,6 +267,11 @@ fn split_copies(pages: &HashMap<u32, &FillPage<'_>>, d: &[u32], others: &mut Vec
             return false;
         }
         let from = x.wrapping_add(shift);
+        // An unset local can be a later decision's input (#351). Its copy needs
+        // the stack audit's evidence, checked by traced_masked, not a value match.
+        if from >= t.dead_lo && from < t.dead_hi {
+            return false;
+        }
         let Some(src) = at(from) else { return false };
         let dst = at(x).unwrap();
         let (o, q) = ((from & OFFSET) as usize, (x & OFFSET) as usize);
@@ -423,7 +442,7 @@ pub fn compare_fills(
         let mut page = new_page();
         for k in 0..4u32 {
             let x = address.wrapping_add(k);
-            b.final_bytes(fill, x & !(PAGE - 1), &mut page);
+            let page = b.final_bytes(fill, x & !(PAGE - 1), &mut page);
             result |= (page[(x & (PAGE - 1)) as usize] as u32) << (8 * k);
         }
         result
@@ -505,7 +524,7 @@ pub fn compare_fills(
     }
     let pages: HashMap<u32, &FillPage<'_>> = if differ.is_empty() { HashMap::default() } else { list.iter().copied().zip(&all).collect() };
     let mut more = false;
-    split_copies(&pages, &differ, &mut out.bytes, &mut out.copied, &mut more);
+    split_copies(t, &pages, &differ, &mut out.bytes, &mut out.copied, &mut more);
     out.more = more;
     let mut shown = 0;
     let mut last = 1u32;
@@ -547,6 +566,7 @@ struct Write {
     eip: u32,        // 0: not written
     reads: u32,      // the reads before it
     copy_reads: u32, // the copy_reads before it
+    offset: u32,     // this byte's offset in the store
 }
 
 #[derive(Clone, Copy)]
@@ -606,7 +626,7 @@ impl FillTrace {
             let (mut ia, mut ib) = (new_page(), new_page());
             (*a).initial(&*fill, page, &mut ia);
             (*b).initial(&*fill, page, &mut ib);
-            (ia, ib)
+            (ia.assume_init(), ib.assume_init())
         });
         e.0[o] != e.1[o]
     }
@@ -642,7 +662,7 @@ impl FillTrace {
         for k in 0..size {
             let x = address.wrapping_add(k);
             let w = self.writer.entry(x & !(PAGE - 1)).or_insert_with(|| vec![Write::default(); PAGE as usize]);
-            w[(x & (PAGE - 1)) as usize] = Write { eip, reads, copy_reads };
+            w[(x & (PAGE - 1)) as usize] = Write { eip, reads, copy_reads, offset: k };
         }
     }
 
@@ -731,16 +751,16 @@ pub fn where_apart(ta: &FillTrace, tb: &FillTrace, ua: &str, ub: &str, a: &FillR
 /// reference's run of the original on the state's fill: the last read of the
 /// fill before the byte's last write took, at one of its bytes, the byte's
 /// final values of both runs.
-pub fn traced_copies(tr: &FillTrace, fill: &Fill, a: &FillRun, b: &FillRun, d: &FillDiff) -> bool {
+pub fn traced_copies(tr: &FillTrace, t: &Test, fill: &Fill, a: &FillRun, b: &FillRun, d: &mut FillDiff) -> bool {
     let (mut fa, mut fb, mut ia, mut ib) = (new_page(), new_page(), new_page(), new_page());
-    for &x in &d.bytes {
+    let mut is_copy = |x: u32| {
         let Some(w) = tr.last_write(x) else { return false };
         if w.copy_reads == 0 {
             return false;
         }
         let r = &tr.copy_reads[w.copy_reads as usize - 1];
-        a.final_bytes(fill, x & !(PAGE - 1), &mut fa);
-        b.final_bytes(fill, x & !(PAGE - 1), &mut fb);
+        let fa = a.final_bytes(fill, x & !(PAGE - 1), &mut fa);
+        let fb = b.final_bytes(fill, x & !(PAGE - 1), &mut fb);
         let o = (x & (PAGE - 1)) as usize;
         let mut found = false;
         for k in 0..r.size {
@@ -748,19 +768,27 @@ pub fn traced_copies(tr: &FillTrace, fill: &Fill, a: &FillRun, b: &FillRun, d: &
                 break;
             }
             let src = r.base.wrapping_add(k);
-            if src == x {
+            if src == x || (src >= t.dead_lo && src < t.dead_hi) {
                 continue;
             }
-            a.initial(fill, src & !(PAGE - 1), &mut ia);
-            b.initial(fill, src & !(PAGE - 1), &mut ib);
+            let ia = a.initial_bytes(fill, src & !(PAGE - 1), &mut ia);
+            let ib = b.initial_bytes(fill, src & !(PAGE - 1), &mut ib);
             let so = (src & (PAGE - 1)) as usize;
             found = ia[so] == fa[o] && ib[so] == fb[o];
         }
-        if !found {
-            return false;
-        }
+        found
+    };
+    // A state can copy both ordinary bytes and audited stack padding. Keep
+    // only the bytes still needing the audit, rather than requiring one
+    // classification to explain the entire state.
+    let before = d.bytes.len();
+    d.bytes.retain(|x| !is_copy(*x));
+    let copied = before - d.bytes.len();
+    d.copied += copied;
+    if copied != 0 {
+        d.fields.push_str(&format!(" traced_copies={copied}"));
     }
-    true
+    d.bytes.is_empty()
 }
 
 /// Whether each differing byte is one that a reader the heap audit lists as
@@ -770,18 +798,71 @@ pub fn traced_copies(tr: &FillTrace, fill: &Fill, a: &FillRun, b: &FillRun, d: &
 /// bits the code changes some of and keeps the rest of as the heap held them,
 /// which the game masks out of every decision (docs/re/heap.md, "Classes").
 /// Such states are counted apart, not hidden.
-pub fn traced_masked(tr: &FillTrace, t: &Test, d: &FillDiff) -> bool {
+pub fn traced_masked(tr: &FillTrace, t: &Test, fill: &Fill, a: &FillRun, b: &FillRun, d: &FillDiff) -> bool {
     let listed = |eip: u32| t.masked.contains(&eip);
+    let (mut fa, mut fb, mut ia, mut ib) = (new_page(), new_page(), new_page(), new_page());
     for &x in &d.bytes {
-        let mut read = tr.reads.iter().any(|r| r.base <= x && x - r.base < r.size && listed(r.eip));
-        // Or a byte that a listed reader's copy wrote: its last write's read
-        // before it is such a reader's (data/stack-reads.toml).
-        if !read && let Some(w) = tr.last_write(x) {
-            read = w.reads != 0 && listed(tr.reads[w.reads as usize - 1].eip);
+        // dead-copies.toml audits the destination bytes, including padding that
+        // a wider load takes with set fields. Do not exempt the rest of a store.
+        if tr.last_write(x).is_some_and(|w| t.copied_stores.iter().any(|&(eip, off, size)| {
+            w.eip == eip && w.offset >= off && (size == 0 || w.offset - off < size)
+        })) {
+            continue;
         }
-        if !read {
+        let Some(w) = tr.last_write(x) else { return false };
+        if w.copy_reads == 0 {
+            return false;
+        }
+        // Include mixed reads: a dword can copy three unset padding bytes
+        // beside a byte the constructor wrote. An unrelated earlier audited
+        // read is no evidence for this write; its bytes must correspond too.
+        let fa = a.final_bytes(fill, x & !(PAGE - 1), &mut fa);
+        let fb = b.final_bytes(fill, x & !(PAGE - 1), &mut fb);
+        let o = (x & (PAGE - 1)) as usize;
+        let reads = &tr.copy_reads[..w.copy_reads as usize];
+        let r = reads.last().unwrap();
+        if listed(r.eip) && w.offset < r.size {
+            let src = r.base.wrapping_add(w.offset);
+            let ia = a.initial_bytes(fill, src & !(PAGE - 1), &mut ia);
+            let ib = b.initial_bytes(fill, src & !(PAGE - 1), &mut ib);
+            let so = (src & (PAGE - 1)) as usize;
+            // Copies must keep the entire source byte. In-place heap masks
+            // keep the fill's varying bits.
+            let bits = if src == x { fa[o] ^ fb[o] } else { 0xff };
+            if (fa[o] ^ ia[so]) & bits == 0 && (fb[o] ^ ib[so]) & bits == 0 {
+                continue;
+            }
+        }
+        // An array's constructors read each object's reserved bits before
+        // its reader updates the meaningful ones (terrain_read, 0x005e9806).
+        // Later constructors can be the last unset read. Accept only bits
+        // still held from this very byte, read by its audited instruction.
+        let ia = a.initial_bytes(fill, x & !(PAGE - 1), &mut ia);
+        let ib = b.initial_bytes(fill, x & !(PAGE - 1), &mut ib);
+        let bits = fa[o] ^ fb[o];
+        if (fa[o] ^ ia[o]) & bits != 0 || (fb[o] ^ ib[o]) & bits != 0
+            || !reads.iter().rev().any(|r| listed(r.eip) && x.wrapping_sub(r.base) < r.size) {
             return false;
         }
     }
     true
+}
+
+/// A store-qualified departure may touch only its named instructions' bytes.
+/// The other fill may leave a byte alone (the sentry's facing changes only
+/// when the unset kind happens to be 7), but may not compute another value there.
+pub fn traced_stores(ta: &FillTrace, tb: &FillTrace, fill: &Fill, a: &FillRun, b: &FillRun, d: &FillDiff, stores: &[u32]) -> bool {
+    let mut initial = MaybeUninit::uninit();
+    let mut end = MaybeUninit::uninit();
+    let listed = |tr: &FillTrace, x| tr.last_write(x).is_some_and(|w| stores.contains(&w.eip));
+    let mut unchanged = |run: &FillRun, x: u32| {
+        let page = x & !(PAGE - 1);
+        let initial = run.initial_bytes(fill, page, &mut initial);
+        let end = run.final_bytes(fill, page, &mut end);
+        initial[(x & (PAGE - 1)) as usize] == end[(x & (PAGE - 1)) as usize]
+    };
+    !d.more && d.cause == "memory" && d.bytes.iter().all(|&x| {
+        let (la, lb) = (listed(ta, x), listed(tb, x));
+        (la || lb) && (la || unchanged(a, x)) && (lb || unchanged(b, x))
+    })
 }

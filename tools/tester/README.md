@@ -33,7 +33,7 @@ from (or `$CIV3_REPO`). It needs an x86-64 host ("The reference").
 |---|---|
 | `civ3-tester [options]` | The differential tests (below). |
 | `civ3-tester selfcheck [--game DIR] [--build-dir DIR] [-j N] [--long] [-v]` | Checks the tester itself ("Self-check"). |
-| `civ3-tester all --scratch DIR [--game DIR] [--cxx COMPILER] [--fresh-ffmpeg] [--keep] [--skip PHASE,...]` | The whole suite from this program's tree, with nothing kept between runs: the differential tests, the self-check, the game's two builds, their unit tests and the golden master, side by side under the machine's lock, in phases `differential`, `selfcheck`, `configure`, `build`, `ctest` and `golden`. One line per phase as it ends, then one verdict. `DIR/civ3-all` holds everything and is emptied first; all but its logs go at the end, unless `--keep`. It compiles with `$CXX`, else `clang++` where it is, else `c++`. FFmpeg's pinned libraries come from the user's cache unless `--fresh-ffmpeg`. |
+| `civ3-tester all --scratch DIR [--game DIR] [--cxx COMPILER] [--fresh-ffmpeg] [--keep] [--skip PHASE,...]` | The whole suite from this program's tree, with nothing kept between runs: the differential tests, the self-check, the game's two builds, their unit tests and the golden master, side by side under the machine's lock, in phases `differential`, `selfcheck`, `configure`, `build`, `ctest`, `golden` and `unit` (the tooling's `cargo test --workspace --release --locked`). One line per phase as it ends, then one verdict. `DIR/civ3-all` holds everything and is emptied first; all but its logs go at the end, unless `--keep`. It compiles with `$CXX`, else `clang++` where it is, else `c++`. FFmpeg's pinned libraries come from the user's cache unless `--fresh-ffmpeg`. |
 | `civ3-tester golden check [<build> \| <build with overrides> <build without>...]` | The golden master, on a build and a `-DCIV3_OVERRIDES=OFF` build; `golden`, `savediff`, `savedebug` and `control` are `crates/golden`'s commands (`USAGE` in its `lib.rs`). |
 | `civ3-tester assumptions [--game DIR] [--limit N]` | Lists game code that breaks the recompiler's design assumptions ("Static checks"). |
 | `civ3-tester replay <spec> <shared object> [max failures printed per test]` | Runs a kept spec again ("Debugging a failure"). |
@@ -69,8 +69,16 @@ Everything it builds is outside the checkout, in
 `--build-dir` chooses another; the run prints it): the lifted functions, the
 hand-written game code and `crates/engine/cpp/lifted.cpp` become
 `under-test.so`, which the program opens, so that cargo's build knows nothing of
-them. An object is compiled again when its source, its flags or a header it
-includes changes. Nothing else is kept between runs: no state is made or run from
+them. Cached objects require the same preprocessed inputs, flags, compiler,
+compiler helpers and libraries, and intact object bytes. Directive-only preprocessing
+keeps macro definitions and unexpanded code, evaluates include decisions, and
+checks system/transitive headers even when an edit keeps its timestamp. Header
+times are keyed for `__TIMESTAMP__` and PCH validation. Compiler dates use
+SOURCE_DATE_EPOCH=0; unsupported compiler
+wrappers compile fresh. Hand-written sources and planted variants each use a precompiled
+prefix with their own exact flags; a changed transitive header rebuilds the prefix
+and every consuming object. Planted objects use the same dependency checks and
+are relinked against the current host libraries on every run. Nothing else is kept between runs: no state is made or run from
 an earlier run's results, and nothing estimates a run from earlier ones.
 
 Every run, filtered or not, takes the machine's lock for heavy work
@@ -86,7 +94,10 @@ memory. A worker takes the next test from a counter in shared memory, makes its
 states one at a time and runs each as it is made: a test can have thousands of
 states of a world each, which are never held together. It leaves what it finds in
 shared memory, in a binary form; no text is read back. Which worker runs a test
-changes nothing in its outcome.
+changes nothing in its outcome. The sums of generation and driver spans are worker
+elapsed time, including descheduling; CPU time is measured separately with one
+`getrusage` per worker. Full checkpoints retain `logs/timeline.tsv` with phase start/end,
+user/system CPU, largest process RSS, faults and block I/O. Lock wait precedes that timeline.
 
 The detailed report is `report.txt` in the build directory. A failing state's
 differences read the compiled code's value / the reference's, and an address in
@@ -95,8 +106,83 @@ in (`temp_str+0x8`, `tester.LOG_COUNT`: a call made on one side only). The exit
 status is 1 if any test has a state that differs beyond its known difference
 (below) or compares no state, if an overrides state breaks a rule below
 ("Reachable states", "Coverage of the originals", "Real values"), if in the
-default run a known difference shows up in more states than recorded, or in none,
+default run a known difference with an invariant count shows up in more states than recorded, or in none,
 or if the lifter warns about anything but the expected (below).
+
+### Profiling and equivalence checks
+
+`--profile=DIR` records sampled exclusive thread CPU and wall time by test group
+and phase (generation, invariants, real values, reset/fill, reference, lifted,
+comparison, coverage and fill audit). The default interval is 64 states;
+`--profile-every=N` changes it. Sampling uses state indices and takes no RNG
+draws. All states still run every check. These are sampled measurements, not
+exact totals or elapsed time labelled as CPU. Worker resource files give actual
+user/system CPU, peak process RSS, page faults, filled and explicitly copied
+bytes, comparison span lengths, and reference translation-cache counters.
+Comparison span lengths include retried comparisons and do not measure physical
+memory traffic. Compiler process files distinguish lifted/runtime, hand-written,
+planted, prefix, preprocessing, compiler identity and link work, and object-cache
+hits. `all` also writes its
+overlapping phase timeline, including actual child CPU and largest-process RSS.
+
+`CIV3R_NATIVE_PROFILE=DIR` records native replay's script intervals, nested
+hash/presentation/audio CPU, and process resources. Script intervals are
+inclusive; nested spans are exclusive. `--profile` covers the golden runner's
+processes and save normalization/hashing too. Compare profiling enabled and
+disabled on identical frozen workloads when reporting its overhead.
+
+`CIV3R_STATE_PROOF=DIR` writes a streaming SHA-256 receipt for each generated
+test: ordered execution inputs, complete RNG state after each state, ownership,
+reachability and real-value findings, with the state count. It retains no state
+pool. Use identical seeds and test selections when comparing implementations;
+proof hashing is separate from performance measurements.
+
+Boat's `--profile`, `--native-profile` and `--state-proof` flags place these
+artifacts in that run's results directory.
+
+### Replay prefixes and verified checkpoints
+
+Linux headless golden checks share deterministic prefixes by default;
+`CIV3R_PREFIX_REPLAY=0` forces fresh playback. Sessions
+with the same executable, options, save, seeded autosaves, INI and first command
+share their longest expanded script prefix. Each executable executes its own
+prefix. A quiescent single-threaded root forks private suffixes, including guest
+and HLE memory, RNGs, virtual time, pending input and a copied overlay with
+independent file positions and named-object locks. Headless replay disables
+SDL's desktop D-Bus connection. Roots and children respect the golden worker budget;
+all observations remain in the original session order. Unsupported resources,
+devices, audits and instrumentation use fresh processes. No process snapshots
+persist between runs. `CIV3R_PREFIX_CROSSCHECK=1` additionally replays every
+branched session fresh and fails on any report disagreement. Boat accepts
+`--prefix-replay` or `--prefix-crosscheck` on its check/tester runs.
+
+`tools/tests/boat.sh <id> verified --dependencies <frozen-build>/_deps` runs the
+explicit checkpoint-reuse mode. It hashes the complete source, assets, frozen
+dependency sources, toolchain/system files, relevant environment and shared
+build inputs, and retains the manifest and successful logs. Source, dependency
+and asset file times are inputs too. A traced fresh audit must have no unresolved filesystem or
+network dependencies and no changing source/system inputs before it can issue a
+reusable receipt. Boat keeps the foreground audit in a stable cgroup and keys
+its resource limits. The explicitly listed kernel resource files key their
+presence, permissions and values; their synthetic inode timestamps are not
+resource settings. Ordinary files, including system headers, still key mtime.
+The dependency directory supplies CMake's source dependencies;
+objects and all sessions still run fresh. Its dedicated scratch tree (including
+HOME and temporary files) is cleared first; compiler dates use SOURCE_DATE_EPOCH=0.
+The audit uses the installed system/Rust tool PATH, excluding Boat's live monitor directory.
+Bootstrap Cargo dependency reports use fixed output times; their bytes remain keyed.
+Cargo gets a private copy of the keyed registry and fresh Rust outputs, keeping
+its mutable bookkeeping and user configuration out of the audit's inputs.
+`--fresh` forces execution. Reuse rechecks content and
+evidence integrity, and labels the result `reused exact evidence`, with its
+original run. Executions say `executed now`; failures say `not covered`. The
+evidence cache evicts whole receipts above `--max-bytes` (1 GiB by default).
+
+`civ3-tester all` remains the fresh audit, with every phase and check and fresh
+processes for every game session. It also
+accepts `--dependencies DIR` for an explicitly frozen dependency source set.
+Changes to dependency discovery or receipt validation need a fresh audit and
+the verification mutation probes, which are part of the `unit` phase.
 
 ## The reference
 
@@ -335,12 +421,16 @@ What fails nothing:
 
 - A byte that both runs left as their fill is no outcome.
 - A byte that each run holds from the same other place of its fill is a copy (a
-  struct copied whole with its padding, a buffer copied as it is), which decides
-  nothing: four differing bytes or more at one shift, or fewer at a shift found so
+  struct copied whole with its padding, a buffer copied as it is): four differing
+  bytes or more at one shift, or fewer at a shift found so
   in the same state. For the bytes left, the reference's traced run of the original
   on the first fill tells a copy of: where the last read of the fill before a byte's
   last write took both runs' values of the byte (a local's padding copied into each
   element of an array it fills, which a dword read takes with the fields beside it).
+  Copies from unset stack locals need the stack audit's evidence below, even when
+  all their bytes match: a value copied into a live field can decide a later action (#351).
+  The traced check removes ordinary copies before checking the audited bytes, so
+  one state may contain both kinds.
 - A byte of new heap memory that a reader the heap audit lists as masked
   (`tools/tester/data/heap-reads.toml`, `docs/re/heap.md`, "Classes") read of the
   fill: a field whose bits the code changes some of and keeps the rest of as the heap
@@ -516,6 +606,19 @@ and what the pointers pointed into, of the last walk's objects
 was null, how often an integer held an address (a vtable's), and the least
 and greatest of its other values.
 
+The recorder checks the heap allocation's identity and current bounds before
+naming a dynamic object, including buffers without a vtable. Freeing and reusing
+an address revokes the old identity. Vtables are checked too, including on cached
+answers; an object without a provable lifetime is recorded as unknown. Static
+objects and their embedded fields keep their fixed identity.
+
+`CIV3RNG2` keeps pointee observations in recorder-version cohorts. Unversioned
+records are retained as historical evidence, together with all their numeric
+bounds, but cannot establish a pointer's object type. New recordings replace
+that input's active pointee cohort; unknown pointers count in its denominator,
+so partial identification cannot establish a unique type. `recomp dump` retains
+the historical cohorts for inspection. Legacy `CIV3RNG1` files remain readable.
+
 Each state of an overrides test is checked as it is made, after the
 invariants, on what it writes after the image's globals: its function's
 arguments and globals (null where the games never had them null, a pointer
@@ -600,16 +703,28 @@ to a `Ran` alternative. Include the NUL when matching one particular string:
 its longer prefix-sharing versions must still compare exactly. The driver
 captures these conditions before either implementation can modify the inputs.
 For an original unset read that decides an output, `Allow::known_fill` can
-explicitly classify its fill difference too. This requires exact initial bytes
-or a global's range (`Allow::within`: a dword of a named global from one value
-to another) and a `Ran` path, allows only the listed registers and exact memory ranges,
-and still fails on every other differing output. It does not change the fill
+explicitly classify its fill difference too. This requires a positive `Ran`
+path condition and allows only the listed registers and exact memory ranges.
+Where the read's path alone does not establish its precondition, also require
+exact initial bytes or a global's range (`Allow::within`: a dword of a named
+global from one value to another). The check
+still fails on every other differing output. It does not change the fill
 behavior of existing allowances; the report counts these departures separately.
+Where the path itself proves the read ran without its setters, `fill_stores`
+can instead name its exact output instructions. Both reference fills are traced:
+each differing byte must come from a listed store, with the other fill either
+using one too or leaving that byte at its initial value. This also narrows an
+allowance over an object list to the bytes those stores actually wrote; another
+unset write even inside the same field range still fails.
 
 Each entry records how many states show the difference in the default run (`states`:
 a run whose `--suites`, `--states`, `--instances`, `--blocks`, `--funcs` and `--seed`
 are their defaults); more fail the run, and in an unfiltered run so do none, except
-for entries recorded with 0, which only larger runs need. The counts were taken on an
+for entries recorded with 0, which only larger runs need. `Count::Unset` entries name
+why their count is not invariant: an unset value can equal the replacement by accident,
+and code/stack layout changes that coincidence. Their recorded counts remain visible
+as samples; their exact path/input predicates and output ranges still hold for every
+state. All other entries retain the count check. The counts were taken on an
 AMD Zen 5 with glibc's libm: on another CPU or C library the reference's x87 and
 libm's results can differ, and `--ignore-known-counts` skips the comparison.
 
@@ -1048,8 +1163,8 @@ the checkout's `game_gog/` and the saves in its root), each content once. Each m
   delete, the palette's constructor and destructor, the player's constructor, its setup after open and the sprite's copy
   from the cache. The mapped file, which the text test tests, maps the world's file (`files::one_file`). Scripts of the
   constructor, open, decode_frame and close, with writes of dwords between them, open and decode every FLC, frame by
-  frame and each direction through its ring frame, with a copy of the bytes, the cache or neither as the file's hash
-  picks; edge cases are FLCs made of every chunk type, odd widths and direction masks, open's flags, palette modes and
+  frame and each direction through its ring frame, with the callers' zero load/cache flags (#302); non-Civ3
+  creators still exercise the copied-file path; edge cases are FLCs made of every chunk type, odd widths and direction masks, palette modes and
   failures, decode_frame out of range, headers without directions or frames (which divide by zero), corrupt sizes and
   counts, and files cut short. The states leave the SSE2 flag at 0, as the game does now that the CPU-info library that
   set it is dropped.

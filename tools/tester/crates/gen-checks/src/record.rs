@@ -12,7 +12,7 @@
 //! than the record keeps, else n + 1 then n `s`:
 //!
 //! ```text
-//! "CIV3RNG1"
+//! "CIV3RNG2" (CIV3RNG1 omits the pointee provenance below)
 //! u strings, each: u length, its UTF-8 bytes
 //! str generated, u walks, u calls, u sessions
 //! u bases, each:
@@ -27,6 +27,8 @@
 //!     str name, u calls, u inputs, each:
 //!         str name, u n, u nulls, u pointers, u scalars, byte flags, then:
 //!             1 s lo, 2 s hi, 4 values, 8 u pointees, each: str where, u n
+//!         u pointee-source, u pointers-in-source, u historical-sources, each:
+//!             u source, u pointers, u pointees, each: str where, u n
 //! ```
 //!
 //! Bases, fields, functions and inputs are in order, their names sorted: what one
@@ -34,7 +36,8 @@
 
 use std::fmt::Write as _;
 
-pub const MAGIC: &[u8; 8] = b"CIV3RNG1";
+pub const MAGIC: &[u8; 8] = b"CIV3RNG2";
+const LEGACY_MAGIC: &[u8; 8] = b"CIV3RNG1";
 
 /// A field's or a limit's bound: an integer or a float, whose texts differ.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -116,6 +119,11 @@ pub struct Input {
     pub values: Values,
     /// A range of `Record::pointees`; None for a key the record has not.
     pub pointees: Option<(u32, u32)>,
+    /// Version 1 checks allocation identity as well as the object's vtable.
+    /// Unversioned recordings cannot establish a pointee's type (#357).
+    pub pointee_source: u32,
+    pub pointee_pointers: u64,
+    pub historical_pointees: u64,
 }
 
 #[derive(Clone, Debug)]
@@ -210,7 +218,8 @@ impl Reader<'_> {
 impl RawRecord {
     /// Parses the file; panics on another, a file of the repository's own.
     pub fn parse(data: &[u8]) -> RawRecord {
-        assert!(data.starts_with(MAGIC), "not a ranges.bin");
+        let versioned = data.starts_with(MAGIC);
+        assert!(versioned || data.starts_with(LEGACY_MAGIC), "not a ranges.bin");
         let mut r = Reader { data, at: MAGIC.len() };
         let count = r.u() as usize;
         let mut ends = Vec::with_capacity(count);
@@ -275,7 +284,18 @@ impl RawRecord {
                     }
                     (at, out.pointees.len() as u32)
                 });
-                out.inputs.push(Input { name, n, nulls, pointers, scalars, lo, hi, values, pointees });
+                let (pointee_source, pointee_pointers) = if versioned { (r.u() as u32, r.u()) } else { (0, pointers) };
+                let mut historical_pointees = 0;
+                if versioned {
+                    for _ in 0..r.u() {
+                        let (_source, _pointers) = (r.u(), r.u());
+                        for _ in 0..r.u() {
+                            let (_place, count) = (r.u(), r.u());
+                            historical_pointees += count;
+                        }
+                    }
+                }
+                out.inputs.push(Input { name, n, nulls, pointers, scalars, lo, hi, values, pointees, pointee_source, pointee_pointers, historical_pointees });
             }
             let inputs = (from, out.inputs.len() as u32);
             out.functions.push(Function { name, calls, inputs });
@@ -407,6 +427,7 @@ impl RawRecord {
                     }
                 }
                 out.push_str(&values(r.values));
+                let _ = write!(out, " pointee_source={} pointee_pointers={} historical_pointees={}", r.pointee_source, r.pointee_pointers, r.historical_pointees);
                 if let Some((a, b)) = r.pointees {
                     let list: Vec<String> = self.pointees[a as usize..b as usize]
                         .iter()

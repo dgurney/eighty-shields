@@ -35,12 +35,13 @@ use std::time::{Duration, Instant};
 use crate::compare::{Final, Sides, diff, to_f80};
 use crate::dbt::context::Zone;
 use crate::dbt::{Engine, Mode, Stop, X87};
-use crate::fillcheck::{Apart, FillCounts, FillDiff, FillRun, FillTrace, SECOND_FILL, compare_fills, traced_copies, traced_masked, where_apart};
+use crate::fillcheck::{Apart, FillCounts, FillDiff, FillRun, FillTrace, SECOND_FILL, compare_fills, traced_copies, traced_masked, traced_stores, where_apart};
 use crate::folds::Folds;
 use crate::lifted::{self, LiftedIn};
 use crate::memory::{Fill, GDT, MAGIC, OPT_COVER, OPT_FUNC, OPT_IMAGE, OPT_NO_DEMAND, OPT_SMALL_FILL, OPT_TRAPS, OPT_X87, PAGE, Region, Side, USER_ENTRY, USER_FRAME, next};
 use crate::results::{Counts, Sink, TextSink};
 use crate::spec::{self, Allow, KIND_STATUS, Ran, State, Test, hx};
+use civ3_gen::profile;
 
 /// Where the stubs of exit read: unmapped.
 pub const EXIT: u32 = 0x0E0E_0000;
@@ -182,6 +183,7 @@ fn side_write(side: &mut Side, f: &Fill, addr: u32, data: *const u8, size: usize
     // A whole page of input replaces its fill before anything reads it.
     side.fill_range(f, addr, size, true);
     unsafe { std::ptr::copy_nonoverlapping(data, side.at(addr), size) };
+    f.count_bytes(1, size);
 }
 
 /// What a state writes before it runs, on the lifted side.
@@ -224,6 +226,7 @@ pub fn driver_pages(mem: *mut u8, gdt: &[u64], t: &Test, s: &State) {
 /// rather than from the state's seed (the second fill). Without `reference`,
 /// that side starts empty.
 fn fill_regions(t: &Test, s: &State, seed: u64, reference: bool) {
+    let _profile = profile::span("reset-fill");
     let gl = g();
     gl.lifted.release();
     gl.reference.release();
@@ -259,12 +262,14 @@ fn copy_to_reference(gl: &mut Globals) {
         let size = n * PAGE as usize;
         gl.reference.fill_range(&gl.fill, page, size, true);
         unsafe { std::ptr::copy_nonoverlapping(gl.lifted.at(page), gl.reference.at(page), size) };
+        gl.fill.count_bytes(1, size);
         k += n;
     }
 }
 
 /// The lifted side anew, for the next variant, with the reference's as it is.
 fn fill_lifted(t: &Test, s: &State) {
+    let _profile = profile::span("reset-fill");
     let gl = g();
     gl.lifted.release();
     write_state(gl, s);
@@ -284,6 +289,7 @@ fn set_first_run_aside(gl: &mut Globals) {
 /// As fill_lifted, where the first variant's run kept the same pages: a copy of them takes a
 /// fraction of the time of filling them and writing the state again.
 fn restore_lifted(t: &Test, s: &State, pages: &[u32]) {
+    let _profile = profile::span("reset-fill");
     let gl = g();
     gl.lifted.release();
     gl.first_fill.restore(&gl.fill, &mut gl.lifted, pages);
@@ -515,6 +521,7 @@ impl TestRun {
     }
 
     fn run_state(&mut self, t: &Test, s: &State, k: usize) {
+        let _profile = profile::span("driver-other");
         let gl = g();
         let number = t.first + k;
         plan_kept_pages(k);
@@ -531,16 +538,22 @@ impl TestRun {
             eprintln!("  state {:x} {:x}", t.variants[0].id, number);
         }
         let reference_start = Instant::now();
-        let mut rf = run_reference(t, s, std::ptr::null_mut());
+        let mut rf = {
+            let _profile = profile::span("reference");
+            run_reference(t, s, std::ptr::null_mut())
+        };
         self.limit_micros = lifted_limit(t, reference_start.elapsed(), rf.status == "ok");
         let mut ran: Vec<(u32, u32)> = Vec::new();
-        let mode = mode_of(t, gl, false);
-        if self.needs_ran {
-            gl.engine.take_cover(mode, &mut ran);
-            if t.opts & OPT_COVER != 0 {
-                for &(a, n) in &ran {
-                    let m = self.covered.entry(a).or_insert(0);
-                    *m = (*m).max(n);
+        {
+            let _profile = profile::span("coverage");
+            let mode = mode_of(t, gl, false);
+            if self.needs_ran {
+                gl.engine.take_cover(mode, &mut ran);
+                if t.opts & OPT_COVER != 0 {
+                    for &(a, n) in &ran {
+                        let m = self.covered.entry(a).or_insert(0);
+                        *m = (*m).max(n);
+                    }
                 }
             }
         }
@@ -563,14 +576,6 @@ impl TestRun {
             let skip = |why: &str, l_status: &str, l_fault: u64, rf: &Final| {
                 g().sink.not_compared(var.id, number as u32, why, l_status, &rf.status, l_fault, rf.fault, rf.eip);
             };
-            if v > 0 {
-                set_first_run_aside(gl);
-                if gl.first_fill.finished() {
-                    restore_lifted(t, s, &gl.state_pages);
-                } else {
-                    fill_lifted(t, s);
-                }
-            }
             if rf.status == "timeout" {
                 // Not run on the lifted side, which might run into its own
                 // limit. Snippets end by construction, so there the test is
@@ -587,11 +592,31 @@ impl TestRun {
                 }
                 continue;
             }
+            // A whole function whose original cannot read its input has no
+            // outcome to compare. A compiler may drop that load and run a huge
+            // garbage loop instead (#355); neither run would compare values.
+            // EXIT is an intentional stub read: compare its memory below.
+            if t.opts & OPT_FUNC != 0 && rf.status == "fault" && rf.fault_read && rf.fault != EXIT as u64 {
+                self.counts[v].inconclusive += 1;
+                skip("inconclusive", "-", 0, &rf);
+                continue;
+            }
+            if v > 0 {
+                set_first_run_aside(gl);
+                if gl.first_fill.finished() {
+                    restore_lifted(t, s, &gl.state_pages);
+                } else {
+                    fill_lifted(t, s);
+                }
+            }
             lifted::set_redirects(&var.redirect);
             if v == 0 && t.fill_check {
-                gl.first_fill.begin(s.seed, &gl.lifted);
+                gl.first_fill.begin(s.seed, &gl.lifted, &gl.fill);
             }
-            let mut l = run_lifted(s, self.fn_, self.limit_micros);
+            let mut l = {
+                let _profile = profile::span("lifted");
+                run_lifted(s, self.fn_, self.limit_micros)
+            };
             if v == 0 && t.fill_check {
                 gl.first_fill.finish(l.clone(), &gl.lifted);
             }
@@ -626,16 +651,13 @@ impl TestRun {
             if t.opts & OPT_FUNC != 0
                 && (rf.status == "wild"
                     || rf.bad_return
-                    || (rf.status == "fault" && rf.fault_read && l.status == "ok")
                     || (no_function && rf.status != "ok")
                     || garbage_call
                     || (t.opts & OPT_X87 != 0 && rf.sw & 0x40 != 0 && s.x87_or_empty().sw & 0x40 == 0))
             {
                 // Inconclusive: a whole function returned through a slot that
                 // did not hold its return address (the lifted code returns
-                // structurally), out of the code or into it; or it ran out of
-                // demand pages on a load into a dead register (the compiler
-                // drops such loads, but not stores); or it called through a
+                // structurally), out of the code or into it; or it called through a
                 // pointer to no function, which the reference runs from
                 // wherever it points until that faults (a state's garbage
                 // vtable that lands in the code, where the place of each
@@ -667,6 +689,7 @@ impl TestRun {
                     regions: &gl.fill.regions,
                     show: gl.cfg.show,
                 };
+                let _profile = profile::span("comparison");
                 bad = diff(t, s, &l, &rf, &gl.folds, allow, &mut sides, &mut d);
             } else {
                 // Both trapped the same way. Fault addresses are not compared:
@@ -714,6 +737,7 @@ impl TestRun {
     }
 
     pub fn finish(&mut self, t: &Test) {
+        let _profile = profile::span("coverage-report");
         if self.fn_.is_null() {
             return;
         }
@@ -740,10 +764,11 @@ impl TestRun {
 
     /// The first variant's lifted run is `a`; the second's fill is anew here.
     fn check_fill(&mut self, t: &Test, s: &State, number: usize, allowances: &[usize]) {
+        let _profile = profile::span("fill-audit");
         let gl = g();
         set_first_run_aside(gl);
         fill_regions(t, s, s.seed ^ SECOND_FILL, false);
-        gl.second_fill.begin(s.seed ^ SECOND_FILL, &gl.lifted);
+        gl.second_fill.begin(s.seed ^ SECOND_FILL, &gl.lifted, &gl.fill);
         lifted::set_redirects(&[]);
         let f = run_lifted(s, self.fn_, self.limit_micros);
         gl.second_fill.finish(f, &gl.lifted);
@@ -755,22 +780,35 @@ impl TestRun {
             return;
         }
         // The traces below run in that memory.
-        gl.second_fill.keep_ends();
+        gl.second_fill.keep_ends(&gl.fill);
         let b = &gl.second_fill;
-        if d.cause == "memory" && !d.more && self.is_traced_copy(t, s, a, b, &d) {
-            d.copied += d.bytes.len();
-            d.bytes.clear();
-            d.cause = "copy".to_owned();
-            d.fields = format!(" copied={}", d.copied);
-        }
-        if d.cause == "memory" && !t.masked.is_empty() && !d.bytes.is_empty() && !d.more && self.is_traced_masked(t, s, a, b, &d) {
-            d.cause = "masked".to_owned();
-            d.fields.push_str(&format!(" masked={}", d.bytes.len()));
+        let mut trace = None;
+        if d.cause == "memory" && !d.more {
+            // Both classifications ask about the same execution. In particular,
+            // audited stack copies must not need two instruction-traced replays.
+            let (tr, _) = trace_fill(t, s, a, b, a.seed);
+            if traced_copies(&tr, t, &g().fill, a, b, &mut d) {
+                d.cause = "copy".to_owned();
+                d.fields = format!(" copied={}", d.copied);
+            } else if (!t.masked.is_empty() || !t.copied_stores.is_empty()) && !d.bytes.is_empty() && traced_masked(&tr, t, &gl.fill, a, b, &d) {
+                d.cause = "masked".to_owned();
+                d.fields.push_str(&format!(" masked={}", d.bytes.len()));
+            }
+            trace = Some(tr);
         }
         if d.cause != "copy" && d.cause != "masked" {
+            let mut second_trace = None;
             for &v in allowances {
                 let narrowed = compare_fills(t, s, &gl.fill, EXIT as u64, a, b, Some(&t.variants[v].allow));
                 if narrowed.cause == "none" || narrowed.cause == "copy" {
+                    let stores = &t.variants[v].allow.fill_stores;
+                    if !stores.is_empty() {
+                        let Some(ta) = &trace else { continue };
+                        let (tb, status) = second_trace.get_or_insert_with(|| trace_fill(t, s, a, b, b.seed));
+                        if status != "ok" || !traced_stores(ta, tb, &gl.fill, a, b, &d, stores) {
+                            continue;
+                        }
+                    }
                     self.fills.known += 1;
                     gl.sink.fill_state(t.variants[0].id, number as u32, "known", &d.fields, &Apart::default());
                     return;
@@ -794,15 +832,6 @@ impl TestRun {
         gl.sink.fill_state(t.variants[0].id, number as u32, &d.cause, &d.fields, &place);
     }
 
-    fn is_traced_copy(&self, t: &Test, s: &State, a: &FillRun, b: &FillRun, d: &FillDiff) -> bool {
-        let (tr, _) = trace_fill(t, s, a, b, a.seed);
-        traced_copies(&tr, &g().fill, a, b, d)
-    }
-
-    fn is_traced_masked(&self, t: &Test, s: &State, a: &FillRun, b: &FillRun, d: &FillDiff) -> bool {
-        let (tr, _) = trace_fill(t, s, a, b, a.seed);
-        traced_masked(&tr, t, d)
-    }
 }
 
 /// The reference's run of the original with a trace, on the fill of `seed`.

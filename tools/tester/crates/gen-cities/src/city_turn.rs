@@ -43,7 +43,7 @@ use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, Where};
 use civ3_gen::templates::ESP_SHIFT;
 use civ3_gen_checks::{invariants, ranges};
-use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};
+use civ3_gen_core::registry::{CopyRule, Hook, KindDecl, Loop, Module};
 use civ3_gen_units::city_queries::{self as cq, CitiesNeeded, CityQuery};
 use civ3_gen_units::unit_queries::{self as uq, UnitRules};
 use civ3_gen_units::{le_words, pick, place, place_sparse, read32};
@@ -3554,6 +3554,16 @@ pub fn module() -> Module {
         ],
         looping: Some(Loop::First(FIRST)),
         value: Some(value),
+        hooks: vec![Hook {
+            slot: "settle",
+            when: |_, _| true,
+            run: |p| {
+                if p.cx.ctx.get::<PhasePlayer>().is_some() {
+                    phase::settle_governments(p.cx.st, p.cx.places);
+                }
+                Ok(())
+            },
+        }],
         reached_args: reached_args(),
         copies: vec![
             CopyRule { slot: "territory", names: &[], bases: &["phase-map", "phase-map-id"] },

@@ -43,6 +43,7 @@ const USAGE: &str = "usage: civ3-tester [--game DIR] [--build-dir DIR] [--suites
                    [--blocks N] [--funcs N] [--seed N] [-j N] [--filter REGEX] [--corpus PATH]...
                    [-D NAME=VALUE]... [--max-print N] [--all-failures] [--ignore-known-counts]
                    [--fill-traces N] [--long] [--keep-specs [REGEX]] [--again] [-v]
+                   [--profile=DIR] [--profile-every=N]
        civ3-tester selfcheck [--game DIR] [--build-dir DIR] [-j N] [--long] [-v]
        civ3-tester assumptions [--game DIR] [--limit N]
        civ3-tester replay <spec> <shared object> [max failures printed per test]
@@ -248,7 +249,16 @@ fn replay(argv: &[String]) -> i32 {
 }
 
 fn main() {
-    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let argv: Vec<String> = std::env::args().skip(1).filter(|a| {
+        // Before starting any threads, also for the checkpoint's child commands.
+        for (option, env) in [("--profile=", "CIV3R_PROFILE"), ("--profile-every=", "CIV3R_PROFILE_EVERY")] {
+            if let Some(value) = a.strip_prefix(option) {
+                unsafe { std::env::set_var(env, value) };
+                return false;
+            }
+        }
+        true
+    }).collect();
     if let Some(code) = civ3_golden::command(&argv) {
         std::process::exit(code);
     }
@@ -267,6 +277,9 @@ fn pool(jobs: usize) -> rayon::ThreadPool {
 
 /// `selfcheck_only`: the self-check, on a build of only its functions' tests.
 fn run(argv: &[String], selfcheck_only: bool) -> i32 {
+    for k in civ3_gen::known::KNOWN {
+        civ3_gen::known::validate_fill(&k.allow);
+    }
     let root = repo_root();
     let mut a = parse_args(argv, &root);
     if selfcheck_only {
@@ -356,6 +369,10 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
         files_header: civ3_gen_stubs::files_stubs::header(civ3_gen_stubs::consts::LAST_ERROR),
     };
     let masked = if on_overrides { suite.masked() } else { Vec::new() };
+    let copied_stores: Vec<_> = if on_overrides {
+        civ3_recomp::emit::dead_copies_from(&root.join("tools/tester/data/dead-copies.toml"))
+            .unwrap_or_else(|e| die(&e.to_string())).into_iter().collect()
+    } else { Vec::new() };
     let image: Vec<(u32, Vec<u8>)> = if on_overrides { suite.image().into_iter().map(|(a, d)| (a as u32, d)).collect() } else { Vec::new() };
     let (code_fd, code_size) = civ3_engine::driver::code_file(&assembled.code);
     let small: Vec<(u32, u32)> = h::REGIONS.iter().map(|(b, s)| (*b as u32, *s as u32)).collect();
@@ -383,6 +400,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
         work: work_list,
         symbols: &assembled.symbols,
         masked: &masked,
+        copied_stores: &copied_stores,
         nstates: a.states,
         seed: a.seed,
         max_print: a.max_print as u32,
@@ -424,16 +442,19 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
         for (id, state) in &results.reached {
             eprintln!("Q {id:x} {state:x}");
         }
-        let run_micros: u64 = (0..tests.len()).map(|k| shared.slot(k).micros).sum();
+        let run_micros = shared.run_micros();
         let (first, last) = shared.ends(a.jobs);
-        let longest = (0..tests.len()).max_by_key(|k| shared.slot(*k).micros).unwrap();
+        let (longest_slot, longest_test) = plan.work.iter().map(|k| (*k, *k))
+            .chain(plan.planted.iter().map(|p| (p.first_slot, p.test)))
+            .max_by_key(|(slot, _)| shared.slot(*slot).micros).unwrap();
         eprintln!(
-            "the driver's states took {:.0} CPU-s, making them {:.0}; the workers ended between {first:.1}s and {last:.1}s; the longest test took {:.1}s: {} | {}",
+            "accumulated worker elapsed: driver {:.1}s, making states {:.1}s; actual worker CPU {:.1}s; workers ended between {first:.1}s and {last:.1}s; longest test {:.1}s: {} | {}",
             run_micros as f64 * 1e-6,
             shared.make_micros() as f64 * 1e-6,
-            shared.slot(longest).micros as f64 * 1e-6,
-            tests[longest].group,
-            tests[longest].desc
+            shared.cpu_micros() as f64 * 1e-6,
+            shared.slot(longest_slot).micros as f64 * 1e-6,
+            tests[longest_test].group,
+            tests[longest_test].desc
         );
         phases.done("ran");
         if selfcheck_only {

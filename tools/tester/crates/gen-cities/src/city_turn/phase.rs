@@ -8,6 +8,50 @@ use civ3_gen_checks::{invariants, real_biq};
 use civ3_gen_world::world;
 use std::sync::LazyLock;
 
+/// Globals choose the final player mask after the phase world shrinks its GOVT
+/// count. All GOVS records are placed already (government_world); expose the ones
+/// active players need, leaving every valid state and every random draw alone (#345).
+pub(super) fn settle_governments(st: &mut civ3_gen::state::State, places: &civ3_gen_world::cx::Places) {
+    let (players, game, scenario) = (places["players"], places["game"], places["scenario"]);
+    let at = scenario + SCENARIO_GOVERNMENTS;
+    let count = st.read_word32(at).expect("the phase world's GOVT count");
+    let bits = st.read_word32(game + invariants::GAME_PLAYER_BITS);
+    let needed = (0..32).filter(|j| bits.is_none_or(|b| b >> j & 1 != 0))
+        .filter_map(|j| st.read_word32(players + cq::PLAYER_SIZE * j + PLAYER_GOVERNMENT))
+        .max().map_or(0, |g| g + 1);
+    if needed > count {
+        assert!(needed <= GOVS, "the phase world places GOVS records");
+        st.write32(at, needed);
+        if let Some(&alias) = places.get("scenario_government_count") {
+            st.write32(alias, needed);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn government_count_follows_the_final_active_players() {
+        let mut st = civ3_gen::state::State::default();
+        let places = civ3_gen_world::cx::Places::from([("players".into(), 0x20000000), ("game".into(), 0x21000000), ("scenario".into(), 0x22000000)]);
+        st.write32(places["scenario"] + SCENARIO_GOVERNMENTS, 2);
+        st.write32(places["players"] + 5 * cq::PLAYER_SIZE + PLAYER_GOVERNMENT, 3);
+        st.write32(places["players"] + 31 * cq::PLAYER_SIZE + PLAYER_GOVERNMENT, 3);
+        st.write32(places["game"] + invariants::GAME_PLAYER_BITS, 0xf);
+        let before = st.write_count();
+        settle_governments(&mut st, &places);
+        assert_eq!(st.write_count(), before, "inactive players do not grow the count");
+        st.write32(places["game"] + invariants::GAME_PLAYER_BITS, 0xf | 1 << 5);
+        settle_governments(&mut st, &places);
+        assert_eq!(st.read_word32(places["scenario"] + SCENARIO_GOVERNMENTS), Some(4));
+        let before = st.write_count();
+        settle_governments(&mut st, &places);
+        assert_eq!(st.write_count(), before, "valid states stay byte-for-byte unchanged");
+    }
+}
+
 // A player's fields that the production phase reads (player.h), its vtable and the methods the phase
 // calls (slots 0x24 to 0x30); the map's barbarian activity, the game's city count, and the scenario's
 // transition government, barbarian unit types (the RULE's 0x6c to 0x74) and GAME's 0x1a72.

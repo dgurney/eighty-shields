@@ -15,12 +15,14 @@ stores = [
 	0x004ac748, # a city's base constructor (0x004ac590): its timers' vector's allocator at 0x378, from [esp+13h] (0x004ac73e); the same
 	0x005b25b6, # the flak units' constructor (0x005b2590): its vector's allocator at 0, from [esp+3] (0x005b25a8); the same
 	0x0052d581, # the flavours' write (0x0052d530): its default flavour's relations' allocator, from [esp+3bh] (0x0052d578), which its insert copies to the new flavours; the same
+	0x0052ce63, # FLAV's constructor (0x0052ce40): its vector's allocator at 0xc, from unset [esp+3] (0x0052ce58); the vector methods use only its pointers and flavors_write saves no allocator (known/table.rs, flavors_construct)
 	0x0052de0a, # a flavour's copy constructor (0x0052ddb0, which only the flavours' vector's insert calls): its relations' allocator at 0x108, from the flavour it copies, whose own the write, the reset and the read set from their frames; the same
 	0x0052d87a, # an int vector made from an allocator (0x0052d870): the byte its argument points to, which each of its callers points at [esp+13h] of its own frame, a byte none sets; the same
 	0x0059c0a0, # a unit type's constructor (0x0059c070): its telepads' vector's allocator, from [esp+3] (0x0059c088); the same
 	0x0059c0cb, # the same constructor: its stealth targets', from [esp+0bh] (0x0059c0b5)
 	0x0059c0ef, # the same constructor: its building telepads', from [esp+0bh] (0x0059c0e1)
 	0x0058b04b, # a replay turn's constructor: the allocator at 0x24, from [esp+13h] (0x0058b041)
+	0x0058b146, 0x0058b18f, # replay_construct's inlined log/first-turn constructors: allocators at 0x1c/0x24, from unset [esp+13h] (0x0058b137/0x0058b184); replay_write/replay_turn_write save neither, and list operations read only the pointers (known/table.rs, replay_construct)
 	0x0058b82a, # another (0x0058b7b0): the same, from [esp+13h] (0x0058b81f)
 	0x0058beab, # a replay turn's list's, from the byte its one caller, replay_add, points it to: its [esp+13h] (0x0058b63a)
 	0x005784a7, # a map view's tile record's constructor (0x005784a0): its vector's allocator at 4, from [esp+3] (0x005784a3), the top byte of its `push ecx`, `this`'s; an empty class's byte, which nothing reads
@@ -29,6 +31,8 @@ stores = [
 	0x0041c876, # the city screen's luxuries' list's constructor (0x0041c850): its allocator at 0, from [esp+3] (0x0041c868), a byte of its frame it never writes; an empty class's byte, which nothing reads (the list's code reads only its pointers)
 	[0x004edd2a, 3, 1], # a menu unit item's padding at 0xb, copied from the blank item that main_screen_open_right_click_menu makes on its stack (0x004e8ac0), whose constructor (0x004e7ae0) sets 0 to 0xa
 	0x004df1b2, # the main screen's constructor (0x004df0d0): its redraw list's allocator at 0x2e19c, from [esp+13h] (0x004df1a8), a byte of its frame it never writes; an empty class's byte, which nothing reads (the list's code reads only its pointers)
+	0x004ee7e6, 0x004ee806, 0x004ee828, # animator_construct's three vector allocators (0x18dc, 0x18ec, 0x18fc), from unset [esp+3] and [esp+0bh] (0x004ee7d8, 0x004ee7fe, 0x004ee81e); int_vector_erase/insert and the animator/strike readers take only the pointers, and neither the value hash nor saves includes these bytes (known/table.rs, animator_construct)
+	0x00573d8e, 0x00573e4b, # military_advisor_construct's two row tables' allocators (0x5b8, 0x5d4), from unset [esp+13h] (0x00573d78, 0x00573e3d); the row-table code uses only its pointers and copies the rows' own allocator (0x00577662), never these empty-class bytes (known/table.rs, military_advisor_construct)
 	0x004e8788, # the menu unit items' constructor (0x004e8760): the list's allocator at 0, from [esp+3] (0x004e8778), a byte of its frame it never writes; an empty class's byte, which nothing reads
 	[0x004ed930, 3, 1], [0x004ed962, 3, 1], [0x004ed9ac, 3, 1], [0x004ed9ec, 3, 1], [0x004eda19, 3, 1], [0x004eda74, 3, 1], [0x004edabf, 3, 1], [0x004edb1f, 3, 1], # the list's insert (0x004ed880, its constructor's): an item's padding at 0xb, copied with its dword at 8 from the blank item on the constructor's stack or from another item
 	[0x004edce8, 3, 1], # the resize's copy of items (0x004edcc0): their padding at 0xb, copied with the dword at 8

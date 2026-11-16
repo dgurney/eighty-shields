@@ -963,6 +963,31 @@ mod overrides_tests {
     }
 
     #[test]
+    fn shadow_originals_keep_inlined_helpers_and_their_callees() {
+        let ovs = hand_written(TEXT);
+        let mut prog = program(&[
+            (TEXT, cat(&[&call(TEXT, HELPER), b"\xc3"])),
+            (HELPER, cat(&[&call(HELPER, OTHER), b"\xc3"])),
+            (OTHER, b"\xb8\x07\x00\x00\x00\xc3".to_vec()),
+        ]);
+        prog.discover().unwrap();
+        for originals in [false, true] {
+            let out = TempDir::new();
+            emit_module(&mut prog, "ut", out.path(), EmitOptions {
+                overrides: Some(&ovs), originals,
+                traps: [HELPER].into_iter().collect(),
+                dropped: [OTHER].into_iter().collect(),
+                ..EmitOptions::default()
+            }).unwrap();
+            let text: String = read_dir_names(out.path()).iter().filter(|n| n.ends_with(".cpp"))
+                .map(|n| std::fs::read_to_string(out.join(n)).unwrap()).collect();
+            assert_eq!(text.contains("an entry of a dropped library"), !originals);
+            assert_eq!(text.contains(&format!("void ut_{OTHER:08x}(rc::Cpu& c) {{")), originals);
+            assert_eq!(text.contains("ut_orig_helper"), originals);
+        }
+    }
+
+    #[test]
     fn both_builds_share_all_but_what_is_replaced() {
         let ovs = hand_written(HELPER);
         let mut prog = program(&[

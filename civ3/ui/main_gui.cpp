@@ -1370,8 +1370,10 @@ CIV3_ADAPTER(main_gui_click_status_panel, civ3::ui::main_gui_click_status_panel)
 // constructor's callback, 0x005587e0): its button alone, its command and
 // text left as they are.
 CIV3_THISCALL(command_button_construct, 0) {
-	civ3::direct<civ3::ui::button_construct>(c, civ3::Button(c, c.ecx));
-	return c.ecx;
+	const uint32_t self = c.ecx;
+	civ3::direct<civ3::ui::button_construct>(c, civ3::Button(c, self));
+	// 0x00558c18 returns the saved receiver; the callee leaves ecx at 12.
+	return self;
 }
 CIV3_ADAPTER(main_gui_job_icon, civ3::ui::main_gui_job_icon);
 CIV3_ADAPTER(main_gui_create_command_buttons, civ3::ui::main_gui_create_command_buttons);

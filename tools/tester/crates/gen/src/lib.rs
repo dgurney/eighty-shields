@@ -16,6 +16,8 @@ pub mod layout;
 pub mod lift;
 pub mod pack;
 pub mod program;
+pub mod profile;
+mod proof;
 pub mod random;
 pub mod regex;
 pub mod state;

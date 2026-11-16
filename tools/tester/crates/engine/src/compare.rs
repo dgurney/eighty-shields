@@ -349,6 +349,7 @@ pub fn diff(t: &Test, s: &State, l: &Final, rf: &Final, folds: &Folds, a: &Allow
     let mut shown = 0i32;
     let mut words_ok = true; // every differing memory word is allowed
     let mut compare = |out: &mut String, bad: &mut bool, base: u32, size: u32| {
+        fill.count_bytes(2, size as usize);
         if lm.bytes(base, size as usize) == rm.bytes(base, size as usize) {
             return;
         }

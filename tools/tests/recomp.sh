@@ -3,5 +3,8 @@
 # configure builds it: `tools/tests/recomp.sh report ...`, `... dump <file>`.
 set -euo pipefail
 tester=$(cd "$(dirname "$0")/../tester" && pwd)
-cargo build --quiet --release --locked -p civ3-recomp --target-dir "$tester/target" --manifest-path "$tester/Cargo.toml"
-exec "$tester/target/release/recomp" "$@"
+target=${CARGO_TARGET_DIR:-$tester/target}
+mkdir -p "$target"
+target=$(cd "$target" && pwd)
+cargo build --quiet --release --locked -p civ3-recomp --target-dir "$target" --manifest-path "$tester/Cargo.toml"
+exec "$target/release/recomp" "$@"

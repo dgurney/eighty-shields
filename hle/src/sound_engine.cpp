@@ -11,6 +11,7 @@
 // docs/audio.md for what was simplified.
 
 #include "hle/sound.h"
+#include "profile.h"
 
 #include "hle/clock.h"
 #include "hle/config.h"
@@ -1027,6 +1028,7 @@ void Engine::midi_tick(double dt) {
 }
 
 void Engine::render(float* out, uint32_t frames) {
+	profile::Span measured(profile::Phase::Audio);
 	std::memset(out, 0, sizeof(float) * 2 * frames);
 	{
 		std::lock_guard lk(mx);

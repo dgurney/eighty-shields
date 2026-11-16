@@ -374,7 +374,8 @@ const SCENARIO: u16 = 1024;
 /// read; findings still use `field_finding`, including every case this path
 /// does not handle. One for each field of a base, shared by the places a base's
 /// flat table has it at.
-struct Rule {
+#[derive(Clone, Copy)]
+struct FastRule {
     flags: u16,
     size: u8,
     mask: u32,
@@ -384,13 +385,22 @@ struct Rule {
     limit_hi: i64,
     scenario_lo: i64,
     scenario_hi: i64,
+}
+
+struct Rule {
+    fast: FastRule,
     field: u32,
     limit: Option<&'static Limit>,
     scenario: Option<(i64, i64)>,
     label: String,
 }
 
-impl Rule {
+impl std::ops::Deref for Rule {
+    type Target = FastRule;
+    fn deref(&self) -> &FastRule { &self.fast }
+}
+
+impl FastRule {
     /// FieldCheck.passes of a supported field: with its bytes, or None where one
     /// is unset.
     #[inline]
@@ -449,6 +459,8 @@ struct Count {
 
 struct Tables {
     rules: Vec<Rule>,
+    // The common passing path does not load labels, limits or finding metadata.
+    fast: Vec<FastRule>,
     flat: Vec<Flat>,
     walks: Vec<Walk>,
     // The bases whose objects the check goes through, in their order.
@@ -601,7 +613,8 @@ impl Tables {
         let counts = array_counts();
         let walks = (0..rec.bases.len()).map(|id| make_walk(rec, id, &counts)).collect();
         let walked = (0..rec.bases.len() as u32).filter(|id| rec.bases[*id as usize].kind != b'e').collect();
-        Tables { rules, flat, walks, walked, parents, scenario }
+        let fast = rules.iter().map(|r| r.fast).collect();
+        Tables { rules, fast, flat, walks, walked, parents, scenario }
     }
 }
 
@@ -635,6 +648,7 @@ fn make_rule(f: &Field, field: u32, label: &str, limit: Option<&'static Limit>, 
     let (limit_lo, limit_hi) = limit.and_then(|l| l.lo.zip(l.hi)).unwrap_or((0, 0));
     let (scenario_lo, scenario_hi) = scenario.unwrap_or((0, 0));
     Rule {
+        fast: FastRule {
         flags,
         size: f.size as u8,
         mask: limit.and_then(|l| l.mask).map_or(0, |m| (m & M32) as u32),
@@ -644,6 +658,7 @@ fn make_rule(f: &Field, field: u32, label: &str, limit: Option<&'static Limit>, 
         limit_hi,
         scenario_lo,
         scenario_hi,
+        },
         field,
         limit,
         scenario,
@@ -1419,7 +1434,7 @@ impl Check<'_> {
             if unlabelled && self.s.seen[slot] {
                 continue;
             }
-            let rule = &t.rules[slot];
+            let rule = &t.fast[slot];
             if rule.flags & SUPPORTED != 0 {
                 // Fields mostly follow one another in a write: no search for
                 // the next one's bytes.
@@ -1588,7 +1603,11 @@ impl Plan {
                 (None, Some((lo, hi))) => InputLimit::Span(lo, hi),
                 (None, None) => InputLimit::None,
             };
-            let pointees = r.pointees.map_or(&[][..], |(a, b)| &raw.pointees[a as usize..b as usize]);
+            // Keep legacy scalar/field observations, but never infer a type
+            // from a recorder that could name a freed allocation (#357).
+            let pointees = if r.pointee_source == 0 { &[][..] } else {
+                r.pointees.map_or(&[][..], |(a, b)| &raw.pointees[a as usize..b as usize])
+            };
             // str.rpartition("+") and int(off, 16): no "+" is an empty base.
             let place = |p: &(u32, u64)| {
                 let text = raw.str(p.0);
@@ -1616,7 +1635,7 @@ impl Plan {
             // Only where every call's pointer was in that object: a pointer into
             // none of the walks' objects (a caller's frame local, #353) is a kind
             // the record does not know, so the inputs' other calls do not say it.
-            let top = top.filter(|p| p.1 == total && total == r.pointers).map(|p| {
+            let top = top.filter(|p| p.1 == total && total == r.pointee_pointers).map(|p| {
                 let (base, off) = place(p);
                 (raw.base_id(base).map(|b| b as u32), off)
             });
