@@ -64,9 +64,10 @@ uint32_t record(const rc::Cpu& c, int32_t civ) {
 	return rc::rd32(c.mem, globals::scenario_civilizations) + sizeof(biq::CivilizationLayout) * u32(civ);
 }
 
-uint32_t label(rc::Cpu& c, uint32_t offset) {
-	return call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer,
-	                   {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset)});
+// From `depth` below the entry esp.
+uint32_t label(rc::Cpu& c, uint32_t depth, uint32_t offset) {
+	return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
+	                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset)});
 }
 
 bool empty(const rc::Cpu& c, uint32_t text) { return ptr(c, text)[0] == 0; }
@@ -303,7 +304,7 @@ void limits(rc::Cpu& c, PlayerSetup self) {
 		if (!defaults() || u32(picked) > 0xd) break;
 		const Limit& limit = table[picked];
 		copy_str(c, c.esp - limit_key_at, limit.key);
-		copy_str(c, c.esp - limit_label_at, label(c, limit.label));
+		copy_str(c, c.esp - limit_label_at, label(c, limits_depth, limit.label));
 		Field<int32_t> v = value(picked);
 		virtual_at(c, limits_depth, entry.addr, Popup::text_slot,
 		           {globals::script_path, c.esp - limit_key_at, ~0u, 0, Popup::cancel | 0x4, 0});
@@ -363,7 +364,7 @@ void player_setup_name_leader(rc::Cpu& c, PlayerSetup self) {
 		// Each name the custom leader's, else (but for random) the civilization's.
 		if (self.civilization() != civ_count(c)) {
 			const auto name = [&](uint32_t into, uint32_t own, uint32_t slot) {
-				copy_str(c, into, !empty(c, own) ? own : call_virtual(c, record(c, self.civilization()), slot));
+				copy_str(c, into, !empty(c, own) ? own : virtual_at(c, depth, record(c, self.civilization()), slot));
 			};
 			name(adjective_at, l.adjective().addr, biq::Civilization::get_adjective);
 			name(formal_at, l.formal_name().addr, biq::Civilization::get_name);
@@ -381,7 +382,7 @@ void player_setup_name_leader(rc::Cpu& c, PlayerSetup self) {
 			gender = l.gender();
 		}
 		const auto field = [&](uint32_t label_at, uint32_t text, uint32_t size) {
-			method_at(c, depth, civ3_text_field_init, popup + Popup::text_field_at, {label(c, label_at), text, size});
+			method_at(c, depth, civ3_text_field_init, popup + Popup::text_field_at, {label(c, depth, label_at), text, size});
 		};
 		field(0x388, name_at, 0x14);
 		field(0x38c, formal_at, 0x14);
@@ -408,8 +409,8 @@ void player_setup_name_leader(rc::Cpu& c, PlayerSetup self) {
 	if (!renamed) return;
 	call_at(c, depth, civ3_text_param_string, {0, l.leader_name().addr, ~0u, ~0u});
 	virtual_at(c, depth, popup, Popup::text_slot, {globals::script_path, globals::str_customgender, ~0u, 0, 0, 0});
-	method_at(c, depth, civ3_popup_add_choice, popup + Popup::choices_at, {label(c, 0x41c), 0});
-	method_at(c, depth, civ3_popup_add_choice, popup + Popup::choices_at, {label(c, 0x420), 1});
+	method_at(c, depth, civ3_popup_add_choice, popup + Popup::choices_at, {label(c, depth, 0x41c), 0});
+	method_at(c, depth, civ3_popup_add_choice, popup + Popup::choices_at, {label(c, depth, 0x420), 1});
 	Popup(c, popup).preset() = gender;
 	l.gender() = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup, {0, 0}));
 }
@@ -434,13 +435,13 @@ void player_setup_picker_open(rc::Cpu& c, PlayerSetupPicker self) {
 	// each civilization that no one has and is playable, but its own.
 	{
 		const int32_t civ = own();
-		add(civ == 0 ? label(c, 0x354) : civ == civ_count(c) ? label(c, 0x884) : civ_name(civ), civ);
+		add(civ == 0 ? label(c, depth, 0x354) : civ == civ_count(c) ? label(c, depth, 0x884) : civ_name(civ), civ);
 	}
 	int32_t rows = 1;
 	for (int32_t k = 0; k <= civ_count(c); ++k) {
 		++rows;
-		if (k == 0 && own() != 0) add(label(c, 0x354), 0);
-		else if (k == civ_count(c) && own() != civ_count(c)) add(label(c, 0x884), k);
+		if (k == 0 && own() != 0) add(label(c, depth, 0x354), 0);
+		else if (k == civ_count(c) && own() != civ_count(c)) add(label(c, depth, 0x884), k);
 		else if ((~taken & bit(k)) && call_method(c, civ3_game_setup_is_playable, globals::game_setup, {u32(k)}))
 			add(civ_name(k), k);
 		else --rows;
