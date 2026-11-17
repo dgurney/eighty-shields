@@ -62,15 +62,38 @@ else()
 	set(CIV3_CACHE_ROOT "$ENV{HOME}/.cache/civ3-remaster")
 endif()
 
+# The release build's options, whose use is below: ccache is for development,
+# and a release build never compiles through it. GCC finds no counts for a
+# function in an object compiled through it with a profile (its relative
+# paths), and LTO and every new profile change every object.
+option(CIV3_RELEASE "Optimise for the game's speed at the cost of build time (-O3, LTO)" OFF)
+option(CIV3_PGO_GENERATE "Instrument the build to record a profile for CIV3_PGO_PROFILE" OFF)
+set(CIV3_PGO_PROFILE "" CACHE PATH "The profile to optimise with: GCC's folder of .gcda files, or Clang's merged .profdata")
+set(civ3_release_build FALSE)
+if(CIV3_RELEASE OR CIV3_PGO_GENERATE OR CIV3_PGO_PROFILE)
+	set(civ3_release_build TRUE)
+endif()
+
 # ccache, where it is installed, with paths relative to the build directory:
 # the objects of checkouts and build directories at the same inputs are the
 # same (the generated code is too), so a new worktree's build takes them
 # from ccache instead of compiling them. CCACHE_BASEDIR makes the paths in
 # the compiler's arguments relative, and the prefix maps those in the
 # objects' debug information.
-option(CIV3_CCACHE "Compile through ccache where it is installed" ON)
+option(CIV3_CCACHE "Compile through ccache where it is installed (not in a release build)" ON)
 find_program(CCACHE ccache)
-if(CIV3_CCACHE AND CCACHE AND NOT CMAKE_HOST_WIN32)
+if(civ3_release_build)
+	# Nor through a launcher given by hand or a compiler that is ccache's
+	# wrapper (a ccache directory on PATH).
+	foreach(lang C CXX)
+		get_filename_component(compiler "${CMAKE_${lang}_COMPILER}" REALPATH)
+		if("${CMAKE_${lang}_COMPILER_LAUNCHER};$ENV{CMAKE_${lang}_COMPILER_LAUNCHER};${compiler}" MATCHES "ccache")
+			message(FATAL_ERROR "A release build doesn't compile through ccache, which ${lang}'s compiler "
+				"(${CMAKE_${lang}_COMPILER}) or launcher (CMAKE_${lang}_COMPILER_LAUNCHER) does: "
+				"configure with the compiler itself and no launcher")
+		endif()
+	endforeach()
+elseif(CIV3_CCACHE AND CCACHE AND NOT CMAKE_HOST_WIN32)
 	set(ccache_base "${CMAKE_SOURCE_DIR}")
 	cmake_path(IS_PREFIX ccache_base "${CMAKE_BINARY_DIR}" NORMALIZE under)
 	while(NOT under)
@@ -100,9 +123,6 @@ include(cmake/Dependencies.cmake)
 # tools/build-release.sh makes all three; the measurements that chose them
 # are in its header. The game is the same: the golden master's hashes don't
 # change.
-option(CIV3_RELEASE "Optimise for the game's speed at the cost of build time (-O3, LTO)" OFF)
-option(CIV3_PGO_GENERATE "Instrument the build to record a profile for CIV3_PGO_PROFILE" OFF)
-set(CIV3_PGO_PROFILE "" CACHE PATH "The profile to optimise with: GCC's folder of .gcda files, or Clang's merged .profdata")
 set(CIV3_GENERATED_OPT -O2)
 if(CIV3_RELEASE)
 	set(CIV3_GENERATED_OPT -O3)
