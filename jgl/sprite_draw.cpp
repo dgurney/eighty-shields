@@ -14,6 +14,7 @@
 // store there as floats, which only their scaled paths read.
 
 #include "jgl/blit.h"
+#include "jgl/keyed.h"
 #include "jgl/sprite.h"
 
 namespace jgl::sprite {
@@ -38,6 +39,14 @@ int32_t magnitude(uint32_t global, const rc::Cpu& c) {
 	const int32_t v = static_cast<int32_t>(rc::rd32(c.mem, global));
 	// The original's cdq; xor; sub, which leaves INT32_MIN as it is.
 	return v < 0 ? static_cast<int32_t>(0u - static_cast<uint32_t>(v)) : v;
+}
+
+// Whether a row of `bytes` at guest `from` and one at `to` are apart and
+// neither wraps past the end of the guest's memory, so that keyed::copy's
+// order of reads and writes gives what the pixel loop's does.
+bool apart(uint32_t from, uint32_t to, uint64_t bytes) {
+	const uint64_t f = from, t = to, end = uint64_t{1} << 32;
+	return f + bytes <= end && t + bytes <= end && (f + bytes <= t || t + bytes <= f);
 }
 
 } // namespace
@@ -136,14 +145,22 @@ uint32_t draw_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t 
 	uint32_t to = civ3::virtual_at(c, 0x18, surface.addr, surface_slot::bits16) + 2 * (to_pitch * top + left);
 	const uint32_t rows = static_cast<uint32_t>(r.bottom().get()) - top;
 	const uint32_t width = static_cast<uint32_t>(r.right().get()) - left;
-	// The intersection is not empty, so neither count is 0.
-	for (uint32_t row = rows; row != 0; --row) {
-		for (uint32_t k = width; k != 0; --k, from += 2, to += 2) {
-			const uint16_t pixel = rc::rd16(c.mem, from);
-			if (pixel != key) rc::wr16(c.mem, to, pixel);
+	// The intersection is not empty, so neither count is 0. The stack audit's
+	// build keeps the pixel loop, whose reads and writes it records.
+#ifdef RC_STACK_AUDIT
+	constexpr bool audited = true;
+#else
+	constexpr bool audited = false;
+#endif
+	for (uint32_t row = rows; row != 0; --row, from += 2 * from_pitch, to += 2 * to_pitch) {
+		if (!audited && apart(from, to, uint64_t{2} * width)) {
+			keyed::copy(c.mem + to, c.mem + from, width, key);
+			continue;
 		}
-		from += 2 * (from_pitch - width);
-		to += 2 * (to_pitch - width);
+		for (uint32_t k = 0; k != width; ++k) {
+			const uint16_t pixel = rc::rd16(c.mem, from + 2 * k);
+			if (pixel != key) rc::wr16(c.mem, to + 2 * k, pixel);
+		}
 	}
 	civ3::virtual_at(c, 0x18, surface.addr, surface_slot::unlock, {1});
 	return ok;

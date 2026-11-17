@@ -413,6 +413,11 @@ foreach(t view_test view_test_arm64_paths)
 endforeach()
 target_compile_definitions(view_test_arm64_paths PRIVATE RC_HOST_FLIPS_NAN_SIGN=1
 	RC_HOST_ALIGNED_ATOMICS_ONLY=1)
+# The 16-bit sprite draw's row copy (jgl/include/jgl/keyed.h).
+add_executable(jgl_keyed_test jgl/test/keyed_test.cpp)
+target_include_directories(jgl_keyed_test PRIVATE jgl/include)
+target_compile_options(jgl_keyed_test PRIVATE ${CIV3_WARNINGS})
+add_test(NAME jgl_keyed COMMAND jgl_keyed_test)
 add_executable(vfs_test platform/test/vfs_test.cpp)
 target_include_directories(vfs_test PRIVATE hle/test)
 target_link_libraries(vfs_test PRIVATE platform)
