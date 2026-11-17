@@ -241,6 +241,12 @@ pub static KNOWN: &[Known] = &[
         states: Count::Unset { recorded: 0, why: "the original leaves the world's bytes there, which can be 0xffffffff, as the rewrite's are; the constructor has no tester world yet (jgl/overrides.toml)" },
     },
     Known {
+        pattern: "^override graphsy_new_surface \\| jgl_graphsy_new_surface against ",
+        reason: "the new jgl surface's colours_serial (0x78), as graphsy slot 0x7c's call of the constructor (0x1003c02a) leaves it: the original's constructor (0x100015f0) leaves the bytes jgl's heap gave, and the rewrite's sets 0xffffffff, which no palette's serial number is (jgl_surface_construct's known difference above); the surface found by its vtable (surface_vtable): those four bytes only",
+        allow: Allow { ranges: &[Range { base: Base::Vtable("surface_vtable"), offset: 0x78, size: 0x4 }], ..NONE },
+        states: Count::Unset { recorded: 0, why: "the original leaves the tester's heap's bytes there, which can be 0xffffffff, as the rewrite's are" },
+    },
+    Known {
         pattern: "^override edit_field_paint \\| civ3_edit_field_paint against ",
         reason: "a selection on one line of an edit field of several lines whose caret's line is scrolled out of view (the mouse's wheel, 0x006259e0): the original tints it at a top it reads from a local that it sets only where the caret's line is shown (0x00624307, read at 0x00624353 and in the tints from 0x00624691), which holds what earlier calls left on its stack; the rewrite takes that line's top as the caret's would be (docs/re/departures.md, \"The edit field's selection, scrolled out of view\"): only the tints' rectangles change, which the call log has; its change flag is clear (with it set, the paint first scrolls the caret's line into view)",
         allow: Allow { stub_traces: true, when: &[Ran { all: &[0x624353, 0x6245d8], none: &[], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Reg("ecx"), data: b"\x00\x00\x00\x00", offset: 0x1938 }], known_fill: true, ..NONE },

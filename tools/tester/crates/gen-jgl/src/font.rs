@@ -1,10 +1,12 @@
 //! jgl.dll's font object (jgl/include/jgl/font.h, vtable 0x100688ac, 0x24 bytes) and what its
 //! slots are given, as the exe's fonts (civ3/engine/fonts.cpp) make and use it.
 //!
-//! - jgl-font: the object. graphsy slot 0x74 makes it of jgl's debug heap (0xcd) and its
-//!   constructor (0x1003c190) sets its vtable, its holder, its jgl object base (whose vtable
-//!   0x100688c0 is at +0x08; object_construct sets nothing else of it, so +0x0c keeps the fill)
-//!   and its +0x10, flags, font, +0x1c and resource to 0. The exe makes one per font it makes,
+//! - jgl-font: the object. graphsy slot 0x74 makes it of jgl's heap, which gives new blocks
+//!   zeroed (jgl/crt.cpp, docs/re/departures.md, "jgl.dll's new blocks"), and its constructor
+//!   (0x1003c190) sets its vtable, its holder, its jgl object base (whose vtable 0x100688c0 is
+//!   at +0x08; object_construct sets nothing else of it, so +0x0c keeps the heap's 0) and its
+//!   +0x10, flags, font, +0x1c and resource to 0; the base is in the list of every jgl object
+//!   (objects.rs), live. The exe makes one per font it makes,
 //!   and gives it one of two slots at once: font_create (0x0062b660) slot 0x08, with "Times New
 //!   Roman", 12 and no style (fonts_initialize's, the only caller's); font_create_file
 //!   (0x0062b6b0) slot 0x04, with "LSANS.TTF", "Lucida Sans", a size of 6 to 42 and any of
@@ -29,6 +31,17 @@
 //!   text's length: the hook's).
 //! - jgl-measuring-dc: the fonts' measuring context while fonts are made and measured: the one
 //!   graphsy slot 0xb8 opened (fonts_initialize opens it first and fails without it).
+//! - jgl-font-memory: the new block of 0x24 bytes that the constructor is called on, operator
+//!   new's in graphsy slot 0x74 (0x1003bf20), its only caller: zeroed.
+//! - jgl-font-base: a font's jgl object base (+0x08), which the base's vtable's slot 0
+//!   (0x1003c710) is called on: the list's delete of every object (0x10001410) and graphsy's
+//!   delete of an object (slot 0x88) call each object's slot 0 through it.
+//! - jgl-font-holder: the exe's font's +0x04 that graphsy slot 0x74 and the constructor are
+//!   given, after font_release (civ3/engine/fonts.cpp), which zeroes its metrics, sets its extra
+//!   height to -1, and deletes its jgl font, whose pointer it leaves (or none, before the first
+//!   make), which the constructor only keeps; and for a surface's select_font (slot 0xa8,
+//!   jgl/surface.cpp), whose only callers pass a made font's (the exe's font's +0x04, whose
+//!   first dword the font is: surface_set_font, civ3/engine/drawing.cpp), a made font's.
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{image_place, GenError, GenResult};
@@ -44,7 +57,8 @@ const FLAGS: usize = 0x14;
 const FONT: usize = 0x18;
 const RESOURCE: usize = 0x20;
 const INSTALLED: i64 = 1;
-const FILL: u8 = 0xcd;
+/// What jgl's heap gives a new block's bytes.
+const FILL: u8 = 0;
 /// The exe's font (DrawingFont), whose +0x04 is the holder.
 const DRAWING_FONT: i64 = 0x20;
 
@@ -91,9 +105,14 @@ fn string(cx: &mut Cx, text: &[u8]) -> Result<i64, GenError> {
 }
 
 fn font(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<i64, GenError> {
+    Ok(font_of(cx, stages(k.text), edge)?.0)
+}
+
+/// A font of one of `stages`, live: its address and its holder's.
+fn font_of(cx: &mut Cx, stages: &[Stage], edge: Option<usize>) -> Result<(i64, i64), GenError> {
     let stage = match edge {
-        Some(e) => stages(k.text)[e % stages(k.text).len()],
-        None => cx.rng.choice(stages(k.text)),
+        Some(e) => stages[e % stages.len()],
+        None => cx.rng.choice(stages),
     };
     let at = cx.lay.place(cx.rng, SIZE, 4)?;
     // The exe's font, its holder at its +0x04: the font, the extra height and the metrics.
@@ -137,7 +156,21 @@ fn font(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<i64, GenError> {
         data.put_u32(FONT, GDI_BASE + 4 * cx.rng.randint(0x10, 0x400));
     }
     cx.st.write_sparse(at, &data);
-    Ok(at)
+    crate::common::live(cx, at + 8);
+    Ok((at, holder))
+}
+
+/// jgl-font-holder's (the module's doc).
+fn holder(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
+    if cx.ctx.function == "jgl_surface_select_font" {
+        return Ok(font_of(cx, stages(""), edge)?.1);
+    }
+    let drawing = cx.lay.place(cx.rng, DRAWING_FONT, 4)?;
+    let old = if cx.rng.random() < 0.5 { 0 } else { cx.lay.place(cx.rng, SIZE, 4)? };
+    let mut h = vec![d(old), d(-1)];
+    h.extend([0; 5].iter().map(|v| d(*v)));
+    cx.st.write(drawing + 4, &h.concat());
+    Ok(drawing + 4)
 }
 
 /// The hook: slot 0x10's length, the text's or less.
@@ -168,6 +201,13 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     Ok(Val::Int(match k.base {
         "jgl-font" => font(cx, k, edge)?,
         "jgl-font-path" => string(cx, PATH)?,
+        "jgl-font-memory" => {
+            let at = cx.lay.place(cx.rng, SIZE, 4)?;
+            cx.st.write(at, &[FILL; SIZE as usize]);
+            at
+        }
+        "jgl-font-base" => font_of(cx, stages(""), edge)?.0 + 8,
+        "jgl-font-holder" => holder(cx, edge)?,
         "jgl-font-face" => {
             let face = match edge {
                 Some(e) => FACES[e % FACES.len()],
@@ -200,10 +240,13 @@ pub fn module() -> Module {
             KindDecl::new("jgl-font-text", TEXTS.len() as i64),
             KindDecl::new("jgl-font-length", 1),
             KindDecl::new("jgl-measuring-dc", 1),
+            KindDecl::new("jgl-font-memory", 1),
+            KindDecl::new("jgl-font-base", 5),
+            KindDecl::new("jgl-font-holder", 1),
         ],
         value: Some(value),
         hooks: vec![Hook { slot: "jgl", when: hooked, run: hook }],
-        copies: vec![CopyRule { slot: "jgl_font", names: &COPIED, bases: &["jgl-font"] }],
+        copies: vec![CopyRule { slot: "jgl_font", names: &COPIED, bases: &["jgl-font", "jgl-font-base", "jgl-font-holder"] }],
         ..Module::default()
     }
 }

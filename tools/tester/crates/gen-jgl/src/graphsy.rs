@@ -2,7 +2,8 @@
 //! its window, procedure, pumps, display modes and Present work on, as the game leaves them.
 //!
 //! - jgl-graphsy: the object, in one of the stages of its life (`Stage`). The export
-//!   (0x1003b290) makes it of jgl's debug heap, which fills new blocks with 0xcd, and its
+//!   (0x1003b290) makes it of jgl's heap, which gives new blocks zeroed (jgl/crt.cpp,
+//!   docs/re/departures.md, "jgl.dll's new blocks"), and its
 //!   constructor (0x1003b2e0) sets its vtable and its +0x12c to +0x148 to 0, but not +0x13c,
 //!   which nothing sets. The exe's loader (0x00620310) then gives it Init (slot 0x04,
 //!   0x1003b400), which sets its module (GetModuleHandleA(NULL), the exe's 0x400000) and the
@@ -11,10 +12,10 @@
 //!   window's DC, or none of those where the window is not made. WinMain (0x0056bf90) then sets
 //!   the mode once: slot 0x58 or 0x5c, which change it (slot 0x64) to 16 bits of the size asked,
 //!   saving the desktop's at +0x04 as EnumDisplaySettingsA(ENUM_CURRENT_SETTINGS) writes a
-//!   record that declares no DEVMODEA's size, the fill's 0xcdcd (the HLE's 124 bytes, declaring
+//!   record that declares no DEVMODEA's size, the heap's 0 (the HLE's 124 bytes, declaring
 //!   124: hle/src/user32.cpp, write_devmode); or, with "KeepRes" and a "Video Mode", slot 0x60,
 //!   which keeps the display's mode and takes that mode's size (1024 by 768, 1152 by 864, 1280
-//!   by 1024 or 1600 by 1200) and 16 bits, +0x04 left as the heap filled it. Each movie
+//!   by 1024 or 1600 by 1200) and 16 bits, +0x04 left as the heap gave it. Each movie
 //!   (0x004e26a0, 0x004e2820) switches to 640 by 480 (slot 0x6c), which saves the mode at +0x98
 //!   so first, and back (slot 0x70). Shutdown (slot 0x08) clears the window, the screen and the
 //!   module. Its vtable holds the copies of the slots jgl's own code calls through it (SLOTS),
@@ -30,8 +31,8 @@
 //!     failed or any of the game's stages;
 //!   - `shut`: the deletion's, from Release (engine_release_jgl) after Shutdown, or after an
 //!     Init that failed.
-//! - jgl-graphsy-memory: the block the export's constructor is given, as the debug heap fills
-//!   it; jgl-graphsy-member: its +0x04, which the constructor gives its member's (0x1003c720).
+//! - jgl-graphsy-memory: the block the export's constructor is given, as the heap gives it;
+//!   jgl-graphsy-member: its +0x04, which the constructor gives its member's (0x1003c720).
 //! - jgl-screen: the exe's screen surface (window_screen_surface, 0x00cad030) before Init makes
 //!   its jgl surface: its slot 0 makes it (jgl_screen_make), slot 8 releases it; its +0x04 null.
 //!   In the graphsy kinds' stages after Init, the same with its jgl surface at +0x04, whose
@@ -111,14 +112,14 @@ const WINDOW_DC: usize = 0x138;
 const INSTANCE: usize = 0x140;
 const WINDOW_FIELD: usize = 0x144;
 const SCREEN: usize = 0x148;
-/// What jgl's debug heap fills a new block with.
-const FILL: u8 = 0xcd;
+/// What jgl's heap gives a new block's bytes.
+const FILL: u8 = 0;
 /// The exe's module, which GetModuleHandleA(NULL) gives.
 const EXE: i64 = 0x400000;
 
 /// The slots of graphsy's vtable that jgl's own code calls through it, and the copies they hold
 /// (registry::CopyRule's names).
-const SLOTS: [(i64, &str); 8] = [
+const SLOTS: [(i64, &str); 10] = [
     (0x00, "copy:graphsy_delete"),
     (0x58, "copy:graphsy_set_mode"),
     (0x5c, "copy:graphsy_set_mode_refresh"),
@@ -127,8 +128,12 @@ const SLOTS: [(i64, &str); 8] = [
     (0x68, "copy:graphsy_modes"),
     (0x128, "copy:graphsy_pump_message"),
     (0x138, "copy:graphsy_pump_char"),
+    // The display's bits and IsRGB565, which a surface's create and its constructor and tints
+    // ask through the graphsy global (0x10001868, 0x100016dd, 0x100041e5).
+    (0xb0, "copy:graphsy_bits"),
+    (0xb4, "copy:is_rgb565"),
 ];
-const COPIED: [&str; 8] = [
+const COPIED: [&str; 10] = [
     "graphsy_delete",
     "graphsy_set_mode",
     "graphsy_set_mode_refresh",
@@ -137,6 +142,8 @@ const COPIED: [&str; 8] = [
     "graphsy_modes",
     "graphsy_pump_message",
     "graphsy_pump_char",
+    "graphsy_bits",
+    "is_rgb565",
 ];
 
 /// The exe's screen surface's slots that graphsy calls, and its jgl surface's that Present calls

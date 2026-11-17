@@ -24,7 +24,9 @@
 //!
 //! The list's nodes and its objects come from operator new, which the original's add uses
 //! unchecked (it writes through the node it got, null or not): a failed allocation crashes
-//! the game, so the states have none (`allocations_hold`).
+//! the game, so the states have none (`allocations_hold`), but for graphsy's makes, which test
+//! their object's block before the constructor adds its node: in some of their states the
+//! first allocation fails (`allocation_limit`).
 
 use crate::common::{block, lives, vtable};
 use crate::palette;
@@ -70,6 +72,12 @@ fn ring(cx: &mut Cx, objects: &[i64]) -> Result<Vec<i64>, GenError> {
 /// order drawn; with `edge` 0 empty, 1 of one object, 2 of several.
 fn list(cx: &mut Cx, edge: Option<usize>) -> Result<Sparse, GenError> {
     cx.ctx.allocations_hold = true;
+    // Graphsy's makes (slots 0x74 to 0x80) test the object's own block: where guest memory
+    // runs out, jgl's heap gives null (its TLSF heap, hle/src/k32_memory.cpp), and the make
+    // returns none, before any node's allocation.
+    if cx.ctx.function.starts_with("graphsy_new_") && (edge == Some(0) || edge.is_none() && cx.rng.random() < 0.15) {
+        cx.ctx.allocation_limit = Some(0);
+    }
     vtable(cx, NODE_VTABLE, &NODE_SLOTS);
     let mut objects = lives(cx);
     let extra = match edge {

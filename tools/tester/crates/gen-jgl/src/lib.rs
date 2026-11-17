@@ -50,8 +50,9 @@ const ORDER: &[&str] = &[
     "jgl-display-records", "jgl-display-records-listed", "jgl-mode-index", "jgl-mode-width", "jgl-mode-height",
     "jgl-classic-width", "jgl-classic-height", "jgl-refresh", "jgl-dc", "jgl-deletable", "jgl-present-rect",
     "jgl-mouse-x", "jgl-mouse-y", "jgl-wheel", "jgl-mouse-keys", "jgl-hpalette", "jgl-font", "jgl-font-path",
-    "jgl-font-face", "jgl-font-text", "jgl-font-length", "jgl-measuring-dc", "jgl-object", "jgl-object-node",
-    "jgl-node-flag", "jgl-delete-flags", "jgl-objects", "jgl-object-list",
+    "jgl-font-face", "jgl-font-text", "jgl-font-length", "jgl-measuring-dc", "jgl-font-memory", "jgl-font-base",
+    "jgl-font-holder", "jgl-object", "jgl-object-node", "jgl-node-flag", "jgl-delete-flags", "jgl-objects",
+    "jgl-object-list",
 ];
 
 /// The kinds that make palettes, sprites and the list, whose tests copy their classes' methods.

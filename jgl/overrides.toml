@@ -762,9 +762,8 @@ level = "readable"
 [graphsy_release]
 address = 0x1003b2c0
 args = ["ecx=jgl-graphsy:shut"]
-globals = { graphsy_owned = "jgl-graphsy:shut" }
+globals = { graphsy_owned = "jgl-graphsy:shut", object_list = "jgl-objects" }
 level = "readable"
-untested = "object_list_delete_all (0x10001410) walks jgl's list of objects (object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [graphsy_show]
 address = 0x1003bea0
@@ -843,26 +842,26 @@ level = "readable"
 [graphsy_new_font]
 address = 0x1003bf20
 args = ["ecx=jgl-graphsy", "jgl-font-holder"]
+globals = { object_list = "jgl-objects" }
 level = "readable"
-untested = "the font's its constructor registers it in jgl's list of objects (object_construct, 0x10001310, object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [graphsy_new_palette]
 address = 0x1003bf80
 args = ["ecx=jgl-graphsy", "jgl-palette-holder"]
+globals = { object_list = "jgl-objects" }
 level = "readable"
-untested = "the palette's its constructor registers it in jgl's list of objects (object_construct, 0x10001310, object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [graphsy_new_surface]
 address = 0x1003bff0
-args = ["ecx=jgl-graphsy", "jgl-surface-holder", "int32"]
+args = ["ecx=jgl-graphsy", "jgl-holder", "only-of:1"]
+globals = { object_list = "jgl-objects", graphsy = "jgl-graphsy" }
 level = "readable"
-untested = "the surface's its constructor registers it in jgl's list of objects (object_construct, 0x10001310, object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [graphsy_new_sprite]
 address = 0x1003c060
-args = ["ecx=jgl-graphsy", "jgl-sprite-holder", "int32"]
+args = ["ecx=jgl-graphsy", "jgl-holder", "only-of:1"]
+globals = { object_list = "jgl-objects" }
 level = "readable"
-untested = "the sprite's its constructor registers it in jgl's list of objects (object_construct, 0x10001310, object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [graphsy_delete_object]
 address = 0x1003c0c0
@@ -1111,26 +1110,26 @@ level = "readable"
 [font_object_construct]
 address = 0x1003c190
 args = ["ecx=jgl-font-memory", "jgl-font-holder"]
+globals = { object_list = "jgl-objects" }
 level = "readable"
-untested = "its constructor registers it in jgl's list of objects (object_construct, 0x10001310, object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [font_object_destruct]
 address = 0x1003c200
 args = ["ecx=jgl-font"]
+globals = { object_list = "jgl-objects" }
 level = "readable"
-untested = "its base's destructor (object_destruct, 0x10001350) unlinks it from jgl's list of objects (object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [font_object_delete]
 address = 0x1003c6f0
 args = ["ecx=jgl-font", "only-of:1"]
+globals = { object_list = "jgl-objects" }
 level = "readable"
-untested = "its destructor's base unlinks it from jgl's list of objects (object_destruct, 0x10001350, object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [font_object_delete_from_base]
 address = 0x1003c710
 args = ["ecx=jgl-font-base", "only-of:1"]
+globals = { object_list = "jgl-objects" }
 level = "readable"
-untested = "the font's deletion unlinks it from jgl's list of objects (object_destruct, 0x10001350, object_list at 0x10070d34), whose kind is #375's and #376's (jgl-object-list), not on this base"
 
 [font_object_release]
 address = 0x1003c5b0
