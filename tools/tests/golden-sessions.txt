@@ -495,6 +495,8 @@
 #   the foreign advisor's words while the pointer rests on a leader.
 # - tradewar: the trade session to the peace treaty renegotiated, then
 #   leaving the meeting by war.
+# - growthlimit: saves/iroquois_growth_limit.SAV: on a turn divisible by 32,
+#   a city at its size limit asks for the building that lifts it.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -1789,3 +1791,9 @@ session scenarioclick 1 autosaves=0 script=$scenarioclick
 productionpicker = $load;hash;key RETURN;wait idle;click 830 237;wait idle;click 758 705;wait idle
 productionpicker += ;click 962 237;wait idle;click 737 313;wait idle;key RETURN;wait idle;hash;quit
 session productionpicker 2 autosaves=0 save=saves/idle_workers_gog.SAV script=$productionpicker
+# growthlimit: 1774 AD, turn 352, a multiple of 32. The turn ended, its six
+# reports of cities' builds answered, the end of the turn's growth reaches
+# Pamplona, at its size limit with a full food box, which asks whether to
+# build the Aqueduct that lifts it (city_queue_has, #367).
+growthlimit = $load;hash;key shift+RETURN;wait 20000;wait idle$(returns 6);hash;quit
+session growthlimit 2 autosaves=0 save=saves/iroquois_growth_limit.SAV script=$growthlimit
