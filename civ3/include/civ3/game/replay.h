@@ -53,26 +53,26 @@ struct ReplayTurnLayout {
 	int32_t turn;                      // 0x1c
 	uint8_t unknown_20;                // 0x20, 1 when made
 	uint8_t pad0[3];
-	uint8_t unset_24;                  // 0x24, a byte the constructor copies from its frame or its argument
+	uint8_t entries_allocator;         // 0x24, the list's empty allocator: a byte the constructor copies from its frame or its argument
 	uint8_t pad1[3];
 	uint32_t entries;                  // 0x28, the list's head node
 	int32_t entry_count;               // 0x2c
 	uint32_t cursor;                   // 0x30, the node the write or read is at
 };
 static_assert(offsetof(ReplayTurnLayout, turn) == 0x1c);
-static_assert(offsetof(ReplayTurnLayout, unset_24) == 0x24);
+static_assert(offsetof(ReplayTurnLayout, entries_allocator) == 0x24);
 static_assert(offsetof(ReplayTurnLayout, entries) == 0x28);
 static_assert(offsetof(ReplayTurnLayout, cursor) == 0x30);
 static_assert(sizeof(ReplayTurnLayout) == 0x34);
 
 struct ReplayTurn : View<ReplayTurn, ReplayTurnLayout> {
 	using View::View;
-	CIV3_FIELDS(io, turn, unknown_20, unset_24, entries, entry_count, cursor)
+	CIV3_FIELDS(io, turn, unknown_20, entries_allocator, entries, entry_count, cursor)
 };
 
 struct ReplayLayout {
 	embed<DataIO> io;                  // 0x00, "RPLS"
-	uint8_t unset_1c;                  // 0x1c, as unset_24 of a turn
+	uint8_t turns_allocator;           // 0x1c, as a turn's entries_allocator
 	uint8_t pad0[3];
 	uint32_t turns;                    // 0x20, the list's head node
 	int32_t turn_count;                // 0x24
@@ -85,7 +85,7 @@ static_assert(sizeof(ReplayLayout) == 0x2c);
 
 struct Replay : View<Replay, ReplayLayout> {
 	using View::View;
-	CIV3_FIELDS(io, unset_1c, turns, turn_count, cursor)
+	CIV3_FIELDS(io, turns_allocator, turns, turn_count, cursor)
 
 	// The kinds of entry, as the adders' callers give them.
 	enum Kind : uint32_t {

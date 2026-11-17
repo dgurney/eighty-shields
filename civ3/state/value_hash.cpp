@@ -901,11 +901,11 @@ void visit(Hasher& h, const ReplayEntry& e) {
 	h.string("text", e.text());
 }
 void visit(Hasher& h, const ReplayTurn& t) {
-	h.fields(t, {"unset_24", "entries", "cursor"});
+	h.fields(t, {"entries_allocator", "entries", "cursor"});
 	std_list<ReplayEntry>(h, "entries", t.entries(), t.entry_count());
 }
 void visit(Hasher& h, const Replay& r) {
-	h.fields(r, {"unset_1c", "turns", "cursor"});
+	h.fields(r, {"turns_allocator", "turns", "cursor"});
 	std_list<ReplayTurn>(h, "turns", r.turns(), r.turn_count());
 }
 

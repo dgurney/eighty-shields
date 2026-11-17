@@ -123,7 +123,10 @@ void unit_row_reset(rc::Cpu& c, UnitRow self) {
 
 void unit_row_copy(rc::Cpu& c, uint32_t to, uint32_t from) {
 	if (!to) return;
+	// The allocator's byte, which the rows' blank row takes from a byte of
+	// its frame that nothing set (unit_rows_reset).
 	rc::wr8(c.mem, to, rc::rd8(c.mem, from));
+	civ3::dead_stack_copied(c, to, 1);
 	const uint32_t block = allocate(c, int_count(c, from), 4);
 	wr(c, to + first_at, block);
 	const uint32_t end = construct_ints(c, rd(c, from + first_at), rd(c, from + last_at), block);

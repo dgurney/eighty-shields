@@ -43,6 +43,21 @@ struct Apart {
 
 std::span<const Apart> apart();
 
+// A dword below a call's entry esp that its original reads though nothing
+// set it, where the rewrite takes what one path of the game leaves there (a
+// departure, docs/re/departures.md): the original's run starts with that
+// value there, the register's at the entry or else `value`, as the tester's
+// worlds give it, so that both runs take the same reading.
+struct FrameSet {
+	const char* function;
+	int32_t offset; // from the entry esp
+	Reg from;       // none for `value`
+	uint32_t value;
+	const char* reason;
+};
+
+std::span<const FrameSet> frame_sets();
+
 // A place where a dword may hold, in both runs, a pointer into the frames
 // of the call and its callees, which are gone once it returns, and
 // differ where the two run at other depths: a global's bytes (`at` to

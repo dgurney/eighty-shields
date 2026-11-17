@@ -66,7 +66,7 @@ ReplayTurn new_turn(Cpu& c, uint8_t byte) {
 	const ReplayTurn t{c.mem, allocate(c, sizeof(ReplayTurn::Layout))};
 	if (!t) return t;
 	civ3::call_method(c, civ3_dataio_construct, t.addr);
-	t.unset_24() = byte;
+	t.entries_allocator() = byte;
 	t.entries() = new_head(c);
 	t.entry_count() = 0;
 	t.io().vtable() = civ3::globals::replay_turn_vtable;
@@ -156,7 +156,7 @@ void first_turn(Cpu& c, Replay r, uint32_t entry) {
 	const uint32_t esp = c.esp;
 	c.esp = entry - first_turn_frame;
 	const ReplayTurn t = new_turn(c, 0);
-	dead_stack_copied(c, t.unset_24().addr, 1);
+	dead_stack_copied(c, t.entries_allocator().addr, 1);
 	Field<uint8_t>(c.mem, t.addr + 0x20) = 1;
 	Field<int32_t>(c.mem, t.addr + 0x1c) = 0;
 	push_back(c, r.turns(), t.addr);
@@ -212,7 +212,13 @@ Replay construct(Cpu& c, Replay r) {
 	r.turns() = new_head(c);
 	r.turn_count() = 0;
 	r.io().vtable() = globals::replay_vtable;
-	const ReplayTurn first = new_turn(c, r.unset_1c());
+	// The two lists' allocators, which the original's inlined constructors
+	// take from a byte of its frame that nothing set (0x0058b137,
+	// 0x0058b184); nothing reads them.
+	r.turns_allocator() = 0;
+	dead_stack_copied(c, r.turns_allocator().addr, 1);
+	const ReplayTurn first = new_turn(c, 0);
+	dead_stack_copied(c, first.entries_allocator().addr, 1);
 	first.unknown_20() = 1;
 	first.turn() = 0;
 	push_back(c, r.turns(), first.addr);
@@ -250,7 +256,7 @@ void catch_up(Cpu& c, Replay r) {
 	const int32_t behind = static_cast<int32_t>(u32(the_game(c).turn()) - u32(last.turn()));
 	for (int32_t k = 1; k <= behind; ++k) {
 		const ReplayTurn t = new_turn(c, 0);
-		dead_stack_copied(c, t.unset_24().addr, 1);
+		dead_stack_copied(c, t.entries_allocator().addr, 1);
 		Field<uint8_t>(c.mem, t.addr + 0x20) = 1;
 		Field<int32_t>(c.mem, t.addr + 0x1c) = static_cast<int32_t>(u32(k) + u32(last.turn()));
 		push_back(c, r.turns(), t.addr);

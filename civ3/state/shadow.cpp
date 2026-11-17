@@ -55,7 +55,9 @@
 // allocator, a record's padding, a date's text past its end:
 // docs/re/stack.md, "What the reads change"), which each notes as it copies
 // them, with what it copied (civ3::dead_stack_copied,
-// tools/tester/data/dead-copies.toml's stores). Its apart table's
+// tools/tester/data/dead-copies.toml's stores). Its frame sets give the
+// original's run what the rewrite of a departure takes a dword of its dead
+// frame to hold. Its apart table's
 // functions, whose originals cannot run on what the hand-written functions
 // keep, `all` leaves out and the report lists with why; naming one is
 // refused.
@@ -1048,6 +1050,11 @@ void copy_ended(uint32_t code) {
 	s.in_original = true;
 	s.copy_depth = depth;
 	s.dead.clear();
+	const uint32_t regs[] = {c.eax, c.ecx, c.edx, c.ebx, c.esp, c.ebp, c.esi, c.edi};
+	for (const FrameSet& f : frame_sets())
+		if (std::strcmp(f.function, d.name) == 0)
+			rc::wr32(c.mem, c.esp + static_cast<uint32_t>(f.offset),
+			         f.from == Reg::none ? f.value : regs[static_cast<size_t>(f.from)]);
 	Report::End end = Report::returned;
 	try {
 		d.original(c);

@@ -261,6 +261,7 @@ namespace flavors {
 
 Flavors construct(Cpu& c, Flavors f) {
 	f.flavors().allocator() = 0;
+	civ3::dead_stack_copied(c, f.flavors().allocator().addr, 1);
 	f.flavors().first().set(0);
 	f.flavors().last().set(0);
 	f.flavors().end().set(0);

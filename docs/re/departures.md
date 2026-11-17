@@ -279,7 +279,9 @@ reasons cite these sections by title, so a renamed section means updating them t
   city it is in (`unit_hurry_production`, 0x005c0420) or goes on with its move, and the city
   it heads for.
 - **Known:** none: the overrides suite's leader worlds hold what the AI's path leaves there
-  (the unit's address and a code address as the kind), and give the same move.
+  (the unit's address and a code address as the kind), and give the same move, and the
+  shadow check gives its original's run the same two dwords (civ3/state/shadow_known.cpp's
+  frame sets).
 
 ## A new city's teleports
 

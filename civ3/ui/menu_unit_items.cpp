@@ -177,7 +177,10 @@ uint8_t menu_unit_item_before(rc::Cpu& c, MenuUnitItem self, MenuUnitItem other)
 
 namespace {
 
-// An item's fields copied: its padding (0xb) is nothing's.
+// An item's fields copied: its padding is nothing's. The original copies it
+// with the dword at 8, from a blank item of its caller's frame that nothing
+// set (main_screen_open_right_click_menu's).
+constexpr uint32_t padding_at = 0xb;
 void copy_item(MenuUnitItem to, MenuUnitItem from) {
 	to.unit() = from.unit().get();
 	to.depth() = from.depth().get();
@@ -245,13 +248,18 @@ void menu_unit_items_resize(rc::Cpu& c, MenuUnitItems self, uint32_t n, MenuUnit
 		const uint32_t grown = size + (self.first() && size > more ? size : more);
 		const uint32_t room = direct<crt::operator_new>(c, static_cast<int32_t>(grown) < 0 ? 0 : grown * MenuUnitItem::size).addr;
 		at = room;
-		for (uint32_t k = self.first(); k != self.last(); k += MenuUnitItem::size, at += MenuUnitItem::size)
+		for (uint32_t k = self.first(); k != self.last(); k += MenuUnitItem::size, at += MenuUnitItem::size) {
 			copy_item(MenuUnitItem(c, at), MenuUnitItem(c, k));
+			civ3::dead_stack_copied(c, at + padding_at, 1);
+		}
 		direct<crt::operator_delete>(c, gaddr<void>(self.first().get()));
 		self.first() = room;
 		self.end() = room + grown * MenuUnitItem::size;
 	}
-	for (uint32_t k = 0; k < more; ++k, at += MenuUnitItem::size) copy_item(MenuUnitItem(c, at), value);
+	for (uint32_t k = 0; k < more; ++k, at += MenuUnitItem::size) {
+		copy_item(MenuUnitItem(c, at), value);
+		civ3::dead_stack_copied(c, at + padding_at, 1);
+	}
 	self.last() = at;
 }
 

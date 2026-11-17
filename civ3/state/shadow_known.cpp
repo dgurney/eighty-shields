@@ -269,9 +269,25 @@ constexpr FramePlace frame_places[] = {
 	 "the animator's battle units (Animator::battle_units, battle_units), up to the storage's end: as its animations"},
 };
 
+constexpr const char* leader_order =
+	"the order that unit_ai_move_leader (0x0045fed0) passes city_order_turns (0x0045ff66, 0x004600f8) from 8 below "
+	"its entry esp and never sets (docs/re/departures.md, \"The great leader's order\"). On an AI's unit the "
+	"dispatcher's call of unit_ai_can_sacrifice (0x0046122c) leaves the unit's address there as the order's id and "
+	"its return address, 0x00461231, as its kind, which is none of nothing, improvement and unit: the turns are more "
+	"than ten, as the rewrite takes them. The call guard and the stack's other leftovers give other orders, so the "
+	"original's run gets those two dwords, as the tester's leader worlds do (tools/tester/crates/gen-moves/src/"
+	"unit_move.rs, LEADER_ORDER)";
+
+constexpr FrameSet frame_set_table[] = {
+	{"unit_ai_move_leader", -8, Reg::ecx, 0, leader_order},
+	{"unit_ai_move_leader", -4, Reg::none, 0x00461231, leader_order},
+};
+
 } // namespace
 
 std::span<const Known> known() { return table; }
+
+std::span<const FrameSet> frame_sets() { return frame_set_table; }
 
 bool known_field(const char* function, uint32_t a, const uint8_t* mem) {
 	for (const Known& k : table) {
