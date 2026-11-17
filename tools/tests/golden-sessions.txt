@@ -1707,6 +1707,14 @@ session mayan 1 ini=FDTPrefs=3 script=$mayan
 sacrifice = $load;hash;click 510 385 right;wait idle;click 620 469;wait idle;click 468 702;wait idle
 sacrifice += ;key RETURN;wait idle;wait 5000;wait idle;key RETURN;wait idle;hash;quit
 session sacrifice 2 autosaves=0 save=saves/aztecs_captive_worker.SAV script=$sacrifice
+# telepads (#294): saves/aztecs_telepads.SAV, whose rules let Spearmen
+# teleport by Scouts and Temples. A Spearman's Teleport (T) onto the two
+# Scouts' tile, the telepad picked of the two in its popup; the other's into
+# Tenochtitlan, by its Temple; the turn ended, the treasury's warning closed.
+telepads = $load;hash;click 574 545;wait idle;click 498 700;wait idle;move 510 110;wait idle;click 510 110;wait idle
+telepads += ;click 470 167;wait idle;click 643 201;wait idle;click 498 700;wait idle;move 382 310;wait idle
+telepads += ;click 382 310;wait idle;hash;key shift+RETURN;wait idle;click 950 203;wait idle;hash;quit
+session telepads 3 save=saves/aztecs_telepads.SAV script=$telepads
 # workerjobs: the quit popup's choices pressed with the right button, twice
 # for a double press, with the middle one and Tab, then No; the clean map's
 # popup, a box double-clicked, Escape; the left button held on Rome's tile
