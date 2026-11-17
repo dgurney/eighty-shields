@@ -58,6 +58,15 @@ pub const SLOTS: [(i64, &str); 13] = [
     (0x30, "sprite_object_width"), (0x34, "sprite_object_height"),
 ];
 
+/// The slots of a sprite's vtable that surface slot 0x84 calls through the sprite it makes of
+/// its pixels (jgl/surface_draw.cpp, through_sprite): SLOTS and slot 0x44's draw.
+pub const DRAW_SLOTS: [(i64, &str); 14] = [
+    (0x00, "sprite_object_delete"), (0x04, "sprite_object_create"), (0x08, "sprite_object_free"), (0x0c, "sprite_object_copy"),
+    (0x10, "sprite_object_set_palette"), (0x14, "sprite_object_palette"), (0x18, "sprite_object_set_key"),
+    (0x20, "sprite_object_pixels"), (0x24, "ignored_1"), (0x28, "sprite_object_bits"), (0x2c, "sprite_object_pitch"),
+    (0x30, "sprite_object_width"), (0x34, "sprite_object_height"), (0x44, "sprite_blit"),
+];
+
 /// The kinds and their edge cases. jgl-sprite's: just made, of 8 bits, of 16, freed.
 pub const KINDS: [(&str, i64); 7] = [
     ("jgl-sprite", 4), ("jgl-sprite-new", 1), ("jgl-sprite-memory", 1), ("jgl-size", 3), ("jgl-bits", 2), ("jgl-pixels-or-null", 2),
@@ -93,9 +102,32 @@ pub fn sprite(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
 /// The same; `new` as the constructor leaves it (jgl-sprite-new's).
 fn made(cx: &mut Cx, edge: Option<usize>, new: bool) -> Result<i64, GenError> {
     vtable(cx, VTABLE, &SLOTS);
+    let function = cx.ctx.function.clone();
+    let draw = crate::draw::is_draw(&function);
+    let nth = cx.ctx.get::<Drawn>().map_or(0, |d| d.0.len());
     let state = match edge {
         _ if new => 0,
+        // A draw's kernel is given a sprite of its bits with pixels, which its slot tested.
+        _ if draw && crate::draw::sprite_bits(&function).is_some() => {
+            if crate::draw::sprite_bits(&function) == Some(8) { 1 } else { 2 }
+        }
+        // The alpha sprite: 8 bits.
+        _ if draw && nth == 1 => 1,
         Some(e) => e,
+        // A slot's sprite mostly one it draws: the translucent slot's of 8 bits, whose kernels
+        // the level picks among 15, the others' of 8 or 16.
+        None if draw && function == "sprite_blit_translucent" => match cx.rng.randrange_to(10) {
+            0 => 0,
+            1 => 3,
+            2 => 2,
+            _ => 1,
+        },
+        None if draw => match cx.rng.randrange_to(10) {
+            0 => 0,
+            1 => 3,
+            2..=4 => 2,
+            _ => 1,
+        },
         None => match cx.rng.randrange_to(8) {
             0 => 0,
             1 => 3,
@@ -119,11 +151,16 @@ fn made(cx: &mut Cx, edge: Option<usize>, new: bool) -> Result<i64, GenError> {
         _ => cx.rng.randrange(0, 0x10000),
     };
     data.put_u32(KEY, key);
-    let (bits, w, h) = match state {
+    // The alpha draw's alpha sprite is of its sprite's size.
+    let first = cx.ctx.get::<Drawn>().and_then(|d| d.0.first().copied());
+    let (bits, w, h) = match (state, first) {
+        (1, Some(f)) if draw && nth == 1 && function.starts_with("sprite_blit_alpha") && f.w > 0 => (8, f.w, f.h),
+        (s, _) => match s {
         1 => (8, side(cx, None), side(cx, None)),
         2 => (16, side(cx, None), side(cx, None)),
         3 => (if cx.rng.random() < 0.5 { 8 } else { 16 }, 0, 0),
         _ => (0, 0, 0),
+        },
     };
     let made = state == 1 || state == 2;
     data.put_u32(BITS, bits);
@@ -134,13 +171,18 @@ fn made(cx: &mut Cx, edge: Option<usize>, new: bool) -> Result<i64, GenError> {
     data.put_u32(BYTES, bytes);
     let pixels = if made {
         let p = block(cx, bytes)?;
-        let raw = cx.rng.randbytes(bytes as usize);
+        let raw = match bits {
+            _ if !draw => cx.rng.randbytes(bytes as usize),
+            8 => crate::draw::indices(cx, &function, nth, w, (w * h) as usize),
+            _ => crate::draw::pixels_16(cx, &function, (w * h) as usize),
+        };
         cx.st.write(p, &raw);
         p
     } else {
         0
     };
     data.put_u32(PIXELS, pixels);
+    cx.ctx.get_or_insert_with(Drawn::default).0.push(DrawnSprite { pixels, w, h, pitch: w, bits, key });
     cx.st.write_sparse(a, &data);
     // The count holds this sprite's pixels and others'.
     let others = cx.rng.randrange(0, 0x100000);
@@ -154,6 +196,24 @@ fn made(cx: &mut Cx, edge: Option<usize>, new: bool) -> Result<i64, GenError> {
 
 /// The live sprites' pixels so far.
 struct Count(i64);
+
+/// The sprites the state made, in turn (the draws' tables and key pixels, draw.rs).
+#[derive(Default)]
+struct Drawn(Vec<DrawnSprite>);
+
+#[derive(Clone, Copy)]
+pub struct DrawnSprite {
+    pub pixels: i64,
+    pub w: i64,
+    pub h: i64,
+    pub pitch: i64,
+    pub bits: i64,
+    pub key: i64,
+}
+
+pub fn drawn(cx: &Cx) -> Vec<DrawnSprite> {
+    cx.ctx.get::<Drawn>().map(|d| d.0.clone()).unwrap_or_default()
+}
 
 pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> Result<Val, GenError> {
     Ok(Val::Int(match base {

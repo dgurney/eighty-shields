@@ -23,6 +23,7 @@
 //! in their hooks, after every kind is made.
 
 pub mod common;
+pub mod draw;
 pub mod font;
 pub mod graphsy;
 pub mod objects;
@@ -33,7 +34,7 @@ pub mod win32;
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::GenError;
-use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};
+use civ3_gen_core::registry::{CopyRule, Hook, KindDecl, Loop, Module};
 use civ3_gen_world::cx::Cx;
 
 /// The kinds in the order a state makes them: an object's arguments (sizes, ranges) before
@@ -42,9 +43,10 @@ const ORDER: &[&str] = &[
     "jgl-index", "jgl-count", "jgl-size", "jgl-bits", "jgl-pixels-or-null", "jgl-make-flag", "jgl-seed",
     "jgl-random-limit", "jgl-gdi-palette", "jgl-palette", "jgl-palette-or-null", "jgl-palette-memory", "jgl-holder",
     "jgl-rgb-out", "jgl-rgb-in", "jgl-quads", "jgl-sprite", "jgl-sprite-new", "jgl-sprite-memory", "jgl-surface",
-    "jgl-surface-or-null", "jgl-surface-memory", "jgl-global-palette", "jgl-rect", "jgl-rect-or-null", "jgl-rect-out",
-    "jgl-x", "jgl-y", "jgl-extent", "jgl-count-locks", "jgl-colour", "jgl-percent", "jgl-key", "jgl-create-size",
-    "jgl-byte-table-or-null", "jgl-shade-table", "jgl-row-count", "jgl-pixels", "jgl-graphsy", "jgl-graphsy-memory",
+    "jgl-surface-or-null", "jgl-surface-memory", "jgl-surface-drawn", "jgl-global-palette", "jgl-level", "jgl-scale",
+    "jgl-scale-unit", "jgl-rect", "jgl-rect-or-null", "jgl-rect-out", "jgl-x", "jgl-y", "jgl-extent", "jgl-count-locks",
+    "jgl-colour", "jgl-percent", "jgl-key", "jgl-create-size", "jgl-byte-table-or-null", "jgl-shade-table",
+    "jgl-pixel-table", "jgl-shades", "jgl-row-count", "jgl-pixels", "jgl-graphsy", "jgl-graphsy-memory",
     "jgl-graphsy-member", "jgl-screen", "jgl-event-sink", "jgl-window", "jgl-changer", "jgl-activated",
     "jgl-virtual-key", "jgl-message", "jgl-wparam", "jgl-lparam", "jgl-palette-holder", "jgl-palette-holder-made",
     "jgl-display-modes", "jgl-display-records", "jgl-display-records-listed", "jgl-mode-index", "jgl-mode-width",
@@ -58,9 +60,9 @@ const ORDER: &[&str] = &[
 /// The kinds that make palettes, sprites and the list, whose tests copy their classes' methods.
 const PALETTES: &[&str] = &[
     "jgl-palette", "jgl-palette-or-null", "jgl-object", "jgl-objects", "jgl-object-list", "jgl-sprite", "jgl-surface",
-    "jgl-surface-or-null", "jgl-global-palette",
+    "jgl-surface-or-null", "jgl-surface-drawn", "jgl-global-palette",
 ];
-const SURFACES: &[&str] = &["jgl-surface", "jgl-surface-or-null"];
+const SURFACES: &[&str] = &["jgl-surface", "jgl-surface-or-null", "jgl-surface-drawn"];
 const SPRITES: &[&str] = &["jgl-sprite", "jgl-sprite-new", "jgl-sprite-memory"];
 const LISTS: &[&str] = &["jgl-objects", "jgl-object-list"];
 
@@ -70,6 +72,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         objects::value(cx, base, edge)
     } else if sprite::KINDS.iter().any(|(b, _)| *b == base) {
         sprite::value(cx, base, edge)
+    } else if draw::KINDS.iter().any(|(b, _)| *b == base) {
+        draw::value(cx, base, edge)
     } else if surface::KINDS.iter().chain(&surface::ROW_KINDS).any(|(b, _)| *b == base) {
         surface::value(cx, k.text, edge)
     } else {
@@ -100,9 +104,10 @@ pub fn modules() -> Vec<Module> {
         .chain(&sprite::KINDS)
         .chain(&surface::KINDS)
         .chain(&surface::ROW_KINDS)
+        .chain(&draw::KINDS)
         .map(|(base, edges)| {
             let d = KindDecl::new(base, *edges);
-            let d = if *base == "jgl-shade-table" { d.wide() } else { d };
+            let d = if matches!(*base, "jgl-shade-table" | "jgl-pixel-table" | "jgl-shades") { d.wide() } else { d };
             if matches!(*base, "jgl-x" | "jgl-y" | "jgl-extent" | "jgl-colour" | "jgl-key" | "jgl-create-size") { d.param() } else { d }
         })
         .collect();
@@ -117,7 +122,9 @@ pub fn modules() -> Vec<Module> {
                 CopyRule { slot: "jgl_sprite", names: names(&sprite::SLOTS), bases: SPRITES },
                 CopyRule { slot: "jgl_object", names: names(&objects::NODE_SLOTS), bases: LISTS },
                 CopyRule { slot: "jgl_surface", names: surface_names(), bases: SURFACES },
+                CopyRule { slot: "jgl_sprite_draw", names: names(&sprite::DRAW_SLOTS), bases: &["jgl-surface-drawn"] },
             ],
+            hooks: vec![Hook { slot: "jgl", when: draw::hooked, run: draw::hook }],
             ..Module::default()
         },
         graphsy::module(),

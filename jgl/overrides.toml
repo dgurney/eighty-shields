@@ -379,194 +379,204 @@ args = ["ecx=jgl-palette", "jgl-quads"]
 returns = "none"
 level = "native"
 
-# The sprites' draws (jgl/sprite_draw.cpp).
+# The sprites' draws (jgl/sprite_draw.cpp). A slot's palette is what the
+# exe's sprite_draw and its variants pass (civ3/engine/sprites.cpp's
+# palette(): the engine palette's jgl palette, or none for none): none from
+# every caller of the direct, keyed, shaded, filtered, alpha and translucent
+# draws (slots 0x5c, 0x74, 0x7c, 0x84, 0x50 and 0x94): the hand-written
+# callers' 0, and the recompiled ones' (sub_004f7d80's direct draw at
+# 0x004f88d7, animation_draw_extra's shaded draw at 0x004031c5, and the
+# tinted draw's fifteen calls from 0x0048103e to 0x005cf193). Slot 0x44's is none from the exe too
+# (leader_art.cpp's window_palette, which no code writes: its 13 uses in the
+# exe read it), but surface slot 0x84 passes its surface's (jgl/surface_draw.cpp,
+# through_sprite), which an 8-bit PCX read gives the file's (civ3/engine/pcx.cpp).
 [sprite_blit]
 address = 0x10008180
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-palette-or-null"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:-3264,6692", "jgl-y:-1303,2032", "jgl-palette-or-null"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_16]
 address = 0x1000a1d0
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:0,1026", "jgl-y:0,762"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_8_to_16]
 address = 0x1000ada0
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:-3264,6692", "jgl-y:-1303,2032"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_direct]
 address = 0x10008050
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-palette-or-null"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:0,939", "jgl-y:-25,767", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_direct_8_to_16]
 address = 0x1000b980
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:0,939", "jgl-y:-25,767"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 # The keyed, shaded and filtered draws (jgl/sprite_blit_effects.cpp). The
 # keyed draw's argument after y is its colour, the others' a table of 16-bit
 # pixels.
 [sprite_blit_keyed]
 address = 0x10008600
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int", "jgl-palette-or-null"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:-32,1056", "jgl-y:-14,818", "jgl-colour:-2147483648,253", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_keyed_8_to_16]
 address = 0x1000d120
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:-32,1056", "jgl-y:-14,818", "jgl-colour:-2147483648,-2147450881"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_shaded]
 address = 0x10008ee0
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table", "jgl-palette-or-null"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:-3265,2111", "jgl-y:-1286,1485", "jgl-pixel-table", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_shaded_8_to_16]
 address = 0x100141e0
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:-3265,2111", "jgl-y:-751,1485", "jgl-pixel-table"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_shaded_16]
 address = 0x1000a740
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x", "jgl-y", "jgl-pixel-table"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_filtered]
 address = 0x10008fc0
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table", "jgl-palette-or-null"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:-128,1088", "jgl-y:-64,800", "jgl-pixel-table", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_filtered_8_to_16]
 address = 0x10014db0
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:-128,1088", "jgl-y:-64,800", "jgl-pixel-table"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 # The translucent draw, sprite slot 0x94, and its kernels onto RGB555
 # surfaces, one for each number of sixteenths of the sprite's pixel that it
 # blends with the surface's (jgl/sprite_draw.cpp).
 [sprite_blit_translucent]
 address = 0x10009220
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "float", "jgl-palette-or-null", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "jgl-level", "one-of:0", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_1]
 address = 0x1001a950
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_2]
 address = 0x10018b50
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_3]
 address = 0x100204b0
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_4]
 address = 0x10016df0
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_5]
 address = 0x100223b0
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_6]
 address = 0x1001c770
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_7]
 address = 0x1001e610
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_8]
 address = 0x10015f90
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_9]
 address = 0x1001f560
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_10]
 address = 0x1001d6c0
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_11]
 address = 0x10023340
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_12]
 address = 0x10017ca0
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_13]
 address = 0x10021430
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_14]
 address = 0x10019a50
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 [sprite_blit_translucent_555_15]
 address = 0x1001b860
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:15,594", "jgl-y:15,643", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#374)"
 
 # More of the sprites' draws (jgl/sprite_blit_more.cpp): 8-bit sprites onto
 # 8-bit surfaces, which slots 0x44, 0x5c and 0x74 call.
 [sprite_blit_8_to_8]
 address = 0x10036cc0
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "one-of:0", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_direct_8_to_8]
 address = 0x10036210
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x", "jgl-y"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 # The sprites' scale (jgl/sprite.cpp).
 [sprite_scale_set]
@@ -1175,55 +1185,55 @@ level = "native"
 
 [sprite_blit_keyed_8_to_8]
 address = 0x10037770
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:0,952", "jgl-y:0,718", "jgl-colour:0,253"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 # Sprite slot 0x50 and its kernel: through an alpha sprite.
 [sprite_blit_alpha]
 address = 0x10009aa0
-args = ["ecx=jgl-sprite", "jgl-sprite", "jgl-surface", "jgl-surface", "int", "int", "jgl-palette-or-null"]
+args = ["ecx=jgl-sprite", "jgl-sprite", "jgl-surface", "jgl-surface", "one-of:0,5,725,730", "one-of:0,481,630,637", "one-of:0"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_alpha_8_to_16]
 address = 0x10010ab0
-args = ["ecx=jgl-sprite", "jgl-sprite", "jgl-surface", "jgl-surface", "int", "int"]
+args = ["ecx=jgl-sprite", "jgl-sprite", "jgl-surface", "jgl-surface", "one-of:0,5,725,730", "one-of:0,481,630,637"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 # Sprite slots 0x8c and 0x88 and their kernels: blended through a table of
 # shades.
 [sprite_blit_blended]
 address = 0x100090a0
-args = ["ecx=jgl-sprite", "jgl-surface", "jgl-surface", "int", "int", "int", "jgl-palette-or-null"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-surface", "jgl-x:-556,6676", "jgl-y:-224,830", "jgl-shades", "jgl-palette-or-null"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_blended_scaled]
 address = 0x100090e0
-args = ["ecx=jgl-sprite", "jgl-surface", "jgl-surface", "int", "int", "int", "int", "int", "int", "jgl-palette-or-null"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-surface", "jgl-x:-2,990", "jgl-y:-22,799", "one-of:1", "one-of:1", "one-of:2", "jgl-shades", "jgl-palette-or-null"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_blended_8_to_16]
 address = 0x100159e0
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int", "jgl-surface"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:-556,6676", "jgl-y:-224,830", "jgl-shades", "jgl-surface"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 [sprite_blit_blended_scaled_8_to_16]
 address = 0x10015c90
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int", "int", "int", "jgl-surface"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x:-2,990", "jgl-y:-22,799", "one-of:1", "one-of:2", "jgl-shades", "jgl-surface"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 # Slot 0x84's draw of a 16-bit sprite, which draws nothing.
 [sprite_blit_unsupported_16]
 address = 0x1000aa40
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table"]
+args = ["ecx=jgl-sprite", "jgl-surface", "jgl-x", "jgl-y", "jgl-pixel-table"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
-untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 
 # The surfaces' accessors (jgl/surface_draw.cpp), by their slots: 0x0c, 0x10,
 # 0x24, 0x14 and 0x1c, 0x18 and 0x20, and 0xc0 to 0xe8.
@@ -1435,7 +1445,7 @@ level = "native"
 
 [jgl_surface_draw]
 address = 0x10002410
-args = ["ecx=jgl-surface", "jgl-surface", "int", "int"]
+args = ["ecx=jgl-surface-drawn", "jgl-surface", "jgl-x:0,1026", "jgl-y:0,762"]
+globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette", object_list = "jgl-objects" }
 level = "native"
-untested = "it draws through a sprite of its pixels with sprite slot 0x44's draw (jgl::sprite::draw, jgl/sprite_draw.cpp), whose blits' world is #373's"
 

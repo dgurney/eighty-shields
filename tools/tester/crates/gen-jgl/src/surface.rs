@@ -153,6 +153,9 @@ fn handle(rng: &mut Random) -> i64 {
 /// shade's only for 16-bit ones (slot 0x54); else either.
 fn bits_of(function: &str, nth: usize) -> Option<i64> {
     match function {
+        // The sprites' draws onto it (draw.rs); surface slot 0x84 draws either.
+        "jgl_surface_draw" => None,
+        f if crate::draw::is_draw(f) => crate::draw::surface_bits(f),
         "jgl_surface_draw_behind_8_to_16" => Some(if nth == 0 { 8 } else { 16 }),
         "jgl_surface_draw_behind_8_to_8" => Some(8),
         "jgl_surface_shade_16" => Some(16),
@@ -167,13 +170,23 @@ fn bits_of(function: &str, nth: usize) -> Option<i64> {
 struct Made(Vec<Made1>);
 
 #[derive(Clone, Copy)]
-struct Made1 {
-    bits: i64,
-    w: i64,
-    h: i64,
-    pitch: i64,
-    pixels: i64,
-    palette: i64,
+pub struct Made1 {
+    pub bits: i64,
+    pub w: i64,
+    pub h: i64,
+    pub pitch: i64,
+    pub pixels: i64,
+    pub palette: i64,
+}
+
+/// The surfaces the state made so far, in turn.
+pub fn made(cx: &Cx) -> Vec<Made1> {
+    cx.ctx.get::<Made>().map(|m| m.0.clone()).unwrap_or_default()
+}
+
+/// The global palette holder's palette, where the state made it.
+pub fn global_palette_of(cx: &Cx) -> Option<i64> {
+    cx.ctx.get::<GlobalPalette>().map(|g| g.0)
 }
 
 /// The global palette holder's palette, where the state made it.
@@ -241,7 +254,13 @@ pub fn surface(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         return Ok(a);
     }
     let nth = cx.ctx.get::<Made>().map_or(0, |m| m.0.len());
+    // Slot 0x84 draws a 16-bit surface onto its destination with 16-bit pixels at the
+    // destination's pitch (draw_16), past the end of an 8-bit one's: the exe copies its
+    // windows', forms' and leaders' surfaces onto the screen and its forms
+    // (civ3/engine/surface_drawing.cpp's surface_copy_at and its callers), of the display's bits.
+    let source_16 = function == "jgl_surface_draw" && nth == 1 && cx.ctx.get::<Made>().and_then(|m| m.0.first()).is_some_and(|f| f.bits == 16);
     let bits = match (bits_of(&function, nth), state) {
+        _ if source_16 => 16,
         (Some(b), _) => b,
         (_, 0) => 8,
         (_, 1) => 16,
@@ -254,8 +273,15 @@ pub fn surface(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         Some([shaded]) if matches!(function.as_str(), "jgl_surface_shade" | "jgl_surface_shade_16") => (shaded.w, shaded.h),
         _ => (1, 1),
     };
-    let w = cx.rng.randint(least.0, SIDE_MOST);
-    let h = cx.rng.randint(least.1, SIDE_MOST);
+    let mut w = cx.rng.randint(least.0, SIDE_MOST);
+    let mut h = cx.rng.randint(least.1, SIDE_MOST);
+    // The blended and alpha draws walk `onto` with `under`'s pitch (jgl/sprite_blit_more.cpp):
+    // the exe's two are the same size, the screen's.
+    if let Some([under]) = cx.ctx.get::<Made>().map(|m| m.0.as_slice()) {
+        if function.starts_with("sprite_blit_blended") || function.starts_with("sprite_blit_alpha") {
+            (w, h) = (under.w, under.h);
+        }
+    }
     let pitch = if bits == 8 { (w + 3) & !3 } else { (w + 1) & !1 };
     data.put_u32(BITS, bits);
     for (k, v) in [10, 5, 0, 0x7c00, 0x3e0, 0x1f].into_iter().enumerate() {

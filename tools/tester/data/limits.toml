@@ -6165,3 +6165,24 @@ why = "the colour, as jgl_surface_tint:s1's, which slot 0x48 passes on"
 lo = 1
 hi = 2147483647
 why = "the percent, as jgl_surface_tint:s2's, which slot 0x48 passes on"
+
+# jgl.dll's sprites' draws (#373, #374's worlds).
+["sprite_blit:s3"]
+lo = 0
+hi = 2147483647
+why = "slot 0x44's palette, none or a jgl palette's address (below 0x80000000, a 32-bit process's): none from the exe's callers (civ3/engine/sprites.cpp, sprite_draw's and sprite_draw_scaled's palette(); leader_art.cpp's window_palette, which no code writes), and surface slot 0x84's surface's (slot 0xe8, jgl/surface_draw.cpp's through_sprite), which the 8-bit PCX read sets to the file's palette where it is given one (civ3/engine/pcx.cpp, surface_set_palette)"
+
+["sprite_blit_keyed:s3"]
+lo = -2147483648
+hi = -2147450881
+why = "the keyed draw's colour where it is a pixel, a player's civilization colour, 0x80000000 to 0x80007fff: the unit ovals' (civ3/ui/unit_draw.cpp, sprite_draw_keyed_scaled's colour from player_civ_color), scheme_pixel's (civ3/game/player_names.cpp), bit 31 over the RGB555 pixel, as map_view_tint_land:s2's; the hit maps' palette indices are the record's"
+
+["sprite_blit_keyed_8_to_16:s3"]
+lo = -2147483648
+hi = -2147450881
+why = "the colour that slot 0x74 passes its kernel onto 16 bits, a civilization colour, as sprite_blit_keyed:s3's"
+
+["sprite_blit_translucent:s3"]
+lo = -2147483648
+hi = 2139095040
+why = "slot 0x94's level, a float's bits as a signed word, finite, which its callers do not bound (sprite_draw_tinted's, civ3/engine/sprites.cpp): the credits' fade-in from -1 (sub_004f7d80, 0x004f7ee9: (now - start - 0x800)/2048 for credits_run's start, 0x004f8a86), whose negative bits are -2147483648 to -1082130432, and above 1 the spaceship's parts' shields over cost (civ3/ui/advisor_spaceship.cpp) and 1 - v/256 for v below 0x100 (0x0058a46e), up to +inf's 2139095040; the slot draws nothing outside 0 to 1 (0x100092c0, 0x100092d5)"
