@@ -21789,9 +21789,20 @@ args = ["ecx=list-box"]
 globals = { list_box_notice = "only-of:0,1" }
 level = "native"
 
+# The flags its callers pass: 0x20 (0x004223e2, 0x004d62ec, 0x004d681f, and
+# the parts' slot 4 calls 0x0041c5f0, 0x0041d93b, 0x0041ddc9, 0x0052383f,
+# 0x0058d065, 0x0059d53e), 0x1000120 (slot 4 calls 0x00533858, 0x00533935,
+# 0x0053b433, 0x00588850, 0x0058ce5a), 0x80000 (popup_show's choices,
+# 0x00611bd0, through popup_choices_set_kind), 0x80020 (the file browser's
+# layout, 0x004a02f4, which the browser's window always has: 0x00628e1f),
+# and list_box_refresh's re-attach (0x00618b5b) with the window's flags as
+# an attach left them, 0x20 with 0x100000 where the parent lacks 0x1000, a
+# scroll bit (4, 8), a framed popup's 0x1000 (0x00611baf) or the city's
+# lists' 0x80000, or 0 after the window's reset. No caller gives 0x40 or
+# 0x80: no window is created with 0x40 (#367, method_first_argument).
 [list_box_attach]
 address = 0x00616720
-args = ["ecx=list-box-base", "list-box-parent", "only-of:2,14,54,73,193,386,530,661,719,797", "span:42,692", "one-of:0,4,8,0x20,0x40,0x8c"]
+args = ["ecx=list-box-base", "list-box-parent", "only-of:2,14,54,73,193,386,530,661,719,797", "span:42,692", "one-of:0,0x20,0x80000,0x80020,0x1000120,0x100020,0x100028,0x81020"]
 level = "native"
 
 [list_box_selected_id]

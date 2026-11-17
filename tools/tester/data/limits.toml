@@ -2255,6 +2255,10 @@ why = "a tile's y on the map: the new game's setup makes a map 16..362 tiles hig
 values = [0, 1]
 why = "its only writes set it to 1 around a list box's selection through its vtable (0x006187a0 before the call at 0x006187c2, 0x00616af0 before 0x00616b12) and back to 0 after (0x006187c8, 0x00616b15)"
 
+["list_box_attach:s3"]
+values = [0, 0x20, 0x80000, 0x80020, 0x1000120, 0x100020, 0x100028, 0x81020]
+why = "the flags its callers pass: 0x20 (0x004223e2, 0x004d62ec, 0x004d681f and the controls' slot 4 calls 0x0041c5f0, 0x0041d93b, 0x0041ddc9, 0x0052383f, 0x0058d065, 0x0059d53e), 0x1000120 (the slot 4 calls 0x00533858, 0x00533935, 0x0053b433, 0x00588850, 0x0058ce5a), 0x80000 (popup_show's choices through popup_choices_set_kind, 0x00611bd0), 0x80020 (the file browser's layout, 0x004a02f4), and list_box_refresh's re-attach (0x00618b5b) with the window's flags as an attach left them: 0x20 with 0x100000 where the parent lacks 0x1000, a scroll bit (8), a framed popup's 0x1000 (0x00611baf) or the city's lists' 0x80000, or 0 after the window's reset (#367)"
+
 ["list_box_select:s0"]
 lo = -1
 hi = 2147483647
