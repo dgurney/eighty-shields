@@ -14,6 +14,8 @@
 #include "civ3/game/save.h"
 #include "civ3/override.h"
 
+#include <array>
+
 namespace {
 
 using civ3::Map;
@@ -145,6 +147,13 @@ int32_t divide(Cpu& c, int32_t a, int32_t b, const char* fn) {
 	return a / b;
 }
 
+// The four words at the end of grow_region's frame, which a look leaves for
+// the next look and the next call to read: make_regions carries them from
+// one call to the next here, as the calls between them may write anything
+// below their esp. Null outside make_regions, where grow_region takes the
+// words its frame holds.
+std::array<uint16_t, 4>* around_carried = nullptr;
+
 } // namespace
 
 namespace civ3::map {
@@ -211,9 +220,9 @@ void make_hills(Cpu& c, Map map) {
 // eight), until it has one.
 void make_regions(Cpu& c, Map map) {
 	// The generator and neighbor_offset's offsets in the frame; grow_region
-	// is called where the original calls it, so that the words it leaves at
-	// its frame's end (which it reads again, as the original does) are the
-	// last call's.
+	// is called where the original calls it, and the words it leaves at its
+	// frame's end, which its next call reads again as the original's does,
+	// are carried from one call to the next (around_carried).
 	constexpr uint32_t depth = 0x28, grow_depth = 0x50;
 	const Random rng(c, c.esp - depth);
 	const uint32_t dx_at = c.esp - 8, dy_at = c.esp - 4;
@@ -228,11 +237,14 @@ void make_regions(Cpu& c, Map map) {
 		map.landmass_regions()[k & 0xffff] = 0;
 	rng.state() = u32(map.seed()) + 0xd431;
 	shuffle_words(c, depth, map, rng, order);
-	// The words grow_region keeps at its frame's end (8 below its entry esp,
-	// its return address after its three arguments): no region before the
+	// The words grow_region keeps at its frame's end: no region before the
 	// map's first look, where the original's hold what the shuffle left at
 	// that depth (docs/re/departures.md, "The map's first region choice").
-	for (uint32_t q = 0; q < 4; ++q) rc::wr16(c.mem, c.esp - grow_depth - 0x10 - 8 + q * 2, 0xffff);
+	std::array<uint16_t, 4> around{0xffff, 0xffff, 0xffff, 0xffff};
+	around_carried = &around;
+	struct Done {
+		~Done() { around_carried = nullptr; }
+	} done;
 
 	const auto at = [&](uint32_t j) { return uint32_t{rc::rd16(c.mem, order + (j & 0xffff) * 2)}; };
 	const auto region_of = [&](uint32_t index) { return uint16_t{map.tile_regions()[index & 0xffff]}; };
@@ -316,6 +328,8 @@ void grow_region(Cpu& c, Map map, int32_t x, int32_t y, uint16_t region) {
 		return static_cast<uint8_t>(ask(c, depth, at_xy(c, depth, map, p.x, p.y), Tile::is_hills_or_mountains));
 	};
 
+	if (around_carried)
+		for (uint32_t q = 0; q < 4; ++q) rc::wr16(c.mem, around + q * 2, (*around_carried)[q]);
 	uint8_t placed = 0, before = 0;
 	rng.state() = u32(map.seed()) + uint32_t{region} * 29;
 	step(c, depth, rng, 4);
@@ -388,6 +402,8 @@ void grow_region(Cpu& c, Map map, int32_t x, int32_t y, uint16_t region) {
 		} while (placed < 4);
 	}
 	if (placed) ++map.landmass_regions()[u32(static_cast<int16_t>(landmass_of(c, depth, at_xy(c, depth, map, x, y))))];
+	if (around_carried)
+		for (uint32_t q = 0; q < 4; ++q) (*around_carried)[q] = rc::rd16(c.mem, around + q * 2);
 }
 
 // A tile's chill is its latitude, 0 at the middle row and 90 at the edges
