@@ -472,7 +472,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^block .*\\bf(i?(add|sub|subr|mul|div|divr)p?|scale)\\b",
         reason: "x87 registers have a 15-bit exponent: results outside the double range (from random memory operands, or fscale) overflow, underflow or lose subnormal bits in the double model",
         allow: Allow { kinds: 0x20, st: &[Tol { st: 0, mode: "range", ulps: 0 }, Tol { st: 1, mode: "range", ulps: 0 }, Tol { st: 2, mode: "range", ulps: 0 }, Tol { st: 3, mode: "range", ulps: 0 }, Tol { st: 4, mode: "range", ulps: 0 }, Tol { st: 5, mode: "range", ulps: 0 }, Tol { st: 6, mode: "range", ulps: 0 }, Tol { st: 7, mode: "range", ulps: 0 }], ..NONE },
-        states: Count::Recorded(15),
+        states: Count::Recorded(0),
     },
     Known {
         pattern: "^(x87 constants|fldpi|fldl2e|fldl2t|fldlg2|fldln2) \\|",
