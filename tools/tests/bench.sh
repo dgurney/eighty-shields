@@ -30,6 +30,11 @@ work=$(mktemp -d)
 trap '[[ -n ${BENCH_KEEP:-} ]] || rm -rf "$work"' EXIT
 list=$("$repo/tools/tests/tool.sh" golden list)
 
+# Bash's own timing, as macOS has no GNU time: wall and user seconds, in the
+# locale's numbers.
+TIMEFORMAT='%R %U'
+sha256() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi; }
+
 median() { sort -g | awk '{v[NR] = $1} END {print v[int((NR + 1) / 2)]}'; }
 
 for s in "${sessions[@]}"; do
@@ -57,13 +62,14 @@ for s in "${sessions[@]}"; do
 			for y in $seeded; do cp "$repo/$seed" "$overlay/Conquests/Saves/Auto/Conquests Autosave $y AD.SAV"; done
 		fi
 		times=$work/$s-$r.time
-		env CIV3R_DETERMINISTIC=1 CIV3R_OVERLAY="$overlay" CIV3R_OVERLAY_HIDE=Conquests/Saves \
+		{ time env CIV3R_DETERMINISTIC=1 CIV3R_OVERLAY="$overlay" CIV3R_OVERLAY_HIDE=Conquests/Saves \
 			CIV3R_SCRIPT="$script" CIV3_DIR="$CIV3_DIR" CIV3R_NO_MEMORY_HASH=1 \
 			SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_HEADLESS=1 \
 			DBUS_SESSION_BUS_ADDRESS=disabled: DBUS_SYSTEM_BUS_ADDRESS=disabled: \
-			/usr/bin/time -f '%e %U' -o "$times" "$exe" </dev/null >"$work/$s-$r.log" 2>&1 ||
+			"$exe" </dev/null >"$work/$s-$r.log" 2>&1; } 2>"$times" ||
 			{ echo "bench.sh: $s failed:" >&2; tail -20 "$work/$s-$r.log" >&2; exit 1; }
-		read -r wall user <"$times"
+		# The locale's decimal comma, where there is one.
+		read -r wall user < <(tr , . <"$times")
 		walls+=("$wall") users+=("$user")
 		grep -oE '(value|screen) hash [0-9a-f]+' "$work/$s-$r.log" >"$work/$s-$r.hashes" || true
 		# A value hash and a screen hash per `hash` step: fewer, and the
@@ -81,7 +87,7 @@ for s in "${sessions[@]}"; do
 	printf '%s: wall %ss user %ss (median of %d; walls %s)\n' "$s" \
 		"$(printf '%s\n' "${walls[@]}" | median)" "$(printf '%s\n' "${users[@]}" | median)" \
 		"$runs" "${walls[*]}"
-	printf '%s: hashes %s\n' "$s" "$(sha256sum <"$work/$s-0.hashes" | cut -c1-64)"
+	printf '%s: hashes %s\n' "$s" "$(sha256 <"$work/$s-0.hashes" | cut -c1-64)"
 done
 exit
 }

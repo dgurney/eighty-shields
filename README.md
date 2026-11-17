@@ -58,16 +58,24 @@ only), miniaudio and TLSF always are. FFmpeg is cached in `~/.cache/civ3-remaste
 (`-DCIV3_CCACHE=OFF` disables it), so other build directories and worktrees with the
 same inputs reuse them.
 
-For playing, `tools/build-release.sh` builds a faster game in `build-release/`, at
-the cost of a longer build (about 2 minutes on 24 CPUs, against 25 to 40 seconds)
-and slower rebuilds: `-O3` with link-time and profile-guided optimisation, from an
-instrumented build that plays some of the golden master's sessions. The measured
-sessions, a save's load and its AI turns and a huge map's generation, take 10 to
-25% less time with Clang and 28 to 59% less with GCC than in the default build;
-the script's header has the measurements, which were made on Linux.
-`./run.sh --release` makes it if needed and runs it. The CMake options alone are
-`-DCIV3_RELEASE=ON` (`-O3` and link-time optimisation) and
-`-DCIV3_PGO_PROFILE=<profile>`.
+For playing, the release build is a faster game, at the cost of a longer build
+(about 2 minutes on 24 CPUs, against 25 to 40 seconds) that a change to the code
+makes again in full: `-O3` with link-time and profile-guided optimisation. The
+build makes an instrumented game that plays some of the golden master's sessions,
+and compiles the release with the profile they leave. The measured sessions, a
+save's load and its AI turns and a huge map's generation, take 10 to 25% less
+time with Clang and 28 to 59% less with GCC than in the default build;
+`CMakeLists.txt` has the measurements, which were made on Linux. `./run.sh
+--release` builds it in `build-release/` and runs it.
+
+```sh
+cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCIV3_RELEASE=ON -DCIV3_DIR="$PWD/game_gog"
+ninja -C build-release
+```
+
+The profile needs Clang (with LLVM's `llvm-profdata`) or GCC on Linux, and isn't
+made on Windows: there, or for `-O3` and link-time optimisation alone, add
+`-DCIV3_PGO=OFF`.
 
 ### Windows
 

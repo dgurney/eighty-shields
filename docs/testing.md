@@ -125,7 +125,8 @@ so take the machine's lock.
 - **Speed:** `tools/tests/bench.sh <build> [session ...]` plays sessions one
   at a time, five times each (`RUNS`), and prints their median wall and CPU
   seconds and their hashes, which builds that play the same game share. It
-  measured the release build's options (`tools/build-release.sh`'s header).
+  measured the release build's options (`CMakeLists.txt`, "The release
+  build"), and records the release's profile (`tools/pgo-train.sh`).
 - **Other machines:** `tools/tests/container.sh` and `tools/tests/boat.sh`
   (below).
 
