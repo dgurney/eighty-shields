@@ -28727,7 +28727,7 @@ args = ["ecx=drawing-surface", "span:1,8", "span:1,8", "span:1,8", "span:1,8", "
 level = "readable"
 globals = { jgl = "drawing-jgl" }
 
-[surface_tint]
+[surface_replace_colour]
 address = 0x005ffe70
 args = ["ecx=drawing-surface", "only-of:0,4", "only-of:0,1", "only-of:16,64", "only-of:17,19", "only-of:0x80000000", "only-of:0x80005b37"]
 level = "readable"

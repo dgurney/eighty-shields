@@ -3965,6 +3965,7 @@ surface_pixel_address = { frame = [], registers = [] }
 surface_pixel_format_set = { frame = [], registers = [] }
 surface_release = { frame = [], registers = [] }
 surface_render_text_run = { frame = [], registers = [] }
+surface_replace_colour = { frame = [], registers = [] }
 surface_reset_dropdowns = { frame = [], registers = [] }
 surface_reset_links = { frame = [], registers = [] }
 surface_set_clip = { frame = [], registers = [] }
@@ -3985,7 +3986,6 @@ surface_text_width_n = { frame = [], registers = [] }
 surface_tile = { frame = [], registers = [] }
 surface_tile_masked = { frame = [], registers = [] }
 surface_tile_sprite = { frame = [], registers = [] }
-surface_tint = { frame = [], registers = [] }
 surface_vline = { frame = [], registers = [] }
 surface_width = { frame = [], registers = [] }
 surface_wrap = { frame = [], registers = [] }

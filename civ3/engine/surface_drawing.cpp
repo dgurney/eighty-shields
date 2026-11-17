@@ -99,7 +99,9 @@ CIV3_THISCALL(surface_outline, 5) {
 	rectangle.bottom() = A(1);
 	return virtual_at(c, 0x14, s.jgl_surface(), 0x5c, {r, A(4)});
 }
-CIV3_THISCALL(surface_tint, 6) {
+// The pixels of its area (x, y, width, height) that are `from` made `to`
+// (jgl's slot 0x58, the replace).
+CIV3_THISCALL(surface_replace_colour, 6) {
 	const Surface s(c, c.ecx);
 	if (!s.jgl_surface()) return 7;
 	const uint32_t r = c.esp - 0x10;

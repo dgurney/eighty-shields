@@ -12,7 +12,7 @@
 CIV3_HAND_WRITTEN(surface_baseline_height);
 CIV3_HAND_WRITTEN(surface_wrap);
 CIV3_HAND_WRITTEN(surface_text_width_n);
-CIV3_HAND_WRITTEN(surface_tint);
+CIV3_HAND_WRITTEN(surface_replace_colour);
 CIV3_HAND_WRITTEN(surface_vline);
 CIV3_HAND_WRITTEN(surface_set_clip);
 CIV3_HAND_WRITTEN(surface_draw_text_left_in_rect);
@@ -51,8 +51,8 @@ struct Frame {
 	void wrap(uint32_t text, int32_t width, uint32_t lines, uint32_t count) const {
 		civ3::method_at(c, depth, civ3_surface_wrap, surface(), {text, u(width), lines, count});
 	}
-	void tint(int32_t x, int32_t y, int32_t w, int32_t h, int32_t from, int32_t to) const {
-		civ3::method_at(c, depth, civ3_surface_tint, surface(), {u(x), u(y), u(w), u(h), u(from), u(to)});
+	void replace_colour(int32_t x, int32_t y, int32_t w, int32_t h, int32_t from, int32_t to) const {
+		civ3::method_at(c, depth, civ3_surface_replace_colour, surface(), {u(x), u(y), u(w), u(h), u(from), u(to)});
 	}
 	int32_t line_at(int32_t offset, uint32_t lines, int32_t count) const {
 		return s32(civ3::method_at(c, depth, civ3_text_field_line_at, f.addr, {u(offset), lines, u(count)}));
@@ -238,9 +238,9 @@ CIV3_THISCALL(edit_field_paint, 0) {
 	const auto swap = [&](int32_t x, int32_t y, int32_t w, const auto& height) {
 		const int32_t marked = f.selected_background() != -1 ? f.selected_background() : text_color;
 		const int32_t marked_text = f.selected_text() != -1 ? f.selected_text() : f.background();
-		fr.tint(x, y, w, height(), f.background(), marked + 1);
-		fr.tint(x, y, w, height(), s32(rc::rd32(c.mem, f.addr + ef::text_color)), marked_text);
-		fr.tint(x, y, w, height(), marked + 1, marked);
+		fr.replace_colour(x, y, w, height(), f.background(), marked + 1);
+		fr.replace_colour(x, y, w, height(), s32(rc::rd32(c.mem, f.addr + ef::text_color)), marked_text);
+		fr.replace_colour(x, y, w, height(), marked + 1, marked);
 	};
 	const int32_t anchor = f.selection(), caret = f.caret();
 	const uint32_t text = f.text().get();
