@@ -92,6 +92,76 @@ endif()
 
 include(cmake/Dependencies.cmake)
 
+# The release build: longer builds for a faster game. CIV3_RELEASE compiles the
+# game's code (recompiled, hand-written, HLE and platform, not the libraries
+# of Dependencies.cmake) at -O3 with link-time optimisation; the profile of
+# CIV3_PGO_PROFILE adds profile-guided optimisation, from an instrumented
+# build (CIV3_PGO_GENERATE) that played the golden master's sessions.
+# tools/build-release.sh makes all three; the measurements that chose them
+# are in its header. The game is the same: the golden master's hashes don't
+# change.
+option(CIV3_RELEASE "Optimise for the game's speed at the cost of build time (-O3, LTO)" OFF)
+option(CIV3_PGO_GENERATE "Instrument the build to record a profile for CIV3_PGO_PROFILE" OFF)
+set(CIV3_PGO_PROFILE "" CACHE PATH "The profile to optimise with: GCC's folder of .gcda files, or Clang's merged .profdata")
+set(CIV3_GENERATED_OPT -O2)
+if(CIV3_RELEASE)
+	set(CIV3_GENERATED_OPT -O3)
+	add_compile_options(-O3)
+	include(CheckIPOSupported)
+	check_ipo_supported(RESULT ipo OUTPUT ipo_error LANGUAGES C CXX)
+	if(NOT ipo)
+		message(FATAL_ERROR "CIV3_RELEASE needs link-time optimisation, which this toolchain lacks: ${ipo_error}")
+	endif()
+	set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
+endif()
+if(CIV3_PGO_GENERATE AND CIV3_PGO_PROFILE)
+	message(FATAL_ERROR "CIV3_PGO_GENERATE records a profile and CIV3_PGO_PROFILE uses one: set one of them")
+endif()
+if(CIV3_PGO_GENERATE OR CIV3_PGO_PROFILE)
+	if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+		message(FATAL_ERROR "Profile-guided optimisation needs GCC or Clang")
+	endif()
+	# runtime/src/thread.cpp writes GCC's profile at exit on Linux alone.
+	if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+		message(FATAL_ERROR "Profile-guided optimisation with GCC is for Linux only")
+	endif()
+	# The instrumented executable writes its profile where it was built, under
+	# pgo/, and runtime/src/thread.cpp writes it before process_exit's _Exit.
+	set(civ3_pgo_dir "${CMAKE_BINARY_DIR}/pgo")
+	if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+		# GCC names a function's counts after its object's path, which the
+		# prefix makes relative to the build directory: the instrumented build
+		# and the optimised one are in different ones.
+		add_compile_options("-fprofile-prefix-path=${CMAKE_BINARY_DIR}")
+		if(CIV3_PGO_GENERATE)
+			# Counters without atomics: a race between the game's threads costs a
+			# count, while atomic ones make the instrumented sessions slower.
+			add_compile_options("-fprofile-generate=${civ3_pgo_dir}" -fprofile-update=single)
+			add_link_options("-fprofile-generate=${civ3_pgo_dir}" -Wl,-u,__gcov_dump)
+		else()
+			# -fprofile-partial-training: what the sessions don't run keeps its
+			# usual optimisation instead of being optimised for size. A profile
+			# older than the code is ignored function by function.
+			add_compile_options("-fprofile-use=${CIV3_PGO_PROFILE}" -fprofile-partial-training
+				-Wno-missing-profile -Wno-coverage-mismatch)
+			add_link_options("-fprofile-use=${CIV3_PGO_PROFILE}" -fprofile-partial-training)
+		endif()
+	elseif(CIV3_PGO_GENERATE)
+		add_compile_options("-fprofile-generate=${civ3_pgo_dir}")
+		add_link_options("-fprofile-generate=${civ3_pgo_dir}")
+		if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+			add_link_options(-Wl,-u,__llvm_profile_write_file)
+		endif()
+	else()
+		add_compile_options("-fprofile-use=${CIV3_PGO_PROFILE}" -Wno-profile-instr-unprofiled
+			-Wno-profile-instr-out-of-date)
+		add_link_options("-fprofile-use=${CIV3_PGO_PROFILE}")
+	endif()
+	if(CIV3_PGO_GENERATE)
+		add_compile_definitions(CIV3_PGO_GENERATE)
+	endif()
+endif()
+
 # The stack audit (docs/ARCHITECTURE.md, "Testing aids"): the recompiled code
 # tells the runtime what it reads and writes, which notes reads of stack that
 # nothing wrote since it was freed. Slow; for finding those reads only.
@@ -181,7 +251,7 @@ set(CIV3_GAME_FLAGS -fwrapv -fno-builtin-pow)
 function(recompiled_library name)
 	add_library(${name} OBJECT ${ARGN})
 	target_include_directories(${name} PRIVATE runtime/include ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
-	target_compile_options(${name} PRIVATE -w -O2 -fno-strict-aliasing ${CIV3_GAME_FLAGS})
+	target_compile_options(${name} PRIVATE -w ${CIV3_GENERATED_OPT} -fno-strict-aliasing ${CIV3_GAME_FLAGS})
 endfunction()
 recompiled_library(recompiled ${CIV3_GENERATED_SOURCES} ${JGL_GENERATED_SOURCES})
 # Compiled only for an executable that takes them.

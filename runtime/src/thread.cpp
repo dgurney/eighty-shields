@@ -226,6 +226,26 @@ uint32_t guest_call(uint32_t addr, std::initializer_list<uint32_t> args, CallCon
 	return guest_call(t->cpu, addr, args, cc);
 }
 
+// The instrumented build of profile-guided optimisation (CIV3_PGO_GENERATE,
+// CMakeLists.txt) writes its profile at exit, which _Exit skips: process_exit
+// writes it first. On Linux the writers are weak, null in every other build,
+// and the call is in every build, because GCC refuses a profile of a function
+// whose code differs from the one it reads it into; Clang only ignores that
+// function's profile, so elsewhere the call is in the instrumented build alone.
+#if defined(__linux__)
+extern "C" int __llvm_profile_write_file(void) __attribute__((weak));
+extern "C" void __gcov_dump(void) __attribute__((weak));
+static void write_profile() {
+	if (__llvm_profile_write_file) __llvm_profile_write_file();
+	if (__gcov_dump) __gcov_dump();
+}
+#elif defined(CIV3_PGO_GENERATE) && defined(__clang__)
+extern "C" int __llvm_profile_write_file(void);
+static void write_profile() { __llvm_profile_write_file(); }
+#else
+static void write_profile() {}
+#endif
+
 void at_process_exit(void (*fn)()) {
 	std::lock_guard lk(g_exit_lock);
 	g_exit_fns.push_back(fn);
@@ -241,6 +261,7 @@ void process_exit(uint32_t code) {
 		for (auto fn : g_exit_fns) fn();
 	}
 	std::fflush(stderr);
+	write_profile();
 	std::_Exit(static_cast<int>(code));
 }
 

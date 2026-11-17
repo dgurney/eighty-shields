@@ -122,6 +122,10 @@ so take the machine's lock.
   `tools/tester/data/jgl-areas.toml`, against `recomp report --check`
   and the issues' states on GitHub. It needs `gh` and the network, so ctest runs
   only the first half (the script's header).
+- **Speed:** `tools/tests/bench.sh <build> [session ...]` plays sessions one
+  at a time, five times each (`RUNS`), and prints their median wall and CPU
+  seconds and their hashes, which builds that play the same game share. It
+  measured the release build's options (`tools/build-release.sh`'s header).
 - **Other machines:** `tools/tests/container.sh` and `tools/tests/boat.sh`
   (below).
 
