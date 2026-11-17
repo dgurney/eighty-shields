@@ -73,6 +73,8 @@ for p in "$@"; do
 		echo "$p: the golden master's hashes and saves are the same"
 	fi
 	for save in "$out/clean/saves"/*.SAV; do
+		# Sessions that leave no saves leave the pattern as it is.
+		[[ -f $save ]] || continue
 		name=${save##*/}
 		if [[ ! -f $dir/saves/$name ]]; then
 			echo "stack-poison.sh: the $p run saved no $name" >&2
