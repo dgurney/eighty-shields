@@ -37,6 +37,14 @@ sha256() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 25
 
 median() { sort -g | awk '{v[NR] = $1} END {print v[int((NR + 1) / 2)]}'; }
 
+# A failed session's log: its first errors, where a trap names its cause,
+# then its end.
+show_log() {
+	grep -m 20 '] error ' "$1" >&2 || true
+	echo '...' >&2
+	tail -20 "$1" >&2
+}
+
 for s in "${sessions[@]}"; do
 	line=$(awk -F'\t' -v s="$s" '$1 == s' <<<"$list")
 	[[ -n $line ]] || { echo "bench.sh: no session $s" >&2; exit 2; }
@@ -67,7 +75,7 @@ for s in "${sessions[@]}"; do
 			SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_HEADLESS=1 \
 			DBUS_SESSION_BUS_ADDRESS=disabled: DBUS_SYSTEM_BUS_ADDRESS=disabled: \
 			"$exe" </dev/null >"$work/$s-$r.log" 2>&1; } 2>"$times" ||
-			{ echo "bench.sh: $s failed:" >&2; tail -20 "$work/$s-$r.log" >&2; exit 1; }
+			{ echo "bench.sh: $s failed:" >&2; show_log "$work/$s-$r.log"; exit 1; }
 		# The locale's decimal comma, where there is one.
 		read -r wall user < <(tr , . <"$times")
 		walls+=("$wall") users+=("$user")
@@ -76,7 +84,7 @@ for s in "${sessions[@]}"; do
 		# session ended before its script did.
 		if (($(wc -l <"$work/$s-$r.hashes") != 2 * $(cut -f3 <<<"$line"))); then
 			echo "bench.sh: $s left $(wc -l <"$work/$s-$r.hashes") hashes, not $((2 * $(cut -f3 <<<"$line")))" >&2
-			tail -20 "$work/$s-$r.log" >&2
+			show_log "$work/$s-$r.log"
 			exit 1
 		fi
 		if ((r > 0)) && ! cmp -s "$work/$s-0.hashes" "$work/$s-$r.hashes"; then
