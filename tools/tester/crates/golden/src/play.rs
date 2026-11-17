@@ -164,8 +164,17 @@ pub fn autosaves(overlay: &Path) -> Vec<PathBuf> {
     saves_in(&overlay.join("Conquests/Saves/Auto"))
 }
 
-/// Plays a session with the executable, into `dir`, and says what it left.
-fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path>) -> Result<(std::process::ExitStatus, String, PathBuf), String> {
+/// How long a session may play, CIV3R_SESSION_TIMEOUT seconds (0 for no limit). A
+/// session that hangs would otherwise stall the whole run. The default is far past the
+/// slowest builds' longest session.
+fn session_limit() -> Option<std::time::Duration> {
+    let seconds = std::env::var("CIV3R_SESSION_TIMEOUT").ok().and_then(|s| s.parse::<u64>().ok()).unwrap_or(1800);
+    (seconds > 0).then(|| std::time::Duration::from_secs(seconds))
+}
+
+/// Plays a session with the executable, into `dir`, and says what it left. `sessions`
+/// is how many the process plays: a prefix's root plays its group's one after another.
+fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path>, sessions: usize) -> Result<(std::process::ExitStatus, String, PathBuf), String> {
     let overlay = dir.join("overlay");
     set_up(s, o, &overlay)?;
     let log_path = dir.join("log");
@@ -228,13 +237,17 @@ fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path
             cmd.env(var, v);
         }
     }
-    let status = crate::usage::status(&mut cmd, &format!("golden-session:{n}")).map_err(|e| format!("{}: {e}", exe.display()))?;
+    let limit = session_limit().map(|l| l * sessions as u32);
+    let (status, late) = crate::usage::status(&mut cmd, &format!("golden-session:{n}"), limit).map_err(|e| format!("{}: {e}", exe.display()))?;
     let text = String::from_utf8_lossy(&io(&log_path, std::fs::read(&log_path))?).into_owned();
+    if late {
+        return Err(format!("{}\n{n}: killed after {} s, the limit for {sessions} session(s) (CIV3R_SESSION_TIMEOUT)", tail(&text), limit.unwrap().as_secs()));
+    }
     Ok((status, text, overlay))
 }
 
 pub fn session(exe: &Path, s: &Session, o: &Options, dir: &Path) -> Result<Report, String> {
-    let (status, text, overlay) = launch(exe, s, o, dir, None)?;
+    let (status, text, overlay) = launch(exe, s, o, dir, None, 1)?;
     if !status.success() {
         return Ok(Report { lines: Vec::new(), error: Some(format!("{}\n{}: the game failed", tail(&text), s.name)) });
     }
@@ -333,7 +346,7 @@ fn prefix_rejection(o: &Options) -> Option<String> {
     // New instrumentation needs explicit resource/counter ownership first.
     let unknown: Vec<_> = std::env::vars_os().filter_map(|(k, _)| {
         let k = k.to_string_lossy();
-        (k.starts_with("CIV3R_") && !matches!(&*k, "CIV3R_JOBS" | "CIV3R_CALL_SCRIBBLE" | "CIV3R_HEAVY" | "CIV3R_HEAVY_OWNER" | "CIV3R_HEAVY_PID" | "CIV3R_BOAT_RUN" | "CIV3R_BOAT_LOCK_FD" | "CIV3R_GOLDEN_WORK" | "CIV3R_PREFIX_REPLAY" | "CIV3R_PREFIX_CROSSCHECK" | "CIV3R_PROFILE" | "CIV3R_PROFILE_EVERY" | "CIV3R_SETTINGS")).then(|| k.into_owned())
+        (k.starts_with("CIV3R_") && !matches!(&*k, "CIV3R_JOBS" | "CIV3R_CALL_SCRIBBLE" | "CIV3R_HEAVY" | "CIV3R_HEAVY_OWNER" | "CIV3R_HEAVY_PID" | "CIV3R_BOAT_RUN" | "CIV3R_BOAT_LOCK_FD" | "CIV3R_GOLDEN_WORK" | "CIV3R_PREFIX_REPLAY" | "CIV3R_PREFIX_CROSSCHECK" | "CIV3R_PROFILE" | "CIV3R_PROFILE_EVERY" | "CIV3R_SETTINGS" | "CIV3R_SESSION_TIMEOUT")).then(|| k.into_owned())
     }).collect();
     (!unknown.is_empty()).then(|| format!("unsupported instrumentation: {}", unknown.join(", ")))
 }
@@ -448,7 +461,9 @@ fn prefix_group(jobs: &[Job], unit: &Unit) -> Result<Option<Vec<Report>>, String
     }
     let plan_path = root.join("plan.tsv");
     std::fs::write(&plan_path, plan).map_err(|e| e.to_string())?;
-    let (status, prefix, _) = launch(first.exe, first.session, first.options, &root, Some(&plan_path))?;
+    let (status, prefix, _) = launch(first.exe, first.session, first.options, &root, Some(&plan_path), group.len()).inspect_err(|_| {
+        for d in dirs.iter().chain([&root]) { let _ = std::fs::remove_dir_all(d); }
+    })?;
     // The root writes a branch's status when the branch ends. With none, it never
     // branched: an executable built before prefix replay plays the whole script and
     // ignores the plan (a Civ3RemasterWithout that `ninja` left stale, as it is

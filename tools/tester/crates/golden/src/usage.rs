@@ -41,12 +41,36 @@ fn wait(child: &std::process::Child, label: &str, command: &str, start: Instant)
     Ok(ExitStatus::from_raw(status))
 }
 
-pub fn status(cmd: &mut Command, label: &str) -> std::io::Result<ExitStatus> {
-    if std::env::var_os("CIV3R_PROFILE").is_none() { return cmd.status(); }
+/// Waits for the child to exit without reaping it, so that its pid can't be another
+/// process's while the watchdog may still kill it.
+fn exited(child: &std::process::Child) -> std::io::Result<()> {
+    loop {
+        let mut info = unsafe { std::mem::zeroed::<libc::siginfo_t>() };
+        if unsafe { libc::waitid(libc::P_PID, child.id() as libc::id_t, &mut info, libc::WEXITED | libc::WNOWAIT) } == 0 { return Ok(()); }
+        let err = std::io::Error::last_os_error();
+        if err.raw_os_error() != Some(libc::EINTR) { return Err(err); }
+    }
+}
+
+/// Runs the command and says how it ended, killing it once it has run for `limit`:
+/// then the second value is true.
+pub fn status(cmd: &mut Command, label: &str, limit: Option<std::time::Duration>) -> std::io::Result<(ExitStatus, bool)> {
     let command = format!("{cmd:?}");
     let start = Instant::now();
     let child = cmd.spawn()?;
-    wait(&child, label, &command, start)
+    let Some(limit) = limit else { return wait(&child, label, &command, start).map(|s| (s, false)) };
+    let (ended, ending) = std::sync::mpsc::channel::<()>();
+    let pid = child.id() as libc::pid_t;
+    let watchdog = std::thread::spawn(move || {
+        let late = ending.recv_timeout(limit).is_err();
+        if late { unsafe { libc::kill(pid, libc::SIGKILL) }; }
+        late
+    });
+    let gone = exited(&child);
+    let _ = ended.send(());
+    let late = watchdog.join().expect("the watchdog doesn't panic");
+    gone?;
+    Ok((wait(&child, label, &command, start)?, late))
 }
 
 pub fn output(cmd: &mut Command, label: &str) -> std::io::Result<Output> {
@@ -87,5 +111,27 @@ pub fn measure<T>(label: &str, f: impl FnOnce() -> T) -> T {
     after.ru_majflt -= before.ru_majflt;
     record(label, "current thread", start.elapsed().as_secs_f64(), &after).expect("write requested resource profile");
     result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn kills_a_command_past_its_limit() {
+        let start = Instant::now();
+        let (s, late) = status(Command::new("sleep").arg("30"), "test", Some(Duration::from_millis(200))).unwrap();
+        assert!(late && s.signal() == Some(libc::SIGKILL), "{s:?}");
+        assert!(start.elapsed() < Duration::from_secs(10));
+    }
+
+    #[test]
+    fn leaves_a_command_within_its_limit() {
+        let (s, late) = status(Command::new("sh").args(["-c", "exit 3"]), "test", Some(Duration::from_secs(30))).unwrap();
+        assert!(!late && s.code() == Some(3), "{s:?}");
+        let (s, late) = status(&mut Command::new("true"), "test", None).unwrap();
+        assert!(!late && s.success());
     }
 }

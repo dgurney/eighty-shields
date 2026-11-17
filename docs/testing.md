@@ -153,6 +153,11 @@ bringing its builds up to date. Plain `golden`, `golden seeds` and `golden
 audit` print no total. The rest of a run's wall time may be waiting for the
 lock.
 
+Every command that plays sessions kills a game that plays one for longer than
+`CIV3R_SESSION_TIMEOUT` seconds (1800 by default, 0 for no limit), and that
+session fails; a prefix replay's root gets the limit once for each session it
+plays. Without it, a session that hangs stalls the whole run.
+
 ## Profiling and equivalence checks
 
 `--profile=DIR` records sampled exclusive thread CPU and wall time by test group

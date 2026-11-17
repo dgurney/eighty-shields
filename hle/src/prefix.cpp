@@ -17,6 +17,8 @@
 
 #ifdef __linux__
 #include <fcntl.h>
+#include <signal.h>
+#include <sys/prctl.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -179,9 +181,13 @@ bool fork_prefix(size_t completed, std::string& suffix) {
 	// Each root consumes one golden worker. Sequential suffixes bound live roots
 	// and children to that worker budget; roots spend no CPU while a child runs.
 	for (const Branch& b : p.branches) {
+		const pid_t root = getpid();
 		const pid_t pid = fork();
 		if (pid < 0) rc::fatal("prefix: cannot fork");
 		if (pid == 0) {
+			// A root that the golden master kills for taking too long takes
+			// the branch it waits for with it.
+			if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() != root) std::_Exit(1);
 			p.cut = 0;
 			const int log = open(b.log.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
 			if (log < 0 || dup2(log, 1) < 0 || dup2(log, 2) < 0) rc::fatal("prefix: cannot open branch log");
