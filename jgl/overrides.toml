@@ -5,9 +5,64 @@
 # (jgl/include/jgl/override.h). A name is one function's in both modules:
 # the recompiler refuses one that civ3/overrides.toml has too.
 
+[globals]
+# The sprites' scale, x and y over the unit, which graphsy slot 0x9c sets
+# (0x1003c0e0): below 0 mirrors.
+sprite_scale_x = { address = 0x1006c0fc, size = 4 }
+sprite_scale_y = { address = 0x1006c100, size = 4 }
+sprite_scale_unit = { address = 0x1006c104, size = 4 }
+# The holder of the palette that a sprite without its own and a surface
+# without one draw with, at its +4: the second argument of the global
+# palette's set (0x1003d220).
+global_palette_holder = { address = 0x10070f48, size = 4 }
+
+[imports]
+user32 = ["IntersectRect"]
+
 # The palette's lookup tables (jgl/palette.cpp).
 [palette_update_tables]
 address = 0x1003d010
 args = ["ecx=jgl-palette"]
 returns = "none"
 level = "readable"
+
+# The sprites' draws (jgl/sprite_draw.cpp).
+[sprite_blit]
+address = 0x10008180
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-palette-or-null"]
+level = "native"
+
+[sprite_blit_16]
+address = 0x1000a1d0
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int"]
+level = "native"
+
+[sprite_blit_8_to_16]
+address = 0x1000ada0
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int"]
+level = "native"
+
+[sprite_blit_direct]
+address = 0x10008050
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-palette-or-null"]
+level = "native"
+
+[sprite_blit_direct_8_to_16]
+address = 0x1000b980
+args = ["ecx=jgl-sprite", "jgl-surface", "int", "int"]
+level = "native"
+
+# The draws of the other kinds of sprites that the slots call, still
+# recompiled: 8-bit sprites onto 8-bit surfaces, and a trimmed 8-bit sprite
+# onto a 16-bit surface (#378: nothing makes one).
+[sprite_blit_8_to_8]
+address = 0x10036cc0
+recompiled = true
+
+[sprite_blit_trimmed_8_to_16]
+address = 0x10034400
+recompiled = true
+
+[sprite_blit_direct_8_to_8]
+address = 0x10036210
+recompiled = true

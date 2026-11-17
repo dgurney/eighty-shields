@@ -1,5 +1,6 @@
 // jgl.dll's palette object (jgl/include/jgl/palette.h).
 
+#include "jgl/override.h"
 #include "jgl/palette.h"
 
 namespace {

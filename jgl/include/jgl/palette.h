@@ -4,7 +4,6 @@
 // a 16-bit surface, rebuilt when the palette's serial number changes.
 #pragma once
 
-#include "jgl/override.h"
 #include "civ3/view.h"
 
 #include <cstddef>
@@ -55,6 +54,12 @@ static_assert(offsetof(PaletteLayout, serial) == 0x810);
 static_assert(offsetof(PaletteLayout, tables_serial) == 0x814);
 static_assert(offsetof(PaletteLayout, counter_low) == 0x818);
 static_assert(sizeof(PaletteLayout) == 0x820);
+
+// The slots of a palette's vtable that the draws call, thiscall.
+namespace palette_slot {
+inline constexpr uint32_t rgb555 = 0x18; // (): the address of its rgb555 table
+inline constexpr uint32_t rgb565 = 0x1c; // (): the address of its rgb565 table
+} // namespace palette_slot
 
 struct Palette : civ3::View<Palette, PaletteLayout> {
 	using View::View;
