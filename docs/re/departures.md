@@ -25,7 +25,7 @@ differs from the original and isn't listed here is a bug.
 | [The file browser's lost focus](#the-file-browsers-lost-focus) | OK clicked in a browser whose window has moved no focus, the last control to lose it at its text field's address | The field lost nothing | Whether the name is taken as typed, where its controls moved without the focus |
 | [The game popup's picture after its caller](#the-game-popups-picture-after-its-caller) | A show of the game's popup that reads a picture before a reset, after a free tech or a research choice | No picture | The popup's layout and drawing |
 | [A Mayan date of no unit](#a-mayan-date-of-no-unit) | The Mayan calendar on, a date of a time unit other than years, months and weeks | No text | The date's text |
-| [The production picker's choice without an order](#the-production-pickers-choice-without-an-order) | The production-done popup of a city left without an order | No choice | The picker's choice, the city's next order |
+| [The production picker's choice without an order](#the-production-pickers-choice-without-an-order) | The production-done popup of a city left without an order | No choice | Nothing: the popup's text then crashes both games |
 | [The City View's unnamed culture](#the-city-views-unnamed-culture) | A city whose civilization's culture group is past the editor's five | No file | The palace's staged pictures and the walls' pieces |
 | [A sentry's animation after a battle](#a-sentrys-animation-after-a-battle) | A shown battle against a sentry that the attacker loses or breaks off | Idle | The defender's next animation and its facing |
 | [The file window's frame without a JGL surface](#the-file-windows-frame-without-a-jgl-surface) | The Save or Load dialog's file window, where its window's making made no JGL surface | No frame | The frame's drawing |
@@ -410,8 +410,16 @@ reasons cite these sections by title, so a renamed section means updating them t
   makes the city's order (`civilopedia_link_record`, `civilopedia_link_kind`, `set_production`)
   where the person doesn't choose another.
 - **Rewrite:** chooses none (-1), so the picker keeps its constructor's none.
-- **Differs:** the picker's choice and its drawing, and the city's next order where the person
-  leaves the picker as it opened.
+- **Differs:** nothing anyone sees: both games crash before the popup opens. Its text,
+  `#IMPROVEMENT_COMPLETE`, has a `$DROPLINK0`, and with no next order
+  `city_show_production_done` sets no text list for it, so the text code takes the choice in
+  `text_param_choices[0]` (0x0061c36a) and calls a method of it (0x0061c379). Nothing writes
+  that array: its only references are those reads and the text state's save and restore
+  (0x0061bbe1, 0x0061bc76), no data holds its address, and the lists' writes (0x0061c6a5)
+  index forward from the array after it. So the choice is 0, and the call reads 0x580 of it.
+  The list's slot is 0 there: `text_param_list` (0x0061c690) has two callers, this function
+  (0x004b8907) and 0x00562a4d, and each clears the slot after its popup (0x004b8a22,
+  0x00563013). The rewrite crashes there too. No golden session can play this path (#349).
 - **Known:** `city_production_picker`, the choice's call and the picker's `chosen`, and
   `city_show_production_done`, the calls after the choice, both only in the states that run
   0x004b77cc.
