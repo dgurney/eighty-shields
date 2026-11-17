@@ -225,12 +225,12 @@ uint32_t draw_shaded_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, i
 		r.right() = static_cast<int32_t>(u32(sprite.width()) + u32(x));
 		r.bottom() = static_cast<int32_t>(u32(sprite.height()) + u32(y));
 		if (!blit::clip(c, surface, r, depth) || s.x < 0 || s.y < 0) {
-			call(c, surface.addr, surface_slot::unlock, {1});
+			blit::call_at(c, depth, surface.addr, surface_slot::unlock, {1});
 			return ok;
 		}
 		const uint32_t left = u32(r.left()), top = u32(r.top());
 		uint32_t from = sprite.pixels().get() + 2 * ((top - u32(y)) * from_pitch - u32(x) + left);
-		uint32_t to = call(c, surface.addr, surface_slot::bits16) + 2 * (to_pitch * top + left);
+		uint32_t to = blit::call_at(c, depth, surface.addr, surface_slot::bits16) + 2 * (to_pitch * top + left);
 		const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
 		const uint32_t from_next = 2 * (from_pitch - width), to_next = 2 * (to_pitch - width);
 		// The intersection is not empty, so neither count is 0.
@@ -243,7 +243,7 @@ uint32_t draw_shaded_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, i
 			from += from_next;
 			to += to_next;
 		}
-		call(c, surface.addr, surface_slot::unlock, {1});
+		blit::call_at(c, depth, surface.addr, surface_slot::unlock, {1});
 		return ok;
 	}
 	// Scaled: the rectangle's size from the ratios, at (x, y).
@@ -254,8 +254,8 @@ uint32_t draw_shaded_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, i
 	rc::farith(c, 0, rc::ldf32(ratios.y, 0), '*', false);
 	r.bottom() = static_cast<int32_t>(blit::ftol(c) + u32(y));
 	if (blit::clip(c, surface, r, depth)) {
-		call(c, surface.addr, surface_slot::bits16);
-		call(c, surface.addr, surface_slot::pitch);
+		blit::call_at(c, depth, surface.addr, surface_slot::bits16);
+		blit::call_at(c, depth, surface.addr, surface_slot::pitch);
 		// The steps in 16.16 fixed point that the other scaled draws walk
 		// by, which this one only computes: idiv's divide error is all that
 		// is left of them.
@@ -264,7 +264,7 @@ uint32_t draw_shaded_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, i
 			if (d == 0 || (n == INT32_MIN && d == -1)) civ3::divide_error(c, "a sprite's shaded blit");
 		}
 	}
-	call(c, surface.addr, surface_slot::unlock, {1});
+	blit::call_at(c, depth, surface.addr, surface_slot::unlock, {1});
 	return ok;
 }
 

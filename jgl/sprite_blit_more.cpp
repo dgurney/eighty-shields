@@ -24,6 +24,7 @@ constexpr uint32_t no_palette = 0x10;
 constexpr uint32_t bad_bits = 0x17;
 
 using blit::call;
+using blit::call_at;
 using blit::u32;
 
 // The key colour of 16-bit surfaces, RGB555 magenta, which the blended
@@ -152,14 +153,14 @@ uint32_t draw_alpha_8_to_16(rc::Cpu& c, Sprite sprite, Sprite alpha, Surface und
 	constexpr uint32_t depth = 0x18;
 	const Rect r(c, c.esp - depth);
 	if (!clipped(c, sprite, under, r, x, y, depth)) {
-		call(c, under.addr, surface_slot::unlock, {1});
+		call_at(c, depth, under.addr, surface_slot::unlock, {1});
 		return ok;
 	}
 	const uint32_t left = u32(r.left()), top = u32(r.top());
 	const uint32_t offset = (top - u32(y)) * from_pitch - u32(x) + left;
 	uint32_t from = sprite.pixels().get() + offset, through = alpha.pixels().get() + offset;
-	uint32_t from_under = call(c, under.addr, surface_slot::bits16) + 2 * (to_pitch * top + left);
-	uint32_t to = call(c, onto.addr, surface_slot::bits16) + 2 * (to_pitch * top + left);
+	uint32_t from_under = call_at(c, depth, under.addr, surface_slot::bits16) + 2 * (to_pitch * top + left);
+	uint32_t to = call_at(c, depth, onto.addr, surface_slot::bits16) + 2 * (to_pitch * top + left);
 	const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
 	const uint32_t next = from_pitch - width, to_next = 2 * (to_pitch - width);
 	// A channel at bits 3 to 7 of the sprite's and `under`'s, the sum's.
@@ -186,7 +187,7 @@ uint32_t draw_alpha_8_to_16(rc::Cpu& c, Sprite sprite, Sprite alpha, Surface und
 		from_under += to_next;
 		to += to_next;
 	}
-	call(c, under.addr, surface_slot::unlock, {2});
+	call_at(c, depth, under.addr, surface_slot::unlock, {2});
 	return ok;
 }
 
@@ -269,14 +270,14 @@ uint32_t draw_blended_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, int32_t 
 	constexpr uint32_t depth = 0x14;
 	const Rect r(c, c.esp - depth);
 	if (!clipped(c, sprite, under, r, x, y, depth)) {
-		call(c, under.addr, surface_slot::unlock, {1});
+		call_at(c, depth, under.addr, surface_slot::unlock, {1});
 		return ok;
 	}
 	const uint32_t left = u32(r.left()), top = u32(r.top());
 	uint32_t from = (top - u32(y)) * from_pitch - u32(x) + sprite.pixels().get() + left;
-	uint32_t from_under = call(c, under.addr, surface_slot::bits16) + 2 * (to_pitch * top + left);
-	const uint32_t onto_pitch = call(c, onto.addr, surface_slot::pitch);
-	uint32_t to = call(c, onto.addr, surface_slot::bits16) + 2 * (onto_pitch * top + left);
+	uint32_t from_under = call_at(c, depth, under.addr, surface_slot::bits16) + 2 * (to_pitch * top + left);
+	const uint32_t onto_pitch = call_at(c, depth, onto.addr, surface_slot::pitch);
+	uint32_t to = call_at(c, depth, onto.addr, surface_slot::bits16) + 2 * (onto_pitch * top + left);
 	const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
 	const uint32_t next = from_pitch - width, to_next = 2 * (to_pitch - width);
 	for (uint32_t row = rows; row != 0; --row) {
@@ -288,7 +289,7 @@ uint32_t draw_blended_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, int32_t 
 		from_under += to_next;
 		to += to_next;
 	}
-	call(c, under.addr, surface_slot::unlock, {2});
+	call_at(c, depth, under.addr, surface_slot::unlock, {2});
 	return ok;
 }
 
@@ -323,20 +324,20 @@ uint32_t draw_blended_scaled_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, i
 	r.right() = static_cast<int32_t>(right);
 	r.bottom() = static_cast<int32_t>(bottom);
 	if (!blit::clip(c, under, r, depth)) {
-		call(c, under.addr, surface_slot::unlock, {1});
+		call_at(c, depth, under.addr, surface_slot::unlock, {1});
 		return ok;
 	}
 	const uint32_t palette = palette_of(c, sprite);
 	if (!palette) {
-		call(c, under.addr, surface_slot::unlock, {1});
+		call_at(c, depth, under.addr, surface_slot::unlock, {1});
 		return no_palette;
 	}
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch().get());
-	const uint32_t to_pitch = call(c, under.addr, surface_slot::pitch);
+	const uint32_t to_pitch = call_at(c, depth, under.addr, surface_slot::pitch);
 	const uint32_t to_left = u32(r.left()), to_top = u32(r.top());
 	const uint32_t offset = 2 * (to_pitch * to_top + to_left);
 	uint32_t from = sprite.pixels().get();
-	uint32_t from_under = call(c, under.addr, surface_slot::bits16) + offset;
+	uint32_t from_under = call_at(c, depth, under.addr, surface_slot::bits16) + offset;
 	uint32_t to = onto_pixels + offset;
 	uint32_t rows = u32(r.bottom()) - to_top;
 	const uint32_t width = u32(r.right()) - to_left;
@@ -348,7 +349,7 @@ uint32_t draw_blended_scaled_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, i
 	const uint32_t step = u32(n / d);
 	const uint32_t table = table_of(c, under, palette);
 	if (!table) {
-		call(c, under.addr, surface_slot::unlock, {1});
+		call_at(c, depth, under.addr, surface_slot::unlock, {1});
 		return bad_format;
 	}
 	if (scale < 0) return ok;

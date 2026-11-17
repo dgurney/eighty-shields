@@ -147,20 +147,20 @@ uint32_t draw_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t 
 	r.top() = y;
 	r.right() = static_cast<int32_t>(static_cast<uint32_t>(sprite.width().get()) + static_cast<uint32_t>(x));
 	r.bottom() = static_cast<int32_t>(static_cast<uint32_t>(sprite.height().get()) + static_cast<uint32_t>(y));
-	const uint32_t clip = virtual_call(c, surface.addr, surface_slot::clip);
+	const uint32_t clip = civ3::virtual_at(c, 0x18, surface.addr, surface_slot::clip);
 	if (!civ3::import_at(c, 0x18, imports::IntersectRect, {at, at, clip})) {
-		virtual_call(c, surface.addr, surface_slot::unlock, {1});
+		civ3::virtual_at(c, 0x18, surface.addr, surface_slot::unlock, {1});
 		return ok;
 	}
 	if (static_cast<int32_t>(rc::rd32(c.mem, globals::sprite_scale_x)) < 0 ||
 	    static_cast<int32_t>(rc::rd32(c.mem, globals::sprite_scale_y)) < 0) {
-		virtual_call(c, surface.addr, surface_slot::unlock, {1});
+		civ3::virtual_at(c, 0x18, surface.addr, surface_slot::unlock, {1});
 		return ok;
 	}
 	const uint32_t left = static_cast<uint32_t>(r.left().get()), top = static_cast<uint32_t>(r.top().get());
 	uint32_t from = sprite.pixels().get() +
 	                2 * ((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left);
-	uint32_t to = virtual_call(c, surface.addr, surface_slot::bits16) + 2 * (to_pitch * top + left);
+	uint32_t to = civ3::virtual_at(c, 0x18, surface.addr, surface_slot::bits16) + 2 * (to_pitch * top + left);
 	const uint32_t rows = static_cast<uint32_t>(r.bottom().get()) - top;
 	const uint32_t width = static_cast<uint32_t>(r.right().get()) - left;
 	// The intersection is not empty, so neither count is 0.
@@ -172,7 +172,7 @@ uint32_t draw_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t 
 		from += 2 * (from_pitch - width);
 		to += 2 * (to_pitch - width);
 	}
-	virtual_call(c, surface.addr, surface_slot::unlock, {1});
+	civ3::virtual_at(c, 0x18, surface.addr, surface_slot::unlock, {1});
 	return ok;
 }
 

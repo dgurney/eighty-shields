@@ -65,6 +65,13 @@ inline uint32_t ftol(rc::Cpu& c) {
 inline uint32_t call(rc::Cpu& c, uint32_t self, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
 	return civ3::call_virtual(c, self, slot, args);
 }
+// The same from below a local at `depth` under the entry esp: a call while
+// such a local is live must be made from there, or what the callee pushes,
+// and its own locals below its esp, overwrite the local.
+inline uint32_t call_at(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t slot,
+                        std::initializer_list<uint32_t> args = {}) {
+	return civ3::virtual_at(c, depth, self, slot, args);
+}
 
 inline uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
@@ -72,7 +79,7 @@ inline uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 // to the surface's clip with IntersectRect from `depth` below the entry esp:
 // whether anything is left.
 inline bool clip(rc::Cpu& c, Surface surface, Rect r, uint32_t depth) {
-	const uint32_t clip = call(c, surface.addr, surface_slot::clip);
+	const uint32_t clip = call_at(c, depth, surface.addr, surface_slot::clip);
 	return civ3::import_at(c, depth, imports::IntersectRect, {r.addr, r.addr, clip}) != 0;
 }
 
@@ -91,12 +98,12 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 		r.right() = static_cast<int32_t>(u32(sprite.width()) + u32(x));
 		r.bottom() = static_cast<int32_t>(u32(sprite.height()) + u32(y));
 		if (!clip(c, surface, r, depth)) {
-			call(c, surface.addr, surface_slot::unlock, {1});
+			call_at(c, depth, surface.addr, surface_slot::unlock, {1});
 			return 0;
 		}
 		const uint32_t left = u32(r.left()), top = u32(r.top());
 		uint32_t from = (top - u32(y)) * from_pitch - u32(x) + left + sprite.pixels().get();
-		uint32_t to = call(c, surface.addr, surface_slot::bits16) + 2 * (to_pitch * top + left);
+		uint32_t to = call_at(c, depth, surface.addr, surface_slot::bits16) + 2 * (to_pitch * top + left);
 		const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
 		// The step along a row and to the next one, as each mirroring has it.
 		const uint32_t step = s.x < 0 ? ~0u : 1u;
@@ -107,7 +114,7 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 			from += next;
 			to += to_next;
 		}
-		call(c, surface.addr, surface_slot::unlock, {2});
+		call_at(c, depth, surface.addr, surface_slot::unlock, {2});
 		return 0;
 	}
 	// Scaled: the rectangle from the ratios, and with them truncated, offset.
@@ -126,12 +133,12 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 	r.right() = static_cast<int32_t>(right);
 	r.bottom() = static_cast<int32_t>(bottom);
 	if (!clip(c, surface, r, depth)) {
-		call(c, surface.addr, surface_slot::unlock, {1});
+		call_at(c, depth, surface.addr, surface_slot::unlock, {1});
 		return 0;
 	}
 	const uint32_t to_left = u32(r.left()), to_top = u32(r.top());
-	uint32_t to = call(c, surface.addr, surface_slot::bits16) + 2 * (to_pitch * to_top + to_left);
-	const uint32_t to_next = 2 * (call(c, surface.addr, surface_slot::pitch) - (u32(r.right()) - to_left));
+	uint32_t to = call_at(c, depth, surface.addr, surface_slot::bits16) + 2 * (to_pitch * to_top + to_left);
+	const uint32_t to_next = 2 * (call_at(c, depth, surface.addr, surface_slot::pitch) - (u32(r.right()) - to_left));
 	const uint32_t width = u32(r.right()) - to_left;
 	uint32_t rows = u32(r.bottom()) - to_top;
 	// The steps through the sprite for each pixel and row of the surface,
@@ -191,7 +198,7 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 		fractions += step_y << 16;
 		from += fractions < before ? next_carry : next;
 	} while (--rows != 0);
-	call(c, surface.addr, surface_slot::unlock, {2});
+	call_at(c, depth, surface.addr, surface_slot::unlock, {2});
 	return 0;
 }
 
@@ -223,12 +230,12 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 		r.right() = static_cast<int32_t>(u32(sprite.width()) + u32(x));
 		r.bottom() = static_cast<int32_t>(u32(sprite.height()) + u32(y));
 		if (!clip(c, surface, r, depth)) {
-			call(c, surface.addr, surface_slot::unlock, {1});
+			call_at(c, depth, surface.addr, surface_slot::unlock, {1});
 			return 0;
 		}
 		const uint32_t left = u32(r.left()), top = u32(r.top());
 		uint32_t from = (top - u32(y)) * from_pitch - u32(x) + left + sprite.pixels().get();
-		uint32_t to = call(c, surface.addr, surface_slot::bits8) + to_pitch * top + left;
+		uint32_t to = call_at(c, depth, surface.addr, surface_slot::bits8) + to_pitch * top + left;
 		const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
 		const uint32_t step = s.x < 0 ? ~0u : 1u;
 		const uint32_t next = s.y < 0 ? 0u - (from_pitch + step * width) : from_pitch - step * width;
@@ -238,7 +245,7 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 			from += next;
 			to += to_next;
 		}
-		call(c, surface.addr, surface_slot::unlock, {2});
+		call_at(c, depth, surface.addr, surface_slot::unlock, {2});
 		return 0;
 	}
 	rc::fpush(c, rc::ldf32(ratios.y, 0));
@@ -256,12 +263,12 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 	r.right() = static_cast<int32_t>(right);
 	r.bottom() = static_cast<int32_t>(bottom);
 	if (!clip(c, surface, r, depth)) {
-		call(c, surface.addr, surface_slot::unlock, {1});
+		call_at(c, depth, surface.addr, surface_slot::unlock, {1});
 		return 0;
 	}
 	const uint32_t to_left = u32(r.left()), to_top = u32(r.top());
-	uint32_t to = call(c, surface.addr, surface_slot::bits8) + to_pitch * to_top + to_left;
-	const uint32_t to_next = call(c, surface.addr, surface_slot::pitch) - (u32(r.right()) - to_left);
+	uint32_t to = call_at(c, depth, surface.addr, surface_slot::bits8) + to_pitch * to_top + to_left;
+	const uint32_t to_next = call_at(c, depth, surface.addr, surface_slot::pitch) - (u32(r.right()) - to_left);
 	const uint32_t width = u32(r.right()) - to_left;
 	uint32_t rows = u32(r.bottom()) - to_top;
 	const auto step_of = [&](int32_t scale) {
@@ -312,7 +319,7 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 		fractions += step_y << 16;
 		from += fractions < before ? next_carry : next;
 	} while (--rows != 0);
-	call(c, surface.addr, surface_slot::unlock, {2});
+	call_at(c, depth, surface.addr, surface_slot::unlock, {2});
 	return 0;
 }
 
