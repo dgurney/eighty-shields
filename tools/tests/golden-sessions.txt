@@ -497,6 +497,8 @@
 #   leaving the meeting by war.
 # - growthlimit: saves/iroquois_growth_limit.SAV: on a turn divisible by 32,
 #   a city at its size limit asks for the building that lifts it.
+# - stealthattack: saves/pacific_stealth_attack.SAV: the AI's stealth
+#   attacks on stacks, each choosing its target.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -1797,3 +1799,8 @@ session productionpicker 2 autosaves=0 save=saves/idle_workers_gog.SAV script=$p
 # build the Aqueduct that lifts it (city_queue_has, #367).
 growthlimit = $load;hash;key shift+RETURN;wait 20000;wait idle$(returns 6);hash;quit
 session growthlimit 2 autosaves=0 save=saves/iroquois_growth_limit.SAV script=$growthlimit
+# stealthattack: WWII in the Pacific in July 1942. The turn ended, AI units
+# make stealth attacks on tiles of two or more units they may attack, each
+# choosing its target by their values (unit_ai_target_value, #367).
+stealthattack = $load;hash;key shift+RETURN;wait 20000;wait idle;hash;quit
+session stealthattack 2 autosaves=0 save=saves/pacific_stealth_attack.SAV script=$stealthattack
