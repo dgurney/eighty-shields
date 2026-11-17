@@ -571,15 +571,14 @@ untested = "the tester has no world of jgl sprites and surfaces yet (#373)"
 # The sprites' scale (jgl/sprite.cpp).
 [sprite_scale_set]
 address = 0x1003c0e0
-args = ["ecx=jgl-graphsy", "jgl-scale", "jgl-scale", "jgl-scale-unit"]
+args = ["ecx=jgl-graphsy", "one-of:1", "one-of:1", "one-of:1,2"]
 level = "readable"
-untested = "its this is graphsy (jgl-graphsy), whose world is #377's"
 
 [sprite_scale_get]
 address = 0x1003c100
-args = ["ecx=jgl-graphsy", "jgl-int-out", "jgl-int-out", "jgl-int-out"]
+args = ["ecx=jgl-graphsy", "pointer:4", "pointer:4", "pointer:4"]
+globals = { sprite_scale_x = "one-of:1", sprite_scale_y = "one-of:1", sprite_scale_unit = "one-of:1,2" }
 level = "readable"
-untested = "its this is graphsy (jgl-graphsy), whose world is #377's"
 
 # The base of every jgl object and the list that tracks them
 # (jgl/object.cpp).

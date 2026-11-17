@@ -21,7 +21,8 @@
 //!   (the constructor's, 0x10007e80), and the exe gives one of its engine palette's jgl
 //!   palette, null where that has made none (civ3/engine/sprites.cpp's `palette`).
 //! - jgl-palette-memory: the new block of 0x820 bytes that the constructor is called on, the
-//!   heap's bytes.
+//!   heap's bytes: zeros, as jgl's heap gives them (docs/re/departures.md, "jgl.dll's new
+//!   blocks").
 //! - jgl-holder: the engine palette that the constructor is given, as graphsy's slot 0x78 is
 //!   (8 bytes: the exe's vtable, and its jgl_palette, which the constructor's caller sets to
 //!   the palette after it); for a sprite's constructor, the engine sprite's field that keeps
@@ -206,14 +207,19 @@ pub fn palette(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
             (s, s, Tables::Earlier)
         }
         State::AfterReset { built } => (serial(cx.rng), 0, if built { Tables::Earlier } else { Tables::None }),
-        State::Invalidated { built } => (0, 0, if built { Tables::Earlier } else { Tables::None }),
+        State::Invalidated { built: true } => (0, 0, Tables::Earlier),
+        State::Invalidated { built: false } => {
+            // A new palette's entries are the heap's zeros until slot 0x04 sets them.
+            data.put(ENTRIES, &vec![0; 4 * COUNT]);
+            (0, 0, Tables::None)
+        }
     };
     match tables_of {
         Tables::Current => tables(&mut data, &now),
         // An earlier build's, of other entries; a palette never built holds what the heap
-        // gave the object.
+        // gave the object, zeros.
         Tables::Earlier => tables(&mut data, &entries(cx.rng)),
-        Tables::None => {}
+        Tables::None => data.put(RGB555, &vec![0; HOLDER - RGB555]),
     }
     data.put_u32(SERIAL, new);
     data.put_u32(TABLES_SERIAL, old);
@@ -270,7 +276,11 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> Result<Val, GenErr
             None if cx.rng.random() < 0.25 => 0,
             None => palette(cx, None)?,
         },
-        "jgl-palette-memory" => block(cx, SIZE)?,
+        "jgl-palette-memory" => {
+            let a = block(cx, SIZE)?;
+            cx.st.write(a, &vec![0; SIZE as usize]);
+            a
+        }
         "jgl-holder" => block(cx, ENGINE_PALETTE)?,
         "jgl-index" => {
             if let Some(e) = edge {

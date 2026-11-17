@@ -16,7 +16,8 @@
 //!   0x80 make and slot 0x18 give the key 0xff: as the constructor leaves it. The copy uses
 //!   malloc's pixels unchecked (a failed allocation crashes the game), so its states have
 //!   none (`allocations_hold`).
-//! - jgl-sprite-memory: the new block of 0x50 bytes that the constructor is called on.
+//! - jgl-sprite-memory: the new block of 0x50 bytes that the constructor is called on, zeros, as
+//!   jgl's heap gives them.
 //! - jgl-size: a make's width and height, of the engine sprite's (positive; the exe's
 //!   sprite_create8 and sprite_create_screen take them from their callers).
 //! - jgl-bits: slot 0x04's bits, 8 or 16 (the exe's 8, or the screen's format's).
@@ -164,7 +165,9 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> Result<Val, GenErr
         "jgl-sprite-memory" => {
             vtable(cx, VTABLE, &SLOTS);
             cx.st.write32(image_place(SPRITE_PIXELS), cx.rng.randrange(0, 0x100000));
-            block(cx, SIZE)?
+            let a = block(cx, SIZE)?;
+            cx.st.write(a, &vec![0; SIZE as usize]);
+            a
         }
         "jgl-size" => {
             let v = side(cx, edge);
