@@ -451,7 +451,8 @@ fn game_stubs_0_3(t: &mut Tables) {
     // go-to cleared, which a group's go-to searches after its leader leaves
     // it), length -1: the search's frontier holds only the map's tiles, so
     // that it never reaches one off it. (The game's reads the goal's step
-    // before its array: an unset read, #346.)
+    // before its array, which the rewrite takes as never reached: docs/re/departures.md,
+    // "A path to a goal outside the steps".)
     t.game("trade_net_set_unit_path", g(8, cat(&[&l(&["xor eax, eax", "mov edx, dword ptr [esp+4]",
         "cmp edx, dword ptr [esp+12]", "jne 70f", "mov edx, dword ptr [esp+8]", "cmp edx, dword ptr [esp+16]", "je 74f", "70:",
         "or eax, -1", "cmp dword ptr [esp+12], 0", "jl 74f", "cmp dword ptr [esp+16], 0", "jl 74f"]), &RESULT,

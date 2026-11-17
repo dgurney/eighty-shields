@@ -477,8 +477,12 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 		free = 2;
 	}
 
+	// A goal whose step is outside the array, as a unit's cleared go-to
+	// (-1, -1) gives, is never reached: the original reads the heap there
+	// (docs/re/departures.md, "A path to a goal outside the steps").
+	const bool goal_in = static_cast<uint32_t>(to) < static_cast<uint32_t>(map.tile_count());
 	const PathStep head = item(0);
-	while ((roads || !(step(static_cast<uint32_t>(to)).flags() & PathStep::reached)) && head.next()) {
+	while ((roads || !goal_in || !(step(static_cast<uint32_t>(to)).flags() & PathStep::reached)) && head.next()) {
 		// The frontier's first item, the cheapest, reached.
 		const uint32_t k = head.next();
 		const PathStep current = item(k);
@@ -592,7 +596,7 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 		}
 	}
 
-	if (roads) return 0;
+	if (roads || !goal_in) return 0;
 	const PathStep last = step(static_cast<uint32_t>(index(to_x, to_y)));
 	if (!(last.flags() & PathStep::reached)) return 0;
 	if (length.addr) rc::wr32(c.mem, length.addr, step(static_cast<uint32_t>(to)).cost() >> 16);

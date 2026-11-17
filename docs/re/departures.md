@@ -18,6 +18,7 @@ differs from the original and isn't listed here is a bug.
 | [The advisors' sorts past their bounds](#the-advisors-sorts-past-their-bounds) | No city passes the sort's bound | The first row | A stray -1 past the list |
 | [A section's head's chosen row](#a-sections-heads-chosen-row) | The first row chosen in the list of a Civilopedia section never left | Nothing chosen | The head's `chosen` until it is set |
 | [The diplomacy screen's feedback over its lists](#the-diplomacy-screens-feedback-over-its-lists) | Force feedback on, the mouse on a list's row while the two don't trade | No row | The feedback's effect |
+| [A path to a goal outside the steps](#a-path-to-a-goal-outside-the-steps) | A path search to a goal whose step is outside the array, a unit's cleared go-to | Never reached | Whether the search runs, the path and its length |
 | [The great leader's order](#the-great-leaders-order) | An AI great leader's move, in a city or heading for one | More than ten turns | Whether it hurries the city, or heads for it |
 | [A new city's teleports](#a-new-citys-teleports) | A city's teleports asked for before its first upkeep | None | Whether a unit may teleport there; the city's saved count |
 | [A new city's owner before its set-up](#a-new-citys-owner-before-its-set-up) | A city founded on a tile of another city's area | No player | That city's corruption and waste |
@@ -223,6 +224,31 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** `diplomacy_form_mouse_move`: 0x0050c7ae or 0x0050c9ab ran, 0x0050c30c did not. In
   the tester the effect's stub takes a result of the stubs' queue, so the entry also allows what
   the function works out after it from the stubs' answers.
+
+## A path to a goal outside the steps
+
+- **Where:** `trade_net_set_unit_path`, 0x00580540 (civ3/game/path_search.cpp), a search
+  other than the roads' (flag 0x4), whose goal's index, `(map_width / 2) * goal_y +
+  goal_x / 2`, is outside its steps array.
+- **When:** the group's go-to (`unit_group_turn`, 0x00461c90, civ3/game/unit_orders.cpp's
+  `group_turn`) searches again after its leader's step fails. The leader leaves the group
+  (`unit_leave_group`), whose `unit_set_state(0)` clears its go-to to (-1, -1)
+  (civ3/game/unit_move.cpp), and the loop's next `go_to_step` searches to it: the index is
+  `-(map_width / 2)`, before the array.
+- **Original:** the search loop's test of the goal's reached flag, the length (`cost >> 16`)
+  and the walk back read that many 16-byte records before the steps array, on the heap. The
+  search ends at once where the bytes there have the reached flag (bit 31 of the first
+  dword) and the length and path come from them; else it searches every tile it can reach
+  and finds no path.
+- **Rewrite:** the goal is never reached: the search runs until its frontier is empty and
+  finds no path, 0 with the length -1, as for any goal it can't reach.
+- **Differs:** where the heap's bytes have the flag: whether the search runs (the steps and
+  frontier it leaves, which the kept searches reuse), the direction returned, the length and
+  the unit's path.
+- **Known:** none: the tester's path worlds give the search zeros before its steps
+  (tools/tester/crates/gen-units/src/path_search.rs), where the original takes the same
+  path, and its stub of the search answers no path for a negative goal
+  (tools/tester/crates/gen-stubs/src/game_stubs_0.rs).
 
 ## The great leader's order
 
