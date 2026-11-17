@@ -8,7 +8,6 @@ JGL_HAND_WRITTEN(object_construct);
 JGL_HAND_WRITTEN(object_destruct);
 JGL_RECOMPILED(crt_operator_delete);
 JGL_HAND_WRITTEN(palette_object_destruct);
-JGL_HAND_WRITTEN(palette_base_destruct);
 JGL_HAND_WRITTEN(palette_invalidate);
 JGL_HAND_WRITTEN(palette_update_tables);
 
@@ -113,13 +112,14 @@ JGL_THISCALL(palette_object_construct, 1) {
 	return palette.addr;
 }
 
-// The destructor: the holder's pointer to it cleared, then the base's.
+// The destructor: the holder's pointer to it cleared, then the base's. The
+// original stores its abstract base's vtable (0x1006895c) before the base's
+// destructor, which stores its own over it before anything reads it.
 JGL_THISCALL(palette_object_destruct, 0) {
 	const Palette palette(c, c.ecx);
 	palette.vtable() = jgl::globals::palette_vtable;
 	if (const uint32_t holder = palette.holder()) rc::wr32(c.mem, holder + 4, 0);
 	civ3::call_method(c, jgl_palette_invalidate, palette.addr);
-	palette.vtable() = jgl::globals::palette_base_vtable;
 	civ3::call_method(c, jgl_object_destruct, palette.addr);
 	return c.eax;
 }
@@ -128,20 +128,6 @@ JGL_THISCALL(palette_object_destruct, 0) {
 JGL_THISCALL(palette_object_delete, 1) {
 	const uint32_t self = c.ecx;
 	civ3::call_method(c, jgl_palette_object_destruct, self);
-	if (A(0) & 1) civ3::call(c, jgl_crt_operator_delete, {self});
-	return self;
-}
-
-// The abstract base's destructor and deleting destructor (vtable 0x1006895c).
-JGL_THISCALL(palette_base_destruct, 0) {
-	rc::wr32(c.mem, c.ecx, jgl::globals::palette_base_vtable);
-	civ3::call_method(c, jgl_object_destruct, c.ecx);
-	return c.eax;
-}
-
-JGL_THISCALL(palette_base_delete, 1) {
-	const uint32_t self = c.ecx;
-	civ3::call_method(c, jgl_palette_base_destruct, self);
 	if (A(0) & 1) civ3::call(c, jgl_crt_operator_delete, {self});
 	return self;
 }

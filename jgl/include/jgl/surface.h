@@ -27,12 +27,21 @@ struct Rect : civ3::View<Rect, RectLayout> {
 	CIV3_FIELDS(left, top, right, bottom)
 };
 
-// A surface's pixel format (its +0x24).
+// A surface's pixel format (its +0x24). Every surface is RGB555: only the
+// constructor (0x10001618, after xor eax,eax) and create (0x1000198c, of ebx
+// cleared at 0x10001889) write `rgb565`; the only pointer jgl hands out into
+// the format is slot 0xe4's (lea eax,[ecx+0x24] at 0x100026e0), and its 123
+// callers in jgl.dll and every hand-written caller in civ3/ and jgl/ only
+// read through it. graphsy's IsRGB565 (slot 0xb4, 0x1003bf10) is `xor
+// eax,eax; ret`. So the hand-written code leaves out what the originals do
+// for RGB565 and for a format that is neither, and the RGB565 translucent
+// kernels (0x100242d0 to 0x10032500) are not compiled
+// (tools/tester/data/jgl-areas.toml).
 struct SurfaceFormatLayout {
 	static constexpr bool partial = true;
 
 	int32_t bits;   // 8 or 16
-	int32_t rgb565; // 0 where its 16-bit pixels are RGB555, 1 where RGB565
+	int32_t rgb565; // 0: RGB555 (1 would be RGB565)
 };
 static_assert(offsetof(SurfaceFormatLayout, rgb565) == 0x4);
 struct SurfaceFormat : civ3::View<SurfaceFormat, SurfaceFormatLayout> {
@@ -132,9 +141,9 @@ struct SurfaceLayout {
 	int32_t dc_holds;         // slot 0x28's, which slot 0x2c undoes
 	int32_t locks;            // slot 0x10's, which slot 0x24 undoes
 	civ3::gaddr<void> locked; // the pixels while locked
-	// What clears it (slot 0xc0; slot 0xbc sets it): RGB555's or RGB565's
-	// magenta with bit 31 set, by graphsy's IsRGB565 at construction. Slots
-	// 0x84 and 0x8c draw the surface with it as their sprite's key.
+	// What clears it (slot 0xc0): RGB555's magenta with bit 31 set, which the
+	// constructor picks by graphsy's IsRGB565 (SurfaceFormat). Slot 0x84
+	// draws the surface with it as its sprite's key.
 	uint32_t clear_colour;
 };
 static_assert(offsetof(SurfaceLayout, lock) == 0xc);

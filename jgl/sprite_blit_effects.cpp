@@ -11,8 +11,6 @@
 #include "jgl/blit.h"
 #include "jgl/sprite.h"
 
-JGL_RECOMPILED(sprite_blit_keyed_trimmed_8_to_16);
-
 namespace jgl::sprite {
 
 namespace {
@@ -21,7 +19,6 @@ using blit::call;
 using blit::u32;
 
 constexpr uint32_t ok = 0;
-constexpr uint32_t bad_format = 1;
 constexpr uint32_t no_pixels = 3;
 constexpr uint32_t not_drawable = 7;
 // A null pointer where there must be an object: the surface, the sprite's
@@ -91,15 +88,15 @@ uint32_t draw_through(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 	const int32_t bits = sprite.bits();
 	if (bits != 8 && bits != 16) return own.done(bad_bits);
 	const int32_t onto = SurfaceFormat(c, call(c, surface.addr, surface_slot::format)).bits();
-	// A trimmed sprite is not drawn (#378: nothing makes one).
-	const bool trimmed = (sprite.flags() & sprite_flag::trimmed) != 0;
+	// The original's test of a trimmed sprite, which it does not draw, is
+	// left out, as no sprite is trimmed (sprite_flag::trimmed).
 	if (bits == 16) {
 		if (onto != 16) return own.done(bad_bits);
-		return own.done(trimmed ? ok : civ3::direct<from_16>(c, sprite, surface, x, y, table));
+		return own.done(civ3::direct<from_16>(c, sprite, surface, x, y, table));
 	}
 	if (onto == 8) return own.done(ok);
 	if (onto != 16) return own.done(bad_bits);
-	return own.done(trimmed ? ok : civ3::direct<from_8>(c, sprite, surface, x, y, table));
+	return own.done(civ3::direct<from_8>(c, sprite, surface, x, y, table));
 }
 
 } // namespace
@@ -117,16 +114,10 @@ uint32_t draw_keyed(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32
 	const uint32_t format = call(c, surface.addr, surface_slot::format);
 	if (bits == 16) return own.done(bad_bits);
 	const int32_t onto = SurfaceFormat(c, format).bits();
-	const bool trimmed = (sprite.flags() & sprite_flag::trimmed) != 0;
-	const std::initializer_list<uint32_t> args = {surface.addr, u32(x), u32(y), u32(colour)};
-	// A trimmed sprite is drawn only onto 16 bits (#378: nothing makes one);
-	// onto 8 the original gives back the colour.
-	if (onto == 16)
-		return own.done(trimmed ? civ3::call_method(c, jgl_sprite_blit_keyed_trimmed_8_to_16, sprite.addr, args)
-		                        : civ3::direct<draw_keyed_8_to_16>(c, sprite, surface, x, y, colour));
-	if (onto == 8)
-		return own.done(trimmed ? u32(colour)
-		                        : civ3::direct<draw_keyed_8_to_8>(c, sprite, surface, x, y, colour));
+	// The original's draws of a trimmed sprite are left out, as no sprite is
+	// trimmed (sprite_flag::trimmed).
+	if (onto == 16) return own.done(civ3::direct<draw_keyed_8_to_16>(c, sprite, surface, x, y, colour));
+	if (onto == 8) return own.done(civ3::direct<draw_keyed_8_to_8>(c, sprite, surface, x, y, colour));
 	return own.done(bad_bits);
 }
 
@@ -152,11 +143,8 @@ uint32_t draw_keyed_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t 
 	const uint32_t to_pitch = call(c, surface.addr, surface_slot::pitch);
 	uint16_t pixel = static_cast<uint16_t>(colour);
 	if (colour >= 0) {
-		const int32_t rgb565 = SurfaceFormat(c, call(c, surface.addr, surface_slot::format)).rgb565();
-		// Unlike the other draws', this one's original leaves the surface
-		// locked.
-		if (rgb565 != 0 && rgb565 != 1) return bad_format;
-		const uint32_t table = call(c, palette, rgb565 ? palette_slot::rgb565 : palette_slot::rgb555);
+		// The table of the surface's format, which is RGB555 (SurfaceFormat).
+		const uint32_t table = call(c, palette, palette_slot::rgb555);
 		pixel = rc::rd16(c.mem, table + 2 * (u32(colour) & 0xff));
 	}
 	// The original's rectangle is at ebp-0x1c.
@@ -268,8 +256,7 @@ uint32_t draw_shaded_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, i
 	return ok;
 }
 
-// A 16-bit sprite filtered (and slot 0x90's blended draw of one,
-// 0x10009140): nothing drawn.
+// A 16-bit sprite filtered: nothing drawn.
 uint32_t draw_unsupported_16(rc::Cpu&, Sprite, Surface, int32_t, int32_t, civ3::gaddr<const uint16_t>) {
 	return ok;
 }

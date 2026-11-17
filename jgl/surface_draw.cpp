@@ -14,8 +14,8 @@
 // its own write (`recomp scratch game_gog/Conquests/jgl.dll 10070d5c
 // 10070d68`). These keep them as C++ locals, or drop the unread one, and
 // civ3/state/shadow_known.cpp has them as the shadow check's known
-// differences. Their exception registrations (slots 0x84 and 0x8c), whose
-// handlers only unwind, are left out.
+// differences. Slot 0x84's exception registration, whose handler only
+// unwinds, is left out.
 
 #include "jgl/blit.h"
 #include "jgl/override.h"
@@ -30,7 +30,6 @@
 JGL_HAND_WRITTEN(sprite_object_construct);
 JGL_HAND_WRITTEN(sprite_object_destruct);
 JGL_RECOMPILED(jgl_surface_line_8);
-JGL_RECOMPILED(sprite_blit_shadowed);
 
 namespace jgl::surface {
 
@@ -40,7 +39,6 @@ uint32_t lock(rc::Cpu& c, Surface s);
 int32_t unlock(rc::Cpu& c, Surface s, int32_t count);
 uint32_t pixel_sized(rc::Cpu& c, Surface s, int32_t x, int32_t y);
 uint32_t lock_sized(rc::Cpu& c, Surface s);
-uint32_t set_clear_colour(rc::Cpu& c, Surface s, uint32_t colour);
 uint32_t clear_colour(rc::Cpu& c, Surface s);
 uint32_t reset_clip(rc::Cpu& c, Surface s);
 Rect get_clip(rc::Cpu& c, Surface s, Rect out);
@@ -66,11 +64,6 @@ uint32_t hline_16(rc::Cpu& c, Surface s, int32_t x0, int32_t x1, int32_t y, int3
 uint32_t vline_16(rc::Cpu& c, Surface s, int32_t x, int32_t y0, int32_t y1, int32_t colour);
 uint32_t tint(rc::Cpu& c, Surface s, Rect rect, int32_t colour, int32_t percent);
 uint32_t tint_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour, int32_t percent);
-uint32_t stipple(rc::Cpu& c, Surface s, Rect rect, int32_t colour);
-uint32_t stipple_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour);
-uint32_t stipple_8(rc::Cpu& c, Surface s, Rect rect, int32_t colour);
-uint32_t stipple_tint(rc::Cpu& c, Surface s, Rect rect, int32_t colour, int32_t percent);
-uint32_t stipple_tint_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour, int32_t percent);
 uint32_t shade(rc::Cpu& c, Surface s, Rect rect, Surface from, int32_t level, civ3::gaddr<const uint16_t> table);
 uint32_t shade_16(rc::Cpu& c, Surface s, Rect rect, Surface from, int32_t level,
                   civ3::gaddr<const uint16_t> table);
@@ -83,8 +76,6 @@ uint32_t remap(rc::Cpu& c, Surface s, Rect rect, civ3::gaddr<const uint8_t> tabl
 uint32_t remap_8(rc::Cpu& c, Surface s, int32_t left, int32_t top, int32_t right, int32_t bottom,
                  civ3::gaddr<const uint8_t> table);
 uint32_t draw(rc::Cpu& c, Surface s, Surface onto, int32_t x, int32_t y);
-uint32_t draw_shadowed(rc::Cpu& c, Surface s, Surface onto, int32_t x, int32_t y,
-                       civ3::gaddr<const uint16_t> table);
 
 } // namespace jgl::surface
 
@@ -93,7 +84,6 @@ JGL_NATIVE(thiscall, jgl::surface::lock, jgl_surface_lock);
 JGL_NATIVE(thiscall, jgl::surface::unlock, jgl_surface_unlock);
 JGL_NATIVE(thiscall, jgl::surface::pixel_sized, jgl_surface_pixel_sized);
 JGL_NATIVE(thiscall, jgl::surface::lock_sized, jgl_surface_lock_sized);
-JGL_NATIVE(thiscall, jgl::surface::set_clear_colour, jgl_surface_set_clear_colour);
 JGL_NATIVE(thiscall, jgl::surface::clear_colour, jgl_surface_clear_colour);
 JGL_NATIVE(thiscall, jgl::surface::reset_clip, jgl_surface_reset_clip);
 JGL_NATIVE(thiscall, jgl::surface::get_clip, jgl_surface_get_clip);
@@ -117,11 +107,6 @@ JGL_NATIVE(thiscall, jgl::surface::hline_16, jgl_surface_hline_16);
 JGL_NATIVE(thiscall, jgl::surface::vline_16, jgl_surface_vline_16);
 JGL_NATIVE(thiscall, jgl::surface::tint, jgl_surface_tint);
 JGL_NATIVE(thiscall, jgl::surface::tint_16, jgl_surface_tint_16);
-JGL_NATIVE(thiscall, jgl::surface::stipple, jgl_surface_stipple);
-JGL_NATIVE(thiscall, jgl::surface::stipple_16, jgl_surface_stipple_16);
-JGL_NATIVE(thiscall, jgl::surface::stipple_8, jgl_surface_stipple_8);
-JGL_NATIVE(thiscall, jgl::surface::stipple_tint, jgl_surface_stipple_tint);
-JGL_NATIVE(thiscall, jgl::surface::stipple_tint_16, jgl_surface_stipple_tint_16);
 JGL_NATIVE(thiscall, jgl::surface::shade, jgl_surface_shade);
 JGL_NATIVE(thiscall, jgl::surface::shade_16, jgl_surface_shade_16);
 JGL_NATIVE(thiscall, jgl::surface::replace, jgl_surface_replace);
@@ -130,7 +115,6 @@ JGL_NATIVE(thiscall, jgl::surface::replace_8, jgl_surface_replace_8);
 JGL_NATIVE(thiscall, jgl::surface::remap, jgl_surface_remap);
 JGL_NATIVE(thiscall, jgl::surface::remap_8, jgl_surface_remap_8);
 JGL_NATIVE(thiscall, jgl::surface::draw, jgl_surface_draw);
-JGL_NATIVE(thiscall, jgl::surface::draw_shadowed, jgl_surface_draw_shadowed);
 
 namespace jgl::surface {
 
@@ -140,11 +124,6 @@ constexpr uint32_t no_pixels = 3;    // shade_16's: the rectangle outside the bo
 constexpr uint32_t not_locked = 7;   // the first pixel's address is null
 constexpr uint32_t no_argument = 0x10;
 constexpr uint32_t bad_bits = 0x17;  // neither 8 nor 16 bits, where a slot asks
-constexpr uint32_t bad_format = 0x18; // neither RGB555 nor RGB565
-
-// graphsy's slot (jgl::globals::graphsy) that the tint asks for each channel
-// of each pixel: 1 where 16-bit pixels are RGB565.
-constexpr uint32_t graphsy_is_rgb565 = 0xb4;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
@@ -171,22 +150,19 @@ void copy(Rect to, Rect from) {
 
 // `colour`, where it is 0 or more, as the pixel of its low byte in the
 // surface's palette, or the global holder's where the surface has none, in
-// the surface's 16-bit format; with no palette it stays as it is. False
-// where the format is neither RGB555 nor RGB565, which `format` then holds.
-bool to_pixel(rc::Cpu& c, Surface s, int32_t& colour, int32_t& format) {
-	if (colour < 0) return true;
+// the surface's 16-bit format, RGB555 (SurfaceFormat), whose test the
+// originals make first is left out; with no palette it stays as it is.
+void to_pixel(rc::Cpu& c, Surface s, int32_t& colour) {
+	if (colour < 0) return;
 	uint32_t palette = s.palette();
 	if (!palette) {
 		const uint32_t holder = rc::rd32(c.mem, globals::global_palette_holder);
-		if (!holder) return true;
+		if (!holder) return;
 		palette = rc::rd32(c.mem, holder + 4);
-		if (!palette) return true;
+		if (!palette) return;
 	}
-	format = SurfaceFormat(c, call(c, s, surface_slot::format)).rgb565();
-	if (format != 0 && format != 1) return false;
-	const uint32_t table = civ3::call_virtual(c, palette, format ? palette_slot::rgb565 : palette_slot::rgb555);
+	const uint32_t table = civ3::call_virtual(c, palette, palette_slot::rgb555);
 	colour = rc::rd16(c.mem, table + 2 * (u32(colour) & 0xff));
-	return true;
 }
 
 // `rep stos` of `n` elements of `v` from `to` on, in the direction the
@@ -256,11 +232,7 @@ uint32_t pixel_sized(rc::Cpu& c, Surface s, int32_t x, int32_t y) {
 // Slots 0x18 and 0x20: slot 0x10's.
 uint32_t lock_sized(rc::Cpu& c, Surface s) { return call(c, s, surface_slot::lock); }
 
-// Slots 0xbc and 0xc0: the colour that clears it.
-uint32_t set_clear_colour(rc::Cpu&, Surface s, uint32_t colour) {
-	s.clear_colour() = colour;
-	return 0;
-}
+// Slot 0xc0: the colour that clears it.
 uint32_t clear_colour(rc::Cpu&, Surface s) { return s.clear_colour(); }
 
 // Slot 0xc4: the clip its bounds, through slot 0x34.
@@ -300,8 +272,7 @@ uint32_t fill_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
 		civ3::direct<fill_all_16>(c, s, colour);
 		return 0;
 	}
-	int32_t format = 0;
-	if (!to_pixel(c, s, colour, format)) return bad_format;
+	to_pixel(c, s, colour);
 	// The rectangle, clipped, where the original's frame has it, for
 	// IntersectRect.
 	constexpr uint32_t depth = 0x10;
@@ -330,8 +301,7 @@ uint32_t fill_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
 // through slot 0x44, with the colour converted already, which slot 0x44
 // converts again where it is still 0 or more.
 uint32_t fill_all_16(rc::Cpu& c, Surface s, int32_t colour) {
-	int32_t format = 0;
-	if (!to_pixel(c, s, colour, format)) return u32(format - 1);
+	to_pixel(c, s, colour);
 	const uint32_t bounds = call(c, s, surface_slot::bounds);
 	const uint32_t clip = call(c, s, surface_slot::clip);
 	if (!civ3::call_import(c, imports::EqualRect, {clip, bounds}))
@@ -421,8 +391,7 @@ uint32_t line(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t
 uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour) {
 	if (x0 == x1) return civ3::direct<vline_16>(c, s, x0, y0, y1, colour);
 	if (y0 == y1) return civ3::direct<hline_16>(c, s, x0, x1, y0, colour);
-	int32_t format = 0;
-	if (!to_pixel(c, s, colour, format)) return u32(format - 1);
+	to_pixel(c, s, colour);
 	const uint16_t pixel = static_cast<uint16_t>(colour);
 	if (x1 < x0) {
 		std::swap(x0, x1);
@@ -586,8 +555,7 @@ uint32_t hline_16(rc::Cpu& c, Surface s, int32_t x0, int32_t x1, int32_t y, int3
 	r = clip();
 	if (y >= r.bottom()) return r.addr;
 	if (x0 == x1) return r.addr;
-	int32_t format = 0;
-	if (!to_pixel(c, s, colour, format)) return u32(format - 1);
+	to_pixel(c, s, colour);
 	const uint32_t pixel = u32(colour) & 0xffff;
 	if (x0 > x1) std::swap(x0, x1);
 	r = clip();
@@ -616,8 +584,7 @@ uint32_t vline_16(rc::Cpu& c, Surface s, int32_t x, int32_t y0, int32_t y1, int3
 	r = clip();
 	if (x >= r.right()) return r.addr;
 	if (y0 == y1) return u32(y1);
-	int32_t format = 0;
-	if (!to_pixel(c, s, colour, format)) return u32(format - 1);
+	to_pixel(c, s, colour);
 	const uint16_t pixel = static_cast<uint16_t>(colour);
 	if (y0 > y1) std::swap(y0, y1);
 	r = clip();
@@ -648,13 +615,10 @@ uint32_t tint(rc::Cpu& c, Surface s, Rect rect, int32_t colour, int32_t percent)
 
 namespace {
 
-// The tint's blend of a colour into 16-bit pixels (slots 0x48 and 0x50):
-// each channel at the top of a byte, for the format that graphsy gives,
-// which the originals ask for again for each channel they take apart and
-// for each pixel they put together.
+// The tint's blend of a colour into 16-bit pixels (slot 0x48): each channel
+// at the top of a byte.
 struct Tint {
 	rc::Cpu& c;
-	uint32_t depth;
 	// The pixels' share in 256ths of `percent` of 100 (0 to 100), and the
 	// colour's.
 	int32_t keep, mix;
@@ -662,15 +626,14 @@ struct Tint {
 	int32_t red, green, blue;
 	int32_t mixed_red = 0, mixed_green = 0, mixed_blue = 0;
 
-	Tint(rc::Cpu& c, uint32_t depth, uint32_t colour, int32_t percent)
-	    : c(c), depth(depth), keep(((percent < 0 ? 0 : percent > 100 ? 100 : percent) << 8) / 100),
+	Tint(rc::Cpu& c, uint32_t colour, int32_t percent)
+	    : c(c), keep(((percent < 0 ? 0 : percent > 100 ? 100 : percent) << 8) / 100),
 	      mix(0x100 - keep), red(s32(red_of(colour))), green(s32(green_of(colour))), blue(s32(blue_of(colour))) {}
 
-	bool rgb565() const {
-		return civ3::virtual_at(c, depth, rc::rd32(c.mem, globals::graphsy), graphsy_is_rgb565) == 1;
-	}
-	uint32_t red_of(uint32_t p) const { return rgb565() ? (p >> 8 & 0xf8) : (p >> 7 & 0xf8); }
-	uint32_t green_of(uint32_t p) const { return rgb565() ? (p >> 3 & 0xfc) : (p >> 2 & 0xf8); }
+	// The originals ask graphsy's IsRGB565 (slot 0xb4) before each channel
+	// and pixel; it answers 0 (SurfaceFormat), so these are RGB555's.
+	static uint32_t red_of(uint32_t p) { return p >> 7 & 0xf8; }
+	static uint32_t green_of(uint32_t p) { return p >> 2 & 0xf8; }
 	static uint32_t blue_of(uint32_t p) { return p << 3 & 0xff; }
 
 	// At the start of each row that has pixels to blend.
@@ -686,13 +649,12 @@ struct Tint {
 		const uint32_t r = u32(((s32(pr) * keep) >> 8) + mixed_red) & 0xff;
 		const uint32_t g = u32(((s32(pg) * keep) >> 8) + mixed_green) & 0xff;
 		const uint32_t b = u32(((s32(blue_of(rc::rd8(c.mem, at))) * keep) >> 8) + mixed_blue) & 0xff;
-		const uint32_t out = rgb565() ? ((r >> 3 | 0xfff00000u) << 6 | g >> 2) << 5 | b >> 3
-		                              : ((r >> 3 | 0xffe00000u) << 5 | g >> 3) << 5 | b >> 3;
+		const uint32_t out = ((r >> 3 | 0xffe00000u) << 5 | g >> 3) << 5 | b >> 3;
 		rc::wr16(c.mem, at, static_cast<uint16_t>(out));
 	}
 };
 
-// The rectangle of slots 0x48, 0x4c and 0x50's 16-bit kernels: `rect`, or
+// The rectangle of slot 0x48's 16-bit kernel: `rect`, or
 // the bounds where it is null, clipped, in the local at `depth` where the
 // originals' frames have it; the address of its first pixel, or null.
 uint32_t clipped_16(rc::Cpu& c, Surface s, Rect& rect, Rect r, uint32_t depth) {
@@ -706,15 +668,14 @@ uint32_t clipped_16(rc::Cpu& c, Surface s, Rect& rect, Rect r, uint32_t depth) {
 } // namespace
 
 uint32_t tint_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour, int32_t percent) {
-	int32_t format = 0;
-	if (!to_pixel(c, s, colour, format)) return bad_format;
+	to_pixel(c, s, colour);
 	constexpr uint32_t depth = 0x10;
 	const Rect r(c, c.esp - depth);
 	uint32_t to = clipped_16(c, s, rect, r, depth);
 	if (!to) return 0;
 	const uint32_t rows = u32(r.bottom()) - u32(r.top());
 	const int32_t width = sub(r.right(), r.left());
-	Tint tint(c, depth, u32(colour) & 0xffff, percent);
+	Tint tint(c, u32(colour) & 0xffff, percent);
 	for (uint32_t row = rows; row != 0; --row) {
 		if (width > 0) {
 			tint.row();
@@ -722,112 +683,6 @@ uint32_t tint_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour, int32_t perce
 		}
 		to += 2 * (call_at(c, depth, s, surface_slot::pitch) - u32(width));
 	}
-	call_at(c, depth, s, surface_slot::unlock, {1});
-	return 0;
-}
-
-// Slot 0x4c: every other pixel of `rect`, or of the whole surface where it
-// is null, within the clip, filled with `colour`, as a checkerboard, by the
-// pixel size.
-uint32_t stipple(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
-	const int32_t bits = SurfaceFormat(c, call(c, s, surface_slot::format)).bits();
-	if (bits == 8) return civ3::direct<stipple_8>(c, s, rect, colour);
-	if (bits == 16) return civ3::direct<stipple_16>(c, s, rect, colour);
-	return bad_bits;
-}
-
-namespace {
-
-// The checkerboard's walk over the rows of a 16-bit rectangle (slots 0x4c
-// and 0x50): from the last row's parity, a row whose count of rows after it
-// is odd starts a pixel in, and each takes every other pixel from there,
-// `pixel(at)`; `row()` comes first in each row that has some. A row of an
-// odd width that starts at its first pixel steps a pixel more than its
-// width, so the next row starts a pixel late, as the original's do.
-template <class Row, class Pixel>
-void checkerboard_16(rc::Cpu& c, Surface s, uint32_t depth, uint32_t to, uint32_t rows, uint32_t width, Row row,
-                     Pixel pixel) {
-	while (rows != 0) {
-		--rows;
-		uint32_t in = 0, n = width;
-		if (s32(rows) % 2 != 0) {
-			to += 2;
-			in = 1;
-			n = width - 1;
-		}
-		if (s32(n) > 0) {
-			row();
-			for (uint32_t k = ((n - 1) >> 1) + 1; k != 0; --k, to += 4) pixel(to);
-		}
-		to += 2 * (call_at(c, depth, s, surface_slot::pitch) - in - width);
-	}
-}
-
-} // namespace
-
-uint32_t stipple_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
-	int32_t format = 0;
-	if (!to_pixel(c, s, colour, format)) return bad_format;
-	const uint16_t pixel = static_cast<uint16_t>(colour);
-	constexpr uint32_t depth = 0x10;
-	const Rect r(c, c.esp - depth);
-	const uint32_t to = clipped_16(c, s, rect, r, depth);
-	if (!to) return 0;
-	const uint32_t rows = u32(r.bottom()) - u32(r.top()), width = u32(r.right()) - u32(r.left());
-	checkerboard_16(c, s, depth, to, rows, width, [] {}, [&](uint32_t at) { rc::wr16(c.mem, at, pixel); });
-	call_at(c, depth, s, surface_slot::unlock, {1});
-	return 0;
-}
-
-// The 8-bit checkerboard, with the low byte of `colour`: a row whose count
-// of rows from it on is odd starts a pixel in, and each ends at its width.
-uint32_t stipple_8(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
-	if (!rect) rect = Rect(c, call(c, s, surface_slot::bounds));
-	constexpr uint32_t depth = 0x20;
-	const Rect r(c, c.esp - depth);
-	copy(r, rect);
-	const uint32_t clip = call_at(c, depth, s, surface_slot::clip);
-	if (!civ3::import_at(c, depth, imports::IntersectRect, {r.addr, r.addr, clip})) return 0;
-	uint32_t to = call_at(c, depth, s, surface_slot::pixel8, {u32(r.left()), u32(r.top())});
-	if (!to) return 0;
-	const uint32_t rows = u32(r.bottom()) - u32(r.top()), width = u32(r.right()) - u32(r.left());
-	const uint32_t skip = call_at(c, depth, s, surface_slot::pitch) - width;
-	const uint8_t pixel = static_cast<uint8_t>(colour);
-	// The intersection is not empty, so neither count is 0.
-	uint32_t row = rows;
-	do {
-		const bool in = (row & 1) != 0;
-		if (in) ++to;
-		for (uint32_t k = width >> 1; k != 0; --k, to += 2) rc::wr8(c.mem, to, pixel);
-		if (in) {
-			if (!(width & 1)) --to;
-		} else if (width & 1) {
-			rc::wr8(c.mem, to, pixel);
-			++to;
-		}
-		to += skip;
-	} while (--row != 0);
-	call_at(c, depth, s, surface_slot::unlock, {1});
-	return 0;
-}
-
-// Slot 0x50: the tint of slot 0x48 on the checkerboard of slot 0x4c, of
-// 16-bit pixels only.
-uint32_t stipple_tint(rc::Cpu& c, Surface s, Rect rect, int32_t colour, int32_t percent) {
-	if (SurfaceFormat(c, call(c, s, surface_slot::format)).bits() != 16) return bad_bits;
-	return civ3::direct<stipple_tint_16>(c, s, rect, colour, percent);
-}
-
-uint32_t stipple_tint_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour, int32_t percent) {
-	int32_t format = 0;
-	if (!to_pixel(c, s, colour, format)) return bad_format;
-	constexpr uint32_t depth = 0x10;
-	const Rect r(c, c.esp - depth);
-	const uint32_t to = clipped_16(c, s, rect, r, depth);
-	if (!to) return 0;
-	const uint32_t rows = u32(r.bottom()) - u32(r.top()), width = u32(r.right()) - u32(r.left());
-	Tint tint(c, depth, u32(colour) & 0xffff, percent);
-	checkerboard_16(c, s, depth, to, rows, width, [&] { tint.row(); }, [&](uint32_t at) { tint.blend(at); });
 	call_at(c, depth, s, surface_slot::unlock, {1});
 	return 0;
 }
@@ -982,7 +837,7 @@ uint32_t remap_8(rc::Cpu& c, Surface s, int32_t left, int32_t top, int32_t right
 
 namespace {
 
-// Slots 0x84 and 0x8c: a sprite on the stack, where the original's frame
+// Slot 0x84: a sprite on the stack, where the original's frame
 // has it, that has the surface's pixels, locked, its size and pitch, its
 // palette and its clear colour as the key; `blit` draws it with the
 // surface's palette (slot 0xe8), and then the sprite gives the pixels back
@@ -1017,16 +872,6 @@ uint32_t draw(rc::Cpu& c, Surface s, Surface onto, int32_t x, int32_t y) {
 	});
 }
 
-// Slot 0x8c: the same with sprite slot 0x6c's draw, which takes `table`
-// too.
-uint32_t draw_shadowed(rc::Cpu& c, Surface s, Surface onto, int32_t x, int32_t y,
-                       civ3::gaddr<const uint16_t> table) {
-	return through_sprite(c, s, [&](uint32_t depth, Sprite sprite, uint32_t palette) {
-		return civ3::method_at(c, depth, jgl_sprite_blit_shadowed, sprite.addr,
-		                       {onto.addr, u32(x), u32(y), table.addr, palette});
-	});
-}
-
 } // namespace jgl::surface
 
 JGL_ADAPTER(jgl_surface_pixel, jgl::surface::pixel);
@@ -1034,7 +879,6 @@ JGL_ADAPTER(jgl_surface_lock, jgl::surface::lock);
 JGL_ADAPTER(jgl_surface_unlock, jgl::surface::unlock);
 JGL_ADAPTER(jgl_surface_pixel_sized, jgl::surface::pixel_sized);
 JGL_ADAPTER(jgl_surface_lock_sized, jgl::surface::lock_sized);
-JGL_ADAPTER(jgl_surface_set_clear_colour, jgl::surface::set_clear_colour);
 JGL_ADAPTER(jgl_surface_clear_colour, jgl::surface::clear_colour);
 JGL_ADAPTER(jgl_surface_reset_clip, jgl::surface::reset_clip);
 JGL_ADAPTER(jgl_surface_get_clip, jgl::surface::get_clip);
@@ -1058,11 +902,6 @@ JGL_ADAPTER(jgl_surface_hline_16, jgl::surface::hline_16);
 JGL_ADAPTER(jgl_surface_vline_16, jgl::surface::vline_16);
 JGL_ADAPTER(jgl_surface_tint, jgl::surface::tint);
 JGL_ADAPTER(jgl_surface_tint_16, jgl::surface::tint_16);
-JGL_ADAPTER(jgl_surface_stipple, jgl::surface::stipple);
-JGL_ADAPTER(jgl_surface_stipple_16, jgl::surface::stipple_16);
-JGL_ADAPTER(jgl_surface_stipple_8, jgl::surface::stipple_8);
-JGL_ADAPTER(jgl_surface_stipple_tint, jgl::surface::stipple_tint);
-JGL_ADAPTER(jgl_surface_stipple_tint_16, jgl::surface::stipple_tint_16);
 JGL_ADAPTER(jgl_surface_shade, jgl::surface::shade);
 JGL_ADAPTER(jgl_surface_shade_16, jgl::surface::shade_16);
 JGL_ADAPTER(jgl_surface_replace, jgl::surface::replace);
@@ -1071,4 +910,3 @@ JGL_ADAPTER(jgl_surface_replace_8, jgl::surface::replace_8);
 JGL_ADAPTER(jgl_surface_remap, jgl::surface::remap);
 JGL_ADAPTER(jgl_surface_remap_8, jgl::surface::remap_8);
 JGL_ADAPTER(jgl_surface_draw, jgl::surface::draw);
-JGL_ADAPTER(jgl_surface_draw_shadowed, jgl::surface::draw_shadowed);

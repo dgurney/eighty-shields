@@ -1,6 +1,6 @@
 // More of the sprites' draws (jgl/include/jgl/sprite.h): the 8-bit sprites'
-// draws onto 8-bit surfaces, and the draws of sprite slots 0x50, 0x88, 0x8c
-// and 0x90 with their kernels.
+// draws onto 8-bit surfaces, and the draws of sprite slots 0x50, 0x88 and
+// 0x8c with their kernels.
 //
 // As jgl/sprite_draw.cpp's, the originals keep their loops' state in statics
 // of jgl's .data, which every read of them follows their own function's write
@@ -19,7 +19,6 @@ namespace {
 constexpr uint32_t ok = 0;
 constexpr uint32_t bad_format = 1;
 constexpr uint32_t no_pixels = 3;
-constexpr uint32_t not_drawable = 7;
 constexpr uint32_t no_palette = 0x10;
 constexpr uint32_t bad_bits = 0x17;
 
@@ -38,14 +37,10 @@ uint32_t palette_of(rc::Cpu& c, Sprite sprite) {
 	return own ? own : rc::rd32(c.mem, rc::rd32(c.mem, globals::global_palette_holder) + 4);
 }
 
-// The palette's table of 16-bit pixels of `surface`'s format, or 0 where
-// the format is neither RGB555 nor RGB565, which the originals take as an
-// error after one unlock of `surface`.
-uint32_t table_of(rc::Cpu& c, Surface surface, uint32_t palette) {
-	const int32_t rgb565 = SurfaceFormat(c, call(c, surface.addr, surface_slot::format)).rgb565();
-	if (rgb565 != 0 && rgb565 != 1) return 0;
-	return call(c, palette, rgb565 ? palette_slot::rgb565 : palette_slot::rgb555);
-}
+// The palette's table of 16-bit pixels of the surface's format, which is
+// RGB555 (SurfaceFormat): the originals' error for another format is left
+// out.
+uint32_t table_of(rc::Cpu& c, uint32_t palette) { return call(c, palette, palette_slot::rgb555); }
 
 // The sprite's rectangle at (x, y), the local at `depth` below the entry
 // esp, clipped to `surface`'s clip: whether anything is left.
@@ -144,11 +139,7 @@ uint32_t draw_alpha_8_to_16(rc::Cpu& c, Sprite sprite, Sprite alpha, Surface und
 	}
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch().get());
 	const uint32_t to_pitch = call(c, under.addr, surface_slot::pitch);
-	const uint32_t table = table_of(c, under, palette);
-	if (!table) {
-		call(c, under.addr, surface_slot::unlock, {1});
-		return bad_format;
-	}
+	const uint32_t table = table_of(c, palette);
 	// The rectangle where the original's frame has it (ebp-0x14).
 	constexpr uint32_t depth = 0x18;
 	const Rect r(c, c.esp - depth);
@@ -214,34 +205,6 @@ uint32_t draw_blended_scaled(rc::Cpu& c, Sprite sprite, Surface under, Surface o
 	return result;
 }
 
-// Sprite slot 0x90: slot 0x8c's draw onto `surface` alone, which it gives
-// the kernel no surface to draw onto (so an 8-bit sprite onto a 16-bit
-// surface gives 3 and draws nothing), and the 16-bit sprites' draw that jgl
-// leaves out. Where `surface` is null or the sprite has no pixels, it
-// returns with `palette` left as the sprite's.
-uint32_t draw_blended_single(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t shades,
-                             civ3::gaddr<Palette> palette) {
-	const Palette own(c, sprite.palette().get());
-	if (palette.addr) sprite.palette() = Palette(c, palette.addr);
-	if (!surface) return no_palette;
-	if (!call(c, sprite.addr, sprite_slot::pixels)) return not_drawable;
-	const auto drawn = [&]() -> uint32_t {
-		const int32_t bits = sprite.bits();
-		if (bits != 8 && bits != 16) return bad_bits;
-		const int32_t onto = SurfaceFormat(c, call(c, surface.addr, surface_slot::format)).bits();
-		if (bits == 8 && onto == 8) return ok;
-		if (onto != 16) return bad_bits;
-		if (sprite.flags() & sprite_flag::trimmed) return ok;
-		if (bits == 16)
-			return civ3::direct<draw_unsupported_16>(c, sprite, surface, x, y, civ3::gaddr<const uint16_t>(shades));
-		return civ3::direct<draw_blended_8_to_16>(c, sprite, surface, x, y, shades, Surface(c, 0));
-	};
-	const uint32_t result = drawn();
-	sprite.palette() = own;
-	call(c, sprite.addr, sprite_slot::written, {1});
-	return result;
-}
-
 // The blended draw, unscaled: a scaled one unlocks `under` twice and draws
 // nothing. `onto` is locked for nothing first, and walked with `under`'s
 // pitch from its first row on.
@@ -257,11 +220,7 @@ uint32_t draw_blended_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, int32_t 
 	}
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch().get());
 	const uint32_t to_pitch = call(c, under.addr, surface_slot::pitch);
-	const uint32_t table = table_of(c, under, palette);
-	if (!table) {
-		call(c, under.addr, surface_slot::unlock, {1});
-		return bad_format;
-	}
+	const uint32_t table = table_of(c, palette);
 	if (!blit::Scale(c).unscaled()) {
 		call(c, under.addr, surface_slot::unlock, {2});
 		return ok;
@@ -347,11 +306,7 @@ uint32_t draw_blended_scaled_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, i
 	const int32_t n = static_cast<int32_t>(u32(unit) << 16), d = blit::magnitude(scale);
 	if (d == 0 || (n == INT32_MIN && d == -1)) civ3::divide_error(c, "a sprite's blended blit");
 	const uint32_t step = u32(n / d);
-	const uint32_t table = table_of(c, under, palette);
-	if (!table) {
-		call_at(c, depth, under.addr, surface_slot::unlock, {1});
-		return bad_format;
-	}
+	const uint32_t table = table_of(c, palette);
 	if (scale < 0) return ok;
 	// The next row of the sprite: the step's whole part less one rows on,
 	// from the end of what a row of the surface took, two pixels a pixel
@@ -388,6 +343,5 @@ JGL_ADAPTER(sprite_blit_alpha, jgl::sprite::draw_alpha);
 JGL_ADAPTER(sprite_blit_alpha_8_to_16, jgl::sprite::draw_alpha_8_to_16);
 JGL_ADAPTER(sprite_blit_blended, jgl::sprite::draw_blended);
 JGL_ADAPTER(sprite_blit_blended_scaled, jgl::sprite::draw_blended_scaled);
-JGL_ADAPTER(sprite_blit_blended_single, jgl::sprite::draw_blended_single);
 JGL_ADAPTER(sprite_blit_blended_8_to_16, jgl::sprite::draw_blended_8_to_16);
 JGL_ADAPTER(sprite_blit_blended_scaled_8_to_16, jgl::sprite::draw_blended_scaled_8_to_16);

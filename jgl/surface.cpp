@@ -31,7 +31,6 @@ constexpr uint32_t bad_bits = 0x17;
 // graphsy's slots (vtable 0x100685f8) that the constructor and create call.
 namespace graphsy_slot {
 inline constexpr uint32_t bits = 0xb0;      // (): the display's bits a pixel (its +0x134)
-inline constexpr uint32_t is_rgb565 = 0xb4; // (): 0, as it is RGB555 always
 } // namespace graphsy_slot
 
 // GDI's and USER's constants.
@@ -48,8 +47,7 @@ constexpr uint32_t from_system = 0x1200;
 constexpr uint32_t lang_user_default = 0x400;
 constexpr uint32_t message_size = 0x400;
 
-// The magentas that clear a surface, with bit 31 set: RGB565's and RGB555's.
-constexpr uint32_t clear_rgb565 = 0x8000f81f;
+// RGB555's magenta, with bit 31 set: the colour that clears a surface.
 constexpr uint32_t clear_rgb555 = 0x80007c1f;
 
 uint32_t virtual_call(rc::Cpu& c, uint32_t self, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
@@ -103,7 +101,9 @@ Surface construct(rc::Cpu& c, Surface self, uint32_t holder) {
 	self.dc_holds() = 0;
 	self.locks() = 0;
 	civ3::call_import(c, imports::InitializeCriticalSection, {self.lock().addr});
-	self.clear_colour() = virtual_call(c, graphsy(c), graphsy_slot::is_rgb565) == 1 ? clear_rgb565 : clear_rgb555;
+	// The original asks graphsy's IsRGB565 (slot 0xb4) to pick RGB565's
+	// magenta or this one; it answers 0 (SurfaceFormat).
+	self.clear_colour() = clear_rgb555;
 	return self;
 }
 
@@ -321,9 +321,8 @@ uint32_t draw_behind_8_to_16(rc::Cpu& c, Surface self, Surface onto, int32_t x, 
 	uint32_t palette = self.palette();
 	if (!palette) palette = rc::rd32(c.mem, rc::rd32(c.mem, globals::global_palette_holder) + 4);
 	if (!palette) return missing;
-	const int32_t rgb565 = SurfaceFormat(c, virtual_call(c, onto.addr, surface_slot::format)).rgb565();
-	if (rgb565 != 0 && rgb565 != 1) return failed;
-	const uint32_t table = virtual_call(c, palette, rgb565 ? palette_slot::rgb565 : palette_slot::rgb555);
+	// The table of `onto`'s format, which is RGB555 (SurfaceFormat).
+	const uint32_t table = virtual_call(c, palette, palette_slot::rgb555);
 	uint32_t to = virtual_call(c, onto.addr, surface_slot::pixel16, {u(p.left), u(p.top)});
 	if (!to) return bad_argument;
 	uint32_t from = virtual_call(c, self.addr, surface_slot::pixel8, {u(p.x), u(p.y)});

@@ -99,9 +99,6 @@ Object construct(rc::Cpu& c, Object self);
 // taken out of the list and deleted.
 void destruct(rc::Cpu& c, Object self);
 
-// The base's scalar deleting destructor (0x10001330, its vtable's slot 0).
-Object scalar_deleting_destructor(rc::Cpu& c, Object self, uint32_t flags);
-
 // The list's add (0x100014b0): a new node of `object` at the ring's end,
 // which becomes the cursor. Returns the node.
 civ3::gaddr<ObjectNode> list_add(rc::Cpu& c, ObjectList list, Object object, uint8_t flag);
@@ -111,9 +108,7 @@ civ3::gaddr<ObjectNode> list_add(rc::Cpu& c, ObjectList list, Object object, uin
 // is left. Returns the count, 0.
 int32_t list_delete_all(rc::Cpu& c);
 
-// The list's scalar deleting destructor (0x10001440, its vtable's slot 0),
-// and the node's (0x10001530).
-ObjectList list_scalar_deleting_destructor(rc::Cpu& c, ObjectList list, uint32_t flags);
+// The node's scalar deleting destructor (0x10001530).
 ObjectNode node_scalar_deleting_destructor(rc::Cpu& c, ObjectNode node, uint32_t flags);
 
 } // namespace object
@@ -122,8 +117,6 @@ ObjectNode node_scalar_deleting_destructor(rc::Cpu& c, ObjectNode node, uint32_t
 
 JGL_NATIVE(thiscall, jgl::object::construct, object_construct);
 JGL_NATIVE(thiscall, jgl::object::destruct, object_destruct);
-JGL_NATIVE(thiscall, jgl::object::scalar_deleting_destructor, object_delete);
 JGL_NATIVE(thiscall, jgl::object::list_add, object_list_add);
 JGL_NATIVE(cdecl, jgl::object::list_delete_all, object_list_delete_all);
-JGL_NATIVE(thiscall, jgl::object::list_scalar_deleting_destructor, object_list_delete);
 JGL_NATIVE(thiscall, jgl::object::node_scalar_deleting_destructor, object_node_delete);

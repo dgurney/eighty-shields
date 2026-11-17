@@ -117,20 +117,21 @@ fn recompile(argv: &[String]) -> i32 {
                 }
                 None => Overrides::new(),
             };
-            // The exe's libraries that are dropped rather than rewritten
-            // (libraries.rs): what is left of them once their entries are
-            // hand-written is not recompiled, and what their original code
-            // writes is left out of the state hash, with overrides or without.
-            let is_exe = basename(&input).to_lowercase() == "civ3conquests.exe";
+            // The libraries that are dropped rather than rewritten
+            // (libraries.rs), of each module's areas file: what is left of
+            // them once their entries are hand-written is not recompiled, and
+            // what their original code writes is left out of the state hash,
+            // with overrides or without.
+            let module = civ3_recomp::module::Module::of(&input).ok();
+            let is_exe = module.is_some_and(|m| m.is_exe());
             // A name is one function's in all the modules, so that the shadow
             // check and the data files that name functions need no module.
             if !is_exe && let Some(p) = &overrides_path {
                 overrides::check_unique(p, &civ3_recomp::module::EXE.overrides(), &ovr)?;
             }
-            let areas = if is_exe {
-                Some(libraries::load_areas()?)
-            } else {
-                None
+            let areas = match module {
+                Some(m) => Some(libraries::load_areas_of(m)?),
+                None => None,
             };
             let dropped = match &areas {
                 Some(a) => libraries::dropped(&prog, a, &ovr)?,

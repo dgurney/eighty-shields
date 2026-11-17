@@ -18,26 +18,213 @@ crt = [0x1004d760, 0x100629e0]
 
 funclets = 0x100671c4
 
+# What nothing reaches, which is not compiled (#378). Where these comments
+# say that nothing calls a vtable's slot, it is #378's trace of the object of
+# every indirect call in jgl.dll, of each one in the exe's code that the
+# hand-written build reaches (with the 174 loads of the exe's `jgl` global,
+# 0x00cab2cc: 171 calls of graphsy slot 0xb4 and 3 of 0x20), and of each slot
+# that civ3/'s and jgl/'s hand-written code calls (civ3::call_virtual,
+# virtual_at and the helpers that pass a slot on), none of which calls the
+# slot of that kind of object. A function that only a slot holds is a trap
+# here; the build without overrides and the shadow check's originals keep
+# its code.
+
+# LoadPNG (0x10007bb0) and the read callback it passes libpng (0x10007ba0),
+# with libpng and zlib's inflate, which only LoadPNG enters and only libpng
+# calls: only surface slot 0x74 (0x100682ac) holds LoadPNG, and nothing
+# calls that slot of a surface. No instruction of jgl.dll calls or jumps
+# through displacement 0x74; the exe's at 0x74 are in hand-written or
+# dropped functions, and the hand-written code calls slot 0x74 only of
+# graphsy (its new font), the jgl sprite (its keyed draw), sounds, list box
+# forms, players and tiles.
+[libraries.load_png]
+title = "LoadPNG"
+issue = 378
+code = [[0x10007ba0, 0x10007e60]]
+unreachable = [0x10007bb0]
+
+[[libraries.load_png.waivers]]
+at = [0x10007bb0]
+why = "held only by the surface vtable's slot 0x74 (0x100682ac), which nothing calls (above)"
+
 [libraries.libpng]
 title = "libpng 1.0"
+issue = 378
 code = [[0x1003d900, 0x1004d760]]
 
 [libraries.zlib]
 title = "zlib 1.1.3, inflate"
+issue = 378
 code = [[0x100629e0, 0x100671c4]]
 
-# The PCX writer (0x100025d0, 0x10006700, 0x10001050, 0x10001170), which only
-# surface slot 0x78 holds, is #378's.
+# The PCX writer: surface slot 0x78 (0x100025d0) and what only it reaches,
+# 0x10006700 and the file object of 0x10001000 to 0x100011c0, whose vtable
+# (0x10068200) only 0x10001000 and 0x10001040 store, of an object on
+# 0x10006700's stack that no virtual call reaches. Only the surface vtable's
+# slot 0x78 (0x100682b0) holds 0x100025d0, and nothing calls that slot of a
+# surface: no instruction of jgl.dll calls through displacement 0x78; of the
+# exe's, the one in reached code (0x00499e84, in 0x00499d00) calls a COM
+# interface's (CoCreateInstance's, 0x00499d3b), and the hand-written code
+# calls slot 0x78 only of graphsy (its new palette), sounds, windows,
+# players, the map and tiles. The file object's destructor is also called by
+# 0x10006700's unwind funclet (0x10067250), which runs only while a throw
+# unwinds, and guest throws are fatal (docs/ARCHITECTURE.md, "Exceptions").
+[libraries.pcx_writer]
+title = "The PCX writer"
+issue = 378
+code = [[0x10001000, 0x10001250], [0x100025d0, 0x10002600], [0x10006700, 0x10006a90]]
+unreachable = [0x10001000, 0x10001020, 0x10001040, 0x10001050, 0x10001170, 0x100011c0, 0x100025d0, 0x10006700]
+
+[[libraries.pcx_writer.waivers]]
+at = [0x100025d0]
+why = "held only by the surface vtable's slot 0x78 (0x100682b0), which nothing calls (above)"
+
+[[libraries.pcx_writer.waivers]]
+at = [0x10001020]
+why = "held only by the file object's vtable (0x10068200), whose objects no virtual call reaches (above)"
+
+# The surface's slots that nothing calls and the kernels only they call:
+# slots 0x3c (0x10001fa0, a copy), 0x4c (0x10002360, a checkerboard filled),
+# 0x50 (0x100023d0, tinted), 0x60 (0x100021e0, a patterned line), 0x8c
+# (0x100024f0, the surface drawn through sprite slot 0x6c) and 0xbc
+# (0x10002600, the clear colour set), and 0x10003030 to 0x10007620. No other
+# slot holds these functions, but the surface interface's (below).
+[libraries.unused_surface_slots]
+title = "The surface slots that nothing calls"
+issue = 378
+code = [[0x10001fa0, 0x10002070], [0x100021e0, 0x10002270], [0x10002360, 0x100023b0], [0x100023d0, 0x10002410],
+        [0x100024f0, 0x100025d0], [0x10002600, 0x10002610], [0x10003030, 0x10003e90], [0x10004440, 0x10004ec0],
+        [0x10005840, 0x10006440], [0x10006600, 0x10006700], [0x10006d20, 0x10007340], [0x10007620, 0x10007b50]]
+unreachable = [0x10001fa0, 0x100021e0, 0x10002360, 0x100023d0, 0x100024f0, 0x10002600, 0x10003030, 0x100038c0,
+               0x10003ba0, 0x10004440, 0x100045c0, 0x10004960, 0x10005840, 0x10005fe0, 0x10006200, 0x10006600,
+               0x10006d20, 0x10007620]
+
+[[libraries.unused_surface_slots.waivers]]
+at = [0x10001fa0, 0x100021e0, 0x10002360, 0x100023d0, 0x100024f0, 0x10002600]
+why = "held only by the surface vtable's slots 0x3c, 0x60, 0x4c, 0x50, 0x8c and 0xbc, which nothing calls (above)"
+
+# The sprite's slots that nothing calls and the kernels only they call:
+# slots 0x1c (0x10009740), 0x38 (0x10008030), 0x3c (0x10008b10), 0x40
+# (0x100089d0), 0x48 (0x10009950), 0x4c (0x100099c0), 0x54 (0x10009a30),
+# 0x60 (0x10008db0), 0x64 (0x10008ca0), 0x68 (0x10008be0), 0x6c (0x10008860,
+# which surface slot 0x8c also calls, above), 0x70 (0x10008750), 0x78
+# (0x100098f0), 0x80 (0x10008e30), 0x90 (0x10009140), 0x98 (0x10009750), 0x9c
+# (0x10008310) and 0xa0 (0x10008490), and the kernels of 0x1000a440 to
+# 0x1003a520 that only they call. No other slot holds these functions.
+[libraries.unused_sprite_slots]
+title = "The sprite slots that nothing calls"
+issue = 378
+code = [[0x10008030, 0x10008050], [0x10008310, 0x10008600], [0x10008750, 0x10008d80], [0x10008db0, 0x10008ee0],
+        [0x10009140, 0x10009220], [0x10009740, 0x100098a0], [0x100098f0, 0x10009aa0], [0x1000a440, 0x1000a740],
+        [0x1000aa50, 0x1000aa60], [0x1000acd0, 0x1000ada0], [0x1000c560, 0x1000d120], [0x1000dcb0, 0x10010ab0],
+        [0x10010d90, 0x100141e0], [0x10032500, 0x10033e30], [0x10038240, 0x1003b070]]
+unreachable = [0x10008030, 0x10008310, 0x10008490, 0x10008750, 0x10008860, 0x100089d0, 0x10008b10, 0x10008be0,
+               0x10008ca0, 0x10008db0, 0x10008e30, 0x10009140, 0x10009740, 0x10009750, 0x100098f0, 0x10009950,
+               0x100099c0, 0x10009a30, 0x1000a440, 0x1000aa50, 0x1000acd0, 0x1000c560, 0x1000cb80, 0x1000dcb0,
+               0x1000e9a0, 0x1000f9f0, 0x10010d90, 0x10011020, 0x10011c40, 0x10012870, 0x10013500, 0x10032500,
+               0x10033160, 0x10038240, 0x10038dd0, 0x100398e0, 0x1003a520]
+
+[[libraries.unused_sprite_slots.waivers]]
+at = [0x10008030, 0x10008310, 0x10008490, 0x10008750, 0x10008860, 0x100089d0, 0x10008b10, 0x10008be0,
+      0x10008ca0, 0x10008db0, 0x10008e30, 0x10009140, 0x10009740, 0x10009750, 0x100098f0, 0x10009950,
+      0x100099c0, 0x10009a30]
+why = "held only by the sprite vtable's slots above, which nothing calls"
+
+# The kernels of trimmed sprites (jgl/include/jgl/sprite.h,
+# sprite_flag::trimmed: no sprite is), which the draws call only where the
+# sprite's flags have bit 0: of sprite slots 0x44 (0x10008180, at 0x10008275;
+# hand-written, jgl/sprite_draw.cpp) and 0x74 (0x10008600, at 0x100086bf;
+# jgl/sprite_blit_effects.cpp), and of the slots above that nothing calls.
+[libraries.trimmed_kernels]
+title = "The trimmed sprites' kernels"
+issue = 378
+code = [[0x10033e30, 0x10036210]]
+unreachable = [0x10033e30, 0x10034400, 0x100349b0, 0x10034d50, 0x100350f0, 0x100356a0, 0x10035c20]
+
+# The translucent kernels onto RGB565 surfaces, which sprite slot 0x94
+# (0x10009220, hand-written in jgl/sprite_draw.cpp) calls only where its
+# surface's format is RGB565 (bl is cleared only where the format's +4 is 1,
+# 0x10009275 to 0x1000927b); no surface's is (jgl/include/jgl/surface.h,
+# SurfaceFormat).
+[libraries.translucent_565]
+title = "The translucent kernels, RGB565"
+issue = 378
+code = [[0x100242d0, 0x10032500]]
+unreachable = [0x100242d0, 0x10025120, 0x10025fc0, 0x10026e60, 0x10027d40, 0x10028c20, 0x10029b20, 0x1002aa20,
+               0x1002b960, 0x1002c8a0, 0x1002d7e0, 0x1002e720, 0x1002f690, 0x10030600, 0x10031580]
+
+# graphsy's slots that nothing calls: 0x14 (0x1003beb0), 0x18 (0x1003bec0),
+# 0x1c (0x1003bed0), 0x34 (0x1003bb90), 0x3c (0x1003b7a0), 0x50 (0x1003b7b0),
+# 0x54 (0x1003b9b0), 0x120 (0x1003d850), 0x140 (0x1003d630), 0x144
+# (0x1003d680) and 0x154 (0x1003c180, the only writer of the copy-data
+# callback 0x10070f38, which 0x1003c720 otherwise only clears). The
+# hand-written code calls graphsy's slots 0x04 to 0x10, 0x20 to 0x30, 0x38,
+# 0x58 to 0x60, 0x6c to 0x80, 0x88 to 0x94, 0x9c to 0xac, 0xb4 to 0xc4, 0x124
+# to 0x134, 0x13c and 0x148 to 0x150; jgl.dll calls 0xb0, 0xb4 and 0x138 through the
+# global (0x10070d30), slot 0 to delete it (0x1003b2d3), and 0x58, 0x60, 0x64,
+# 0x68 and 0x128 of itself. No other slot holds these functions, but the
+# graphsy interface's (below).
+[libraries.unused_graphsy_slots]
+title = "The graphsy slots that nothing calls"
+issue = 378
+code = [[0x1003b7a0, 0x1003b810], [0x1003b9b0, 0x1003b9e0], [0x1003bb90, 0x1003bbb0], [0x1003beb0, 0x1003bee0],
+        [0x1003c180, 0x1003c190], [0x1003d630, 0x1003d750], [0x1003d850, 0x1003d8a0]]
+unreachable = [0x1003b7a0, 0x1003b7b0, 0x1003b9b0, 0x1003bb90, 0x1003beb0, 0x1003bec0, 0x1003bed0, 0x1003c180,
+               0x1003d630, 0x1003d680, 0x1003d850]
+
+[[libraries.unused_graphsy_slots.waivers]]
+at = [0x1003b7a0, 0x1003b7b0, 0x1003b9b0, 0x1003bb90, 0x1003beb0, 0x1003bec0, 0x1003bed0, 0x1003c180,
+      0x1003d630, 0x1003d680, 0x1003d850]
+why = "held only by graphsy's vtable's slots above, which nothing calls"
+
+# What only the interface (abstract base) vtables hold, and the stubs that
+# they and the slots above that nothing calls share. No object keeps an
+# interface vtable while a virtual call can reach it: each class's
+# constructor stores its interface's, calls only the object base's
+# constructor (0x10001310), and stores its own (0x100015f0, 0x10007e80,
+# 0x1003c190, 0x1003cee0); graphsy's calls only 0x1003c720 between them
+# (0x1003b2fe, 0x1003b340); and each destructor stores it just before the
+# base's destructor, which stores the object base's (0x10001351) and calls
+# only the list's nodes' slot 0 (0x1000138e, 0x100013fa). The object base's
+# vtable (0x1006821c) is in place only within those two, the object list's
+# (0x10068218, of the static at 0x10070d34) and the display-mode lists'
+# (0x100685ec, 0x100685f0, 0x100685f4, of the statics at 0x10070f08,
+# 0x10070ef4 and 0x10070f1c) are never read: the list's address is passed
+# only to 0x100014b0, which reads its fields, and graphsy slot 0x68 returns
+# 0x10070ef4 (0x1003b78f), of which its callers read +4 and +0xc. The
+# interfaces' destructors (0x10002100, 0x10008d80, 0x1003bdc0, 0x1003d3e0)
+# are called otherwise only by unwind funclets (0x100671d0, 0x100671f0,
+# 0x10067270, 0x10067290, 0x10067390), which run only while a throw unwinds,
+# and guest throws are fatal (docs/ARCHITECTURE.md, "Exceptions").
+[libraries.interface_vtables]
+title = "The interface vtables' functions"
+issue = 378
+code = [[0x10001330, 0x10001350], [0x10001440, 0x100014b0], [0x10002100, 0x10002110], [0x10002150, 0x10002160],
+        [0x100021d0, 0x100021e0], [0x100023b0, 0x100023d0], [0x10008d80, 0x10008db0], [0x1003bcd0, 0x1003be40],
+        [0x1003be60, 0x1003be80], [0x1003c6b0, 0x1003c6f0], [0x1003d3e0, 0x1003d410]]
+unreachable = [0x10001330, 0x10001440, 0x10002100, 0x10002150, 0x100021d0, 0x100023b0, 0x10008d80, 0x10008d90,
+               0x1003bcd0, 0x1003bd20, 0x1003bd70, 0x1003bdc0, 0x1003bdd0, 0x1003bde0, 0x1003bdf0, 0x1003be00,
+               0x1003be10, 0x1003be20, 0x1003be30, 0x1003be60, 0x1003c6b0, 0x1003c6c0, 0x1003c6d0, 0x1003d3e0,
+               0x1003d3f0]
+
+[[libraries.interface_vtables.waivers]]
+at = [0x10001330, 0x10001440, 0x10002150, 0x100021d0, 0x100023b0, 0x10008d90, 0x1003bcd0, 0x1003bd20, 0x1003bd70,
+      0x1003bdd0, 0x1003be60, 0x1003c6c0, 0x1003c6d0, 0x1003d3f0]
+why = "held only by an interface's, the object base's, the object list's or a display-mode list's vtable, which no virtual call reaches (above)"
+
+[[libraries.interface_vtables.waivers]]
+at = [0x1003bde0, 0x1003bdf0, 0x1003be00, 0x1003be10, 0x1003be20, 0x1003be30, 0x1003c6b0]
+why = "held only by the interfaces' vtables and by slots of graphsy's and the surface's that nothing calls (above)"
+
 [subsystems.surface]
 title = "surfaces, their software drawing and the PCX writer"
 code = [[0x10001000, 0x10007bb0]]
-rest = [375, 378]
+rest = [375]
 
-# Only surface slot 0x74 holds it.
 [subsystems.load_png]
 title = "LoadPNG"
 code = [[0x10007bb0, 0x10007e60]]
-rest = [378]
+done = true
 
 # Sprite slots 0x44 (0x10008180) and 0x84 to 0x90 are #373's.
 [subsystems.sprite]
@@ -48,7 +235,7 @@ rest = [373, 376]
 [subsystems.kernels]
 title = "the blit kernels"
 code = [[0x10009f50, 0x10015f90], [0x10032500, 0x1003b070]]
-rest = [373, 375, 378]
+rest = [373, 375]
 
 # What the C runtime's start-up calls after the kernels' object: the
 # initializers of three static objects (0x1003b070, 0x1003b110, 0x1003b1b0,
@@ -68,19 +255,19 @@ done = true
 [subsystems.translucent_565]
 title = "the translucent kernels, RGB565"
 code = [[0x100242d0, 0x10032500]]
-rest = [378]
+done = true
 
 # The palette object (about 0x1003cf10 to 0x1003d420) and the sprite scale
-# accessors are #376's, the 31 stub slots #378's.
+# accessors are #376's.
 [subsystems.graphsy]
 title = "graphsy: the window, its procedure, display modes, message pumps, palettes and fonts"
 code = [[0x1003b290, 0x1003d900]]
-rest = [376, 377, 378]
+rest = [376, 377]
 
 [subsystems.libpng]
 title = "libpng"
 code = [[0x1003d900, 0x1004d760]]
-rest = [378]
+done = true
 
 [subsystems.crt]
 title = "the debug C runtime"
@@ -90,7 +277,7 @@ rest = [379]
 [subsystems.zlib]
 title = "zlib's inflate"
 code = [[0x100629e0, 0x100671c4]]
-rest = [378]
+done = true
 
 [subsystems.funclets]
 title = "the unwind thunk and the exception funclets"

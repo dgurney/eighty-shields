@@ -16,29 +16,11 @@
 #include "jgl/blit.h"
 #include "jgl/sprite.h"
 
-JGL_RECOMPILED(sprite_blit_trimmed_8_to_16);
-JGL_RECOMPILED(sprite_blit_translucent_565_1);
-JGL_RECOMPILED(sprite_blit_translucent_565_2);
-JGL_RECOMPILED(sprite_blit_translucent_565_3);
-JGL_RECOMPILED(sprite_blit_translucent_565_4);
-JGL_RECOMPILED(sprite_blit_translucent_565_5);
-JGL_RECOMPILED(sprite_blit_translucent_565_6);
-JGL_RECOMPILED(sprite_blit_translucent_565_7);
-JGL_RECOMPILED(sprite_blit_translucent_565_8);
-JGL_RECOMPILED(sprite_blit_translucent_565_9);
-JGL_RECOMPILED(sprite_blit_translucent_565_10);
-JGL_RECOMPILED(sprite_blit_translucent_565_11);
-JGL_RECOMPILED(sprite_blit_translucent_565_12);
-JGL_RECOMPILED(sprite_blit_translucent_565_13);
-JGL_RECOMPILED(sprite_blit_translucent_565_14);
-JGL_RECOMPILED(sprite_blit_translucent_565_15);
-
 namespace jgl::sprite {
 
 namespace {
 
 constexpr uint32_t ok = 0;
-constexpr uint32_t bad_format = 1;
 constexpr uint32_t no_pixels = 3;
 constexpr uint32_t bad_level = 3;
 constexpr uint32_t not_drawable = 7;
@@ -71,21 +53,15 @@ uint32_t draw(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, 
 		virtual_call(c, sprite.addr, sprite_slot::written, {1});
 		return result;
 	};
-	const bool trimmed = (sprite.flags() & sprite_flag::trimmed) != 0;
 	const int32_t bits = sprite.bits();
 	if (bits != 8 && bits != 16) return done(bad_bits);
 	const int32_t onto = SurfaceFormat(c, virtual_call(c, surface.addr, surface_slot::format)).bits();
 	if (onto != 8 && onto != 16) return done(bad_bits);
-	const auto recompiled = [&](rc::HostFn fn) {
-		return civ3::call_method(c, fn, sprite.addr, {surface.addr, static_cast<uint32_t>(x), static_cast<uint32_t>(y)});
-	};
-	// A trimmed sprite is drawn only as 8 bits onto 16 (#378: nothing makes
-	// one); the others' draws give y back, as their original leaves it in eax.
-	if (bits == 16) return done(trimmed ? static_cast<uint32_t>(y) : civ3::direct<draw_16>(c, sprite, surface, x, y));
-	if (onto == 16)
-		return done(trimmed ? recompiled(jgl_sprite_blit_trimmed_8_to_16)
-		                    : civ3::direct<draw_8_to_16>(c, sprite, surface, x, y));
-	return done(trimmed ? static_cast<uint32_t>(y) : civ3::direct<draw_8_to_8>(c, sprite, surface, x, y));
+	// The original's draws of a trimmed sprite are left out, as no sprite is
+	// trimmed (sprite_flag::trimmed).
+	if (bits == 16) return done(civ3::direct<draw_16>(c, sprite, surface, x, y));
+	if (onto == 16) return done(civ3::direct<draw_8_to_16>(c, sprite, surface, x, y));
+	return done(civ3::direct<draw_8_to_8>(c, sprite, surface, x, y));
 }
 
 // Sprite slot 0x5c: as draw(), but the 8-bit sprites' index 0xfe is drawn
@@ -104,7 +80,6 @@ uint32_t draw_direct(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 	if (bits != 8 && bits != 16) return done(bad_bits);
 	const int32_t onto = SurfaceFormat(c, virtual_call(c, surface.addr, surface_slot::format)).bits();
 	if (bits == 16 || (onto != 8 && onto != 16)) return done(bad_bits);
-	if (sprite.flags() & sprite_flag::trimmed) return done(static_cast<uint32_t>(y));
 	if (onto == 16) return done(civ3::direct<draw_direct_8_to_16>(c, sprite, surface, x, y));
 	return done(civ3::direct<draw_direct_8_to_8>(c, sprite, surface, x, y));
 }
@@ -124,10 +99,8 @@ uint32_t draw_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t 
 			palette = rc::rd32(c.mem, holder + 4);
 		}
 		if (palette) {
-			const int32_t rgb565 = SurfaceFormat(c, virtual_call(c, surface.addr, surface_slot::format)).rgb565();
-			if (rgb565 != 0 && rgb565 != 1) return bad_format;
-			const uint32_t table =
-			    virtual_call(c, palette, rgb565 ? palette_slot::rgb565 : palette_slot::rgb555);
+			// The table of the surface's format, which is RGB555 (SurfaceFormat).
+			const uint32_t table = virtual_call(c, palette, palette_slot::rgb555);
 			sprite.key() = rc::rd16(c.mem, table + 2 * (static_cast<uint32_t>(sprite.key()) & 0xff));
 		}
 	}
@@ -196,12 +169,8 @@ uint32_t draw_8_to_16_with(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x
 	const blit::Ratios ratios(c, scale);
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch().get());
 	const uint32_t to_pitch = virtual_call(c, surface.addr, surface_slot::pitch);
-	const int32_t rgb565 = SurfaceFormat(c, virtual_call(c, surface.addr, surface_slot::format)).rgb565();
-	if (rgb565 != 0 && rgb565 != 1) {
-		virtual_call(c, surface.addr, surface_slot::unlock, {1});
-		return bad_format;
-	}
-	const uint32_t table = virtual_call(c, palette, rgb565 ? palette_slot::rgb565 : palette_slot::rgb555);
+	// The table of the surface's format, which is RGB555 (SurfaceFormat).
+	const uint32_t table = virtual_call(c, palette, palette_slot::rgb555);
 	return blit::walk_8_to_16(c, sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, 0x1c,
 	                          [&](uint32_t from, uint32_t to) { pixel(table, rc::rd8(c.mem, from), to); });
 }
@@ -312,13 +281,6 @@ constexpr Translucent translucent_555[] = {
 	&direct_555<6>, &direct_555<7>,  &direct_555<8>,  &direct_555<9>,  &direct_555<10>,
 	&direct_555<11>, &direct_555<12>, &direct_555<13>, &direct_555<14>, &direct_555<15>,
 };
-constexpr rc::HostFn translucent_565[] = {
-	jgl_sprite_blit_translucent_565_1,  jgl_sprite_blit_translucent_565_2,  jgl_sprite_blit_translucent_565_3,
-	jgl_sprite_blit_translucent_565_4,  jgl_sprite_blit_translucent_565_5,  jgl_sprite_blit_translucent_565_6,
-	jgl_sprite_blit_translucent_565_7,  jgl_sprite_blit_translucent_565_8,  jgl_sprite_blit_translucent_565_9,
-	jgl_sprite_blit_translucent_565_10, jgl_sprite_blit_translucent_565_11, jgl_sprite_blit_translucent_565_12,
-	jgl_sprite_blit_translucent_565_13, jgl_sprite_blit_translucent_565_14, jgl_sprite_blit_translucent_565_15,
-};
 
 } // namespace
 
@@ -329,7 +291,6 @@ uint32_t draw_translucent(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x,
 	// Without a surface or pixels, the sprite keeps the palette it was given.
 	if (!surface) return no_surface;
 	if (!virtual_call(c, sprite.addr, sprite_slot::pixels)) return not_drawable;
-	const bool rgb565 = SurfaceFormat(c, virtual_call(c, surface.addr, surface_slot::format)).rgb565() == 1;
 	const auto done = [&](uint32_t result) {
 		sprite.palette() = own;
 		virtual_call(c, sprite.addr, sprite_slot::written, {1});
@@ -339,7 +300,6 @@ uint32_t draw_translucent(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x,
 	const int32_t onto = SurfaceFormat(c, virtual_call(c, surface.addr, surface_slot::format)).bits();
 	if (onto == 8) return done(ok);
 	if (onto != 16) return done(bad_bits);
-	if (sprite.flags() & sprite_flag::trimmed) return done(ok);
 	// The level as fld loads it.
 	uint8_t bytes[4];
 	rc::wr32(bytes, 0, level_bits);
@@ -350,9 +310,8 @@ uint32_t draw_translucent(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x,
 	if (level > 1) return done(bad_level);
 	const uint32_t k = sixteenths_of(c, level);
 	if (k == 0) return done(ok);
-	if (rgb565)
-		return done(civ3::call_method(c, translucent_565[k - 1], sprite.addr,
-		                              {surface.addr, static_cast<uint32_t>(x), static_cast<uint32_t>(y), skip_last_eight}));
+	// The original's RGB565 kernels are left out, as every surface is RGB555
+	// (SurfaceFormat).
 	return done(translucent_555[k - 1](c, sprite, surface, x, y, skip_last_eight));
 }
 

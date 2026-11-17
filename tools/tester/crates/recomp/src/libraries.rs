@@ -721,25 +721,40 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
         }
     }
     let mut out = Dropped::default();
-    for lib in &libs {
-        let all = lib.entries.iter().all(|va| {
-            lib.unreachable.contains(va) || overrides.get(va).is_some_and(|ov| ov.dropped)
-        });
-        if lib.issue.is_none() || !all {
-            continue;
-        }
-        if !lib.leaks.is_empty() {
-            let (va, outside) = lib.leaks.iter().min_by_key(|(va, _)| **va).unwrap();
+    let dropping: Vec<&Library> = libs
+        .iter()
+        .filter(|lib| {
+            lib.issue.is_some()
+                && lib.entries.iter().all(|va| {
+                    lib.unreachable.contains(va) || overrides.get(va).is_some_and(|ov| ov.dropped)
+                })
+        })
+        .collect();
+    // What the dropped libraries' code calls or takes of another dropped
+    // library is dropped with it (LoadPNG's libpng and libpng's zlib).
+    let all_dropped: FxSet<u32> = dropping
+        .iter()
+        .flat_map(|lib| lib.functions.iter().copied())
+        .collect();
+    for lib in dropping {
+        let leak = lib
+            .leaks
+            .iter()
+            .filter_map(|(va, outside)| {
+                let outside = outside.iter().filter(|c| !all_dropped.contains(c)).min()?;
+                Some((*va, *outside))
+            })
+            .min();
+        if let Some((va, outside)) = leak {
             bail!(
-                "library {} cannot be dropped: {:08x}, outside it, calls its {va:08x}, which is not an entry",
+                "library {} cannot be dropped: {outside:08x}, outside it, calls its {va:08x}, which is not an entry",
                 lib.name,
-                outside.iter().min().unwrap()
             );
         }
         let entries: FxSet<u32> = lib.entries.iter().copied().collect();
         let inner: FxSet<u32> = lib.functions.difference(&entries).copied().collect();
         for f in prog.funcs() {
-            if !lib.functions.contains(&f.entry) {
+            if !lib.functions.contains(&f.entry) && !all_dropped.contains(&f.entry) {
                 if let Some(r) = taken(f).into_iter().filter(|t| inner.contains(t)).min() {
                     bail!(
                         "library {} cannot be dropped: {:08x}, outside it, takes the address of its {r:08x}, which is not an entry",

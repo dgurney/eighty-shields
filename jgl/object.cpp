@@ -69,12 +69,6 @@ void destruct(rc::Cpu& c, Object self) {
 	--list.count();
 }
 
-Object scalar_deleting_destructor(rc::Cpu& c, Object self, uint32_t flags) {
-	civ3::direct<destruct>(c, self);
-	if (flags & 1) civ3::call(c, jgl_crt_operator_delete, {self.addr});
-	return self;
-}
-
 // The original takes the new node for there even where operator new gives
 // none, and so would write through null; its debug heap gives none only
 // when the process is out of memory.
@@ -119,26 +113,6 @@ int32_t list_delete_all(rc::Cpu& c) {
 	}
 }
 
-// Deletes the nodes after the head's next one, then the head, and leaves the
-// list empty: with three or more nodes, the head's next one is never deleted.
-// The list's vtable, which the original sets again first, is its own already.
-ObjectList list_scalar_deleting_destructor(rc::Cpu& c, ObjectList list, uint32_t flags) {
-	if (const ObjectNode head(c, list.head().get()); head) {
-		const ObjectNode kept(c, head.next().get());
-		for (ObjectNode n(c, kept.next().get()); n.addr != list.head().get(); n = ObjectNode(c, kept.next().get())) {
-			kept.next() = ObjectNode(c, n.next().get());
-			delete_through_vtable(c, n.addr);
-		}
-		if (const uint32_t last = list.head().get()) delete_through_vtable(c, last);
-		list.unknown_18() = 0;
-		list.count() = 0;
-		list.head() = nullptr;
-		list.cursor() = nullptr;
-	}
-	if (flags & 1) civ3::call(c, jgl_crt_operator_delete, {list.addr});
-	return list;
-}
-
 // The node's vtable, which the original sets again first, is its own already.
 ObjectNode node_scalar_deleting_destructor(rc::Cpu& c, ObjectNode node, uint32_t flags) {
 	node.next() = nullptr;
@@ -151,8 +125,6 @@ ObjectNode node_scalar_deleting_destructor(rc::Cpu& c, ObjectNode node, uint32_t
 
 JGL_ADAPTER(object_construct, jgl::object::construct);
 JGL_ADAPTER(object_destruct, jgl::object::destruct);
-JGL_ADAPTER(object_delete, jgl::object::scalar_deleting_destructor);
 JGL_ADAPTER(object_list_add, jgl::object::list_add);
 JGL_ADAPTER(object_list_delete_all, jgl::object::list_delete_all);
-JGL_ADAPTER(object_list_delete, jgl::object::list_scalar_deleting_destructor);
 JGL_ADAPTER(object_node_delete, jgl::object::node_scalar_deleting_destructor);

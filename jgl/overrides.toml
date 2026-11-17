@@ -16,7 +16,7 @@ sprite_scale_unit = { address = 0x1006c104, size = 4 }
 # palette's set (0x1003d220).
 global_palette_holder = { address = 0x10070f48, size = 4 }
 # The graphsy object (the library's, which get_graphsy_object_ptr,
-# 0x1003b290, makes and returns), whose IsRGB565 the surfaces' tint asks.
+# 0x1003b290, makes and returns).
 graphsy = { address = 0x10070d30, size = 4 }
 # The list of every jgl object (jgl/include/jgl/object.h), and the vtables of
 # the objects' base, the list's nodes and the surfaces.
@@ -28,9 +28,8 @@ surface_vtable = { address = 0x10068238, size = 4 }
 str_draw_buffer_failed = { address = 0x1006c050, size = 0x35 }
 str_fatal_error = { address = 0x1006c088, size = 12 }
 
-# The palette's and its abstract base's vtables.
+# The palette's vtable.
 palette_vtable = { address = 0x10068938, size = 0x24 }
-palette_base_vtable = { address = 0x1006895c, size = 0xc }
 # The Windows system palette's first and last ten colours, as RGBQUADs.
 system_colours_first = { address = 0x100688e8, size = 40 }
 system_colours_last = { address = 0x10068910, size = 40 }
@@ -42,12 +41,10 @@ entry_rgb = { address = 0x10070f40, size = 3 }
 # palette set makes (0x1003d220).
 global_hpalette = { address = 0x10070f44, size = 4 }
 
-# The sprite's and its abstract base's vtables.
+# The sprite's vtable.
 sprite_vtable = { address = 0x10068440, size = 0xa4 }
-sprite_base_vtable = { address = 0x100684e8, size = 0xc }
-# The pixels of every sprite, and the bytes trimming saved (jgl/sprite.cpp).
+# The pixels of every sprite (jgl/sprite.cpp).
 sprite_pixels = { address = 0x10070d98, size = 4 }
-sprite_trimmed_bytes = { address = 0x10070d9c, size = 4 }
 
 [imports]
 user32 = [
@@ -109,16 +106,6 @@ level = "readable"
 
 [palette_object_delete]
 address = 0x1003cf10
-args = ["ecx=jgl-palette", "int"]
-level = "readable"
-
-[palette_base_destruct]
-address = 0x1003d3e0
-args = ["ecx=jgl-palette"]
-level = "readable"
-
-[palette_base_delete]
-address = 0x1003d3f0
 args = ["ecx=jgl-palette", "int"]
 level = "readable"
 
@@ -190,16 +177,6 @@ address = 0x10007e60
 args = ["ecx=jgl-sprite", "int"]
 level = "readable"
 
-[sprite_object_base_destruct]
-address = 0x10008d80
-args = ["ecx=jgl-sprite"]
-level = "readable"
-
-[sprite_object_base_delete]
-address = 0x10008d90
-args = ["ecx=jgl-sprite", "int"]
-level = "readable"
-
 [sprite_object_free]
 address = 0x10007f40
 args = ["ecx=jgl-sprite"]
@@ -233,11 +210,6 @@ level = "readable"
 [sprite_object_set_key]
 address = 0x10009730
 args = ["ecx=jgl-sprite", "int"]
-level = "readable"
-
-[sprite_object_key]
-address = 0x10009740
-args = ["ecx=jgl-sprite"]
 level = "readable"
 
 [sprite_object_pixels]
@@ -420,12 +392,6 @@ address = 0x1001b860
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int"]
 level = "native"
 
-# The draw of a trimmed 8-bit sprite onto a 16-bit surface that slot 0x44
-# calls, still recompiled (#378: nothing makes one).
-[sprite_blit_trimmed_8_to_16]
-address = 0x10034400
-recompiled = true
-
 # More of the sprites' draws (jgl/sprite_blit_more.cpp): 8-bit sprites onto
 # 8-bit surfaces, which slots 0x44, 0x5c and 0x74 call.
 [sprite_blit_8_to_8]
@@ -449,85 +415,11 @@ address = 0x1003c100
 args = ["ecx=jgl-graphsy", "jgl-int-out", "jgl-int-out", "jgl-int-out"]
 level = "readable"
 
-# The keyed draw's trimmed kernel onto a 16-bit surface, still recompiled
-# (#378: nothing makes a trimmed sprite).
-[sprite_blit_keyed_trimmed_8_to_16]
-address = 0x100356a0
-recompiled = true
-
-# The translucent kernels onto RGB565 surfaces, still recompiled (#378: the
-# surfaces are RGB555).
-
-[sprite_blit_translucent_565_1]
-address = 0x10028c20
-recompiled = true
-
-[sprite_blit_translucent_565_2]
-address = 0x10026e60
-recompiled = true
-
-[sprite_blit_translucent_565_3]
-address = 0x1002e720
-recompiled = true
-
-[sprite_blit_translucent_565_4]
-address = 0x10025120
-recompiled = true
-
-[sprite_blit_translucent_565_5]
-address = 0x10030600
-recompiled = true
-
-[sprite_blit_translucent_565_6]
-address = 0x1002aa20
-recompiled = true
-
-[sprite_blit_translucent_565_7]
-address = 0x1002c8a0
-recompiled = true
-
-[sprite_blit_translucent_565_8]
-address = 0x100242d0
-recompiled = true
-
-[sprite_blit_translucent_565_9]
-address = 0x1002d7e0
-recompiled = true
-
-[sprite_blit_translucent_565_10]
-address = 0x1002b960
-recompiled = true
-
-[sprite_blit_translucent_565_11]
-address = 0x10031580
-recompiled = true
-
-[sprite_blit_translucent_565_12]
-address = 0x10025fc0
-recompiled = true
-
-[sprite_blit_translucent_565_13]
-address = 0x1002f690
-recompiled = true
-
-[sprite_blit_translucent_565_14]
-address = 0x10027d40
-recompiled = true
-
-[sprite_blit_translucent_565_15]
-address = 0x10029b20
-recompiled = true
-
 # The base of every jgl object and the list that tracks them
 # (jgl/object.cpp).
 [object_construct]
 address = 0x10001310
 args = ["ecx=jgl-object"]
-level = "native"
-
-[object_delete]
-address = 0x10001330
-args = ["ecx=jgl-object", "flags"]
 level = "native"
 
 [object_destruct]
@@ -539,11 +431,6 @@ level = "native"
 [object_list_delete_all]
 address = 0x10001410
 args = []
-level = "native"
-
-[object_list_delete]
-address = 0x10001440
-args = ["ecx=jgl-object-list", "flags"]
 level = "native"
 
 [object_list_add]
@@ -675,9 +562,8 @@ address = 0x10010ab0
 args = ["ecx=jgl-sprite", "jgl-sprite", "jgl-surface", "jgl-surface", "int", "int"]
 level = "native"
 
-# Sprite slots 0x8c, 0x88 and 0x90 and their kernels: blended through a
-# table of shades, and the 16-bit sprites' draw of slots 0x84 and 0x90,
-# which jgl leaves out.
+# Sprite slots 0x8c and 0x88 and their kernels: blended through a table of
+# shades.
 [sprite_blit_blended]
 address = 0x100090a0
 args = ["ecx=jgl-sprite", "jgl-surface", "jgl-surface", "int", "int", "int", "jgl-palette-or-null"]
@@ -686,11 +572,6 @@ level = "native"
 [sprite_blit_blended_scaled]
 address = 0x100090e0
 args = ["ecx=jgl-sprite", "jgl-surface", "jgl-surface", "int", "int", "int", "int", "int", "int", "jgl-palette-or-null"]
-level = "native"
-
-[sprite_blit_blended_single]
-address = 0x10009140
-args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int", "jgl-palette-or-null"]
 level = "native"
 
 [sprite_blit_blended_8_to_16]
@@ -703,15 +584,14 @@ address = 0x10015c90
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "int", "int", "int", "jgl-surface"]
 level = "native"
 
-# Slot 0x84's and slot 0x90's (0x10009140) draw of a 16-bit sprite, which
-# draws nothing.
+# Slot 0x84's draw of a 16-bit sprite, which draws nothing.
 [sprite_blit_unsupported_16]
 address = 0x1000aa40
 args = ["ecx=jgl-sprite", "jgl-surface", "int", "int", "jgl-pixel-table"]
 level = "native"
 
 # The surfaces' accessors (jgl/surface_draw.cpp), by their slots: 0x0c, 0x10,
-# 0x24, 0x14 and 0x1c, 0x18 and 0x20, and 0xbc to 0xe8.
+# 0x24, 0x14 and 0x1c, 0x18 and 0x20, and 0xc0 to 0xe8.
 [jgl_surface_pixel]
 address = 0x10001bc0
 args = ["ecx=jgl-surface", "int", "int"]
@@ -735,11 +615,6 @@ level = "native"
 [jgl_surface_lock_sized]
 address = 0x10002620
 args = ["ecx=jgl-surface"]
-level = "native"
-
-[jgl_surface_set_clear_colour]
-address = 0x10002600
-args = ["ecx=jgl-surface", "int"]
 level = "native"
 
 [jgl_surface_clear_colour]
@@ -799,9 +674,9 @@ level = "native"
 
 
 # The surfaces' drawing (jgl/surface_draw.cpp): the slots 0x44 (fill), 0x64
-# (line), 0x48 (tint), 0x4c and 0x50 (a checkerboard filled or tinted), 0x54
-# (shade), 0x58 (replace), 0x5c (remap), 0x84 and 0x8c (the surface drawn
-# onto another), and the kernels of each pixel size they pick.
+# (line), 0x48 (tint), 0x54 (shade), 0x58 (replace), 0x5c (remap) and 0x84
+# (the surface drawn onto another), and the kernels of each pixel size they
+# pick.
 [jgl_surface_fill]
 address = 0x10002270
 args = ["ecx=jgl-surface", "jgl-rect-or-null", "jgl-colour"]
@@ -862,31 +737,6 @@ address = 0x100040c0
 args = ["ecx=jgl-surface", "jgl-rect-or-null", "jgl-colour", "int"]
 level = "native"
 
-[jgl_surface_stipple]
-address = 0x10002360
-args = ["ecx=jgl-surface", "jgl-rect-or-null", "jgl-colour"]
-level = "native"
-
-[jgl_surface_stipple_16]
-address = 0x10004440
-args = ["ecx=jgl-surface", "jgl-rect-or-null", "jgl-colour"]
-level = "native"
-
-[jgl_surface_stipple_8]
-address = 0x10006600
-args = ["ecx=jgl-surface", "jgl-rect-or-null", "jgl-colour"]
-level = "native"
-
-[jgl_surface_stipple_tint]
-address = 0x100023d0
-args = ["ecx=jgl-surface", "jgl-rect-or-null", "jgl-colour", "int"]
-level = "native"
-
-[jgl_surface_stipple_tint_16]
-address = 0x100045c0
-args = ["ecx=jgl-surface", "jgl-rect-or-null", "jgl-colour", "int"]
-level = "native"
-
 [jgl_surface_shade]
 address = 0x100022c0
 args = ["ecx=jgl-surface", "jgl-rect", "jgl-surface", "int", "jgl-shade-table"]
@@ -927,19 +777,8 @@ address = 0x10002410
 args = ["ecx=jgl-surface", "jgl-surface", "int", "int"]
 level = "native"
 
-[jgl_surface_draw_shadowed]
-address = 0x100024f0
-args = ["ecx=jgl-surface", "jgl-surface", "int", "int", "jgl-pixel-table"]
-level = "native"
-
-# What the surfaces' code calls that is still recompiled: sprite slot 0x6c's
-# draw, which slot 0x8c draws with, and whose 16-bit kernel (0x1000a440)
-# draws a pixel whose low byte is 0 as the table's pixel for the surface's
-# pixel under it; and the 8-bit line, which no session draws.
-[sprite_blit_shadowed]
-address = 0x10008860
-recompiled = true
-
+# What the surfaces' code calls that is still recompiled: the 8-bit line,
+# which no session draws.
 [jgl_surface_line_8]
 address = 0x10005190
 recompiled = true
