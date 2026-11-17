@@ -685,6 +685,9 @@ checks the tester itself, on tests with known outcomes:
   says which it is). Bugs of the kinds a hand-written function could have: an
   off-by-one, unsigned compares, an argument slot the original writes left alone,
   another ecx on return, a call's return address pushed as the call's own address,
+  a call made from the entry esp while a local kept below it is live (which the
+  call guard, `docs/ARCHITECTURE.md`, "What a hand-written function keeps",
+  catches, and its harmless twin, whose local is written only after the call),
   a global read as a byte or a word, an edge case's path dropped.
 - The static checks below, on small programs with known answers
   (`assumptions::self_check`).
@@ -818,6 +821,17 @@ So a hand-written function that drops a byte that later code reads, or calls its
 callees at other depths than the original, fails where later code would read something
 else, and one that calls a stub whose frames later code reads at another depth fails by
 the esp in the call log.
+
+The hand-written side runs with the call guard on (`docs/ARCHITECTURE.md`, "What a
+hand-written function keeps"): each of its calls fills the 0x8000 bytes below the esp it
+is made from with 0xa5, before the call and after it, down to the bottom of the test's
+stack regions (`LiftedIn::stack_floor`). So a function that keeps a local below a call's
+esp and reads it after the call, or hands it to the callee, fails whatever the stub it
+calls pushes, which is little. The fill is dead frame, compared only where the bytes'
+writers keep them, which no function does today. The tester's platform layer
+(`tools/tester/platform/`) calls the import stubs without the guard
+(`civ3::platform_import`): it stands for host code, which writes nothing on the guest
+stack.
 
 The registers: the parts of ecx and edx that an entry's `keeps` lists are compared, all
 of them with `frame = true`, here and in the dedicated tests' drivers. The suite refuses

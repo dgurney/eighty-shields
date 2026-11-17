@@ -13,6 +13,7 @@
 // only rc/guest.h and the log (rc/log.h) are available.
 #pragma once
 
+#include "civ3/call_guard.h"
 #include "rc/guest.h"
 #ifdef CIV3_COVERAGE
 #include "rc/coverage.h"
@@ -22,6 +23,12 @@
 #include <cstdint>
 #include <cstring>
 #include <initializer_list>
+
+#ifdef CIV3_TESTER
+// The bottom of the stack that the running test's esp is in, which the
+// tester's shim sets (tools/tester/crates/engine/cpp/lifted.cpp).
+extern "C" uint32_t civ3_tester_stack_floor;
+#endif
 
 namespace civ3 {
 
@@ -73,6 +80,28 @@ inline uint32_t pop(rc::Cpu& c) {
 
 namespace detail {
 
+// The call guard: a callee may write anything below the esp it is called
+// from, so every call from hand-written code fills the bytes below that esp
+// with the stack poison's byte (docs/re/stack.md, "What the reads change"),
+// before the call and after it. A local kept below that esp and read after
+// the call, or handed to the callee, then reads the fill, whatever the
+// callee of the day pushes (docs/ARCHITECTURE.md, "What a hand-written
+// function keeps"). How many bytes: civ3/call_guard.h.
+//
+// Fills the guard's bytes below `top`, down to the stack's limit: a raw
+// write, which leaves the stack audit's record of the bytes as it was.
+inline void scribble(const rc::Cpu& c, uint32_t top) {
+	if (!scribble_width) return;
+#ifdef CIV3_TESTER
+	const uint32_t floor = civ3_tester_stack_floor;
+#else
+	uint32_t floor; // the TEB's stack limit
+	std::memcpy(&floor, c.mem + c.fs_base + 8, 4);
+#endif
+	const uint32_t n = top - floor < scribble_width ? top - floor : scribble_width;
+	std::memset(c.mem + top - n, 0xa5, n);
+}
+
 // Pushes `args` right to left and rc::guest_call's return address, as the
 // original's `call` does.
 inline void push_call(rc::Cpu& c, std::initializer_list<uint32_t> args) {
@@ -111,6 +140,15 @@ inline void check_pops(rc::Cpu& c, uint32_t esp, size_t n) {
 	rc::trap(c, rc::return_to_host, what);
 }
 
+// civ3::call_indirect without the call guard's fills.
+inline void call_indirect_unguarded(rc::Cpu& c, uint32_t target, std::initializer_list<uint32_t> args) {
+	const uint32_t esp = c.esp;
+	push_call(c, args);
+	rc::call_indirect(c, target);
+	check_pops(c, esp, args.size());
+	c.esp = esp;
+}
+
 } // namespace detail
 
 // Calls `fn` as the original's `call` would: `args` pushed right to left,
@@ -118,13 +156,16 @@ inline void check_pops(rc::Cpu& c, uint32_t esp, size_t n) {
 // the arguments are popped, whether the callee popped them (stdcall) or not
 // (cdecl); one that popped some of them was given the wrong number
 // (detail::check_pops). Returns eax (edx is c.edx); `fn` keeps ebx, esi, edi
-// and ebp, as the original's callee does.
+// and ebp, as the original's callee does. Everything below c.esp is the
+// callee's to write (detail::scribble).
 inline uint32_t call(rc::Cpu& c, rc::HostFn fn, std::initializer_list<uint32_t> args = {}) {
 	const uint32_t esp = c.esp;
+	detail::scribble(c, esp);
 	detail::push_call(c, args);
 	fn(c);
 	detail::check_pops(c, esp, args.size());
 	c.esp = esp;
+	detail::scribble(c, esp);
 	return c.eax;
 }
 
@@ -134,10 +175,9 @@ inline uint32_t call(rc::Cpu& c, rc::HostFn fn, std::initializer_list<uint32_t> 
 // callbacks. Otherwise like civ3::call.
 inline uint32_t call_indirect(rc::Cpu& c, uint32_t target, std::initializer_list<uint32_t> args = {}) {
 	const uint32_t esp = c.esp;
-	detail::push_call(c, args);
-	rc::call_indirect(c, target);
-	detail::check_pops(c, esp, args.size());
-	c.esp = esp;
+	detail::scribble(c, esp);
+	detail::call_indirect_unguarded(c, target, args);
+	detail::scribble(c, esp);
 	return c.eax;
 }
 
@@ -182,6 +222,17 @@ inline uint32_t call_virtual(rc::Cpu& c, uint32_t self, uint32_t slot, std::init
 inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
 	return call_indirect(c, rc::rd32(c.mem, slot), args);
 }
+
+#ifdef CIV3_TESTER
+// The same for the tester's platform layer (tools/tester/platform), which
+// stands in for host code: in the game the platform's functions run nothing
+// on the guest stack, so the stubs these reach are none of the hand-written
+// caller's callees, and take no call guard.
+inline uint32_t platform_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
+	detail::call_indirect_unguarded(c, rc::rd32(c.mem, slot), args);
+	return c.eax;
+}
+#endif
 
 // The same from `depth` bytes below the entry esp (civ3::call_at): the
 // thiscall method `fn` of `self`, the method at byte offset `slot` of the

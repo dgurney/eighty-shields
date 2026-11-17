@@ -35,6 +35,7 @@ struct LiftedIn {
 	uint8_t* mem;
 	uint32_t fs_base;
 	uint32_t rflags;
+	uint32_t stack_floor;
 	uint16_t cw, sw, tag;
 	uint8_t x87;
 };
@@ -49,6 +50,11 @@ struct LiftedOut {
 
 // Whether lifted code runs: the signal handler's question, set by the entry.
 volatile sig_atomic_t civ3_in_lifted = 0;
+
+// How far down the hand-written side's call guard fills (civ3/include/civ3/
+// hand_written.h, detail::scribble): the bottom of the regions the test's
+// stack takes.
+uint32_t civ3_tester_stack_floor = 0;
 }
 
 namespace {
@@ -141,6 +147,7 @@ void civ3_run_lifted(const LiftedIn* in, LiftedOut* out, void* fn, int64_t micro
 	c.mem = in->mem;
 	c.fs_base = in->fs_base;
 	c.rflags = in->rflags;
+	civ3_tester_stack_floor = in->stack_floor;
 	uint32_t* regs[8] = {&c.eax, &c.ecx, &c.edx, &c.ebx, &c.esp, &c.ebp, &c.esi, &c.edi};
 	for (int k = 0; k < 8; ++k) *regs[k] = in->regs[k];
 	if (in->x87) {

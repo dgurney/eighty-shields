@@ -28,6 +28,9 @@ pub struct Options {
     pub memory: bool,
     /// Hash saves without the bytes the game never set.
     pub unset: bool,
+    /// The call guard of hand-written code (CIV3R_CALL_SCRIBBLE, civ3/include/civ3/
+    /// hand_written.h's detail::scribble) on or off; None leaves the environment's.
+    pub scribble: Option<bool>,
     /// One at a time in a window, with sound, at the speed of a game played.
     pub watch: bool,
     /// Keep the saves here, as <session>.SAV or <session>-<k>.SAV.
@@ -194,6 +197,15 @@ fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path
     if !o.memory {
         cmd.env("CIV3R_NO_MEMORY_HASH", "1");
     }
+    match o.scribble {
+        Some(true) => {
+            cmd.env("CIV3R_CALL_SCRIBBLE", "1");
+        }
+        Some(false) => {
+            cmd.env_remove("CIV3R_CALL_SCRIBBLE");
+        }
+        None => {}
+    }
     let n = &s.name;
     let l = &o.logs;
     let file = |dir: &Option<PathBuf>, ext: &str| dir.as_ref().map(|d| d.join(format!("{n}.{ext}")));
@@ -321,7 +333,7 @@ fn prefix_rejection(o: &Options) -> Option<String> {
     // New instrumentation needs explicit resource/counter ownership first.
     let unknown: Vec<_> = std::env::vars_os().filter_map(|(k, _)| {
         let k = k.to_string_lossy();
-        (k.starts_with("CIV3R_") && !matches!(&*k, "CIV3R_JOBS" | "CIV3R_HEAVY" | "CIV3R_HEAVY_OWNER" | "CIV3R_HEAVY_PID" | "CIV3R_BOAT_RUN" | "CIV3R_BOAT_LOCK_FD" | "CIV3R_GOLDEN_WORK" | "CIV3R_PREFIX_REPLAY" | "CIV3R_PREFIX_CROSSCHECK" | "CIV3R_PROFILE" | "CIV3R_PROFILE_EVERY" | "CIV3R_SETTINGS")).then(|| k.into_owned())
+        (k.starts_with("CIV3R_") && !matches!(&*k, "CIV3R_JOBS" | "CIV3R_CALL_SCRIBBLE" | "CIV3R_HEAVY" | "CIV3R_HEAVY_OWNER" | "CIV3R_HEAVY_PID" | "CIV3R_BOAT_RUN" | "CIV3R_BOAT_LOCK_FD" | "CIV3R_GOLDEN_WORK" | "CIV3R_PREFIX_REPLAY" | "CIV3R_PREFIX_CROSSCHECK" | "CIV3R_PROFILE" | "CIV3R_PROFILE_EVERY" | "CIV3R_SETTINGS")).then(|| k.into_owned())
     }).collect();
     (!unknown.is_empty()).then(|| format!("unsupported instrumentation: {}", unknown.join(", ")))
 }

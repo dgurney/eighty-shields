@@ -10,15 +10,15 @@ namespace platform::process {
 constexpr uint32_t already_exists = 0xb7;
 
 uint32_t lock_instance(rc::Cpu& c, uint32_t name, bool& running) {
-	const uint32_t handle = civ3::call_import(c, civ3::imports::CreateMutexA, {0, 1, name});
-	running = handle && civ3::call_import(c, civ3::imports::GetLastError) == already_exists;
+	const uint32_t handle = civ3::platform_import(c, civ3::imports::CreateMutexA, {0, 1, name});
+	running = handle && civ3::platform_import(c, civ3::imports::GetLastError) == already_exists;
 	return handle;
 }
 
-void unlock_instance(rc::Cpu& c, uint32_t handle) { civ3::call_import(c, civ3::imports::ReleaseMutex, {handle}); }
+void unlock_instance(rc::Cpu& c, uint32_t handle) { civ3::platform_import(c, civ3::imports::ReleaseMutex, {handle}); }
 
-uint32_t command_line(rc::Cpu& c) { return civ3::call_import(c, civ3::imports::GetCommandLineA); }
+uint32_t command_line(rc::Cpu& c) { return civ3::platform_import(c, civ3::imports::GetCommandLineA); }
 
-void debug_output(rc::Cpu& c, uint32_t text) { civ3::call_import(c, civ3::imports::OutputDebugStringA, {text}); }
+void debug_output(rc::Cpu& c, uint32_t text) { civ3::platform_import(c, civ3::imports::OutputDebugStringA, {text}); }
 
 } // namespace platform::process

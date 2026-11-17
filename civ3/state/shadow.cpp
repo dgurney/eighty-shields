@@ -83,6 +83,7 @@
 
 #include "shadow_known.h"
 
+#include "civ3/call_guard.h"
 #include "civ3/shadow_run.h"
 #include "hle/clock.h"
 #include "hle/display.h"
@@ -1038,6 +1039,9 @@ void copy_ended(uint32_t code) {
 	setrlimit(RLIMIT_CORE, &no_core);
 	detach_files({s.capture, alive, hold});
 	rc::enter_shadow_copy(copy_ended);
+	// The original's run is the reference: its hand-written callees leave the
+	// stack below their calls as they would without the call guard.
+	civ3::detail::scribble_width = 0;
 	platform::vfs::set_change_hook(copy_changing);
 	s.in_original = true;
 	s.copy_depth = depth;

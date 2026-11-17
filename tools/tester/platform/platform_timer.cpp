@@ -5,27 +5,27 @@
 
 namespace platform::timer {
 
-uint32_t milliseconds(rc::Cpu& c) { return civ3::call_import(c, civ3::imports::timeGetTime); }
+uint32_t milliseconds(rc::Cpu& c) { return civ3::platform_import(c, civ3::imports::timeGetTime); }
 
 uint32_t start_message(rc::Cpu& c, uint32_t window, uint32_t id, uint32_t interval, uint32_t callback) {
-	return civ3::call_import(c, civ3::imports::SetTimer, {window, id, interval, callback});
+	return civ3::platform_import(c, civ3::imports::SetTimer, {window, id, interval, callback});
 }
 
 bool cancel_message(rc::Cpu& c, uint32_t window, uint32_t id) {
-	return civ3::call_import(c, civ3::imports::KillTimer, {window, id}) != 0;
+	return civ3::platform_import(c, civ3::imports::KillTimer, {window, id}) != 0;
 }
 
 uint32_t start_callback(rc::Cpu& c, uint32_t interval, uint32_t resolution, uint32_t callback, uint32_t user,
 	                    bool periodic) {
-	return civ3::call_import(c, civ3::imports::timeSetEvent, {interval, resolution, callback, user, periodic ? 1u : 0u});
+	return civ3::platform_import(c, civ3::imports::timeSetEvent, {interval, resolution, callback, user, periodic ? 1u : 0u});
 }
 
 uint32_t cancel_callback(rc::Cpu& c, uint32_t id) {
-	return civ3::call_import(c, civ3::imports::timeKillEvent, {id});
+	return civ3::platform_import(c, civ3::imports::timeKillEvent, {id});
 }
 
 bool post(rc::Cpu& c, uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam) {
-	return civ3::call_import(c, civ3::imports::PostMessageA, {window, message, wparam, lparam}) != 0;
+	return civ3::platform_import(c, civ3::imports::PostMessageA, {window, message, wparam, lparam}) != 0;
 }
 
 } // namespace platform::timer

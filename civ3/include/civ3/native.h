@@ -193,9 +193,11 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 
 	// civ3::direct: c.esp lowered to the callee's entry, as a call from
 	// `depth` bytes below it, with the stack arguments and a return address
-	// written where that call pushes them.
+	// written where that call pushes them, and the call guard's fills below
+	// that call's esp (detail::scribble), as civ3::call has them.
 	static R direct(rc::Cpu& c, uint32_t depth, P... args) {
 		const uint32_t esp = c.esp;
+		scribble(c, esp - depth);
 		c.esp -= depth + 4 * stack_args + 4;
 		rc::wr32(c.mem, c.esp, rc::return_to_host);
 		put_all(c, c.esp + 4, std::index_sequence_for<P...>{}, args...);
@@ -207,6 +209,7 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 		// is where the adapter leaves it, as a direct call leaves it.
 		adapter_of<Fn>(c);
 		c.esp = esp;
+		scribble(c, esp - depth);
 		if constexpr (in_st0) {
 			const double r = FST(0);
 			rc::fpop(c);
@@ -227,6 +230,7 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 			if constexpr (copies) call_from_guest(c, std::index_sequence_for<P...>{});
 			else Fn(c, args...);
 			c.esp = esp;
+			scribble(c, esp - depth);
 		} else {
 			const R r = [&] {
 				if constexpr (copies) return call_from_guest(c, std::index_sequence_for<P...>{});
@@ -234,6 +238,7 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 			}();
 			set_result(c, r);
 			c.esp = esp;
+			scribble(c, esp - depth);
 			return r;
 		}
 #endif

@@ -505,6 +505,16 @@ CIV3_HAND_WRITTEN(strcmp);
 			s.link_names()[i] = 0;
 "#, r#"civ3::direct<civ3::crt::free>(c, block);
 "#, 1)]), fails: true },
+    // The call guard (civ3/include/civ3/hand_written.h, detail::scribble): a local kept
+    // below the esp of a call made from the entry esp, whose callee here pushes nowhere near
+    // it, reads the guard's fill; a local whose address is taken before such a call and that
+    // is written only after it does not.
+    Plant { name: "window_draw_frame_to_screen", bug: r#"calls origin_to_screen from the entry esp, above the point it fills"#, code: File("engine/window_drawing.cpp", &[(r#"civ3::method_at(c, depth, civ3_window_origin_to_screen, w.addr, {px, py});"#, r#"civ3::call_method(c, civ3_window_origin_to_screen, w.addr, {px, py});"#, 1)]), fails: true },
+    Plant { name: "window_draw_frame_to_screen", bug: r#"takes the point's address before a call from the entry esp, and writes it after"#, code: File("engine/window_drawing.cpp", &[(r#"	if (const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl)) civ3::virtual_at(c, depth, jgl, 0x9c, {1, 1, 1});
+	const uint32_t px = c.esp - 0x14, py = c.esp - 0x18;
+"#, r#"	const uint32_t px = c.esp - 0x14, py = c.esp - 0x18;
+	if (const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl)) civ3::call_virtual(c, jgl, 0x9c, {1, 1, 1});
+"#, 1)]), fails: false },
     Plant { name: "window_show_tip", bug: r#"keeps as the tip's owner the ecx that tooltip_hide left"#, code: File("engine/window_tooltip.cpp", &[(r#"rc::wr32(c.mem, civ3::globals::tooltip_owner, self);"#, r#"rc::wr32(c.mem, civ3::globals::tooltip_owner, c.ecx);"#, 1)]), fails: true },
     Plant { name: "surface_init", bug: r#"keeps the surface's jgl flags when given others"#, code: File("engine/surface.cpp", &[(r#"if (flags) s.jgl_flags() = flags;
 	else if (!s.jgl_flags())"#, r#"if (!flags && !s.jgl_flags())"#, 1)]), fails: true },

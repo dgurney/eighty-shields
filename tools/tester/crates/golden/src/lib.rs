@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessions=<session>,...] [--memory] [--unset] [build dir [save dir]]
            golden list [--audit]
            golden audit [--verdict] [--no-cache] [--sessions=<session>,...] <build> <out>
-           golden check [--by-memory] [--sessions=<session>,...] [--no-build] [--keep=<dir>] [<build> | <build with overrides> <build without>...]
+           golden check [--by-memory] [--no-scribble] [--sessions=<session>,...] [--no-build] [--keep=<dir>] [<build> | <build with overrides> <build without>...]
            golden seeds [--seeds=<n>] [--first=<k>] [<build> | <build with overrides> <build without>...]
            golden lock <what> -- <command>...
        <tool> savediff [-v] [--unset] a.SAV b.SAV
@@ -155,7 +155,7 @@ fn builds_of(args: &[String]) -> Vec<PathBuf> {
 }
 
 /// `golden check`, by a library call for `civ3-tester all`.
-pub fn check_builds(builds: &[PathBuf], only: &Option<Vec<String>>, by_memory: bool, keep: Option<&Path>, repo: &Path) -> Result<bool, String> {
+pub fn check_builds(builds: &[PathBuf], only: &Option<Vec<String>>, by_memory: bool, scribble: bool, keep: Option<&Path>, repo: &Path) -> Result<bool, String> {
     let pairs = check::pairs(builds)?;
     let all = sessions::load(repo)?;
     let work = Work::new();
@@ -173,14 +173,14 @@ pub fn check_builds(builds: &[PathBuf], only: &Option<Vec<String>>, by_memory: b
         if let Some(k) = &kept {
             std::fs::create_dir_all(k).map_err(|e| format!("{}: {e}", k.display()))?;
         }
-        let outcome = check::run(pair, &selected(&all, only), &o, by_memory, kept.as_deref())?;
+        let outcome = check::run(pair, &selected(&all, only), &o, by_memory, scribble, kept.as_deref())?;
         failed |= outcome.failed;
     }
     Ok(!failed)
 }
 
 fn check_cmd(argv: &[String]) -> i32 {
-    let (mut by_memory, mut build_first) = (false, true);
+    let (mut by_memory, mut build_first, mut scribble) = (false, true, true);
     let mut only = None;
     let mut keep = None;
     let mut positional = Vec::new();
@@ -188,6 +188,7 @@ fn check_cmd(argv: &[String]) -> i32 {
         match a.as_str() {
             "--by-memory" => by_memory = true,
             "--no-build" => build_first = false,
+            "--no-scribble" => scribble = false,
             _ => {
                 if let Some(v) = a.strip_prefix("--sessions=") {
                     only = Some(names_of(v));
@@ -201,13 +202,15 @@ fn check_cmd(argv: &[String]) -> i32 {
             }
         }
     }
+    // The guard's fill is memory that the memory hashes cover.
+    let scribble = scribble && !by_memory;
     let builds = builds_of(&positional);
     if let Err(e) = check::pairs(&builds) {
         die(&e);
     }
     let lock = heavy::acquire(&format!("golden check {}", argv.join(" ")));
     let start = std::time::Instant::now();
-    let result = (if build_first { check::bring_up_to_date(&builds) } else { Ok(()) }).and_then(|()| check_builds(&builds, &only, by_memory, keep.as_deref(), &repo_root()));
+    let result = (if build_first { check::bring_up_to_date(&builds) } else { Ok(()) }).and_then(|()| check_builds(&builds, &only, by_memory, scribble, keep.as_deref(), &repo_root()));
     heavy::release(lock);
     eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
     match result {

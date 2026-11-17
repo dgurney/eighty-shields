@@ -32,7 +32,7 @@ and the golden master, side by side under the machine's lock
 | `configure` | CMake, `RelWithDebInfo` without `-g` (`-O2 -DNDEBUG`: the code a player's build runs, which the golden master judges), ccache off |
 | `build` | `ninja all Civ3RemasterWithout`: the build with overrides and the one without |
 | `ctest` | the game's unit tests |
-| `golden` | `golden check --no-build` of the two executables, with prefix replay off: a fresh process for every session |
+| `golden` | `golden check --no-build` of the two executables, with prefix replay off: a fresh process for every session, and the call guard on in the one with overrides (`docs/ARCHITECTURE.md`, "What a hand-written function keeps") |
 | `unit` | the tooling's `cargo test --workspace --release --locked` and `tools/tests/verify_test.py`, the verification's mutation probes |
 
 It prints one line per phase as it ends, with its wall and CPU time, then one
@@ -79,7 +79,10 @@ so take the machine's lock.
   tree's `Civ3Remaster` and `Civ3RemasterWithout` (or a `build` and a
   `-DCIV3_OVERRIDES=OFF` `build-off`) side by side and compares them, as the
   gate's golden phase does, but on the build trees given, which it brings up to
-  date first unless `--no-build`, and with prefix replay on (below).
+  date first unless `--no-build`, and with prefix replay on (below). The
+  executable with overrides plays with the call guard on; `--no-scribble` leaves
+  it off, as does `--by-memory`, whose memory hashes cover the stack
+  (`docs/ARCHITECTURE.md`, "What a hand-written function keeps").
 - **Map generation from many seeds:** `civ3-tester golden seeds`, beyond the
   golden master's six maps (`docs/ARCHITECTURE.md`, "Testing aids").
 - **The shadow check:** `tools/tests/shadow.sh <build> <out> <function>,...`, on

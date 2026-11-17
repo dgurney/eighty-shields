@@ -405,6 +405,11 @@ difference can be bisected against. Every override is checked twice:
   `Civ3Remaster` and `Civ3RemasterWithout` up to date, plays each one's sessions
   side by side and compares them: the value hashes and screen hashes ("Testing
   aids") and the saves without the bytes the game never set (`docs/re/heap.md`).
+  The executable with overrides plays with the call guard on
+  (`CIV3R_CALL_SCRIBBLE=1`, "What a hand-written function keeps"; `--no-scribble`
+  leaves it off): the fill reaches only stack below the calls' esp, which the
+  value hashes and those saves leave out, so a difference is a hand-written
+  function that reads it.
   `Civ3RemasterWithout`, which `ninja` builds only when named, shares with the
   game every object that doesn't depend on the overrides: the generated code of
   the functions not replaced, the exe's and jgl's (`recomp` writes them apart
@@ -837,7 +842,18 @@ in `docs/re/stack.md`, "Classes". Decisions:
   locals whose addresses it passes on (`civ3::call_at`, `civ3::import_at`,
   `civ3::method_at`, `civ3::virtual_at` and `civ3::direct_at`), and its calls push a
   return address that nothing reads. Its callee-saved registers hold what its own
-  code leaves in them. The tester compares each dead byte by its last writer's
+  code leaves in them. A callee may write anything below the esp it is called
+  from, and the call guard makes that so on every call from hand-written code
+  (`detail::scribble` in `civ3/include/civ3/hand_written.h`): the stack below that
+  esp is filled with the stack poison's byte, 0xa5, before the call and after it,
+  so a local kept there and read after the call, or handed to the callee, reads
+  the fill whatever the callee of the day pushes. A local left below a plain call
+  once worked only while its callee pushed too little to reach it. The tester's
+  builds always fill 0x8000 bytes (the deepest kept local is at 0x62e4); the
+  game's fill 0x200 where `CIV3R_CALL_SCRIBBLE=1` ("Testing aids") and nothing
+  otherwise. The tester's platform layer stands for host code, which writes
+  nothing on the guest stack, so its calls of the import stubs take no guard
+  (`civ3::platform_import`). The tester compares each dead byte by its last writer's
   keeps, and the stubs and callbacks that stand for game code log what is called,
   in order, with its arguments (one that points into a stack as a constant); for
   game code whose frames the save class's reads find they would also log the esp
@@ -1168,6 +1184,10 @@ functions and sites of the game's exe.
   the second unless `--memory` asks for those hashes, and keeps each session's
   overlay under `CIV3R_GOLDEN_WORK` (the system's temporary directory by default)
   until it has hashed what the session left.
+- `CIV3R_CALL_SCRIBBLE=1`, read at startup, turns the call guard on
+  ("What a hand-written function keeps"): each call from hand-written code fills
+  the 0x200 bytes below its esp with 0xa5 before and after it. Off, it costs a
+  branch per call. `golden check` sets it for the executable with overrides.
 - `CIV3R_OVERLAY=<dir>` sends every file the game writes (saves, autosaves,
   `conquests.ini`, its temporary files) to `<dir>` instead of the install, so
   tests never modify the install and each run starts from the same files.
@@ -1383,7 +1403,12 @@ functions and sites of the game's exe.
   from it only those pages, of the guest's memory and the screen, so that a
   shadowed call costs a few milliseconds. The game then runs the
   hand-written function once and goes on with its outcome, so a session
-  plays as the overrides build plays it.
+  plays as the overrides build plays it. With `CIV3R_CALL_SCRIBBLE=1` the
+  hand-written run plays with the call guard on and the copy without it; but
+  the copy inherits the stack that the game's earlier calls filled, so
+  originals that read or copy stack nothing set differ there too (the great
+  leader's order, `docs/re/departures.md`; empty classes' allocators), which is
+  why `tools/tests/shadow.sh` leaves the guard off unless asked.
   The copy reaches nothing outside itself (`rc::in_shadow_copy`): its open
   files get positions of their own and its outputs go nowhere, it presents
   nothing, takes no step from the control socket, writes no screenshot,

@@ -12,6 +12,9 @@ pub struct LiftedIn {
     pub mem: *mut u8,
     pub fs_base: u32,
     pub rflags: u32,
+    /// The bottom of the stack's regions, below which the hand-written side's call
+    /// guard writes nothing.
+    pub stack_floor: u32,
     pub cw: u16,
     pub sw: u16,
     pub tag: u16,

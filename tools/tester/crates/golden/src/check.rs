@@ -8,6 +8,15 @@
 //! With `by_memory`, the memory hashes and the whole saves are compared too, and a pair
 //! whose memory and value hashes disagree fails: the check for a change that should
 //! leave memory as it was.
+//!
+//! With `scribble`, the executable with overrides plays with the call guard on
+//! (CIV3R_CALL_SCRIBBLE=1): each call from hand-written code fills the stack below the
+//! esp it is made from (civ3/include/civ3/hand_written.h, detail::scribble), so that a
+//! hand-written function that keeps a local there through a call plays otherwise. The
+//! fill reaches only dead stack, which the compared hashes and saves leave out or never
+//! hold (docs/re/stack.md, "What the reads change"). The executable without overrides
+//! plays without it, and so do both with `by_memory`, as the memory hashes cover the
+//! stack.
 
 use crate::play::{self, Job, Options, Report};
 use crate::save;
@@ -106,12 +115,19 @@ pub struct Outcome {
 
 /// Plays both sides of a pair at once and compares them. Saves are kept in `work` only
 /// until they are compared.
-pub fn run(pair: &Pair, sessions: &[&Session], base: &Options, by_memory: bool, keep: Option<&Path>) -> Result<Outcome, String> {
+pub fn run(pair: &Pair, sessions: &[&Session], base: &Options, by_memory: bool, scribble: bool, keep: Option<&Path>) -> Result<Outcome, String> {
     let saves_in = keep.unwrap_or(&base.work);
     let on_saves = saves_in.join("saves-on");
     let off_saves = saves_in.join("saves-off");
-    let options = |saves: &PathBuf, side: &str| Options { keep_saves: Some(saves.clone()), unset: !by_memory, memory: by_memory, logs: base.logs.child(side), ..base.clone() };
-    let (on_options, off_options) = (options(&on_saves, "on"), options(&off_saves, "off"));
+    let options = |saves: &PathBuf, side: &str, scribble: bool| Options {
+        keep_saves: Some(saves.clone()),
+        unset: !by_memory,
+        memory: by_memory,
+        scribble: Some(scribble),
+        logs: base.logs.child(side),
+        ..base.clone()
+    };
+    let (on_options, off_options) = (options(&on_saves, "on", scribble), options(&off_saves, "off", false));
     crate::make_dirs(&on_options.logs);
     crate::make_dirs(&off_options.logs);
     let mut jobs = Vec::new();

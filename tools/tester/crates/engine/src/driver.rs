@@ -337,6 +337,16 @@ fn lifted_limit(t: &Test, reference: Duration, finished: bool) -> i64 {
     if finished { (FLOOR_MICROS + FACTOR * reference.as_micros() as i64).min(test) } else { test }
 }
 
+/// The bottom of the stack that `esp` is in: of the regions that hold it and those that
+/// run on below it without a gap (the deep stack of the tests of the BIG region).
+fn stack_floor(regions: &[Region], esp: u32) -> u32 {
+    let mut floor = esp;
+    while let Some(r) = regions.iter().find(|r| r.base < floor && floor <= r.base + r.size) {
+        floor = r.base;
+    }
+    floor
+}
+
 fn run_lifted(s: &State, fn_: *mut libc::c_void, limit_micros: i64) -> Final {
     let gl = g();
     // Lifted code reads c.rflags only after a publish: a call or tail jump
@@ -352,6 +362,7 @@ fn run_lifted(s: &State, fn_: *mut libc::c_void, limit_micros: i64) -> Final {
         mem: gl.lifted.mem,
         fs_base: gl.fs_base,
         rflags,
+        stack_floor: stack_floor(&gl.fill.regions, s.regs[4] as u32),
         cw: x.cw as u16,
         sw: x.sw as u16,
         tag: x.tag as u16,

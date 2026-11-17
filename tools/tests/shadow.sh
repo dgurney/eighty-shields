@@ -18,7 +18,11 @@
 # every session takes minutes. It leaves apart those whose originals cannot
 # run on what the hand-written functions leave (civ3/state/shadow_known.cpp's
 # apart table), which the summary lists with why. Needs CIV3_DIR: the
-# install the build was made from.
+# install the build was made from. CIV3R_CALL_SCRIBBLE=1 plays the
+# hand-written run with the call guard on (civ3/call_guard.h); the copy
+# turns it off, but inherits the stack that the game's earlier calls
+# filled, so originals that read or copy stack nothing set (the great
+# leader's order, empty classes' allocators) differ there too.
 # Bash reads a script as it runs it: as one command, this one is read
 # whole first, so that editing it during a run does not change the run.
 {
