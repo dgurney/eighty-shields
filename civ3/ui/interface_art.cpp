@@ -54,9 +54,8 @@ uint32_t sprite(uint32_t at, uint32_t k) { return at + Sprite::size * k; }
 // temp_str made `text`, which the original builds there with the
 // compiler's inlined strcats of its literals.
 uint32_t temp(rc::Cpu& c, std::string_view text) {
-	char* p = ptr(c, globals::temp_str);
-	std::memcpy(p, text.data(), text.size());
-	p[text.size()] = 0;
+	civ3::guest_copy(c, globals::temp_str, text.data(), text.size());
+	rc::wr8(c.mem, globals::temp_str + static_cast<uint32_t>(text.size()), 0);
 	return globals::temp_str;
 }
 

@@ -145,7 +145,7 @@ CIV3_CDECL(date_format) {
 	const bool mayan = calendar != 0;
 	// A date of no unit appends it empty (docs/re/departures.md, "A Mayan date of no unit").
 	char mayan_text[0x100] = {};
-	const auto copy_text = [&](uint32_t from) { std::strncpy(mayan_text, civ3::ptr(c, from), sizeof mayan_text - 1); };
+	const auto copy_text = [&](uint32_t from) { std::strncpy(mayan_text, civ3::ptr(c, from), sizeof mayan_text - 1); }; // raw: a host buffer
 	const auto mayan_date = [&](int32_t month) {
 		const int32_t days = i32(call(c, civ3_date_month_days, {u32(month)}));
 		long_count(c, year_or_1(), days);
@@ -174,7 +174,7 @@ CIV3_CDECL(date_format) {
 	}
 	if (text) call(c, civ3_process_text_snippet, {label(c, text), d.addr + 0x1c});
 	const bool from_mayan = mayan && d.unit() != Date::weeks && calendar >= 1 && calendar <= 4;
-	std::strcat(civ3::ptr(c, out), from_mayan ? mayan_text : civ3::ptr(c, d.addr + 0x1c));
+	civ3::guest_strcat(c, out, from_mayan ? mayan_text : civ3::ptr(c, d.addr + 0x1c));
 	// The original's string copy leaves eax 0.
 	return 0;
 }

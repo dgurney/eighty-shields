@@ -287,7 +287,7 @@ void add(Cpu& c, Replay r, uint8_t kind, uint8_t player, int16_t x, int16_t y, g
 		const uint32_t n = text_size(c, text.addr);
 		const uint32_t copy = allocate(c, n);
 		Field<uint32_t>(c.mem, e.addr + 0x24) = copy;
-		std::memcpy(c.mem + copy, c.mem + text.addr, n);
+		civ3::guest_copy(c.mem, copy, c.mem + text.addr, n);
 	}
 	push_back(c, now.entries(), e.addr);
 	now.entry_count() += 1;
@@ -372,7 +372,7 @@ int32_t write_entry(Cpu& c, ReplayEntry e, gaddr<uint8_t> bytes) {
 	if (!n) return 0;
 	if (const uint32_t text = e.text()) {
 		const uint32_t m = text_size(c, text);
-		std::memcpy(c.mem + bytes.addr + n, c.mem + text, m);
+		civ3::guest_copy(c.mem, bytes.addr + n, c.mem + text, m);
 		return static_cast<int32_t>(n + m);
 	}
 	Field<uint8_t>(c.mem, bytes.addr + n) = 0;
@@ -389,7 +389,7 @@ int32_t read_entry(Cpu& c, ReplayEntry e, gaddr<const uint8_t> bytes) {
 	const uint32_t m = text_size(c, text);
 	const uint32_t copy = allocate(c, m);
 	e.text() = copy;
-	std::memcpy(c.mem + copy, c.mem + text, m);
+	civ3::guest_copy(c.mem, copy, c.mem + text, m);
 	return static_cast<int32_t>(n + m);
 }
 

@@ -154,7 +154,7 @@ civ3::gaddr<uint8_t> civ3::engine::mapped_file_create(rc::Cpu& c, MappedFile fil
 	if (v.error != file::Error::none) return fail();
 	file.view().set(v.address);
 	file.mapping() = v.address;
-	std::memset(civ3::ptr(c, v.address), 0, size);
+	civ3::guest_fill(c, v.address, 0, size);
 	RC_AUDIT_WRITE(v.address, size);
 	return v.address;
 }

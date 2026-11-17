@@ -276,9 +276,9 @@ CIV3_THISCALL(pcx_read, 5) {
 		// strcat(name, path) of an empty name, and ".pcx" after it without a
 		// dot.
 		const auto length = static_cast<uint32_t>(std::strlen(civ3::ptr(c, path)));
-		std::memcpy(civ3::ptr(c, name), civ3::ptr(c, path), length + 1);
+		civ3::guest_copy(c, name, path, length + 1);
 		if (!has_extension(c, name, length))
-			std::memcpy(civ3::ptr(c, name + length), civ3::ptr(c, civ3::globals::str_pcx), 5);
+			civ3::guest_copy(c, name + length, civ3::globals::str_pcx, 5);
 		if (!method_at(c, depth, civ3_mapped_file_open, file, {name, MappedFile::sequential}))
 			return Surface::not_found;
 		const MappedFile mapped(c, file);

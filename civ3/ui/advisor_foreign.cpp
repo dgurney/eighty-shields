@@ -330,7 +330,7 @@ void draw_triples(rc::Cpu& c, uint32_t self, uint32_t field, uint32_t shown) {
 	}
 }
 
-void clear_lines(rc::Cpu& c, uint32_t self) { std::memset(ptr(c, self + S::line_counts), 0, 0x100); }
+void clear_lines(rc::Cpu& c, uint32_t self) { civ3::guest_fill(c, self + S::line_counts, 0, 0x100); }
 
 } // namespace
 
@@ -666,8 +666,9 @@ void foreign_advisor_draw_deals_panel(rc::Cpu& c, uint32_t self) {
 		rc::wr8(c.mem, temp, 0);
 		if (left < until) {
 			append(c, temp, globals::str_open_paren);
-			char* end = ptr(c, temp) + std::strlen(ptr(c, temp));
-			*std::to_chars(end, end + 11, until - left).ptr = 0;
+			char digits[12];
+			*std::to_chars(digits, digits + 11, until - left).ptr = 0;
+			civ3::guest_strcat(c, temp, digits);
 			append(c, temp, globals::str_close_paren);
 			append(c, temp, globals::str_space);
 		}
@@ -952,7 +953,7 @@ void foreign_advisor_on_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 		rc::wr32(c.mem, self + S::shown_tab, u32(tab));
 		refresh();
 	}
-	if (!over_leader) std::memset(ptr(c, self + S::spoken), 0, 8);
+	if (!over_leader) civ3::guest_fill(c, self + S::spoken, 0, 8);
 	if (!static_cast<uint8_t>(call_method(c, civ3_advisors_hover_tabs, globals::advisors, {u32(x), u32(y)})) && !over_leader) call(c, civ3_tooltip_hide);
 }
 
@@ -1041,7 +1042,7 @@ void foreign_advisor_on_left(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	if (in_box(c, self + S::tab_boxes + 0x20, x, y)) {
 		hide(S::box_trading, 3);
 		hide(S::box_war, 6);
-		std::memset(ptr(c, self + S::flags), 0, 8);
+		civ3::guest_fill(c, self + S::flags, 0, 8);
 		const uint16_t chosen = rc::rd16(c.mem, self + S::deals_of);
 		if (chosen != 0xffff) rc::wr8(c.mem, self + S::flags + u32(static_cast<int16_t>(chosen)), 1);
 		rc::wr32(c.mem, self + S::mode, 2);
@@ -1062,7 +1063,7 @@ void foreign_advisor_on_left(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 				if (j != k && rc::rd8(c.mem, self + S::flags + u32(j))) other = true;
 			if (other) rc::wr8(c.mem, flag, !was);
 		} else {
-			std::memset(ptr(c, self + S::flags), 0, 8);
+			civ3::guest_fill(c, self + S::flags, 0, 8);
 			rc::wr8(c.mem, flag, 1);
 			if (i32(c, self + S::mode) == 2)
 				rc::wr16(c.mem, self + S::deals_of, static_cast<uint16_t>(i32(c, self + S::compared + 4 * u32(k)) == me(c) ? -1 : k));

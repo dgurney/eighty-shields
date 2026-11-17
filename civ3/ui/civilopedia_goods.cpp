@@ -18,7 +18,7 @@ namespace {
 
 using namespace civilopedia_page;
 
-void temp_append(rc::Cpu& c, const char* s) { std::memcpy(ptr(c, temp + std::strlen(ptr(c, temp))), s, std::strlen(s) + 1); }
+void temp_append(rc::Cpu& c, const char* s) { civ3::guest_copy(c, temp + std::strlen(ptr(c, temp)), s, std::strlen(s) + 1); }
 void temp_append_at(rc::Cpu& c, uint32_t s) { copy_str(c, temp + static_cast<uint32_t>(std::strlen(ptr(c, temp))), s); }
 
 // The section's label that heads the entries of a kind in the list of what

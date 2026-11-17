@@ -32,7 +32,7 @@ uint32_t set_copy(rc::Cpu& c, uint32_t cell, uint32_t text, uint32_t full) {
 	const uint32_t copy = civ3::direct<crt::malloc>(c, size).addr;
 	rc::wr32(c.mem, cell, copy);
 	if (!copy) return full;
-	std::memmove(civ3::ptr(c, copy), civ3::ptr(c, text), size);
+	civ3::guest_copy(c, copy, text, size);
 	return 0;
 }
 
@@ -47,7 +47,7 @@ uint32_t set_new_copy(rc::Cpu& c, uint32_t cell, uint32_t text) {
 	const uint32_t copy = civ3::direct<crt::operator_new>(c, size).addr;
 	rc::wr32(c.mem, cell, copy);
 	if (!copy) return 4;
-	std::memmove(civ3::ptr(c, copy), civ3::ptr(c, text), size);
+	civ3::guest_copy(c, copy, text, size);
 	return 0;
 }
 
@@ -190,7 +190,7 @@ CIV3_CDECL(script_set_path) {
 	if (!path) return 3;
 	const uint32_t size = length(c, path);
 	if (size - 1 > 0x4f) return 3;
-	std::memmove(civ3::ptr(c, civ3::globals::script_path), civ3::ptr(c, path), size);
+	civ3::guest_copy(c, civ3::globals::script_path, path, size);
 	return 0;
 }
 

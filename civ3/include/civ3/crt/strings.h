@@ -44,8 +44,9 @@ inline void upper_case(const rc::Cpu& c, uint32_t s) {
 // _itoa(value, dst, 10): the value in decimal, a minus sign first if it is
 // negative, and a terminator.
 inline void write_decimal(const rc::Cpu& c, uint32_t dst, int32_t value) {
-	char* p = ptr(c, dst);
-	*std::to_chars(p, p + 11, value).ptr = 0;
+	char digits[12];
+	*std::to_chars(digits, digits + 11, value).ptr = 0;
+	guest_strcpy(c, dst, digits);
 }
 
 // atoi: white space, one sign and decimal digits, the value wrapping as it

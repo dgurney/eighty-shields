@@ -60,7 +60,7 @@ int32_t pref(Cpu& c, uint32_t key, int32_t value) {
 
 // strcpy's: the bytes and the NUL.
 void put(Cpu& c, uint32_t to, std::string_view s) {
-	std::memcpy(civ3::ptr(c, to), s.data(), s.size());
+	civ3::guest_copy(c, to, s.data(), s.size());
 	rc::wr8(c.mem, to + static_cast<uint32_t>(s.size()), 0);
 	RC_AUDIT_WRITE(to, static_cast<uint32_t>(s.size() + 1));
 }
@@ -162,7 +162,7 @@ void civ3::unit_art::init_tables(Cpu& c) {
 	// By action (19) and direction (9): the action whose animation it plays,
 	// none (0) but for those listed, and the direction it is drawn facing.
 	constexpr uint32_t actions = globals::unit_art_actions, directions = globals::unit_art_directions;
-	std::memset(ptr(c, actions), 0, 0xab * 4);
+	civ3::guest_fill(c, actions, 0, 0xab * 4);
 	RC_AUDIT_WRITE(actions, 0xab * 4);
 	for (uint32_t i = 0; i < 0xab; ++i) wr32(c, directions + 4 * i, i % 9);
 	constexpr struct {
@@ -230,7 +230,7 @@ void civ3::unit_art::build_dim_tables(Cpu& c) {
 
 uint32_t civ3::unit_art::set_up(Cpu& c, uint32_t art, gaddr<const void>) {
 	wr32(c, art + 0x88, 0x3d072b02);
-	std::memset(ptr(c, art + 4), 0, 0x80);
+	civ3::guest_fill(c, art + 4, 0, 0x80);
 	RC_AUDIT_WRITE(art + 4, 0x80);
 	direct<init_tables>(c);
 	direct<init_lists>(c);

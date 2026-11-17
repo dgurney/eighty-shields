@@ -96,7 +96,7 @@ CIV3_THISCALL(progress_window_open, 4) {
 	rc::wr32(c.mem, self + steps_at, steps);
 	// fild and fidiv: the width over the steps, at the x87's precision.
 	const double scale = rc::fop(c, static_cast<double>(width), static_cast<double>(static_cast<int32_t>(steps)), '/');
-	std::memcpy(civ3::ptr(c, self + scale_at), &scale, sizeof scale);
+	civ3::guest_copy(c, self + scale_at, &scale, sizeof scale);
 	RC_AUDIT_WRITE(self + scale_at, 8);
 	civ3::call_method(c, civ3_surface_set_font, self + surface_at, {font, 0, 0, 0});
 	return 0;

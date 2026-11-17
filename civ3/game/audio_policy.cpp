@@ -76,7 +76,7 @@ struct AudioScratch {
 	~AudioScratch() { cpu.esp = saved; }
 };
 void set_text(rc::Cpu& c, uint32_t at, const std::string& text) {
-	std::memcpy(civ3::ptr(c, at), text.c_str(), text.size() + 1);
+	civ3::guest_copy(c, at, text.c_str(), text.size() + 1);
 }
 uint32_t resolve_sound(rc::Cpu& c, uint32_t name, bool fatal) {
 	return civ3::direct<civ3::paths::scenario_resolve>(c, civ3::the_scenario(c),

@@ -72,7 +72,7 @@ constexpr uint32_t build_city = 0x20000002;
 // told of them: otherwise it takes the frame's bytes for dead, and its
 // poison overwrites the colours the palette is then given.
 void repeat_colours(rc::Cpu& c, uint32_t colours, int32_t times) {
-	for (int32_t k = 1; k < times; ++k) std::memcpy(c.mem + colours + 0x30 * u32(k), c.mem + colours, 0x30);
+	for (int32_t k = 1; k < times; ++k) civ3::guest_copy(c.mem, colours + 0x30 * u32(k), c.mem + colours, 0x30);
 	if (times > 1) RC_AUDIT_WRITE(colours + 0x30, 0x30 * u32(times - 1));
 }
 

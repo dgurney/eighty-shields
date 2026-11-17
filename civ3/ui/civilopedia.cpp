@@ -87,7 +87,7 @@ void drop_article(rc::Cpu& c, uint32_t name) {
 	crt::upper_case(c, name);
 	const uint32_t n = static_cast<uint32_t>(std::strlen(ptr(c, globals::str_the)));
 	if (std::strncmp(ptr(c, globals::str_the), ptr(c, name), n) == 0)
-		std::memmove(ptr(c, name), ptr(c, name + n), std::strlen(ptr(c, name + n)) + 1);
+		civ3::guest_copy(c, name, name + n, std::strlen(ptr(c, name + n)) + 1);
 }
 
 } // namespace
@@ -606,7 +606,7 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 			continue;
 		}
 		rc::wr8(c.mem, globals::temp_str, 0);
-		std::memcpy(ptr(c, globals::temp_str), "ICON_", 6);
+		civ3::guest_copy(c, globals::temp_str, "ICON_", 6);
 		copy_str(c, globals::temp_str + 5, e + 0x44);
 		if (open(icons_at, globals::temp_str)) {
 			icon(0xc4, 0);

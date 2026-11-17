@@ -77,7 +77,7 @@ void end_message(Animator self, MapMessage m) {
 	const int32_t count = self.message_count();
 	if (at < count - 1) {
 		const uint32_t from = self.messages().addr + 4 * static_cast<uint32_t>(at);
-		std::memmove(self.mem + from, self.mem + from + 4, 4 * static_cast<uint32_t>(count - (at + 1)));
+		civ3::guest_copy(self.mem, from, self.mem + from + 4, 4 * static_cast<uint32_t>(count - (at + 1)));
 	}
 	m.shown() = 0;
 	self.message_count() = self.message_count() - 1;
@@ -218,7 +218,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 		const uint32_t t = rc::rd32(c.mem, at);
 		if (!t || static_cast<int32_t>(rc::rd32(c.mem, t + 0x20)) >= 0) continue;
 		if (k < self.timer_count() - 1)
-			std::memmove(ptr(c, at), ptr(c, at + 4), u32(self.timer_count() - k - 1) * 4);
+			civ3::guest_copy(c, at, at + 4, u32(self.timer_count() - k - 1) * 4);
 		self.timer_count() = self.timer_count() - 1;
 		--k;
 	}
@@ -354,7 +354,7 @@ uint32_t animator_drop_unit(rc::Cpu&, Animator self, uint32_t unit) {
 	uint32_t eax = u32(i);
 	if (i < count - 1) {
 		const uint32_t at = self.moving().addr + 4 * u32(i);
-		std::memmove(self.mem + at, self.mem + at + 4, 4 * u32(count - (i + 1)));
+		civ3::guest_copy(self.mem, at, self.mem + at + 4, 4 * u32(count - (i + 1)));
 		eax = at;
 	}
 	self.moving_count() = self.moving_count() - 1;
@@ -497,7 +497,7 @@ void animator_forget_unit(rc::Cpu&, Animator self, Unit u) {
 	u.animation().unknown_12c() = 0;
 	if (i < count - 1) {
 		const uint32_t at = self.timers().addr + 4 * u32(i);
-		std::memmove(self.mem + at, self.mem + at + 4, 4 * u32(count - (i + 1)));
+		civ3::guest_copy(self.mem, at, self.mem + at + 4, 4 * u32(count - (i + 1)));
 	}
 	// Out of the battle's units as remove_animation takes an animation out
 	// of the animations: the later ones moved down, up to the slot past the

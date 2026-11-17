@@ -132,7 +132,7 @@ int32_t player_setup_screen_run(rc::Cpu& c, PlayerSetup self, gaddr<int32_t> civ
                                 gaddr<CustomLeaderLayout> leader, uint8_t new_game) {
 	Field<uint32_t>(c.mem, globals::player_setup_current) = self.addr;
 	self.civs().set(civs.addr);
-	std::memcpy(ptr(c, self.custom_leader().addr), ptr(c, leader.addr), sizeof(CustomLeaderLayout));
+	civ3::guest_copy(c, self.custom_leader().addr, leader.addr, sizeof(CustomLeaderLayout));
 	direct<player_setup_load_art>(c, self.addr, new_game);
 	direct<window_open>(c, Window(c, self.addr), 0u);
 	for (const Button b : {self.back_button(), self.ok_button(), self.description_button(), self.limits_button()})
@@ -168,7 +168,7 @@ int32_t player_setup_screen_run(rc::Cpu& c, PlayerSetup self, gaddr<int32_t> civ
 	settings.factions()[0] = self.civilization();
 	for (int32_t k = 1; k < std::min(map_civs(c), civ_count(c) - 1); ++k)
 		settings.factions()[u32(k)] = Field<int32_t>(c.mem, civs.addr + 4 * u32(k - 1));
-	std::memcpy(ptr(c, leader.addr), ptr(c, self.custom_leader().addr), sizeof(CustomLeaderLayout));
+	civ3::guest_copy(c, leader.addr, self.custom_leader().addr, sizeof(CustomLeaderLayout));
 	// Its art let go of.
 	if (const uint32_t list = self.free_civs().get()) direct<crt::operator_delete>(c, gaddr<void>(list));
 	self.free_civs().set(0);
@@ -269,7 +269,7 @@ void player_setup_make_civ_list(rc::Cpu& c, PlayerSetup self) {
 	const uint32_t n = u32(civ_count(c) + 1);
 	const uint32_t list = direct<crt::operator_new>(c, n).addr;
 	self.free_civs().set(list);
-	std::memset(ptr(c, list), 1, n);
+	civ3::guest_fill(c, list, 1, n);
 	for (int32_t k = 0; k < leader_count(c); ++k) {
 		const biq::Leader l = leader_at(c, k);
 		if (!l.human() && l.civ() > -1) rc::wr8(c.mem, self.free_civs().get() + u32(l.civ().get()), 0);

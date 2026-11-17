@@ -62,7 +62,7 @@ inline void mask(rc::Cpu& c, TextField f, uint32_t at) {
 	const uint32_t text = f.text().get();
 	const uint32_t n = static_cast<uint32_t>(std::strlen(ptr(c, text)));
 	rc::wr8(c.mem, at, 0);
-	std::memmove(c.mem + at, c.mem + text, n + 1);
+	civ3::guest_copy(c.mem, at, c.mem + text, n + 1);
 	for (uint32_t k = 0; k < n; ++k) rc::wr8(c.mem, at + k, '*');
 }
 

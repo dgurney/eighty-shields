@@ -288,7 +288,7 @@ namespace {
 	wr(c, text + 8, 0);
 	wr(c, text + 0xc, 0);
 	if (civ3::method_at(c, depth, civ3_string_grow, text, {n, 1}) & 0xff) {
-		std::memcpy(civ3::ptr(c, rd(c, text + 4)), civ3::ptr(c, literal), n);
+		civ3::guest_copy(c, rd(c, text + 4), literal, n);
 		wr(c, text + 8, n);
 		rc::wr8(c.mem, rd(c, text + 4) + n, 0);
 	}

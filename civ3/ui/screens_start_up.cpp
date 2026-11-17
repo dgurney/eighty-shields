@@ -214,7 +214,7 @@ void city_form_init(rc::Cpu& c, CityForm self) {
 	// The background read anew where its path differs from the one kept,
 	// whose copy is the original's inlined strcpy.
 	if (!crt::same_ignoring_case(c, path.addr, kept)) {
-		std::memmove(ptr(c, kept), ptr(c, path.addr), std::strlen(ptr(c, path.addr)) + 1);
+		civ3::guest_copy(c, kept, path.addr, std::strlen(ptr(c, path.addr)) + 1);
 		method_at(c, depth, civ3_pcx_read, surface.addr, {path.addr, 0, 0, 0x100, 2});
 		// Its size, none without a jgl surface; the original reads the jgl
 		// surface again before the width.

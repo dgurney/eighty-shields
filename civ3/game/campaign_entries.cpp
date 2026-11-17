@@ -249,7 +249,7 @@ CIV3_THISCALL(campaign_entries_reset, 0) {
 // FOURCC set, and its destructor.
 CIV3_THISCALL(campaign_entry_clear, 0) {
 	const CampaignEntry e(c, c.ecx);
-	for (const uint32_t at : {name_at, civilization_name_at, difficulty_name_at}) std::memset(civ3::ptr(c, e.addr + at), 0, name_size);
+	for (const uint32_t at : {name_at, civilization_name_at, difficulty_name_at}) civ3::guest_fill(c, e.addr + at, 0, name_size);
 	for (uint32_t at = fields_at; at < fields_end; at += 4) wr(c, e.addr + at, 0);
 	e.version() = 1;
 	return 0;

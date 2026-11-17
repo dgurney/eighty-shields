@@ -40,18 +40,49 @@ template <class T = char> inline T* ptr(const rc::Cpu& c, uint32_t a) { return r
 inline uint32_t addr(const rc::Cpu& c, const void* p) {
 	return static_cast<uint32_t>(static_cast<const uint8_t*>(p) - c.mem);
 }
-// strcpy of guest strings that don't overlap, which the compiler cannot tell
-// of two pointers into the same block.
-inline void copy_str(const rc::Cpu& c, uint32_t dst, uint32_t src) {
-	std::memcpy(ptr(c, dst), ptr(c, src), std::strlen(ptr(c, src)) + 1);
+
+// Writes of guest memory with the host's memmove and memset, past rc/guest.h's
+// accessors, told to the audits as the guest's own writes are (rc/audit.h).
+// The stack audit takes a byte it never saw written for one that nothing set,
+// and its poison then overwrites it (#368). A copy of guest bytes is told as
+// a copy, as the recompiled memcpy's `rep movs` is, so that the heap audit's
+// record of them goes with them; `src` may be guest memory or the host's.
+// Hand-written code writes guest memory with the host's functions only
+// through these (tools/tests/raw_writes.cmake checks it).
+inline void guest_copy(uint8_t* mem, uint32_t dst, const void* src, size_t n) {
+	std::memmove(mem + dst, src, n); // raw: the helper
+#ifdef RC_STACK_AUDIT
+	const uintptr_t from = reinterpret_cast<uintptr_t>(src) - reinterpret_cast<uintptr_t>(mem);
+	if (from < (uintptr_t{1} << 32)) RC_AUDIT_COPY(dst, static_cast<uint32_t>(from), static_cast<uint32_t>(n));
+	else RC_AUDIT_WRITE(dst, static_cast<uint32_t>(n));
+#endif
 }
+inline void guest_fill(uint8_t* mem, uint32_t dst, int byte, size_t n) {
+	std::memset(mem + dst, byte, n); // raw: the helper
+	RC_AUDIT_WRITE(dst, static_cast<uint32_t>(n));
+}
+inline void guest_copy(const rc::Cpu& c, uint32_t dst, const void* src, size_t n) { guest_copy(c.mem, dst, src, n); }
+inline void guest_copy(const rc::Cpu& c, uint32_t dst, uint32_t src, size_t n) { guest_copy(c.mem, dst, c.mem + src, n); }
+inline void guest_fill(const rc::Cpu& c, uint32_t dst, int byte, size_t n) { guest_fill(c.mem, dst, byte, n); }
+// strcpy and strcat into guest memory.
+inline void guest_strcpy(const rc::Cpu& c, uint32_t dst, const char* src) {
+	guest_copy(c, dst, src, std::strlen(src) + 1);
+}
+inline void guest_strcpy(const rc::Cpu& c, uint32_t dst, uint32_t src) { guest_strcpy(c, dst, ptr(c, src)); }
+inline void guest_strcat(const rc::Cpu& c, uint32_t dst, const char* src) {
+	guest_strcpy(c, dst + static_cast<uint32_t>(std::strlen(ptr(c, dst))), src);
+}
+inline void guest_strcat(const rc::Cpu& c, uint32_t dst, uint32_t src) { guest_strcat(c, dst, ptr(c, src)); }
+
+// strcpy of guest strings.
+inline void copy_str(const rc::Cpu& c, uint32_t dst, uint32_t src) { guest_strcpy(c, dst, src); }
 
 // A divide error (#DE) in a function whose original divides with `div`: the
 // recompiled `div` traps the same way. The return address says where the
 // function was called from.
 [[noreturn]] inline void divide_error(rc::Cpu& c, const char* fn) {
 	char what[64] = "divide error in ";
-	std::strncat(what, fn, sizeof what - std::strlen(what) - 1);
+	std::strncat(what, fn, sizeof what - std::strlen(what) - 1); // raw: a host buffer
 	rc::trap(c, rc::rd32(c.mem, c.esp), what);
 }
 
@@ -99,7 +130,7 @@ inline void scribble(const rc::Cpu& c, uint32_t top) {
 	std::memcpy(&floor, c.mem + c.fs_base + 8, 4);
 #endif
 	const uint32_t n = top - floor < scribble_width ? top - floor : scribble_width;
-	std::memset(c.mem + top - n, 0xa5, n);
+	std::memset(c.mem + top - n, 0xa5, n); // raw: the guard's fill, which the audit must not take for set
 }
 
 // Pushes `args` right to left and rc::guest_call's return address, as the

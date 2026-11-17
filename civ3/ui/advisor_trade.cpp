@@ -98,7 +98,7 @@ void clear_temp(rc::Cpu& c) { rc::wr8(c.mem, temp(), 0); }
 void append(rc::Cpu& c, uint32_t to, const char* s) {
 	uint32_t at = to;
 	while (rc::rd8(c.mem, at)) ++at;
-	std::memcpy(civ3::ptr(c, at), s, std::strlen(s) + 1);
+	civ3::guest_copy(c, at, s, std::strlen(s) + 1);
 }
 void append_guest(rc::Cpu& c, uint32_t to, uint32_t from) { append(c, to, civ3::ptr(c, from)); }
 uint32_t temp_length(rc::Cpu& c) { return static_cast<uint32_t>(std::strlen(civ3::ptr(c, temp()))); }
@@ -540,7 +540,7 @@ uint32_t good_flags(rc::Cpu& c) {
 	const uint32_t goods = rd(c, globals::scenario_good_count);
 	if (!goods) return 0;
 	const uint32_t block = call(c, civ3_operator_new, {goods});
-	std::memset(civ3::ptr(c, block), 0, goods);
+	civ3::guest_fill(c, block, 0, goods);
 	return block;
 }
 

@@ -120,7 +120,7 @@ void disease_popup(rc::Cpu& c, City city, uint32_t, int32_t terrain_index) {
 		break;
 	default: break;
 	}
-	if (key) std::strcpy(ptr<char>(c, globals::temp_str), ptr<char>(c, key));
+	if (key) civ3::guest_strcpy(c, globals::temp_str, key);
 	const GamePopup popup(c, entry - 0x26c0);
 	ui::construct_game_popup(c, depth, popup);
 	virtual_at(c, depth, popup.addr, Popup::text_slot, {globals::script_path, globals::temp_str, none, 0, 0, 0});

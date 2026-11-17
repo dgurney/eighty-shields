@@ -56,7 +56,7 @@ constexpr uint32_t name_size = 0x104, text_size = 0x1000, frame = name_size + te
 constexpr size_t longest_name = 0x40;
 
 void put(rc::Cpu& c, uint32_t at, const std::string& text) {
-	std::memcpy(civ3::ptr(c, at), text.c_str(), text.size() + 1);
+	civ3::guest_copy(c, at, text.c_str(), text.size() + 1);
 }
 
 uint32_t heap() {
@@ -79,7 +79,7 @@ uint32_t invalid_size(rc::Cpu& c, uint32_t size) {
 		program = civ3::ptr(c, name);
 	if (program.size() > longest_name) program = "..." + program.substr(program.size() - longest_name + 3);
 	char message[64];
-	std::snprintf(message, sizeof message, "Invalid allocation size: %u bytes.\n", size);
+	std::snprintf(message, sizeof message, "Invalid allocation size: %u bytes.\n", size); // raw: a host buffer
 	const std::string shown =
 	    "Debug Error!\n\nProgram: " + program + "\n\n" + message + "\n\n(Press Retry to debug the application)";
 	put(c, text, shown);

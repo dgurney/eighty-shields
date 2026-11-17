@@ -140,9 +140,8 @@ void popup_reset(rc::Cpu& c, Popup self) {
 	call_virtual(c, self.addr, slot_reset);
 	self.style() = rd32(c, globals::popup_style);
 	self.choices_hook() = rd32(c, globals::popup_choices_hook);
-	std::memcpy(ptr(c, self.addr + offsetof(PopupLayout, choices_shown)), ptr(c, globals::popup_choices_shown), 0x118);
-	std::memcpy(ptr(c, self.addr + offsetof(PopupLayout, choices_hidden)), ptr(c, globals::popup_choices_hidden),
-	            0x118);
+	civ3::guest_copy(c, self.addr + offsetof(PopupLayout, choices_shown), globals::popup_choices_shown, 0x118);
+	civ3::guest_copy(c, self.addr + offsetof(PopupLayout, choices_hidden), globals::popup_choices_hidden, 0x118);
 	free_text(c, self.ok_text());
 	free_text(c, self.cancel_text());
 	delete_text(c, self.ok_tooltip());

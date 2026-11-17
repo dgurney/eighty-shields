@@ -238,9 +238,8 @@ Popup popup_construct(rc::Cpu& c, Popup self) {
 	self.unknown_574() = 0;
 	self.style() = rd32(c, globals::popup_style);
 	self.choices_hook() = rd32(c, globals::popup_choices_hook);
-	std::memcpy(ptr(c, self.addr + offsetof(PopupLayout, choices_shown)), ptr(c, globals::popup_choices_shown), 0x118);
-	std::memcpy(ptr(c, self.addr + offsetof(PopupLayout, choices_hidden)), ptr(c, globals::popup_choices_hidden),
-	            0x118);
+	civ3::guest_copy(c, self.addr + offsetof(PopupLayout, choices_shown), globals::popup_choices_shown, 0x118);
+	civ3::guest_copy(c, self.addr + offsetof(PopupLayout, choices_hidden), globals::popup_choices_hidden, 0x118);
 	for (uint32_t kind = 0; kind < 10; ++kind)
 		for (uint32_t k = 0; k < 3; ++k)
 			self.button_colors()[kind][k] = static_cast<int32_t>(rd32(c, globals::popup_button_colors + 12 * kind + 4 * k));

@@ -43,7 +43,7 @@ std::string text(const rc::Cpu& c, uint32_t a) { return civ3::ptr(c, a); }
 
 // strcpy's: the bytes and the NUL.
 void put(rc::Cpu& c, uint32_t to, std::string_view s) {
-	std::memcpy(civ3::ptr(c, to), s.data(), s.size());
+	civ3::guest_copy(c, to, s.data(), s.size());
 	rc::wr8(c.mem, to + static_cast<uint32_t>(s.size()), 0);
 	RC_AUDIT_WRITE(to, static_cast<uint32_t>(s.size() + 1));
 }
@@ -216,7 +216,7 @@ civ3::gaddr<char> civ3::paths::scenario_resolve(rc::Cpu& c, Scenario scenario, g
 	// resolver clears before each search that gets this far.
 	constexpr uint32_t fantasy = civ3::globals::scenario_search_path;
 	constexpr uint32_t fantasy_size = sizeof(civ3::biq::GameSetupLayout::search_path);
-	std::memset(civ3::ptr(c, fantasy), 0, fantasy_size);
+	civ3::guest_fill(c, fantasy, 0, fantasy_size);
 	RC_AUDIT_WRITE(fantasy, fantasy_size);
 	if (static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::scenario_fantasy)) == 1) {
 		put(c, fantasy, "Fantasy");

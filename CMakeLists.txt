@@ -621,6 +621,10 @@ enable_testing()
 # does a part of jgl.dll that tools/tester/data/jgl-areas.toml calls done.
 add_test(NAME areas_done COMMAND "${RECOMP}" report "${CIV3_EXE}" --check)
 add_test(NAME areas_done_jgl COMMAND "${RECOMP}" report "${CIV3_JGL}" --check)
+# Hand-written code writes guest memory with the host's functions only through
+# the helpers that tell the audits (#368).
+add_executable(raw_writes_test tools/tests/raw_writes.cpp)
+add_test(NAME raw_writes COMMAND raw_writes_test "${CMAKE_SOURCE_DIR}")
 add_executable(gl_raster_test hle/test/gl_raster_test.cpp hle/src/gl_raster.cpp)
 target_include_directories(gl_raster_test PRIVATE hle/src)
 target_link_libraries(gl_raster_test PRIVATE Freetype::Freetype)

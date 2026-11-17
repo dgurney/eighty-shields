@@ -143,13 +143,11 @@ int32_t icon_index(rc::Cpu& c, int32_t type, int32_t player, uint32_t flags) {
 	constexpr uint32_t depth = 0x11c;
 	const uint32_t name = c.esp - 0x104;
 	const uint32_t file = method_at(c, depth, civ3_scenario_resolve, globals::scenario, {globals::str_pedia_icons, 1});
-	char* const text = ptr(c, name);
 	const UnitType t = type_of(c, type);
 	const auto start = [&] {
-		text[0] = 0;
-		std::strcat(text, ptr(c, globals::str_unit_icon));
-		std::strcat(text, ptr(c, t.civilopedia_entry().addr));
-		if (flags & scientific_icon) std::strcat(text, ptr(c, globals::str_unit_icon_scientific));
+		civ3::guest_strcpy(c, name, globals::str_unit_icon);
+		civ3::guest_strcat(c, name, t.civilopedia_entry().addr);
+		if (flags & scientific_icon) civ3::guest_strcat(c, name, globals::str_unit_icon_scientific);
 	};
 	// Its entry's number: the line after the entry's.
 	const auto number = [&]() -> int32_t {
@@ -157,9 +155,9 @@ int32_t icon_index(rc::Cpu& c, int32_t type, int32_t player, uint32_t flags) {
 		return static_cast<int32_t>(call_at(c, 0, civ3_text_read_number));
 	};
 	start();
-	std::strcat(text, ptr(c, globals::str_pedia_separator));
+	civ3::guest_strcat(c, name, globals::str_pedia_separator);
 	const auto era = Ptr<biq::Era>(c.mem, globals::scenario_eras)[u32(civ3::player(c, u32(player)).era())];
-	std::strcat(text, ptr(c, era.civilopedia_entry().addr));
+	civ3::guest_strcat(c, name, era.civilopedia_entry().addr);
 	if (!call_at(c, depth, civ3_text_open, {file, name})) return number();
 	start();
 	if (!call_at(c, depth, civ3_text_open, {file, name})) return number();

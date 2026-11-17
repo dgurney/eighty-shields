@@ -457,8 +457,8 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 		}
 		// Both arrays cleared, and the start the frontier's one item.
 		const uint32_t bytes = static_cast<uint32_t>(map.tile_count()) * static_cast<uint32_t>(sizeof(PathStepLayout));
-		std::memset(c.mem + steps_at, 0, bytes);
-		std::memset(c.mem + frontier_at, 0, bytes);
+		civ3::guest_fill(c.mem, steps_at, 0, bytes);
+		civ3::guest_fill(c.mem, frontier_at, 0, bytes);
 		const PathStep head = item(0), start = item(1);
 		head.next() = 1;
 		start.flags() = PathStep::in_frontier;

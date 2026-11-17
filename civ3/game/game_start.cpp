@@ -236,8 +236,7 @@ int32_t random_civ(Cpu& c, int32_t i, int32_t count, const uint8_t (&placed)[32]
 }
 
 void copy_leader(Cpu& c, const civ3::CustomLeader& leader, int32_t slot) {
-	std::memcpy(civ3::ptr(c, player_at(c, slot).custom_leader_name().addr), civ3::ptr(c, leader.addr),
-	            sizeof(civ3::CustomLeaderLayout));
+	civ3::guest_copy(c, player_at(c, slot).custom_leader_name().addr, leader.addr, sizeof(civ3::CustomLeaderLayout));
 }
 
 // A hotseat player's custom leader from its network record: the name, and

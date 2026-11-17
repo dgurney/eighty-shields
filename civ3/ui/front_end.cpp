@@ -430,7 +430,7 @@ int32_t world_setup_run(rc::Cpu& c, WorldSetup self, WorldCharacteristics world,
 	settings.age() = self.age();
 	settings.world_size() = self.world_size();
 	const uint32_t text = self.seed().text().get();
-	std::strncpy(ptr(c, settings.seed_name().addr), ptr(c, text), 10);
+	settings.seed_name().strncpy(ptr(c, text));
 	auto seed = static_cast<int32_t>(call_at(c, depth, civ3_strtoul, {text, 0, 10}));
 	if (seed == 0) {
 		const char* s = ptr(c, text);

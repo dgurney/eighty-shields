@@ -451,7 +451,7 @@ uint32_t civ3::tutorial::load(rc::Cpu& c, Tutorial self) {
 		const uint32_t size = static_cast<uint32_t>(std::strlen(reinterpret_cast<const char*>(c.mem + line))) + 1;
 		const uint32_t text = direct_at<crt::operator_new>(c, reading, size).addr;
 		self.texts()[k] = text;
-		std::memcpy(c.mem + text, c.mem + line, size);
+		civ3::guest_copy(c.mem, text, c.mem + line, size);
 	}
 	method_at(c, reading, civ3_text_reader_close, reader);
 	self.on() = 1;

@@ -145,7 +145,7 @@ CIV3_THISCALL(surface_draw_plain_text, 4) {
 		const bool end = i == count;
 		if (!end && rc::rd8(c.mem, text + static_cast<uint32_t>(i)) != '\t') continue;
 		const uint32_t length = static_cast<uint32_t>(i - start);
-		std::memcpy(c.mem + piece, c.mem + text + static_cast<uint32_t>(start), length);
+		civ3::guest_copy(c.mem, piece, c.mem + text + static_cast<uint32_t>(start), length);
 		virtual_at(c, depth, jgl, jgl_surface::text_out, {static_cast<uint32_t>(pen), static_cast<uint32_t>(y), piece, length});
 		pen += static_cast<int32_t>(civ3::method_at(c, depth, civ3_font_text_width_n, font(), {piece, length}));
 		if (!end) pen += tab_stop - pen % tab_stop;

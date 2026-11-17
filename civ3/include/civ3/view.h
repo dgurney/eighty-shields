@@ -297,7 +297,7 @@ template <size_t N> struct Text {
 	void set(std::string_view s) const {
 		static_assert(N > 0);
 		copy(s, N - 1);
-		ptr()[N - 1] = 0;
+		bytes()[N - 1] = 0;
 	}
 	// As a plain strncpy(field, s, n), where the original has one: a string of
 	// n bytes or more is left without its NUL, and the bytes past n as they
@@ -320,8 +320,8 @@ private:
 	void copy(std::string_view s, size_t max) const {
 		s = s.substr(0, s.find('\0'));
 		const size_t n = s.size() < max ? s.size() : max;
-		std::memmove(ptr(), s.data(), n);
-		std::memset(ptr() + n, 0, max - n);
+		guest_copy(mem, addr, s.data(), n);
+		guest_fill(mem, addr + static_cast<uint32_t>(n), 0, max - n);
 	}
 };
 

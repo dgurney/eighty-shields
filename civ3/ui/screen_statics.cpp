@@ -494,7 +494,7 @@ CIV3_THISCALL(history_book_construct, 0) {
 	const civ3::Form form = civ3::Popup(c, book).form();
 	form.window().vtable() = globals::history_book_vtable;
 	form.surface().vtable() = globals::history_book_part_vtable;
-	std::memset(civ3::ptr(c, book + history_book_lines_at), 0, 8 * 4);
+	civ3::guest_fill(c, book + history_book_lines_at, 0, 8 * 4);
 	rc::wr8(c.mem, book + history_book_shown_at, 0);
 	rc::wr32(c.mem, book + history_book_line_count_at, 0);
 	rc::wr8(c.mem, book + history_book_title_at, 0);
@@ -756,9 +756,9 @@ CIV3_THISCALL(tutorial_construct, 0) {
 	set_vtables(c, popup.addr, globals::tutorial_popup_vtable, globals::tutorial_popup_part_vtable);
 	io.vtable() = globals::tutorial_vtable;
 	rc::wr16(c.mem, self + 0x1c, 0);
-	std::memset(civ3::ptr(c, self + 0x20), 0, 0x58);
-	std::memset(civ3::ptr(c, self + 0x78), 0, 0x58);
-	std::memset(civ3::ptr(c, self + 0x2784), 0, 0x10);
+	civ3::guest_fill(c, self + 0x20, 0, 0x58);
+	civ3::guest_fill(c, self + 0x78, 0, 0x58);
+	civ3::guest_fill(c, self + 0x2784, 0, 0x10);
 	io.fourcc() = civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_tutr, civ3::DataIO::mmio_toupper});
 	io.set_block(c, self + 0x1c, self + 0x20, 0x58);
 	return self;

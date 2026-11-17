@@ -54,7 +54,7 @@ void copy(rc::Cpu& c, const CxxString s, uint32_t n) {
 	const int32_t bytes = static_cast<int32_t>(room + 2);
 	const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, static_cast<uint32_t>(std::max(bytes, 0))).addr;
 	const uint32_t kept = std::min(s.size().get(), room);
-	if (kept) std::memcpy(civ3::ptr(c, block + 1), civ3::ptr(c, s.text().get()), kept);
+	if (kept) civ3::guest_copy(c, block + 1, s.text().get(), kept);
 	release(c, s);
 	rc::wr8(c.mem, block, 0);
 	s.text().set(block + 1);
@@ -114,7 +114,7 @@ void split(rc::Cpu& c, const CxxString s) {
 	const uint32_t n = static_cast<uint32_t>(std::strlen(civ3::ptr(c, old)));
 	if (!n) return;
 	copy(c, s, n);
-	std::memcpy(civ3::ptr(c, s.text().get()), civ3::ptr(c, old), n);
+	civ3::guest_copy(c, s.text().get(), old, n);
 	set_size(c, s, n);
 }
 
@@ -133,7 +133,7 @@ void split(rc::Cpu& c, const CxxString s) {
 void erase(rc::Cpu& c, const CxxString s, uint32_t at, uint32_t n) {
 	if (!n) return;
 	const uint32_t text = s.text().get(), size = s.size().get();
-	std::memmove(civ3::ptr(c, text + at), civ3::ptr(c, text + at + n), size - at - n);
+	civ3::guest_copy(c, text + at, text + at + n, size - at - n);
 	if (grow(c, s, size - n, false)) set_size(c, s, size - n);
 }
 
@@ -165,7 +165,7 @@ CIV3_THISCALL(string_assign, 3) {
 		return s.addr;
 	}
 	if (grow(c, s, n, true)) {
-		std::memcpy(civ3::ptr(c, s.text().get()), civ3::ptr(c, from.text().get() + at), n);
+		civ3::guest_copy(c, s.text().get(), from.text().get() + at, n);
 		set_size(c, s, n);
 	}
 	return s.addr;

@@ -182,6 +182,17 @@ found of the sessions it ran, so a session added goes through it too
 bisect of each session it changes); `recomp heap-audit` fails on a heap
 reader without a class (`docs/re/heap.md`).
 
+The experiment is for both builds of the stack audit, and its results below
+hold for both: without the hand-written code (`-DCIV3_OVERRIDES=OFF`, the
+audit's own runs above), where the original's code makes every read, and with
+it, where the hand-written functions' rewrites make theirs. With the
+hand-written code no session is to play otherwise poisoned and clean: the
+great leader's read below is the original's alone. A difference there is a
+hand-written function that keeps or reads stack that the audit takes for
+dead, or one that writes guest memory past the audit's hooks, which
+civ3/include/civ3/hand_written.h's `guest_copy` and `guest_fill` exist to
+prevent (#368). Say which build a run was on when reporting it.
+
 - `stack:a5` fills every dead byte that recompiled code reads with 0xa5. Three
   sessions play otherwise, `government`, `spacerace` and `diplowin`, each
   through one read alone: the great leader's AI asks `city_order_turns` the

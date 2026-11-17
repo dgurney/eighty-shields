@@ -65,9 +65,7 @@ constexpr int32_t barbarian_tribe = 0x4b;
 
 // A string appended to the temporary text, as the original's strcat.
 void append(Cpu& c, uint32_t s) {
-	char* to = civ3::ptr(c, globals::temp_str);
-	const char* from = civ3::ptr(c, s);
-	std::memmove(to + std::strlen(to), from, std::strlen(from) + 1);
+	civ3::guest_strcat(c, globals::temp_str, s);
 }
 
 } // namespace
@@ -246,7 +244,7 @@ void name_leader(rc::Cpu& c, Player p, Unit u) {
 		pick(p.next_scientific_leader(), race.scientific_leaders().get(), race.scientific_leader_count());
 	else
 		pick(p.next_military_leader(), race.military_leaders().get(), race.military_leader_count());
-	std::memmove(ptr(c, u.name().addr), ptr(c, globals::temp_str), std::strlen(ptr(c, globals::temp_str)) + 1);
+	civ3::guest_copy(c, u.name().addr, globals::temp_str, std::strlen(ptr(c, globals::temp_str)) + 1);
 }
 
 Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_t tribe, int32_t id, uint8_t occupied_ok,
@@ -337,7 +335,7 @@ Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_
 		rc::wr16(c.mem, globals::temp_str + u32(static_cast<int32_t>(std::strlen(ptr(c, globals::temp_str)))),
 		         rc::rd16(c.mem, globals::str_space));
 		append(c, leader_name_text(c, p).addr);
-		std::memmove(ptr(c, u.name().addr), ptr(c, globals::temp_str), std::strlen(ptr(c, globals::temp_str)) + 1);
+		civ3::guest_copy(c, u.name().addr, globals::temp_str, std::strlen(ptr(c, globals::temp_str)) + 1);
 	} else if (direct_at<units::is_leader>(c, depth, u)) {
 		direct_at<name_leader>(c, depth, p, u);
 	}

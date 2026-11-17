@@ -22,7 +22,7 @@ constexpr uint32_t temp = globals::temp_str;
 
 inline void temp_clear(rc::Cpu& c) { rc::wr8(c.mem, temp, 0); }
 inline uint32_t temp_length(const rc::Cpu& c) { return static_cast<uint32_t>(std::strlen(ptr(c, temp))); }
-inline void temp_append(rc::Cpu& c, const char* s) { std::memcpy(ptr(c, temp + temp_length(c)), s, std::strlen(s) + 1); }
+inline void temp_append(rc::Cpu& c, const char* s) { civ3::guest_copy(c, temp + temp_length(c), s, std::strlen(s) + 1); }
 inline void temp_append_at(rc::Cpu& c, uint32_t s) { copy_str(c, temp + temp_length(c), s); }
 
 // _itoa in decimal, appended.
@@ -94,7 +94,7 @@ inline void fit_cutting(rc::Cpu& c, uint32_t depth, uint32_t text, uint32_t surf
 			rc::wr8(c.mem, end--, 0);
 		} while (wider());
 	}
-	std::memcpy(ptr(c, text + length()), "...", 4);
+	civ3::guest_copy(c, text + length(), "...", 4);
 }
 
 // The city a slot of the list holds: the object, or 0 for an id it hasn't.

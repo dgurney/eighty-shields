@@ -111,7 +111,7 @@ std::string text(const Cpu& c, uint32_t a) { return civ3::ptr(c, a); }
 
 // strcpy's: the bytes and the NUL.
 void put(Cpu& c, uint32_t to, std::string_view s) {
-	std::memmove(civ3::ptr(c, to), s.data(), s.size());
+	civ3::guest_copy(c, to, s.data(), s.size());
 	wr8(c, to + static_cast<uint32_t>(s.size()), 0);
 	RC_AUDIT_WRITE(to, static_cast<uint32_t>(s.size() + 1));
 }
@@ -634,7 +634,7 @@ int32_t civ3::biq::load_sequence(Cpu& c, Scenario s, gaddr<const char> path, gad
 		const uint32_t base = slash ? path_copy + static_cast<uint32_t>(slash - p) + 1 : path_copy;
 		if (dot && path_copy + static_cast<uint32_t>(dot - p) > base) {
 			const uint32_t name_copy = c.esp - name_copy_at;
-			std::memset(ptr(c, name_copy), 0, max_path);
+			civ3::guest_fill(c, name_copy, 0, max_path);
 			RC_AUDIT_WRITE(name_copy, max_path);
 			call_at(c, depth, civ3_strncpy, {name_copy, base, path_copy + static_cast<uint32_t>(dot - p) - base});
 			put(c, s.game_setup().unknown_name().addr, text(c, name_copy));

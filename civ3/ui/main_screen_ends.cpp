@@ -244,7 +244,7 @@ CIV3_THISCALL(main_screen_construct, 0) {
 	s.site_unit() = -1;
 	s.site_x() = -1;
 	s.site_y() = -1;
-	std::memset(c.mem + s.site_sides().addr, 0, 21 * 4);
+	civ3::guest_fill(c.mem, s.site_sides().addr, 0, 21 * 4);
 	s.left_held() = 0;
 	for (uint32_t k = 0; k < 4; ++k) s.drag()[k] = -1;
 	s.dragging() = 0;

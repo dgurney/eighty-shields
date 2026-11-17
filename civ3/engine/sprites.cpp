@@ -134,7 +134,7 @@ CIV3_THISCALL(sprite_defer_file, 3) {
 	const uint32_t name = civ3::direct<civ3::crt::malloc>(c, bytes).addr;
 	s.path().set(name);
 	if (!name) return 4;
-	std::memcpy(c.mem + name, c.mem + path, bytes);
+	civ3::guest_copy(c.mem, name, c.mem + path, bytes);
 	dimensions(s, w, h);
 	return 0;
 }

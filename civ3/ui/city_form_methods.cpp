@@ -1019,7 +1019,7 @@ void city_form_draw_header(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 			digits.insert(k, 1, ',');
 			n = 0;
 		}
-	std::strcpy(ptr(c, temp) + len(temp), digits.c_str());
+	civ3::guest_strcat(c, temp, digits.c_str());
 	crt::upper_case(c, temp);
 	text(left, y + 0x3c);
 	// Its owner's government and the date.

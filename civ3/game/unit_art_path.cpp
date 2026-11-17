@@ -38,12 +38,12 @@ uint32_t holiday_folder(rc::Cpu& c, uint16_t month, uint16_t day) {
 }
 
 // Art\Units\<folder>\<folder>.INI.
-void ini_path(rc::Cpu& c, char* out, uint32_t folder) {
-	std::strcpy(out, civ3::ptr(c, civ3::globals::str_art_units));
-	std::strcat(out, civ3::ptr(c, folder));
-	std::strcat(out, civ3::ptr(c, civ3::globals::str_backslash));
-	std::strcat(out, civ3::ptr(c, folder));
-	std::strcat(out, civ3::ptr(c, civ3::globals::str_ini_extension));
+void ini_path(rc::Cpu& c, uint32_t out, uint32_t folder) {
+	civ3::guest_strcpy(c, out, civ3::globals::str_art_units);
+	civ3::guest_strcat(c, out, folder);
+	civ3::guest_strcat(c, out, civ3::globals::str_backslash);
+	civ3::guest_strcat(c, out, folder);
+	civ3::guest_strcat(c, out, civ3::globals::str_ini_extension);
 }
 
 } // namespace
@@ -59,7 +59,6 @@ CIV3_THISCALL(scenario_unit_art_path, 4) {
 	const civ3::Scenario s(c, c.ecx);
 	const UnitType t = s.unit_types()[A(0)];
 	const uint32_t out_at = A(2);
-	char* const out = civ3::ptr(c, out_at);
 	namespace unit_type = civ3::biq::unit_type;
 	uint32_t folder = 0;
 	if (unit_type::has_ability(c, t, UnitType::king) || unit_type::has_ability(c, t, UnitType::flag_unit)) {
@@ -67,7 +66,7 @@ CIV3_THISCALL(scenario_unit_art_path, 4) {
 		civ3::import_at(c, depth, civ3::imports::GetLocalTime, {time});
 		folder = holiday_folder(c, rc::rd16(c.mem, time + 2), rc::rd16(c.mem, time + 6));
 		if (folder) {
-			ini_path(c, out, folder);
+			ini_path(c, out_at, folder);
 			const uint32_t path = civ3::method_at(c, depth, civ3_scenario_resolve, s.addr, {out_at, 0});
 			if (civ3::direct_at<civ3::crt::_access>(c, depth, civ3::gaddr<const char>(path), 4) == -1) folder = 0;
 		}
@@ -76,12 +75,12 @@ CIV3_THISCALL(scenario_unit_art_path, 4) {
 	if (!folder) {
 		const uint32_t file = civ3::method_at(c, depth, civ3_scenario_resolve, s.addr, {civ3::globals::str_pedia_icons, 1});
 		const auto key = [&] {
-			std::strcpy(out, civ3::ptr(c, civ3::globals::str_anim_name));
-			std::strcat(out, civ3::ptr(c, t.civilopedia_entry().addr));
+			civ3::guest_strcpy(c, out_at, civ3::globals::str_anim_name);
+			civ3::guest_strcat(c, out_at, t.civilopedia_entry().addr);
 		};
 		key();
-		std::strcat(out, civ3::ptr(c, civ3::globals::str_pedia_separator));
-		std::strcat(out, civ3::ptr(c, s.eras()[A(1)].civilopedia_entry().addr));
+		civ3::guest_strcat(c, out_at, civ3::globals::str_pedia_separator);
+		civ3::guest_strcat(c, out_at, s.eras()[A(1)].civilopedia_entry().addr);
 		if (!civ3::call_at(c, depth, civ3_text_open, {file, out_at})) {
 			found = true;
 			folder = civ3::call_at(c, depth, civ3_text_read_line);
@@ -98,7 +97,7 @@ CIV3_THISCALL(scenario_unit_art_path, 4) {
 		}
 		if (!folder) return found;
 	}
-	ini_path(c, out, folder);
+	ini_path(c, out_at, folder);
 	civ3::call_at(c, depth, civ3_text_close);
 	return found;
 }

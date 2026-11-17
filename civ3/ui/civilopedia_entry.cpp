@@ -90,14 +90,14 @@ void civilopedia_entry_read_text(rc::Cpu& c, gaddr<const char> path, gaddr<const
 	for (int32_t i = 0; i < n; ++i) {
 		const Line node(c, at);
 		if (rc::rd8(c.mem, node.text()) == '^') {
-			char* text = ptr(c, node.text());
-			std::memmove(text, text + 1, std::strlen(text + 1) + 1);
+			const uint32_t text = node.text();
+			civ3::guest_copy(c, text, text + 1, std::strlen(ptr(c, text + 1)) + 1);
 		}
 		rc::wr8(c.mem, joined, 0);
 		while (node.next() && rc::rd8(c.mem, Line(c, node.next()).text()) != '^') {
 			const Line next(c, node.next());
 			if (!rc::rd8(c.mem, joined)) copy_str(c, joined, node.text());
-			std::memcpy(ptr(c, joined + length(c, joined)), " ", 2);
+			civ3::guest_copy(c, joined + length(c, joined), " ", 2);
 			copy_str(c, joined + length(c, joined), next.text());
 			release(next.text());
 			node.next() = next.next().get();
@@ -178,7 +178,7 @@ void civilopedia_entry_draw_link(rc::Cpu& c, CivilopediaEntry self, int32_t x, i
 		do {
 			copy_str(c, temp, name);
 			rc::wr8(c.mem, end--, 0);
-			std::memcpy(ptr(c, temp + length(c, temp)), "...", 4);
+			civ3::guest_copy(c, temp + length(c, temp), "...", 4);
 		} while (width(temp) > room);
 		name = temp;
 	};

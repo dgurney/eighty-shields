@@ -299,10 +299,9 @@ CIV3_THISCALL(tech_picture, 2) {
 	const uint32_t sprite = A(1), surface = c.esp - 0x2c4;
 	constexpr uint32_t depth = 0x2cc, inner = 0x2c4;
 	civ3::method_at(c, depth, civ3_surface_construct, surface);
-	char* const key = civ3::ptr(c, civ3::globals::temp_str);
-	key[0] = 0;
-	std::strcat(key, civ3::ptr(c, civ3::Ptr<civ3::biq::Tech>(c.mem, civ3::globals::scenario_techs)[static_cast<uint32_t>(tech)].civilopedia().addr));
-	std::strcat(key, civ3::ptr(c, civ3::globals::str_large));
+	const uint32_t key = civ3::globals::temp_str;
+	civ3::guest_strcpy(c, key, civ3::Ptr<civ3::biq::Tech>(c.mem, civ3::globals::scenario_techs)[static_cast<uint32_t>(tech)].civilopedia().addr);
+	civ3::guest_strcat(c, key, civ3::globals::str_large);
 	const auto resolve = [&](uint32_t at, uint32_t name) {
 		return civ3::method_at(c, at, civ3_scenario_resolve, civ3::globals::scenario, {name, 1});
 	};

@@ -42,7 +42,7 @@ CivilopediaMadeEntry civilopedia_worker_job_construct(rc::Cpu& c, CivilopediaMad
 		                                  {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + labels::build_colony)});
 		copy_str(c, e.name().addr, name);
 		e.name().bytes()[0x3f] = 0;
-		std::memcpy(ptr(c, e.key().addr), "TFRM_Build_Colony", 18);
+		civ3::guest_copy(c, e.key().addr, "TFRM_Build_Colony", 18);
 	}
 	e.record() = index;
 	e.more_count() = -1;

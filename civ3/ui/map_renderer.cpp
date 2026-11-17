@@ -736,14 +736,14 @@ void map_renderer_load_images(rc::Cpu& c, MapRenderer self) {
 			run += art.runs;
 			continue;
 		}
-		std::memmove(ptr(c, art.kept ? self.addr + art.kept : loaded), ptr(c, path), std::strlen(ptr(c, path)) + 1);
+		civ3::guest_copy(c, art.kept ? self.addr + art.kept : loaded, path, std::strlen(ptr(c, path)) + 1);
 		const uint32_t result = read(path);
 		if (art.special == Special::fog) {
 			// The fog's picture is the exe's own, copied over the file's
 			// pixels (0xa2000 bytes).
 			const uint32_t jgl = Surface(c, surface).jgl_surface();
 			const uint32_t pixels = jgl ? virtual_at(c, depth, jgl, 0x10) : result;
-			std::memmove(ptr(c, pixels), ptr(c, globals::fog_pixels), 0x28800 * 4);
+			civ3::guest_copy(c, pixels, globals::fog_pixels, 0x28800 * 4);
 		} else if (art.special == Special::territory) {
 			// Its first two colours transparent [guess].
 			method_at(c, depth, civ3_surface_set_transparent, surface, {0, 0xff});

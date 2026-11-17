@@ -235,7 +235,7 @@ void read(Cpu& c, Flavor f, gaddr<CrtFile> file) {
 	// The int that the inserts copy and the reads read into.
 	const uint32_t depth = flavor_read_frame, slot = c.esp - 4;
 	f.version() = Flavors::current_version;
-	std::memset(c.mem + f.name().addr, 0, name_size);
+	civ3::guest_fill(c.mem, f.name().addr, 0, name_size);
 	f.relation_count() = Flavors::default_relation_count;
 	wr(c, slot, 0);
 	resize_relations(c, depth, f.relations(), u32(Flavors::default_relation_count), slot);
@@ -318,7 +318,7 @@ void reset(Cpu& c, Flavors f) {
 		const uint32_t label = rd(c, rd(c, globals::text_labels) + 4 * (first_name_label + k));
 		const uint32_t text = call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {label});
 		const Flavor flavor = f.flavors().first()[k];
-		std::memset(c.mem + flavor.name().addr, 0, name_size);
+		civ3::guest_fill(c.mem, flavor.name().addr, 0, name_size);
 		const char* from = reinterpret_cast<const char*>(c.mem + text);
 		flavor.name().strncpy<name_size - 2>(std::string_view(from, strnlen(from, name_size - 2)));
 	}
@@ -338,7 +338,7 @@ void read(Cpu& c, Flavors f, gaddr<CrtFile> file) {
 	if (f.version() != Flavors::current_version) throw_int_at(c, 0, c.esp + read_thrown, 0);
 	get(f.count().addr);
 	value.version() = Flavors::current_version;
-	std::memset(c.mem + value.name().addr, 0, name_size);
+	civ3::guest_fill(c.mem, value.name().addr, 0, name_size);
 	value.relation_count() = Flavors::default_relation_count;
 	value.relations().allocator() = 0;
 	value.relations().first().set(0);
@@ -447,7 +447,7 @@ CIV3_ADAPTER(flavor_vector_erase, civ3::biq::flavors::vector_erase);
 CIV3_THISCALL(flavor_set_defaults, 0) {
 	const Flavor f(c, c.ecx);
 	f.version() = Flavors::current_version;
-	std::memset(civ3::ptr(c, f.name().addr), 0, sizeof(Flavor::Layout::name));
+	civ3::guest_fill(c, f.name().addr, 0, sizeof(Flavor::Layout::name));
 	f.relation_count() = Flavors::default_relation_count;
 	const uint32_t zero = c.esp - 0xc;
 	rc::wr32(c.mem, zero, 0);

@@ -48,7 +48,7 @@ void new_bits(Cpu& c, const Terrain& t, int32_t count) {
 	const uint32_t bits = civ3::direct<civ3::crt::operator_new>(c, bit_bytes(count)).addr;
 	t.resource_bits_borrowed() = 0;
 	t.resource_bits().set(bits);
-	std::memset(civ3::ptr(c, bits), 0, bit_bytes(count));
+	civ3::guest_fill(c, bits, 0, bit_bytes(count));
 }
 
 // The bits a terrain owns are freed; borrowed ones are not.

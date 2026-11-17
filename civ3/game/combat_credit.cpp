@@ -94,7 +94,7 @@ void score_kill(Cpu& c, Unit u, Unit loser, bool advancing) {
 				if (u.owner() == screen(c)) {
 					const uint32_t key = u.experience() == 1 ? globals::str_unit_promotion_regular :
 					                     u.experience() == 2 ? globals::str_unit_promotion_veteran : globals::str_unit_promotion_elite;
-					std::strcpy(ptr(c, globals::temp_str), ptr(c, key));
+					civ3::guest_strcpy(c, globals::temp_str, key);
 					text(c, 0, name_of(c, u));
 					const bool there = at_loser(c, loser, advancing);
 					message(c, there ? loser.x().get() : u.x().get(), there ? loser.y().get() : u.y().get(), globals::temp_str, false);

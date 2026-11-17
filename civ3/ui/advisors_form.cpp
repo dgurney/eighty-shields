@@ -199,7 +199,7 @@ bool advisors_hover_tabs(rc::Cpu& c, F self, int32_t x, int32_t y) {
 		tip.append(" ").append(word).append(":  ").append(name);
 	else
 		tip.append(name).append(" ").append(word);
-	std::memcpy(ptr(c, text), tip.c_str(), tip.size() + 1);
+	civ3::guest_copy(c, text, tip.c_str(), tip.size() + 1);
 	method_at(c, depth, civ3_surface_set_font, surface, {call_at(c, depth, civ3_font_get, {0xc, 0, 0}), 0, 0, 0});
 	const uint32_t width = method_at(c, depth, civ3_surface_text_width, surface, {text});
 	const uint32_t tip_at = self.addr + offsetof(AdvisorsFormLayout, tip);

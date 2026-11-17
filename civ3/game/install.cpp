@@ -61,7 +61,7 @@ void wr32(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 
 // strcpy's: the bytes and the NUL.
 void put(rc::Cpu& c, uint32_t to, std::string_view s) {
-	std::memcpy(civ3::ptr(c, to), s.data(), s.size());
+	civ3::guest_copy(c, to, s.data(), s.size());
 	rc::wr8(c.mem, to + static_cast<uint32_t>(s.size()), 0);
 	RC_AUDIT_WRITE(to, static_cast<uint32_t>(s.size() + 1));
 }

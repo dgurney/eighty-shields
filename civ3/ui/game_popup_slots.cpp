@@ -357,7 +357,7 @@ CIV3_THISCALL(game_popup_read_directive, 1) {
 	constexpr uint32_t title_room = 0x104;
 	const uint32_t title_at = c.esp - title_room;
 	const size_t letters = std::min<size_t>(title.size(), title_room - 1);
-	std::memcpy(civ3::ptr(c, title_at), title.data(), letters);
+	civ3::guest_copy(c, title_at, title.data(), letters);
 	rc::wr8(c.mem, title_at + u32(letters), 0);
 	civ3::method_at(c, depth, civ3_popup_set_title, self.addr, {title_at});
 	if (self.advisor() != GamePopup::no_advisor) {

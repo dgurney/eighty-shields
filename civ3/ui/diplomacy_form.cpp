@@ -1215,7 +1215,7 @@ void diplomacy_form_print_ai_message(rc::Cpu& c, DiplomacyForm self, int32_t mes
 		}
 	};
 	const auto say = [&](std::string_view spec) { words(0, spec, [](uint32_t) {}); };
-	const auto name = [&](const char* text) { std::memcpy(ptr(c, section), text, std::strlen(text) + 1); };
+	const auto name = [&](const char* text) { civ3::guest_copy(c, section, text, std::strlen(text) + 1); };
 	// The offers of the other's list to the player (theirs) or the
 	// player's to it, as a parameter.
 	const uint32_t theirs = self.addr + DiplomacyForm::their_offers_at + u32(other) * DiplomacyForm::offer_list_size;

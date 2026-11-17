@@ -65,10 +65,9 @@ struct Loader {
 	}
 	// A path of the folder and the name, built in the buffer.
 	uint32_t build(std::string_view folder, std::string_view name) {
-		char* p = ptr(c, path);
-		std::memcpy(p, folder.data(), folder.size());
-		std::memcpy(p + folder.size(), name.data(), name.size());
-		p[folder.size() + name.size()] = 0;
+		civ3::guest_copy(c, path, folder.data(), folder.size());
+		civ3::guest_copy(c, path + static_cast<uint32_t>(folder.size()), name.data(), name.size());
+		rc::wr8(c.mem, path + static_cast<uint32_t>(folder.size() + name.size()), 0);
 		return path;
 	}
 

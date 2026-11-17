@@ -241,7 +241,7 @@ struct Page {
 		method_at(c, depth, civ3_text_reader_open, reader, {file, 0});
 		if (self.line_count() == -1) read(self.key().addr, self.lines().addr, self.line_count().addr, self.kind() == 0);
 		if (self.more_count() == -1) {
-			std::memcpy(ptr(c, key), "DESC_", 6);
+			civ3::guest_copy(c, key, "DESC_", 6);
 			copy_str(c, key + 5, self.key().addr);
 			read(key, self.more_lines().addr, self.more_count().addr, false);
 		}

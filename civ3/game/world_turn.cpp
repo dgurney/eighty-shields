@@ -312,7 +312,7 @@ void catch_plague(rc::Cpu& c, City city) {
 	text_param(c, depth, 1, direct_at<biq::government::leader_title>(c, depth + 8, globals::leader_titles, p.government(), gender).addr);
 	text_param(c, depth, 2, globals::game_setup_plague);
 	rc::wr8(c.mem, globals::temp_str, 0);
-	std::memcpy(ptr(c, globals::temp_str), ptr(c, globals::str_verbose_plague), 15);
+	civ3::guest_copy(c, globals::temp_str, globals::str_verbose_plague, 15);
 	const uint32_t popup = c.esp - 0x26c0;
 	ui::construct_game_popup(c, depth, GamePopup(c, popup));
 	c.ecx = popup;

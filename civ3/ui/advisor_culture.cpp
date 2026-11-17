@@ -905,7 +905,7 @@ bool each_buildable(rc::Cpu& c, Want want, On on) {
 void building_param(rc::Cpu& c, int32_t b) {
 	const biq::Building r = Ptr<biq::Building>(c.mem, globals::scenario_buildings)[u32(b)];
 	const std::string_view name = r.name();
-	std::memcpy(ptr(c, globals::temp_str), name.data(), name.size());
+	civ3::guest_copy(c, globals::temp_str, name.data(), name.size());
 	rc::wr8(c.mem, globals::temp_str + u32(name.size()), 0);
 	param_text(c, 0, globals::temp_str);
 }

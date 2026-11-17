@@ -57,7 +57,7 @@ uint32_t text_end(const rc::Cpu& c) { return text + static_cast<uint32_t>(std::s
 
 // The inlined string functions' copies, which never overlap here: the
 // strings are the game's.
-void copy(rc::Cpu& c, uint32_t dst, const char* src, uint32_t n) { std::memcpy(civ3::ptr(c, dst), src, n); }
+void copy(rc::Cpu& c, uint32_t dst, const char* src, uint32_t n) { civ3::guest_copy(c, dst, src, n); }
 
 // The label of `bytes` with its NUL, which the compiler copies whole, and
 // `value` after it in decimal, as _itoa writes it.

@@ -187,7 +187,7 @@ uint32_t past_prefix(rc::Cpu& c, uint32_t magic, uint32_t data) {
 
 // The header copied into the frame at `to` (`rep movsd`).
 PcxHeader copy_header(rc::Cpu& c, uint32_t to, uint32_t data) {
-	std::memcpy(civ3::ptr(c, to), civ3::ptr(c, data), PcxHeader::size);
+	civ3::guest_copy(c, to, data, PcxHeader::size);
 	return PcxHeader(c, to);
 }
 
@@ -314,7 +314,7 @@ CIV3_THISCALL(pcx_decode8, 5) {
 		if (!dst) return 7;
 		decode_runs(
 		    c, data + PcxHeader::size, dst, line, line * height, first, 1,
-		    [&](uint32_t at, uint32_t b, uint32_t n) { std::memset(civ3::ptr(c, at), static_cast<int>(b), n); },
+		    [&](uint32_t at, uint32_t b, uint32_t n) { civ3::guest_fill(c, at, static_cast<int>(b), n); },
 		    [&] { return jgl_at(c, depth, surface, jgl_surface::pitch); });
 		jgl_at(c, depth, surface, jgl_surface::unlock, {1});
 		load_quads(c, quads, data + size - PcxHeader::palette_bytes, first, count);

@@ -175,7 +175,7 @@ void civilopedia_section_page(rc::Cpu& c, CivilopediaSection self) {
 	} else {
 		call_at(c, depth, civ3_scroll_bar_defaults_large);
 		const int32_t bounds[4] = {0x36, 0x77, 0x1d9, 0x2b1};
-		std::memcpy(ptr(c, rect), bounds, sizeof bounds);
+		civ3::guest_copy(c, rect, bounds, sizeof bounds);
 		direct_at<tagged_list_box_set_up>(c, depth, self.list(), gaddr<void>(rect), form.count().get(), gaddr<void>(form.addr));
 		list.row_draw() = entries::civilopedia_section_draw_row;
 		const uint32_t part = list.base().addr;

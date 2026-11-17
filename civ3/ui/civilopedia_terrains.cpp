@@ -46,7 +46,7 @@ CivilopediaMadeEntry civilopedia_terrain_construct(rc::Cpu& c, CivilopediaMadeEn
 	e.kind() = CivilopediaEntry::terrain;
 	e.record() = index;
 	const auto set_key = [&](const char* key) {
-		std::memcpy(ptr(c, e.key().addr), key, std::strlen(key) + 1);
+		civ3::guest_copy(c, e.key().addr, key, std::strlen(key) + 1);
 		e.key().bytes()[0x3f] = 0;
 	};
 	const auto label = [&](uint32_t offset) {

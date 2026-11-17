@@ -170,7 +170,7 @@ void forget_search(const Cpu& c) {
 void clear_visits(Cpu& c, int32_t at) {
 	const TradeNet net(c, civ3::globals::trade_net);
 	const uint32_t bytes = u32(int32_t{civ3::the_map(c).tile_count()}) * 4;
-	std::memset(civ3::ptr(c, net.per_tile().get()), 0, bytes);
+	civ3::guest_fill(c, net.per_tile().get(), 0, bytes);
 	net.per_tile()[u32(at)] += 1;
 }
 // Its next step of the go-to's path, else the path searched anew (of a

@@ -95,7 +95,7 @@ void append(rc::Cpu& c, uint32_t dst, uint32_t src) { copy_str(c, dst + u32(std:
 void append_decimal(rc::Cpu& c, uint32_t dst, int32_t value) {
 	char text[16];
 	*std::to_chars(text, text + sizeof text - 1, value).ptr = 0;
-	std::strcpy(ptr(c, dst) + std::strlen(ptr(c, dst)), text);
+	civ3::guest_strcat(c, dst, text);
 }
 
 // The three fonts of a list's text, each the interface's 10 of style 0.
@@ -600,7 +600,7 @@ uint32_t city_form_order_text(rc::Cpu& c, CityForm self, int32_t id, int32_t use
 	const auto length = u32(std::strlen(ptr(c, text)));
 	if (!length) return 0;
 	const uint32_t copy = direct_at<crt::malloc>(c, depth, length + 1).addr;
-	std::memcpy(ptr(c, copy), ptr(c, text), length + 1);
+	civ3::guest_copy(c, copy, text, length + 1);
 	return copy;
 }
 

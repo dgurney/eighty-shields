@@ -272,7 +272,7 @@ CIV3_THISCALL(button_set_text, 1) {
 	const uint32_t size = static_cast<uint32_t>(std::strlen(civ3::ptr(c, text))) + 1;
 	self.text().set(civ3::direct<crt::malloc>(c, size).addr);
 	if (!self.text()) return 4;
-	std::memcpy(civ3::ptr(c, self.text().get()), civ3::ptr(c, text), size);
+	civ3::guest_copy(c, self.text().get(), text, size);
 	return 0;
 }
 

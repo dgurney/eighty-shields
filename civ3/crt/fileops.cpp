@@ -63,7 +63,7 @@ void fill(rc::Cpu& c, FindData data, const file::Entry& e) {
 	data.size() = static_cast<uint32_t>(e.size);
 	// strcpy's: the name and its NUL, nothing after.
 	const uint32_t name = data.addr + offsetof(FindDataLayout, name);
-	std::memcpy(civ3::ptr(c, name), e.name.c_str(), e.name.size() + 1);
+	civ3::guest_copy(c, name, e.name.c_str(), e.name.size() + 1);
 	RC_AUDIT_WRITE(name, static_cast<uint32_t>(e.name.size() + 1));
 }
 

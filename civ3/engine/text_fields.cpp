@@ -340,7 +340,7 @@ CIV3_THISCALL(string_pool_add, 1) {
 	const uint32_t s = A(0);
 	const uint32_t size = length(c, s) + 1;
 	const uint32_t copy = civ3::call_method(c, civ3_arena_alloc, c.ecx, {size});
-	std::memmove(civ3::ptr(c, copy), civ3::ptr(c, s), size);
+	civ3::guest_copy(c, copy, s, size);
 	return copy;
 }
 

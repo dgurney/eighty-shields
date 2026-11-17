@@ -134,7 +134,7 @@ void file_window_create(Cpu& c, FileWindow self) {
 	const uint32_t s = self.addr;
 	method_at(c, depth, civ3_surface_construct, surface);
 	call_at(c, depth, civ3_scroll_bar_defaults_large);
-	std::memset(ptr(c, self.title().addr), 0, 1);
+	civ3::guest_fill(c, self.title().addr, 0, 1);
 	method_at(c, depth, civ3_window_create, s,
 	          {u32((static_cast<int32_t>(rd(c, globals::screen_width)) - 0x13c) / 2), rd(c, globals::screen_height) - 0x25a, 0x156, 0x192,
 	           globals::str_none, 0, globals::main_screen, 0, 0});

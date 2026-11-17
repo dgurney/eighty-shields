@@ -41,7 +41,7 @@ constexpr uint32_t unit_link = 9;
 // What a city that makes no shields takes to build anything.
 constexpr int32_t never = 9999;
 
-char* temp(rc::Cpu& c) { return ptr<char>(c, globals::temp_str); }
+const char* temp(rc::Cpu& c) { return ptr<char>(c, globals::temp_str); }
 void append(rc::Cpu& c, uint32_t text) { copy_str(c, globals::temp_str + u32(std::strlen(temp(c))), text); }
 
 int32_t unit_count(const rc::Cpu& c) { return s32(rc::rd32(c.mem, globals::scenario_unit_type_count)); }
@@ -52,7 +52,7 @@ int32_t building_count(const rc::Cpu& c) { return s32(rc::rd32(c.mem, globals::s
 // picker has in its order's unit's item and its improvements' (not in its
 // order's improvement's or its units').
 void item_text(rc::Cpu& c, uint32_t name) {
-	temp(c)[0] = 0;
+	rc::wr8(c.mem, globals::temp_str, 0);
 	append(c, name);
 }
 void item_turns(rc::Cpu& c, uint32_t depth, int32_t turns, bool spaced) {
@@ -61,7 +61,7 @@ void item_turns(rc::Cpu& c, uint32_t depth, int32_t turns, bool spaced) {
 	append(c, globals::str_open_paren);
 	char digits[16];
 	*std::to_chars(digits, digits + sizeof digits - 1, turns).ptr = 0;
-	std::strcpy(temp(c) + std::strlen(temp(c)), digits);
+	civ3::guest_strcat(c, globals::temp_str, digits);
 	if (spaced) append(c, globals::str_space);
 	const uint32_t label = turns != 1 ? labels::turns : labels::turn;
 	append(c, method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,

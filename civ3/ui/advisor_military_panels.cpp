@@ -119,7 +119,7 @@ void military_advisor_draw_taken_units(rc::Cpu& c, uint32_t self) {
 			do {
 				rc::wr8(c.mem, temp + text_length(c, temp) - 1, 0);
 			} while (static_cast<int32_t>(method_at(c, depth, civ3_surface_text_width, surface, {temp})) > 0x3a);
-			std::memcpy(ptr(c, temp + text_length(c, temp)), ptr(c, globals::str_ellipsis), 4);
+			civ3::guest_copy(c, temp + text_length(c, temp), globals::str_ellipsis, 4);
 		}
 		const uint32_t x = u32((panel.count - page) * 62 + panel.left);
 		method_at(c, depth, civ3_surface_draw_text_at, surface, {font, temp, x, 0x2ce, text_length(c, temp)});

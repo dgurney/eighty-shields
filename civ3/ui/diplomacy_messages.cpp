@@ -112,7 +112,7 @@ void diplomacy_form_print_message(rc::Cpu& c, DiplomacyForm self, int32_t messag
 	const uint32_t section = c.esp - 0x100;
 	rc::wr8(c.mem, section, 0);
 	const uint32_t none = ~0u;
-	const auto name = [&](const char* text) { std::memcpy(ptr(c, section), text, std::strlen(text) + 1); };
+	const auto name = [&](const char* text) { civ3::guest_copy(c, section, text, std::strlen(text) + 1); };
 	const auto param = [&](uint32_t text) { call_at(c, depth, civ3_text_param_string, {0, text, none, none}); };
 	// The words' parameter: the name of the other's leader, or the offers
 	// of the other's list to the player (theirs) or the player's to it.

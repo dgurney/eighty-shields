@@ -47,7 +47,7 @@ inline void append(rc::Cpu& c, uint32_t to, uint32_t text) { copy_str(c, to + le
 inline void append_number(rc::Cpu& c, uint32_t to, int32_t v) {
 	char digits[12];
 	*std::to_chars(digits, digits + 11, v).ptr = 0;
-	std::strcat(ptr(c, to), digits);
+	civ3::guest_strcat(c, to, digits);
 }
 inline void set_text(rc::Cpu& c, uint32_t text) {
 	rc::wr8(c.mem, temp, 0);

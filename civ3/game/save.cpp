@@ -110,14 +110,14 @@ std::string text(const rc::Cpu& c, uint32_t a) { return civ3::ptr(c, a); }
 
 // strcpy's: the bytes and the NUL.
 void put(rc::Cpu& c, uint32_t to, std::string_view s) {
-	std::memmove(civ3::ptr(c, to), s.data(), s.size());
+	civ3::guest_copy(c, to, s.data(), s.size());
 	wr8(c, to + static_cast<uint32_t>(s.size()), 0);
 	RC_AUDIT_WRITE(to, static_cast<uint32_t>(s.size() + 1));
 }
 
 // n bytes from `from` to `to`, which don't overlap.
 void copy(rc::Cpu& c, uint32_t to, uint32_t from, uint32_t n) {
-	std::memcpy(civ3::ptr(c, to), civ3::ptr(c, from), n);
+	civ3::guest_copy(c, to, from, n);
 	RC_AUDIT_WRITE(to, n);
 }
 

@@ -26,7 +26,7 @@ using Lanes = int8_t __attribute__((vector_size(8)));
 inline void one(uint8_t* to, const uint8_t* from, size_t k, uint16_t key) {
 	uint16_t pixel;
 	std::memcpy(&pixel, from + 2 * k, 2);
-	if (pixel != key) std::memcpy(to + 2 * k, &pixel, 2);
+	if (pixel != key) std::memcpy(to + 2 * k, &pixel, 2); // raw: the stack audit's build draws with the pixel loop
 }
 
 inline void eight(uint8_t* to, const uint8_t* from, size_t k, uint16_t key) {
@@ -36,7 +36,7 @@ inline void eight(uint8_t* to, const uint8_t* from, size_t k, uint16_t key) {
 	uint64_t mask;
 	std::memcpy(&mask, &drawn, sizeof mask);
 	if (mask == ~uint64_t{0}) {
-		std::memcpy(to + 2 * k, &pixels, sizeof pixels);
+		std::memcpy(to + 2 * k, &pixels, sizeof pixels); // raw: as above
 	} else if (mask) {
 		for (size_t i = k; i != k + 8; ++i) one(to, from, i, key);
 	}
@@ -55,7 +55,7 @@ inline void copy(uint8_t* to, const uint8_t* from, uint32_t n, uint16_t key) {
 		std::memcpy(&d, from + 2 * k + 48, sizeof d);
 		const Pixels other = (a ^ key) | (b ^ key) | (c ^ key) | (d ^ key);
 		uint64_t half[2];
-		std::memcpy(half, &other, sizeof half);
+		std::memcpy(half, &other, sizeof half); // raw: host locals
 		if (half[0] | half[1])
 			for (size_t i = k; i != k + 32; i += 8) detail::eight(to, from, i, key);
 	}

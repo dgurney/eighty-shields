@@ -25,7 +25,7 @@ template <class... Args> uint32_t format(rc::Cpu& c, uint32_t buffer, uint32_t f
 	const char* f = ptr(c, fmt);
 	int n = std::snprintf(nullptr, 0, f, args...);
 	if (n >= 0) {
-		n = std::snprintf(ptr(c, buffer), static_cast<size_t>(n) + 1, f, args...);
+		n = std::snprintf(ptr(c, buffer), static_cast<size_t>(n) + 1, f, args...); // raw: told below
 		RC_AUDIT_WRITE(buffer, static_cast<uint32_t>(n) + 1);
 	}
 	c.eax = static_cast<uint32_t>(n);

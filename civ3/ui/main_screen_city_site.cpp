@@ -105,7 +105,7 @@ void main_screen_draw_city_site(rc::Cpu& c, MainScreen self) {
 			self.site_unit() = unit().id();
 			self.site_x() = x;
 			self.site_y() = y;
-			std::memset(c.mem + self.site_sides().addr, 0, sizeof(MainScreenLayout::site_sides));
+			civ3::guest_fill(c.mem, self.site_sides().addr, 0, sizeof(MainScreenLayout::site_sides));
 			if (!direct_at<map::city_site_blocked>(c, sides_depth, map, x, y, self.screen_player(), true)) {
 				// Whether a tile the site reaches by neighbour index n, at the
 				// offsets dx_at and dy_at hold, would be its owner's.

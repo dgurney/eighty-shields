@@ -43,7 +43,7 @@ void append(rc::Cpu& c, uint32_t dst, uint32_t src) {
 
 void append_host(rc::Cpu& c, uint32_t dst, std::string_view text) {
 	const uint32_t end = dst + static_cast<uint32_t>(std::strlen(ptr(c, dst)));
-	std::memcpy(ptr(c, end), text.data(), text.size());
+	civ3::guest_copy(c, end, text.data(), text.size());
 	rc::wr8(c.mem, end + static_cast<uint32_t>(text.size()), 0);
 }
 

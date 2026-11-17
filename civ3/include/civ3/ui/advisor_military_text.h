@@ -27,12 +27,12 @@ inline constexpr uint32_t temp = globals::temp_str;
 inline uint32_t text_length(rc::Cpu& c, uint32_t text) { return static_cast<uint32_t>(std::strlen(ptr(c, text))); }
 inline void text_clear(rc::Cpu& c) { rc::wr8(c.mem, temp, 0); }
 inline void text_add(rc::Cpu& c, uint32_t s) {
-	std::memmove(ptr(c, temp + text_length(c, temp)), ptr(c, s), text_length(c, s) + 1);
+	civ3::guest_copy(c, temp + text_length(c, temp), s, text_length(c, s) + 1);
 }
 inline void text_add_number(rc::Cpu& c, int32_t v) {
 	char digits[12];
 	*std::to_chars(digits, digits + 11, v).ptr = 0;
-	std::strcat(ptr(c, temp), digits);
+	civ3::guest_strcat(c, temp, digits);
 }
 
 // The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
@@ -66,7 +66,7 @@ inline void fit_text(rc::Cpu& c, uint32_t depth, uint32_t surface) {
 	do {
 		rc::wr8(c.mem, end--, 0);
 	} while (width() > 0x3c);
-	std::memcpy(ptr(c, temp + text_length(c, temp)), ptr(c, globals::str_ellipsis), 4);
+	civ3::guest_copy(c, temp + text_length(c, temp), globals::str_ellipsis, 4);
 }
 
 inline int32_t me(rc::Cpu& c) { return static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player)); }

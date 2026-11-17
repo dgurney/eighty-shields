@@ -242,7 +242,7 @@ int32_t read(Cpu& c, Game g, gaddr<const uint8_t> bytes) {
 		at = call_method(c, civ3_dataio_read, g.addr, {bytes.addr});
 		const uint32_t block = u32(g.io().size());
 		if (major < first_major_with_cleared_block && at < block)
-			std::memset(ptr(c, g.save_nonce().addr + at), 0, block - at);
+			civ3::guest_fill(c, g.save_nonce().addr + at, 0, block - at);
 	} else {
 		set_block(c, g);
 		at = call_method(c, civ3_dataio_read, g.addr, {bytes.addr});

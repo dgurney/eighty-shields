@@ -2289,7 +2289,7 @@ void player_change_password(rc::Cpu& c, Player self) {
 	virtual_at(c, depth, popup, Popup::text_slot, {globals::script_path, globals::str_mp_enter_password, 0xe4, globals::str_none, 0x44, 0});
 	const bool cancelled = method_at(c, depth, civ3_popup_show, popup, {0, 0}) != 0;
 	const char* const from = cancelled ? text(globals::str_none) : text(globals::entered_text);
-	std::memmove(c.mem + me().password().addr, from, std::strlen(from) + 1);
+	civ3::guest_copy(c.mem, me().password().addr, from, std::strlen(from) + 1);
 }
 
 } // namespace civ3::ui

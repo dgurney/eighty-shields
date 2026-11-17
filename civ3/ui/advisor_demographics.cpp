@@ -382,7 +382,7 @@ void demographics_draw_statistics(rc::Cpu& c, D self) {
 	const auto plain_font = [&] { call_method(c, civ3_surface_set_font, surface, {call(c, civ3_font_get, {0xa, 0, 0}), 0, 0, 0}); };
 	const auto end_of_temp = [&] { return temp + static_cast<uint32_t>(std::strlen(ptr(c, temp))); };
 	const auto append = [&](uint32_t text) { copy_str(c, end_of_temp(), text); };
-	const auto append_space = [&] { std::memcpy(ptr(c, end_of_temp()), " ", 2); };
+	const auto append_space = [&] { civ3::guest_copy(c, end_of_temp(), " ", 2); };
 	const auto draw_temp = [&](uint32_t x, uint32_t y) {
 		call_method(c, civ3_surface_draw_text_centered_at, surface,
 		            {temp, x, y, static_cast<uint32_t>(std::strlen(ptr(c, temp)))});

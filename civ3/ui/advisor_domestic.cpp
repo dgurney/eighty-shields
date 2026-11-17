@@ -917,7 +917,7 @@ void domestic_advisor_draw_cities(rc::Cpu& c, Form self) {
 	// the turns' function gets a pointer to, where the original's frame has them; those calls go below them.
 	constexpr uint32_t depth = 0x110;
 	const uint32_t line = c.esp - 0x108, order = c.esp - 0x110;
-	const auto put_line = [&](const std::string& s) { std::memcpy(ptr(c, line), s.c_str(), s.size() + 1); };
+	const auto put_line = [&](const std::string& s) { civ3::guest_copy(c, line, s.c_str(), s.size() + 1); };
 	const auto line_at = [&](const std::string& s, uint32_t f, int32_t x, int32_t y) {
 		put_line(s);
 		method_at(c, depth, civ3_surface_draw_text_at, surface, {f, line, u32(x), u32(y), u32(static_cast<int32_t>(s.size()))});

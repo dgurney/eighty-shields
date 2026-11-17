@@ -44,7 +44,7 @@ CIV3_THISCALL(opengl_init,1) {
 	if (line.active()) call_method(c,civ3_opengl_close,line.addr);
 	if (!surface.pixel_format_set()) {
 		const uint32_t descriptor=((c.esp-4)&~7u)-0x28;
-		std::memset(c.mem+descriptor,0,40);
+		civ3::guest_fill(c,descriptor,0,40);
 		rc::wr16(c.mem,descriptor,40);rc::wr16(c.mem,descriptor+2,1);
 		rc::wr32(c.mem,descriptor+4,0x28);rc::wr8(c.mem,descriptor+9,16);
 		const uint32_t format=graphics::choose_pixel_format(c,dc,descriptor);

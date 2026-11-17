@@ -139,7 +139,7 @@ bool debugging(rc::Cpu& c) { return !multiplayer(c) && (the_game(c).debug_bits()
 void append(rc::Cpu& c, uint32_t to, const char* s) {
 	uint32_t at = to;
 	while (rc::rd8(c.mem, at)) ++at;
-	std::memcpy(civ3::ptr(c, at), s, std::strlen(s) + 1);
+	civ3::guest_copy(c, at, s, std::strlen(s) + 1);
 }
 void append_guest(rc::Cpu& c, uint32_t to, uint32_t from) { append(c, to, civ3::ptr(c, from)); }
 
@@ -861,7 +861,7 @@ void mp_send_goals(rc::Cpu& c, uint32_t self, int32_t p) {
 	rc::wr8(c.mem, message + 0x38, 1);
 	rc::wr32(c.mem, message + 0x3c, u32(ring.start()));
 	rc::wr32(c.mem, message + 0x40, u32(ring.count()));
-	std::memcpy(civ3::ptr(c, message + 0x44), civ3::ptr(c, ring.addr + offsetof(RingLayout, items)), 0x400);
+	civ3::guest_copy(c, message + 0x44, ring.addr + offsetof(RingLayout, items), 0x400);
 	if (rdi(c, self + 0x2060) > 2) call_at(c, sent_depth, civ3_mp_message_send, {0, message, 8});
 }
 

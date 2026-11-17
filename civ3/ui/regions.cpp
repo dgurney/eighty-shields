@@ -186,7 +186,7 @@ int32_t region_map_add(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail,
 		const gaddr<void> copy = direct<crt::malloc>(c, bytes);
 		entry.tooltip().set(copy.addr);
 		if (!copy.addr) return 4;
-		std::memcpy(c.mem + copy.addr, source, bytes);
+		civ3::guest_copy(c.mem, copy.addr, source, bytes);
 	}
 	return index;
 }

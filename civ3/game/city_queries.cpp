@@ -248,7 +248,7 @@ void set(rc::Cpu&, Bitmap bits, int32_t i, bool on) {
 void init(rc::Cpu& c, Bitmap bits, int32_t count, bool clear) {
 	bits.bit_count() = count;
 	bits.byte_count() = static_cast<int32_t>(u32(count) + 7) / 8;
-	if (clear) std::memset(c.mem + bits.bits().addr, 0, sizeof(Bitmap::Layout::bits));
+	if (clear) civ3::guest_fill(c.mem, bits.bits().addr, 0, sizeof(Bitmap::Layout::bits));
 }
 
 } // namespace civ3::bitmap

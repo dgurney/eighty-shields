@@ -27,7 +27,7 @@ std::string text(const Cpu& c, uint32_t a) { return civ3::ptr(c, a); }
 
 // strcpy's: the bytes and the NUL.
 void put(Cpu& c, uint32_t to, std::string_view s) {
-	std::memcpy(civ3::ptr(c, to), s.data(), s.size());
+	civ3::guest_copy(c, to, s.data(), s.size());
 	rc::wr8(c.mem, to + static_cast<uint32_t>(s.size()), 0);
 	RC_AUDIT_WRITE(to, static_cast<uint32_t>(s.size() + 1));
 }

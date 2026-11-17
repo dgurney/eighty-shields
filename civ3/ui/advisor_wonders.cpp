@@ -474,7 +474,7 @@ uint32_t wonders_screen_set_up(rc::Cpu& c, Form self) {
 	const uint32_t exit = method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
 	                                {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + 0x6f0)});
 	const auto text = reinterpret_cast<const char*>(c.mem + exit);
-	std::memcpy(c.mem + globals::temp_str, text, std::strlen(text) + 1);
+	civ3::guest_copy(c.mem, globals::temp_str, text, std::strlen(text) + 1);
 	method_at(c, depth, civ3_button_set_tooltip, button, {globals::temp_str});
 	virtual_at(c, depth, button, Window::close);
 	Field<uint32_t>(c.mem, reader) = globals::text_reader_vtable;

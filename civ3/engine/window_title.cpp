@@ -18,7 +18,7 @@ CIV3_THISCALL(window_set_title, 1) {
 		const uint32_t copy = civ3::direct<civ3::crt::malloc>(c, static_cast<uint32_t>(size)).addr;
 		window.title().set(copy);
 		if (!copy) return 0;
-		std::memcpy(c.mem + copy, source, size);
+		civ3::guest_copy(c.mem, copy, source, size);
 	}
 	if (civ3::call_method(c, civ3_window_shown, window.addr)) {
 		civ3::call_virtual(c, window.addr, 0x138, {0});

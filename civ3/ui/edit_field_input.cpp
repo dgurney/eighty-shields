@@ -31,7 +31,7 @@ int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 int32_t length_at(rc::Cpu& c, uint32_t text) { return static_cast<int32_t>(std::strlen(civ3::ptr(c, text))); }
 // The C runtime's memmove of `from`'s string and its NUL to `to`.
 void move_string(rc::Cpu& c, uint32_t to, uint32_t from) {
-	std::memmove(c.mem + to, c.mem + from, static_cast<size_t>(length_at(c, from)) + 1);
+	civ3::guest_copy(c.mem, to, c.mem + from, static_cast<size_t>(length_at(c, from)) + 1);
 }
 
 void redraw(rc::Cpu& c, TextField f) { civ3::call_virtual(c, f.addr, TextField::redraw); }
@@ -250,7 +250,7 @@ CIV3_THISCALL(edit_field_character, 2) {
 						const int32_t room = s32(f.length()) - length_at(c, text);
 						const uint32_t end = text + u(length_at(c, text));
 						const size_t n = std::min(std::strlen(from), static_cast<size_t>(static_cast<uint32_t>(room)));
-						std::memcpy(c.mem + end, from, n);
+						civ3::guest_copy(c.mem, end, from, n);
 						rc::wr8(c.mem, end + static_cast<uint32_t>(n), 0);
 					};
 					append(std::string(civ3::ptr(c, pasted)).c_str());

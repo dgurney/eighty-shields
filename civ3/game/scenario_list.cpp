@@ -70,7 +70,7 @@ std::string text(const Cpu& c, uint32_t a) { return civ3::ptr(c, a); }
 
 // strcpy's: the bytes and the NUL.
 void put(Cpu& c, uint32_t to, std::string_view s) {
-	std::memmove(civ3::ptr(c, to), s.data(), s.size());
+	civ3::guest_copy(c, to, s.data(), s.size());
 	rc::wr8(c.mem, to + static_cast<uint32_t>(s.size()), 0);
 	RC_AUDIT_WRITE(to, static_cast<uint32_t>(s.size() + 1));
 }
@@ -176,7 +176,7 @@ bool civ3::scenario_list::find(Cpu& c, ScenarioScreen screen, gaddr<const char> 
 		method_at(c, depth, civ3_name_list_construct, list.addr, {1});
 		call_at(c, depth, civ3_atexit, {entries::conquests_scenario_list_destruct});
 	}
-	std::memset(ptr(c, screen.path().addr), 0, path_size);
+	civ3::guest_fill(c, screen.path().addr, 0, path_size);
 	RC_AUDIT_WRITE(screen.path().addr, path_size);
 	int32_t id = 0;
 	list_files(c, depth, name_at, list,
