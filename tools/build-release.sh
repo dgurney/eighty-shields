@@ -63,7 +63,7 @@ configure() {
 	local dir=$1
 	shift
 	cmake -S "$repo" -B "$dir" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCIV3_DIR="$CIV3_DIR" \
-		-DCIV3_RELEASE=ON "$@"
+		-DCIV3_RELEASE=ON -DCIV3_CCACHE=OFF "$@"
 }
 
 echo "build-release.sh: the instrumented build, in $gen"

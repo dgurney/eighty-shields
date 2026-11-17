@@ -80,9 +80,20 @@ endif()
 # from ccache instead of compiling them. CCACHE_BASEDIR makes the paths in
 # the compiler's arguments relative, and the prefix maps those in the
 # objects' debug information.
-option(CIV3_CCACHE "Compile through ccache where it is installed (not in a release build)" ON)
+# On by default except in a release build, which fails with it on rather than
+# leave it out unasked: an existing build directory's CIV3_CCACHE stays on.
+if(civ3_release_build)
+	set(civ3_ccache_default OFF)
+else()
+	set(civ3_ccache_default ON)
+endif()
+option(CIV3_CCACHE "Compile through ccache where it is installed (development builds only)" ${civ3_ccache_default})
 find_program(CCACHE ccache)
 if(civ3_release_build)
+	if(CIV3_CCACHE)
+		message(FATAL_ERROR "CIV3_CCACHE is for development builds: a release build "
+			"(CIV3_RELEASE, CIV3_PGO_GENERATE, CIV3_PGO_PROFILE) needs -DCIV3_CCACHE=OFF")
+	endif()
 	# Nor through a launcher given by hand or a compiler that is ccache's
 	# wrapper (a ccache directory on PATH).
 	foreach(lang C CXX)
