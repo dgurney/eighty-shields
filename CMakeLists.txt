@@ -304,6 +304,18 @@ if(civ3_pgo_use)
 	else()
 		add_compile_options("-fprofile-use=${civ3_pgo_profile}" -Wno-profile-instr-unprofiled)
 		add_link_options("-fprofile-use=${civ3_pgo_profile}")
+		if(APPLE)
+			# An inline or template function that the objects inline into
+			# differently before instrumenting it (civ3::detail::Native's
+			# direct, a std::vector's destructor) has a different hash in
+			# each object, and the profile has the counts of one. LLVM drops
+			# the others' and skips the warning for functions in a comdat,
+			# which is where ELF puts them; Mach-O has no comdats, so on macOS
+			# every such function warns, and -Werror fails the build. The
+			# profile is always recorded from the same code, so a mismatch
+			# here is only ever that.
+			add_compile_options("SHELL:-mllvm -no-pgo-warn-mismatch")
+		endif()
 	endif()
 	# Every object is compiled from the profile: each target waits for it, and
 	# each source compiles again when it changes. At the end of this file, when
