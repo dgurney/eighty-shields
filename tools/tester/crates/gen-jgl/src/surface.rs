@@ -258,9 +258,10 @@ pub fn surface(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     // destination's pitch (draw_16), past the end of an 8-bit one's: the exe copies its
     // windows', forms' and leaders' surfaces onto the screen and its forms
     // (civ3/engine/surface_drawing.cpp's surface_copy_at and its callers), of the display's bits.
-    let source_16 = function == "jgl_surface_draw" && nth == 1 && cx.ctx.get::<Made>().and_then(|m| m.0.first()).is_some_and(|f| f.bits == 16);
+    // The destination is made first (ORDER), so an 8-bit one's source is of 8 bits.
+    let onto_8 = function == "jgl_surface_draw" && nth == 1 && cx.ctx.get::<Made>().and_then(|m| m.0.first()).is_some_and(|f| f.bits == 8);
     let bits = match (bits_of(&function, nth), state) {
-        _ if source_16 => 16,
+        _ if onto_8 => 8,
         (Some(b), _) => b,
         (_, 0) => 8,
         (_, 1) => 16,

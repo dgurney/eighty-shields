@@ -39,7 +39,7 @@
 //!   map_renderer.cpp and advisor_demographics.cpp; animation_draw_extra's 1, 1, 2 at
 //!   0x004032fb), or the Civilopedia's icons' 0x80 or 0x20 by the same over their larger side
 //!   (civilopedia_page.h's draw_scaled). So no draw mirrors (the blits' walks for a scale below
-//!   0 are coverage exceptions), and real games give 1 by 1 over 1 or 2 (slot 0x9c's record).
+//!   0 are coverage exceptions). The unit is 1, or 2, by the slot (`units`).
 //! - jgl-masked-x, jgl-masked-y: slot 0x58's point (0x10009b20), where its sprite lies within
 //!   its surface (`surface.rs` makes the surface at least the sprite's size). Its one caller,
 //!   the exe's sprite_draw_masked (civ3/engine/sprites.cpp), draws the network game's player
@@ -78,6 +78,25 @@ const LEVELS: [f32; 20] = [
     -1.0, -0.0625, 0.0, 0.0625, 0.125, 0.1875, 0.25, 0.3125, 0.375, 0.4375, 0.5, 0.5625, 0.625, 0.6875, 0.75, 0.8125, 0.875, 0.9375,
     1.0, 1.1,
 ];
+
+/// The scale's units that `function` draws under (the kinds' doc, jgl-scale-unit): graphsy slot
+/// 0x9c's callers give 1 but within the exe's scaled draws (civ3/engine/sprites.cpp), which set
+/// their callers' unit for their one slot call and set the old one back. Slot 0x88's one caller,
+/// sprite_draw_blended_scaled, is given 2 by all its callers; sprite_draw_scaled, the keyed, the
+/// shaded and the filtered scaled draws (slots 0x44, 0x74, 0x7c and 0x84) 1 or 2 (the map's zoom,
+/// and the units' ovals zoomed out), and the Civilopedia's icons their larger side, which the
+/// states leave out. The other slots and surface slot 0x84 draw under 1.
+fn units(function: &str) -> &'static [i64] {
+    match function {
+        "sprite_blit_blended_scaled" | "sprite_blit_blended_scaled_8_to_16" => &[2],
+        "sprite_blit" | "sprite_blit_16" | "sprite_blit_8_to_16" | "sprite_blit_8_to_8" | "sprite_blit_keyed"
+        | "sprite_blit_keyed_8_to_16" | "sprite_blit_keyed_8_to_8" | "sprite_blit_shaded" | "sprite_blit_shaded_8_to_16"
+        | "sprite_blit_shaded_16" | "sprite_blit_filtered" | "sprite_blit_filtered_8_to_16" | "sprite_blit_unsupported_16" => {
+            &[1, 2]
+        }
+        _ => &[1],
+    }
+}
 
 /// Whether `function` is a draw of a sprite (the kinds' doc).
 pub fn is_draw(function: &str) -> bool {
@@ -289,10 +308,13 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> Result<Val, GenErr
                 None => cx.rng.randint(0, most),
             }
         }
-        "jgl-scale-unit" => match edge {
-            Some(e) => [1, 2][e],
-            None => cx.rng.choice(&[1, 2]),
-        },
+        "jgl-scale-unit" => {
+            let units = units(&function);
+            match edge {
+                Some(e) => units[e % units.len()],
+                None => cx.rng.choice(units),
+            }
+        }
         "jgl-level" => {
             let level = match edge {
                 Some(e) => LEVELS[e],

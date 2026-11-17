@@ -6168,6 +6168,11 @@ hi = 2147483647
 why = "the percent, as jgl_surface_tint:s2's, which slot 0x48 passes on"
 
 # jgl.dll's sprites' draws (#373, #374's worlds).
+["g:sprite_scale_unit"]
+lo = 1
+hi = 2
+why = "the sprites' scale's unit, which only graphsy slot 0x9c writes (0x1003c0e0; the image's 1): 1 from its callers but the exe's scaled draws (civ3/engine/sprites.cpp), which set their callers' unit for their one slot call and set the old one back: 2 from every caller of sprite_draw_blended_scaled, 1 or 2 (the map's zoom, the units' ovals zoomed out) from those of sprite_draw_scaled and the keyed, shaded and filtered scaled draws (map_renderer.cpp, unit_draw.cpp, main_screen_*.cpp, advisor_wonders.cpp), and the Civilopedia's icons' larger side (civilopedia_page.h's draw_scaled), which the states leave out (tools/tester/crates/gen-jgl/src/draw.rs, units)"
+
 ["sprite_blit:s3"]
 lo = 0
 hi = 2147483647
