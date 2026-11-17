@@ -140,7 +140,15 @@ fn made(cx: &mut Cx, edge: Option<usize>, new: bool) -> Result<i64, GenError> {
     data.put_u32(0, image_place(VTABLE));
     data.put_u32(8, 0);
     data.put_u32(HOLDER, engine_field(cx, a)?);
-    let palette = if new || cx.rng.random() < 0.3 { 0 } else { palette::palette(cx, None)? };
+    // The masked draw's sprite has its surface's palette, which the capture gives it (civ3/engine/
+    // sprite_capture.cpp, slot 0x04's palette of surface slot 0xe8's) and the draw takes unasked.
+    let palette = if function == "sprite_blit_masked" && nth == 0 {
+        palette::palette(cx, None)?
+    } else if new || cx.rng.random() < 0.3 {
+        0
+    } else {
+        palette::palette(cx, None)?
+    };
     data.put_u32(PALETTE, palette);
     data.put_u32(FLAGS, 0);
     data.put_u32(RUNS, 0);
@@ -154,7 +162,8 @@ fn made(cx: &mut Cx, edge: Option<usize>, new: bool) -> Result<i64, GenError> {
     // The alpha draw's alpha sprite is of its sprite's size.
     let first = cx.ctx.get::<Drawn>().and_then(|d| d.0.first().copied());
     let (bits, w, h) = match (state, first) {
-        (1, Some(f)) if draw && nth == 1 && function.starts_with("sprite_blit_alpha") && f.w > 0 => (8, f.w, f.h),
+        // The masked draw's mask, of its sprite's size (interface_art.cpp cuts both 0x28 by 0x1e).
+        (1, Some(f)) if draw && nth == 1 && (function.starts_with("sprite_blit_alpha") || function == "sprite_blit_masked") && f.w > 0 => (8, f.w, f.h),
         (s, _) => match s {
         1 => (8, side(cx, None), side(cx, None)),
         2 => (16, side(cx, None), side(cx, None)),

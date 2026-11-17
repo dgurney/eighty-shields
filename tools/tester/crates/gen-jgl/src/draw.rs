@@ -40,6 +40,16 @@
 //!   0x004032fb), or the Civilopedia's icons' 0x80 or 0x20 by the same over their larger side
 //!   (civilopedia_page.h's draw_scaled). So no draw mirrors (the blits' walks for a scale below
 //!   0 are coverage exceptions), and real games give 1 by 1 over 1 or 2 (slot 0x9c's record).
+//! - jgl-masked-x, jgl-masked-y: slot 0x58's point (0x10009b20), where its sprite lies within
+//!   its surface (`surface.rs` makes the surface at least the sprite's size). Its one caller,
+//!   the exe's sprite_draw_masked (civ3/engine/sprites.cpp), draws the network game's player
+//!   list's arrows, of the art's 0x28 by 0x1e (civ3/ui/interface_art.cpp), at 0x11e right of
+//!   its box (civ3/ui/main_gui.cpp), interface_box_layout's fifth, 300 by 300 at 0 and 100
+//!   from the screen's top left in the image, which only main_gui_place_boxes reads
+//!   (0x0055772e): at 286 and 100, on the interface window's surface of the screen's size
+//!   (main_gui.cpp's window_create, at least 1024 by 768). So the draw, unclipped, never runs
+//!   on into the next rows nor reaches the surface's last pixel (past which the original
+//!   writes one more and stops with 0x1b).
 //! - jgl-level: slot 0x94's level, a float's bits: the sixteenths that pick each of the 15
 //!   kernels and their edges, and the levels outside 0 to 1 that the slot draws nothing for.
 //!   sprite_draw_tinted's callers (civ3/engine/sprites.cpp) give the era splash's share (0 to
@@ -57,9 +67,9 @@ use civ3_gen::state::Sparse;
 use civ3_gen_core::registry::Phase;
 use civ3_gen_world::cx::Cx;
 
-pub const KINDS: [(&str, i64); 6] = [
+pub const KINDS: [(&str, i64); 8] = [
     ("jgl-surface-drawn", 5), ("jgl-pixel-table", 1), ("jgl-shades", 1), ("jgl-level", LEVELS.len() as i64),
-    ("jgl-scale", 1), ("jgl-scale-unit", 2),
+    ("jgl-scale", 1), ("jgl-scale-unit", 2), ("jgl-masked-x", 2), ("jgl-masked-y", 2),
 ];
 
 /// The levels' edge cases: the credits' least and a sixteenth below none, none, each
@@ -78,7 +88,7 @@ pub fn is_draw(function: &str) -> bool {
 pub fn sprite_bits(function: &str) -> Option<i64> {
     match function {
         "sprite_blit" | "sprite_blit_direct" | "sprite_blit_keyed" | "sprite_blit_shaded" | "sprite_blit_filtered"
-        | "sprite_blit_translucent" | "sprite_blit_alpha" | "jgl_surface_draw" => None,
+        | "sprite_blit_translucent" | "sprite_blit_alpha" | "sprite_blit_masked" | "jgl_surface_draw" => None,
         f if f.ends_with("_16") && !f.ends_with("_8_to_16") => Some(16),
         _ => Some(8),
     }
@@ -88,7 +98,7 @@ pub fn sprite_bits(function: &str) -> Option<i64> {
 pub fn surface_bits(function: &str) -> Option<i64> {
     match function {
         "sprite_blit" | "sprite_blit_direct" | "sprite_blit_keyed" | "sprite_blit_shaded" | "sprite_blit_filtered"
-        | "sprite_blit_translucent" | "sprite_blit_alpha" | "jgl_surface_draw" => None,
+        | "sprite_blit_translucent" | "sprite_blit_alpha" | "sprite_blit_masked" | "jgl_surface_draw" => None,
         f if f.ends_with("_8_to_8") => Some(8),
         _ => Some(16),
     }
@@ -97,7 +107,7 @@ pub fn surface_bits(function: &str) -> Option<i64> {
 /// An 8-bit sprite's indices for `function`'s draw: `n` of them, of rows of `width`, with a
 /// rectangle of the transparent 0xff (and some 0xfe).
 pub fn indices(cx: &mut Cx, function: &str, nth: usize, width: i64, n: usize) -> Vec<u8> {
-    let alpha = function.starts_with("sprite_blit_alpha") && nth == 1;
+    let alpha = (function.starts_with("sprite_blit_alpha") || function == "sprite_blit_masked") && nth == 1;
     let pick = |cx: &mut Cx| -> u8 {
         if alpha {
             return match cx.rng.randrange_to(4) {
@@ -268,6 +278,21 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> Result<Val, GenErr
             table(cx, &levels)
         }
         "jgl-scale" => 1,
+        "jgl-masked-x" | "jgl-masked-y" => {
+            let Some(onto) = surface::made(cx).first().copied() else { return Ok(Val::Int(0)) };
+            let drawn = sprite::drawn(cx).first().map_or((0, 0), |s| (s.w, s.h));
+            let x = base == "jgl-masked-x";
+            let most = if x { onto.w - drawn.0 } else { onto.h - drawn.1 }.max(0);
+            match edge {
+                Some(0) => 0,
+                Some(_) => most,
+                None => cx.rng.randint(0, most),
+            }
+        }
+        "jgl-scale-unit" => match edge {
+            Some(e) => [1, 2][e],
+            None => cx.rng.choice(&[1, 2]),
+        },
         "jgl-level" => {
             let level = match edge {
                 Some(e) => LEVELS[e],

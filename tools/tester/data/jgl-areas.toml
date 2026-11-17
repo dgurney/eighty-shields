@@ -317,11 +317,10 @@ title = "LoadPNG"
 code = [[0x10007bb0, 0x10007e60]]
 done = true
 
-# Left: slot 0x58's masked draw (0x10009b20), #373's.
 [subsystems.sprite]
 title = "the sprite object and its draw slots"
 code = [[0x10007e60, 0x10009f50]]
-rest = [373]
+done = true
 
 [subsystems.kernels]
 title = "the blit kernels"

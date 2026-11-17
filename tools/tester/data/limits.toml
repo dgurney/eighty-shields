@@ -6122,8 +6122,9 @@ values = [0]
 why = "no rectangle: surface_clear passes none to slot 0x44 (civ3/engine/drawing.cpp), whose fill gives it to the 8-bit fill for an 8-bit surface (jgl/surface_draw.cpp, fill), of the 8-bit surfaces that the PCX read makes (civ3/engine/pcx.cpp, surface_create of 8 bits)"
 
 ["palette_entry_rgb:s0"]
-values = [66, 67, 68, 69]
-why = "the colour schemes' entries that scheme_pixel asks slot 0x20 for (civ3/game/player_names.cpp): civ_color's 0x42, dark_color's 0x43, color's 0x44 and text_color's 0x45"
+lo = 0
+hi = 254
+why = "the entries slot 0x20 is asked for: the colour schemes' that scheme_pixel asks (civ3/game/player_names.cpp): civ_color's 0x42, dark_color's 0x43, color's 0x44 and text_color's 0x45; and sprite slot 0x58's sprite's indices but 0xff, which it skips (0x10009c3d, jgl/sprite_blit_more.cpp's draw_masked)"
 
 
 ["jgl_surface_hline_16:s3"]

@@ -1202,6 +1202,14 @@ args = ["ecx=jgl-sprite", "jgl-sprite", "jgl-surface", "jgl-surface", "one-of:0,
 globals = { sprite_scale_x = "jgl-scale", sprite_scale_y = "jgl-scale", sprite_scale_unit = "jgl-scale-unit", global_palette_holder = "jgl-global-palette" }
 level = "native"
 
+# Sprite slot 0x58: through a mask sprite, whose one caller (the exe's
+# sprite_draw_masked) passes no palette.
+[sprite_blit_masked]
+address = 0x10009b20
+args = ["ecx=jgl-sprite", "jgl-sprite", "jgl-surface", "jgl-masked-x", "jgl-masked-y", "one-of:0"]
+globals = { graphsy = "jgl-graphsy" }
+level = "native"
+
 # Sprite slots 0x8c and 0x88 and their kernels: blended through a table of
 # shades.
 [sprite_blit_blended]

@@ -1,6 +1,6 @@
 // More of the sprites' draws (jgl/include/jgl/sprite.h): the 8-bit sprites'
-// draws onto 8-bit surfaces, and the draws of sprite slots 0x50, 0x88 and
-// 0x8c with their kernels.
+// draws onto 8-bit surfaces, and the draws of sprite slots 0x50, 0x58, 0x88
+// and 0x8c with their kernels.
 //
 // As jgl/sprite_draw.cpp's, the originals keep their loops' state in statics
 // of jgl's .data, which every read of them follows their own function's write
@@ -21,6 +21,7 @@ constexpr uint32_t bad_format = 1;
 constexpr uint32_t no_pixels = 3;
 constexpr uint32_t no_palette = 0x10;
 constexpr uint32_t bad_bits = 0x17;
+constexpr uint32_t past_end = 0x1b;
 
 using blit::call;
 using blit::call_at;
@@ -122,6 +123,63 @@ uint32_t draw_alpha(rc::Cpu& c, Sprite sprite, Sprite alpha, Surface under, Surf
 	const uint32_t result = civ3::direct<draw_alpha_8_to_16>(c, sprite, alpha, under, onto, x, y);
 	sprite.palette() = own;
 	return result;
+}
+
+// Sprite slot 0x58: an 8-bit sprite onto a 16-bit surface at (x, y) through
+// an 8-bit mask sprite, which is read at the sprite's index of each pixel.
+// Where the sprite's index is not 0xff, the palette's red, green and blue of
+// it (asked for whatever the mask) where the mask is not 0xff, blended with
+// the pixel there by (mask + 1) / 256 in each of red, green and blue, each a
+// byte that the sum wraps; where the mask is 0, the palette's pixel is
+// written first and that blended by 1 / 256. The surface is walked from its
+// pixel at (x, y) by its bounds' width, unclipped, and the draw stops with
+// 0x1b at the first pixel past the surface's last row's end, where the
+// width and height give it. The pixel's address locks the surface once more,
+// which the original never undoes. The palette is the sprite's for the draw
+// alone; it is the sprite's own where none is given, which the original
+// takes without asking whether it has one. Its tests of graphsy's IsRGB565
+// (slot 0xb4) are left out, which answers 0 (SurfaceFormat).
+uint32_t draw_masked(rc::Cpu& c, Sprite sprite, Sprite mask, Surface surface, int32_t x, int32_t y,
+                     civ3::gaddr<Palette> palette) {
+	const uint32_t height = call(c, surface.addr, surface_slot::height);
+	const uint32_t area = height * call(c, surface.addr, surface_slot::width);
+	const uint32_t last = area - call(c, surface.addr, surface_slot::width) * u32(y) - u32(x);
+	if (SurfaceFormat(c, call(c, surface.addr, surface_slot::format)).bits() != 16) return bad_bits;
+	if (call(c, sprite.addr, sprite_slot::bits) != 8) return bad_bits;
+	if (call(c, mask.addr, sprite_slot::bits) != 8) return bad_bits;
+	const uint32_t skip = call(c, surface.addr, surface_slot::width) - u32(sprite.width());
+	const uint32_t pixels = call(c, sprite.addr, sprite_slot::pixels);
+	const uint32_t through = call(c, mask.addr, sprite_slot::pixels);
+	const uint32_t to = call(c, surface.addr, surface_slot::pixel, {u32(x), u32(y)});
+	const Palette own(c, sprite.palette().get());
+	if (palette.addr) sprite.palette() = Palette(c, palette.addr);
+	const auto pixel = [](uint32_t red, uint32_t green, uint32_t blue) {
+		return static_cast<uint16_t>((red >> 3) << 10 | (green >> 3) << 5 | blue >> 3);
+	};
+	uint32_t at = 0, index = 0;
+	for (int32_t row = 0; row < sprite.height(); ++row) {
+		for (int32_t column = 0; column < sprite.width(); ++column, ++at, ++index) {
+			if (static_cast<int32_t>(at) > static_cast<int32_t>(last)) {
+				sprite.palette() = own;
+				return past_end;
+			}
+			const uint32_t i = rc::rd8(c.mem, pixels + index);
+			if (i == 0xff) continue;
+			const uint32_t rgb = call(c, sprite.palette().get(), palette_slot::entry_rgb, {i});
+			const uint32_t red = rc::rd8(c.mem, rgb), green = rc::rd8(c.mem, rgb + 1), blue = rc::rd8(c.mem, rgb + 2);
+			const uint32_t m = rc::rd8(c.mem, through + index);
+			if (m == 0xff) continue;
+			const uint32_t dst = to + 2 * at;
+			if (m == 0) rc::wr16(c.mem, dst, pixel(red, green, blue));
+			const uint32_t a = m + 1, rest = 0x100 - a;
+			const uint32_t there = rc::rd16(c.mem, dst);
+			const auto mix = [&](uint32_t mine, uint32_t theirs) { return ((mine * rest >> 8) + (theirs * a >> 8)) & 0xff; };
+			rc::wr16(c.mem, dst, pixel(mix(red, there >> 7 & 0xf8), mix(green, there >> 2 & 0xf8), mix(blue, there << 3 & 0xf8)));
+		}
+		at += skip;
+	}
+	sprite.palette() = own;
+	return ok;
 }
 
 // Where the sprite has neither index 0xff nor alpha 0xff: its palette's
@@ -341,6 +399,7 @@ JGL_ADAPTER(sprite_blit_direct_8_to_8, jgl::sprite::draw_direct_8_to_8);
 JGL_ADAPTER(sprite_blit_keyed_8_to_8, jgl::sprite::draw_keyed_8_to_8);
 JGL_ADAPTER(sprite_blit_alpha, jgl::sprite::draw_alpha);
 JGL_ADAPTER(sprite_blit_alpha_8_to_16, jgl::sprite::draw_alpha_8_to_16);
+JGL_ADAPTER(sprite_blit_masked, jgl::sprite::draw_masked);
 JGL_ADAPTER(sprite_blit_blended, jgl::sprite::draw_blended);
 JGL_ADAPTER(sprite_blit_blended_scaled, jgl::sprite::draw_blended_scaled);
 JGL_ADAPTER(sprite_blit_blended_8_to_16, jgl::sprite::draw_blended_8_to_16);

@@ -211,11 +211,14 @@ CIV3_THISCALL(sprite_draw_for_hud, 6) {
 	if (!s.jgl_sprite() || !under.jgl_surface() || !alpha.jgl_sprite() || !onto.jgl_surface()) return 7;
 	return call_virtual(c,s.jgl_sprite(),0x50,{alpha.jgl_sprite(),under.jgl_surface(),onto.jgl_surface(),A(3),A(4),palette(c,A(5))});
 }
+// jgl's sprite slot 0x58 (jgl/sprite_blit_more.cpp): the sprite onto `dest`,
+// blended with its pixels through the `mask` sprite (main_gui.cpp's player
+// list passes its images 9 and 10, and the form's surface).
 CIV3_THISCALL(sprite_draw_masked, 5) {
-	const Sprite s(c,c.ecx); const Surface dest(c,A(0)), mask(c,A(1));
-	if (!dest || !mask) return 0x10;
-	if (!s.jgl_sprite() || !mask.jgl_surface() || !dest.jgl_surface()) return 7;
-	return call_virtual(c,s.jgl_sprite(),0x58,{dest.jgl_surface(),mask.jgl_surface(),A(2),A(3),palette(c,A(4))});
+	const Sprite s(c,c.ecx), mask(c,A(0)); const Surface dest(c,A(1));
+	if (!mask || !dest) return 0x10;
+	if (!s.jgl_sprite() || !dest.jgl_surface() || !mask.jgl_sprite()) return 7;
+	return call_virtual(c,s.jgl_sprite(),0x58,{mask.jgl_sprite(),dest.jgl_surface(),A(2),A(3),palette(c,A(4))});
 }
 // jgl's sprite slot 0x8c: the sprite onto `onto`, its shades of what is
 // under it, `under`'s pixels where `onto` has its key colour.

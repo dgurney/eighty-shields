@@ -44,7 +44,7 @@ const ORDER: &[&str] = &[
     "jgl-random-limit", "jgl-gdi-palette", "jgl-palette", "jgl-palette-or-null", "jgl-palette-memory", "jgl-holder",
     "jgl-rgb-out", "jgl-rgb-in", "jgl-quads", "jgl-sprite", "jgl-sprite-new", "jgl-sprite-memory", "jgl-surface",
     "jgl-surface-or-null", "jgl-surface-memory", "jgl-surface-drawn", "jgl-global-palette", "jgl-level", "jgl-scale",
-    "jgl-scale-unit", "jgl-rect", "jgl-rect-or-null", "jgl-rect-out", "jgl-x", "jgl-y", "jgl-extent", "jgl-count-locks",
+    "jgl-scale-unit", "jgl-rect", "jgl-rect-or-null", "jgl-rect-out", "jgl-x", "jgl-y", "jgl-masked-x", "jgl-masked-y", "jgl-extent", "jgl-count-locks",
     "jgl-colour", "jgl-percent", "jgl-key", "jgl-create-size", "jgl-byte-table-or-null", "jgl-shade-table",
     "jgl-pixel-table", "jgl-shades", "jgl-row-count", "jgl-pixels", "jgl-graphsy", "jgl-graphsy-memory",
     "jgl-graphsy-member", "jgl-screen", "jgl-event-sink", "jgl-window", "jgl-changer", "jgl-activated",

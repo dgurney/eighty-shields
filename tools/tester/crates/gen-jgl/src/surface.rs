@@ -271,6 +271,10 @@ pub fn surface(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     // pitch (0x10004ec0): the exe's only caller (surface_fill_pattern) gives the main screen.
     let least = match cx.ctx.get::<Made>().map(|m| m.0.as_slice()) {
         Some([shaded]) if matches!(function.as_str(), "jgl_surface_shade" | "jgl_surface_shade_16") => (shaded.w, shaded.h),
+        // The masked draw's sprite lies within its surface (draw.rs, jgl-masked-x).
+        None if function == "sprite_blit_masked" => {
+            crate::sprite::drawn(cx).first().map_or((1, 1), |s| (s.w.max(1), s.h.max(1)))
+        }
         _ => (1, 1),
     };
     let mut w = cx.rng.randint(least.0, SIDE_MOST);

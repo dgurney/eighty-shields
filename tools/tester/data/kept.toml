@@ -960,6 +960,11 @@ credits_free = { frame = [], registers = [] }
 credits_initialize = { frame = [], registers = [] }
 credits_sound_destroy = { frame = [], registers = [] }
 credits_sound_initialize = { frame = [], registers = [] }
+crt_exit = { frame = [], registers = [] }
+crt_free = { frame = [], registers = [] }
+crt_malloc = { frame = [], registers = [] }
+crt_operator_delete = { frame = [], registers = [] }
+crt_operator_new = { frame = [], registers = [] }
 culture_add = { frame = [], registers = [] }
 culture_add_turn = { frame = [], registers = [] }
 culture_advisor_advice = { frame = [], registers = [] }
@@ -1145,6 +1150,7 @@ diplomat_can_act = { frame = [], registers = [] }
 direct_draw_release_clipper = { frame = [], registers = [] }
 direct_draw_shutdown = { frame = [], registers = [] }
 direction_of_offset = { frame = [], registers = [] }
+dll_entry = { frame = [], registers = [] }
 domestic_advisor_advice = { frame = [], registers = [] }
 domestic_advisor_arrange = { frame = [], registers = [] }
 domestic_advisor_city_advice = { frame = [], registers = [] }
@@ -3792,6 +3798,7 @@ sprite_blit_filtered_8_to_16 = { frame = [], registers = [] }
 sprite_blit_keyed = { frame = [], registers = [] }
 sprite_blit_keyed_8_to_16 = { frame = [], registers = [] }
 sprite_blit_keyed_8_to_8 = { frame = [], registers = [] }
+sprite_blit_masked = { frame = [], registers = [] }
 sprite_blit_shaded = { frame = [], registers = [] }
 sprite_blit_shaded_16 = { frame = [], registers = [] }
 sprite_blit_shaded_8_to_16 = { frame = [], registers = [] }

@@ -81,6 +81,7 @@ inline constexpr uint32_t written = 0x24; // (1): after its pixels were used, wh
 inline constexpr uint32_t bits = 0x28;    // (): its bits, 8 or 16
 inline constexpr uint32_t draw = 0x44;    // (surface, x, y, palette or null)
 inline constexpr uint32_t draw_alpha = 0x50;  // (alpha sprite, under, onto, x, y, palette or null)
+inline constexpr uint32_t draw_masked = 0x58; // (mask sprite, surface, x, y, palette or null)
 inline constexpr uint32_t draw_direct = 0x5c; // (surface, x, y, palette or null): index 0xfe drawn too
 inline constexpr uint32_t draw_keyed = 0x74;    // (surface, x, y, colour, palette or null): its shape in one colour
 inline constexpr uint32_t draw_shaded = 0x7c;   // (surface, x, y, table, palette or null)
@@ -121,6 +122,11 @@ uint32_t draw_alpha(rc::Cpu& c, Sprite sprite, Sprite alpha, Surface under, Surf
                     civ3::gaddr<Palette> palette);
 uint32_t draw_alpha_8_to_16(rc::Cpu& c, Sprite sprite, Sprite alpha, Surface under, Surface onto, int32_t x,
                             int32_t y);
+
+// Sprite slot 0x58 (jgl/sprite_blit_more.cpp): the sprite onto a 16-bit
+// surface, blended with what is there through the 8-bit `mask` sprite.
+uint32_t draw_masked(rc::Cpu& c, Sprite sprite, Sprite mask, Surface surface, int32_t x, int32_t y,
+                     civ3::gaddr<Palette> palette);
 
 // Sprite slots 0x8c and 0x88: the sprite onto `onto`, its indices from
 // 0xe0 on as levels of `shades`, a table of each level's 16-bit pixels, of
@@ -215,6 +221,7 @@ JGL_NATIVE(thiscall, jgl::sprite::draw_direct_8_to_8, sprite_blit_direct_8_to_8)
 JGL_NATIVE(thiscall, jgl::sprite::draw_keyed_8_to_8, sprite_blit_keyed_8_to_8);
 JGL_NATIVE(thiscall, jgl::sprite::draw_alpha, sprite_blit_alpha);
 JGL_NATIVE(thiscall, jgl::sprite::draw_alpha_8_to_16, sprite_blit_alpha_8_to_16);
+JGL_NATIVE(thiscall, jgl::sprite::draw_masked, sprite_blit_masked);
 JGL_NATIVE(thiscall, jgl::sprite::draw_blended, sprite_blit_blended);
 JGL_NATIVE(thiscall, jgl::sprite::draw_blended_scaled, sprite_blit_blended_scaled);
 JGL_NATIVE(thiscall, jgl::sprite::draw_blended_8_to_16, sprite_blit_blended_8_to_16);

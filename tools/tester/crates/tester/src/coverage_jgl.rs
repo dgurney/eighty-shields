@@ -53,6 +53,11 @@ pub static JGL_EXCEPTIONS: &[Unreachable] = &[
         reason: "an RGB565 or other format (the format's +4 not 0, 0x100040fe) and graphsy's IsRGB565 answering 1 (0x10004211, 0x10004252, 0x100042e9, 0x10004326, 0x100043a6): create (0x10001800) sets every surface's RGB555, whatever its bits, and IsRGB565 (0x1003bf10) is `xor eax,eax; ret` (jgl::SurfaceFormat, #378)",
     },
     Unreachable {
+        name: "sprite_blit_masked",
+        blocks: &[0x10009BEF, 0x10009CA9, 0x10009D1A, 0x10009D49, 0x10009DFC, 0x10009E87],
+        reason: "the palette given (0x10009beb): the exe's sprite_draw_masked, slot 0x58's one caller, passes main_gui.cpp's none (civ3/engine/sprites.cpp); graphsy's IsRGB565 answering 1 (0x10009ca0, 0x10009d15, 0x10009d44, 0x10009df3), which is `xor eax,eax; ret` (0x1003bf10; jgl::SurfaceFormat, #378); and the stop past the surface's last pixel (0x10009c35): its one caller draws its 0x28 by 0x1e arrows at 286 and 100 on the interface window's surface of the screen's size, at least 1024 by 768 (tools/tester/crates/gen-jgl/src/draw.rs, jgl-masked-x)",
+    },
+    Unreachable {
         name: "sprite_blit_direct",
         blocks: &[0x10008079, 0x10008089, 0x100080DB, 0x10008150],
         reason: "the palette given (0x1000806d): every caller of slot 0x5c passes none (the exe's sprite_draw_direct callers, hand-written and recompiled, 0x004f88d7; jgl/overrides.toml's draws); a sprite of neither 8 nor 16 bits (0x10008084) or a surface of neither (0x100080d6): a sprite that has pixels has its make's 8 or 16 (slot 0x04's 0x1000aa60 and 0x10009f50), and create (0x10001800) makes surfaces of 8, 16 or the display's 16 (graphsy slot 0xb0; hle/src/gdi32.cpp's CreateDIBSection takes only 8 and 16); and a trimmed sprite's draws (0x100080f4, 0x10008122), which no sprite is (jgl::sprite_flag::trimmed)",

@@ -613,4 +613,5 @@ CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"#), fails: false },
     Plant { name: "sprite_blit_8_to_16", bug: r#"draws the sprite's index 0xfe too"#, code: File("jgl/sprite_draw.cpp", &[(r#"return draw_8_to_16_from(c, sprite, surface, x, y, 0xfe);"#, r#"return draw_8_to_16_from(c, sprite, surface, x, y, 0xff);"#, 1)]), fails: true },
     Plant { name: "sprite_blit_keyed_8_to_16", bug: r#"draws the sprite's index 0xfe in the colour too"#, code: File("jgl/sprite_blit_effects.cpp", &[(r#"if (rc::rd8(c.mem, from) < 0xfe) rc::wr16(c.mem, to, pixel);"#, r#"if (rc::rd8(c.mem, from) < 0xff) rc::wr16(c.mem, to, pixel);"#, 1)]), fails: true },
     Plant { name: "sprite_blit_translucent_555_8", bug: r#"weighs the surface's pixel a sixteenth short"#, code: File("jgl/include/jgl/blit.h", &[(r#"(16 - sixteenths) * (onto >> shift & 0x1f)"#, r#"(15 - sixteenths) * (onto >> shift & 0x1f)"#, 1)]), fails: true },
+    Plant { name: "sprite_blit_masked", bug: r#"blends by the mask's value instead of one more"#, code: File("jgl/sprite_blit_more.cpp", &[(r#"const uint32_t a = m + 1, rest = 0x100 - a;"#, r#"const uint32_t a = m, rest = 0x100 - a;"#, 1)]), fails: true },
 ];

@@ -62,6 +62,7 @@ namespace palette_slot {
 inline constexpr uint32_t invalidate = 0x08; // (): no serial number
 inline constexpr uint32_t rgb555 = 0x18; // (): the address of its rgb555 table
 inline constexpr uint32_t rgb565 = 0x1c; // (): the address of its rgb565 table
+inline constexpr uint32_t entry_rgb = 0x20; // (index): the address of jgl's triple of its red, green and blue
 } // namespace palette_slot
 
 struct Palette : civ3::View<Palette, PaletteLayout> {
