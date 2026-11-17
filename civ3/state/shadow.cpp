@@ -36,7 +36,8 @@
 // `dead_args`), and the bytes of the dropped libraries), the registers
 // that later code reads, the screen (the host's pixels that `hash` and
 // `shot` read), what the HLE and the platform hold of the game (the open
-// files with their positions, the directory searches, the files the overlay
+// files with their positions (a stream's in its bytes, not where the host's
+// buffer has read to), the directory searches, the files the overlay
 // hides, USER32's windows, messages and timers, GDI's objects, the sound
 // engine's), and where either run changed files, the overlay's files and
 // those removed while open: the copy's against the game's, or where only
@@ -92,6 +93,7 @@
 #include "hle/sound.h"
 #include "hle/user.h"
 #include "platform/file.h"
+#include "platform/stream.h"
 #include "platform/vfs.h"
 #include "rc/guest.h"
 #include "rc/log.h"
@@ -684,11 +686,11 @@ std::string compare_screen(const Report& r, [[maybe_unused]] pid_t pid) {
 }
 
 // What the HLE and the platform hold of the game's state outside guest
-// memory, a line per item: the open files and searches, the files the
+// memory, a line per item: the open files, streams and searches, the files the
 // overlay hides, USER32's windows, messages and timers, GDI's objects and
 // the sound engine's.
 std::string describe_host() {
-	std::string out = platform::file::describe();
+	std::string out = platform::file::describe() + platform::stream::describe();
 	for (const std::string& w : platform::vfs::whiteouts()) out += "hidden " + w + "\n";
 	return out + hle::user::describe() + hle::gdi::describe() + hle::snd::describe();
 }

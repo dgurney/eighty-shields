@@ -202,7 +202,8 @@ std::vector<std::pair<Handle, int>> descriptors();
 #ifdef CIV3_SHADOW
 // What the shadow check's two runs must leave alike of the files
 // and searches open, a line per item: each file's handle, access and
-// position, and each search's next entry and what it found.
+// position (a stream's in stream::describe()), and each search's next entry
+// and what it found.
 std::string describe();
 #endif
 

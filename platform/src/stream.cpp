@@ -219,4 +219,23 @@ void clear(Stream& s) {
 	std::clearerr(s.f);
 }
 
+#ifdef CIV3_SHADOW
+std::string describe() {
+	std::lock_guard lk(g_lock);
+	std::string out;
+	for (Stream* s : g_open) {
+		char b[128];
+		std::snprintf(b, sizeof b, "stream %08x at %lld%s%s%s pushed", s->handle, static_cast<long long>(tell(*s)),
+		              s->eof ? " eof" : "", s->failed ? " failed" : "", s->ctrl_z ? " ctrl-z" : "");
+		out += b;
+		for (const char p : s->pushed) {
+			std::snprintf(b, sizeof b, " %02x", static_cast<uint8_t>(p));
+			out += b;
+		}
+		out += "\n";
+	}
+	return out;
+}
+#endif
+
 } // namespace platform::stream

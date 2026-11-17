@@ -124,15 +124,18 @@ constexpr Handle kBase = 0x50000000;
 struct OpenFile {
 	int fd; // -1 for a free slot
 	uint8_t access;
+	// The host C library's stream owns it (open_stream), so its descriptor's
+	// position is where that stream's buffer has read to.
+	bool stream;
 };
 std::mutex g_lock;
 std::vector<OpenFile> g_files;
 
-Handle add(int fd, uint8_t access) {
+Handle add(int fd, uint8_t access, bool stream) {
 	std::lock_guard lk(g_lock);
 	auto it = std::find_if(g_files.begin(), g_files.end(), [](const OpenFile& f) { return f.fd < 0; });
-	if (it == g_files.end()) it = g_files.insert(it, {fd, access});
-	else *it = {fd, access};
+	if (it == g_files.end()) it = g_files.insert(it, {fd, access, stream});
+	else *it = {fd, access, stream};
 	return kBase + 4 * static_cast<Handle>(it - g_files.begin());
 }
 
@@ -300,7 +303,7 @@ Fd open_fd(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition, b
 Opened open(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition) {
 	const Fd f = open_fd(c, path, access, disposition, false);
 	if (f.fd < 0) return {0, f.error, f.existed};
-	return {add(f.fd, access), Error::none, f.existed};
+	return {add(f.fd, access, false), Error::none, f.existed};
 }
 
 OpenedStream open_stream(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition, bool append) {
@@ -318,7 +321,7 @@ OpenedStream open_stream(rc::Cpu& c, uint32_t path, uint8_t access, Disposition 
 		sys_close(f.fd);
 		return {nullptr, 0, e};
 	}
-	return {stream, add(f.fd, access), Error::none};
+	return {stream, add(f.fd, access, true), Error::none};
 }
 
 Error close_stream(Handle file, std::FILE* stream) {
@@ -631,8 +634,12 @@ std::string describe() {
 	char b[96];
 	for (size_t i = 0; i < g_files.size(); ++i) {
 		if (g_files[i].fd < 0) continue;
-		std::snprintf(b, sizeof b, "file %08x access %u at %lld\n", kBase + 4 * static_cast<Handle>(i), g_files[i].access,
-		              static_cast<long long>(sys_lseek(g_files[i].fd, 0, SEEK_CUR)));
+		const Handle h = kBase + 4 * static_cast<Handle>(i);
+		// A stream's position is stream::describe()'s.
+		if (g_files[i].stream) std::snprintf(b, sizeof b, "file %08x access %u stream\n", h, g_files[i].access);
+		else
+			std::snprintf(b, sizeof b, "file %08x access %u at %lld\n", h, g_files[i].access,
+			              static_cast<long long>(sys_lseek(g_files[i].fd, 0, SEEK_CUR)));
 		out += b;
 	}
 	for (size_t i = 0; i < g_searches.size(); ++i) {
