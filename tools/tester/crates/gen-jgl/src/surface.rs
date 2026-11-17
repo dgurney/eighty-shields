@@ -16,7 +16,9 @@
 //!   DIB section's colours are those of the palette they were set from (slot 0xec), or none
 //!   yet: the constructor's serial number 0xffffffff, which no palette's is (jgl/surface.cpp),
 //!   and the bytes jgl's heap gave, zeroed (docs/re/departures.md).
-//!   For the destructors, a surface just constructed is one too, of no DC or pixels yet.
+//!   For the destructors and create (whose callers are graphsy slot 0x7c's: the exe's
+//!   surface_init, civ3/engine/surface.cpp), a surface just constructed is one too, of no DC,
+//!   pixels or palette yet, its other bytes the heap's zeros.
 //!   Slot 0x54's other surface is at least as large as the one it shades (the exe's
 //!   surface_fill_pattern gives the main screen's, civ3/ui/map_messages.cpp and main_gui.cpp).
 //!   A 16-bit surface's pixels are any, most often with a rectangle of the clear colour,
@@ -24,7 +26,8 @@
 //!   shade and the draws read as their key.
 //! - jgl-surface-or-null: that, or none (slots 0x38, 0x40 test theirs).
 //! - jgl-surface-memory: the new block of 0x4d4 bytes that the constructor (0x100015f0) is
-//!   called on, operator new's in graphsy's slot 0x7c (0x1003bff0), its only caller.
+//!   called on, operator new's in graphsy's slot 0x7c (0x1003bff0), its only caller: zeroed,
+//!   as jgl's heap gives it.
 //! - jgl-global-palette: the global palette holder (0x10070f48), the exe's primary engine
 //!   palette that graphsy's global palette set (0x1003d220) is given at the start-up, before
 //!   any draw (civ3/engine/drawing.cpp): its jgl palette (+4) one the start-up made.
@@ -44,6 +47,10 @@
 //!   of its parameter (`jgl-colour:lo,hi`), indexes only where it is 0 or more, pixels only
 //!   where its end is below 0.
 //! - jgl-percent: a tint's share of the colour, 0 to 100.
+//! - jgl-create-size: create's width or height (slot 0x04), of the range of its parameter
+//!   (`jgl-create-size:lo,hi`): the exe's surface_init passes its callers' unchecked
+//!   (civ3/engine/surface.cpp), the PCX read a file's (civ3/engine/pcx.cpp, width_of), 0
+//!   often (a 0 by 0 surface, which a new one is), below 0 at times.
 //! - jgl-key: the index that slot 0x38's draws behind (0x10001e20, 0x10006a90, 0x10007340)
 //!   draw the surface behind where the other one's pixels are it (an 8-bit one's) or its
 //!   pixel in the drawn surface's palette, or the global holder's where it has none (a 16-bit
@@ -118,11 +125,11 @@ pub const SLOTS: [(i64, &str); 20] = [
 
 /// The kinds and their edge cases. jgl-surface's: 8 bits, 16 bits, clipped, locked, one just
 /// constructed (only for the lifecycle's functions, else made).
-pub const KINDS: [(&str, i64); 17] = [ // jgl-x, jgl-y, jgl-extent, jgl-colour and jgl-key take ranges.
+pub const KINDS: [(&str, i64); 18] = [ // jgl-x, jgl-y, jgl-extent, jgl-colour and jgl-key take ranges.
     ("jgl-surface", 5), ("jgl-surface-or-null", 2), ("jgl-surface-memory", 1), ("jgl-global-palette", 1), ("jgl-rect", 6),
     ("jgl-rect-or-null", 3), ("jgl-rect-out", 1), ("jgl-x", 4), ("jgl-y", 4), ("jgl-extent", 4), ("jgl-count-locks", 2),
     ("jgl-colour", 4), ("jgl-percent", 3), ("jgl-key", 2), ("jgl-byte-table-or-null", 2), ("jgl-shade-table", 1),
-    ("jgl-pixels", 1),
+    ("jgl-pixels", 1), ("jgl-create-size", 4),
 ];
 pub const ROW_KINDS: [(&str, i64); 1] = [("jgl-row-count", 3)];
 
@@ -173,9 +180,9 @@ struct Made1 {
 #[derive(Clone, Copy)]
 struct GlobalPalette(i64);
 
-/// The functions that a surface just constructed reaches: its lifecycle's.
+/// The functions that a surface just constructed reaches: its lifecycle's, and create.
 fn takes_constructed(function: &str) -> bool {
-    matches!(function, "jgl_surface_destroy" | "jgl_surface_destruct" | "jgl_surface_delete" | "jgl_surface_set_clip")
+    matches!(function, "jgl_surface_destroy" | "jgl_surface_destruct" | "jgl_surface_delete" | "jgl_surface_set_clip" | "jgl_surface_create")
 }
 
 /// The engine surface that keeps a jgl surface at its jgl_surface (+4).
@@ -203,11 +210,17 @@ pub fn surface(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     };
     let a = block(cx, SIZE)?;
     let mut data = Sparse::new(SIZE as usize);
+    if state == 4 {
+        // What the constructor leaves as jgl's heap gave it: zeros (its bits, shifts, clip,
+        // colours and the like; docs/re/departures.md, "jgl.dll's new blocks").
+        data.put(0, &vec![0; SIZE as usize]);
+        data.put_u32(COLOURS_SERIAL, NO_SERIAL);
+    }
     data.put_u32(0, image_place(VTABLE));
     data.put_u32(8, 0);
     data.put_u32(RGB565, 0);
     data.put(UNKNOWN_74, &[0]);
-    let palette = if cx.rng.random() < 0.3 { 0 } else { palette::palette(cx, None)? };
+    let palette = if state == 4 || cx.rng.random() < 0.3 { 0 } else { palette::palette(cx, None)? };
     data.put_u32(PALETTE, palette);
     data.put_u32(HOLDER, engine_surface(cx, a)?);
     data.put_u32(CLEAR_COLOUR, CLEAR_RGB555);
@@ -472,7 +485,11 @@ pub fn value(cx: &mut Cx, text: &str, edge: Option<usize>) -> Result<Val, GenErr
             None => rect(cx, None)?,
         },
         "jgl-rect-out" => block(cx, 16)?,
-        "jgl-surface-memory" => block(cx, SIZE)?,
+        "jgl-surface-memory" => {
+            let a = block(cx, SIZE)?;
+            cx.st.write(a, &vec![0; SIZE as usize]);
+            a
+        }
         "jgl-x" => within(text, coordinate(cx.rng, size(cx).w, edge)),
         "jgl-y" => within(text, coordinate(cx.rng, size(cx).h, edge)),
         "jgl-extent" => within(text, match edge {
@@ -486,6 +503,17 @@ pub fn value(cx: &mut Cx, text: &str, edge: Option<usize>) -> Result<Val, GenErr
         },
         "jgl-colour" => colour(cx.rng, text, edge),
         "jgl-key" => key(cx, text, edge),
+        "jgl-create-size" => {
+            let (lo, hi) = range_of(text).unwrap_or((0, 0x800));
+            match edge {
+                Some(e) => [0, lo, 1, hi][e],
+                None => match cx.rng.randrange_to(20) {
+                    0..=2 => 0,
+                    3 if lo < 0 => cx.rng.randint(lo, -1),
+                    _ => cx.rng.randint(1, hi),
+                },
+            }
+        }
         "jgl-percent" => match edge {
             Some(e) => [0, 50, 100][e],
             None => cx.rng.randrange(0, 101),

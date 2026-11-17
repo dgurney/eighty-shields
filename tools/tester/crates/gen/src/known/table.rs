@@ -238,7 +238,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override jgl_surface_construct \\| jgl_jgl_surface_construct against ",
         reason: "a new jgl surface's colours_serial (0x78), the serial number of the palette its DIB section's colours came from, which the original's constructor (0x100015f0) leaves as jgl's heap gave it and the rewrite's sets to 0xffffffff, which no palette's serial number is, as the debug heap's 0xcdcdcdcd is not: the palette's constructor and invalidate set 0 and its renew 1 to 0xffff (jgl/surface.cpp); its one reader is set_palette (0x10001ca0), which sets the colours for any other number: those four bytes only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x78, size: 0x4 }], ..NONE },
-        states: Count::Unset { recorded: 0, why: "the original leaves the world's bytes there, which can be 0xffffffff, as the rewrite's are; the constructor has no tester world yet (jgl/overrides.toml)" },
+        states: Count::Unset { recorded: 85, why: "the original leaves the block's bytes there, the world's zeros as jgl's heap gives them, or the fill's where another fill runs, which can be 0xffffffff, as the rewrite's are" },
     },
     Known {
         pattern: "^override graphsy_new_surface \\| jgl_graphsy_new_surface against ",

@@ -5,7 +5,7 @@
 //! DeleteDC, GetStockObject, SetBkMode and IntersectRect; StretchBlt is import_stubs.rs's).
 
 use crate::answers;
-use crate::consts::EXIT;
+use crate::consts::{EXIT, LAST_ERROR};
 use crate::guest::*;
 use crate::tables::Tables;
 
@@ -54,6 +54,19 @@ fn jgl_imports(t: &mut Tables) {
     // TextOutA, whose result jgl ignores (slot 0xb8): the HLE's draw into the DIB section is
     // the host's, which the tests compare by the call's arguments.
     t.import("TextOutA", g(5, l(&["mov eax, 1", "ret 20"])));
+    // CreateDIBSection(dc, info, usage, bits, section, offset), surface create's (0x100018da):
+    // none, the last error ERROR_INVALID_PARAMETER, for a width of 0 or less or a height of 0;
+    // else a new section, its pixels a block of the HLE's that create only keeps (hle/src/
+    // gdi32.cpp: the queue's address here, which nothing under test reads).
+    let mut dib = l(&["mov ecx, dword ptr [esp+8]", "cmp dword ptr [ecx+4], 0", "jle 1f", "cmp dword ptr [ecx+8], 0", "je 1f",
+        "push edi", "mov edi, dword ptr [esp+20]"]);
+    dib.extend(RESULT.iter().cloned());
+    dib.extend(l(&["and eax, 0x7ffffff0", "or eax, 0x10", "test edi, edi", "jz 2f", "mov dword ptr [edi], eax", "2:", "pop edi"]));
+    dib.extend(handle());
+    dib.extend(l(&["ret 24", "1:", &format!("mov dword ptr [{LAST_ERROR:#x}], 87"), "xor eax, eax", "ret 24"]));
+    t.import("CreateDIBSection", g(6, dib));
+    // FormatMessageA, as the HLE's: none, the last error ERROR_CALL_NOT_IMPLEMENTED.
+    t.import("FormatMessageA", g(7, l(&[&format!("mov dword ptr [{LAST_ERROR:#x}], 120"), "xor eax, eax", "ret 28"])));
     // SetDIBColorTable(dc, start, count, colours): the colours set, those of the 256 from start.
     t.import("SetDIBColorTable", g(4, l(&["mov eax, 0x100", "sub eax, dword ptr [esp+8]", "jge 1f", "xor eax, eax", "1:",
         "cmp eax, dword ptr [esp+12]", "jbe 2f", "mov eax, dword ptr [esp+12]", "2:", "ret 16"])));

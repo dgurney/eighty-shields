@@ -43,16 +43,16 @@ const ORDER: &[&str] = &[
     "jgl-random-limit", "jgl-gdi-palette", "jgl-palette", "jgl-palette-or-null", "jgl-palette-memory", "jgl-holder",
     "jgl-rgb-out", "jgl-rgb-in", "jgl-quads", "jgl-sprite", "jgl-sprite-new", "jgl-sprite-memory", "jgl-surface",
     "jgl-surface-or-null", "jgl-surface-memory", "jgl-global-palette", "jgl-rect", "jgl-rect-or-null", "jgl-rect-out",
-    "jgl-x", "jgl-y", "jgl-extent", "jgl-count-locks", "jgl-colour", "jgl-percent", "jgl-key", "jgl-byte-table-or-null",
-    "jgl-shade-table", "jgl-row-count", "jgl-pixels", "jgl-graphsy", "jgl-graphsy-memory", "jgl-graphsy-member",
-    "jgl-screen", "jgl-event-sink", "jgl-window", "jgl-changer", "jgl-activated", "jgl-virtual-key", "jgl-message",
-    "jgl-wparam", "jgl-lparam", "jgl-palette-holder", "jgl-palette-holder-made", "jgl-display-modes",
-    "jgl-display-records", "jgl-display-records-listed", "jgl-mode-index", "jgl-mode-width", "jgl-mode-height",
-    "jgl-classic-width", "jgl-classic-height", "jgl-refresh", "jgl-dc", "jgl-deletable", "jgl-present-rect",
-    "jgl-mouse-x", "jgl-mouse-y", "jgl-wheel", "jgl-mouse-keys", "jgl-hpalette", "jgl-font", "jgl-font-path",
-    "jgl-font-face", "jgl-font-text", "jgl-font-length", "jgl-measuring-dc", "jgl-font-memory", "jgl-font-base",
-    "jgl-font-holder", "jgl-object", "jgl-object-node", "jgl-node-flag", "jgl-delete-flags", "jgl-objects",
-    "jgl-object-list",
+    "jgl-x", "jgl-y", "jgl-extent", "jgl-count-locks", "jgl-colour", "jgl-percent", "jgl-key", "jgl-create-size",
+    "jgl-byte-table-or-null", "jgl-shade-table", "jgl-row-count", "jgl-pixels", "jgl-graphsy", "jgl-graphsy-memory",
+    "jgl-graphsy-member", "jgl-screen", "jgl-event-sink", "jgl-window", "jgl-changer", "jgl-activated",
+    "jgl-virtual-key", "jgl-message", "jgl-wparam", "jgl-lparam", "jgl-palette-holder", "jgl-palette-holder-made",
+    "jgl-display-modes", "jgl-display-records", "jgl-display-records-listed", "jgl-mode-index", "jgl-mode-width",
+    "jgl-mode-height", "jgl-classic-width", "jgl-classic-height", "jgl-refresh", "jgl-dc", "jgl-deletable",
+    "jgl-present-rect", "jgl-mouse-x", "jgl-mouse-y", "jgl-wheel", "jgl-mouse-keys", "jgl-hpalette", "jgl-font",
+    "jgl-font-path", "jgl-font-face", "jgl-font-text", "jgl-font-length", "jgl-measuring-dc", "jgl-font-memory",
+    "jgl-font-base", "jgl-font-holder", "jgl-object", "jgl-object-node", "jgl-node-flag", "jgl-delete-flags",
+    "jgl-objects", "jgl-object-list",
 ];
 
 /// The kinds that make palettes, sprites and the list, whose tests copy their classes' methods.
@@ -103,7 +103,7 @@ pub fn modules() -> Vec<Module> {
         .map(|(base, edges)| {
             let d = KindDecl::new(base, *edges);
             let d = if *base == "jgl-shade-table" { d.wide() } else { d };
-            if matches!(*base, "jgl-x" | "jgl-y" | "jgl-extent" | "jgl-colour" | "jgl-key") { d.param() } else { d }
+            if matches!(*base, "jgl-x" | "jgl-y" | "jgl-extent" | "jgl-colour" | "jgl-key" | "jgl-create-size") { d.param() } else { d }
         })
         .collect();
     vec![

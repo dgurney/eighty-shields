@@ -624,9 +624,8 @@ level = "native"
 [jgl_surface_construct]
 address = 0x100015f0
 args = ["ecx=jgl-surface-memory", "jgl-holder"]
-globals = { object_list = "jgl-objects" }
+globals = { object_list = "jgl-objects", graphsy = "jgl-graphsy" }
 level = "native"
-untested = "its original asks graphsy's IsRGB565 (slot 0xb4) through the graphsy global (0x10070d30) for the clear colour (0x100016d7), and graphsy's world is #377's"
 
 [jgl_surface_destruct]
 address = 0x10001710
@@ -642,9 +641,9 @@ level = "native"
 
 [jgl_surface_create]
 address = 0x10001800
-args = ["ecx=jgl-surface", "int", "int", "int", "flags"]
+args = ["ecx=jgl-surface", "jgl-create-size:-64,2048", "jgl-create-size:-64,7310", "one-of:0,8,16", "one-of:1"]
+globals = { graphsy = "jgl-graphsy" }
 level = "native"
-untested = "its bits 0 (45633 of the record's 120785 calls) ask graphsy's slot 0xb0, the display's bits (0x10001868), through the graphsy global (0x10070d30), and graphsy's world is #377's"
 
 [jgl_surface_set_clip]
 address = 0x10001a40
@@ -670,7 +669,6 @@ level = "native"
 address = 0x10001d10
 args = ["ecx=jgl-surface", "jgl-font-holder"]
 level = "native"
-untested = "its argument holds a jgl font (jgl/font.cpp), whose HFONT (+0x18) it selects, and the fonts' world is #377's"
 
 [jgl_surface_deselect_font]
 address = 0x10001d40
@@ -1391,17 +1389,15 @@ level = "native"
 
 [jgl_surface_tint]
 address = 0x10002320
-args = ["ecx=jgl-surface", "jgl-rect-or-null", "jgl-colour", "jgl-percent"]
-globals = { global_palette_holder = "jgl-global-palette" }
+args = ["ecx=jgl-surface", "jgl-rect", "jgl-colour", "span:1,150"]
+globals = { global_palette_holder = "jgl-global-palette", graphsy = "jgl-graphsy" }
 level = "native"
-untested = "its original asks graphsy's IsRGB565 (slot 0xb4, 0x1003bf10) through the graphsy global (0x10070d30) for each pixel (0x100041e5), and graphsy's world is #377's"
 
 [jgl_surface_tint_16]
 address = 0x100040c0
-args = ["ecx=jgl-surface", "jgl-rect-or-null", "jgl-colour", "jgl-percent"]
-globals = { global_palette_holder = "jgl-global-palette" }
+args = ["ecx=jgl-surface", "jgl-rect", "jgl-colour", "span:1,150"]
+globals = { global_palette_holder = "jgl-global-palette", graphsy = "jgl-graphsy" }
 level = "native"
-untested = "its original asks graphsy's IsRGB565 (slot 0xb4, 0x1003bf10) through the graphsy global (0x10070d30) for each pixel (0x100041e5), and graphsy's world is #377's"
 
 [jgl_surface_shade]
 address = 0x100022c0

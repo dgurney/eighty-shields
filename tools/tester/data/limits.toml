@@ -6135,3 +6135,33 @@ why = "the colour of slot 0x64, which line and line_16 pass on unchecked (jgl/su
 lo = -2147483648
 hi = 2147483647
 why = "the colour of slot 0x64, as jgl_surface_hline_16:s3's"
+
+["jgl_surface_create:s0"]
+lo = -65534
+hi = 65536
+why = "the width the exe's surface_init passes slot 0x04 unchecked (civ3/engine/surface.cpp), its callers': the PCX read's is its header's 16-bit bounds' hi - lo + 1 (civ3/engine/pcx.cpp, width_of), a file's, -65534 to 65536"
+
+["jgl_surface_create:s1"]
+lo = -65534
+hi = 65536
+why = "the height, as jgl_surface_create:s0's width: the PCX read's height_of (civ3/engine/pcx.cpp)"
+
+["jgl_surface_tint:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "the colour of slot 0x48, which its callers pass unchecked: a list box's row_color (civ3/ui/list_box_draw.cpp, the chosen row's tint), a field whose writers the code does not bound, and a palette index where it is 0 or more (0x100040d3)"
+
+["jgl_surface_tint:s2"]
+lo = 1
+hi = 2147483647
+why = "the percent of slot 0x48, which the list box passes from its unknown_20 where that is above 0 (civ3/ui/list_box_draw.cpp), a field whose writers the code does not bound above; the tint clamps it to 100 (0x100041cf)"
+
+["jgl_surface_tint_16:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "the colour, as jgl_surface_tint:s1's, which slot 0x48 passes on"
+
+["jgl_surface_tint_16:s2"]
+lo = 1
+hi = 2147483647
+why = "the percent, as jgl_surface_tint:s2's, which slot 0x48 passes on"

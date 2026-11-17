@@ -47,4 +47,9 @@ pub static JGL_EXCEPTIONS: &[Unreachable] = &[
         blocks: &[0x10001EFE, 0x10001F1B],
         reason: "a surface without a DC (slot 0x28 gives null, 0x10001efc and 0x10001f19): create (0x10001800) gives each surface its DC or fails, and the exe releases a surface whose create failed (civ3/engine/surface.cpp, surface_init), whose callers of slot 0x40 test its jgl surface (civ3/engine/surface_drawing.cpp); slot 0x08 takes the DC only in create, before it makes another, and in the destructor",
     },
+    Unreachable {
+        name: "jgl_surface_tint_16",
+        blocks: &[0x10004100, 0x10004103, 0x10004112, 0x10004213, 0x10004254, 0x100042EB, 0x10004328, 0x100043A8],
+        reason: "an RGB565 or other format (the format's +4 not 0, 0x100040fe) and graphsy's IsRGB565 answering 1 (0x10004211, 0x10004252, 0x100042e9, 0x10004326, 0x100043a6): create (0x10001800) sets every surface's RGB555, whatever its bits, and IsRGB565 (0x1003bf10) is `xor eax,eax; ret` (jgl::SurfaceFormat, #378)",
+    },
 ];
