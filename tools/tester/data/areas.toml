@@ -885,10 +885,10 @@ entries = ["game_loop", "game_people_turns", "perform_interturn", "player_begin_
            "date_construct", "date_format", "date_units_at_turn"]
 
 # The end of the game (#227): the victory check and the United Nations' vote, a
-# player's elimination, the end and retirement, the score and its history, and
-# the replay log and its records, the end-of-game screen and the campaign
-# records' list. They are named here, so the players' `player_*` don't take
-# them.
+# player's elimination, the end and retirement, the score and its history, the
+# replay log, its records and the replay's drawing of a turn, and the
+# end-of-game screen and the campaign records' list. They are named here, so
+# the players' `player_*` don't take them.
 [subsystems.game_end]
 title = "the end of the game"
 issue = 227
@@ -899,7 +899,8 @@ entries = ["game_check_victory", "game_united_nations_vote", "player_accepts_un_
            "history_add_turn", "history_construct_turn", "replay_construct", "replay_destruct", "replay_clear",
            "replay_add", "replay_write", "replay_read", "replay_record_size", "replay_turn_write",
            "replay_turn_read", "replay_turn_size", "replay_entry_write", "replay_entry_read",
-           "replay_entry_size", "campaign_entries_*"]
+           "replay_entry_size", "replay_draw_turn", "replay_mark_city", "replay_mark_razed_city",
+           "replay_clear_tile_territory", "replay_paint_tile_territory", "campaign_entries_*"]
 # The end-of-game screen's (its draw, 0x005ce920, is slot 0x16).
 vtables = [[0x0066b870, 5], [0x0066b888, 92]]
 

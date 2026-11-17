@@ -430,7 +430,7 @@ CIV3_CDECL(history_initialize) { return object(c, civ3_history_construct, global
 CIV3_CDECL(victory_status_initialize) { return object(c, civ3_victory_status_construct, globals::victory_status, entries::victory_status_destroy); }
 CIV3_CDECL(static_palette_initialize) { return object(c, civ3_palette_construct, globals::static_palette, entries::static_palette_destroy); }
 CIV3_CDECL(preferences_initialize) { return object(c, civ3_preferences_construct, globals::p_key_object, entries::preferences_destroy); }
-CIV3_CDECL(replay_vector_initialize) { return object(c, civ3_int_vector_construct_empty, globals::replay_vector, entries::replay_vector_destroy); }
+CIV3_CDECL(replay_city_tiles_initialize) { return object(c, civ3_int_vector_construct_empty, globals::replay_city_tiles, entries::replay_city_tiles_destroy); }
 CIV3_CDECL(flak_units_initialize) { return object(c, civ3_flak_units_construct, globals::flak_units, entries::flak_units_destroy); }
 CIV3_CDECL(dummy_tile_initialize) { return object(c, civ3_tile_construct, globals::dummy_tile, entries::dummy_tile_destroy); }
 CIV3_CDECL(campaign_record_initialize) {
@@ -450,8 +450,8 @@ CIV3_CDECL(history_destroy) { return civ3::call_method(c, civ3_history_destruct,
 CIV3_CDECL(victory_status_destroy) { return civ3::call_method(c, civ3_victory_status_destruct, globals::victory_status); }
 CIV3_CDECL(static_palette_destroy) { return civ3::call_method(c, civ3_palette_destruct, globals::static_palette); }
 CIV3_CDECL(preferences_destroy) { return civ3::call_method(c, civ3_preferences_destruct, globals::p_key_object); }
-CIV3_CDECL(replay_vector_destroy) {
-	return civ3::direct<civ3::units::int_vector_destruct>(c, civ3::biq::IntVector(c, globals::replay_vector));
+CIV3_CDECL(replay_city_tiles_destroy) {
+	return civ3::direct<civ3::units::int_vector_destruct>(c, civ3::biq::IntVector(c, globals::replay_city_tiles));
 }
 CIV3_CDECL(replay_destroy) {
 	civ3::direct<civ3::replay::destruct>(c, civ3::Replay(c, globals::replay));

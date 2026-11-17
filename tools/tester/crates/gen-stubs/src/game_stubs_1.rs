@@ -235,9 +235,19 @@ fn game_stubs_1_3(t: &mut Tables) {
     t.game("map_resource_site_ok", g(4, rl(&["ret 16"])).this().game());
     // And the climate's: a tile's effect started and stopped, a lava flow,
     // a terrain's name, and the lava vector's resize (whose insert the
-    // tester cannot copy: the world has the vector at its size already) and
-    // range error.
-    t.game("lava_resize", g(2, rl(&["ret 8"])).this().game());
+    // tester cannot copy) and range error. The resize fills the pairs it
+    // adds with the value its second argument points to, or cuts the
+    // vector, within the storage the world gives it (the replay's city
+    // tiles with room for what a turn adds); a resize past the storage,
+    // which would allocate, leaves it as it is (the climate's lava, which
+    // the world has at its size already or not at all).
+    t.game("lava_resize", g(2, rl(&["push eax", "push ebx", "push esi", "push edi",
+        "mov esi, dword ptr [ecx+4]", "mov eax, dword ptr [esp+0x14]", "lea edx, [esi+eax*8]",
+        "cmp edx, dword ptr [ecx+0xc]", "ja 4f",
+        "mov edi, dword ptr [ecx+8]", "mov ebx, dword ptr [esp+0x18]", "2:", "cmp edi, edx", "jae 3f",
+        "mov eax, dword ptr [ebx]", "mov dword ptr [edi], eax", "mov eax, dword ptr [ebx+4]",
+        "mov dword ptr [edi+4], eax", "add edi, 8", "jmp 2b", "3:",
+        "mov dword ptr [ecx+8], edx", "4:", "pop edi", "pop esi", "pop ebx", "pop eax", "ret 8"])).this().game());
     t.game("lava_out_of_range", g(0, rl(&["ret"])).this().game());
     // And the turn loop's (#197): a player's units' animations reset and
     // fortified, its start of turn and slot 0x3c's, the main screen's person

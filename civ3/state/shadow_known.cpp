@@ -278,9 +278,20 @@ constexpr const char* leader_order =
 	"original's run gets those two dwords, as the tester's leader worlds do (tools/tester/crates/gen-moves/src/"
 	"unit_move.rs, LEADER_ORDER)";
 
+constexpr const char* replay_fills =
+	"the pairs that replay_draw_turn (0x0058b900) fills the city tiles' new slots with, from 0x10 and 8 below its "
+	"entry esp (0x0058b9b7, 0x0058ba71), which nothing sets and which decide whether those slots count as free "
+	"(docs/re/departures.md, \"The replay's new slots for founded cities\"): the original's run gets the rewrite's "
+	"free slots, x and y -1, as the tester's replay worlds give them (tools/tester/crates/gen-files/src/replay.rs, "
+	"DRAW_FILLS)";
+
 constexpr FrameSet frame_set_table[] = {
 	{"unit_ai_move_leader", -8, Reg::ecx, 0, leader_order},
 	{"unit_ai_move_leader", -4, Reg::none, 0x00461231, leader_order},
+	{"replay_draw_turn", -0x10, Reg::none, 0xffffffff, replay_fills},
+	{"replay_draw_turn", -0xc, Reg::none, 0xffffffff, replay_fills},
+	{"replay_draw_turn", -8, Reg::none, 0xffffffff, replay_fills},
+	{"replay_draw_turn", -4, Reg::none, 0xffffffff, replay_fills},
 };
 
 } // namespace

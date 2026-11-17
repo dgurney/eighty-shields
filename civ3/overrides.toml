@@ -3706,8 +3706,9 @@ str_adding_remark_group = { address = 0x0072d754, size = 31 }
 
 # The static constructors' of civ3/ui/screen_statics.cpp and
 # civ3/game/game_statics.cpp: the input's timer (input_pause and
-# input_resume), a vector that 0x0058b900 fills [guess: the replay
-# screen's, by its callers], a form, the science advisor's screen (its
+# input_resume), the replay's tiles of the cities founded in the turn it
+# draws and their count (replay_draw_turn, civ3/ui/replay_draw.cpp), a
+# form, the science advisor's screen (its
 # class's vtable 0x0066ec40), two game popups and 22 sprites
 # that nothing but their constructors and destructors use; the scenario
 # screen's background (Art\Scenario Mgmt\x_Scenario Mgmt Back.pcx) and
@@ -3716,7 +3717,8 @@ str_adding_remark_group = { address = 0x0072d754, size = 31 }
 # of the right-click menu, the notice popup, the history book, the Hall of
 # Fame and its lists, and the diplomacy screen.
 input_timer = { address = 0x009f6500, size = 0x30 }
-replay_vector = { address = 0x00c885b4, size = 0x10 }
+replay_city_tiles = { address = 0x00c885b4, size = 0x10 }
+replay_city_tile_count = { address = 0x00c885c4, size = 4 }
 unused_form = { address = 0x00a463a0 }
 unused_form_vtable = { address = 0x0066c768, size = 4 }
 unused_form_part_vtable = { address = 0x0066c754, size = 4 }
@@ -9281,6 +9283,14 @@ recompiled = true
 address = 0x0058c7d0
 recompiled = true
 
+# The replay screen's handling of an entry it draws (replay_draw_turn), with
+# the turn's number: nothing for kinds 0 and 6, its slot 0x124 for 0xf,
+# else 0x0058e900 with the entry and, where the screen is set to, the
+# REPLAY_WIN popup at the entry's tile.
+[replay_screen_show_entry]
+address = 0x0058e560
+recompiled = true
+
 [demographics_key]
 address = 0x004fd2d0
 args = ["ecx=demographics-self", "span:0,127", "only-of:0xd,0x1b,0x41,0x70,0x75,0x79,0x7a"]
@@ -11141,6 +11151,17 @@ level = "native"
 address = 0x0058b2e0
 args = ["ecx=replay"]
 globals = { replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+returns = "none"
+level = "native"
+
+# The replay screen's drawing of the turn at the log's cursor on its map
+# view (civ3/ui/replay_draw.cpp), which its tick (0x0058d1d0) calls with the
+# screen's view. The draw sets the city tiles' count to 0 before it reads
+# it, so the count it is given decides nothing: a few of real games'.
+[replay_draw_turn]
+address = 0x0058b900
+args = ["ecx=replay-drawn", "buffer:0x18"]
+globals = { replay_city_tiles = "replay-city-tiles", replay_city_tile_count = "only-of:0,1,3", jgl = "object:jgl_is_rgb565@0xb4", replay_screen = "image" }
 returns = "none"
 level = "native"
 
@@ -34506,17 +34527,17 @@ globals = { p_key_object = "image" }
 returns = "none"
 level = "readable"
 
-[replay_vector_initialize]
+[replay_city_tiles_initialize]
 address = 0x0058ac50
 args = []
 globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 returns = "none"
 level = "readable"
 
-[replay_vector_destroy]
+[replay_city_tiles_destroy]
 address = 0x0058ac70
 args = []
-globals = { replay_vector = "int-vector-global" }
+globals = { replay_city_tiles = "int-vector-global" }
 returns = "none"
 level = "readable"
 
@@ -38170,6 +38191,26 @@ args = ["ecx=map-view-world", "map-view-record"]
 globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2" }
 returns = "none"
 level = "native"
+
+# The replay's marks on its map view's tile, which only replay_draw_turn and
+# 0x0058bcf0 call: a city's, a white square on the territory; a razed
+# city's, a colour (0x80000000 for no one's) blended into the terrain; and
+# the tile's territory cleared, or painted in a colour.
+[replay_mark_city]
+address = 0x00579840
+recompiled = true
+
+[replay_mark_razed_city]
+address = 0x00579a40
+recompiled = true
+
+[replay_clear_tile_territory]
+address = 0x005795a0
+recompiled = true
+
+[replay_paint_tile_territory]
+address = 0x00579320
+recompiled = true
 
 [map_view_draw_territory]
 address = 0x00579e20

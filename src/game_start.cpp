@@ -185,7 +185,7 @@ const rc::HostFn initialize[] = {
 	civ3_0057d7e0, // trade_net_initialize
 	civ3_00587a30, // preferences_initialize
 	civ3_0058a870, // remark_groups_initialize
-	civ3_0058ac50, // replay_vector_initialize
+	civ3_0058ac50, // replay_city_tiles_initialize
 	civ3_0058b0e0, // replay_initialize
 	civ3_0058c460, // replay_screen_initialize
 	civ3_0059c700, // scenario_pane_middle_initialize

@@ -208,6 +208,14 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x005534c0, "main_gui_draw_navigator", 5, true),
     // And the map click's of its navigator's view.
     (0x0057af90, "map_view_click", 2, true),
+    // And the replay's drawing of a turn (replay_draw.cpp): its map view's marks of a city and of a razed
+    // city, a tile's territory cleared and painted, which draw on the view's surfaces, and the replay
+    // screen's handling of an entry.
+    (0x00579840, "replay_mark_city", 2, true),
+    (0x00579a40, "replay_mark_razed_city", 3, true),
+    (0x005795a0, "replay_clear_tile_territory", 2, true),
+    (0x00579320, "replay_paint_tile_territory", 3, true),
+    (0x0058e560, "replay_screen_show_entry", 3, true),
     // And the panel's clearing's setting up of its command buttons.
     (0x00550bb0, "main_gui_set_up_command_buttons", 0, true),
     (0x005cca00, "unit_draw_still", 2, true),

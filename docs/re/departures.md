@@ -39,6 +39,7 @@ differs from the original and isn't listed here is a bug.
 | [The message pump's earliest message](#the-message-pumps-earliest-message) | jgl.dll's pump of a message neither a key's nor the mouse's, found past its first range, whose time is 0xffffffff | The message found | The message taken off the queue and handled |
 | [The clipboard's copy past its selection](#the-clipboards-copy-past-its-selection) | A copy or cut of an edit field's selection, where the clipboard's block's last byte is not 0 | The selection alone | The clipboard's text, and what a paste of it puts in a field |
 | [jgl.dll's new blocks](#jgldlls-new-blocks) | A read of a jgl object's or buffer's bytes before anything writes them: a 0×0 surface's bits, an 8-bit surface's first colours, a palette's colours before they are set, a sprite's pixels that its make does not copy | Zeros | The surface's bits and clip as the exe sees them, the 0×0 create's early return, the colours and pixels drawn |
+| [The replay's new slots for founded cities](#the-replays-new-slots-for-founded-cities) | The replay draws a turn in which a city is founded and its tiles' vector grows | Free slots | Which slot keeps each founded city's tile, and where a later territory change in the turn draws a city's mark again |
 
 ## Adding a case
 
@@ -721,3 +722,30 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** none: the tester's allocator gives both its runs the same blocks, and the shadow
   check's original of a function calls the hand-written heap as the function does
   (civ3/state/shadow_known.cpp has the constructor's `colours_serial`).
+
+## The replay's new slots for founded cities
+
+- **Where:** `replay_draw_turn`, 0x0058b900, the replay screen's drawing of a turn on its map
+  view, which its tick (0x0058d1d0) calls as the replay plays.
+- **When:** an entry of a city founded (kinds 0 and 1) finds no free slot among the tiles'
+  (`replay_city_tiles`, which the draw empties first) and their count of tiles
+  (`replay_city_tile_count`, 0x00c885c4) has reached their count of slots, as at the first
+  city founded in each turn. The draw then grows the slots by ten (`lava_resize`, 0x0058b9cf
+  and 0x0058ba89) with the pair at its esp+0x14 or esp+0x1c, 0x10 or 8 below its entry esp,
+  which nothing sets.
+- **Original:** fills the new slots with the leftover pair. A slot is free where its x is
+  below 0. With a negative leftover x, the next cities take the new slots one by one and the
+  count of tiles stays at 1, so that from the eleventh city of the turn each is written at
+  that count, over a kept city's tile, which a later territory change there then does not
+  mark again. With any other, the cities go at the count, which grows, the slots with it, and
+  none is written over; but a leftover pair that is a real tile is taken for a city's there,
+  after the cities' slots: a territory change at that tile draws a city's mark on it.
+- **Rewrite:** fills them with (-1, -1), free, as a razed city's slot is left (0x0058bb4c).
+- **Differs:** which slot keeps each founded city's tile, the count of tiles, when the slots
+  grow, and so where the heap's later blocks go. On the screen, only where the original's
+  leftover pair was a real tile changed in the turn, or the turn founded more than ten cities
+  and the leftover x was not negative. The stack poison's 0xa5 fills the slots as the rewrite
+  does, and the sessions play the same with it (docs/re/stack.md, "What the reads change").
+- **Known:** the tester's replay worlds give the original's frame the rewrite's pairs
+  (tools/tester/crates/gen-files/src/replay.rs, `DRAW_FILLS`), and so do the shadow check's
+  frame sets for the original's run of the draw (civ3/state/shadow_known.cpp).

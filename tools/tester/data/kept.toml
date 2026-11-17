@@ -3349,11 +3349,14 @@ rename = { frame = [], registers = [] }
 replay_add = { frame = [], registers = [] }
 replay_add_first_turn = { frame = [], registers = [] }
 replay_catch_up = { frame = [], registers = [] }
+replay_city_tiles_destroy = { frame = [], registers = [] }
+replay_city_tiles_initialize = { frame = [], registers = [] }
 replay_clear = { frame = [], registers = [] }
 replay_construct = { frame = [], registers = [] }
 replay_delete = { frame = [], registers = [] }
 replay_destroy = { frame = [], registers = [] }
 replay_destruct = { frame = [], registers = [] }
+replay_draw_turn = { frame = [], registers = [] }
 replay_entry_delete = { frame = [], registers = [] }
 replay_entry_destruct = { frame = [], registers = [] }
 replay_entry_read = { frame = [], registers = [] }
@@ -3371,8 +3374,6 @@ replay_turn_destruct = { frame = [], registers = [] }
 replay_turn_read = { frame = [], registers = [] }
 replay_turn_size = { frame = [], registers = [] }
 replay_turn_write = { frame = [], registers = [] }
-replay_vector_destroy = { frame = [], registers = [] }
-replay_vector_initialize = { frame = [], registers = [] }
 replay_write = { frame = [], registers = [] }
 request_redraw = { frame = [], registers = [] }
 reset_screens = { frame = [], registers = [] }
