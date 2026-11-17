@@ -15,6 +15,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <mutex>
 #include <vector>
 
@@ -193,8 +194,22 @@ void detach_thread() {
 	delete t;
 }
 
+namespace {
+
+// The call guard's fill below `top`, down to the TEB's stack limit: a raw
+// write, which leaves the stack audit's record of the bytes as it was.
+void scribble(Cpu& c, uint32_t top) {
+	if (!guest_call_scribble) return;
+	uint32_t floor;
+	std::memcpy(&floor, c.mem + c.fs_base + 8, 4);
+	const uint32_t n = top - floor < guest_call_scribble ? top - floor : guest_call_scribble;
+	std::memset(c.mem + top - n, 0xa5, n);
+}
+} // namespace
+
 uint32_t guest_call(Cpu& c, uint32_t addr, std::initializer_list<uint32_t> args, CallConv cc) {
 	const uint32_t saved_esp = c.esp;
+	scribble(c, saved_esp);
 	// Keep guest-visible register conventions: callee-saved registers are
 	// preserved by the guest; caller-saved ones may be clobbered.
 	const uint32_t ebx = c.ebx, esi = c.esi, edi = c.edi, ebp = c.ebp;
@@ -217,6 +232,7 @@ uint32_t guest_call(Cpu& c, uint32_t addr, std::initializer_list<uint32_t> args,
 		trap(c, addr, "stack imbalance after a call into guest code");
 	}
 	c.ebx = ebx; c.esi = esi; c.edi = edi; c.ebp = ebp;
+	scribble(c, saved_esp);
 	return c.eax;
 }
 

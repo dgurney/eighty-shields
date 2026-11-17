@@ -1046,6 +1046,7 @@ void copy_ended(uint32_t code) {
 	// The original's run is the reference: its hand-written callees leave the
 	// stack below their calls as they would without the call guard.
 	civ3::detail::scribble_width = 0;
+	rc::guest_call_scribble = 0;
 	platform::vfs::set_change_hook(copy_changing);
 	s.in_original = true;
 	s.copy_depth = depth;
