@@ -499,6 +499,8 @@
 #   a city at its size limit asks for the building that lifts it.
 # - stealthattack: saves/pacific_stealth_attack.SAV: the AI's stealth
 #   attacks on stacks, each choosing its target.
+# - wondergains: saves/rome_wonder_gains.SAV: a player whose wonders give
+#   its cities more improvements than its table's first buckets hold.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -1804,3 +1806,9 @@ session growthlimit 2 autosaves=0 save=saves/iroquois_growth_limit.SAV script=$g
 # choosing its target by their values (unit_ai_target_value, #367).
 stealthattack = $load;hash;key shift+RETURN;wait 20000;wait idle;hash;quit
 session stealthattack 2 autosaves=0 save=saves/pacific_stealth_attack.SAV script=$stealthattack
+# wondergains (#367): 2825 BC, Rome with nine wonders whose rules give it 18
+# improvements without building them. The load rebuilds the players' tables
+# of those improvements, and Rome's grows past its first 32 buckets at the
+# 18th key (player_hash_grow); the turn ended as railroad's.
+wondergains = $load;hash;key shift+RETURN;wait idle;key RETURN;wait idle;key RETURN;wait idle;hash;quit
+session wondergains 2 save=saves/rome_wonder_gains.SAV script=$wondergains

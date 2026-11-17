@@ -36201,8 +36201,6 @@ level = "native"
 
 # A player's table of improvements without building them: its slots 4, 8
 # and 0xc (civ3/game/player_hash.cpp); its others are #331's.
-# A player's table of improvements without building them: its slots 4, 8
-# and 0xc (civ3/game/player_hash.cpp); its others are #331's.
 [player_hash_allocate]
 address = 0x0056b8d0
 args = ["ecx=player-hash"]
