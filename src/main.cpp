@@ -14,6 +14,9 @@
 #endif
 
 #include <SDL3/SDL.h>
+#ifndef _WIN32
+#include <sys/resource.h>
+#endif
 #ifdef SDL_PLATFORM_IOS
 // SDL's main(), which starts UIKit and calls ours (as SDL_main) on the main thread.
 #include <SDL3/SDL_main.h>
@@ -25,6 +28,8 @@
 #endif
 
 #include <algorithm>
+#include <cerrno>
+#include <climits>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -40,6 +45,26 @@ namespace {
 	std::fprintf(stderr, "%s\nusage: Civ3Remaster [--game-dir <Civilization III Complete directory>]\n", msg);
 	std::exit(2);
 }
+
+#ifndef _WIN32
+// The game keeps each unit animation it has loaded open (about 270 files a
+// few turns into an ordinary game), which Windows' handle limit allows and a
+// macOS terminal's default of 256 doesn't: an open that fails leaves an
+// animation without its file, and drawing it crashes. macOS refuses a limit
+// above OPEN_MAX.
+void raise_open_file_limit() {
+	rlimit limit{};
+	if (getrlimit(RLIMIT_NOFILE, &limit) != 0) return;
+	rlim_t wanted = limit.rlim_max;
+#ifdef __APPLE__
+	wanted = std::min<rlim_t>(wanted, OPEN_MAX);
+#endif
+	if (limit.rlim_cur >= wanted) return;
+	limit.rlim_cur = wanted;
+	if (setrlimit(RLIMIT_NOFILE, &limit) != 0)
+		RC_WARN("cannot raise the open file limit to %llu: %s", static_cast<unsigned long long>(wanted), std::strerror(errno));
+}
+#endif
 
 fs::path self_dir() {
 	const char* base = SDL_GetBasePath();
@@ -198,6 +223,9 @@ namespace {
 
 int run(int argc, char** argv) {
 	set_log_level_from_env();
+#ifndef _WIN32
+	raise_open_file_limit();
+#endif
 	const std::optional<fs::path> bundled = bundled_conquests_dir();
 	const fs::path conquests = fs::weakly_canonical(find_conquests_dir(argc, argv, bundled));
 	std::error_code ec;
