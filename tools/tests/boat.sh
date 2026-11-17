@@ -68,19 +68,34 @@ if [[ ${1:-} == --remote || ${1:-} == --worker ]]; then
 		--native-profile) export CIV3R_NATIVE_PROFILE=$run/results/profile-native ;;
 		--state-proof) export CIV3R_STATE_PROOF=$run/results/state-proof ;;
 		--prefix-crosscheck) export CIV3R_PREFIX_REPLAY=1 CIV3R_PREFIX_CROSSCHECK=1 ;;
+		--call-scribble) export CIV3R_CALL_SCRIBBLE=1 ;;
 		*) forward+=("$arg") ;;
 		esac
 	done
 	set -- "${forward[@]}"
-	if [[ $mode == ranges ]]; then
-		build=$root/build-ranges
-		fresh=()
+	# A Clang build of the sandbox's, at `dir`, with the given options.
+	sandbox_build() {
+		local build=$root/$1 fresh=()
+		shift
 		if [[ -f $build/CMakeCache.txt ]] && ! rg -Fqx "CMAKE_HOME_DIRECTORY:INTERNAL=$repo" "$build/CMakeCache.txt"; then fresh=(--fresh); fi
 		cmake "${fresh[@]}" -S "$repo" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
 			-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-			-DCIV3_DIR="$CIV3_DIR" -DRECOMP_TARGET="$CARGO_TARGET_DIR" -DCIV3_SHADOW=ON
+			-DCIV3_DIR="$CIV3_DIR" -DRECOMP_TARGET="$CARGO_TARGET_DIR" "$@"
 		cmake --build "$build" --parallel "$CIV3R_JOBS"
-		tools/tests/ranges.sh "$build" "$run/results/ranges" "--merged=$run/results/ranges.bin" "$@"
+	}
+	if [[ $mode == ranges ]]; then
+		sandbox_build build-ranges -DCIV3_SHADOW=ON
+		tools/tests/ranges.sh "$root/build-ranges" "$run/results/ranges" "--merged=$run/results/ranges.bin" "$@"
+	elif [[ $mode == shadow ]]; then
+		# The shadow check needs a shadow build, which ranges' is.
+		sandbox_build build-ranges -DCIV3_SHADOW=ON
+		tools/tests/shadow.sh "$root/build-ranges" "$run/results/shadow" "$@"
+	elif [[ $mode == kept ]]; then
+		sandbox_build build-audit -DCIV3_STACK_AUDIT=ON -DCIV3_OVERRIDES=OFF
+		status=0
+		tools/tests/kept.sh "$root/build-audit" || status=$?
+		cp tools/tester/data/kept.toml "$run/results/kept.toml"
+		exit "$status"
 	elif [[ $mode == check ]]; then
 		builds=$run
 		if [[ ${1:-} == --reuse-builds=* ]]; then
@@ -133,8 +148,8 @@ fi
 
 sandbox=${1:-}
 mode=${2:-}
-if [[ -z $sandbox || ! $mode =~ ^(setup|check|tester|all|ranges|verified)$ ]]; then
-	echo "usage: tools/tests/boat.sh <sandbox-id> <setup|check|tester|all|ranges|verified> [test arguments]" >&2
+if [[ -z $sandbox || ! $mode =~ ^(setup|check|tester|all|ranges|shadow|kept|verified)$ ]]; then
+	echo "usage: tools/tests/boat.sh <sandbox-id> <setup|check|tester|all|ranges|shadow|kept|verified> [test arguments]" >&2
 	exit 2
 fi
 shift 2
