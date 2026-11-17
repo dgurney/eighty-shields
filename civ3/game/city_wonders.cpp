@@ -288,11 +288,13 @@ void wonder_golden_age(rc::Cpu& c, Player p) {
 namespace {
 
 // The wonder splash (wonder_movie_play's `this`, a window): its wonder,
-// city, the eye's animation (its phase, which the idle steps by a sixteenth
-// each 80 ms but while paused), whether the city cursor is set, its pictures (the background, the wonder's icon and the
-// eye's three), its text and the time it opened, and its two buttons, the
-// eye's and Close.
-constexpr uint32_t splash_building = 0x700, splash_started = 0x704, splash_paused = 0x708, splash_eye_phase = 0x70c,
+// city, the wonder's picture's fade-in (the level its draw tints the picture
+// by, wonder_splash_draw in civ3/ui/advisor_wonders.cpp, which the idle steps
+// by a sixteenth each 80 ms until the draw finds it at 1 and sets `faded`),
+// whether the city cursor is set, its pictures (the background, the wonder's
+// icon and the eye's three), its text, the time it opened or the fade last
+// stepped, and its two buttons, the eye's and Close.
+constexpr uint32_t splash_building = 0x700, splash_started = 0x704, splash_faded = 0x708, splash_fade = 0x70c,
                    splash_cursor_set = 0x710, splash_city = 0x1b58, splash_background = 0x574, splash_icon = 0x578,
                    splash_eye = 0x57c, splash_text = 0x600, splash_eye_button = 0xdb0, splash_close_button = 0x1484;
 constexpr uint32_t sprite_size = sizeof(civ3::SpriteLayout);
@@ -356,8 +358,8 @@ void wonder_movie_play(rc::Cpu& c, uint32_t self, int32_t building, City city) {
 	           globals::main_screen, 0, 0});
 	rc::wr32(c.mem, self + splash_city, city.addr);
 	rc::wr32(c.mem, self + splash_building, u32(building));
-	rc::wr32(c.mem, self + splash_eye_phase, 0);
-	rc::wr8(c.mem, self + splash_paused, 0);
+	rc::wr32(c.mem, self + splash_fade, 0);
+	rc::wr8(c.mem, self + splash_faded, 0);
 	rc::wr8(c.mem, self + splash_cursor_set, 0);
 	method_at(c, depth, civ3_pcx_read, surface, {resolve(globals::str_wonder_background), 0, 0, 0x100, 1});
 	rc::wr32(c.mem, self + splash_background, new_sprite());
@@ -486,15 +488,15 @@ void wonder_movie_button(Cpu& c, uint32_t self, int32_t id) {
 	close_splash(c, depth, self);
 }
 
-// Its idle (slot 0x118): the network polled, and the eye's phase stepped and
-// the window refreshed each 80 ms but while paused.
+// Its idle (slot 0x118): the network polled, and the picture's fade stepped
+// and the window refreshed each 80 ms until the fade is done.
 int32_t wonder_movie_idle(Cpu& c, uint32_t self) {
 	constexpr uint32_t depth = 8;
 	call_at(c, depth, civ3_mp_poll);
-	if (!rc::rd8(c.mem, self + splash_paused) &&
+	if (!rc::rd8(c.mem, self + splash_faded) &&
 	    import_at(c, depth, imports::timeGetTime) - rc::rd32(c.mem, self + splash_started) > 0x50) {
-		Field<float> phase(c.mem, self + splash_eye_phase);
-		phase = static_cast<float>(static_cast<double>(phase.get()) + 0.0625);
+		Field<float> fade(c.mem, self + splash_fade);
+		fade = static_cast<float>(static_cast<double>(fade.get()) + 0.0625);
 		virtual_at(c, depth, self, Window::refresh);
 		rc::wr32(c.mem, self + splash_started, import_at(c, depth, imports::timeGetTime));
 	}
