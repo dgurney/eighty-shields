@@ -1178,7 +1178,7 @@ void foreign_advisor_on_double(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) 
 		if (!in_box(c, self + S::leader_boxes + 0x10 * u32(k), x, y)) continue;
 		const auto p = [&] { return i32(c, self + S::compared + 4 * u32(k)); };
 		if (p() == -1 || !met(c, me(c), p())) continue;
-		if (rc::rd8(c.mem, globals::diplomacy_form_open)) {
+		if (rc::rd8(c.mem, globals::diplomacy_form_is_open)) {
 			if (p() == i32(c, globals::diplomacy_form_other)) call_virtual(c, rc::rd32(c.mem, self + 0x130), Window::close);
 			continue;
 		}

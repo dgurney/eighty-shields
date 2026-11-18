@@ -7,3 +7,4 @@ description = "The checks of each overrides state: invariants and real games' va
 
 [dependencies]
 civ3-gen.workspace = true
+civ3-recomp.workspace = true

@@ -536,11 +536,11 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("calloc", pointer("a block, or null", true));
     d.insert("realloc", pointer("a block, or null", true));
     d.insert("operator_new", pointer("a block, or null", true));
-    d.insert("jgl_operator_new", pointer("a block of jgl's heap, or null", true));
-    d.insert("jgl_malloc", pointer("a block of jgl's heap, or null", true));
+    d.insert("crt_operator_new", pointer("a block of jgl's heap, or null", true));
+    d.insert("crt_malloc", pointer("a block of jgl's heap, or null", true));
     // jgl's free (0x1004ebe0) returns nothing; a caller that ends on it (0x10048132's,
     // 0x100481ea's) returns what its _free_dbg's last call, the heap lock's release, left.
-    d.insert("jgl_free", span(-(1 << 0x1f), MOST, "what jgl's free leaves in eax, which returns nothing"));
+    d.insert("crt_free", span(-(1 << 0x1f), MOST, "what jgl's free leaves in eax, which returns nothing"));
     d.insert("building_civilopedia_kind", one_of(&[5, 0xa, 0xb], "its Civilopedia entry kind: 10 for a wonder, 11 for a small wonder, else 5"));
     d.insert("foreign_advisor_next_word_kind", span(0, 2, "the foreign advisor's next word's kind (0x3754), 0 to 2"));
     d.insert("player_leader_gender", span(0, 1, "a leader's gender"));

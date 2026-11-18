@@ -12,7 +12,8 @@
 //! than the record keeps, else n + 1 then n `s`:
 //!
 //! ```text
-//! "CIV3RNG2" (CIV3RNG1 omits the pointee provenance below)
+//! "CIV3RNG3", then sections to the file's end, each: u tag, u length, its bytes.
+//! A reader leaves out a section whose tag it does not know. Tag 1, the record:
 //! u strings, each: u length, its UTF-8 bytes
 //! str generated, u walks, u calls, u sessions
 //! u bases, each:
@@ -24,20 +25,28 @@
 //!             lo and hi are `s`, or the 8 little-endian bytes of a double
 //!             with flag 64 (lo) or 128 (hi): a float keeps every bit.
 //! u functions, each:
-//!     str name, u calls, u inputs, each:
-//!         str name, u n, u nulls, u pointers, u scalars, byte flags, then:
+//!     str module (its file), u entry, u calls, u inputs, each:
+//!         byte 0 and str name (eax, ecx, edx, s<n>), or byte 1 and u address,
+//!         u offset (a global's dword: the global's address and the offset in it),
+//!         u n, u nulls, u pointers, u scalars, byte flags, then:
 //!             1 s lo, 2 s hi, 4 values, 8 u pointees, each: str where, u n
 //!         u pointee-source, u pointers-in-source, u historical-sources, each:
 //!             u source, u pointers, u pointees, each: str where, u n
 //! ```
 //!
-//! Bases, fields, functions and inputs are in order, their names sorted: what one
-//! has not is an absent flag. `print` gives the file as text.
+//! Bases and fields are in order, their names sorted; functions by module and
+//! entry, inputs by kind, name, address and offset: what one has not is an absent
+//! flag. Functions and globals are by address so that a rename keeps their values:
+//! the parse names them as today's overrides.toml does (civ3_recomp::keys), and
+//! `print` gives the file as text with those names.
 
 use std::fmt::Write as _;
 
-pub const MAGIC: &[u8; 8] = b"CIV3RNG2";
-const LEGACY_MAGIC: &[u8; 8] = b"CIV3RNG1";
+use civ3_recomp::keys::{self, Input as Key, Keys};
+
+pub const MAGIC: &[u8; 8] = b"CIV3RNG3";
+/// The section of the record itself.
+const RECORD: u64 = 1;
 
 /// A field's or a limit's bound: an integer or a float, whose texts differ.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -216,11 +225,22 @@ impl Reader<'_> {
 }
 
 impl RawRecord {
-    /// Parses the file; panics on another, a file of the repository's own.
-    pub fn parse(data: &[u8]) -> RawRecord {
-        let versioned = data.starts_with(MAGIC);
-        assert!(versioned || data.starts_with(LEGACY_MAGIC), "not a ranges.bin");
-        let mut r = Reader { data, at: MAGIC.len() };
+    /// Parses the file, its functions and inputs named as `keys` names them; panics
+    /// on another, a file of the repository's own (`recomp ranges convert` writes one
+    /// of an older format in this one).
+    pub fn parse(data: &[u8], keys: &Keys) -> RawRecord {
+        assert!(data.starts_with(MAGIC), "not a ranges.bin of format {}", MAGIC.escape_ascii());
+        let mut sections = Reader { data, at: MAGIC.len() };
+        let mut record = None;
+        while sections.at < data.len() {
+            let (tag, n) = (sections.u(), sections.u() as usize);
+            if tag == RECORD {
+                record = Some(&data[sections.at..sections.at + n]);
+            }
+            sections.at += n;
+        }
+        let data = record.expect("ranges.bin has its record's section");
+        let mut r = Reader { data, at: 0 };
         let count = r.u() as usize;
         let mut ends = Vec::with_capacity(count);
         let mut text = Vec::new();
@@ -268,10 +288,18 @@ impl RawRecord {
             out.bases.push(Base { name, parent, kind, addr, n, offset, size, dims, fields });
         }
         for _ in 0..r.u() {
-            let (name, calls) = (r.u() as u32, r.u());
+            let module = keys::module_index(out.str(r.u() as u32)).expect("ranges.bin's modules are the modules");
+            let key = (module, r.u() as u32);
+            let name = out.add(keys.function_text(key.0, key.1));
+            let calls = r.u();
             let from = out.inputs.len() as u32;
             for _ in 0..r.u() {
-                let (name, n, nulls, pointers, scalars) = (r.u() as u32, r.u(), r.u(), r.u(), r.u());
+                let input = match r.byte() {
+                    0 => Key::Slot(out.str(r.u() as u32).to_owned()),
+                    _ => Key::Global { address: r.u() as u32, offset: r.u() as u32 },
+                };
+                let name = out.add(keys.input_text(key, &input));
+                let (n, nulls, pointers, scalars) = (r.u(), r.u(), r.u(), r.u());
                 let flags = r.byte();
                 let lo = (flags & 1 != 0).then(|| r.s());
                 let hi = (flags & 2 != 0).then(|| r.s());
@@ -284,15 +312,13 @@ impl RawRecord {
                     }
                     (at, out.pointees.len() as u32)
                 });
-                let (pointee_source, pointee_pointers) = if versioned { (r.u() as u32, r.u()) } else { (0, pointers) };
+                let (pointee_source, pointee_pointers) = (r.u() as u32, r.u());
                 let mut historical_pointees = 0;
-                if versioned {
+                for _ in 0..r.u() {
+                    let (_source, _pointers) = (r.u(), r.u());
                     for _ in 0..r.u() {
-                        let (_source, _pointers) = (r.u(), r.u());
-                        for _ in 0..r.u() {
-                            let (_place, count) = (r.u(), r.u());
-                            historical_pointees += count;
-                        }
+                        let (_place, count) = (r.u(), r.u());
+                        historical_pointees += count;
                     }
                 }
                 out.inputs.push(Input { name, n, nulls, pointers, scalars, lo, hi, values, pointees, pointee_source, pointee_pointers, historical_pointees });
@@ -300,8 +326,19 @@ impl RawRecord {
             let inputs = (from, out.inputs.len() as u32);
             out.functions.push(Function { name, calls, inputs });
         }
-        assert_eq!(r.at, data.len(), "ranges.bin has bytes after its end");
+        assert_eq!(r.at, data.len(), "ranges.bin's record has bytes after its end");
+        // By name, as function() looks them up.
+        let mut functions = std::mem::take(&mut out.functions);
+        functions.sort_by(|a, b| out.str(a.name).cmp(out.str(b.name)));
+        out.functions = functions;
         out
+    }
+
+    /// A string added to the table, for a name that the file keys by address.
+    fn add(&mut self, text: String) -> u32 {
+        self.text.extend_from_slice(text.as_bytes());
+        self.ends.push(self.text.len() as u32);
+        self.ends.len() as u32 - 1
     }
 
     /// A string of the table.

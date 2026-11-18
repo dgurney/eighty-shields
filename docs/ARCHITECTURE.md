@@ -323,6 +323,11 @@ The recompiler refuses a global outside the image's data, and two whose
 bytes overlap: one thing has one name. A global whose parts are named too
 says so (`container = true`), and a second name for the same bytes, a vtable
 or string the linker folded, names the first and why (`alias = { of, why }`).
+A function and a global have names of their own, and so do the checkout's
+other names of an address: the test-only overrides.toml, the tester's tables
+of the game's functions and the hand-written code's constants of an address
+take overrides.toml's name of it, and no name is two addresses' (`recomp
+names`, a ctest test, and the tester at its start: `crates/recomp/src/unique.rs`).
 A container whose C++ layout is known gives it (`container = { type, header,
 prefix }`): each global it holds is then the field its name gives (after the
 prefix), and the recompiler writes a `static_assert` of that field's offset and

@@ -20,7 +20,7 @@ pub fn input(w: &str) -> Option<&'static str> {
         "g:save_major" => "an older save's format, which the load reads (civ3/game/city.cpp, player.cpp: the save version's checks)",
         "g:save_minor" => "an older save's format, which the load reads (civ3/game/city.cpp, player.cpp: the save version's checks)",
         "g:scenario_old_format" => "a scenario of an older format (PTW's, the original's), which the BIC reader takes (civ3/game/biq/scenario_file.cpp, a version below 12.03; biq/terrain.cpp, 12 TERR records)",
-        "g:diplomacy_form_open" => "the diplomacy form's open byte (the form at 0x00a35200, +0xea7), which its opening sets (0x0050722e, 0x0050b451) and its close clears (0x005056c4, 0x00505daa): a tech, an era or a government that a deal gives while the form is open",
+        "g:diplomacy_form_is_open" => "the diplomacy form's open byte (the form at 0x00a35200, +0xea7), which its opening sets (0x0050722e, 0x0050b451) and its close clears (0x005056c4, 0x00505daa): a tech, an era or a government that a deal gives while the form is open",
         "g:mp_diplomacy_busy" => "player 11's byte of the per-player flags at 0x0074d092, which a click on the screen player's box toggles (0x00555e18, indexed by screen_player) in a game of 12 players or more",
         "g:conquests_scenario_list_made" => "Conquests!' search's list, made at the search's first call: the Campaigns screen's draw (0x004aa390) searches again at each draw, through 0x004aaa70",
         _ => return None,

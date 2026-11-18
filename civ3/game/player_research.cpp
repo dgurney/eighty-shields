@@ -423,7 +423,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 	Field<uint32_t>(c.mem, list) = globals::picker_vtable;
 	const auto multiplayer_at = [&] { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0; };
 	const auto text_param = [&](uint32_t i, uint32_t text) { call_at(c, depth, civ3_text_param_string, {i, text, ~0u, ~0u}); };
-	if (human(c, p) && Field<uint8_t>(c.mem, globals::diplomacy_form_open) == 0 && !multiplayer_at()) {
+	if (human(c, p) && Field<uint8_t>(c.mem, globals::diplomacy_form_is_open) == 0 && !multiplayer_at()) {
 		const uint32_t popup = shown_on = call_at(c, depth, civ3_get_popup_form);
 		int32_t reached = 0;
 		if (goal_reached) {

@@ -713,6 +713,17 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, programs: &[Pro
             ov.name
         );
     }
+    // kept.toml names hand-written functions: one that no overrides.toml has is a
+    // function renamed since the stack audit, whose frame's reads would go unread.
+    let mut stale: Vec<&String> = g.kept.hand_written.keys().filter(|n| !g.all_names.contains_key(*n) && !j.all_names.contains_key(*n)).collect();
+    stale.sort();
+    assert!(
+        stale.is_empty(),
+        "tools/tester/data/kept.toml: [hand-written] has {stale:?}, which no overrides.toml names: rename them with their functions, or rerun the stack audit (docs/re/stack.md)"
+    );
+    // One name per address, in overrides.toml, the metadata, the generators' tables
+    // and the hand-written code (the recompiler's unique.rs, `recomp names`).
+    civ3_recomp::unique::check(root, &[(0, &source.img), (1, &jgl_source.img)]).unwrap_or_else(|e| panic!("{}", e.0));
     let masked = masked_readers(root);
     let pattern = filter.map(Regex::new);
     // A filtered run makes a dedicated test only if the filter can pick it: the others'

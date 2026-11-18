@@ -5,7 +5,8 @@
 //!
 //! `recomp report` is the readable source's progress report, `recomp audit` the
 //! stack audit's, `recomp heap-audit` the heap audit's, `recomp value-coverage` what
-//! the value hash leaves out, `recomp ranges` the record of real games' values, `recomp handwritten-sources <repo> [<module>]` the hand-written
+//! the value hash leaves out, `recomp ranges` the record of real games' values, `recomp
+//! names` the check of one name per address (unique.rs), `recomp handwritten-sources <repo> [<module>]` the hand-written
 //! code's files, a line each, `recomp trim-ghidra` the metadata of a
 //! Ghidra export, and `recomp dump <file>` any of the binary files as text.
 
@@ -17,7 +18,7 @@ use civ3_recomp::overrides::{self, Overrides};
 use civ3_recomp::pe::Image;
 use civ3_recomp::util::{RecompileError, Res, basename, read_file, read_text};
 use civ3_recomp::{
-    audit, cache, heap_audit, libraries, ranges, registers, report, value_coverage,
+    audit, cache, heap_audit, libraries, ranges, registers, report, unique, value_coverage,
 };
 use md5::{Digest, Md5};
 use std::time::Instant;
@@ -122,6 +123,13 @@ fn recompile(argv: &[String]) -> i32 {
             // them once their entries are hand-written is not recompiled, and
             // what their original code writes is left out of the state hash,
             // with overrides or without.
+            if let Some(p) = &overrides_path {
+                // overrides.toml's names in place of the metadata's (unique.rs).
+                let mut named = unique::Named::default();
+                named.add_file(p)?;
+                unique::check_metadata(&metadata_path, &named, &metadata)?;
+                overrides::name_functions(&mut prog, &ovr);
+            }
             let module = civ3_recomp::module::Module::of(&input).ok();
             let is_exe = module.is_some_and(|m| m.is_exe());
             // A name is one function's in all the modules, so that the shadow
@@ -251,9 +259,11 @@ usage: recomp --input <pe> --metadata <meta> --prefix <prefix> --out <dir> [--ov
        recomp heap-audit <exe> <logs> [--markdown <file>] [--out <file>]
        recomp value-coverage <exe> <dir> [--out <file>] [--top N]
        recomp ranges probes <exe>
-       recomp ranges merge [--out <file>] [--onto <record>] <session>...
+       recomp ranges merge [--out <file>] [--onto <record>] [--older <module>=<toml>] <session>...
+       recomp ranges convert <record> <out> [--older <module>=<toml>]...
        recomp evidence <exe> <jgl.dll> [--prune]
        recomp scratch <pe> <start> <end>
+       recomp names <exe>
        recomp handwritten-sources <repo> [jgl.dll]
        recomp trim-ghidra <export> <binary> <meta>
        recomp dump <file>";
@@ -272,6 +282,7 @@ fn main() {
         Some("value-coverage") => value_coverage::main(rest),
         Some("ranges") => ranges::main(rest),
         Some("evidence") => civ3_recomp::evidence::main(rest),
+        Some("names") => unique::main(rest),
         Some("scratch") => civ3_recomp::scratch::main(rest),
         Some("handwritten-sources") if rest.len() == 1 || rest.len() == 2 => {
             // The exe's civ3/, or the folder of the module named second (module.rs).

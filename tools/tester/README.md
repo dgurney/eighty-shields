@@ -539,12 +539,29 @@ an address revokes the old identity. Vtables are checked too, including on cache
 answers; an object without a provable lifetime is recorded as unknown. Static
 objects and their embedded fields keep their fixed identity.
 
-`CIV3RNG2` keeps pointee observations in recorder-version cohorts. Unversioned
+The record keeps pointee observations in recorder-version cohorts. Unversioned
 records are retained as historical evidence, together with all their numeric
 bounds, but cannot establish a pointer's object type. New recordings replace
 that input's active pointee cohort; unknown pointers count in its denominator,
 so partial identification cannot establish a unique type. `recomp dump` retains
-the historical cohorts for inspection. Legacy `CIV3RNG1` files remain readable.
+the historical cohorts for inspection.
+
+The file (`CIV3RNG3`, `crates/gen-checks/src/record.rs`) keys a function by its
+module and entry and a global input by the address of the global its
+overrides.toml key names and the offset in it (`crates/recomp/src/keys.rs`):
+renaming either in overrides.toml changes nothing in the file, and its values
+are found under the new name. Everything that reads it names them as today's
+overrides.toml does: the merge, the check and `recomp dump`, which prints a key
+that no name has as its address (`g:@0x009fd850`). The sessions' records name
+them, as the game knows them, and the merge resolves those names at once with
+the same checkout's overrides.toml. The file is a list of tagged sections, of
+which a reader leaves out those it does not know, so a later format adds one.
+`recomp ranges convert <old> <new> [--older <module>=<overrides.toml>]...` writes
+a record of the formats before (`CIV3RNG2`, `CIV3RNG1`), which keyed them by
+name, in this one: its names resolve through today's overrides.toml, then
+through the older ones given (`git show <commit>:civ3/overrides.toml`), and two
+names of one address (a global renamed since) become one input, their values
+summed as a merge sums sessions.
 
 Each state of an overrides test is checked as it is made, after the
 invariants, on what it writes after the image's globals: its function's

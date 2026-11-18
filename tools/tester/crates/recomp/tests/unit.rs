@@ -4413,3 +4413,88 @@ mod evidence {
         assert_eq!(o.errors, ["limits.toml: [target:s1]'s why rests on a sample, not on the game's code: \"1, as the record of real games has it\""]);
     }
 }
+
+mod one_name_per_address {
+    use super::*;
+    use civ3_recomp::unique::{Counts, Named, check_metadata, check_sources};
+
+    const TOML: &str = "[globals]\nvtable = { address = 0x405010 }\n[draw]\naddress = 0x404000\nlevel = \"native\"\n";
+
+    fn names(dir: &TempDir, files: &[&str]) -> Res<Named> {
+        let mut named = Named::default();
+        for (k, text) in files.iter().enumerate() {
+            let path = dir.join(&format!("{k}.toml"));
+            std::fs::write(&path, text).unwrap();
+            named.add_file(&path)?;
+        }
+        Ok(named)
+    }
+
+    fn sources(named: Named, rust: &str, cpp: &str) -> Res<Counts> {
+        let img = image(&[]);
+        let all = [named, Named::default()];
+        check_sources(&all, &[(0, &img)], &[("tables.rs".into(), rust.into())], &[("code.cpp".into(), cpp.into())])
+    }
+
+    // overrides.toml gives a function's name to no global, and its entry to none.
+    #[test]
+    fn a_function_and_a_global_are_two_things() {
+        let dir = TempDir::new();
+        names(&dir, &[TOML]).unwrap();
+        let with = |g: &str| TOML.replace("[draw]", &format!("{g}\n[draw]"));
+        assert_err(names(&dir, &[&with("draw = { address = 0x405020 }")]), r"\[draw\] is a function's name and a global's");
+        assert_err(names(&dir, &[&with("paint = { address = 0x404000 }")]), r"\[draw\] is at 00404000, which is global paint's address");
+    }
+
+    // A second name of a place fails unless it is an alias of the same bytes; the
+    // test-only file names the game's places as the game's does.
+    #[test]
+    fn a_second_name_is_an_alias_or_fails() {
+        let dir = TempDir::new();
+        let second = TOML.replace("[draw]", "vtable_copy = { address = 0x405010 }\n[draw]");
+        assert_err(names(&dir, &[&second]), "globals vtable .* and vtable_copy .* overlap");
+        let alias = TOML.replace("[draw]", "vtable_copy = { address = 0x405010, alias = { of = \"vtable\", why = \"folded\" } }\n[draw]");
+        names(&dir, &[&alias]).unwrap();
+        let other = "[globals]\nother_vtable = { address = 0x405010 }\n";
+        assert_err(names(&dir, &[TOML, other]), "other_vtable is 0x00405010, which is vtable too");
+        let paint = "[paint]\naddress = 0x404000\nlevel = \"native\"\n";
+        assert_err(names(&dir, &[TOML, paint]), "paint is 0x00404000, which is draw too");
+        let moved = "[globals]\nvtable = { address = 0x405020 }\n";
+        assert_err(names(&dir, &[TOML, moved]), "vtable is 0x00405020, and 0x00405010 has that name too");
+        names(&dir, &[TOML, "[globals]\nvtable = { address = 0x405010 }\n"]).unwrap();
+    }
+
+    // The tester's tables and the hand-written code's constants name an address as
+    // overrides.toml does; the tables give an address one name.
+    #[test]
+    fn tables_and_constants_name_it_as_overrides_toml_does() {
+        let dir = TempDir::new();
+        let alias = TOML.replace("[draw]", "vtable_copy = { address = 0x405010, alias = { of = \"vtable\", why = \"folded\" } }\n[draw]");
+        let named = || names(&dir, &[&alias]).unwrap();
+        sources(named(), "t.stub(0x00404000, \"draw\"); (0x00405010, \"vtable_copy\"), (0x00404100, \"fill\")", "").unwrap();
+        assert_err(sources(named(), "t.stub(0x00404000, \"paint\");", ""), "tables.rs:1: paint names 0x00404000, which overrides.toml names draw");
+        assert_err(sources(named(), "\n(0x00404100, \"draw\")", ""), "tables.rs:2: draw names 0x00404100, but it is overrides.toml's name of 0x00404000");
+        assert_err(sources(named(), "(0x00404100, \"fill\"), (0x00404100, \"clear\")", ""), "clear names 0x00404100, which tables.rs:1 names fill");
+        assert_err(sources(named(), "(0x00404100, \"fill\"), (0x00404200, \"fill\")", ""), "fill names 0x00404200, and 0x00404100");
+        let cpp = "// paint (0x00404000)\nconstexpr uint32_t draw = 0x00404000, flag = 0x00404800;\nf(0x00404100, \"0x00404000\");\n";
+        // overrides.toml's three names and the constant draw.
+        assert_eq!(sources(named(), "", cpp).unwrap(), Counts { checked: 4, unnamed: 1, bare: 1 });
+        assert_err(sources(named(), "", "constexpr uint32_t paint = 0x00404000;"), "code.cpp:1: paint names 0x00404000, which overrides.toml names draw");
+        // A number outside the images is no address.
+        sources(named(), "(0x00900000, \"draw\")", "constexpr uint32_t draw = 0x40000000;").unwrap();
+    }
+
+    // The metadata's names are superseded where overrides.toml names the address,
+    // and are none of its names of other addresses.
+    #[test]
+    fn metadata_names_are_not_overrides_names_of_others() {
+        let dir = TempDir::new();
+        let named = names(&dir, &[TOML]).unwrap();
+        check_metadata("x.meta", &named, &metadata(&[named_fn(0x404000, "_draw"), named_fn(0x404100, "_fill")])).unwrap();
+        assert_err(check_metadata("x.meta", &named, &metadata(&[named_fn(0x404100, "draw")])), "draw at 0x00404100 .overrides.toml's at 0x00404000.");
+    }
+
+    fn named_fn(va: u32, name: &str) -> MetaFunction {
+        super::named(va, name)
+    }
+}

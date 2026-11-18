@@ -84,7 +84,7 @@ fn bytes(mut bases: Vec<B>, inputs: Vec<I>) -> Vec<u8> {
         }
     }
     bases.sort_by_key(|b| b.name);
-    let mut strings: Vec<&str> = vec!["", "f"];
+    let mut strings: Vec<&str> = vec!["", "Civ3Conquests.exe"];
     for b in &bases {
         strings.push(b.name);
         strings.push(b.parent);
@@ -95,7 +95,7 @@ fn bytes(mut bases: Vec<B>, inputs: Vec<I>) -> Vec<u8> {
         strings.extend(i.pointees.iter().map(|p| p.0));
     }
     let id = |text: &str| strings.iter().position(|x| *x == text).unwrap() as u64;
-    let mut out = b"CIV3RNG2".to_vec();
+    let mut out = Vec::new();
     u(&mut out, strings.len() as u64);
     for text in &strings {
         u(&mut out, text.len() as u64);
@@ -135,11 +135,23 @@ fn bytes(mut bases: Vec<B>, inputs: Vec<I>) -> Vec<u8> {
     }
     u(&mut out, !inputs.is_empty() as u64);
     if !inputs.is_empty() {
-        u(&mut out, id("f"));
+        u(&mut out, id("Civ3Conquests.exe"));
+        u(&mut out, F_ENTRY);
         u(&mut out, 3);
         u(&mut out, inputs.len() as u64);
         for i in &inputs {
-            u(&mut out, id(i.name));
+            match i.name.strip_prefix("g:") {
+                Some(_) => {
+                    // The only global of the fixture's keys.
+                    out.push(1);
+                    u(&mut out, GUARD);
+                    u(&mut out, 0);
+                }
+                None => {
+                    out.push(0);
+                    u(&mut out, id(i.name));
+                }
+            }
             for v in [i.n, i.nulls, i.pointers, i.scalars] {
                 u(&mut out, v);
             }
@@ -159,11 +171,40 @@ fn bytes(mut bases: Vec<B>, inputs: Vec<I>) -> Vec<u8> {
             u(&mut out, 0);
         }
     }
-    out
+    let mut file = b"CIV3RNG3".to_vec();
+    u(&mut file, 1);
+    u(&mut file, out.len() as u64);
+    file.extend(out);
+    file
+}
+
+/// The fixture's function f, and the global guard that its state sets.
+const F_ENTRY: u64 = 0x401000;
+const GUARD: u64 = 0x500100;
+
+/// The names of the fixture's keys, as an overrides.toml gives them: `function` at
+/// F_ENTRY, which sets `global` at GUARD.
+fn keys_named(function: &str, global: &str) -> civ3_recomp::keys::Keys {
+    let text = format!("[globals]\n{global} = {{ address = {GUARD:#x} }}\n[{function}]\naddress = {F_ENTRY:#x}\nlevel = \"native\"\nglobals = {{ {global} = \"int\" }}\n");
+    let mut keys = civ3_recomp::keys::Keys::default();
+    keys.add(0, "test.toml", &civ3_recomp::overrides::parse_table(&text).unwrap()).unwrap();
+    keys
 }
 
 fn record(bases: Vec<B>, inputs: Vec<I>) -> &'static Record {
-    Box::leak(Box::new(Record::parse(&bytes(bases, inputs))))
+    Box::leak(Box::new(Record::parse(&bytes(bases, inputs), &keys_named("f", "guard"))))
+}
+
+// The file keys a function and a global by address: renamed in overrides.toml,
+// they keep their values under the new names.
+#[test]
+fn a_rename_keeps_the_values() {
+    let guard = I { name: "g:guard", n: 2, scalars: 2, lo: Some(-3), hi: Some(5), ..I::default() };
+    let data = bytes(Vec::new(), vec![guard]);
+    let raw = RawRecord::parse(&data, &keys_named("city_grow", "growth_cap"));
+    assert!(raw.function("f").is_none());
+    let input = raw.function("city_grow").and_then(|f| raw.input(f, "g:growth_cap")).expect("the renamed global's values");
+    assert_eq!((input.n, input.scalars, input.lo, input.hi), (2, 2, Some(-3), Some(5)));
 }
 
 /// What the check finds of `st` for a function of one pointer argument in ecx.

@@ -109,6 +109,7 @@ without a long run. How to run each check, what it answers and the build it need
 | What reads dead stack, scratch registers or unset heap, and does it change the game? | `tools/tests/tool.sh golden audit`, `stack-poison.sh`, `stack-bisect.sh` | `docs/re/stack.md`, `docs/re/heap.md` |
 | What does a hand-written function keep of its original's frame (`kept.toml`)? | `tools/tests/kept.sh` | `docs/re/stack.md`, "The runs" |
 | Do `areas.toml`'s `done` and `rest` match the code and the issues? | `tools/tests/areas-issues.sh` | "Tools" below |
+| Does every address have one name, and every name one address? | `recomp names <exe>` (ctest's `names_unique`) | `docs/testing.md`, "The instruments" |
 | How fast does a build play, and does it play the same game? | `tools/tests/bench.sh <build> [session ...]` | its header |
 | Does it pass on arm64, or on another machine? | `tools/tests/container.sh`, `tools/tests/boat.sh` | `docs/testing.md` |
 

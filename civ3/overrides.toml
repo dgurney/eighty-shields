@@ -743,7 +743,7 @@ scenario_screen_vtable = { address = 0x0066eab0, size = 4 }
 scenario_screen_part_vtable = { address = 0x0066ea98, size = 4 }
 # The diplomacy form's byte that it is open (the form's 0xea7), which
 # keeps the person's research and era popups away meanwhile.
-diplomacy_form_open = { address = 0x00a360a7, size = 1 }
+diplomacy_form_is_open = { address = 0x00a360a7, size = 1 }
 # The tech tree's screen (its class's vtable 0x0066f420), also the object
 # of tech_picture, and the advisors' screens (advisors_open's).
 tech_tree = { address = 0x00c91cf0 }
@@ -11539,7 +11539,7 @@ recompiled = true
 [player_unlock_technology]
 address = 0x00561860
 args = ["ecx=phase-player", "phase-tech-known", "bool", "bool", "bool"]
-globals = { map = "map-world", screen_player = "only-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_open = "only-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_is_open = "only-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 states = 512
@@ -11649,7 +11649,7 @@ level = "native"
 [player_choose_research]
 address = 0x005625d0
 args = ["ecx=phase-player", "goal-reached"]
-globals = { map = "map-world", screen_player = "only-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_open = "only-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_is_open = "only-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 level = "native"
 
 # What a person's choice calls: the AI's suggestion, the era's name, the
@@ -11982,7 +11982,7 @@ level = "native"
 [player_enter_new_era]
 address = 0x0055e190
 args = ["ecx=phase-player", "only-of:1", "bool"]
-globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_open = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_is_open = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -11995,14 +11995,14 @@ level = "native"
 [player_barbarian_uprising]
 address = 0x0055fd00
 args = ["ecx=phase-player"]
-globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_open = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_is_open = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
 [main_screen_new_government_available]
 address = 0x004dc8e0
 args = ["ecx=phase-main-screen", "phase-tech-known"]
-globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_open = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_is_open = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -24753,147 +24753,147 @@ level = "native"
 [trade_reset]
 address = 0x005ab410
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
 returns = "none"
 level = "native"
 
 [trade_button]
 address = 0x005ab660
 args = ["ecx=trade-form", "trade-id"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_arrange]
 address = 0x005ab680
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_paint]
 address = 0x005ab880
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_heading]
 address = 0x005ab930
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_resources]
 address = 0x005aba50
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_connected]
 address = 0x005abba0
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_unconnected]
 address = 0x005abdc0
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_civs]
 address = 0x005ac050
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_click]
 address = 0x005ac6d0
 args = ["ecx=trade-form", "trade-x", "trade-y"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_right_click]
 address = 0x005ac7f0
 args = ["ecx=trade-form", "trade-x", "trade-y"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_received]
 address = 0x005aca80
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_spare]
 address = 0x005ace20
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_unused]
 address = 0x005ad0a0
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_city_goods]
 address = 0x005ad320
 args = ["ecx=trade-form", "trade-box", "trade-box-city"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_draw_civ]
 address = 0x005ad6a0
 args = ["ecx=trade-form", "trade-box", "trade-other"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_move]
 address = 0x005ad980
 args = ["ecx=trade-form", "trade-x", "trade-y"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_scrolled]
 address = 0x005af640
 args = ["ecx=trade-form", "trade-scroll", "trade-position"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_double_click]
 address = 0x005afbd0
 args = ["ecx=trade-form", "trade-x", "trade-y"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_wheel]
 address = 0x005afd40
 args = ["ecx=trade-form", "trade-delta", "trade-x", "trade-y"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "none"
 level = "native"
 
 [trade_busy]
 address = 0x005b02d0
 args = ["ecx=trade-form"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "al"
 level = "native"
 
@@ -24939,35 +24939,35 @@ level = "native"
 [trade_explain_received]
 address = 0x005adb20
 args = ["ecx=trade-form", "trade-x", "trade-y", "bool"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "al"
 level = "native"
 
 [trade_explain_spare]
 address = 0x005ae060
 args = ["ecx=trade-form", "trade-x", "trade-y", "bool"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "al"
 level = "native"
 
 [trade_explain_unused]
 address = 0x005ae460
 args = ["ecx=trade-form", "trade-x", "trade-y", "bool"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "al"
 level = "native"
 
 [trade_explain_city]
 address = 0x005ae8a0
 args = ["ecx=trade-form", "trade-x", "trade-y", "bool"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "al"
 level = "native"
 
 [trade_explain_civ]
 address = 0x005aeb80
 args = ["ecx=trade-form", "trade-x", "trade-y", "bool"]
-globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_is_open = "only-of:0,0,0,1" }
 returns = "al"
 level = "native"
 

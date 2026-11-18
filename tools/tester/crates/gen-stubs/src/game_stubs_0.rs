@@ -29,10 +29,10 @@ fn game_stubs_0_0(t: &mut Tables) {
     // 0x1004e0a0, 0x1004ebe0), which needs the heap that the DLL's startup sets up
     // as the exe's does: the same stubs, under their own names, which
     // jgl/overrides.toml's crt_* take.
-    t.game("jgl_operator_new", g(1, cat(&[&l(&["mov ecx, dword ptr [esp+4]"]), &alloc(false), &l(&["ret"])])).game());
-    t.game("jgl_operator_delete", g(1, l(&["mov eax, 1", "ret"])).game());
-    t.game("jgl_malloc", g(1, cat(&[&l(&["mov ecx, dword ptr [esp+4]"]), &alloc(false), &l(&["ret"])])).game());
-    t.game("jgl_free", g(1, l(&["mov eax, 1", "ret"])).game());
+    t.game("crt_operator_new", g(1, cat(&[&l(&["mov ecx, dword ptr [esp+4]"]), &alloc(false), &l(&["ret"])])).game());
+    t.game("crt_operator_delete", g(1, l(&["mov eax, 1", "ret"])).game());
+    t.game("crt_malloc", g(1, cat(&[&l(&["mov ecx, dword ptr [esp+4]"]), &alloc(false), &l(&["ret"])])).game());
+    t.game("crt_free", g(1, l(&["mov eax, 1", "ret"])).game());
     // A new block of the size, whose bytes it leaves, or 0: the heap's
     // blocks are not the game's, so there is nothing to copy.
     t.game("realloc", g(2, cat(&[&l(&["mov ecx, dword ptr [esp+8]"]), &alloc(false), &l(&["ret"])])).game());

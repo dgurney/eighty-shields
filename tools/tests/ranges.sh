@@ -8,6 +8,9 @@
 # <out>/golden.hashes, and adds the records to tools/tester/data/ranges.bin (or
 # writes them to the file of --merged=). It adds rather than replaces: a record is
 # a sample, and how many walks a session gets decides how much of it they see.
+# The file keys a function and a global by address, so a function or global
+# renamed in overrides.toml keeps its values; a session's record names them,
+# and the merge resolves those names with this checkout's overrides.toml.
 # A field the code has renamed since keeps its old name's values: where a
 # session names a field of a base of the same type, offset, size and
 # dimensions' strides otherwise, the merge joins the older name's values to the

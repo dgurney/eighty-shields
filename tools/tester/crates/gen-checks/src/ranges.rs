@@ -183,6 +183,12 @@ pub fn data_path() -> String {
     format!("{REPO}/tools/tester/data/ranges.bin")
 }
 
+/// The names of the record's functions and globals, which it keys by address: the
+/// checkout's overrides.toml's.
+pub fn keys() -> civ3_recomp::keys::Keys {
+    civ3_recomp::keys::Keys::load(std::path::Path::new(REPO)).unwrap_or_else(|e| panic!("{}", e.0))
+}
+
 /// The hand-written functions of the C runtime (civ3/crt/), by their
 /// overrides.toml names.
 pub fn crt_functions() -> &'static HashSet<String> {
@@ -478,8 +484,8 @@ pub struct Record {
 }
 
 impl Record {
-    pub fn parse(data: &[u8]) -> Record {
-        Record { raw: RawRecord::parse(data), tables: OnceLock::new() }
+    pub fn parse(data: &[u8], keys: &civ3_recomp::keys::Keys) -> Record {
+        Record { raw: RawRecord::parse(data, keys), tables: OnceLock::new() }
     }
 
     fn tables(&self) -> &Tables {
@@ -777,7 +783,7 @@ fn make_walk(rec: &RawRecord, id: usize, counts: &HashMap<String, (Option<&'stat
 pub fn record() -> Option<&'static Record> {
     static RECORD: OnceLock<Option<Record>> = OnceLock::new();
     RECORD
-        .get_or_init(|| std::fs::read(data_path()).ok().map(|data| Record::parse(&data)))
+        .get_or_init(|| std::fs::read(data_path()).ok().map(|data| Record::parse(&data, &keys())))
         .as_ref()
 }
 

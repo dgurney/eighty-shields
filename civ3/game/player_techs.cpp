@@ -137,7 +137,7 @@ int32_t wrap(bool wraps, int32_t size, int32_t v) {
 }
 
 int32_t screen_player(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::screen_player); }
-bool diplomacy_open(const Cpu& c) { return Field<uint8_t>(c.mem, civ3::globals::diplomacy_form_open) != 0; }
+bool diplomacy_open(const Cpu& c) { return Field<uint8_t>(c.mem, civ3::globals::diplomacy_form_is_open) != 0; }
 template <class T> Field<T> nth(const Cpu& c, uint32_t first, int32_t q) { return {c.mem, first + u32(q) * player_size}; }
 uint32_t player_at(int32_t q) { return civ3::globals::players + u32(q) * player_size; }
 

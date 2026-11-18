@@ -56,7 +56,7 @@ struct DiplomacyFormLayout {
 	uint8_t drawn_table;               // 0x0ea4
 	uint8_t drawn_advice;              // 0x0ea5
 	uint8_t drawn_expressions;         // 0x0ea6
-	uint8_t open;                      // 0x0ea7, while the screen is open (the global diplomacy_form_open)
+	uint8_t open;                      // 0x0ea7, while the screen is open (the global diplomacy_form_is_open)
 	uint8_t meeting;                   // 0x0ea8, while the two meet [guess]: their deals end as it closes
 	uint8_t pad3[0xeac - 0xea9];
 	int32_t outcome;                   // 0x0eac, 5 the player declares war, 1 the other takes offence [guess]

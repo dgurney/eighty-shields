@@ -427,6 +427,18 @@ pub fn globals_of(path: &str, table: &Table) -> Res<OrdMap<String, (i64, i64)>> 
     Ok(out)
 }
 
+/// The globals of a table (checked by globals_of) that are another's second
+/// name, with the name of the one they are the same bytes as.
+pub fn aliases_of(table: &Table) -> OrdMap<String, String> {
+    let mut out = OrdMap::new();
+    for (name, w) in table.get("globals").and_then(Value::as_table).into_iter().flatten() {
+        if let Some(of) = w.get("alias").and_then(|a| a.get("of")).and_then(Value::as_str) {
+            out.insert(name.clone(), of.to_string());
+        }
+    }
+    out
+}
+
 /// A container's C++ layout: its type, the header that declares it, and the
 /// start of its parts' names, which the rest of each is the field of.
 pub struct Layout {
@@ -690,6 +702,7 @@ pub fn load(path: &str) -> Res<Overrides> {
 
 pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
     let named_globals = globals_of(path, table)?;
+    let global_at: FxMap<i64, &String> = named_globals.iter().map(|(n, &(a, _))| (a, n)).collect();
     imports_of(path, table)?;
     let mut out: Overrides = OrdMap::new();
     for (name, spec) in table {
@@ -916,6 +929,13 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
             ),
             None => bail!("{path}: [{name}] has address = None, not an address"),
         };
+        // One name for one thing (unique.rs).
+        if named_globals.contains_key(name) {
+            bail!("{path}: [{name}] is a function's name and a global's: give each its own");
+        }
+        if let Some(g) = global_at.get(&i64::from(entry)) {
+            bail!("{path}: [{name}] is at {entry:08x}, which is global {g}'s address");
+        }
         for field in sets.keys() {
             let (g, offset) = global_field(path, name, field)?;
             let Some((_, size)) = named_globals.get(&g) else {
@@ -1130,6 +1150,17 @@ pub fn header_in(names: &Names, what: &str, ns: &str) -> String {
     );
     out.extend([format!("}} // namespace {ns}::entries"), String::new()]);
     out.join("\n")
+}
+
+/// Names the functions that overrides.toml names as it does, in place of the
+/// metadata's names, Ghidra's symbols: the generated code's comments and
+/// registers.bin then show one name of each (unique.rs).
+pub fn name_functions(prog: &mut Program, ovr: &Overrides) {
+    for ov in ovr.values() {
+        if let Some(f) = prog.functions.get_mut(&ov.entry) {
+            f.name = ov.name.clone();
+        }
+    }
 }
 
 /// The instructions of `f` that can run: those its entry and resume points

@@ -4,18 +4,33 @@
 //! `recomp ranges merge` sums them into tools/tester/data/ranges.bin, whose format
 //! crates/gen-checks/src/record.rs says and reads. `recomp ranges probes` lists the
 //! globals each session records beside a function's arguments.
+//!
+//! The file keys a function and a global input by address (keys.rs), and everything
+//! here reads it as text with today's names: a session's record names them, as the
+//! game knows them, and the merge resolves those names at once through the same
+//! checkout's overrides.toml. `recomp ranges convert` writes a record of an older
+//! format, which named them, in this one.
 
+use crate::keys::{self, Input as Key, Keys};
 use crate::overrides;
 use crate::pe::Image;
-use crate::util::{RecompileError, Res, data_dir};
+use crate::util::{RecompileError, Res, data_dir, repo_root};
 use std::collections::BTreeMap;
 
-const MAGIC: &[u8; 8] = b"CIV3RNG2";
+const MAGIC: &[u8; 8] = b"CIV3RNG3";
+/// The formats before, which keyed functions and inputs by name: CIV3RNG1 without
+/// the pointees' provenance.
+const NAMED_MAGIC: &[u8; 8] = b"CIV3RNG2";
 const LEGACY_MAGIC: &[u8; 8] = b"CIV3RNG1";
+/// The section of the record itself (record.rs).
+const RECORD: u64 = 1;
 const GENERATED: &str = "tools/tests/ranges.sh (recomp ranges merge): the golden master's sessions' values of the hand-written functions' inputs";
 
 pub fn dump(data: &[u8]) -> Option<Res<String>> {
-    (data.starts_with(MAGIC) || data.starts_with(LEGACY_MAGIC)).then(|| unpack(data).map(|(text, sessions)| format!("# {sessions} sessions\n{text}")))
+    [MAGIC, NAMED_MAGIC, LEGACY_MAGIC].iter().any(|m| data.starts_with(*m)).then(|| {
+        let keys = Keys::load(&repo_root())?;
+        unpack(data, &keys).map(|(text, sessions)| format!("# {sessions} sessions\n{text}"))
+    })
 }
 
 /// A bound of a field: as a session wrote it, an integer or a float. A float that
@@ -336,7 +351,9 @@ impl Record {
         Ok(())
     }
 
-    fn pack(&self) -> Vec<u8> {
+    /// The record in ranges.bin's format, its functions and inputs keyed by what
+    /// `keys` resolves their names to.
+    fn pack(&self, keys: &Keys) -> Res<Vec<u8>> {
         let mut w = Writer::default();
         w.string(GENERATED);
         w.u(self.walks);
@@ -386,13 +403,39 @@ impl Record {
                 }
             }
         }
-        w.u(self.functions.len() as u64);
+        let unknown = |what: String| RecompileError(format!("{what}, which no overrides.toml names"));
+        let mut functions = BTreeMap::new();
         for (name, fs) in &self.functions {
-            w.string(name);
-            w.u(fs.calls);
-            w.u(fs.inputs.len() as u64);
+            let key = keys.function(name).ok_or_else(|| unknown(format!("function {name}")))?;
+            let mut inputs = BTreeMap::new();
             for (input, r) in &fs.inputs {
-                w.string(input);
+                let k = keys.input(key, input).ok_or_else(|| unknown(format!("{name}'s input {input}")))?;
+                if inputs.insert(k, r).is_some() {
+                    return Err(RecompileError(format!("{name}'s input {input} is another of its inputs too")));
+                }
+            }
+            if functions.insert(key, (fs.calls, inputs)).is_some() {
+                return Err(RecompileError(format!("function {name} is another function of the record too")));
+            }
+        }
+        w.u(functions.len() as u64);
+        for (&(module, entry), (calls, inputs)) in &functions {
+            w.string(keys::module_file(module));
+            w.u(entry as u64);
+            w.u(*calls);
+            w.u(inputs.len() as u64);
+            for (input, r) in inputs {
+                match input {
+                    Key::Slot(name) => {
+                        w.body.push(0);
+                        w.string(name);
+                    }
+                    Key::Global { address, offset } => {
+                        w.body.push(1);
+                        w.u(*address as u64);
+                        w.u(*offset as u64);
+                    }
+                }
                 for v in [r.n, r.nulls, r.pointers, r.scalars] {
                     w.u(v);
                 }
@@ -425,28 +468,33 @@ impl Record {
                 }
             }
         }
-        let mut out = MAGIC.to_vec();
         let mut head = Writer::default();
         head.u(w.strings.len() as u64);
         for s in &w.strings {
             head.u(s.len() as u64);
             head.body.extend_from_slice(s.as_bytes());
         }
-        out.extend_from_slice(&head.body);
-        out.extend_from_slice(&w.body);
-        out
+        let mut out = Writer { body: MAGIC.to_vec(), ..Writer::default() };
+        out.u(RECORD);
+        out.u((head.body.len() + w.body.len()) as u64);
+        out.body.extend_from_slice(&head.body);
+        out.body.extend_from_slice(&w.body);
+        Ok(out.body)
     }
 }
 
-/// Reads a record that `pack` wrote back as the lines of one session (`Record::add`), so
-/// that a new recording adds to it, and how many sessions it sums.
 /// The record as text, as `recomp dump` prints it without its count of sessions:
-/// its bases and their fields with their layouts, and the functions' inputs.
+/// its bases and their fields with their layouts, and the functions' inputs, the
+/// functions and inputs by their addresses.
 pub fn record_text(data: &[u8]) -> Res<String> {
-    unpack(data).map(|(text, _)| text)
+    unpack(data, &Keys::default()).map(|(text, _)| text)
 }
 
-fn unpack(data: &[u8]) -> Res<(String, u64)> {
+/// Reads a record that `pack` wrote back as the lines of one session (`Record::add`), so
+/// that a new recording adds to it, and how many sessions it sums: its functions and
+/// inputs by their names in `keys`, in their names' order, or for a record of a format
+/// before, by the names it holds.
+fn unpack(data: &[u8], keys: &Keys) -> Res<(String, u64)> {
     use std::fmt::Write;
     struct Reader<'a> {
         data: &'a [u8],
@@ -509,9 +557,13 @@ fn unpack(data: &[u8]) -> Res<(String, u64)> {
             Ok(f64::from_le_bytes(b).to_string())
         }
     }
-    let versioned = data.starts_with(MAGIC);
-    let body = data.strip_prefix(MAGIC).or_else(|| data.strip_prefix(LEGACY_MAGIC))
+    let keyed = data.starts_with(MAGIC);
+    let versioned = keyed || data.starts_with(NAMED_MAGIC);
+    let mut body = [MAGIC, NAMED_MAGIC, LEGACY_MAGIC].iter().find_map(|m| data.strip_prefix(*m))
         .ok_or_else(|| RecompileError("that is no record".into()))?;
+    if keyed {
+        body = sections(body)?.remove(&RECORD).ok_or_else(|| RecompileError("the record has no section of its values".into()))?;
+    }
     let mut r = Reader { data: body, at: 0, strings: Vec::new() };
     for _ in 0..r.u()? {
         let n = r.u()? as usize;
@@ -549,21 +601,40 @@ fn unpack(data: &[u8]) -> Res<(String, u64)> {
             writeln!(out, "field\t{name}\t{}\t{size}\t{offset}\t{dims}\t{n}\t{rest}", kind as char).unwrap();
         }
     }
+    let mut functions: Vec<(String, String)> = Vec::new();
     for _ in 0..r.u()? {
-        let name = r.string()?;
+        let (name, key) = if keyed {
+            let file = r.string()?;
+            let module = keys::module_index(&file).ok_or_else(|| RecompileError(format!("{file} is no module")))?;
+            let key = (module, r.u()? as u32);
+            (keys.function_text(key.0, key.1), Some(key))
+        } else {
+            (r.string()?, None)
+        };
         let calls = r.u()?;
-        writeln!(out, "function\t{name}\t{calls}").unwrap();
+        let mut inputs: Vec<(String, String)> = Vec::new();
         for _ in 0..r.u()? {
-            let input = r.string()?;
+            let input = match key {
+                Some(key) => {
+                    let input = match r.byte()? {
+                        0 => Key::Slot(r.string()?),
+                        1 => Key::Global { address: r.u()? as u32, offset: r.u()? as u32 },
+                        k => return Err(RecompileError(format!("an input of key kind {k}"))),
+                    };
+                    keys.input_text(key, &input)
+                }
+                None => r.string()?,
+            };
+            let mut block = String::new();
             let (n, nulls, pointers, scalars) = (r.u()?, r.u()?, r.u()?, r.u()?);
             let flags = r.byte()?;
             let lo = if flags & 1 != 0 { r.s()? } else { 0 };
             let hi = if flags & 2 != 0 { r.s()? } else { 0 };
             let values = if flags & 4 != 0 { r.values()? } else { "-".to_owned() };
             if scalars > 0 {
-                writeln!(out, "input\t{input}\t{n}\t{nulls}\t{pointers}\t{scalars}\t{lo}\t{hi}\t{values}").unwrap();
+                writeln!(block, "input\t{input}\t{n}\t{nulls}\t{pointers}\t{scalars}\t{lo}\t{hi}\t{values}").unwrap();
             } else {
-                writeln!(out, "input\t{input}\t{n}\t{nulls}\t{pointers}\t{scalars}").unwrap();
+                writeln!(block, "input\t{input}\t{n}\t{nulls}\t{pointers}\t{scalars}").unwrap();
             }
             let mut places = Vec::new();
             if flags & 8 != 0 {
@@ -573,23 +644,105 @@ fn unpack(data: &[u8]) -> Res<(String, u64)> {
                 }
             }
             let (source, calls) = if versioned { (r.u()?, r.u()?) } else { (0, pointers) };
-            writeln!(out, "pointee-source\t{source}\t{calls}").unwrap();
+            writeln!(block, "pointee-source\t{source}\t{calls}").unwrap();
             for (place, n) in places {
-                writeln!(out, "pointee\t{place}\t{n}").unwrap();
+                writeln!(block, "pointee\t{place}\t{n}").unwrap();
             }
             if versioned {
                 for _ in 0..r.u()? {
                     let (source, calls) = (r.u()?, r.u()?);
-                    writeln!(out, "pointee-source\t{source}\t{calls}").unwrap();
+                    writeln!(block, "pointee-source\t{source}\t{calls}").unwrap();
                     for _ in 0..r.u()? {
                         let place = r.string()?;
-                        writeln!(out, "pointee\t{place}\t{}", r.u()?).unwrap();
+                        writeln!(block, "pointee\t{place}\t{}", r.u()?).unwrap();
                     }
                 }
             }
+            inputs.push((input, block));
+        }
+        inputs.sort();
+        let mut block = format!("function\t{name}\t{calls}\n");
+        block.extend(inputs.into_iter().map(|(_, b)| b));
+        functions.push((name, block));
+    }
+    functions.sort();
+    out.extend(functions.into_iter().map(|(_, b)| b));
+    Ok((out, sessions))
+}
+
+/// A record's sections after its magic, by tag: each a LEB128 tag and length, then
+/// that many bytes. A reader leaves out the sections it does not know, so a later
+/// format adds one without a conversion.
+fn sections(mut data: &[u8]) -> Res<BTreeMap<u64, &[u8]>> {
+    fn uleb(data: &mut &[u8]) -> Res<u64> {
+        let (mut v, mut shift) = (0u64, 0);
+        loop {
+            let (&b, rest) = data.split_first().ok_or_else(|| RecompileError("the record ends early".into()))?;
+            *data = rest;
+            v |= u64::from(b & 0x7f) << shift;
+            if b < 0x80 {
+                return Ok(v);
+            }
+            shift += 7;
         }
     }
-    Ok((out, sessions))
+    let mut out = BTreeMap::new();
+    while !data.is_empty() {
+        let (tag, n) = (uleb(&mut data)?, uleb(&mut data)? as usize);
+        if n > data.len() {
+            return Err(RecompileError(format!("the record's section {tag} ends early")));
+        }
+        let (section, rest) = data.split_at(n);
+        if out.insert(tag, section).is_some() {
+            return Err(RecompileError(format!("the record has two sections {tag}")));
+        }
+        data = rest;
+    }
+    Ok(out)
+}
+
+/// A record's text with each function and input by its name today in `keys`: a
+/// session's, whose names are the checkout's, or an older record's, whose names were
+/// those of its time. Two names of one input (a global since renamed, and its new
+/// name) are then one input, which Record::add sums as it sums sessions.
+fn canonical(text: &str, keys: &Keys) -> Res<String> {
+    let mut out = String::with_capacity(text.len());
+    let mut unknown = Vec::new();
+    let mut function = None;
+    for line in text.lines() {
+        let named = |prefix: &str| line.strip_prefix(prefix).map(|rest| rest.split_once('\t').unwrap_or((rest, "")));
+        if let Some((name, rest)) = named("function\t") {
+            function = keys.function(name).map(|key| (name, key));
+            match function {
+                Some((_, key)) => out.push_str(&format!("function\t{}\t{rest}", keys.function_text(key.0, key.1))),
+                None => {
+                    unknown.push(format!("function {name}"));
+                    out.push_str(line);
+                }
+            }
+        } else if let Some((input, rest)) = named("input\t") {
+            match function.and_then(|(name, key)| keys.input(key, input).map(|i| (name, key, i))) {
+                Some((_, key, i)) => out.push_str(&format!("input\t{}\t{rest}", keys.input_text(key, &i))),
+                None => {
+                    if let Some((name, _)) = function {
+                        unknown.push(format!("{name}'s input {input}"));
+                    }
+                    out.push_str(line);
+                }
+            }
+        } else {
+            out.push_str(line);
+        }
+        out.push('\n');
+    }
+    if !unknown.is_empty() {
+        return Err(RecompileError(format!(
+            "{} names that no overrides.toml has (an older one's: --older <module>=<its overrides.toml>): {}",
+            unknown.len(),
+            unknown.join(", ")
+        )));
+    }
+    Ok(out)
 }
 
 fn add_field(of: &mut Field, kind: u8, n: u64, rest: &[&str]) -> Res<()> {
@@ -974,29 +1127,58 @@ fn join_field(into: &mut Field, from: &Field) {
     merge_dims(&mut into.dims, &from.dims);
 }
 
+/// `--older <module>=<overrides.toml>`: an older overrides.toml of a module, whose
+/// names resolve those of a record written then that today's do not have.
+fn older(keys: &mut Keys, arg: Option<&String>) -> Res<()> {
+    let spec = arg.ok_or_else(|| RecompileError("--older needs <module>=<overrides.toml>".into()))?;
+    let (file, path) = spec.split_once('=').ok_or_else(|| RecompileError(format!("{spec} is not <module>=<overrides.toml>")))?;
+    let module = keys::module_index(file).ok_or_else(|| RecompileError(format!("{file} is no module")))?;
+    keys.add_older(module, path, &overrides::read(path)?)
+}
+
+/// A record's file as text with today's names (canonical), and how many sessions it sums.
+fn read_record(path: &str, keys: &Keys) -> Res<(String, u64)> {
+    let located = |e: RecompileError| RecompileError(format!("{path}: {}", e.0));
+    let data = std::fs::read(path).map_err(|e| RecompileError(format!("{path}: {e}")))?;
+    let (text, n) = unpack(&data, keys).map_err(located)?;
+    Ok((canonical(&text, keys).map_err(located)?, n))
+}
+
 fn merge(argv: &[String]) -> Res<()> {
     let mut out = data_dir().join("ranges.bin").to_string_lossy().into_owned();
+    let mut keys = Keys::load(&repo_root())?;
     // The record merged onto and the sessions given now, read first: what the
     // sessions say of the code as it is decides what of the older record stays.
-    let mut onto: Vec<(String, String, u64)> = Vec::new();
-    let mut sessions: Vec<(String, String)> = Vec::new();
+    let (mut onto, mut sessions) = (Vec::new(), Vec::new());
     let mut k = 0;
     while k < argv.len() {
-        if argv[k] == "--out" {
-            k += 1;
-            out = argv.get(k).ok_or_else(|| RecompileError("--out needs a file".into()))?.clone();
-        } else if argv[k] == "--onto" {
-            k += 1;
-            let path = argv.get(k).ok_or_else(|| RecompileError("--onto needs a record".into()))?;
-            let data = std::fs::read(path).map_err(|e| RecompileError(format!("{path}: {e}")))?;
-            let (text, n) = unpack(&data).map_err(|e| RecompileError(format!("{path}: {}", e.0)))?;
-            onto.push((path.clone(), text, n));
-        } else {
-            let text = std::fs::read_to_string(&argv[k]).map_err(|e| RecompileError(format!("{}: {e}", argv[k])))?;
-            sessions.push((argv[k].clone(), text));
+        match argv[k].as_str() {
+            "--out" => {
+                k += 1;
+                out = argv.get(k).ok_or_else(|| RecompileError("--out needs a file".into()))?.clone();
+            }
+            "--onto" => {
+                k += 1;
+                onto.push(argv.get(k).ok_or_else(|| RecompileError("--onto needs a record".into()))?.clone());
+            }
+            "--older" => {
+                k += 1;
+                older(&mut keys, argv.get(k))?;
+            }
+            path => sessions.push(path.to_owned()),
         }
         k += 1;
     }
+    let onto: Vec<(String, String, u64)> =
+        onto.into_iter().map(|path| read_record(&path, &keys).map(|(text, n)| (path, text, n))).collect::<Res<_>>()?;
+    let sessions: Vec<(String, String)> = sessions
+        .into_iter()
+        .map(|path| {
+            let text = std::fs::read_to_string(&path).map_err(|e| RecompileError(format!("{path}: {e}")))?;
+            let text = canonical(&text, &keys).map_err(|e| RecompileError(format!("{path}: {}", e.0)))?;
+            Ok((path, text))
+        })
+        .collect::<Res<_>>()?;
     let mut current = Current::default();
     for (_, text) in &sessions {
         current.add(text);
@@ -1044,16 +1226,34 @@ fn merge(argv: &[String]) -> Res<()> {
         }
         say("functions overrides.toml no longer has dropped", &record.drop_dead_functions(&names));
     }
-    std::fs::write(&out, record.pack()).map_err(|e| RecompileError(format!("{out}: {e}")))?;
+    std::fs::write(&out, record.pack(&keys)?).map_err(|e| RecompileError(format!("{out}: {e}")))?;
     eprintln!("{out}: {} sessions, {} walks, {} calls, {} functions, {} bases", record.sessions, record.walks, record.calls, record.functions.len(), record.bases.len());
     Ok(())
+}
+
+/// `recomp ranges convert <record> <out> [--older <module>=<overrides.toml>]...`: a
+/// record of an earlier format in this one, which keys its functions and globals by
+/// address, its names resolved through today's overrides.toml and then the older ones
+/// given (the checkout's of the commit that last wrote the record, where names have
+/// changed since). It is the merge of that record alone.
+fn convert(argv: &[String]) -> Res<()> {
+    let [record, out, rest @ ..] = argv else {
+        return Err(RecompileError("usage: recomp ranges convert <record> <out> [--older <module>=<overrides.toml>]...".into()));
+    };
+    let mut args = vec!["--onto".to_owned(), record.clone(), "--out".to_owned(), out.clone()];
+    for pair in rest.chunks(2) {
+        match pair {
+            [flag, spec] if flag == "--older" => args.extend([flag.clone(), spec.clone()]),
+            _ => return Err(RecompileError(format!("{}: not --older <module>=<overrides.toml>", pair.join(" ")))),
+        }
+    }
+    merge(&args)
 }
 
 /// A record's text, as the sessions write theirs, with its count of sessions first: to
 /// compare two records.
 fn text(path: &str) -> Res<()> {
-    let data = std::fs::read(path).map_err(|e| RecompileError(format!("{path}: {e}")))?;
-    let (text, sessions) = unpack(&data).map_err(|e| RecompileError(format!("{path}: {}", e.0)))?;
+    let (text, sessions) = read_record(path, &Keys::load(&repo_root())?)?;
     println!("sessions\t{sessions}");
     print!("{text}");
     Ok(())
@@ -1063,9 +1263,10 @@ pub fn main(argv: &[String]) -> i32 {
     let done = match argv {
         [c, exe] if c == "probes" => probes(exe),
         [c, rest @ ..] if c == "merge" => merge(rest),
+        [c, rest @ ..] if c == "convert" => convert(rest),
         [c, record] if c == "text" => text(record),
         _ => Err(RecompileError(
-            "usage: recomp ranges probes <exe>\n       recomp ranges merge [--out <file>] [--onto <record>] <session>...\n       recomp ranges text <record>".into(),
+            "usage: recomp ranges probes <exe>\n       recomp ranges merge [--out <file>] [--onto <record>] [--older <module>=<overrides.toml>] <session>...\n       recomp ranges convert <record> <out> [--older <module>=<overrides.toml>]...\n       recomp ranges text <record>".into(),
         )),
     };
     match done {
@@ -1080,6 +1281,79 @@ pub fn main(argv: &[String]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Keys of a function `function` at 0x401000, whose state sets the global `global`
+    /// at 0x500100 and the dword 4 into it, as an overrides.toml gives them.
+    fn keys_named(function: &str, global: &str) -> Keys {
+        let text = format!(
+            "[globals]\n{global} = {{ address = 0x500100, size = 8 }}\n[{function}]\naddress = 0x401000\nlevel = \"native\"\nglobals = {{ {global} = \"int\", \"{global}+4\" = \"int\" }}\n"
+        );
+        let mut keys = Keys::default();
+        keys.add(0, "test.toml", &overrides::parse_table(&text).unwrap()).unwrap();
+        keys
+    }
+
+    // A function and a global renamed in overrides.toml keep the record's values: the
+    // record keys them by address, and reads back with the new names, which a session
+    // of the new names adds to.
+    #[test]
+    fn a_rename_keeps_the_values() {
+        let session = |f: &str, g: &str, n: u64, v: i64| {
+            format!("record\t1\t{n}\nrecorder\t1\nfunction\t{f}\t{n}\ninput\tecx\t{n}\t0\t0\t{n}\t{v}\t{v}\t{v}\ninput\tg:{g}+4\t{n}\t0\t0\t{n}\t{v}\t{v}\t{v}\n")
+        };
+        let (old, new) = (keys_named("city_grow", "growth_cap"), keys_named("city_grow_food", "food_cap"));
+        let mut r = Record::default();
+        r.add(&canonical(&session("city_grow", "growth_cap", 3, 7), &old).unwrap(), &Current::default(), &mut Default::default()).unwrap();
+        let packed = r.pack(&old).unwrap();
+        let (text, _) = unpack(&packed, &new).unwrap();
+        assert!(!text.contains("city_grow\t") && !text.contains("growth_cap"), "{text}");
+        let mut r = Record::default();
+        for t in [text, session("city_grow_food", "food_cap", 2, 9)] {
+            r.add(&canonical(&t, &new).unwrap(), &Current::default(), &mut Default::default()).unwrap();
+        }
+        let i = &r.functions["city_grow_food"].inputs["g:food_cap+4"];
+        assert_eq!((i.n, i.lo, i.hi, i.values.clone()), (5, Some(7), Some(9), Some(Some(vec![7, 9]))));
+        // A name that the checkout's overrides.toml does not have is refused; an older
+        // one's resolves it.
+        let err = canonical(&session("city_grow", "growth_cap", 1, 1), &new).unwrap_err();
+        assert!(err.0.contains("function city_grow"), "{}", err.0);
+        let mut both = keys_named("city_grow_food", "food_cap");
+        let older = "[globals]\ngrowth_cap = { address = 0x500100 }\n[city_grow]\naddress = 0x401000\n";
+        both.add_older(0, "older.toml", &overrides::parse_table(older).unwrap()).unwrap();
+        let text = canonical(&session("city_grow", "growth_cap", 1, 1), &both).unwrap();
+        assert!(text.contains("function\tcity_grow_food\t") && text.contains("input\tg:food_cap+4\t"), "{text}");
+    }
+
+    // Keys that today's overrides.toml has no name of read back as their addresses,
+    // which resolve to the same keys.
+    #[test]
+    fn unnamed_keys_keep_their_addresses() {
+        let keys = keys_named("f", "guard");
+        let text = "record\t1\t1\nfunction\tf\t1\ninput\tg:guard+0x8\t1\t0\t0\t1\t2\t2\t2\n";
+        let mut r = Record::default();
+        r.add(&canonical(text, &keys).unwrap(), &Current::default(), &mut Default::default()).unwrap();
+        let packed = r.pack(&keys).unwrap();
+        let (text, _) = unpack(&packed, &keys_named("g", "other")).unwrap();
+        assert!(text.contains("function\tg\t1\ninput\tg:other+0x8\t"), "{text}");
+        let (text, _) = unpack(&packed, &Keys::default()).unwrap();
+        assert!(text.contains("function\t@Civ3Conquests.exe:0x00401000\t1\ninput\tg:@0x00500100+0x8\t"), "{text}");
+        let mut again = Record::default();
+        again.add(&canonical(&text, &Keys::default()).unwrap(), &Current::default(), &mut Default::default()).unwrap();
+        assert_eq!(again.pack(&Keys::default()).unwrap(), packed);
+    }
+
+    // A section that this reader does not know is left out: a later format adds one.
+    #[test]
+    fn unknown_sections_are_left_out() {
+        let keys = keys_named("f", "guard");
+        let mut r = Record::default();
+        r.add("record\t1\t1\nfunction\tf\t1\ninput\tecx\t1\t0\t0\t1\t2\t2\t2\n", &Current::default(), &mut Default::default()).unwrap();
+        let packed = r.pack(&keys).unwrap();
+        let mut later = packed.clone();
+        later.extend([9, 3, 1, 2, 3]);
+        assert_eq!(unpack(&later, &keys).unwrap(), unpack(&packed, &keys).unwrap());
+        assert!(unpack(&packed[..packed.len() - 1], &keys).is_err());
+    }
 
     /// The record of `old` merged onto, then `new`, the session given now, as merge does it.
     fn merged(old: &str, new: &str) -> (Record, Current, Vec<String>) {
@@ -1105,12 +1379,13 @@ mod tests {
             assert_eq!(input.pointees["effects[]+0x0"], 3);
             assert_eq!(input.historical[&0].pointers, 100);
             assert_eq!(input.historical[&0].places["units[]+0x0"], 100);
-            let packed = r.pack();
-            let (text, sessions) = unpack(&packed).unwrap();
+            let keys = keys_named("f", "guard");
+            let packed = r.pack(&keys).unwrap();
+            let (text, sessions) = unpack(&packed, &keys).unwrap();
             let mut roundtrip = Record::default();
             roundtrip.add(&text, &Current::default(), &mut Default::default()).unwrap();
             roundtrip.sessions = sessions;
-            assert_eq!(roundtrip.pack(), packed);
+            assert_eq!(roundtrip.pack(&keys).unwrap(), packed);
         }
     }
 
@@ -1141,7 +1416,7 @@ mod tests {
         head.u(w.strings.len() as u64);
         for s in &w.strings { head.u(s.len() as u64); head.body.extend_from_slice(s.as_bytes()); }
         legacy.extend(head.body); legacy.extend(w.body);
-        let (text, sessions) = unpack(&legacy).unwrap();
+        let (text, sessions) = unpack(&legacy, &Keys::default()).unwrap();
         assert_eq!(sessions, 3);
         let mut r = Record::default();
         r.add(&text, &Current::default(), &mut Default::default()).unwrap();

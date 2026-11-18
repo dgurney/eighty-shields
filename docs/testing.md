@@ -122,6 +122,14 @@ so take the machine's lock.
   `tools/tester/data/jgl-areas.toml`, against `recomp report --check`
   and the issues' states on GitHub. It needs `gh` and the network, so ctest runs
   only the first half (the script's header).
+- **One name per address:** `recomp names <exe>` (ctest's `names_unique`, and the
+  tester at its start) checks that the test-only overrides.toml, the generators'
+  tables of the game's functions (`(0x00443300, "game_building_kinds")`) and the
+  hand-written code's named constants of an address name it as overrides.toml
+  does, and that no name is two addresses' there or in the metadata
+  (`tools/tester/crates/recomp/src/unique.rs`). It counts, without checking, the
+  constants of an address overrides.toml does not name (they may be numbers: a
+  flag can be an address of jgl.dll) and the other literal addresses in code.
 - **Speed:** `tools/tests/bench.sh <build> [session ...]` plays sessions one
   at a time, five times each (`RUNS`), and prints their median wall and CPU
   seconds and their hashes, which builds that play the same game share. It

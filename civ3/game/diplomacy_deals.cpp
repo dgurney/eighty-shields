@@ -392,7 +392,7 @@ bool erase_export(Cpu& c, Player p, int32_t other, int32_t good) {
 	if (good == -1) return false;
 	if (!rc::rd8(c.mem, p.unknown_1614().get() + trade_at(good, other))) return false;
 	const uint32_t popup = call(c, civ3_get_popup_form);
-	if (other == screen_player(c) && !Field<uint8_t>(c.mem, globals::diplomacy_form_open)) {
+	if (other == screen_player(c) && !Field<uint8_t>(c.mem, globals::diplomacy_form_is_open)) {
 		const uint32_t record = Field<uint32_t>(c.mem, globals::scenario_goods) + u32(good) * good_size;
 		text_param(c, 0, biq::Resource{c.mem, record}.name().addr);
 		show_popup(c, popup, globals::str_lostgood);
