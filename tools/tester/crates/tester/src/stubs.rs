@@ -3,6 +3,7 @@
 //! checks at its start, and waivers.txt counts them by reason. Every entry of the
 //! tables is stubbed in every test but its function's own, so all of them are global.
 
+use civ3_gen_stubs::guest::RESULT;
 use civ3_gen_stubs::tables::Tables;
 use civ3_gen_stubs::why::Why;
 use civ3_recomp::module::{EXE, JGL};
@@ -50,6 +51,78 @@ pub fn account_of(tables: &Tables, hand_written: &HashSet<u32>) -> Result<Accoun
         .map(|(entry, name)| (*entry as u32, (name.clone(), *tables.reasons.get(entry).unwrap())))
         .collect();
     Ok(Account { stubbed })
+}
+
+/// `civ3-tester stubs [REASON]... [--body] [--recompiled]`: the stubs of hand-written
+/// functions, of the reasons named (why.rs's labels) or all, one a line in why.rs's order
+/// as reason, entry, name and where gen-stubs declares it. `--body` adds what each stub
+/// does: its arguments, its answers and its code, with the queue's read as RESULT.
+/// `--recompiled` adds the stubs of recompiled functions, marked so ("none" for one
+/// without a reason).
+pub fn main(argv: &[String]) -> i32 {
+    let (mut body, mut recompiled, mut reasons) = (false, false, Vec::new());
+    for a in argv {
+        match a.as_str() {
+            "--body" => body = true,
+            "--recompiled" => recompiled = true,
+            _ => match Why::ALL.iter().find(|w| w.label() == a) {
+                Some(w) => reasons.push(*w),
+                None => {
+                    eprintln!("usage: civ3-tester stubs [REASON]... [--body] [--recompiled]");
+                    eprintln!("the reasons: {}", Why::ALL.map(Why::label).join(", "));
+                    return 2;
+                }
+            },
+        }
+    }
+    let hand_written = match hand_written() {
+        Ok(h) => h,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+    let tables = civ3_gen_core::suite::stub_tables(&crate::modules());
+    let mut listed: Vec<_> = tables
+        .stubs
+        .iter()
+        .map(|(entry, name)| {
+            let why = tables.reasons.get(entry).copied();
+            let mine = u32::try_from(*entry).is_ok_and(|e| hand_written.contains(&e));
+            (why.map_or(Why::ALL.len(), |w| Why::ALL.iter().position(|a| *a == w).unwrap()), *entry, name, why, mine)
+        })
+        .filter(|(_, _, _, why, mine)| {
+            (*mine || recompiled) && (reasons.is_empty() || why.is_some_and(|w| reasons.contains(&w)))
+        })
+        .collect();
+    listed.sort();
+    for (_, entry, name, why, mine) in listed {
+        let at = tables.declared.get(&entry).map_or("-".to_owned(), |l| format!("{}:{}", l.file(), l.line()));
+        let kind = if mine { "" } else { "\trecompiled" };
+        println!("{}\t{entry:#010x}\t{name}\t{at}{kind}", why.map_or("none", Why::label));
+        if !body {
+            continue;
+        }
+        let Some(g) = tables.game_stubs.get(name) else {
+            println!("    no body of its own");
+            continue;
+        };
+        println!("    {} arguments{}", g.nargs, if g.this { ", thiscall" } else { "" });
+        if let Some(r) = &g.returns {
+            println!("    answers {}", r.why);
+        }
+        let mut i = 0;
+        while i < g.body.len() {
+            if g.body[i..].starts_with(&RESULT) {
+                println!("    | RESULT");
+                i += RESULT.len();
+            } else {
+                println!("    | {}", g.body[i]);
+                i += 1;
+            }
+        }
+    }
+    0
 }
 
 /// The run's account, from the tables that its modules build.

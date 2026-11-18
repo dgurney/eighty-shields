@@ -36,6 +36,7 @@ from (or `$CIV3_REPO`). It needs an x86-64 host ("The reference").
 | `civ3-tester all --scratch DIR [--game DIR] [--cxx COMPILER] [--fresh-ffmpeg] [--dependencies DIR] [--keep] [--skip PHASE,...]` | The whole suite from this program's tree, with nothing kept between runs, in phases `differential`, `selfcheck`, `configure`, `build`, `ctest`, `golden` and `unit` (`docs/testing.md`, "The gate"); a pass leaves a receipt for its inputs ("Receipts"). |
 | `civ3-tester golden check [<build> \| <build with overrides> <build without>...]` | The golden master, on a build and a `-DCIV3_OVERRIDES=OFF` build; `golden`, `stop`, `resume`, `savediff`, `savedebug` and `control` are `crates/golden`'s commands (`USAGE` in its `lib.rs`). |
 | `civ3-tester assumptions [--game DIR] [--limit N]` | Lists game code that breaks the recompiler's design assumptions ("Static checks"). |
+| `civ3-tester stubs [REASON]... [--body] [--recompiled]` | Lists the stubs of hand-written functions with their reasons and where they are declared ("Stubs, callbacks and the call log"). |
 | `civ3-tester waivers [--write]` | The waiver tables' counts beside `data/waivers.txt`'s; `--write` writes them ("The waiver tables"). |
 | `civ3-tester replay <spec> <shared object> [max failures printed per test]` | Runs a kept spec again ("Debugging a failure"). |
 
@@ -1073,7 +1074,12 @@ an entry, which every test shares), and each entry takes the reason it is stubbe
 `crates/gen-stubs/src/why.rs`, whose variants say what qualifies and what the stub must still do. A stub of
 a hand-written function keeps it from running in its callers' tests, so every run checks at its start, and
 a unit test, that each has a reason, naming any that has none; `data/waivers.txt` counts them by reason
-("The waiver tables"). Where the real function can run in its callers' worlds, it is better not stubbed:
+("The waiver tables"). `civ3-tester stubs [REASON]... [--body] [--recompiled]` lists them, one a line in
+why.rs's order as reason, entry, name and where gen-stubs declares it (the line of the `stub` or
+`stubs_list`, or of the loop over a table), of the reasons named or all; `--body` adds what each stub does
+(its arguments, its answers and its code, with the queue's read as `RESULT`), `--recompiled` adds the
+stubs of recompiled functions, marked so. Where the real function can run in its callers' worlds, it is
+better not stubbed:
 the report's section of these stubs (below) shows the groups whose tests reach each. Among them the C runtime's `calloc`, `malloc`, `realloc` (a new block, nothing
 copied) and `free`, whose heap is set up at startup, `operator new` and `delete`, which are `malloc`'s
 and `free`'s, `_heap_init` and `_msize`.

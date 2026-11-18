@@ -896,7 +896,6 @@ fn stubs() -> Vec<(String, Guest)> {
         out.push((name, g(0, l(&["ret"])).game()));
     }
     out.extend([
-        ("string_pool_clear", g(0, l(&["ret"])).this().game()),
         ("engine_release_jgl", g(0, l(&["xor eax, eax", "ret"])).game().returns(zero("civ3/engine/startup.cpp returns 0"))),
         ("window_cursor_update", g(4, l(&["ret"])).game()),
         ("window_present_rectangle", g(1, l(&["ret"])).game()),

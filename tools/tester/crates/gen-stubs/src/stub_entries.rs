@@ -17,7 +17,6 @@ pub const ENGINE_WINDOW_PARTS: &[(i64, &str, Why)] = &[
     (0x00613990, "popup_defaults_release", StartUp),
     (0x00606a00, "engine_ui_shutdown", StartUp),
     (0x005fc160, "palette_manager_shutdown", StartUp),
-    (0x0060f640, "string_pool_clear", StartUp),
     (0x00634390, "engine_release_jgl", StartUp),
     (0x00606b70, "window_cursor_update", Output),
     (0x00606780, "window_present_rectangle", Output),
@@ -35,24 +34,24 @@ pub const ENGINE_WINDOW_PARTS: &[(i64, &str, Why)] = &[
 
 // engine_surface_text.rs's.
 pub const ADVISOR_TREE_TRADE: &[(i64, &str, Why)] = &[
-    (0x0049dfc0, "advisor_click", World),
+    (0x0049dfc0, "advisor_click", Output),
     (0x0049e050, "advisor_mouse_move", Output),
     (0x0049e430, "advisors_hover_tabs", Output),
     (0x0049e0f0, "advisor_draw", Output),
     (0x0042b520, "advisor_say_key", Output),
     (0x005a8410, "tech_tree_draw_box", Output),
     (0x005a71a0, "tech_tree_sync_rows", Output),
-    (0x005a72f0, "tech_tree_count_rows", Answer),
+    (0x005a72f0, "tech_tree_count_rows", Output),
     (0x005a91f0, "tech_tree_hit", Answer),
     (0x005a9ef0, "tech_tree_construct", Model),
-    (0x005aa0e0, "tech_tree_destruct", Paired),
+    (0x005aa0e0, "tech_tree_destruct", StartUp),
     (0x0047b490, "mp_message_send", Host),
-    (0x005adb20, "trade_explain_received", Answer),
-    (0x005ae060, "trade_explain_spare", Answer),
-    (0x005ae460, "trade_explain_unused", Answer),
-    (0x005ae8a0, "trade_explain_city", Answer),
-    (0x005aeb80, "trade_explain_civ", Answer),
-    (0x005b0060, "trade_destruct", Paired),
+    (0x005adb20, "trade_explain_received", Output),
+    (0x005ae060, "trade_explain_spare", Output),
+    (0x005ae460, "trade_explain_unused", Output),
+    (0x005ae8a0, "trade_explain_city", Output),
+    (0x005aeb80, "trade_explain_civ", Output),
+    (0x005b0060, "trade_destruct", StartUp),
 ];
 
 pub const ENGINE_SURFACE_TEXT: &[(i64, &str, Why)] = &[

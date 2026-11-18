@@ -12,24 +12,30 @@ use crate::why::Why::{self, *};
 /// (entry, name, why it is stubbed, stack arguments, thiscall, arguments recorded by their low byte).
 pub const STRIKE_STUBS: &[(i64, &str, Why, i64, bool, &[i64])] = &[
     (0x005c0e20, "unit_prepare_bombard", World, 2, true, &[]),
-    (0x005c1210, "unit_bombard_direction", Answer, 2, true, &[]),
+    (0x005c1210, "unit_bombard_direction", Output, 2, true, &[]),
     (0x005b3d10, "unit_nuke", World, 2, true, &[]),
     (0x005b4bb0, "unit_cruise_missile", World, 2, true, &[]),
-    (0x005c8b30, "unit_animate_cruise_missile", Output, 2, true, &[]),
+    // It shows the target's tiles to the owner and updates the strike's sight (strike_animations.cpp), and
+    // draws from rand, whose seed the rules draw from too; cruise_missile calls only stubs after it.
+    (0x005c8b30, "unit_animate_cruise_missile", World, 2, true, &[]),
     (0x00474a90, "mp_send_missile_tile", Host, 3, true, &[]),
     (0x00474b60, "mp_send_missile_bombard", Host, 2, true, &[]),
     (0x00474d10, "mp_send_air_bombard", Host, 4, true, &[]),
     (0x004a2b40, "fighter_missile_bombard", World, 2, true, &[]),
     (0x004a3320, "fighter_special_bombard", World, 2, true, &[]),
     (0x004a3a70, "fighter_bombard_tile", World, 4, true, &[]),
-    (0x004c0dc0, "city_takes_special_bombard", World, 0, true, &[]),
+    (0x004c0dc0, "city_takes_special_bombard", Answer, 0, true, &[]),
     (0x0052c850, "path_finder_tile_defended", Answer, 4, false, &[2, 3]),
     (0x005b3bb0, "unit_prepare_nuke", World, 2, true, &[]),
     (0x005b4070, "unit_nuke_blast", World, 3, true, &[]),
     (0x005b4a00, "unit_nuke_intercepted", World, 4, true, &[]),
-    (0x005c92f0, "unit_animate_nuke_launch", Output, 0, true, &[]),
+    // Its animator draws from rand, whose seed the rules draw from too (screen_shake); nuke does not call
+    // rand itself.
+    (0x005c92f0, "unit_animate_nuke_launch", World, 0, true, &[]),
     (0x005c9460, "unit_animate_nuke_blast", Output, 2, true, &[]),
-    (0x005c98d0, "unit_animate_sdi", Output, 2, true, &[]),
+    // It shows the target's tiles to the owner and updates the strike's sight, and draws from rand, whose
+    // seed the rules draw from too; nuke and nuke_intercepted call only stubs and messages after it.
+    (0x005c98d0, "unit_animate_sdi", World, 2, true, &[]),
     (0x00474990, "mp_send_nuke", Host, 6, true, &[]),
     (0x004b3290, "city_has_unprotected_improvement", Answer, 1, true, &[]),
     (0x0055b1a0, "sight_reveal_tile", World, 2, true, &[]),
@@ -40,7 +46,6 @@ pub const STRIKE_STUBS: &[(i64, &str, Why, i64, bool, &[i64])] = &[
     (0x00403c70, "animation_complete", Output, 0, true, &[]),
     (0x004059b0, "animation_play_sound", Output, 2, true, &[]),
     (0x005c7e90, "unit_update_strike_sight", World, 2, true, &[]),
-    (0x0055ad90, "sight_see_by_units", World, 2, true, &[]),
     (0x00440b60, "player_roll_to_declare_war", World, 1, true, &[]),
 ];
 pub const SCENARIO_STUBS: &[(i64, &str, Why, i64, bool)] = &[
@@ -127,7 +132,7 @@ pub const END_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x00540710, "high_scores_write", Host, 2, true),
     (0x0053fb80, "hall_of_fame_show", Loop, 0, true),
     (0x004a97a0, "campaign_record_add", Host, 7, true),
-    (0x004a96c0, "campaign_record_all_won", Answer, 0, true),
+    (0x004a96c0, "campaign_record_all_won", Host, 0, true),
     (0x004aa190, "campaign_screen_show", Loop, 1, true),
 ];
 pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
@@ -189,7 +194,9 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     // mouse's slots call.
     (0x00555ed0, "main_gui_click_map", World, 2, true),
     (0x00555cc0, "main_gui_click_players_panel", World, 2, true),
-    (0x00552340, "main_gui_draw_players_panel", Output, 0, true),
+    // In a network game it runs the game's clock on (main_gui.cpp:922), which the time limit reads
+    // (victory.cpp:1053).
+    (0x00552340, "main_gui_draw_players_panel", World, 0, true),
     // And the unit's picture's: the units it carries and its still drawing.
     (0x00553830, "main_gui_draw_passengers", Output, 0, true),
     // And its start's layout of its boxes and command buttons.
@@ -199,7 +206,7 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     // (main_gui_draw_unit_box), each with a test of its own.
     (0x00554280, "main_gui_draw_unit_picture", Output, 1, true),
     (0x005545d0, "main_gui_open_buttons", Output, 0, true),
-    (0x005543b0, "main_gui_unit_strengths", Answer, 2, true),
+    (0x005543b0, "main_gui_unit_strengths", Output, 2, true),
     // And the screen player's income, its line's (the player's own test, phase-player, has its world).
     (0x0055dd50, "player_compute_income", Answer, 0, true),
     // And its lines, drawn right-aligned in a width (as the other text draws here).
@@ -233,17 +240,17 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x005f8a70, "sprite_draw_tinted", Output, 6, true),
     (0x005ff750, "surface_draw_wrapped_at", Output, 4, true),
     (0x0055a3a0, "player_civ_color", Answer, 0, true),
-    (0x0049dfc0, "advisor_click", World, 2, true),
+    (0x0049dfc0, "advisor_click", Output, 2, true),
     (0x0049e050, "advisor_mouse_move", Output, 2, true),
     (0x0049e0f0, "advisor_draw", Output, 0, true),
-    (0x004fc7c0, "culture_advisor_destruct", Paired, 0, true),
-    (0x00522b50, "domestic_advisor_destruct", Paired, 0, true),
+    (0x004fc7c0, "culture_advisor_destruct", StartUp, 0, true),
+    (0x00522b50, "domestic_advisor_destruct", StartUp, 0, true),
     (0x0051f280, "domestic_advisor_list_cities", Output, 0, true),
     (0x00520c60, "domestic_advisor_draw_government", Output, 0, true),
     (0x00522080, "domestic_advisor_set_science", World, 1, true),
     (0x00522260, "domestic_advisor_set_luxury", World, 1, true),
-    (0x00561350, "player_research_name", Answer, 1, true),
-    (0x00566270, "player_research_turns_text", Answer, 3, true),
+    (0x00561350, "player_research_name", Output, 1, true),
+    (0x00566270, "player_research_turns_text", Output, 3, true),
     (0x005fd910, "surface_draw_text_right_with_font", Output, 5, true),
     (0x0049e430, "advisors_hover_tabs", Output, 2, true),
     (0x004bed80, "city_cycle_specialist_type", World, 4, true),
@@ -276,7 +283,7 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x004d8620, "main_screen_mode_cursor", Output, 3, true),
     (0x004dc2a0, "main_screen_mode_target", World, 2, true),
     (0x004dc480, "main_screen_mode_path", World, 0, true),
-    (0x005b0d80, "tutorial_key_check", Answer, 0, true),
+    (0x005b0d80, "tutorial_key_check", Output, 0, true),
     (0x006207b0, "timer_reset", Host, 0, true),
     // What the game popups' slots (civ3/ui/game_popup_slots.cpp) call of the popup and the
     // network: the right-click menu's dismissal, the popup's script, answer, choices' sprites
@@ -284,7 +291,7 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     // map's centring on a named city.
     (0x0061a880, "window_dismiss", Output, 0, true),
     (0x00610df0, "popup_read_script", Output, 6, true),
-    (0x00613680, "popup_answer", Answer, 1, true),
+    (0x00613680, "popup_answer", Paired, 1, true),
     (0x00614240, "popup_set_choices_words", Output, 3, true),
     (0x00614270, "popup_set_choices_word_14e0", Output, 1, true),
     (0x00614280, "popup_set_choices_word_14e4", Output, 1, true),
@@ -295,9 +302,9 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0049fe20, "game_popup_center_on_city", Output, 1, true),
     // The main screen's members whose ends are tested apart (civ3/ui/main_screen_ends.cpp): the
     // interface's, the animator's and the navigator's (a map view).
-    (0x004edf50, "main_gui_destruct", Paired, 0, true),
-    (0x004ee8c0, "animator_destruct", Paired, 0, true),
-    (0x00578000, "map_view_destruct", Paired, 0, true),
+    (0x004edf50, "main_gui_destruct", StartUp, 0, true),
+    (0x004ee8c0, "animator_destruct", StartUp, 0, true),
+    (0x00578000, "map_view_destruct", StartUp, 0, true),
     // The interface's command buttons' reset (their slot 0x170), each tested apart.
     (0x00551890, "main_gui_reset_commands", Output, 0, true),
     // The victory status screen's reset's (civ3/game/victory.cpp): its list part's preparation and
@@ -309,7 +316,6 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0046a3e0, "mp_key_down", Host, 2, true),
     (0x00619e10, "context_menu_reset", Output, 0, true),
     (0x0061b320, "context_menu_draw_item", Output, 2, true),
-    (0x004dfe30, "main_screen_cancel", World, 0, true),
     (0x0047a880, "units_control_toggle", Output, 1, true),
     (0x004e3680, "main_screen_debug_key", World, 0, true),
     (0x005d08a0, "wonders_screen_show", Loop, 0, true),
@@ -317,7 +323,8 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     // The map's scroll at its edges, which input_tick calls as the turn waits.
     (0x004de430, "main_screen_edge_scroll", Output, 0, true),
     // The clean map's toggle (civ3/ui/main_screen_jobs.cpp), which the Map menu's item 2 is.
-    (0x004eb970, "main_screen_toggle_clean_map", Output, 0, true),
+    // The clean map is a bit of the debug bits, which the GAME record keeps.
+    (0x004eb970, "main_screen_toggle_clean_map", World, 0, true),
     // The progress window's open (civ3/engine/progress_window.cpp), whose window the interface's
     // progress (main_gui_open_progress) makes.
     (0x0062ca60, "progress_window_open", Output, 4, true),
@@ -334,7 +341,8 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0056b040, "player_change_password", Loop, 0, true),
     (0x004de8b0, "main_screen_upgrade_all_units", World, 1, true),
     (0x006044b0, "window_set_cursor", Output, 1, true),
-    (0x006268a0, "cursor_update", Output, 0, false),
+    // jgl's pump of a message (message_pump.cpp:38).
+    (0x006268a0, "cursor_update", Host, 0, false),
     (0x004e2400, "main_screen_zoom_key", Output, 2, true),
     (0x004e25b0, "main_screen_bracket_key", Output, 2, true),
     (0x004e0130, "main_screen_retire", Loop, 0, true),
@@ -418,22 +426,22 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x004d9be0, "main_screen_auto_save_city_tiles", World, 1, true),
     (0x004d9c10, "main_screen_go_to_city", World, 1, true),
     (0x004eb9c0, "main_screen_go_to_city_popup", Loop, 1, true),
-    (0x004df360, "main_screen_destruct", Paired, 0, true),
+    (0x004df360, "main_screen_destruct", StartUp, 0, true),
     (0x00557e70, "main_gui_reset_group_buttons", Output, 0, true),
-    (0x004d7a70, "right_click_menu_destruct", Paired, 0, true),
+    (0x004d7a70, "right_click_menu_destruct", StartUp, 0, true),
     (0x0062ba10, "movie_player_play", Output, 4, true),
-    (0x004b6050, "city_production_menu", Loop, 1, true),
+    (0x004b6050, "city_production_menu", World, 1, true),
     (0x00471fb0, "mp_send_production", Host, 3, true),
     (0x004c1d80, "city_restore_order", World, 0, true),
     // The shutdowns that game_shutdown calls before the fatal error's exit, of the process's devices.
     (0x0060bcd0, "feedback_shutdown", StartUp, 0, false),
     (0x005f9cd0, "sound_shutdown", StartUp, 0, false),
     (0x006204b0, "engine_shutdown", StartUp, 0, false),
-    // The labels' load's: the text buffer's pool emptied, the old labels freed, and a line of the file read
-    // into the pool.
-    (0x0060f5f0, "string_pool_reset", StartUp, 1, true),
-    (0x0060f6c0, "text_labels_free", StartUp, 0, false),
-    (0x0060e6e0, "text_read_line_pooled", StartUp, 0, false),
+    // The labels' load's, at each scenario's load: the text buffer's pool emptied and the old labels freed,
+    // neither of which the load reads back, and a line of the file read into the pool.
+    (0x0060f5f0, "string_pool_reset", World, 1, true),
+    (0x0060f6c0, "text_labels_free", World, 0, false),
+    (0x0060e6e0, "text_read_line_pooled", Host, 0, false),
     // A unit added to the animator's moves.
     (0x004f0290, "animator_add_moving", Output, 1, true),
     // The local player's slot of the network game's records, which the fatal error's message reads.
@@ -460,7 +468,9 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x005ff1f0, "surface_draw_text_in_rect", Output, 3, true),
     (0x006009f0, "surface_draw_frame", Output, 6, true),
     (0x0055a400, "player_color", Answer, 0, true),
-    (0x004b9c60, "city_draw_hud_icon", Output, 3, true),
+    // It writes the city's hud_icons and hud_drawn, which the CITY record saves (city.h:176); its callers
+    // read neither after.
+    (0x004b9c60, "city_draw_hud_icon", World, 3, true),
     (0x0062b1a0, "opengl_init", Output, 1, true),
     (0x0062b570, "opengl_set_opacity", Output, 1, true),
     (0x0062b490, "opengl_set_color", Output, 1, true),
@@ -476,32 +486,37 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x00405fc0, "animations_step", Output, 4, true),
     (0x00402620, "animation_advance", Output, 2, true),
     (0x004f0b90, "animator_place", Output, 6, true),
-    (0x005da590, "volcano_offset", Answer, 2, true),
+    (0x005da590, "volcano_offset", Output, 2, true),
     (0x004f0320, "animator_draw_animation", Output, 4, true),
     (0x00403120, "animation_draw_extra", Output, 4, true),
-    (0x004f08f0, "animator_draw_units", Output, 3, true),
+    // It resets an army's army_top_defender where that unit is gone, which combat reads
+    // (combat_units.cpp:253).
+    (0x004f08f0, "animator_draw_units", World, 3, true),
     (0x004f0780, "animator_draw_deaths", Output, 4, true),
     (0x004d7d40, "map_message_draw", Output, 2, true),
     (0x005c6570, "unit_activate", World, 0, true),
     (0x004f04f0, "animator_end_message", Output, 1, true),
     (0x006025f0, "window_present", Output, 1, true),
     (0x00425060, "city_form_list_refresh", Output, 0, true),
-    (0x00598a90, "scenario_unit_art_path", Answer, 4, true),
+    (0x00598a90, "scenario_unit_art_path", Host, 4, true),
     (0x005d7ff0, "map_draw_tile_yields", Output, 7, true),
     (0x00425300, "city_form_load_improvement_art", Host, 0, true),
     (0x00425730, "city_form_center", Output, 0, true),
-    (0x0049d2b0, "advisors_can_close", Answer, 0, true),
+    (0x0049d2b0, "advisors_can_close", Output, 0, true),
     (0x004bf660, "city_draw_citizens", Output, 3, true),
     (0x005b18c0, "tutorial_city_screen_lessons", Loop, 0, true),
-    (0x00421b20, "city_form_close", Output, 0, true),
-    (0x0041bce0, "city_form_previous_city", Output, 0, true),
-    (0x0041bae0, "city_form_next_city", Output, 0, true),
+    // These three run the animator, which draws from rand, whose seed the rules draw from too (screen_shake);
+    // their callers do not call rand themselves.
+    (0x00421b20, "city_form_close", World, 0, true),
+    (0x0041bce0, "city_form_previous_city", World, 0, true),
+    (0x0041bae0, "city_form_next_city", World, 0, true),
     (0x0041c170, "city_form_queue_set", World, 4, true),
     (0x00474e60, "mp_send_clear_queue", Host, 1, true),
     (0x0060bd90, "feedback_on", Host, 0, false),
     (0x0060bd20, "feedback_play", Host, 1, false),
     (0x004bec50, "city_citizen_at", Answer, 3, true),
-    (0x0041f030, "city_form_citizen_tip", Output, 4, true),
+    // A click shows the popup of the citizen's unhappiness modally.
+    (0x0041f030, "city_form_citizen_tip", Loop, 4, true),
     (0x00420860, "city_form_draw_highlighted_yields", Output, 3, true),
     (0x004205b0, "city_form_hover_tile", Output, 2, true),
     (0x00420ae0, "city_form_unit_row_at", Answer, 2, true),
@@ -525,9 +540,11 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x005fd750, "surface_draw_text_centered_in", Output, 6, true),
     (0x00473c30, "mp_send_end_deals", Host, 2, true),
     (0x0051c860, "message_list_append", Output, 3, true),
-    (0x00517b70, "diplomacy_form_ai_answer", Answer, 0, true),
-    (0x0051b4f0, "diplomacy_form_ai_mood", Answer, 0, true),
-    (0x0042b2a0, "advisor_say", Output, 1, true),
+    (0x00517b70, "diplomacy_form_ai_answer", Output, 0, true),
+    (0x0051b4f0, "diplomacy_form_ai_mood", Output, 0, true),
+    // The advisor's words draw from rand, whose seed the rules draw from too; its callers do not call rand
+    // themselves.
+    (0x0042b2a0, "advisor_say", World, 1, true),
     (0x005161a0, "diplomacy_form_print_any_message", Output, 2, true),
     (0x00510730, "diplomacy_form_print_ai_message", Output, 2, true),
     (0x005157e0, "diplomacy_form_print_message", Output, 2, true),
@@ -549,26 +566,29 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x004729c0, "mp_send_offer", Host, 6, true),
     (0x00473dd0, "mp_send_bounce_trespassers", Host, 2, true),
     (0x00612b90, "popup_prepare", Output, 0, true),
-    (0x0042b310, "advisor_advice", Output, 1, true),
-    (0x0042a9b0, "advisor_quip", Output, 1, true),
+    // The advice draws from rand, whose seed the rules draw from too, as do advisor_quip and the advisors'
+    // advice below; advisor_advice, which calls them, does not call rand itself, nor do its callers.
+    (0x0042b310, "advisor_advice", World, 1, true),
+    (0x0042a9b0, "advisor_quip", World, 1, true),
     (0x0055a130, "player_leader_possessive", Answer, 2, true),
     (0x005010e0, "player_third_of_relation_1", Answer, 1, true),
     (0x00448b00, "player_best_unit", Answer, 0, true),
     (0x004f8dc0, "culture_compare_text", Answer, 2, true),
     (0x005afcd0, "trade_net_resource_amount", Answer, 3, true),
-    (0x004292f0, "domestic_advisor_advice", Output, 1, true),
-    (0x004295f0, "trade_advisor_advice", Output, 1, true),
+    (0x004292f0, "domestic_advisor_advice", World, 1, true),
+    (0x004295f0, "trade_advisor_advice", World, 1, true),
     (0x00429970, "military_advisor_advice", Output, 1, true),
-    (0x0042a200, "culture_advisor_advice", Output, 1, true),
+    (0x0042a200, "culture_advisor_advice", World, 1, true),
     (0x0042a4f0, "science_advisor_advice", Output, 1, true),
     (0x005356b0, "foreign_advisor_first_spoken", Answer, 0, true),
-    (0x00535680, "foreign_advisor_next_word_kind", Answer, 0, true),
-    (0x00534cf0, "foreign_advice_text", Output, 2, true),
+    (0x00535680, "foreign_advisor_next_word_kind", Output, 0, true),
+    // It draws from rand too; its callers advisor_advice and foreign_advisor_on_move do not call it themselves.
+    (0x00534cf0, "foreign_advice_text", World, 2, true),
     (0x0049dca0, "advisors_evaluate", Answer, 3, true),
     (0x0061bca0, "process_text_snippet", Model, 2, false),
     (0x00522890, "domestic_advisor_arrange", Output, 0, true),
     (0x005741c0, "military_advisor_arrange", Output, 0, true),
-    (0x00577a40, "military_advisor_destruct", Paired, 0, true),
+    (0x00577a40, "military_advisor_destruct", StartUp, 0, true),
     (0x005771d0, "unit_rows_out_of_range", Exit, 0, true),
     (0x005778e0, "unit_rows_reset", Output, 0, true),
     (0x00577120, "unit_rows_erase", Output, 2, true),
@@ -581,18 +601,19 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0061e360, "check_box_set_checked", Output, 1, true),
     (0x0060ceb0, "scroll_bar_create", Output, 7, true),
     (0x0052fb40, "foreign_advisor_arrange", Output, 0, true),
-    (0x0054c600, "unit_icon_index", Answer, 3, false),
+    (0x0054c600, "unit_icon_index", Host, 3, false),
     (0x004a0090, "game_popup_construct", Model, 0, true),
     (0x00427360, "game_popup_destruct", Paired, 0, true),
     (0x004c8220, "leader_art_load", Host, 3, true),
-    (0x004c8400, "leader_art_draw", Output, 2, true),
+    // Its sway draws from rand, whose seed the rules draw from too (leader_art_advance).
+    (0x004c8400, "leader_art_draw", World, 2, true),
     (0x004c8590, "leader_art_reset", Output, 0, true),
     (0x004c8880, "leader_art_set_mood", Output, 1, true),
     (0x004c89a0, "leader_art_mood_up", Output, 0, true),
     (0x004c8ad0, "leader_art_mood_down", Output, 0, true),
     (0x006010c0, "flc_open", Host, 4, true),
-    (0x00516e80, "diplomacy_form_ask_peace", Loop, 0, true),
-    (0x00517610, "diplomacy_form_propose_deal", Loop, 1, true),
+    (0x00516e80, "diplomacy_form_ask_peace", World, 0, true),
+    (0x00517610, "diplomacy_form_propose_deal", World, 1, true),
     (0x00517ee0, "diplomacy_form_advise_trade", Output, 0, true),
     (0x00476040, "mp_send_alliance_peace", Host, 2, true),
     (0x00472a90, "mp_send_deal", Host, 4, true),
@@ -606,7 +627,7 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     // The diplomacy screen as a window (civ3/ui/diplomacy_window.cpp): its
     // destructor, the leader's art's close, the network's messages and the
     // session's slot of a player, the voice chat's stop and the window's keys.
-    (0x00504690, "diplomacy_form_destruct", Paired, 0, true),
+    (0x00504690, "diplomacy_form_destruct", StartUp, 0, true),
     (0x004c8980, "leader_art_close", Output, 0, true),
     (0x004728b0, "mp_send_end_audience", Host, 2, true),
     (0x00474df0, "mp_send_expression", Host, 3, true),
@@ -639,11 +660,11 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x00582e50, "player_setup_list_civs", Output, 1, true),
     (0x00582f80, "player_setup_fill_lists", Output, 0, true),
     (0x00585710, "player_setup_make_civ_list", Output, 0, true),
-    (0x005857e0, "player_setup_count_civs", Answer, 0, true),
-    (0x005858d0, "player_setup_read_rules", Host, 0, true),
+    (0x005857e0, "player_setup_count_civs", World, 0, true),
+    (0x005858d0, "player_setup_read_rules", World, 0, true),
     (0x004ccf10, "civilopedia_show", Loop, 0, true),
     (0x004c98a0, "civilopedia_clear", Output, 0, true),
-    (0x004cda00, "civilopedia_entry_sort_allowed", Answer, 0, true),
+    (0x004cda00, "civilopedia_entry_sort_allowed", Output, 0, true),
     (0x004d5c30, "civilopedia_section_construct", Model, 4, true),
     (0x004d04e0, "civilopedia_building_construct", Model, 1, true),
     (0x004ce710, "civilopedia_good_construct", Model, 1, true),
@@ -697,11 +718,11 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x005b0b00, "tutorial_set_on", World, 1, true),
     (0x0059b200, "scenario_load_default", Host, 1, true),
     (0x0054ea40, "main_menu_new_game", Loop, 1, false),
-    (0x004aaa40, "campaign_chosen", Answer, 0, true),
+    (0x004aaa40, "campaign_chosen", Host, 0, true),
     (0x004e0520, "main_screen_hall_of_fame", Loop, 0, true),
     (0x004f8a00, "credits_run", Loop, 0, true),
     (0x005f9c50, "sound_open_device", Host, 2, false),
-    (0x00537540, "sound_set_up", StartUp, 0, true),
+    (0x00537540, "sound_set_up", Host, 0, true),
     (0x004848a0, "mp_game_type_reset", Host, 1, true),
     (0x004858f0, "mp_session_reset", Host, 0, true),
     (0x00485870, "mp_player_records_clear", Host, 0, true),
@@ -736,18 +757,20 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0060c7a0, "list_part_set_arena", Output, 1, true),
     // The interface's art (civ3/ui/interface_art.cpp): what interface_load_art
     // and startup_load_art call, the title's art, the explosions' shade
-    // tables, the controls' and cursors' art, and the other loaders.
-    (0x0054b180, "title_load_art", StartUp, 0, false),
-    (0x0062c090, "shade_tables_make", StartUp, 2, false),
-    (0x0054a550, "controls_load_art", StartUp, 0, false),
-    (0x0054aec0, "cursors_load_art", StartUp, 0, false),
-    (0x005497d0, "cities_load_art", StartUp, 0, false),
-    (0x0054ac00, "domestic_load_aux_icon", StartUp, 0, false),
-    (0x0054b780, "cities_load_icons", StartUp, 0, false),
-    (0x0054b890, "movement_leds_load", StartUp, 0, false),
-    (0x0054acd0, "foreign_advisor_load_art", StartUp, 0, false),
-    (0x0054bef0, "improvement_art_load", StartUp, 1, false),
-    (0x0054a2c0, "units_load_art", StartUp, 0, false),
+    // tables, the controls' and cursors' art, and the other loaders. Each
+    // reads its PCX files, and interface_load_art runs at each scenario's
+    // load (scenario_load_art), not only at the start-up.
+    (0x0054b180, "title_load_art", Host, 0, false),
+    (0x0062c090, "shade_tables_make", Host, 2, false),
+    (0x0054a550, "controls_load_art", Host, 0, false),
+    (0x0054aec0, "cursors_load_art", Host, 0, false),
+    (0x005497d0, "cities_load_art", Host, 0, false),
+    (0x0054ac00, "domestic_load_aux_icon", Host, 0, false),
+    (0x0054b780, "cities_load_icons", Host, 0, false),
+    (0x0054b890, "movement_leds_load", Host, 0, false),
+    (0x0054acd0, "foreign_advisor_load_art", Host, 0, false),
+    (0x0054bef0, "improvement_art_load", Host, 1, false),
+    (0x0054a2c0, "units_load_art", Host, 0, false),
 ];
 /// The scenario's start-up's (civ3/game/start_up.cpp, #282): the functions it calls that have it as
 /// their only caller, whose tests are their own (the screens' start-ups, the start-up's folders and
@@ -774,12 +797,11 @@ pub const LOAD_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     // The game menu's tail jumps (0x0056c7f0), each tested apart.
     (0x0056c980, "game_menu_show_map", Loop, 0, true),
     (0x004e2a90, "main_screen_load_game", Loop, 0, true),
-    (0x004e0500, "main_screen_leave", Loop, 0, true),
+    (0x004e0500, "main_screen_leave", World, 0, true),
     (0x00473040, "mp_save_game", Host, 0, true),
     // The victory movie's play (0x004e2820), tested apart.
     (0x0062ba10, "movie_player_play", Output, 4, true),
     (0x0059ab50, "scenario_load_sequence", Host, 2, true),
-    (0x00597f00, "scenario_set_folder", Host, 1, true),
     (0x00597fe0, "scenario_find_folder", Host, 1, true),
     (0x00586fb0, "prefs_write_string", Host, 2, false),
     (0x0059cd50, "scenario_screen_destruct", Paired, 0, true),
@@ -827,7 +849,9 @@ fn late_0(t: &mut Tables) {
         (0x00426380, "string_assign", Uncopyable), (0x0064a918, "exception_construct", Uncopyable),
         (0x0064e3c5, "_heap_init", Heap), (0x0064a10e, "exit", Exit), (0x0064a11f, "_exit", Exit),
         (0x0064f6f0, "_msize", Heap), (0x004ef9f0, "animator_remove_animation", Output),
-        (0x005da7d0, "tile_destruct", World), (0x005d6500, "map_refresh_tile", Output),
+        (0x005da7d0, "tile_destruct", World),
+        // It sets the tile's sight mask, which sight reads (map_sight.cpp:136); its callers read none after it.
+        (0x005d6500, "map_refresh_tile", World),
         (0x004b0e80, "city_recompute_yields_and_happiness", World), (0x0057def0, "trade_net_road_changed", World),
         (0x004bbc80, "city_stop_working_tile", World),
         (0x0056d770, "city_owner_at", Answer), (0x0056d7a0, "building_owner_at", Answer), (0x0056d340, "combat_occupier_at", Answer),
@@ -836,7 +860,7 @@ fn late_0(t: &mut Tables) {
         (0x004069e0, "effect_animation_load", Host), (0x004058b0, "animation_info_frame_count", Answer),
         (0x005b2cd0, "unit_add_escorter", World),
         (0x004c0ac0, "city_animation_setup", World), (0x005b0380, "deferred_delete", World),
-        (0x005cdac0, "error_message", Host),
+        (0x005cdac0, "error_message", Exit),
         (0x0064a4af, "eh_vector_constructor_iterator", Model), (0x0064a257, "eh_vector_destructor_iterator", Model),
         (0x0061c570, "text_param_int", Output), (0x0061c5a0, "text_param_string", Output),
         (0x0060f6a0, "text_buffer_check_ptr", Model), (0x00495840, "popup_set_text_key", Output), (0x006193a0, "popup_add_choice", Model),
@@ -849,7 +873,7 @@ fn late_0(t: &mut Tables) {
         (0x005da1a0, "tile_resource_visible_to", Answer), (0x0056cd80, "map_river_defence_bonus", Answer),
         (0x005bcae0, "unit_army_bonus", Answer),
         (0x005392d0, "game_preferences_for", Answer), (0x00474140, "mp_despawn", Host),
-        (0x005631b0, "player_count_aggression", Answer), (0x005caf80, "unit_bombard_animation", Output),
+        (0x005631b0, "player_count_aggression", World), (0x005caf80, "unit_bombard_animation", Output),
         (0x005b3ab0, "unit_can_pillage", Answer), (0x005b4dc0, "unit_destroy_tile_improvements", World),
         (0x005b3040, "unit_set_state", Model), (0x005bef00, "unit_score_kill", World), (0x005bbbc0, "unit_despawn", World),
         (0x005c3510, "unit_check_bombard_target", Answer), (0x005c1410, "unit_bombard_tile", World),
@@ -911,7 +935,7 @@ fn late_0(t: &mut Tables) {
         (0x00580540, "trade_net_set_unit_path", Answer),
         (0x004c0690, "city_upgrade_type", Answer),
         (0x004c0f00, "city_can_teleport", Answer),
-        (0x0055efa0, "player_can_do_worker_job", Answer),
+        (0x0055efa0, "player_can_do_worker_job", Loop),
         (0x0055eeb0, "player_has_resources_for_job", Answer),
         (0x00467c70, "unit_can_build_railroad_at", Answer),
         (0x005d7080, "map_colony_blocked", Answer),
@@ -921,35 +945,39 @@ fn late_0(t: &mut Tables) {
         (0x004de210, "main_screen_extend_dirty", Output),
         (0x005ba1d0, "unit_update_sight", World),
         (0x006027c0, "window_refresh", Output),
-        (0x004b8740, "city_show_production_done", Output),
-        (0x00538fe0, "game_wonder_built", World),
+        // Its popup's picker sets the city's next order as the person leaves it (city_wonders.cpp:541); its
+        // callers read no order after it.
+        (0x004b8740, "city_show_production_done", Loop),
+        (0x00538fe0, "game_wonder_built", Answer),
         (0x004b9950, "city_do_production", World),
         (0x004c9860, "building_civilopedia_kind", Answer),
         (0x004cbba0, "civilopedia_link", Output),
         (0x004cbab0, "civilopedia_find_key", Answer),
         (0x0049e050, "advisor_mouse_move", Output),
-        (0x0049dfc0, "advisor_click", World),
+        (0x0049dfc0, "advisor_click", Output),
         (0x0049e0f0, "advisor_draw", Output),
-        (0x0049e350, "advisor_poll", Output),
+        // The network game's poll and the timer drive it (advisor_base.cpp:171).
+        (0x0049e350, "advisor_poll", Host),
         (0x0049e430, "advisors_hover_tabs", Output),
         (0x0055a430, "player_text_color", Answer),
         (0x005cda40, "text_spread", Output),
         (0x0050e6a0, "deal_item_text", Output),
-        (0x0052e230, "foreign_advisor_destruct", Paired),
+        (0x0052e230, "foreign_advisor_destruct", StartUp),
         (0x0061c620, "text_param_link", Output),
         (0x0060f760, "popup_construct", Model),
         (0x00610dd0, "popup_checked", Answer), (0x00610dc0, "popup_set_checked", Output),
         (0x00601e20, "form_construct", Model),
         (0x00601f20, "form_destruct", Paired),
         (0x00425a60, "popup_destruct", Paired),
-        (0x0049fc50, "get_popup_form", Answer),
+        (0x0049fc50, "get_popup_form", Model),
         (0x0055a210, "player_civ_adjective", Answer),
         (0x0055a240, "player_civ_noun", Answer),
         (0x005565b0, "main_gui_show_notice", Output),
         (0x004c2040, "citizen_list_add", Model),
         (0x004abd90, "citizen_init", Model),
         (0x0060e7f0, "text_reader_base_destruct", Paired),
-        (0x005a3910, "spaceship_screen_update", Output),
+        // It runs until a click or a key closes it (advisor_spaceship.cpp:968).
+        (0x005a3910, "spaceship_screen_update", Loop),
         (0x0055cb20, "player_set_capital", World),
         (0x004c1f20, "date_construct_turn", Answer),
         (0x00539010, "game_set_wonder_city", World),
@@ -960,7 +988,8 @@ fn late_0(t: &mut Tables) {
         (0x004c2350, "player_set_treasury", World),
         (0x004b5050, "city_can_take_outside_shields", Answer),
         (0x004b3340, "city_improvement_shields", Answer),
-        (0x005cf640, "wonder_movie_play", Output),
+        // Its window runs until the person closes it.
+        (0x005cf640, "wonder_movie_play", Loop),
         (0x0047a430, "popup_form_set_text", Output),
         (0x0055c9a0, "player_wonder_golden_age", World),
         (0x00561580, "player_can_research", Answer),
@@ -974,15 +1003,13 @@ fn late_0(t: &mut Tables) {
         (0x0055f9f0, "player_place_barbarian_camp", World),
         (0x0055b540, "player_check_contact", World),
         (0x00560160, "player_collect_income", World),
-        (0x0055dfd0, "player_pay_unit_maintenance", World),
-        (0x0055cfb0, "player_improvements_maintenance", World),
-        (0x0055d310, "player_units_maintenance", World),
+        (0x0055cfb0, "player_improvements_maintenance", Answer),
+        (0x0055d310, "player_units_maintenance", Answer),
         (0x00560280, "player_sell_improvement", World),
         (0x00562200, "player_advance_research", World),
         (0x00560050, "player_update_cities_and_units", World),
         (0x0055cbb0, "player_choose_government", World),
         (0x005007b0, "player_war_weariness", Answer),
-        (0x0055ce50, "player_start_revolution", World),
         (0x004f8e20, "culture_add_turn", World),
         (0x00500ad0, "player_update_war_weariness", World),
         (0x00560320, "player_limit_rates", World),
@@ -999,7 +1026,8 @@ fn late_0(t: &mut Tables) {
         (0x004cbe10, "civilopedia_open", Loop),
         (0x0052b170, "espionage_screen_open", Loop),
         (0x005d3030, "map_reveal", World),
-        (0x00523080, "era_splash_show", Output),
+        // Its window runs until the person closes it.
+        (0x00523080, "era_splash_show", Loop),
         (0x00406b40, "unit_refresh_art", Output),
         (0x00501760, "player_city_for_message", Answer),
         (0x00449530, "player_suggest_research", Answer),
@@ -1045,7 +1073,7 @@ fn late_0(t: &mut Tables) {
         (0x005b6820, "unit_choose_stealth_target", Answer),
         (0x005b8b50, "unit_after_win", World),
         (0x005c59b0, "unit_disembark", World),
-        (0x005c5420, "unit_disembark_passengers", Model),
+        (0x005c5420, "unit_disembark_passengers", World),
         (0x005bcc90, "unit_add_to_army", World),
         (0x004736b0, "mp_send_leave_group", Host),
         (0x00473d00, "mp_send_war", Host),
@@ -1064,7 +1092,8 @@ fn late_0(t: &mut Tables) {
         (0x005d6360, "map_remove_radar_tower", World),
         (0x005d6430, "map_remove_outpost", World),
         (0x004e6b50, "main_screen_draw_tile", Output),
-        (0x004dcaf0, "main_screen_hut_message", Output),
+        // A tech's message is a modal popup (main_screen_hut.cpp:89).
+        (0x004dcaf0, "main_screen_hut_message", Loop),
         (0x005f3e70, "map_resource_count", Answer),
         (0x005f3e80, "map_set_resource_count", World),
         (0x00442480, "game_city_site_value", Answer),
@@ -1099,8 +1128,11 @@ fn late_0(t: &mut Tables) {
         (0x004a4520, "fighter_air_combat", World),
         (0x005cb2a0, "unit_animate_interception", Output),
         (0x005ca860, "unit_animate_strike", Output),
-        (0x005c8280, "unit_animate_air_drop", Output),
-        (0x005c8930, "unit_animate_paradrop", Output),
+        // The drops show the target's tiles to the owner and update the strike's sight, and draw from rand,
+        // whose seed the rules draw from too; land_airdrop reads only the screen player's sight, where the
+        // owner is another.
+        (0x005c8280, "unit_animate_air_drop", World),
+        (0x005c8930, "unit_animate_paradrop", World),
         (0x00576cd0, "vector_out_of_range", Exit),
         (0x00473f80, "mp_send_unit_action", Host),
         (0x00476110, "mp_send_rebase", Host),
@@ -1126,13 +1158,12 @@ fn late_0(t: &mut Tables) {
         (0x004b3c30, "city_plague_turn", World),
         (0x004b4090, "city_plague_end", World),
         (0x005d5d00, "map_resource_runs_out", World),
-        (0x004b3700, "city_catch_plague", World),
         (0x004216a0, "city_form_show", Loop),
         (0x005f3320, "map_resource_site_ok", Answer),
         (0x005da5e0, "tile_start_effect", World),
         (0x005da7a0, "tile_stop_effect", World),
         (0x004f4040, "volcano_lava", World),
-        (0x005e8d00, "terrain_name", Answer),
+        (0x005e8d00, "terrain_name", Model),
         (0x0058bf70, "lava_resize", Uncopyable),
         (0x004f72e0, "lava_out_of_range", Exit),
         (0x005f2df0, "map_camp_site_ok", Answer),
@@ -1152,14 +1183,17 @@ fn late_0(t: &mut Tables) {
         (0x004dfb90, "main_screen_end_human_turn", World),
         (0x004e26a0, "main_screen_new_game", Output),
         (0x005508c0, "game_prepare_start", World),
-        (0x00626a20, "game_prepare_screens", Output),
+        // It drops the platform's pending keys and mouse (message_pump.cpp:47).
+        (0x00626a20, "game_prepare_screens", Host),
         (0x0054f5d0, "game_start", Loop),
         (0x004eb8a0, "main_screen_start_turns", Output),
         (0x005780e0, "map_view_lay_out", Output),
         (0x0053e860, "history_book_start", Loop),
         (0x005574d0, "main_gui_start", Output),
         (0x005d1ea0, "map_place_scenario_things", World),
-        (0x004e3210, "main_screen_debug_start", Output),
+        // It changes the debug bits, the screen player's score and its civilization's names; game_loop reads
+        // none of them after.
+        (0x004e3210, "main_screen_debug_start", World),
         (0x00609ba0, "window_shown", Answer),
         (0x00601f80, "form_reset", Output),
         (0x004de6e0, "input_pause", Host),
@@ -1173,7 +1207,7 @@ fn late_0(t: &mut Tables) {
         (0x00424c50, "city_form_order_text", Answer),
         (0x00535ea0, "sound_stop", Host),
         (0x0059fd80, "game_reset", World),
-        (0x00535f00, "game_cleanup", World),
+        (0x00535f00, "game_cleanup", Output),
         (0x00593c30, "autosave", Host),
         (0x00592c50, "save_game_dialog", Loop),
         (0x004f5550, "game_people_turns", Loop),
@@ -1197,8 +1231,10 @@ fn late_0(t: &mut Tables) {
         (0x0043de10, "player_ai_offer_embargo", World),
         (0x0056b450, "player_queue_ai_contact", World),
         (0x0056b4a0, "player_queue_ai_deal", World),
-        (0x004dfb10, "main_screen_player_sits_out", Output),
-        (0x004dfab0, "main_screen_skip_units", Output),
+        // It only reads: the leader's skip_first_turn against the turn.
+        (0x004dfb10, "main_screen_player_sits_out", Answer),
+        // unit_skip_turn on the player's units; its caller then runs their orders, a stub.
+        (0x004dfab0, "main_screen_skip_units", World),
         (0x00449b20, "player_run_unit_orders", World),
         (0x006268c0, "pump_messages", Host),
         (0x00441f10, "game_ai_diplomacy", World),
@@ -1227,10 +1263,11 @@ fn late_0(t: &mut Tables) {
         (0x004ac590, "city_base_construct", Model),
         (0x004afab0, "city_set_production", World),
         (0x00535d20, "play_city_sound", Output),
-        (0x00437e30, "city_get_order", Answer),
+        (0x00437e30, "city_get_order", Model),
         (0x004baaf0, "city_reset_specialists", World),
         (0x0055cd00, "city_force_resettlement", World),
-        (0x004acd20, "city_zoom_to", Output),
+        // The city screen, for the person (city_form_show).
+        (0x004acd20, "city_zoom_to", Loop),
         (0x004ac310, "city_ctpg_construct", Model),
         (0x004abe90, "citizen_update_resistance", World),
         (0x004484c0, "player_recompute_landmasses", World),
@@ -1238,12 +1275,12 @@ fn late_0(t: &mut Tables) {
         (0x00500830, "player_cancel_deals", World),
         (0x00503a10, "player_cancel_pact", World),
         (0x005025b0, "player_make_peace", World),
-        (0x00501cd0, "player_make_contact", World),
         (0x0055e9b0, "player_trade_route_to", Answer),
         (0x00475670, "mp_send_diplomacy", Host),
         (0x004f0e60, "game_end", Loop),
         (0x00499940, "mp_close", Host),
-        (0x004dce90, "main_screen_civ_destroyed", Output),
+        // Its popups, and the killer's palace's upgrade; check_elimination reads no palace after.
+        (0x004dce90, "main_screen_civ_destroyed", World),
         (0x0046f880, "mp_drop_player", Host),
         (0x00448790, "player_cities_rush_unit", World),
         (0x0043a790, "player_expire_deals", World),
@@ -1260,7 +1297,7 @@ fn late_0(t: &mut Tables) {
         (0x00626920, "flush_paint_messages", Host), (0x00592380, "save_file_dialog", Loop), (0x00591bb0, "save_game", Host),
         (0x004a0180, "file_window_create", Output), (0x00629210, "file_browser_save", Loop), (0x00629440, "file_browser_load", Loop),
         (0x005920e0, "load_game", Host), (0x0048fa60, "mp_send_game_setup", Host),
-        (0x005df2b0, "date_format", Answer), (0x005df5d0, "date_format_current", Answer),
+        (0x005df2b0, "date_format", Output), (0x005df5d0, "date_format_current", Output),
         (0x00594ff0, "scenario_read_buildings", World), (0x005951c0, "scenario_read_continents", World),
         (0x005952c0, "scenario_read_difficulties", World), (0x005958f0, "scenario_read_espionage", World),
         (0x00595ae0, "scenario_read_governments", World), (0x00595b80, "scenario_read_leaders", World),
@@ -1272,7 +1309,7 @@ fn late_0(t: &mut Tables) {
         (0x00596fd0, "scenario_read_world_sizes", World), (0x0052d2c0, "flavors_read", World),
         (0x00599cf0, "scenario_swap_players", World), (0x005eb1e0, "world_characteristics_read", World),
         (0x005f3a30, "world_map_reset", World), (0x005f41b0, "world_map_read", World), (0x005f3cc0, "map_allocate_tiles", World),
-        (0x005ea1f0, "tile_read_biq", World), (0x005e0e90, "continent_construct", Model), (0x005e0f30, "continent_reset", World),
+        (0x005ea1f0, "tile_read_biq", World), (0x005e0e90, "continent_construct", Model), 
         (0x005e0fe0, "continent_read", World), (0x005d8cb0, "map_clear_continents", Model), (0x005d8cd0, "map_add_continent", World),
         (0x005d8dc0, "map_finish_continents", World),
         (0x00597790, "scenario_write_cities", Host), (0x00597800, "scenario_write_colonies", Host),
@@ -1293,13 +1330,13 @@ fn late_0(t: &mut Tables) {
         (0x0060c4b0, "window_set_bounds", Output), (0x0060ca60, "window_set_font", Output), (0x0060ca90, "window_set_text_color", Output),
         (0x004256f0, "city_form_building_icon", Output), (0x0054cad0, "font_get", Output), (0x0059b480, "scenario_reload", Host), (0x0059ed20, "scenario_screen_describe", Output),
         (0x0060e6b0, "text_open", Host), (0x0060e6d0, "text_read_line", Host), (0x0060e6a0, "text_close", Host),
-        (0x00628af0, "language_set", StartUp), (0x005506a0, "labels_load", StartUp), (0x00610aa0, "popup_set_cancel_text", StartUp),
+        (0x00628af0, "language_set", StartUp), (0x005506a0, "labels_load", Host), (0x00610aa0, "popup_set_cancel_text", StartUp),
         (0x00610a10, "popup_set_ok_text", StartUp), (0x0054b9a0, "startup_load_art", StartUp), (0x0054d3e0, "fonts_init", StartUp),
-        (0x00613760, "script_set_path", StartUp), (0x0060cb20, "control_set_default_fonts", StartUp),
-        (0x00613ae0, "popup_set_heading_fonts", StartUp), (0x006139e0, "popup_set_default_fonts", StartUp),
-        (0x0060b2b0, "button_set_default_fonts", StartUp), (0x0062bbb0, "font_table_create", StartUp),
-        (0x0062bd60, "font_table_get", Output), (0x0062c7b0, "font_set_default", StartUp), (0x006031b0, "window_frame_set_defaults", StartUp),
-        (0x0054cc30, "ui_styles_init", StartUp),
+        (0x00613760, "script_set_path", World), (0x0060cb20, "control_set_default_fonts", Output),
+        (0x00613ae0, "popup_set_heading_fonts", Output), (0x006139e0, "popup_set_default_fonts", Output),
+        (0x0060b2b0, "button_set_default_fonts", Output), (0x0062bbb0, "font_table_create", StartUp),
+        (0x0062bd60, "font_table_get", Output), (0x0062c7b0, "font_set_default", StartUp), (0x006031b0, "window_frame_set_defaults", Output),
+        (0x0054cc30, "ui_styles_init", Output),
     ]);
 }
 
@@ -1498,6 +1535,11 @@ fn late_4(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
     }
+    // The "really quit?" popup of the main screen (0x004dfe30): a yes sets quit_game (0x00cc37bc), which
+    // its callers read next (main_screen_leave, main_screen_key_down): the person's answer, by the queue.
+    t.stub(0x004dfe30, "main_screen_cancel", Loop);
+    t.game("main_screen_cancel", g(0, rl(&["test al, 1", "jz 1f",
+        &format!("mov dword ptr [{:#x}], 1", civ3_gen::harness::game_place(0x00cc37bc)), "1:", "ret"])).this().game());
     // How far a city's units were drawn (city_draw_units, thiscall: the surface, the rectangle, the units
     // to skip, drawn_at, compact and more), which the military advisor's city rows read after the call:
     // written through drawn_at where it is given, as the function always does before it returns
@@ -1529,10 +1571,10 @@ fn late_4(t: &mut Tables) {
         "push edi", "mov edi, dword ptr [esp+8]", "xor eax, eax", "1:", "cmp byte ptr [edi+eax], 0", "je 2f", "inc eax", "jmp 1b",
         "2:", "shl eax, 3", "pop edi", "5:", "ret 4"])).this().game());
     t.stub(0x004e3c60, "main_screen_tile_from_point", Answer);
-    // The part of a city's box under a point (0x004eab10): the queue's, its city written where the pointer
-    // says, none where it finds no box, else the one the state's pointer holds.
+    // The part of a city's box under a point (0x004eab10): the queue's, -1 to 2, its city written where the
+    // pointer says, none with -1 (as the function's every -1 writes it), else the one the state's pointer holds.
     t.stub(0x004eab10, "main_screen_city_box_at", Answer);
-    t.game("main_screen_city_box_at", g(3, rl(&["cmp eax, -1", "jne 1f", "push edx", "mov edx, dword ptr [esp+16]",
+    t.game("main_screen_city_box_at", g(3, rl(&["and eax, 3", "dec eax", "cmp eax, -1", "jne 1f", "push edx", "mov edx, dword ptr [esp+16]",
         "mov dword ptr [edx], 0", "pop edx", "1:", "ret 12"])).this().game());
     // A frame of the message pump, whose message loop runs the timers' callbacks: the byte a state names
     // cleared (PUMP_CLEARS), as a map message's first second's callback clears its waiting.
@@ -1765,7 +1807,7 @@ fn late_7(t: &mut Tables) {
         .returns(answers::pointer("the animation's art's palette object", false)));
     // The screen player's next city's name (players::next_city_name: the
     // buffer, a city), which the founding of a city offers: one of its own.
-    t.stub(0x00565bd0, "player_next_city_name", Answer);
+    t.stub(0x00565bd0, "player_next_city_name", World);
     t.game("player_next_city_name", g(2, rl(&["push eax", "mov eax, dword ptr [esp+8]", "mov dword ptr [eax], 0x656d6f52",
         "mov byte ptr [eax+4], 0", "pop eax", "ret 8"])).this().game());
     // The culture a unit's sacrifice gives (0x005c2d60): the queue's low
@@ -1777,21 +1819,27 @@ fn late_7(t: &mut Tables) {
     t.game("context_menu_open", g(3, rl(&["push edx", "push esi", "mov esi, dword ptr [ecx+0x2184]", "and esi, 0xff",
         "inc esi", "and eax, 0xffff", "xor edx, edx", "div esi", "dec edx", "mov dword ptr [ecx+0x2190], edx",
         "pop esi", "pop edx", "ret 12"])).this().game());
-    // The tile under a point: the queue's value's two low bits its x and 1 its
-    // y, a tile of any world map, written where the two pointers say, and its
-    // bit 0 the result; or where the state names a tile (POINT_TILE: x in the
-    // low half, y in the high), that one, on the map.
+    // The tile under a point, which the function writes where the two pointers
+    // say, its x and y of one parity (the tiles' diamond: x - y is twice the
+    // diagonal across), and 1 for one off the map: by the queue's value's bit 0
+    // off the map, above its top row (y -1), else on its second row (y 1), and
+    // by its bit 1 x 1 or 3, a tile of any world map; or where the state names
+    // a tile (POINT_TILE: x in the low half, y in the high), that one, on the map.
     t.game("main_screen_tile_from_point", g(4, rl(&["push edx", &format!("cmp dword ptr [{POINT_TILE:#x}], 0"), "jne 2f",
-        "mov edx, dword ptr [esp+16]", "push eax",
-        "and eax, 3", "mov dword ptr [edx], eax", "pop eax", "mov edx, dword ptr [esp+20]", "mov dword ptr [edx], 1",
-        "pop edx", "and eax, 1", "ret 16", "2:", "push ecx", &format!("mov ecx, dword ptr [{POINT_TILE:#x}]"),
+        "mov edx, dword ptr [esp+16]", "push eax", "and eax, 2", "or eax, 1", "mov dword ptr [edx], eax", "pop eax",
+        "mov edx, dword ptr [esp+20]", "push eax", "and eax, 1", "add eax, eax", "neg eax", "inc eax",
+        "mov dword ptr [edx], eax", "pop eax", "pop edx", "and eax, 1", "ret 16", "2:", "push ecx", &format!("mov ecx, dword ptr [{POINT_TILE:#x}]"),
         "mov edx, dword ptr [esp+20]", "movzx eax, cx", "mov dword ptr [edx], eax", "shr ecx, 16",
         "mov edx, dword ptr [esp+24]", "mov dword ptr [edx], ecx", "xor eax, eax", "pop ecx", "pop edx", "ret 16"])).this().game());
-    // The main screen's size of a screen in tiles: the queue's value's four low
-    // bits its width and 3 its height, written where the two pointers say.
-    t.game("main_screen_tile_size", g(2, rl(&["push edx", "mov edx, dword ptr [esp+8]", "push eax", "and eax, 15",
-        "mov dword ptr [edx], eax", "pop eax", "mov edx, dword ptr [esp+12]", "mov dword ptr [edx], 3", "pop edx",
-        "ret 8"])).this().game());
+    // The main screen's scroll step in pixels (civ3/ui/main_screen_view.cpp): its scroll speed clamped to 0
+    // to 2 and kept, the tile's width (0x80, or 0x40 zoomed) shifted right by two less the speed, and half
+    // that its height, written where the two pointers say; whether the map is zoomed the queue's bit 0,
+    // which the function asks the map's vtable, which the worlds lack.
+    t.game("main_screen_tile_size", g(2, rl(&["push edx", "push ecx", "mov edx, dword ptr [ecx+0x4db8]",
+        "cmp edx, 0", "jge 1f", "xor edx, edx", "1:", "cmp edx, 2", "jle 2f", "mov edx, 2", "2:",
+        "mov dword ptr [ecx+0x4db8], edx", "mov ecx, 2", "sub ecx, edx", "and eax, 1", "mov edx, 0x80", "jz 3f",
+        "mov edx, 0x40", "3:", "shr edx, cl", "mov eax, dword ptr [esp+12]", "mov dword ptr [eax], edx", "shr edx, 1",
+        "mov eax, dword ptr [esp+16]", "mov dword ptr [eax], edx", "pop ecx", "pop edx", "ret 8"])).this().game());
     // A unit command's result, 0 or 1 by the queue's bit 0, and a key's move
     // of the selected unit, which ends the key where it moved it: done only by
     // one in eight of the queue's values.
@@ -1853,10 +1901,27 @@ fn late_8(t: &mut Tables) {
     // culture's comparison):
     // texts of their own, as player_name's, which the callers pass to the
     // popups' parameters; and a message's rectangle, its member at 0x28.
-    for (name, k, letter, pops) in [("government_leader_title", 3, 'T', 8), ("player_leader_possessive", 4, 'P', 8),
-                                    ("scenario_researcher_name", 5, 'E', 4), ("culture_compare_text", 6, 'C', 8)] {
+    for (name, k, letter, pops) in [("government_leader_title", 3, 'T', 8), ("scenario_researcher_name", 5, 'E', 4)] {
         t.game_mut(name).body = player_name(k, letter, pops);
     }
+    // A culture's comparison writes advice_value as the function does (civ3/ui/advisor_culture.cpp, the
+    // products wrapping): 0 where theirs * 4 < mine * 3, else 2 where mine * 4 is above theirs * 3, else
+    // as it is; which the advisor's words read.
+    t.game_mut("culture_compare_text").body = cat(&[&l(&["push ebx", "push ecx", "push edx",
+        "mov ecx, dword ptr [esp+16]", "mov edx, dword ptr [esp+20]", "lea eax, [edx*4]", "lea ebx, [ecx+ecx*2]",
+        "cmp eax, ebx", "jge 1f", "mov dword ptr [{advice_value}], 0", "jmp 3f", "1:", "lea eax, [ecx*4]",
+        "lea ebx, [edx+edx*2]", "cmp eax, ebx", "jle 3f", "mov dword ptr [{advice_value}], 2", "3:", "pop edx", "pop ecx",
+        "pop ebx"]), &player_name(6, 'C', 8)]);
+    // A leader's possessive is written into the caller's text (its size 0xa, room for the stub's), which
+    // the function leaves in eax (text_change_case's), as its caller reads it.
+    t.game_mut("player_leader_possessive").body = rl(&["and eax, 7", "add eax, 0x30", "push edx",
+        "mov edx, dword ptr [esp+8]", "mov byte ptr [edx], 0x50", "mov byte ptr [edx+1], al", "mov byte ptr [edx+2], 0",
+        "mov eax, edx", "pop edx", "ret 8"]);
+    // A text field group's field's text, or none for a field it lacks: a text of its own, as player_name's.
+    let at = PLAYER_NAMES + 8 * 8;
+    t.game_mut("popup_choices_value").body = rl(&["test al, 8", "jnz 4f", "xor eax, eax", "ret 4", "4:", "and eax, 7",
+        "add eax, 0x30", &format!("mov byte ptr [{at:#x}], 0x56"), &format!("mov byte ptr [{:#x}], al", at + 1),
+        &format!("mov byte ptr [{:#x}], 0", at + 2), &format!("mov eax, {at:#x}"), "ret 4"]);
     t.game_mut("map_message_rect").body = l(&["lea eax, [ecx+0x28]", "ret"]);
     t.game_mut("unit_frame_rect").body = l(&["lea eax, [ecx+0x25c]", "ret 12"]);
     for (name, r) in answers::returns().iter() {
@@ -1883,7 +1948,7 @@ fn late_10(t: &mut Tables) {
     // A unit's art loaded leaves its animation's 0x111 set, as the load always does at its end
     // (0x004064e8), which the load's placing of its units reads.
     t.stubs_list(&[
-        (0x00542450, "history_read", Host), (0x00542330, "history_write", Host), (0x00598e60, "unit_animation_path", Answer),
+        (0x00542450, "history_read", World), (0x00542330, "history_write", World), (0x00598e60, "unit_animation_path", Host),
         (0x005b0b50, "tutorial_load", Host), (0x00505670, "diplomacy_form_reset", Output), (0x004062a0, "unit_art_load_animation", Host),
     ]);
     t.game("history_read", g(1, l(&["mov eax, dword ptr [esp+4]", "mov eax, dword ptr [eax+4]", "add eax, 8", "ret 4"]))

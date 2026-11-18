@@ -50,6 +50,7 @@ const USAGE: &str = "usage: civ3-tester [--game DIR] [--build-dir DIR] [--suites
                    [--profile=DIR] [--profile-every=N]
        civ3-tester selfcheck [--game DIR] [--build-dir DIR] [-j N] [--long] [-v]
        civ3-tester assumptions [--game DIR] [--limit N]
+       civ3-tester stubs [REASON]... [--body] [--recompiled]
        civ3-tester replay <spec> <shared object> [max failures printed per test]
        civ3-tester all --scratch DIR [--game DIR] [--cxx COMPILER] [--fresh-ffmpeg] [--dependencies DIR] [--keep] [--skip PHASE,...]
        civ3-tester golden ... | stop [--now] | resume | savediff ... | savedebug ... | control ...";
@@ -281,6 +282,7 @@ fn main() {
         Some("assumptions") => std::process::exit(assumptions::main(&argv[1..], &repo_root())),
         Some("all") => std::process::exit(all::main(&argv[1..], &repo_root())),
         Some("waivers") => std::process::exit(waivers::main(&argv[1..], &repo_root())),
+        Some("stubs") => std::process::exit(stubs::main(&argv[1..])),
         _ => std::process::exit(run(&argv, false)),
     }
 }

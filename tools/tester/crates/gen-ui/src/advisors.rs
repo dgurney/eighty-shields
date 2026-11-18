@@ -504,8 +504,11 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // The main screen as its edge scroll reads it (civ3/ui/main_screen_view.cpp): a window, at the
             // top of its tree or not shown in its parent (flags without 0x20), at some place, whose pointer
             // conversions cancel but for the host window's corner, and the tile in the middle of the map
-            // (0x4e98, 0x4e9c), which the centring keeps on the map.
+            // (0x4e98, 0x4e9c), which the centring keeps on the map; and its scroll speed (0x4db8), 0 to 2,
+            // which + and - step and the scroll's step (main_screen_tile_size) reads.
             let at = place(cx, 0x4EA0)?;
+            let speed = cx.rng.randrange(0, 3);
+            cx.st.write(at + 0x4DB8, &d(speed));
             let flags = cx.rng.choice(&[0, 0x8000, 0x40000]);
             cx.st.write(at + 0x9C, &d(flags));
             for (o, choices) in [(0x1AC, [0, 4]), (0x1B0, [0, 0x14]), (0x1BC, [0, 0x30]), (0x1C0, [0, 0x18])] {

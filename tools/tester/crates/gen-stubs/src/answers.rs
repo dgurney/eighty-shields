@@ -27,8 +27,9 @@ pub const STATE_HI: i64 = 0x30000000;
 /// or al for a C++ bool or char, whose callers read al only), a signed value from
 /// `lo` to `hi`, or one of `values`; from `lo` to one less than the dword at the
 /// global `count` (civ3_names.h), a record's index below the scenario's count of
-/// them, which the state sets; or with `pointer`, an address in the state's
-/// memory (null too where `null`). `why` says where the range comes from.
+/// them, which the state sets, and with `through` the count itself too; or with
+/// `pointer`, an address in the state's memory (null too where `null`). `why` says
+/// where the range comes from.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Returns {
     pub lo: i64,
@@ -38,6 +39,7 @@ pub struct Returns {
     pub pointer: bool,
     pub null: bool,
     pub count: &'static str,
+    pub through: bool,
     pub why: &'static str,
 }
 
@@ -79,7 +81,7 @@ impl Returns {
 }
 
 const NONE: Returns =
-    Returns { lo: 0, hi: 0, part: "eax", values: &[], pointer: false, null: false, count: "", why: "" };
+    Returns { lo: 0, hi: 0, part: "eax", values: &[], pointer: false, null: false, count: "", through: false, why: "" };
 
 pub fn span(lo: i64, hi: i64, why: &'static str) -> Returns {
     Returns { lo, hi, why, ..NONE }.checked()
@@ -96,6 +98,12 @@ pub fn one_of(values: &'static [i64], why: &'static str) -> Returns {
 /// A record's index below the dword at the global `count`, or -1 too where `none`.
 pub fn index(count: &'static str, why: &'static str, none: bool) -> Returns {
     Returns { lo: if none { -1 } else { 0 }, count, why, ..NONE }.checked()
+}
+
+/// A record's index from 0 to the dword at the global `count`, the count too (a
+/// search's answer of none).
+pub fn index_through(count: &'static str, why: &'static str) -> Returns {
+    Returns { count, through: true, why, ..NONE }.checked()
 }
 
 pub fn pointer(why: &'static str, null: bool) -> Returns {
@@ -147,7 +155,8 @@ pub fn fit(r: &Returns) -> Vec<String> {
     if !r.count.is_empty() {
         // The range's size is the count less lo; with none at all, lo.
         return lines(&[
-            "push edx", "push ecx", &format!("mov ecx, dword ptr [{{{}}}]", r.count), &format!("cmp eax, {lo}"),
+            "push edx", "push ecx", &format!("mov ecx, dword ptr [{{{}}}]", r.count), if r.through { "inc ecx" } else { "nop" },
+            &format!("cmp eax, {lo}"),
             "jl 94f", "cmp eax, ecx", "jl 95f", "94:", &format!("sub ecx, {lo}"), "jle 93f", "xor edx, edx",
             "div ecx", &format!("lea eax, [edx{}]", plus_hex(lo)), "jmp 95f", "93:", &format!("mov eax, {lo}"),
             "95:", "pop ecx", "pop edx",
@@ -209,7 +218,8 @@ pub fn check(r: &Returns) -> Vec<String> {
     let lo = r.lo;
     if !r.count.is_empty() {
         out.extend(lines(&[
-            &format!("cmp eax, {lo}"), "jl 96f", "je 97f", &format!("cmp eax, dword ptr [{{{}}}]", r.count), "jl 97f",
+            &format!("cmp eax, {lo}"), "jl 96f", "je 97f", &format!("cmp eax, dword ptr [{{{}}}]", r.count),
+            if r.through { "jle 97f" } else { "jl 97f" },
             "96:", "ud2",
         ]));
     } else if !r.values.is_empty() {
@@ -379,7 +389,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("civilopedia_link_kind", one_of(&[-1, 5, 9, 0xA, 0xB], "the kind of a link's entry (Civilopedia::Kind): an improvement's, a unit's or a wonder's, or none"));
     d.insert("player_best_tech_from", index("scenario_tech_count", "the tech to steal, or none", true));
     d.insert("player_choose_research", index("scenario_tech_count", "its next research, or none", true));
-    d.insert("player_suggest_research", index("scenario_tech_count", "the AI's suggestion, or none", true));
+    d.insert("player_suggest_research", index_through("scenario_tech_count", "the AI's suggestion, or the tech count for none"));
     d.insert("tile_resource_visible_to", index("scenario_good_count", "the resource the player sees, or none", true));
     d.insert("culture_opinion", span(0, 3,
         "an opinion of the CULT records (five in the rules), as the moods' worlds have"));
@@ -548,7 +558,7 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("save_size", count("the save's size"));
     d.insert("surface_wrap_line", count("the lines a text wraps to"));
     d.insert("surface_wrap_text", count("the lines a text wraps to"));
-    d.insert("popup_choices_value", span(-(1 << 0x1f), MOST, "a choice's value, as its caller added it, or 0"));
+    d.insert("popup_choices_value", pointer("a text field group's field's text, or none", true));
     // And those whose callers read no result but through pointers (the
     // recompiler's "maybe"), whose code gives only these.
     d.insert("button_set_default_fonts", one_of(&[0, 3], "0, or 3 (an interface error)"));
@@ -558,12 +568,20 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("window_set_cursor", one_of(&[0, 3], "0, or 3 (an interface error)"));
     d.insert("window_set_font", one_of(&[0, 3], "0, or 3 (an interface error)"));
     d.insert("button_set_tooltip", one_of(&[0, 4], "0, or 4 (no heap)"));
+    // What popup_add_choice, popup_choices_set_kind and the scroll bar's makers return of them.
+    d.insert("list_box_add", one_of(&[0, 3, 4], "3 for no text, or name_list_add's 0 or 4 (no heap)"));
+    d.insert("choice_list_add", one_of(&[0, 3, 4], "3 for no text, or name_list_add's 0 or 4 (no heap)"));
+    d.insert("check_box_attach", status("0, 3 for no parent, or window_create's error"));
+    d.insert("radio_list_attach", status("0, 3 for no parent, or window_create's error"));
+    d.insert("choice_grid_attach", status("0, 3 for no parent, or window_create's error"));
+    d.insert("scroll_bar_create", status("0, 3 for no parent or size, or window_create's or button_create's error"));
+    // debug_trace's 0, which the menus' closes pass on (menu_bar.cpp, context_menu_input.cpp).
+    d.insert("game_prepare_screens", one_of(&[0], "debug_trace's 0"));
 }
 
 fn returns_2(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("process_text_snippet", one_of(&[0, 3, 0xe], "0, 3 or 0xe, the codes its returns give"));
     d.insert("sound_mixer_set_volume", one_of(&[0, 0xa], "0, or 0xa, the codes its returns give"));
-    d.insert("continent_reset", span(0, 1, "a flag (sete)"));
     d.insert("player_check_elimination", span(0, 1, "whether the player was eliminated"));
     d.insert("date_format", span(0, 0, "0 at its return"));
     d.insert("trade_net_set_up", span(0, 0, "0 at its return"));

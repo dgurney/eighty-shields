@@ -144,7 +144,6 @@ fn game_stubs_1_1(t: &mut Tables) {
     t.game("continent_construct", g(0, l(&["mov dword ptr [ecx], {continent_vtable}",
         "mov dword ptr [ecx+0x1c], {continent_item_vtable}", "mov dword ptr [ecx+0x20], 1",
         "mov dword ptr [ecx+0x24], 0", "mov eax, ecx", "ret"])).this().game());
-    t.game("continent_reset", g(1, rl(&["ret 4"])).this().game());
     t.game("continent_read", g(1, rl(&["ret 4"])).this().game());
     t.game("map_clear_continents", g(0, cat(&[&l(&["mov dword ptr [ecx+0x150], -1"]), &RESULT,
         &l(&["ret"])])).this().game());
@@ -181,7 +180,6 @@ fn game_stubs_1_2(t: &mut Tables) {
     t.game("player_place_barbarian_camp", g(0, rl(&["ret"])).this().game());
     t.game("player_check_contact", g(1, rl(&["ret 4"])).this().game());
     t.game("player_collect_income", g(0, rl(&["ret"])).this().game());
-    t.game("player_pay_unit_maintenance", g(0, rl(&["ret"])).this().game());
     t.game("player_improvements_maintenance", g(1, rl(&["ret 4"])).this().game());
     t.game("player_units_maintenance", g(1, rl(&["ret 4"])).this().game());
     t.game("player_sell_improvement", g(0, rl(&["ret"])).this().game());
@@ -189,7 +187,6 @@ fn game_stubs_1_2(t: &mut Tables) {
     t.game("player_update_cities_and_units", g(0, rl(&["ret"])).this().game());
     t.game("player_choose_government", g(0, rl(&["ret"])).this().game());
     t.game("player_war_weariness", g(0, rl(&["ret"])).this().game());
-    t.game("player_start_revolution", g(0, rl(&["ret"])).this().game());
     t.game("culture_add_turn", g(0, rl(&["ret"])).this().game());
     t.game("player_update_war_weariness", g(0, rl(&["ret"])).this().game());
     t.game("player_limit_rates", g(0, rl(&["ret"])).this().game());
@@ -222,12 +219,12 @@ fn game_stubs_1_2(t: &mut Tables) {
     t.game("airbase_reset_airlift", g(0, rl(&["ret"])).this().game());
     // And what the world's turn calls (#196): a city's turn of the plague
     // and its end there, a resource's running out (its flag pushed as a
-    // byte's setcc leaves it), a city's catching the plague, the city
-    // screen, and the check of a resource's new site.
+    // byte's setcc leaves it), the city screen, and the check of a
+    // resource's new site. A city's catching the plague runs: its turn reads
+    // the infection it sets.
     t.game("city_plague_turn", g(0, rl(&["ret"])).this().game());
     t.game("city_plague_end", g(0, rl(&["ret"])).this().game());
     t.game("map_resource_runs_out", g(3, rl(&["ret 12"])).this().game().bytes(&[2]));
-    t.game("city_catch_plague", g(0, rl(&["ret"])).this().game());
 }
 
 fn game_stubs_1_3(t: &mut Tables) {
@@ -493,6 +490,7 @@ fn game_stubs_1_6(t: &mut Tables) {
     t.game("volcano_lava", g(2, rl(&["ret"])).game());
     // A terrain's name: the record's, at 0xc (biq/terrain.h), as the game's
     // gives it.
+    // A TERR record's name, all that the function does (civ3/game/biq/terrain.cpp).
     t.game("terrain_name", g(0, rl(&["lea eax, [ecx+0xc]", "ret"])).this().game());
     // And what its research calls: the next research, a person's on a popup,
     // and the network's message of it.
@@ -501,10 +499,11 @@ fn game_stubs_1_6(t: &mut Tables) {
     // And what a person's choice of research calls: the AI's suggestion, the
     // era's name, the popup's objects on its frame and their texts and
     // pictures, the civilopedia's tech of a link and the advisors' screens.
-    // The suggestion is a tech of the phase-player's world's five, its count
-    // or -1, which the choice reads the record of.
-    t.game("player_suggest_research", g(1, rl(&["and eax, 7", "cmp eax, 7", "jne 5f", "mov eax, -1", "5:",
-        "ret 4"])).this().game());
+    // The suggestion is a tech of the phase-player's world's five, or their
+    // count for none, as the function gives it (civ3/game/player_ai.cpp), which
+    // the choice reads the record of.
+    t.game("player_suggest_research", g(1, rl(&["and eax, 7", "cmp eax, 7", "jne 5f",
+        "mov eax, dword ptr [{scenario_tech_count}]", "5:", "ret 4"])).this().game());
     t.game("scenario_researcher_name", g(1, rl(&["ret 4"])).this().game());
     // Its constructor empties its list, which the stubs of its items count on.
     t.game("context_menu_construct", g(0, rl(&["mov dword ptr [ecx+0x2184], 0", "ret"])).this().game());

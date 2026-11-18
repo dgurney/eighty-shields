@@ -53,6 +53,9 @@ pub struct Tables {
     pub stubs: OrdMap<i64, String>,
     /// Why each of them is stubbed, by entry (why.rs).
     pub reasons: OrdMap<i64, Why>,
+    /// Where each of them is declared: the call of `stub` or `stubs_list`, or the loop
+    /// over a table of them.
+    pub declared: OrdMap<i64, &'static std::panic::Location<'static>>,
     pub game_stubs: OrdMap<String, Guest>,
     pub callbacks: OrdMap<String, Guest>,
     pub import_stubs: OrdMap<String, Guest>,
@@ -80,11 +83,14 @@ impl Tables {
 
     /// A stub takes its reason where it is declared; an entry declared again takes
     /// the later name and reason.
+    #[track_caller]
     pub(crate) fn stub(&mut self, entry: i64, name: &str, why: Why) {
         self.stubs.insert(entry, name.to_string());
         self.reasons.insert(entry, why);
+        self.declared.insert(entry, std::panic::Location::caller());
     }
 
+    #[track_caller]
     pub(crate) fn stubs_list(&mut self, entries: &[(i64, &str, Why)]) {
         for (entry, name, why) in entries {
             self.stub(*entry, name, *why);
@@ -194,7 +200,7 @@ impl Tables {
             &format!("cmp dword ptr [esi-4], {:#x}", ui::engine_control_parts::SCRIPT_LINE_MARK), "jne 8f", "7:",
             "mov al, byte ptr [esi]", "mov byte ptr [edi], al", "inc esi", "inc edi", "test al, al", "jnz 7b", "8:",
             "pop edi", "pop esi", "pop eax", "ret"])).game());
-        self.stub(0x006199c0, "popup_choices_measure", Answer);
+        self.stub(0x006199c0, "popup_choices_measure", Output);
         self.game("popup_choices_measure", g(0, rl(&["and eax, 7", "cmp eax, 7", "je 1f", "xor eax, eax", "1:",
             "ret"])).this().game().returns(answers::one_of(&[0, 7],
             "the choices' members' layouts return 0, or 7 without rows")));
@@ -202,7 +208,7 @@ impl Tables {
         self.game("surface_begin_text_measure", g(2, rl(&["ret 8"])).this().game());
         self.stub(0x005ffae0, "surface_append_text_measure", Output);
         self.game("surface_append_text_measure", g(1, rl(&["ret 4"])).this().game());
-        self.stub(0x005ffbb0, "surface_end_text_measure", Answer);
+        self.stub(0x005ffbb0, "surface_end_text_measure", Output);
         self.game("surface_end_text_measure", g(0, rl(&["and eax, 0x1ff",
             "ret"])).this().game().returns(answers::span(0, 0x1ff, "the measured lines' height in pixels")));
         self.stub(0x005fd420, "surface_draw_paragraphs", Output);
@@ -280,7 +286,7 @@ impl Tables {
         self.stubs_list(stub_entries::ENGINE_SURFACE_TEXT);
         self.game("atexit", g(1, l(&["xor eax, eax", "ret"])).game().returns(answers::one_of(&[0],
             "the CRT records the destructor for process exit")));
-        self.stub(0x0064a46e, "atexit", Exit);
+        self.stub(0x0064a46e, "atexit", StartUp);
         self.game("surface_copy_at", g(3, cat(&[&LOADED_IMAGE_COPY,
             &l(&["ret 12"])])).this().game().returns(answers::one_of(&[0, 3, 0x10],
             "a loaded deferred image copies successfully, or rejects an absent destination/DC")));

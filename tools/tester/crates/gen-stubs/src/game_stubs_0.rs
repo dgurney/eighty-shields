@@ -122,8 +122,9 @@ fn game_stubs_0_0(t: &mut Tables) {
     t.game("city_animation_setup", g(3, rl(&["ret 12"])).this().game());
     t.game("deferred_delete", g(0, rl(&["ret"])).this().game());
     // The game's error message (the TERR section's reader's, for a count of
-    // terrains it does not take), a dialog box: the call log has its text's
-    // key and whether it is fatal.
+    // terrains it does not take): its dialog box, then the game's shutdown and
+    // exit with the code (civ3/ui/error_message.cpp). The call log has its
+    // text's key and the code.
     t.game("error_message", g(2, rl(&["ret"])).game());
     // The C runtime's iterators over arrays of objects (`eh vector constructor
     // iterator'(array, size, count, constructor, destructor), `eh vector
@@ -356,7 +357,14 @@ fn game_stubs_0_2(t: &mut Tables) {
     t.game("path_finder_find", g(9, rl(&["ret 36"])).this().game());
     t.game("unit_owner_on_military_map_of", g(1, rl(&["ret 4"])).this().game());
     t.game("unit_animate_move", g(5, rl(&["ret 20"])).this().game().bytes(&[3, 4]));
-    t.game("unit_move", g(2, rl(&["ret 8"])).this().game());
+    // The move puts the unit on (x, y) and keeps where it was, whenever that is another tile
+    // (civ3/game/unit_move.cpp, move): its position (+0x24, +0x28) and previous one (+0x2c,
+    // +0x30), which a captured city's units read right after to leave or go (do_capture_city).
+    t.game("unit_move", g(2, rl(&["push edx", "mov edx, dword ptr [esp+8]", "cmp edx, dword ptr [ecx+0x24]", "jne 1f",
+        "mov edx, dword ptr [esp+12]", "cmp edx, dword ptr [ecx+0x28]", "je 2f", "1:",
+        "mov edx, dword ptr [ecx+0x24]", "mov dword ptr [ecx+0x2c], edx", "mov edx, dword ptr [esp+8]",
+        "mov dword ptr [ecx+0x24], edx", "mov edx, dword ptr [ecx+0x28]", "mov dword ptr [ecx+0x30], edx",
+        "mov edx, dword ptr [esp+12]", "mov dword ptr [ecx+0x28], edx", "2:", "pop edx", "ret 8"])).this().game());
     // What the city's turn calls (civ3/game/city_yields.cpp) that works on the
     // rest of the game: the map's yields of a tile, a building's tourism, the
     // income of building wealth, the citizens' base moods and their changes,
@@ -644,6 +652,9 @@ fn game_stubs_0_5(t: &mut Tables) {
     // recomputed and the network's forgetting of a city.
     t.game("city_set_production", g(3, rl(&["ret 12"])).this().game());
     t.game("play_city_sound", g(1, rl(&["ret"])).game());
+    // A city's order into the two pointers, where given: its type and its id, all
+    // that the function does but leave the second pointer in eax, which no caller
+    // reads (civ3/game/city_orders.cpp).
     t.game("city_get_order", g(2, rl(&["mov eax, dword ptr [esp+4]", "test eax, eax", "jz 2f",
         "mov edx, dword ptr [ecx+0x50]", "mov dword ptr [eax], edx", "2:", "mov eax, dword ptr [esp+8]",
         "test eax, eax", "jz 3f", "mov edx, dword ptr [ecx+0x4c]", "mov dword ptr [eax], edx", "3:",
@@ -664,11 +675,10 @@ fn game_stubs_0_6(t: &mut Tables) {
     // of a player.
     t.game("player_cancel_deals", g(2, rl(&["ret 8"])).this().game());
     t.game("player_cancel_pact", g(4, rl(&["ret 16"])).this().game());
-    // And what the deals call (civ3/game/diplomacy_deals.cpp): peace, contact,
-    // a trade route between two players and the network's message of a
-    // treaty.
+    // And what the deals call (civ3/game/diplomacy_deals.cpp): peace, a trade
+    // route between two players and the network's message of a treaty. The
+    // contact runs: negotiate_with reads the contact it makes.
     t.game("player_make_peace", g(1, rl(&["ret 4"])).this().game());
-    t.game("player_make_contact", g(2, rl(&["ret 8"])).this().game());
     t.game("player_trade_route_to", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_send_diplomacy", g(4, rl(&["ret 16"])).this().game());
     // What contact, war and peace call (diplomacy_war.cpp): an AI's cities'
