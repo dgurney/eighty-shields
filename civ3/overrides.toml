@@ -10341,6 +10341,7 @@ args = ["ecx=turn-city"]
 globals = { map = "map-world", screen_player = "only-of:1,2,3" }
 returns = "none"
 level = "native"
+states = 512
 
 [city_produce_units]
 address = 0x004be730
@@ -14494,9 +14495,10 @@ level = "native"
 [world_resource_upkeep]
 address = 0x004f4cb0
 args = []
-globals = { map = "map-world", screen_player = "phase-id" }
+globals = { map = "map-world", screen_player = "phase-map-id" }
 returns = "none"
 level = "native"
+states = 512
 
 [map_resource_runs_out]
 address = 0x005d5d00

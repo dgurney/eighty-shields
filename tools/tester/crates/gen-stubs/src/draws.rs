@@ -213,16 +213,21 @@ pub const DRAWS: &[Draw] = &[
         "one draw of the building to start from in every call (city_raze.cpp:521); its removal draws none"),
     d("city_raze", "game", Custom(raze),
         "its population taken whole, one draw a citizen (city_raze.cpp:205, remove_population of the city's size, \
-         +0x138), then its owner's elimination or a new capital's: one more"),
-    d("city_raze", "rand", Bit(RAND_BIT, 1),
-        "its owner's elimination ends the game or shows its notice (player_check_elimination, game_end): a title's \
-         one draw"),
-    d("city_add_or_remove_improvement", "game", Custom(adding),
-        "only adding (its third argument): a wonder's two free techs unlock them (city_production.cpp:796, \
-         player_unlock_technology's capital's draw, player_techs.cpp)"),
-    d("city_add_or_remove_improvement", "rand", Custom(adding),
-        "only adding: a wonder's movie on the screen's player's city (city_production.cpp:762, wonder_movie_play's \
-         title)"),
+         +0x138), then what the rest's stubs stand for, as many as the world's units, tiles and players decide: its \
+         sea and air units lost (city_raze.cpp:215, unit_despawn), a new capital (234, player_choose_capital's \
+         palace, city_add_or_remove_improvement), the borders' tiles given to others (272, territory_give_tile's \
+         huts and units) and, but in a player's end, its owner's elimination (307, player_check_elimination)"),
+    d("city_raze", "rand", Several(MANY),
+        "the same paths' (city_raze.cpp:215-307): the units' and cities' animations made (animation_construct), an \
+         elimination's notice and the game's end (main_screen_civ_destroyed, game_end), each as the world decides"),
+    d("city_add_or_remove_improvement", "game", Custom(free_advances),
+        "only adding (its third argument) a building whose wonder flags give two free advances (BLDG's 0xf8, bit 10) \
+         outside a network game (city_production.cpp:801-820): up to two techs unlocked \
+         (player_unlock_technology), as many as the owner can research, each with its own draws"),
+    d("city_add_or_remove_improvement", "rand", Custom(wonder_shown),
+        "only adding outside a network game: those techs' unlocks' popups (city_production.cpp:820), and a wonder's \
+         or small wonder's movie (788, wonder_movie_play's title) where not quiet (its fourth argument) and the city \
+         is the screen player's (779)"),
     d("city_bombard_building", "game", Never,
         "only through city_add_or_remove_improvement, which it calls to remove (city_queries.cpp:551, add 0): the \
          removal draws none (city_production.cpp:820 on)"),
@@ -232,19 +237,18 @@ pub const DRAWS: &[Draw] = &[
     d("city_naval_bombard_building", "game", Never,
         "only through city_add_or_remove_improvement, which it calls to remove (city_queries.cpp:519, add 0): the \
          removal draws none"),
-    d("city_animation_setup", "rand", IfByteArgument(8, 1),
-        "one draw where its random_start argument is set (city_upkeep.cpp:194)"),
+    d("city_form_show", "rand", Never, SHAKE),
+    d("city_show_production_done", "rand", Bit(RAND_BIT, 1),
+        "its popup's leader title in every call (city_wonders.cpp:188): one draw where the owner's government's record \
+         has titles to choose from (government_leader_title's), which the callers' worlds do not hold"),
+    d("main_screen_disorder_report", "rand", Bit(RAND_BIT, 1),
+        "its report's leader title (main_screen_reports.cpp:57) for a city in disorder of the screen's player outside \
+         a network game: one draw where the government's record has titles to choose from (government_leader_title's)"),
     d("city_do_upkeep", "game", Several(MANY),
         "a city's turn (city_upkeep.cpp:216): its citizens' assimilation and resistance, its growth or starvation, \
          its culture's flip, pollution, disease, meltdown, production and the units it makes, its disorder (the \
          draws of citizen_assimilate, city_grow, city_culture_flip, city_spawn_pollution, city_disease, city_meltdown, \
          city_do_production, city_disorder, city_produce_units): as many as the city's state gives"),
-    d("citizen_update_resistance", "game", Bit(GAME_BIT, 1),
-        "one draw for a resisting citizen whose old owner is at war with its city's (citizens.cpp:101)"),
-    d("city_show_production_done", "rand", Bit(RAND_BIT, 1), "its popup's leader title (government_leader_title's draw)"),
-    d("main_screen_disorder_report", "rand", Bit(RAND_BIT, 1), "its report's leader title (government_leader_title's draw)"),
-    d("volcano_lava", "game", Bit(GAME_BIT, 1),
-        "a city of one in its way razed (city_raze: remove_population's one draw)"),
     // Players.
     d("player_unlock_technology", "game", Custom(unlock),
         "one draw for a scientific leader, exactly where its arguments and the game decide it: a tech below the count \
@@ -271,25 +275,24 @@ pub const DRAWS: &[Draw] = &[
          player_techs.cpp:446: era_splash_show's draw of its text, and its title's and name's), and each unit it \
          starts with constructs its animation (player_start.cpp:137, player_spawn_unit's): as many as its eras and \
          units"),
-    d("era_splash_show", "rand", Custom(one_and_bit),
-        "one draw of its text in every call (era_splash.cpp:231), and the title's and researcher's name's (one more for one)"),
+    d("era_splash_show", "rand", Custom(splash),
+        "one draw of its text in every call (era_splash.cpp:231), and one each for the screen player's title and its \
+         era's researcher's name (224, 228) where their records have more than one to choose from \
+         (government_leader_title's, scenario_researcher_name's), which the callers' worlds do not hold"),
     d("player_setup_screen_run", "rand", Bit(RAND_BIT, 1),
         "the person's choice of the random civilization among more than one human leader draws once \
          (player_setup_place_players, player_setup.cpp:218-230): where the state gives the choices, the stub's own \
          body draws exactly so (late.rs); without them, the person's choice is the bit"),
-    d("advisor_click", "rand", Bit(RAND_BIT, 1), "its advisor's words (advisor_advice, advisor_quip's draw)"),
+    d("advisor_click", "rand", Several(MANY),
+        "on its words' box of an advisor but the sixth (advisor_base.cpp:46), the advisor's next words (say_next, \
+         advisor_advice): its advice's texts, quips and titles, a draw each, as the game's state decides"),
     // The map.
-    d("map_place_scenario_city", "game", Bit(GAME_BIT, 1),
-        "its city founded (player_create_city: its citizen's init, one draw)"),
-    d("map_place_scenario_city", "rand", Bit(RAND_BIT, 1),
-        "its improvements or the city's set-up (wonder_movie_play's title; city_set_up's variants)"),
-    d("map_resource_runs_out", "game", Custom(resource_runs_out),
-        "a strategic resource's return: a draw for each of the map's tiles (its shuffle, world_turn.cpp:695) and one \
-         for each player drawn until one is in the game (world_turn.cpp:703), none for another resource or none"),
-    d("territory_recompute_borders", "game", Bit(GAME_BIT, 1),
-        "a tile given to another takes a goody hut or ends a unit (territory_give_tile): one draw of such a path"),
-    d("territory_recompute_borders", "rand", Bit(RAND_BIT, 1),
-        "a tile given to another ends a unit whose owner it eliminates (unit_despawn): a title's one draw"),
+    d("territory_recompute_borders", "game", Several(MANY),
+        "each tile given to another player (territory_give_tile): a goody hut taken (player_take_goody_hut) and each \
+         unit there ended or moved (unit_despawn, unit_rebase), as many as the map's tiles and units decide"),
+    d("territory_recompute_borders", "rand", Several(MANY),
+        "the same tiles' units ended whose owner it eliminates (unit_despawn, game_end's and the notice's titles) or \
+         moved to a capital (animation_construct), as many as the map decides"),
 ];
 
 /// The draws of one generator.
@@ -381,25 +384,59 @@ fn on_bit(generator: &str, n: usize) -> Vec<String> {
     out
 }
 
-// The city's size draws, then one more by the bit.
+// The city's size draws, then the rest's by the count bits.
 fn raze(generator: &str) -> Vec<String> {
     let mut out = per_count("dword ptr [ecx+0x138]");
-    out.extend(on_bit(generator, 1));
+    out.extend(some(generator, MANY));
     out
 }
 
-// Only where its argument `add` is set.
-fn adding(generator: &str) -> Vec<String> {
-    let label = 60 + bit_of(generator);
-    let mut out = vec!["cmp dword ptr [esp+8], 0".to_owned(), format!("je {label}f")];
-    out.extend(on_bit(generator, 1));
+// On to what follows where it adds (its argument `add`, [esp+8]) outside a network game
+// (multiplayer_state 4 or 5, is_multiplayer's); to `skip` otherwise.
+fn adding_alone(skip: u32) -> Vec<String> {
+    l_owned(&["cmp dword ptr [esp+8], 0", &format!("je {skip}f"), "cmp dword ptr [{multiplayer_state}], 4",
+        &format!("je {skip}f"), "cmp dword ptr [{multiplayer_state}], 5", &format!("je {skip}f")])
+}
+
+// Whether the building of its argument ([esp+4], read after a push) has `bits` in its BLDG
+// record's dword at `at`: the flags set (jz on none).
+fn building_has(at: u32, bits: u32) -> Vec<String> {
+    l_owned(&["push edx", "mov edx, dword ptr [esp+8]", "imul edx, edx, 0x110", "add edx, dword ptr [{scenario_buildings}]",
+        &format!("test dword ptr [edx+{at:#x}], {bits:#x}"), "pop edx"])
+}
+
+// The two free advances' unlocks: where it adds a building that gives them (BLDG's wonder
+// flags, 0xf8, bit 10) outside a network game, by the count bits.
+fn free_advances(generator: &str) -> Vec<String> {
+    let mut out = adding_alone(59);
+    out.extend(building_has(0xf8, 1 << 10));
+    out.push("jz 59f".to_owned());
+    out.extend(some(generator, MANY));
+    out.push("59:".to_owned());
     out
 }
 
-// One draw in every call, and one more by the bit.
-fn one_and_bit(generator: &str) -> Vec<String> {
+// Where it adds outside a network game, a building that gives two free advances or, not
+// quiet ([esp+12]) in a city of the screen player's (its owner, ecx's 0x28), a wonder or a
+// small wonder (BLDG's characteristics, 0xf0, bits 2 and 3): by the count bits.
+fn wonder_shown(generator: &str) -> Vec<String> {
+    let mut out = adding_alone(58);
+    out.extend(building_has(0xf8, 1 << 10));
+    out.push("jnz 57f".to_owned());
+    out.extend(l_owned(&["cmp byte ptr [esp+12], 0", "jne 58f", "push edx", "movzx edx, byte ptr [ecx+0x28]",
+        "cmp edx, dword ptr [{screen_player}]", "pop edx", "jne 58f"]));
+    out.extend(building_has(0xf0, 0xc));
+    out.push("jz 58f".to_owned());
+    out.push("57:".to_owned());
+    out.extend(some(generator, MANY));
+    out.push("58:".to_owned());
+    out
+}
+
+// The text's draw, then the title's and the researcher's name's by two count bits.
+fn splash(generator: &str) -> Vec<String> {
     let mut out = draws(generator, 1);
-    out.extend(on_bit(generator, 1));
+    out.extend(some(generator, 1));
     out
 }
 
@@ -436,15 +473,6 @@ fn founded(generator: &str) -> Vec<String> {
     out.extend(draws(generator, 1));
     out.extend(some(generator, MANY));
     out.push("72:".to_owned());
-    out
-}
-
-// A strategic resource's return: the map's tiles' count of draws and one more.
-fn resource_runs_out(_: &str) -> Vec<String> {
-    let mut out = l_owned(&[&format!("test eax, {:#x}", 1u32 << GAME_BIT), "jz 69f", "push ecx",
-        "movzx ecx, word ptr [ecx+0x40]", "inc ecx", "68:"]);
-    out.extend(game_draws(1));
-    out.extend(l_owned(&["dec ecx", "jnz 68b", "pop ecx", "69:"]));
     out
 }
 

@@ -42,7 +42,7 @@ use civ3_gen::pack::choice_bytes;
 use civ3_gen::random::Random;
 use civ3_gen::state::{Placed, Sparse, Where};
 use civ3_gen::templates::ESP_SHIFT;
-use civ3_gen_checks::{invariants, ranges};
+use civ3_gen_checks::{invariants, ranges, real_biq};
 use civ3_gen_core::registry::{CopyRule, Hook, KindDecl, Loop, Module, Phase};
 use civ3_gen_units::city_queries::{self as cq, CitiesNeeded, CityQuery};
 use civ3_gen_units::unit_queries::{self as uq, UnitRules};
@@ -645,6 +645,73 @@ fn quelled(cx: &mut Cx, diffs: i64) {
             ranges::reached(cx.st, Where::Address(at), Placed("difficulty-quelled"), 4);
         }
     }
+}
+
+/// What a citizen asked whether it still resists reads (citizen_update_resistance): its nation, the player of
+/// its race, which every citizen has (a citizen takes its city's owner's race, citizen_init, or its new owner's
+/// on assimilation, citizen_assimilate), so the players to the game's last play the civilizations, and
+/// race_player's stub searches them as the game does (marks::map_scenario::RACE_SEARCH_AT); its former owner,
+/// which every resisting citizen has (only update_resistance sets the status, 0x004abe90's call of
+/// citizen_set_resisting, and only for a citizen of another owner; citizen_set_owner clears it with the owner,
+/// 0x004abe10; nothing else calls it); the wars, the CULT records (conquests.biq's, as a game of the default
+/// rules has them), with `totals` each player's culture, and the governments' resistance modifiers toward each
+/// other (GOVT's relations, as many as the governments).
+fn resistance_world(cx: &mut Cx, city: i64, totals: bool) -> R<()> {
+    use civ3_gen_stubs::marks::map_scenario::{RACE_ID, RACE_SEARCH_AT, RACE_SEARCH_MARK};
+    const GOV_RELATIONS: i64 = 0x19C;
+    const PLAYER_CULTURE_TOTAL: i64 = cq::PLAYER_CULTURE + 0x20;
+    let (civs, n) = (turn(cx.ctx).civ, turn(cx.ctx).civ_count.max(2));
+    if cx.ctx.get::<UnitRules>().is_none() {
+        for k in 0..n {
+            cx.st.write32(civs + CIV_SIZE * k + RACE_ID, k);
+        }
+    }
+    cx.st.write32(cx.places["game"] + 0x144, cq::PLAYERS - 1);
+    for k in 0..32 {
+        cq::set_player(cx, k, (0x20, "players_race"), k % n);
+    }
+    cx.st.write32(RACE_SEARCH_AT, RACE_SEARCH_MARK);
+    let races = n.min(cq::PLAYERS);
+    let slots = read32(cx.st, city + CITY_CITIZENS + 4);
+    let last = read32(cx.st, city + CITY_CITIZENS + 0x10) as i32 as i64;
+    for i in 0..=last {
+        let item = cx.st.read_word32(slots + 8 * i + 4).unwrap_or(0);
+        if item == 0 {
+            continue;
+        }
+        let z = item - CITIZEN_ITEM;
+        cx.st.write32(z + 0x140, cx.rng.randrange(1, races));
+        if cx.st.read_written(z + 0x20, 1).is_some_and(|b| b[0] != 0) {
+            cx.st.write32(z + 0x144, cx.rng.randrange(1, races));
+            cx.st.write32(z + 0x148, cx.rng.randrange_to(100));
+        }
+    }
+    // The city in the list, as a game's cities are, where its citizens find it (citizen_assimilate's and
+    // update_resistance's owner of a citizen, 0x004ac188, 0x004abed7).
+    let list = cx.places["city_list"];
+    let (list_slots, cid) = (read32(cx.st, list + 4), read32(cx.st, city + cq::CITY_ID));
+    if list_slots != 0 && cid <= read32(cx.st, list + 0x10) {
+        cx.st.write(list_slots + 8 * cid, &le_words([-1, city + objects::ID_LIST_ITEM]));
+    }
+    war_world(cx);
+    let records: Vec<Vec<u8>> =
+        real_biq::first_file_records("CULT").iter().map(|body| real_biq::memory("CULT", body)).collect();
+    let bytes: Vec<u8> = records.iter().flatten().copied().collect();
+    let a = place(cx, &bytes)?;
+    uq::scenario_array(cx, "cultures", a, records.len() as i64);
+    for k in 0..32 {
+        if totals {
+            let total = cx.rng.choice(&[0, 0, 5, 40, 100, 1000, 30000]);
+            cx.st.write32(cx.places["players"] + cq::PLAYER_SIZE * k + PLAYER_CULTURE_TOTAL, total);
+        }
+    }
+    let governments = read32(cx.st, cx.places["scenario_governments"]);
+    for g in 0..GOVS {
+        let relations: Vec<i64> = (0..GOVS).flat_map(|_| [0, 0, cx.rng.choice(&[-10, -5, 0, 0, 5])]).collect();
+        let rows = place(cx, &le_words(relations))?;
+        cx.st.write32(governments + GOV_SIZE * g + GOV_RELATIONS, rows);
+    }
+    Ok(())
 }
 
 /// A city's fields of the turn, at its address.
@@ -1478,6 +1545,10 @@ fn upkeep_world(cx: &mut Cx, city: i64) -> R<()> {
         for g in 0..GOVS {
             cx.st.write32(governments + GOV_SIZE * g + GOV_ASSIMILATION, cx.rng.choice(&[1, 5, 10]));
         }
+        // Its quelling of resistance asks the resisting citizens again (city_quell_resistance).
+        if cx.ctx.function == "city_do_upkeep" {
+            resistance_world(cx, city, false)?;
+        }
     }
     Ok(())
 }
@@ -1498,6 +1569,24 @@ fn listed_citizens(p: &mut Phase) -> R<()> {
             cx.st.write(city + CITY_CITIZENS, &bytes);
         }
     }
+    Ok(())
+}
+
+/// The game's map, with a vtable of the tile lookups (copies of the game's), a resource's site check and the
+/// terrain's fixes (callbacks), and its counts of each resource. The tiles' shuffle of a resource's return is a
+/// block from operator new that the game never checks (map_resource_runs_out), so no allocation fails.
+fn resource_map(cx: &mut Cx) -> R<()> {
+    cx.ctx.allocations_hold = true;
+    let mut words: Vec<i64> = (0..MAP_VTABLE_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+    words[(MAP_TILE_XY / 4) as usize] = cx.guests["copy:map_tile_xy"].entry();
+    words[(MAP_TILE_UNCHECKED / 4) as usize] = cx.guests["copy:map_tile_unchecked"].entry();
+    words[(MAP_RESOURCE_SITE / 4) as usize] = cx.guests["thiscall4"].entry();
+    words[(MAP_FIX_TERRAIN / 4) as usize] = cx.guests["thiscall0"].entry();
+    let vtable = place(cx, &le_words(words))?;
+    set_map_word(cx.ctx, 0, vtable);
+    let counts = choice_bytes(cx.rng, 4, &[0, 1, 2, 5], query(cx.ctx).goods.max(1) as usize);
+    let counts = place(cx, &counts)?;
+    set_map_word(cx.ctx, MAP_RESOURCE_COUNTS / 4, counts);
     Ok(())
 }
 
@@ -1705,6 +1794,7 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             if cx.ctx.function == "city_quell_resistance" {
                 let diffs = turn(cx.ctx).difficulties;
                 quelled(cx, diffs);
+                resistance_world(cx, city, true)?;
             }
             if matches!(cx.ctx.function.as_str(), "city_set_base_moods" | "city_recompute_happiness") {
                 // The DIFF records' content citizens, as the install's scenarios have them.
@@ -2246,7 +2336,7 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             int(at)
         }
         "phase-id" => {
-            let screen = matches!(cx.ctx.function.as_str(), "game_check_victory" | "world_resource_upkeep" | "game_people_turns");
+            let screen = matches!(cx.ctx.function.as_str(), "game_check_victory" | "game_people_turns");
             // The score's callers pass the players from 1 (0x00538480) or the screen's (0x00546cb0): never the
             // barbarians.
             if screen || cx.ctx.function == "game_turn_score" {
@@ -2860,21 +2950,19 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             int(city)
         }
         "phase-map" | "phase-map-id" => {
-            // The game's map, with a vtable of the tile lookups (copies of the game's), a resource's site check
-            // and the terrain's fixes (callbacks). The tiles' shuffle is a block from operator new that the game
-            // never checks, so no allocation fails.
-            cx.ctx.allocations_hold = true;
+            // The resources' upkeep's screen player, a person, whose resources run out through the map's
+            // methods (map_resource_runs_out).
+            let screen = cx.ctx.function == "world_resource_upkeep";
+            if screen {
+                cx.ctx.civ_world = true;
+            }
             phase_world(cx, edge)?;
-            let mut words: Vec<i64> = (0..MAP_VTABLE_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
-            words[(MAP_TILE_XY / 4) as usize] = cx.guests["copy:map_tile_xy"].entry();
-            words[(MAP_TILE_UNCHECKED / 4) as usize] = cx.guests["copy:map_tile_unchecked"].entry();
-            words[(MAP_RESOURCE_SITE / 4) as usize] = cx.guests["thiscall4"].entry();
-            words[(MAP_FIX_TERRAIN / 4) as usize] = cx.guests["thiscall0"].entry();
-            let vtable = place(cx, &le_words(words))?;
-            set_map_word(cx.ctx, 0, vtable);
-            let counts = choice_bytes(cx.rng, 4, &[0, 1, 2, 5], query(cx.ctx).goods.max(1) as usize);
-            let counts = place(cx, &counts)?;
-            set_map_word(cx.ctx, MAP_RESOURCE_COUNTS / 4, counts);
+            resource_map(cx)?;
+            if screen {
+                let humans = cx.places["game"] + GAME_HUMANS;
+                let v = read32(cx.st, humans) | 1 << phase_id(cx.ctx, base);
+                cx.st.write32(humans, v);
+            }
             int(if base == "phase-map" { cx.places["map"] } else { phase_id(cx.ctx, base) })
         }
         "phase-tech" | "phase-tech-known" | "phase-tech-costed" | "phase-prerequisite" => {

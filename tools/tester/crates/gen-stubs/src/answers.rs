@@ -605,7 +605,7 @@ pub fn returns() -> OrdMap<&'static str, Returns> {
 // (gen-config's registers.rs): their tests, flags and searches.
 const BOOLS: &[&str] = &[
     "advisor_quip", "advisors_can_close", "advisors_hover_tabs", "animation_info_has", "campaign_chosen", "campaign_record_add",
-    "campaign_record_all_won", "citizen_update_resistance", "city_can_add_specialist", "city_can_conduct_espionage", "city_can_draft",
+    "campaign_record_all_won", "city_can_add_specialist", "city_can_conduct_espionage", "city_can_draft",
     "city_can_take_outside_shields", "city_can_teleport", "city_confirm_production_switch", "city_destroy_building",
     "city_draft", "city_draw_units", "city_form_draw_highlighted_yields", "city_form_hover_tile",
     "animation_complete", "city_has_improvements", "city_takes_special_bombard",

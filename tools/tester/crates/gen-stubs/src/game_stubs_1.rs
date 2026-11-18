@@ -230,13 +230,11 @@ fn game_stubs_1_2(t: &mut Tables) {
     t.game("city_do_upkeep", g(0, rl(&["ret"])).this().game());
     t.game("airbase_reset_airlift", g(0, rl(&["ret"])).this().game());
     // And what the world's turn calls (#196): a city's turn of the plague
-    // and its end there, a resource's running out (its flag pushed as a
-    // byte's setcc leaves it), the city screen, and the check of a
-    // resource's new site. A city's catching the plague runs: its turn reads
-    // the infection it sets.
+    // and its end there, the city screen, and the check of a resource's new
+    // site. A city's catching the plague runs: its turn reads the infection
+    // it sets.
     t.game("city_plague_turn", g(0, rl(&["ret"])).this().game());
     t.game("city_plague_end", g(0, rl(&["ret"])).this().game());
-    t.game("map_resource_runs_out", g(3, rl(&["ret 12"])).this().game().bytes(&[2]));
 }
 
 fn game_stubs_1_3(t: &mut Tables) {
@@ -488,7 +486,6 @@ fn game_stubs_1_6(t: &mut Tables) {
     t.game("map_camp_site_ok", g(2, rl(&["ret 8"])).this().game());
     t.game("tile_start_effect", g(5, rl(&["ret 20"])).this().game());
     t.game("tile_stop_effect", g(0, rl(&["ret"])).this().game());
-    t.game("volcano_lava", g(2, rl(&["ret"])).game());
     // A terrain's name: the record's, at 0xc (biq/terrain.h), as the game's
     // gives it.
     // A TERR record's name, all that the function does (civ3/game/biq/terrain.cpp).

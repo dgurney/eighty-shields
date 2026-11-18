@@ -231,6 +231,12 @@ pub fn city_object(
     // animations.
     let any = rng.randrange_to(1 << 20);
     const { CITY.f("animation_id") }.set(&mut data, rng.choice(&[-1, 0, 0, 1, 2, any]));
+    // Its animation (at 0x3bc) as the constructor leaves it, which a read's set-up of the animation reads
+    // (city_animation_setup): no info (0xe4) and its byte at 0x111 clear (animation_construct, 0x004022c7,
+    // 0x0040232c).
+    const ANIMATION: usize = 0x3BC;
+    data.put_u32(ANIMATION + 0xE4, 0);
+    data.put(ANIMATION + 0x111, &[0]);
     st.write_sparse(obj, &data);
     if timers.is_none() {
         st.mark_reached(

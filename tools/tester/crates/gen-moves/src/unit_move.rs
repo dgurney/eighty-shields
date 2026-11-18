@@ -3127,6 +3127,17 @@ fn capture_value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
     if first && cx.ctx.get::<Capture>().is_none() {
         value_of(cx, "found-owner", None)?;
         capture(cx, if base == "capture-owner" { edge } else { None })?;
+        // A city taken by force asks each citizen whether it resists (city_capture_citizens,
+        // citizen_update_resistance), which looks up the citizen's city in the list: every city of the world
+        // there, as a game's cities are.
+        if matches!(cx.ctx.function.as_str(), "city_capture_citizens" | "player_capture_city" | "player_do_capture_city") {
+            resistance_world(cx)?;
+            let slots = read32(cx.st, cx.places["city_list"] + 4);
+            for city in city_query(cx.ctx).cities {
+                let cid = read32(cx.st, city + CITY_ID);
+                cx.st.write(slots + 8 * cid, &le_words([-1, city + 0x1C]));
+            }
+        }
     }
     let (taker, loser, city) = {
         let cap = cx.ctx.get::<Capture>().unwrap_or_else(|| panic!("a {base} argument needs a capture world before it"));

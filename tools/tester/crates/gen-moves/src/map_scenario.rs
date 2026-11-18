@@ -44,6 +44,7 @@ const UNIT_SIZE: i64 = 0x7C;
 const BLDG_SIZE: usize = 0x110;
 const BLDG_FLAGS: usize = 0xEC;
 const BLDG_CHARACTERISTICS: usize = 0xF0;
+const BLDG_WONDER_FLAGS: usize = 0xF8;
 const PRTO_SIZE: usize = 0x138;
 const PRTO_STRATEGIES: usize = 0x8C;
 const PRTO_BASE: usize = 0xA0;
@@ -539,6 +540,10 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
         let mut chars = real_biq::field_value(rng, "BLDG", BLDG_CHARACTERISTICS, 4, false, Some(0))? & !0xC;
         chars |= rng.choice(&[0, 0, 4, 8, 0xC]);
         put32(&mut data, BLDG_CHARACTERISTICS as i64, chars);
+        // And its wonder flags, which an improvement's adding reads (city_add_or_remove_improvement's two free
+        // advances).
+        let wonder_flags = real_biq::field_value(rng, "BLDG", BLDG_WONDER_FLAGS, 4, false, Some(0))?;
+        put32(&mut data, BLDG_WONDER_FLAGS as i64, wonder_flags);
         buildings.push(data);
     }
     let types_at = if types.is_empty() { 0 } else { array(cx, &types, &Sparse::new(0))? };
@@ -715,6 +720,9 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
             (PLAYER_ERA, era, "players_era"),
             (PLAYER_CAPITAL, -1, "players_capital"),
             (PLAYER_SMALL_WONDERS, wonders, "players_small_wonder_cities"),
+            // Not mobilized (0xa4), as no player is while the game is set up, which a city's production
+            // given by its record reads (city_set_production).
+            (0xA4, 0, ""),
         ] {
             cx.st.write32(at + off, v);
             if let Some(a) = cx.places.get(named).copied() {

@@ -112,11 +112,8 @@ fn game_stubs_0_0(t: &mut Tables) {
         &rl(&["ret 8"])])).this().game());
     t.game("animation_info_frame_count", g(1, rl(&["ret 4"])).this().game());
     t.game("unit_add_escorter", g(1, rl(&["ret 4"])).this().game());
-    // A city's animation's set-up after a read (civ3/game/city.cpp), which
-    // works on the game's animations and draws a random number, and the
-    // deferred deletion of an object a list held, which works on a list of
-    // the game's: the call log has them with their arguments.
-    t.game("city_animation_setup", g(3, rl(&["ret 12"])).this().game());
+    // The deferred deletion of an object a list held, which works on a list
+    // of the game's: the call log has it with its arguments.
     t.game("deferred_delete", g(0, rl(&["ret"])).this().game());
     // The game's error message (the TERR section's reader's, for a count of
     // terrains it does not take): its dialog box, then the game's shutdown and
@@ -693,10 +690,9 @@ fn game_stubs_0_5(t: &mut Tables) {
     // which works on its owner's orders, corruption and the rest of a city's
     // turn (city_production.cpp, whose own tests have it), a raid's sound,
     // the city's order (its own type and id, into the pointers it is given
-    // where they are not null, as the game's gives them), its specialists put back to
-    // work, a government's resettlement, the city on the screen, its CTPG's
-    // constructor, a citizen's draw of resistance, the players' landmasses
-    // recomputed and the network's forgetting of a city.
+    // where they are not null, as the game's gives them), its specialists put
+    // back to work, the city on the screen, its CTPG's constructor, the
+    // players' landmasses recomputed and the network's forgetting of a city.
     t.game("play_city_sound", g(1, rl(&["ret"])).game());
     // A city's order into the two pointers, where given: its type and its id, all
     // that the function does but leave the second pointer in eax, which no caller
@@ -711,7 +707,6 @@ fn game_stubs_0_5(t: &mut Tables) {
 }
 
 fn game_stubs_0_6(t: &mut Tables) {
-    t.game("citizen_update_resistance", g(1, rl(&["ret 4"])).this().game());
     t.game("player_recompute_landmasses", g(1, rl(&["ret 4"])).this().game());
     t.game("mp_forget_city", g(1, rl(&["ret 4"])).this().game());
     // What a player's end calls (player_end.cpp): the end of its deals with
