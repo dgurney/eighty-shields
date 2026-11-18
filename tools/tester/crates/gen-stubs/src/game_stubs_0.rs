@@ -199,16 +199,74 @@ fn game_stubs_0_0(t: &mut Tables) {
     // Whether a player imports a resource (diplomacy_deals.cpp's
     // imports_resource): never for none (-1) or a player not in the game,
     // else one answer for each player and resource in a state, as its trades
-    // decide it, whoever asks: a bit of a hash of the player's id and the
-    // resource with the state's first result of the queue. The AI's values
-    // of a resource ask it again of what their callers asked
-    // (diplomacy_value.cpp's embargo_value and luxury_value), where the
-    // queue's next results would answer otherwise.
-    t.game("player_imports_resource", g(1, l(&["mov eax, dword ptr [esp+4]", "cmp eax, -1", "je 8f", "push edx",
-        "mov edx, dword ptr [ecx+0x1c]", "and edx, 31", "bt dword ptr [{game}+0x68], edx", "jnc 7f",
-        "imul edx, edx, 0x27d4eb2f", "imul eax, eax, 0x9e3779b1", "add eax, edx",
-        &format!("mov edx, dword ptr [{RESULTS_START:#x}]"), "xor eax, dword ptr [edx]", "imul eax, eax, 0x85ebca6b",
-        "shr eax, 31", "pop edx", "ret 4", "7:", "pop edx", "8:", "xor eax, eax", "ret 4"])).this().game());
+    // decide it, whoever asks (imports_bit). The AI's values of a resource ask
+    // it again of what their callers asked (diplomacy_value.cpp's
+    // embargo_value and luxury_value), where the queue's next results would
+    // answer otherwise.
+    t.game("player_imports_resource", g(1, cat(&[&l(&["mov eax, dword ptr [esp+4]", "cmp eax, -1", "je 8f", "push edx",
+        "push ebx", "mov ebx, dword ptr [ecx+0x1c]", "and ebx, 31", "bt dword ptr [{game}+0x68], ebx", "jnc 7f"]),
+        &imports_bit("eax", "ebx"), &l(&["shr eax, 31", "pop ebx", "pop edx", "ret 4", "7:", "pop ebx", "pop edx", "8:",
+        "xor eax, eax", "ret 4"])])).this().game());
+}
+
+/// A bit of the state's for the values of the registers `terms` names, in eax's top bit and the sign flag: a
+/// hash of each times its multiplier, plus `salt`, with the state's first four results of the queue (its first
+/// alone is mostly an edge value or a small number), mixed as MurmurHash3's finaliser does, so that each of
+/// eax's bits is one. The first term is taken into eax first, so it may be eax; edx is lost, so no other term
+/// may be. The stubs of the trade's
+/// queries answer from it, one answer for the same arguments in a state, as the trades decide it; those that
+/// answered from the queue before still take their result from it, unread, so that the other stubs' answers
+/// stay where they were.
+fn state_bit(terms: &[(&str, u32)], salt: u32) -> Vec<String> {
+    let mut out = Vec::new();
+    for (i, (reg, k)) in terms.iter().enumerate() {
+        let to = if i == 0 { "eax" } else { "edx" };
+        out.push(format!("mov {to}, {reg}"));
+        out.push(format!("imul {to}, {to}, {k:#x}"));
+        if i > 0 {
+            out.push("add eax, edx".into());
+        }
+    }
+    if salt != 0 {
+        out.push(format!("add eax, {salt:#x}"));
+    }
+    out.extend(l(&["push ecx", &format!("mov ecx, dword ptr [{RESULTS_START:#x}]"), "add eax, dword ptr [ecx]",
+        "imul eax, eax, 0x9e3779b1", "add eax, dword ptr [ecx+4]", "imul eax, eax, 0x9e3779b1",
+        "add eax, dword ptr [ecx+8]", "imul eax, eax, 0x9e3779b1", "add eax, dword ptr [ecx+12]", "pop ecx",
+        "mov edx, eax", "shr edx, 16", "xor eax, edx", "imul eax, eax, 0x85ebca6b", "mov edx, eax", "shr edx, 13",
+        "xor eax, edx", "imul eax, eax, 0xc2b2ae35", "mov edx, eax", "shr edx, 16", "xor eax, edx", "test eax, eax"]));
+    out
+}
+
+/// A likelier bit of the state's than state_bit's, set in three states of four: state_bit's top bit or the one
+/// below it, in eax's top bit and the sign flag.
+fn likely_bit(terms: &[(&str, u32)], salt: u32) -> Vec<String> {
+    cat(&[&state_bit(terms, salt), &l(&["mov edx, eax", "shl edx, 1", "or eax, edx", "test eax, eax"])])
+}
+
+/// A likelier bit still, set in seven states of eight: state_bit's top bit or one of the two below it.
+fn most_likely_bit(terms: &[(&str, u32)], salt: u32) -> Vec<String> {
+    cat(&[&state_bit(terms, salt), &l(&["mov edx, eax", "shl edx, 1", "or eax, edx", "shl edx, 1", "or eax, edx",
+        "test eax, eax"])])
+}
+
+/// Whether a trade route joins the exporter's (edi, an id) capital to the importer's (esi), as
+/// player_trade_route_to's stub answers: never with the barbarians or a player not in the game, else a bit of
+/// the two for a route between players at peace, and where the byte at `route_war` is 0, so that a war
+/// does not matter, another for one between players at war: a route that `route_war` allows is one without it
+/// too. Jumps to 80f where there is none; edx is lost.
+fn route_bits(route_war: &str) -> Vec<String> {
+    cat(&[&l(&["test edi, edi", "jz 80f", "test esi, esi", "jz 80f", "bt dword ptr [{game}+0x68], edi", "jnc 80f",
+        "bt dword ptr [{game}+0x68], esi", "jnc 80f"]),
+        &state_bit(&[("edi", 0x2c1b3c6d), ("esi", 0x297a2d39)], 0x5bd1e995),
+        &l(&["js 81f", &format!("cmp byte ptr {route_war}, 0"), "jne 80f"]),
+        &state_bit(&[("edi", 0x2c1b3c6d), ("esi", 0x297a2d39)], 0x68e31da4), &l(&["jns 80f", "81:"])])
+}
+
+/// Whether the player of id `id` imports the resource `good` (registers), as player_imports_resource's stub
+/// answers for a player in the game: its bit of the state's.
+fn imports_bit(good: &str, id: &str) -> Vec<String> {
+    state_bit(&[(good, 0x9e3779b1), (id, 0x27d4eb2f)], 0)
 }
 
 fn game_stubs_0_1(t: &mut Tables) {
@@ -242,16 +300,61 @@ fn game_stubs_0_1(t: &mut Tables) {
         "pop ebx", "ret 16"])])).this().game().bytes(&[2, 3]));
     t.game("player_ai_map_value", g(2, rl(&["ret 8"])).this().game());
     t.game("player_ai_tech_value", g(3, tech_value()).this().game());
-    // Whether a player can import a resource from another: the result, but
-    // where the state counts the imports a negotiation finds
-    // (marks::city_turn::IMPORTS_LEFT), none past them, as each trade made takes its
-    // resource off what the other lacks.
-    t.game("player_can_import_from", g(5, rl(&[&format!("cmp dword ptr [{:#x}], {:#x}", city_turn::IMPORTS_MARK_AT,
-        city_turn::IMPORTS_MARK), "jne 5f", &format!("cmp dword ptr [{:#x}], 0", city_turn::IMPORTS_LEFT), "jg 4f",
-        "xor eax, eax", "jmp 5f", "4:", &format!("dec dword ptr [{:#x}]", city_turn::IMPORTS_LEFT), "5:",
-        "ret 20"])).this().game());
-    t.game("player_uses_received_resource", g(1, rl(&["ret 4"])).this().game());
-    t.game("player_count_resource_offers", g(1, rl(&["ret 4"])).this().game());
+    // Whether a player can import a resource from another (diplomacy_deals.cpp's
+    // can_export, of the other's to it): one answer for the same arguments in a
+    // state, as the trades decide it, made of the parts that the function
+    // tests, so that the answers of their other arguments agree: none for -1 or
+    // where the player imports it already (as player_imports_resource's stub
+    // answers); the resource's tech and the trade not yet made, a likely bit
+    // (likely_bit) of the two players and the resource; with `routed` (the
+    // fifth argument) a trade route, as player_trade_route_to's stub answers it
+    // (route_bits); then a spare copy, a likely bit of the other and the
+    // resource, or else (without `spare_only`) its own copy in use, another. Where the state counts the
+    // imports a negotiation finds (marks::city_turn::IMPORTS_LEFT), none past
+    // them, as each trade made takes its resource off what the other lacks
+    // (negotiate_with's loop makes a trade between its rounds' calls).
+    t.game("player_can_import_from", g(5, cat(&[&RESULT, &l(&[&format!("cmp dword ptr [{:#x}], {:#x}",
+        city_turn::IMPORTS_MARK_AT, city_turn::IMPORTS_MARK), "jne 1f",
+        &format!("cmp dword ptr [{:#x}], 0", city_turn::IMPORTS_LEFT), "jg 2f",
+        "xor eax, eax", "ret 20", "2:", &format!("dec dword ptr [{:#x}]", city_turn::IMPORTS_LEFT), "1:", "push ebx",
+        "push esi", "push edi", "push edx", "mov ebx, dword ptr [esp+24]", "cmp ebx, -1", "je 80f",
+        "mov esi, dword ptr [ecx+0x1c]", "and esi, 31", "mov edi, dword ptr [esp+20]", "and edi, 31",
+        "bt dword ptr [{game}+0x68], esi", "jnc 10f"]), &imports_bit("ebx", "esi"), &l(&["js 80f", "10:"]),
+        &most_likely_bit(&[("edi", 0x2c1b3c6d), ("esi", 0x297a2d39), ("ebx", 0x165667b1)], 0x1b873593),
+        &l(&["jns 80f", "cmp byte ptr [esp+36], 0", "je 30f"]), &route_bits("[esp+32]"), &l(&["30:"]),
+        &most_likely_bit(&[("edi", 0x2c1b3c6d), ("ebx", 0x165667b1)], 0x3c6ef372),
+        &l(&["js 70f", "cmp byte ptr [esp+28], 0", "jne 80f"]),
+        &likely_bit(&[("edi", 0x2c1b3c6d), ("ebx", 0x165667b1)], 0x1656667b),
+        &l(&["jns 80f", "70:", "mov eax, 1", "jmp 90f", "80:", "xor eax, eax", "90:", "pop edx", "pop edi", "pop esi",
+        "pop ebx", "ret 20"])])).this().game());
+    // Whether a player uses a copy it receives of a resource (its trade with
+    // itself, diplomacy_deals.cpp's receives): one answer for each player and
+    // resource in a state, whoever asks, a bit of the state's; for a player in
+    // the game and a resource, only where it imports it (as
+    // player_imports_resource's stub answers), as imports_resource counts its
+    // trade with itself. The trade advisor's drawing asks it of each resource
+    // three times (advisor_trade.cpp's trade_draw_received).
+    t.game("player_uses_received_resource", g(1, cat(&[&RESULT, &l(&["push edx", "push ebx",
+        "mov ebx, dword ptr [ecx+0x1c]", "and ebx, 31", "mov eax, dword ptr [esp+12]", "cmp eax, -1", "je 6f",
+        "bt dword ptr [{game}+0x68], ebx",
+        "jnc 6f"]), &imports_bit("eax", "ebx"), &l(&["jns 8f", "mov eax, dword ptr [esp+12]", "6:"]),
+        &state_bit(&[("eax", 0x9e3779b1), ("ebx", 0x27d4eb2f)], 0x7feb352d),
+        &l(&["shr eax, 31", "pop ebx", "pop edx", "ret 4", "8:", "xor eax, eax", "pop ebx", "pop edx", "ret 4"])]))
+        .this().game());
+    // The players in the game that a player trades a resource with and does
+    // not get it from (diplomacy_deals.cpp's count_resource_offers): none for
+    // -1 or a player not in the game, else one count for each player and
+    // resource in a state, whoever asks, of the players but the barbarians
+    // that a bit of the state's holds for it (half of them). The trade
+    // advisor counts each resource again as it draws and explains them
+    // (advisor_trade.cpp).
+    t.game("player_count_resource_offers", g(1, cat(&[&RESULT, &l(&["mov eax, dword ptr [esp+4]", "cmp eax, -1",
+        "je 9f", "push ebx", "push edx", "push esi", "mov ebx, dword ptr [ecx+0x1c]", "and ebx, 31",
+        "bt dword ptr [{game}+0x68], ebx", "jnc 8f", "mov esi, eax"]),
+        &state_bit(&[("esi", 0x9e3779b1), ("ebx", 0x27d4eb2f)], 0x2545f491), &l(&["mov esi, eax",
+        "and esi, dword ptr [{game}+0x68]", "and esi, -2", "xor eax, eax", "1:", "test esi, esi", "jz 2f",
+        "lea ebx, [esi-1]", "and esi, ebx", "inc eax", "jmp 1b", "2:", "pop esi", "pop edx", "pop ebx", "ret 4", "8:",
+        "pop esi", "pop edx", "pop ebx", "9:", "xor eax, eax", "ret 4"])])).this().game());
     t.game("player_is_enemy_unit", g(1, rl(&["ret 4"])).this().game());
     // Whether the player can build a unit type (thiscall, type, a,
     // allow_kings): what the queue gives, but always for the worlds' first
@@ -718,7 +821,15 @@ fn game_stubs_0_6(t: &mut Tables) {
     // And what the deals call (civ3/game/diplomacy_deals.cpp): a trade route
     // between two players and the network's message of a treaty. The contact
     // runs: negotiate_with reads the contact it makes; and peace.
-    t.game("player_trade_route_to", g(2, rl(&["ret 8"])).this().game());
+    // The trade route's (diplomacy_deals.cpp's trade_route_to): one answer for
+    // the same players and route_war in a state, whoever asks (route_bits),
+    // which player_can_import_from's stub takes for its route too. The advisors
+    // ask it again of the same players as they draw (advisor_foreign.cpp,
+    // advisor_trade.cpp).
+    t.game("player_trade_route_to", g(2, cat(&[&RESULT, &l(&["push ebx", "push esi", "push edi", "push edx",
+        "mov edi, dword ptr [ecx+0x1c]", "and edi, 31", "mov esi, dword ptr [esp+20]", "and esi, 31"]),
+        &route_bits("[esp+24]"), &l(&["mov eax, 1", "jmp 90f", "80:", "xor eax, eax", "90:", "pop edx", "pop edi",
+        "pop esi", "pop ebx", "ret 8"])])).this().game());
     t.game("mp_send_diplomacy", g(4, rl(&["ret 16"])).this().game());
     // What contact, war and peace call (diplomacy_war.cpp): an AI's cities'
     // rush_unit and its end of its deals (the slots 0x48 and 0x70, called

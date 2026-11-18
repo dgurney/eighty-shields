@@ -2419,11 +2419,12 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             // The start of a turn's meetings make the AI's offers, which value their deals' items; in half
             // the states the player has embassies with every player and knows every tech of the world, as
             // a phase-embargoer, so that a pact's and an alliance's own conditions (players::can_sign_pact,
-            // can_sign_alliance: their tech, an embassy) hold now and then.
+            // can_sign_alliance: their tech, an embassy) hold now and then; and in half the states a war of
+            // the AI's that it asks a person it meets to join (alliance_war).
             if cx.ctx.function == "player_begin_turn" {
                 value_world(cx)?;
+                let id = phase_id(cx.ctx, base);
                 if cx.rng.random() < 0.5 {
-                    let id = phase_id(cx.ctx, base);
                     cx.st.write(player + PLAYER_EMBASSY_AT, &[1u8; 32]);
                     let known = read32(cx.st, cx.places["game"] + cq::GAME_KNOWN);
                     for t in 0..turn(cx.ctx).techs {
@@ -2431,6 +2432,7 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
                         cx.st.write32(known + 4 * t, v);
                     }
                 }
+                alliance_war(cx, id, player)?;
             }
             int(player)
         }

@@ -1137,6 +1137,98 @@ pub fn value_world(cx: &mut Cx) -> R<()> {
     Ok(())
 }
 
+/// An AI's war that it would have a person join (players::ai_offer_alliance, 0x0043dbc0), in half of
+/// player_begin_turn's states: a person that the AI `k` has met, is at peace with and has no wait toward (what its
+/// meetings ask, player_turn.cpp's ai_begin_turn); the AI at war with a third civilization that every other has met
+/// and is at peace with; no alliance against that one yet and no pact with it; the AI's embassy with each other; a
+/// tech it knows of the alliance's flag (0x400, players::can_sign_alliance at 0x00501a60); and no relation 2 toward
+/// another of its own or of those at peace with it (the regard that player_third_of_relation_2, 0x005011a0, weighs
+/// for the one it asks). Each is a game's: a war (player_declare_war, 0x00501f20) makes contact both ways and ends
+/// the deals and their treaties (player_cancel_deals, 0x00500830); the editor gives any TECH record the flag; and
+/// every relation is 0 from the start (player_start, 0x00567c80) and falls back to it once raised, by one in 0x200
+/// turns (player_begin_turn's decay). The draws come from a generator seeded by the state's relations, which leaves
+/// the world's own draws, and so its other states, as they were.
+pub fn alliance_war(cx: &mut Cx, k: i64, player: i64) -> R<()> {
+    let relations = cx.st.read_written(player + PLAYER_RELATIONS, (RELATION_SIZE * 32) as usize);
+    let seed = relations.map(<[u8]>::to_vec).unwrap_or_default();
+    let mut rng = Random::from_bytes(&seed);
+    if k == 0 || rng.random() < 0.5 {
+        return Ok(());
+    }
+    let others: Vec<i64> = (1..cq::PLAYERS).filter(|j| *j != k).collect();
+    let enemy = rng.choice(&others);
+    let peaceful: Vec<i64> = others.iter().copied().filter(|j| *j != enemy).collect();
+    let ally = rng.choice(&peaceful);
+    let players = cx.places["players"];
+    let game = cx.places["game"];
+    let bits = read32(cx.st, game + cq::GAME_PLAYER_BITS) | 1 << enemy | 1 << ally;
+    cx.st.write32(game + cq::GAME_PLAYER_BITS, bits);
+    let humans = read32(cx.st, game + GAME_HUMANS) | 1 << ally;
+    cx.st.write32(game + GAME_HUMANS, humans);
+    cx.st.write32(players + cq::PLAYER_SIZE * k + PLAYER_B30 + 4 * ally, 0);
+    let regard = PLAYER_RELATIONS + 4 * 2;
+    let named = |cx: &Cx, name: &str| cx.places.get(name).copied();
+    // Each field's global copy where the test has one, its size and its stride by other player.
+    let fields = [
+        (PLAYER_AT_WAR, named(cx, "players_at_war"), 1, 1),
+        (PLAYER_CONTACT, named(cx, "players_contact"), 4, 4),
+        (PLAYER_TREATIES, named(cx, "players_treaties"), 4, 4),
+        (PLAYER_ALLIANCES, named(cx, "players_alliances"), 4, 4),
+        (PLAYER_EMBASSY, named(cx, "players_embassy"), 1, 1),
+        (regard, named(cx, "players_relations").map(|g| g + 4 * 2), 4, RELATION_SIZE),
+    ];
+    // Player a's field toward b, at the player and at the copy.
+    let set = |cx: &mut Cx, field: i64, a: i64, b: i64, f: &dyn Fn(i64) -> i64| {
+        let (_, copy, size, stride) = *fields.iter().find(|g| g.0 == field).expect("a field of the list");
+        for base in [Some(players + field), copy].into_iter().flatten() {
+            let at = base + cq::PLAYER_SIZE * a + stride * b;
+            let v = cx.st.read_written(at, size).map_or(0, |b| b.iter().rev().fold(0, |v, x| v << 8 | *x as i64));
+            cx.st.write_le(at, f(v), size);
+        }
+    };
+    for (a, b) in [(k, ally), (ally, k)] {
+        set(cx, PLAYER_CONTACT, a, b, &|v| v | 1);
+        set(cx, PLAYER_AT_WAR, a, b, &|_| 0);
+    }
+    for j in 1..cq::PLAYERS {
+        for (a, b) in [(j, enemy), (enemy, j)] {
+            if a == b {
+                continue;
+            }
+            set(cx, PLAYER_CONTACT, a, b, &|v| v | 1);
+            set(cx, PLAYER_AT_WAR, a, b, &|_| i64::from(j == k));
+            set(cx, PLAYER_TREATIES, a, b, &|v| if j == k { 0 } else { v & !5 });
+        }
+        if j != k {
+            set(cx, PLAYER_EMBASSY, k, j, &|_| 1);
+            set(cx, PLAYER_ALLIANCES, j, k, &|v| v & !(1 << enemy));
+            set(cx, PLAYER_ALLIANCES, k, j, &|v| v & !(1 << enemy));
+        }
+    }
+    set(cx, PLAYER_ALLIANCES, k, enemy, &|_| 0);
+    // The regard toward each the AI could ask, its own and that of each other at peace with it.
+    for j in (1..cq::PLAYERS).filter(|j| *j != enemy) {
+        for q in (1..cq::PLAYERS).filter(|q| ![j, k, enemy].contains(q)) {
+            set(cx, regard, j, q, &|_| 0);
+        }
+    }
+    players_less_one(cx);
+    let (count, records) = {
+        let t = turn(cx.ctx);
+        (t.tech_records_count, t.tech_records)
+    };
+    let known = read32(cx.st, game + cq::GAME_KNOWN);
+    if count != 0 && known != 0 {
+        let t = rng.randrange_to(count);
+        let at = records + TECH_SIZE * t + TECH_FLAGS;
+        let v = read32(cx.st, at) | 0x400;
+        cx.st.write32(at, v);
+        let v = read32(cx.st, known + 4 * t) | 1 << k;
+        cx.st.write32(known + 4 * t, v);
+    }
+    Ok(())
+}
+
 /// A deal's list of items (the module's doc): each item's kind, mostly one of the eleven, and a sub-kind and amount of
 /// its kind's.
 pub fn trade_list(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
