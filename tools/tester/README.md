@@ -1074,8 +1074,9 @@ A stub stands for code that works on other objects or the rest of the game; its 
 does and what it answers. A stub of a function that draws from the game's random numbers or the C runtime's
 rand, which the tests run for real, makes the draws the function makes (`helpers.rs`'s `game_draws` and
 `rand_draw`), where the arguments or the state decide them, or as its answer says where the callers' worlds
-lack what decides them (none or one, or none or one to 256 for a function that can draw more than once), so
-that the later draws see the state a game has. `crates/gen-stubs/src/draws.rs`
+lack what decides them: none or one by a bit of the answer, or, for a function that can draw more than once,
+none or one to as many as its entry allows (at most 256), by that bit and eight more of the answer that no stub
+tests, so that the later draws see the state a game has. `crates/gen-stubs/src/draws.rs`
 says for each such stub how, or why its function makes none in its callers' states, and puts the draws into
 the stubs' bodies. `civ3-tester draws` finds the stubs it needs from the recompiler's call graph: those whose
 function's original can draw from the game's generator, rand or jgl.dll's (through every function it calls),

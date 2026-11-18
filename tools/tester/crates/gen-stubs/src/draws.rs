@@ -7,9 +7,9 @@
 //! stub's draws: exactly those the function makes where its arguments or the globals
 //! decide them, else as a bit of its answer says (the queue's value, which stands for what
 //! the callers' worlds do not hold), as many as the function makes on the path its entry
-//! names, or for a function that can draw several times there, one and as many more as other
-//! bits of it say (`Several`). An entry without draws says why the function makes none in its
-//! callers' states.
+//! names, or for a function that can draw several times there, none, or one to as many as its
+//! entry allows, as more bits of the answer say (`Several`). An entry without draws says why
+//! the function makes none in its callers' states.
 //!
 //! The draws are helpers.rs's: a step of the game's generator (`game_draws`) or a call of
 //! rand (`rand_draw`). They keep every register, so they go before the stub's own code,
@@ -25,9 +25,9 @@ use crate::tables::Tables;
 pub enum How {
     /// `n` draws where bit `bit` of the queue's value is set.
     Bit(u32, usize),
-    /// Where its generator's bit of the queue's value is set, one draw and as many more as
-    /// that generator's count bits of it say, up to `most`: for a function that draws once
-    /// or several times on a path its callers' worlds do not hold.
+    /// None where its generator's bit of the queue's value is clear, else one to `most`
+    /// draws, as that generator's count bits of it say (`some`): for a function that draws
+    /// once or several times on a path its callers' worlds do not hold.
     Several(u32),
     /// `n` draws in every call.
     Always(usize),
@@ -68,12 +68,13 @@ use How::*;
 // what it answers.
 const GAME_BIT: u32 = 5;
 const RAND_BIT: u32 = 6;
-// The bits that count a `Several`'s draws beyond its first: 8 to 15 for the game's generator,
-// 16 to 23 for rand's.
+// The eight bits that count a `Several`'s draws: 8 to 15 for the game's generator, 16 to 23
+// for rand's. The stubs with an entry by an answer test no more of it than bit 0 and al's
+// being 0 (player_ai_offer_embargo's), and those that answer a C++ bool answer its bit 0.
 const GAME_COUNT: u32 = 8;
 const RAND_COUNT: u32 = 16;
-// The most draws a `Several` makes beyond its first: all its count's eight bits.
-const MANY: u32 = 0xff;
+// The most draws a `Several` can make: as many as its count's eight bits.
+const MANY: u32 = 256;
 
 /// The draws that a stub of a function's network game's poll would skip: mp_poll
 /// (0x00495a70) runs only in a network game (is_multiplayer) and draws only while it
@@ -93,28 +94,28 @@ const SHAKE: &str = "rand only through screen_shake (0x004f0660), behind the ani
 
 pub const DRAWS: &[Draw] = &[
     // The diplomacy screen and the AI's meetings, which open it.
-    d("diplomacy_form_do_diplomacy", "game", Several(MANY),
+    d("diplomacy_form_do_diplomacy", "game", Several(8),
         "the screen open before closes, which rolls for war once where the AI was offended (diplomacy_form_close, \
          diplomacy_form.cpp:190, roll_to_declare_war's draw outside a network game, attitude.cpp:301); a meeting of an \
          AI's flag (diplomacy_form.cpp:983, player_hold_meeting); the message choices ask the AI's answer and mood \
          (diplomacy_form_reset_our_message_choices: player_consider_trade's haggle and tech values); then the \
          screen's run (its slot 0x110, diplomacy_form.cpp:1184), where what the person does draws: deals accepted \
          (techs unlocked, cities given), offers weighed, leaving with the AI offended. The person decides how many"),
-    d("diplomacy_form_do_diplomacy", "rand", Several(MANY),
+    d("diplomacy_form_do_diplomacy", "rand", Several(8),
         "its words without a message draw once where not at war (diplomacy_form.cpp:1105), the leader's art sways \
          (leader_art_draw, at the start and in each frame of the screen's run), and the advisor speaks: as many as the \
          person's time on the screen"),
-    d("player_expire_deals", "game", Several(MANY),
+    d("player_expire_deals", "game", Several(8),
         "only through the diplomacy screen, which it opens for the screen's person outside a network game where a \
          deal's turn has passed and the AI weighs it again (ai_diplomacy.cpp:1057): the screen's draws, as \
          diplomacy_form_do_diplomacy's entry says"),
-    d("player_ai_propose_trade", "game", Several(MANY),
+    d("player_ai_propose_trade", "game", Several(8),
         "each of its five proposals that gets as far haggles once (propose_luxury, _tech, _map_1, _map_0, \
          _communications: player_ai_adjust_value's draw, ai_diplomacy.cpp:1594, where not forced), the tech \
          proposal values each tech it could give (player_ai_tech_value's two draws, ai_diplomacy.cpp:465), and the \
          proposal made goes to the diplomacy screen (ai_diplomacy.cpp:587): the goods, techs and maps of the \
          players, which begin_turn's world does not hold (no flavours: flavors_affinity, ai_diplomacy.cpp:460)"),
-    d("player_ai_propose_trade", "rand", Several(MANY),
+    d("player_ai_propose_trade", "rand", Several(8),
         "one draw for each proposal found but not forced (one_in, ai_diplomacy.cpp:599-605, up to four), one for \
          communications (ai_diplomacy.cpp:609), and the diplomacy screen's for the screen's person"),
     d("player_ai_offer_embargo", "game", Custom(embargo),
@@ -140,8 +141,9 @@ pub const DRAWS: &[Draw] = &[
     d("mp_fight", "game", Several(MANY),
         "only in a network game, where its one caller calls it for a person's attack (unit_move.cpp:565, after \
          unit_id_list_append of the attacker): none where the session's object waits (0x00469b81, +0x3a with its \
-         argument 0, which the caller passes) or holds no buffer of tiles (+0x2164, 0x00469ba5) or holds no \
-         attack, else each queued attack's battle (fighter_fight: a draw a round until a side falls, and the kill \
+         argument 0, which the caller passes), holds no buffer of tiles (+0x2164, 0x00469ba5) or has its flag at \
+         +0x2169 set (0x00469bb3) or holds no attack (its queue at +0x2198 empty, which only other players' \
+         messages fill), else each queued attack's battle (fighter_fight: a draw a round until a side falls, and the kill \
          credit's): the session's queue, which no world holds"),
     // A tile's attack outside a city or colony (unit_finds.cpp:658): an aircraft's flight over it
     // (unit_finds.cpp:674), and a bombard's pillage (unit_finds.cpp:708, fighter_bombard_roll).
@@ -217,7 +219,7 @@ pub const DRAWS: &[Draw] = &[
          sea and air units lost (city_raze.cpp:215, unit_despawn), a new capital (234, player_choose_capital's \
          palace, city_add_or_remove_improvement), the borders' tiles given to others (272, territory_give_tile's \
          huts and units) and, but in a player's end, its owner's elimination (307, player_check_elimination)"),
-    d("city_raze", "rand", Several(MANY),
+    d("city_raze", "rand", Several(3),
         "the same paths' (city_raze.cpp:215-307): the units' and cities' animations made (animation_construct), an \
          elimination's notice and the game's end (main_screen_civ_destroyed, game_end), each as the world decides"),
     d("city_add_or_remove_improvement", "game", Custom(free_advances),
@@ -244,7 +246,7 @@ pub const DRAWS: &[Draw] = &[
     d("main_screen_disorder_report", "rand", Bit(RAND_BIT, 1),
         "its report's leader title (main_screen_reports.cpp:57) for a city in disorder of the screen's player outside \
          a network game: one draw where the government's record has titles to choose from (government_leader_title's)"),
-    d("city_do_upkeep", "game", Several(MANY),
+    d("city_do_upkeep", "game", Several(8),
         "a city's turn (city_upkeep.cpp:216): its citizens' assimilation and resistance, its growth or starvation, \
          its culture's flip, pollution, disease, meltdown, production and the units it makes, its disorder (the \
          draws of citizen_assimilate, city_grow, city_culture_flip, city_spawn_pollution, city_disease, city_meltdown, \
@@ -257,20 +259,21 @@ pub const DRAWS: &[Draw] = &[
          (player_spawn_unit's), the eras entered (era_free_tech's draw, player_techs.cpp:508; the barbarians' \
          uprising's camps), a government chosen and its resettlement (player_techs.cpp:334-344: city_remove_population \
          a citizen), the free tech given (player_techs.cpp:371, its own unlock)"),
-    d("player_capture_city", "game", Several(MANY),
+    d("player_capture_city", "game", Several(8),
         "the barbarians' raid takes a citizen (city_capture.cpp:322, city_remove_population's draw) and its raider \
          goes (unit_despawn's); another's capture can raze the city (city_raze: a draw a citizen), take a citizen and \
          its buildings on the way (player_do_capture_city), and end its owner (player_check_elimination, \
          city_capture.cpp:278: its razes and units): as many as the city and the players give"),
-    d("player_capture_city", "rand", Several(MANY),
+    d("player_capture_city", "rand", Several(8),
         "its popups' leader titles (government_leader_title's draw, city_capture.cpp's ruler_title) and, where it \
          ends the owner, the notice or the game's end (main_screen_civ_destroyed, game_end): one a popup"),
     d("player_create_city", "game", Custom(founded),
-        "the city it founds (bit 0 of the answer) has one citizen, whose init draws once (city_founding.cpp:547, \
+        "the city it founds (where the stub answers one: bit 0 of the answer clear, or a world that always makes \
+         one) has one citizen, whose init draws once (city_founding.cpp:547, \
          citizen_init); and as the bit says, what its set-up draws: an AI's first city's units of its difficulty \
          (player_spawn_unit's), its palace or a wonder (city_add_or_remove_improvement's), its borders \
          (territory_recompute_borders's)"),
-    d("player_start", "rand", Several(MANY),
+    d("player_start", "rand", Several(8),
         "the screen player's splash of each era it enters after the first turn (player_start.cpp:140, \
          player_techs.cpp:446: era_splash_show's draw of its text, and its title's and name's), and each unit it \
          starts with constructs its animation (player_start.cpp:137, player_spawn_unit's): as many as its eras and \
@@ -283,14 +286,14 @@ pub const DRAWS: &[Draw] = &[
         "the person's choice of the random civilization among more than one human leader draws once \
          (player_setup_place_players, player_setup.cpp:218-230): where the state gives the choices, the stub's own \
          body draws exactly so (late.rs); without them, the person's choice is the bit"),
-    d("advisor_click", "rand", Several(MANY),
+    d("advisor_click", "rand", Several(3),
         "on its words' box of an advisor but the sixth (advisor_base.cpp:46), the advisor's next words (say_next, \
          advisor_advice): its advice's texts, quips and titles, a draw each, as the game's state decides"),
     // The map.
-    d("territory_recompute_borders", "game", Several(MANY),
+    d("territory_recompute_borders", "game", Several(3),
         "each tile given to another player (territory_give_tile): a goody hut taken (player_take_goody_hut) and each \
          unit there ended or moved (unit_despawn, unit_rebase), as many as the map's tiles and units decide"),
-    d("territory_recompute_borders", "rand", Several(MANY),
+    d("territory_recompute_borders", "rand", Several(3),
         "the same tiles' units ended whose owner it eliminates (unit_despawn, game_end's and the notice's titles) or \
          moved to a capital (animation_construct), as many as the map decides"),
 ];
@@ -334,12 +337,20 @@ fn bit_of(generator: &str) -> u32 {
     if generator == "game" { GAME_BIT } else { RAND_BIT }
 }
 
-// Where the generator's bit is set, one draw and as many more as its count bits say, up to
-// `most`. The labels are 40 and 41 for the game's, 42 and 43 for rand's.
+// Where the generator's bit is set, one draw more than its count bits' value modulo `most`.
+// The labels are 40 and 41 for the game's, 42 and 43 for rand's.
 fn some(generator: &str, most: u32) -> Vec<String> {
+    assert!((1..=MANY).contains(&most), "a Several of {most} draws");
     let (bit, shift, label) = if generator == "game" { (GAME_BIT, GAME_COUNT, 40) } else { (RAND_BIT, RAND_COUNT, 42) };
     let mut out = l_owned(&[&format!("test eax, {:#x}", 1u32 << bit), &format!("jz {}f", label + 1), "push ecx",
-        "mov ecx, eax", &format!("shr ecx, {shift}"), &format!("and ecx, {most:#x}"), "inc ecx", &format!("{label}:")]);
+        "mov ecx, eax", &format!("shr ecx, {shift}")]);
+    if most.is_power_of_two() {
+        out.push(format!("and ecx, {:#x}", most - 1));
+    } else {
+        out.extend(l_owned(&["and ecx, 0xff", "push eax", "push edx", "mov eax, ecx", "xor edx, edx", &format!("mov ecx, {most}"),
+            "div ecx", "mov ecx, edx", "pop edx", "pop eax"]));
+    }
+    out.extend(l_owned(&["inc ecx", &format!("{label}:")]));
     out.extend(draws(generator, 1));
     out.extend(l_owned(&["dec ecx", &format!("jnz {label}b"), "pop ecx", &format!("{}:", label + 1)]));
     out
@@ -387,7 +398,7 @@ fn on_bit(generator: &str, n: usize) -> Vec<String> {
 // The city's size draws, then the rest's by the count bits.
 fn raze(generator: &str) -> Vec<String> {
     let mut out = per_count("dword ptr [ecx+0x138]");
-    out.extend(some(generator, MANY));
+    out.extend(some(generator, 3));
     out
 }
 
@@ -411,7 +422,7 @@ fn free_advances(generator: &str) -> Vec<String> {
     let mut out = adding_alone(59);
     out.extend(building_has(0xf8, 1 << 10));
     out.push("jz 59f".to_owned());
-    out.extend(some(generator, MANY));
+    out.extend(some(generator, 3));
     out.push("59:".to_owned());
     out
 }
@@ -428,7 +439,7 @@ fn wonder_shown(generator: &str) -> Vec<String> {
     out.extend(building_has(0xf0, 0xc));
     out.push("jz 58f".to_owned());
     out.push("57:".to_owned());
-    out.extend(some(generator, MANY));
+    out.extend(some(generator, 3));
     out.push("58:".to_owned());
     out
 }
@@ -436,14 +447,14 @@ fn wonder_shown(generator: &str) -> Vec<String> {
 // The text's draw, then the title's and the researcher's name's by two count bits.
 fn splash(generator: &str) -> Vec<String> {
     let mut out = draws(generator, 1);
-    out.extend(some(generator, 1));
+    out.extend(some(generator, 2));
     out
 }
 
 // The embargo's haggles: only where its fourth argument's low byte is set.
 fn embargo(generator: &str) -> Vec<String> {
     let mut out = l_owned(&["cmp byte ptr [esp+16], 0", "je 72f"]);
-    out.extend(some(generator, MANY));
+    out.extend(some(generator, 8));
     out.push("72:".to_owned());
     out
 }
@@ -463,15 +474,21 @@ fn unlock(generator: &str) -> Vec<String> {
         "cmp eax, ebx", "je 77f", "bt edx, eax", "jc 76f", "77:", "dec ecx", "jnz 78b", "pop ecx"]);
     out.extend(game_draws(1));
     out.extend(l_owned(&["jmp 79f", "76:", "pop ecx", "79:", "pop ebx", "pop esi", "pop edx", "pop eax"]));
-    out.extend(some(generator, MANY));
+    out.extend(some(generator, 8));
     out
 }
 
-// The founded city's citizen where bit 0 of the answer makes one, and its set-up's by the bit.
+// The founded city's citizen and its set-up's by the bit, where the stub answers a city, as its
+// body decides: the world's (HUT_CITY, where it is an object of the state) where bit 0 of the
+// queue's value is clear or the world always makes one (CITY_MADE).
 fn founded(generator: &str) -> Vec<String> {
-    let mut out = l_owned(&["test eax, 1", "jz 72f"]);
+    use crate::answers::{STATE_HI, STATE_LO};
+    use crate::marks::unit_move::{CITY_MADE, CITY_MADE_MARK, HUT_CITY};
+    let mut out = l_owned(&["test al, 1", "jz 70f", &format!("cmp dword ptr [{CITY_MADE:#x}], {CITY_MADE_MARK:#x}"), "jne 72f",
+        "70:", &format!("cmp dword ptr [{HUT_CITY:#x}], {STATE_LO:#x}"), "jb 72f",
+        &format!("cmp dword ptr [{HUT_CITY:#x}], {STATE_HI:#x}"), "jae 72f"]);
     out.extend(draws(generator, 1));
-    out.extend(some(generator, MANY));
+    out.extend(some(generator, 8));
     out.push("72:".to_owned());
     out
 }
