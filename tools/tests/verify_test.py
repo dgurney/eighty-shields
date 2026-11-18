@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mutation probes for checkpoint dependency identity and evidence integrity."""
 
-import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -30,7 +30,6 @@ class Verification(unittest.TestCase):
                 continue
             old = path.stat()
             path.write_bytes(b"AFTER!")
-            import os
             os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns))
             self.assertNotEqual(key, verify.identity(verify.tree([self.root]), {"CXX": "clang++"}, ["tester", "all"])[0], path)
             path.write_bytes(b"before")
@@ -46,19 +45,79 @@ class Verification(unittest.TestCase):
         entry = self.root / "receipt"
         (entry / "logs").mkdir(parents=True)
         (entry / "logs/golden.log").write_text("same hashes and saves")
-        (entry / "inputs.json").write_text("{}")
-        receipt = {"schema": verify.SCHEMA, "key": "key", "complete": True,
-                   "manifest_sha256": verify.digest(entry / "inputs.json"), "evidence": verify.evidence(entry / "logs")}
-        (entry / "receipt.json").write_text(json.dumps(receipt))
-        self.assertTrue(verify.intact(entry, "key"))
+        key, manifest = verify.identity({"/src/a.cpp": ["file", 0o644, "0" * 64, 1, 2, 3]}, {}, ["tester", "all"])
+        (entry / verify.MANIFEST).write_bytes(manifest)
+        receipt = [("schema", verify.SCHEMA), ("key", key), ("status", "executed now"), ("complete", True),
+                   *(("evidence", p, h) for p, h in verify.evidence(entry / "logs").items())]
+        verify.write_rows(entry / verify.RECEIPT, receipt)
+        self.assertTrue(verify.intact(entry, key))
         self.assertFalse(verify.intact(entry, "other inputs"))
+
+        def tampered(rows=None, raw=None, manifest_bytes=None):
+            if raw is not None:
+                (entry / verify.RECEIPT).write_bytes(raw)
+            else:
+                verify.write_rows(entry / verify.RECEIPT, rows)
+            if manifest_bytes is not None:
+                (entry / verify.MANIFEST).write_bytes(manifest_bytes)
+            verdict = verify.intact(entry, key)
+            verify.write_rows(entry / verify.RECEIPT, receipt)
+            (entry / verify.MANIFEST).write_bytes(manifest)
+            return verdict
+
+        self.assertFalse(tampered(receipt, manifest_bytes=manifest.replace(b"a.cpp", b"b.cpp")))
+        self.assertFalse(tampered(receipt, manifest_bytes=manifest + b"input\t/src/new.h\tabsent\n"))
+        self.assertFalse(tampered([r for r in receipt if r[0] != "complete"]))
+        self.assertFalse(tampered([("complete", False) if r[0] == "complete" else r for r in receipt]))
+        # A second row can't override the first, nor a row of an older schema count.
+        self.assertFalse(tampered([*receipt, ("complete", True)]))
+        self.assertFalse(tampered([*receipt, ("key", key)]))
+        self.assertFalse(tampered([("schema", 1) if r[0] == "schema" else r for r in receipt]))
+        self.assertFalse(tampered([*receipt, ("evidence", "golden.log", "0" * 64)]))
+        self.assertFalse(tampered([*receipt, ("evidence", "absent.log", "0" * 64)]))
+        self.assertFalse(tampered([r for r in receipt if r[0] != "evidence"]))
+        # A receipt cut short, or with an escape no field has.
+        self.assertFalse(tampered(raw=verify.rows_bytes(receipt)[:-1]))
+        self.assertFalse(tampered(raw=verify.rows_bytes(receipt) + b"note\t\\q\n"))
+        self.assertTrue(verify.intact(entry, key))
         (entry / "logs/golden.log").write_text("poisoned success")
-        self.assertFalse(verify.intact(entry, "key"))
+        self.assertFalse(verify.intact(entry, key))
         (entry / "logs/golden.log").unlink()
+        self.assertFalse(verify.intact(entry, key))
+
+    def test_an_old_json_receipt_is_never_reused(self):
+        entry = self.root / "old"
+        (entry / "logs").mkdir(parents=True)
+        (entry / "logs/golden.log").write_text("same hashes and saves")
+        (entry / "inputs.json").write_text("{}")
+        (entry / "receipt.json").write_text('{"schema": 1, "key": "key", "complete": true}')
         self.assertFalse(verify.intact(entry, "key"))
+        self.assertFalse(verify.intact(entry, verify.digest(entry / "inputs.json")))
+
+    def test_rows_keep_every_name_and_key_it_once(self):
+        names = ["tab\there", "line\nbreak", "back\\slash", "cr\rhere", "dash-", "-", "bytes\udcff"]
+        for name in names:
+            path = self.root / name
+            path.write_bytes(b"x")
+        manifest = verify.tree([self.root])
+        key, encoded = verify.identity(manifest, {"CXX": "c++\tx"}, ["tester", "all"])
+        self.assertEqual((key, encoded), verify.identity(dict(reversed(manifest.items())), {"CXX": "c++\tx"}, ["tester", "all"]))
+        written = self.root.parent / f"{self.root.name}-manifest"
+        written.write_bytes(encoded)
+        self.addCleanup(written.unlink)
+        rows = verify.read_rows(written)
+        self.assertEqual(sorted(r[1] for r in rows if r[0] == "input"), sorted(manifest))
+        listing = next(r for r in rows if r[0] == "input" and r[1] == str(self.root))
+        self.assertEqual(listing[4].split("/"), sorted(names))
+        self.assertEqual(verify.only(rows, "environment"), ["CXX", "c++\tx"])
+        # A name's tab is not a field's: these differ, but would be one line unescaped.
+        self.assertNotEqual(verify.identity({"/a\tabsent": ["absent"]}, {}, [])[0],
+                            verify.identity({"/a": ["absent\tabsent"]}, {}, [])[0])
+        # A file's time and its absence.
+        self.assertNotEqual(verify.identity({"/a": ["file", 0o644, "0" * 64, 0]}, {}, [])[0],
+                            verify.identity({"/a": ["file", 0o644, "0" * 64, None]}, {}, [])[0])
 
     def test_system_header_time_is_keyed_without_a_timed_source_root(self):
-        import os
         header = self.root / "system.h"
         header.write_text("__TIMESTAMP__")
         before = verify.tree([self.root])
@@ -67,7 +126,6 @@ class Verification(unittest.TestCase):
         self.assertNotEqual(before, verify.tree([self.root]))
 
     def test_resource_values_ignore_inode_recreation_times_but_key_bytes_and_mode(self):
-        import os
         resource = self.root / "cpu.max"
         resource.write_text("max 100000\n")
         resource.chmod(0o644)

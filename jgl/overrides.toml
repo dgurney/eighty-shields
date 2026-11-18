@@ -230,16 +230,19 @@ level = "readable"
 [crt_operator_delete]
 address = 0x1004d760
 platform = true
+needed_by = { platform = "jgl's own TLSF heap in guest memory (platform/heap.h)" }
 level = "native"
 
 [crt_malloc]
 address = 0x1004e0a0
 platform = true
+needed_by = { platform = "jgl's own TLSF heap in guest memory (platform/heap.h)" }
 level = "native"
 
 [crt_free]
 address = 0x1004ebe0
 platform = true
+needed_by = { platform = "jgl's own TLSF heap in guest memory (platform/heap.h)" }
 level = "native"
 
 # The rest of the debug C runtime's heap, which the heap audit follows in a
@@ -1168,6 +1171,7 @@ level = "readable"
 [crt_operator_new]
 address = 0x1004d9d0
 platform = true
+needed_by = { platform = "jgl's own TLSF heap in guest memory (platform/heap.h)" }
 level = "native"
 
 # The entry, _DllMainCRTStartup (jgl/start.cpp), which starts nothing of the
@@ -1181,6 +1185,7 @@ level = "readable"
 address = 0x1004df00
 noreturn = true
 platform = true
+needed_by = ["jgl_surface_create"]
 level = "native"
 
 [sprite_blit_keyed_8_to_8]

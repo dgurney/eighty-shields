@@ -8,17 +8,13 @@ set -euo pipefail
 if [[ ${1:-} == --sim ]]; then
 	# A booted one first among IOS_DEVICE's, since simulators of several
 	# runtimes can share a name.
-	device=$(xcrun simctl list devices available -j | python3 -c 'import json, sys
-want = sys.argv[1]
-devs = [d for ds in json.load(sys.stdin)["devices"].values() for d in ds]
-if want:
-    devs = [d for d in devs if want in (d["name"], d["udid"])]
-else:
-    booted = [d for d in devs if d["state"] == "Booted" and d["name"].startswith(("iPhone", "iPad"))]
-    devs = booted or [d for d in devs if d["name"].startswith("iPad Pro")][-1:]
-devs.sort(key=lambda d: d["state"] != "Booted")
-if devs:
-    print(devs[0]["udid"], devs[0]["state"])' "${IOS_DEVICE:-}")
+	device=$(xcrun simctl list devices available -j | jq -r --arg want "${IOS_DEVICE:-}" '
+		[.devices[][]] as $all
+		| if $want != "" then [$all[] | select(.name == $want or .udid == $want)]
+		  else [$all[] | select(.state == "Booted" and (.name | startswith("iPhone") or startswith("iPad")))]
+			| if length > 0 then . else [$all[] | select(.name | startswith("iPad Pro"))][-1:] end
+		  end
+		| sort_by(.state != "Booted") | first // empty | "\(.udid) \(.state)"')
 	if [[ -z $device ]]; then
 		echo "ios-device.sh: no simulator${IOS_DEVICE:+ named $IOS_DEVICE} (add one in Xcode)" >&2
 		exit 1
@@ -38,24 +34,25 @@ xcrun devicectl list devices --quiet --json-output "$json" >/dev/null
 # and one can be listed twice, its record from before it was last connected
 # kept beside it. The identifier even for a name, which bundle-ios.sh looks
 # for in the provisioning profile.
-device=$(python3 -c 'import json, sys
-want = sys.argv[2]
-devs = [d for d in json.load(open(sys.argv[1]))["result"]["devices"]
-        if d["hardwareProperties"].get("deviceType") in ("iPhone", "iPad")
-        and d["hardwareProperties"].get("reality") == "physical"
-        and d["connectionProperties"].get("pairingState") == "paired"
-        and d["connectionProperties"].get("transportType")
-        and want in ("", d["deviceProperties"]["name"], d["hardwareProperties"]["udid"])]
-for pick in (lambda d: d["connectionProperties"].get("tunnelState") == "connected",
-             lambda d: d["connectionProperties"]["transportType"] == "wired", lambda d: True):
-    if len(found := [d for d in devs if pick(d)]) == 1:
-        print(found[0]["hardwareProperties"]["udid"])
-        break
-else:
-    names = ", ".join(d["deviceProperties"]["name"] for d in devs) or "none"
-    if want:
-        print(f"ios-device.sh: no reachable, paired device named {want}", file=sys.stderr)
-    else:
-        print(f"ios-device.sh: connect one paired iPhone or iPad (reachable: {names}), or name one with IOS_DEVICE=<name or identifier>", file=sys.stderr)' "$json" "${IOS_DEVICE:-}")
-[[ -n $device ]] || exit 1
-echo "$device"
+picked=$(jq -r --arg want "${IOS_DEVICE:-}" '
+	[.result.devices[]
+		| select((.hardwareProperties.deviceType == "iPhone" or .hardwareProperties.deviceType == "iPad")
+			and .hardwareProperties.reality == "physical"
+			and .connectionProperties.pairingState == "paired"
+			and .connectionProperties.transportType
+			and ($want == "" or $want == .deviceProperties.name or $want == .hardwareProperties.udid))] as $devs
+	| [first(([$devs[] | select(.connectionProperties.tunnelState == "connected")],
+		[$devs[] | select(.connectionProperties.transportType == "wired")],
+		$devs) | select(length == 1))]
+	| if length == 1 then "found \(.[0][0].hardwareProperties.udid)"
+	  else "none \([$devs[].deviceProperties.name] | join(", "))" end' "$json")
+if [[ $picked != found\ * ]]; then
+	if [[ -n ${IOS_DEVICE:-} ]]; then
+		echo "ios-device.sh: no reachable, paired device named $IOS_DEVICE" >&2
+	else
+		names=${picked#none }
+		echo "ios-device.sh: connect one paired iPhone or iPad (reachable: ${names:-none}), or name one with IOS_DEVICE=<name or identifier>" >&2
+	fi
+	exit 1
+fi
+echo "${picked#found }"

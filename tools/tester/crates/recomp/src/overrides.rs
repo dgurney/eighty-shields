@@ -126,6 +126,21 @@ pub struct Override {
     /// (evidence.rs), by the record's name of the input (`s0`, `ecx`,
     /// `g:<global>`), as addresses of the original binary.
     pub evidence: Vec<(String, Vec<u32>)>,
+    /// For a hand-written function of the C runtime, what needs it
+    /// (report::check_needed_by).
+    pub needed_by: NeededBy,
+}
+
+/// What needs a hand-written function of the C runtime, which AGENTS.md allows
+/// only where the platform or a hand-written caller needs one: `needed_by = {
+/// platform = "<what of the host it bridges to>" }`, or `needed_by =
+/// ["<hand-written caller>", ...]`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NeededBy {
+    /// No `needed_by`, as for a function outside the C runtime.
+    Nothing,
+    Platform(String),
+    Callers(Vec<String>),
 }
 
 impl Override {
@@ -154,6 +169,7 @@ impl Override {
             states: 0,
             heap: 0,
             evidence: Vec::new(),
+            needed_by: NeededBy::Nothing,
         }
     }
 }
@@ -628,6 +644,34 @@ fn keeps_of(path: &str, name: &str, keeps: &Value) -> Res<(Vec<(i64, i64)>, Vec<
     Ok((ranges, parts.unwrap()))
 }
 
+fn needed_by_of(path: &str, name: &str, v: Option<&Value>) -> Res<NeededBy> {
+    let Some(v) = v else {
+        return Ok(NeededBy::Nothing);
+    };
+    match v {
+        Value::Table(t) if t.len() == 1 => {
+            if let Some(why) = t.get("platform").and_then(Value::as_str).filter(|w| !w.trim().is_empty()) {
+                return Ok(NeededBy::Platform(why.to_string()));
+            }
+        }
+        Value::Array(a) if !a.is_empty() => {
+            let callers: Option<Vec<String>> =
+                a.iter().map(|c| c.as_str().map(str::to_string)).collect();
+            if let Some(callers) = callers {
+                if let Some(k) = (1..callers.len()).find(|k| callers[..*k].contains(&callers[*k])) {
+                    bail!("{path}: [{name}]'s needed_by names {} twice", callers[k]);
+                }
+                return Ok(NeededBy::Callers(callers));
+            }
+        }
+        _ => {}
+    }
+    bail!(
+        "{path}: [{name}] has needed_by = {}, not {{ platform = \"<why>\" }} or a list of the hand-written functions that need it",
+        toml_text(v)
+    )
+}
+
 fn flag_of(path: &str, name: &str, spec: &Table, key: &str) -> Res<bool> {
     match spec.get(key) {
         None => Ok(false),
@@ -682,9 +726,9 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
         } else if dropped {
             &["dropped", "level"]
         } else if platform {
-            &["platform", "level", "noreturn"]
+            &["platform", "level", "noreturn", "needed_by"]
         } else if truthy(test) {
-            &["test", "returns", "frame", "keeps", "level", "stray"]
+            &["test", "returns", "frame", "keeps", "level", "stray", "needed_by"]
         } else {
             &[
                 "args",
@@ -704,6 +748,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 "states",
                 "heap",
                 "evidence",
+                "needed_by",
             ]
         };
         let mut unknown: Vec<&str> = spec
@@ -846,6 +891,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 ),
             }
         };
+        let needed_by = needed_by_of(path, name, spec.get("needed_by"))?;
         let states = count("states", "states")?;
         let heap = count("heap", "bytes")?;
         let evidence_value = spec.get("evidence").unwrap_or(&no_table);
@@ -911,6 +957,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 states,
                 heap,
                 evidence,
+                needed_by,
             },
         );
     }

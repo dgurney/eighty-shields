@@ -285,6 +285,12 @@ its mutable bookkeeping and user configuration out of the audit's inputs.
 evidence integrity, and labels the result `reused exact evidence`, with its
 original run. Executions say `executed now`; failures say `not covered`. The
 evidence cache evicts whole receipts above `--max-bytes` (1 GiB by default).
+`verified/` holds `inputs.txt`, the manifest (a line per input, its fields
+separated by tabs, with the machine's lines first), whose SHA-256 is the key;
+`receipt.txt`, the receipt (a field's name, then its values, by tabs), which
+names the key and each log's SHA-256; and, when an input changed during the
+audit, `changed-inputs.txt`, its lines before and after. A cache entry of an
+earlier schema, such as one with `receipt.json`, never matches.
 
 `civ3-tester all` remains the fresh audit, with every phase and check and fresh
 processes for every game session. It also

@@ -1849,6 +1849,45 @@ mod overrides_list {
     }
 
     #[test]
+    fn needed_by() {
+        use civ3_recomp::overrides::NeededBy;
+        let needed = |spec: &str| -> Res<NeededBy> {
+            Ok(load(&format!("[f]\naddress = 0x401000\n{spec}\n"))?.get(&0x401000).unwrap().needed_by.clone())
+        };
+        assert_eq!(needed("").unwrap(), NeededBy::Nothing);
+        assert_eq!(
+            needed("needed_by = { platform = \"the host's files\" }").unwrap(),
+            NeededBy::Platform("the host's files".into())
+        );
+        assert_eq!(
+            needed("needed_by = [\"g\", \"h\"]").unwrap(),
+            NeededBy::Callers(vec!["g".into(), "h".into()])
+        );
+        for bad in [
+            "needed_by = { platform = \" \" }",
+            "needed_by = { platform = \"why\", also = 1 }",
+            "needed_by = { callers = [\"g\"] }",
+            "needed_by = []",
+            "needed_by = [\"g\", 3]",
+            "needed_by = \"g\"",
+        ] {
+            assert_err(needed(bad), "has needed_by = .*, not \\{ platform");
+        }
+        assert_err(needed("needed_by = [\"g\", \"g\"]"), "needed_by names g twice");
+        // A platform function and one a dedicated test runs can have it; a
+        // recompiled one can't.
+        assert!(matches!(
+            needed("platform = true\nneeded_by = { platform = \"why\" }").unwrap(),
+            NeededBy::Platform(_)
+        ));
+        assert!(matches!(needed("test = \"dcl\"\nneeded_by = [\"g\"]").unwrap(), NeededBy::Callers(_)));
+        assert_err(
+            load_raw("[f]\naddress = 0x401000\nrecompiled = true\nneeded_by = [\"g\"]\n"),
+            "unknown keys needed_by",
+        );
+    }
+
+    #[test]
     fn dedicated() {
         // An override that a dedicated test of the tester's covers.
         let got = load("[f]\naddress = 0x401000\ntest = \"dcl\"\nframe = true\n").unwrap();
@@ -2767,6 +2806,101 @@ mod report_areas {
         std::fs::create_dir_all(src.join("misc")).unwrap();
         std::fs::write(src.join("misc/b.cpp"), "CIV3_REGISTERS(g) {\n}\n").unwrap();
         assert_err(folders(src.path()), "g is in civ3/misc, which has no area");
+    }
+
+    #[test]
+    fn needed_by_of_crt() {
+        use civ3_recomp::module::{EXE, JGL, Module};
+        use civ3_recomp::overrides::NeededBy;
+        use civ3_recomp::report::{check_needed_by, definitions_of};
+        let src = TempDir::new();
+        for dir in ["crt", "game"] {
+            std::fs::create_dir_all(src.join(dir)).unwrap();
+        }
+        let files = [
+            ("crt/heap.cpp", "#include \"platform/heap.h\"\nCIV3_CDECL(malloc) {\n}\n"),
+            ("crt/qsort.cpp", "CIV3_REGISTERS(qsort) {\n}\n"),
+            ("game/sort.cpp", "CIV3_HAND_WRITTEN(qsort);\nCIV3_CDECL(sort_cities) {\n}\n"),
+            ("game/other.cpp", "// qsort\nCIV3_CDECL(other) {\n}\n"),
+        ];
+        for (name, text) in files {
+            std::fs::write(src.join(name), text).unwrap();
+        }
+        const MALLOC: u32 = 0x401000;
+        const QSORT: u32 = 0x402000;
+        const SORT: u32 = 0x403000;
+        const OTHER: u32 = 0x404000;
+        const HELPER: u32 = 0x405000;
+        let base = |qsort: NeededBy| -> Overrides {
+            let hand = |name: &str, va: u32, needed_by: NeededBy| Override {
+                level: "readable".into(),
+                needed_by,
+                ..Override::new(name, va, "eax")
+            };
+            [
+                hand("malloc", MALLOC, NeededBy::Platform("the platform's heap".into())),
+                hand("qsort", QSORT, qsort),
+                hand("sort_cities", SORT, NeededBy::Nothing),
+                hand("other", OTHER, NeededBy::Nothing),
+                Override { recompiled: true, ..Override::new("helper", HELPER, "eax") },
+            ]
+            .into_iter()
+            .map(|ov| (ov.entry, ov))
+            .collect()
+        };
+        let callers = |names: &[&str]| NeededBy::Callers(names.iter().map(|n| n.to_string()).collect());
+        // The originals of sort_cities and the recompiled helper call qsort;
+        // other takes its address.
+        let refs = |va: u32| if va == QSORT { vec![SORT, HELPER, OTHER] } else { vec![] };
+        let check = |ovr: &Overrides, module: &Module, refs: &dyn Fn(u32) -> Vec<u32>| {
+            let defs = definitions_of(src.path(), module).unwrap();
+            check_needed_by("overrides.toml", src.path(), module, ovr, &defs, refs)
+        };
+        check(&base(callers(&["sort_cities"])), &EXE, &refs).unwrap();
+        assert_err(
+            check(&base(NeededBy::Nothing), &EXE, &refs),
+            r"\[qsort\] is defined in civ3/crt/qsort.cpp, the C runtime's, but has no needed_by",
+        );
+        assert_err(
+            check(&base(callers(&["nobody"])), &EXE, &refs),
+            "names nobody, which overrides.toml doesn't list",
+        );
+        assert_err(
+            check(&base(callers(&["helper"])), &EXE, &refs),
+            "names helper, which is recompiled, not hand-written",
+        );
+        assert_err(
+            check(&base(callers(&["sort_cities"])), &EXE, &|_| vec![]),
+            "names sort_cities, whose original neither calls it nor takes its address",
+        );
+        // other's original takes qsort's address, but its own code doesn't name
+        // it: a comment isn't a use.
+        assert_err(
+            check(&base(callers(&["other"])), &EXE, &refs),
+            "names other, but civ3/game/other.cpp, which defines it, doesn't name qsort",
+        );
+        assert_err(
+            check(&base(NeededBy::Platform("the host's sort".into())), &EXE, &refs),
+            r"\[qsort\] is needed by the platform, but civ3/crt/qsort.cpp, which defines it, includes none",
+        );
+        let mut outside = base(callers(&["sort_cities"]));
+        outside.get_mut(&SORT).unwrap().needed_by = NeededBy::Platform("why".into());
+        assert_err(
+            check(&outside, &EXE, &refs),
+            r"\[sort_cities\] has needed_by, which means nothing outside the C runtime's code \(civ3/crt/\)",
+        );
+        // jgl.dll's C runtime is one file.
+        std::fs::write(src.join("crt.cpp"), "JGL_CDECL(crt_free) {\n}\n").unwrap();
+        std::fs::write(src.join("crt_list.cpp"), "JGL_CDECL(crt_list) {\n}\n").unwrap();
+        let jgl: Overrides = ["crt_free", "crt_list"]
+            .iter()
+            .zip([MALLOC, QSORT])
+            .map(|(n, va)| (va, Override { level: "native".into(), ..Override::new(n, va, "eax") }))
+            .collect();
+        assert_err(
+            check(&jgl, &JGL, &refs),
+            r"^overrides.toml:\n  \[crt_free\] is defined in jgl/crt.cpp, the C runtime's, but has no needed_by[^\n]*$",
+        );
     }
 
     #[test]

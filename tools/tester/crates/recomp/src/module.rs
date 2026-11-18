@@ -18,6 +18,9 @@ pub struct Module {
     /// The folder of the repository that holds its hand-written code and
     /// overrides.toml.
     pub folder: &'static str,
+    /// Where in that folder its C runtime's hand-written functions are: a
+    /// folder, with its slash, or a file.
+    pub crt: &'static str,
     /// Its areas file in tools/tester/data.
     pub areas: &'static str,
 }
@@ -27,6 +30,7 @@ pub const EXE: Module = Module {
     prefix: "civ3",
     macros: "CIV3",
     folder: "civ3",
+    crt: "crt/",
     areas: "areas.toml",
 };
 
@@ -35,6 +39,7 @@ pub const JGL: Module = Module {
     prefix: "jgl",
     macros: "JGL",
     folder: "jgl",
+    crt: "crt.cpp",
     areas: "jgl-areas.toml",
 };
 

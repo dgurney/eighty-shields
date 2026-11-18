@@ -12,7 +12,6 @@ import concurrent.futures
 import functools
 import hashlib
 import gzip
-import json
 import os
 from pathlib import Path
 import re
@@ -22,7 +21,63 @@ import stat
 import subprocess
 import time
 
-SCHEMA = 1
+SCHEMA = 2
+# A checkpoint's files (docs/testing.md, "Verified checkpoints"), each of rows
+# of tab-separated fields (write_rows). A receipt or manifest of an older
+# schema (receipt.json, inputs.json) is never read: its entry doesn't match.
+MANIFEST = "inputs.txt"
+RECEIPT = "receipt.txt"
+CHANGED = "changed-inputs.txt"
+ESCAPES = str.maketrans({"\\": "\\\\", "\t": "\\t", "\n": "\\n", "\r": "\\r"})
+UNESCAPES = {"\\": "\\", "t": "\t", "n": "\n", "r": "\r"}
+
+
+def field(value):
+    """A value as a row's field: a directory's list of names joined by "/",
+    which no name holds, and None, which only a file's time can be, as "-".
+    Each kind of entry has its types at fixed places, so the text is the
+    value's alone."""
+    kind = type(value)
+    if kind is str:
+        return value.translate(ESCAPES)
+    if kind is int or kind is float:
+        return repr(value)
+    if value is None:
+        return "-"
+    if kind is bool:
+        return "true" if value else "false"
+    return "/".join(map(field, value))
+
+
+def rows_bytes(rows):
+    """Rows as lines of their fields, in the rows' order. Names that aren't
+    UTF-8 keep their bytes (surrogateescape)."""
+    return "".join("\t".join(map(field, row)) + "\n" for row in rows).encode("utf-8", "surrogateescape")
+
+
+def write_rows(path, rows):
+    path.write_bytes(rows_bytes(rows))
+
+
+def read_rows(path):
+    """write_rows's rows, each field as its text; ValueError for a file that
+    isn't one, such as one cut short."""
+    text = path.read_bytes().decode("utf-8", "surrogateescape")
+    if text and not text.endswith("\n"):
+        raise ValueError(f"{path} ends inside a row")
+
+    def unescape(f):
+        try:
+            return re.sub(r"\\(.)", lambda m: UNESCAPES[m[1]], f)
+        except KeyError:
+            raise ValueError(f"{path} has an unknown escape") from None
+    return [[unescape(f) for f in line.split("\t")] for line in text.split("\n")[:-1]]
+
+
+def only(rows, name):
+    """The fields of the one row called `name`, or None for none or several."""
+    found = [row[1:] for row in rows if row[0] == name]
+    return found[0] if len(found) == 1 else None
 
 
 def resources():
@@ -115,7 +170,13 @@ def ancestor_metadata(roots, extra=()):
     return out
 
 
+def seccomp():
+    return next(line.split(":", 1)[1].strip() for line in Path("/proc/self/status").read_text().splitlines() if line.startswith("Seccomp:"))
+
+
 def identity(manifest, env, command):
+    """The key of the inputs, the SHA-256 of their manifest, and the manifest:
+    the machine's rows, then the environment's and the inputs' sorted."""
     try:
         terminal = os.open("/dev/tty", os.O_RDONLY | os.O_NONBLOCK)
     except OSError:
@@ -123,17 +184,18 @@ def identity(manifest, env, command):
     else:
         controlling_terminal = True
         os.close(terminal)
-    data = {"schema": SCHEMA, "inputs": manifest, "environment": env, "command": command,
-            "kernel": list(os.uname()), "cpu": Path("/proc/cpuinfo").read_text().split("\n\n")[0],
-            "affinity": sorted(os.sched_getaffinity(0)),
-            "memory_bytes": os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE"),
-            "controlling_terminal": controlling_terminal,
-            "seccomp": next(line.split(":", 1)[1].strip() for line in Path("/proc/self/status").read_text().splitlines() if line.startswith("Seccomp:")),
-            "cgroup": Path("/proc/self/cgroup").read_text(),
-            "mounts": Path("/proc/self/mountinfo").read_text()}
     # Per-core current MHz is an observation, not an instruction-set identity.
-    data["cpu"] = "\n".join(line for line in data["cpu"].splitlines() if not line.startswith("cpu MHz"))
-    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest(), data
+    cpu = Path("/proc/cpuinfo").read_text().split("\n\n")[0]
+    cpu = "\n".join(line for line in cpu.splitlines() if not line.startswith("cpu MHz"))
+    rows = [("schema", SCHEMA), ("command", *command), ("kernel", *os.uname()), ("cpu", cpu),
+            ("affinity", *sorted(os.sched_getaffinity(0))),
+            ("memory_bytes", os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")),
+            ("controlling_terminal", controlling_terminal), ("seccomp", seccomp()),
+            ("cgroup", Path("/proc/self/cgroup").read_text()), ("mounts", Path("/proc/self/mountinfo").read_text()),
+            *(("environment", k, v) for k, v in sorted(env.items())),
+            *(("input", path, *entry) for path, entry in sorted(manifest.items()))]
+    encoded = rows_bytes(rows)
+    return hashlib.sha256(encoded).hexdigest(), encoded
 
 
 def evidence(path):
@@ -141,13 +203,16 @@ def evidence(path):
 
 
 def intact(entry, key):
+    """Whether the cache entry's receipt is a complete one of `key`, with the
+    manifest whose hash `key` is and the logs it lists."""
     try:
-        receipt = json.loads((entry / "receipt.json").read_text())
-        return (receipt["schema"] == SCHEMA and receipt["key"] == key
-                and receipt["complete"] is True and receipt["evidence"] == evidence(entry / "logs")
-                and hashlib.sha256((entry / "inputs.json").read_bytes()).hexdigest() == receipt["manifest_sha256"])
-    except (OSError, ValueError, KeyError):
+        receipt = read_rows(entry / RECEIPT)
+        manifest = digest(entry / MANIFEST)
+    except (OSError, ValueError):
         return False
+    listed = sorted(tuple(row[1:]) for row in receipt if row[0] == "evidence")
+    return (only(receipt, "schema") == [str(SCHEMA)] and only(receipt, "key") == [key] and manifest == key
+            and only(receipt, "complete") == ["true"] and listed == sorted(evidence(entry / "logs").items()))
 
 
 def trace_lines(path):
@@ -473,15 +538,17 @@ def main():
     # Libraries inspect /tmp's permissions even with a private TMPDIR. Its
     # contents remain outside the input inventory and cannot be read as inputs.
     before = ancestor_metadata(roots, [Path("/tmp")]) | tree(roots, excluded, timed, values)
-    key, inputs = identity(before, key_env, command)
+    key, _ = identity(before, key_env, command)
     entry = args.cache / key
     if not args.fresh and intact(entry, key):
         shutil.copytree(entry / "logs", args.out / "logs", dirs_exist_ok=True)
-        receipt = json.loads((entry / "receipt.json").read_text())
-        receipt.update(status="reused exact evidence", verification_wall_s=time.monotonic() - start,
-                       verification_resources=resources())
-        (args.out / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
-        print(f"PASS: reused exact evidence {key}; {receipt['verification_wall_s']:.1f}s; original {receipt['executed_at']}")
+        wall = time.monotonic() - start
+        receipt = [["status", "reused exact evidence"] if row[0] == "status" else row
+                   for row in read_rows(entry / RECEIPT)
+                   if row[0] not in {"verification_wall_s", "verification_resources"}]
+        receipt += [("verification_wall_s", wall), *(("verification_resources", k, v) for k, v in resources().items())]
+        write_rows(args.out / RECEIPT, receipt)
+        print(f"PASS: reused exact evidence {key}; {wall:.1f}s; original {only(receipt, 'executed_at')[0]}")
         return 0
     # Cargo's access-time/GC database and locks are mutable bookkeeping. Seed a
     # clean private Cargo home from the keyed registry instead of treating those
@@ -506,41 +573,44 @@ def main():
     mutable = Path(env["XDG_CACHE_HOME"])
     stable = lambda m: {p: v for p, v in m.items() if not (Path(p) == mutable or mutable in Path(p).parents)}
     problems = dependencies(trace, before, [args.scratch, args.out, mutable, args.repo / "tools/tester/target"], after, args.repo, [args.cache])
-    if inputs["seccomp"] != "0":
+    if seccomp() != "0":
         problems.append("opaque inherited seccomp policy")
     stable_before, stable_after = stable(before), stable(after)
     if stable_before != stable_after:
         changed = {p: [stable_before.get(p), stable_after.get(p)] for p in stable_before.keys() | stable_after.keys()
                    if stable_before.get(p) != stable_after.get(p)}
-        (args.out / "changed-inputs.json").write_text(json.dumps(changed, indent=2) + "\n")
+        write_rows(args.out / CHANGED, [(when, p, *(listed or ["unlisted"])) for p in sorted(changed)
+                                        for when, listed in zip(["before", "after"], changed[p])])
         problems.extend("stable input changed: " + p for p in sorted(changed)[:20])
-    key, inputs = identity(after, key_env, command)
+    key, manifest = identity(after, key_env, command)
     if logs.exists():
         with trace.open("rb") as src, gzip.open(args.out / "logs/dependencies.trace.gz", "wb", compresslevel=1) as dest:
             shutil.copyfileobj(src, dest, length=1024 * 1024)
         trace.unlink()
     provenance = args.out.parent.parent / "source.txt"
-    receipt = {"schema": SCHEMA, "key": key, "status": "executed now" if status == 0 else "not covered",
-               "complete": status == 0 and not problems, "exit_status": status, "unresolved_dependencies": problems,
-               "executed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "original_run": str(args.out),
-               "source_provenance": provenance.read_text() if provenance.exists() else "local input manifest",
-               "wall_s": time.monotonic() - start, "evidence": evidence(args.out / "logs"), "resources": resources()}
-    encoded = (json.dumps(inputs, sort_keys=True) + "\n").encode()
-    receipt["manifest_sha256"] = hashlib.sha256(encoded).hexdigest()
-    (args.out / "inputs.json").write_bytes(encoded)
-    (args.out / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
-    if receipt["complete"]:
+    complete = status == 0 and not problems
+    wall = time.monotonic() - start
+    outcome = "executed now" if status == 0 else "not covered"
+    receipt = [("schema", SCHEMA), ("key", key), ("status", outcome), ("complete", complete), ("exit_status", status),
+               *(("unresolved", p) for p in problems),
+               ("executed_at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())), ("original_run", str(args.out)),
+               ("source_provenance", provenance.read_text() if provenance.exists() else "local input manifest"),
+               ("wall_s", wall), *(("evidence", p, h) for p, h in evidence(args.out / "logs").items()),
+               *(("resources", k, v) for k, v in resources().items())]
+    (args.out / MANIFEST).write_bytes(manifest)
+    write_rows(args.out / RECEIPT, receipt)
+    if complete:
         entry = args.cache / key
         tmp = args.cache / f"pending-{os.getpid()}"
         tmp.mkdir()
         shutil.copytree(args.out / "logs", tmp / "logs")
-        shutil.copy(args.out / "inputs.json", tmp / "inputs.json")
-        shutil.copy(args.out / "receipt.json", tmp / "receipt.json")
+        shutil.copy(args.out / MANIFEST, tmp / MANIFEST)
+        shutil.copy(args.out / RECEIPT, tmp / RECEIPT)
         if entry.exists():
             shutil.rmtree(entry)
         tmp.rename(entry)
         evict(args.cache, args.max_bytes, key)
-    print(f"{'PASS' if status == 0 else 'FAIL'}: {receipt['status']}; reusable={receipt['complete']}; {receipt['wall_s']:.1f}s")
+    print(f"{'PASS' if status == 0 else 'FAIL'}: {outcome}; reusable={complete}; {wall:.1f}s")
     for problem in problems[:20]:
         print("no reusable evidence: " + problem)
     return status

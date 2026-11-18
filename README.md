@@ -131,7 +131,8 @@ a per-user data folder laid out like the install.
 
 ### iPhone and iPad
 
-Needs a Mac with Xcode. The `ios` preset builds FFmpeg, SDL3 and FreeType for iOS.
+Needs a Mac with Xcode, and jq (part of macOS 15 and later, else `brew install jq`),
+which reads Xcode's device lists. The `ios` preset builds FFmpeg, SDL3 and FreeType for iOS.
 One app runs on both; the iPhone gets the same 1024×768 interface as the iPad,
 unchanged and so very small.
 

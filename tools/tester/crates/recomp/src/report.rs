@@ -47,6 +47,10 @@
 //! reaches it so, and on a waiver of one that nothing does, and prints the rest's
 //! issues.
 //!
+//! Before any of it, the report refuses a hand-written function of the C
+//! runtime's code without `needed_by`, and a `needed_by` that the code and the
+//! original's calls don't bear out (check_needed_by).
+//!
 //! The frontier is the recompiled functions whose direct callees are all
 //! hand-written: those that call nothing among them, and those whose indirect
 //! calls are marked, as their callees are not known.
@@ -76,7 +80,7 @@ use crate::libraries::{
 use crate::map;
 use crate::metadata::metadata_for;
 use crate::module::{EXE, Module};
-use crate::overrides::{self, LEVELS, Override, Overrides, parse_table};
+use crate::overrides::{self, LEVELS, NeededBy, Override, Overrides, parse_table};
 use crate::pe::Image;
 use crate::registers;
 use crate::util::{
@@ -194,6 +198,29 @@ pub fn folders(src: &str) -> Res<FxMap<String, &'static str>> {
 /// folders() of a module: jgl.dll's hand-written functions are all its own
 /// code's, whatever folder of jgl/ holds them.
 pub fn folders_of(src: &str, module: &Module) -> Res<FxMap<String, &'static str>> {
+    folders_from(src, module, &definitions_of(src, module)?)
+}
+
+/// folders_of() from the module's definitions_of().
+fn folders_from(src: &str, module: &Module, defs: &FxMap<String, String>) -> Res<FxMap<String, &'static str>> {
+    let mut out = FxMap::default();
+    for (name, rel) in defs {
+        if !module.is_exe() {
+            out.insert(name.clone(), "jgl");
+            continue;
+        }
+        let folder = rel.split('/').next().unwrap_or(rel);
+        let Some(area) = folder_area(folder) else {
+            bail!("{src}/{rel}: {name} is in civ3/{folder}, which has no area");
+        };
+        out.insert(name.clone(), area);
+    }
+    Ok(out)
+}
+
+/// The file that defines each hand-written function of a module, relative to
+/// `src`, with `/` between its folders.
+pub fn definitions_of(src: &str, module: &Module) -> Res<FxMap<String, String>> {
     // The macros that define a hand-written function (civ3/include/civ3/override.h,
     // and the adapter of a native one, civ3/include/civ3/native.h).
     let definition = Regex::new(&format!(
@@ -203,23 +230,103 @@ pub fn folders_of(src: &str, module: &Module) -> Res<FxMap<String, &'static str>
     .unwrap();
     let mut out = FxMap::default();
     for path in cpp_files(src) {
-        let rel = relative(&path, src);
-        let folder = rel
-            .split(['/', std::path::MAIN_SEPARATOR])
-            .next()
-            .unwrap_or(rel);
+        let rel = relative(&path, src).replace(std::path::MAIN_SEPARATOR, "/");
         for c in definition.captures_iter(&read_text(&path)?) {
-            if !module.is_exe() {
-                out.insert(c[1].to_string(), "jgl");
-                continue;
-            }
-            let Some(area) = folder_area(folder) else {
-                bail!("{path}: {} is in civ3/{folder}, which has no area", &c[1]);
-            };
-            out.insert(c[1].to_string(), area);
+            out.insert(c[1].to_string(), rel.clone());
         }
     }
     Ok(out)
+}
+
+/// Refuses what AGENTS.md doesn't allow of the hand-written functions of the C
+/// runtime's code (`module.crt`): one without `needed_by` (overrides::NeededBy),
+/// and `needed_by` on a function outside it, where it would mean nothing. The
+/// platform's must be defined in a file that includes one of platform/'s
+/// headers, which is as far as a reason in words can be checked. Each named
+/// caller must be hand-written, its original must call the function or take its
+/// address (`refs`, the original's callers and address takers of an entry), and
+/// the file that defines it must name the function: `crt::<name>`,
+/// `<prefix>_<name>`, `entries::<name>` or `<MACROS>_HAND_WRITTEN(<name>)`. The
+/// callers that need the function needn't all be named. `defs` (definitions_of)
+/// has every hand-written function of `ovr`, which report() checks first.
+pub fn check_needed_by(
+    toml_path: &str,
+    src: &str,
+    module: &Module,
+    ovr: &Overrides,
+    defs: &FxMap<String, String>,
+    refs: &dyn Fn(u32) -> Vec<u32>,
+) -> Res<()> {
+    let by_name: FxMap<&str, &Override> = ovr.values().map(|ov| (ov.name.as_str(), ov)).collect();
+    let platform = Regex::new(r#"(?m)^\s*#\s*include\s*"platform/"#).unwrap();
+    let mut texts: FxMap<&str, String> = FxMap::default();
+    for rel in defs.values() {
+        if !texts.contains_key(rel.as_str()) {
+            texts.insert(rel, read_text(&path_str(&Path::new(src).join(rel)))?);
+        }
+    }
+    let folder = module.folder;
+    let mut problems = Vec::new();
+    for ov in ovr.values().filter(|ov| !ov.recompiled) {
+        let n = &ov.name;
+        let rel = &defs[n];
+        let crt = rel.starts_with(module.crt);
+        match &ov.needed_by {
+            NeededBy::Nothing if crt => problems.push(format!(
+                "[{n}] is defined in {folder}/{rel}, the C runtime's, but has no needed_by: a C runtime function is \
+                 hand-written only where the platform or a hand-written caller needs it (AGENTS.md)"
+            )),
+            NeededBy::Nothing => {}
+            _ if !crt => problems.push(format!(
+                "[{n}] has needed_by, which means nothing outside the C runtime's code ({folder}/{}), but \
+                 {folder}/{rel} defines it",
+                module.crt
+            )),
+            NeededBy::Platform(_) => {
+                if !platform.is_match(&texts[rel.as_str()]) {
+                    problems.push(format!(
+                        "[{n}] is needed by the platform, but {folder}/{rel}, which defines it, includes none of \
+                         platform/'s headers"
+                    ));
+                }
+            }
+            NeededBy::Callers(callers) => {
+                let named = Regex::new(&format!(
+                    r"\b(?:crt::|{prefix}_|entries::){name}\b|\b{macros}_HAND_WRITTEN\(\s*{name}\b",
+                    prefix = module.prefix,
+                    macros = module.macros,
+                    name = regex::escape(n)
+                ))
+                .unwrap();
+                let calls = refs(ov.entry);
+                for c in callers {
+                    let Some(caller) = by_name.get(c.as_str()) else {
+                        problems.push(format!("[{n}]'s needed_by names {c}, which {toml_path} doesn't list"));
+                        continue;
+                    };
+                    if caller.recompiled {
+                        problems.push(format!("[{n}]'s needed_by names {c}, which is recompiled, not hand-written"));
+                        continue;
+                    }
+                    if !calls.contains(&caller.entry) {
+                        problems.push(format!(
+                            "[{n}]'s needed_by names {c}, whose original neither calls it nor takes its address"
+                        ));
+                    }
+                    let file = &defs[c];
+                    if !named.is_match(&texts[file.as_str()]) {
+                        problems.push(format!(
+                            "[{n}]'s needed_by names {c}, but {folder}/{file}, which defines it, doesn't name {n}"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    if !problems.is_empty() {
+        bail!("{toml_path}:\n  {}", problems.join("\n  "));
+    }
+    Ok(())
 }
 
 /// The imports that the hand-written code calls, by name, with the files of civ3/
@@ -673,9 +780,10 @@ pub fn report(
         .filter(|ov| !ov.recompiled)
         .map(|ov| (ov.entry, ov))
         .collect();
-    let where_ = folders_of(src, module)?;
+    let defs = definitions_of(src, module)?;
+    let where_ = folders_from(src, module, &defs)?;
     for ov in ovr.values().filter(|ov| !ov.recompiled) {
-        if !where_.contains_key(&ov.name) {
+        if !defs.contains_key(&ov.name) {
             bail!(
                 "{toml_path}: [{}] is hand-written, but nothing in {src} defines it",
                 ov.name
@@ -705,6 +813,10 @@ pub fn report(
                 .map(|f| *f as u32),
         );
     }
+    let refs = References::new(prog, &strays);
+    check_needed_by(toml_path, src, module, &ovr, &defs, &|va| {
+        refs.callers(va).iter().chain(refs.takers(va)).copied().collect()
+    })?;
     let libs = libraries::libraries(prog, table, &by_name)?;
     let lib_of: FxMap<u32, &Library> = libs
         .iter()
@@ -866,7 +978,7 @@ pub fn report(
         gone: &gone,
         parents: &parents,
         size: &size,
-        refs: References::new(prog, &strays),
+        refs,
         reachable: reached(prog, &kept, &hand_set, &roots),
     };
     // The dropped libraries' traps and dropped functions that a reached recompiled

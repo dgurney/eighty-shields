@@ -84,6 +84,15 @@
 #               master's saved games check it. Once each of the library's
 #               entries has it, the library's other functions are not
 #               recompiled. Such an entry has only its level otherwise
+#   needed_by   what needs a function of the C runtime's code (civ3/crt/;
+#               jgl/crt.cpp in jgl/overrides.toml), which every one has and
+#               no other entry: AGENTS.md allows one only where the platform
+#               or a hand-written caller needs it. Either { platform =
+#               "<what of the host it bridges to>" }, for one defined in a
+#               file that includes a header of platform/, or ["<function>",
+#               ...], hand-written callers that need it, each one's original
+#               calling it or taking its address and the file that defines
+#               it naming it (recomp report, report::check_needed_by)
 #   level       how far a hand-written function has got from a
 #               transcription of the original, which every one has
 #               (docs/ARCHITECTURE.md, "Levels of hand-written code"):
@@ -3843,10 +3852,29 @@ recompiled = true
 [strncpy]
 address = 0x0064b120
 args = ["buffer", "string", "count"]
+needed_by = [
+	"biq_version_reset", "scenario_load_sequence", "scenario_set_up",
+	"tech_tree_draw_box", "tech_tree_read_labels",
+]
 level = "readable"
 
 [rand]
 address = 0x0064a20e
+needed_by = [
+	"advisor_quip", "city_animation_setup", "city_disorder", "city_set_up",
+	"culture_advisor_improvement_advice", "culture_advisor_opinion_advice",
+	"culture_advisor_wonder_advice", "diplomacy_form_do_diplomacy",
+	"domestic_advisor_city_advice", "domestic_advisor_happiness_advice",
+	"era_splash_show", "foreign_advice_text", "foreign_advisor_word",
+	"game_end", "game_set_up", "game_start_players",
+	"government_leader_title", "leader_art_advance", "main_menu_new_game",
+	"main_screen_ambient_sound", "player_ai_propose_trade",
+	"player_ai_tech_value", "player_begin_turn", "player_setup_place_players",
+	"scenario_researcher_name", "screen_shake", "serialize_game_data",
+	"tile_start_effect", "trade_advisor_embargo_advice",
+	"trade_advisor_more_advice", "trade_advisor_route_advice",
+	"world_setup_run",
+]
 level = "readable"
 
 # qsort and its helpers.
@@ -3856,6 +3884,7 @@ address = 0x0064baaf
 args = ["array", "elements", "element-size", "callback:compare"]
 returns = "none"
 dead_args = true
+needed_by = ["civilopedia_read", "map_sort_continents"]
 level = "readable"
 
 # Helpers the compiler calls on its own (civ3/crt/helpers.cpp): the
@@ -3865,11 +3894,88 @@ level = "readable"
 address = 0x0064a257
 args = ["array", "element-size", "elements", "callback:thiscall0"]
 returns = "none"
+needed_by = [
+	"advisor_button_sprites_destroy", "advisor_close_sprites_destroy",
+	"advisors_destruct", "aerial_view_destruct", "campaign_screen_destruct",
+	"check_box_sprites_destroy", "citizen_art_destruct", "city_form_destruct",
+	"city_form_draw_production_art", "city_icon_sprites_destroy",
+	"city_sprites_destroy", "civilopedia_covers_destroy",
+	"civilopedia_destruct", "close_button_sprites_destroy",
+	"continent_item_delete", "continent_vector_deleting_destructor",
+	"control_border_bottom_lefts_destroy",
+	"control_border_bottom_rights_destroy", "control_border_bottoms_destroy",
+	"control_border_lefts_destroy", "control_border_rights_destroy",
+	"control_border_top_lefts_destroy", "control_border_top_rights_destroy",
+	"control_border_tops_destroy", "control_style_backgrounds_destroy",
+	"cursor_sprites_destroy", "destroyed_city_sprites_destroy",
+	"diplomacy_form_destruct", "diplomacy_sounds_destroy",
+	"espionage_screen_destruct", "exit_x_sprites_destroy", "font_delete",
+	"foreign_advisor_destruct", "game_end", "gamespy_connecting_destruct",
+	"governor_destruct", "history_book_destruct", "improvement_art_free",
+	"improvement_art_load", "interface_art_free", "interface_sounds_destroy",
+	"leader_pictures_destroy", "main_gui_destruct", "main_screen_destruct",
+	"map_destruct", "map_renderer_destruct", "map_view_destruct",
+	"map_view_lay_out", "menu_scroll_arrows_destroy",
+	"military_advisor_destruct", "movement_led_sprites_destroy",
+	"ok_button_sprites_destroy", "palaces_destroy", "plane_sprites_destroy",
+	"player_base_destruct", "player_destruct", "player_setup_screen_destruct",
+	"players_destroy", "preferences_destruct", "region_entry_delete",
+	"round_button_sprites_destroy", "scenario_add_start_location",
+	"scenario_read_civilizations", "scenario_resize_civilizations",
+	"scenario_set_up_leaders", "scenario_start_locations_from_tiles",
+	"science_advisor_destruct", "scroll_arrow_sprites_destroy",
+	"small_plane_sprites_destroy", "small_scroll_arrow_sprites_destroy",
+	"sound_wave_manager_destroy", "spaceship_screen_destruct",
+	"sprite_vector_delete", "tech_tree_destruct", "text_indexes_destruct",
+	"title_button_sprites_destroy", "unit_sounds_destroy",
+	"victory_screen_destruct", "wonder_movie_destruct",
+	"world_setup_destruct",
+]
 level = "native"
 
 [eh_vector_constructor_iterator]
 address = 0x0064a4af
 args = ["array", "element-size", "elements", "callback:thiscall0", "callback:thiscall0"]
+needed_by = [
+	"advisor_button_sprites_initialize", "advisor_close_sprites_initialize",
+	"aerial_view_construct", "campaign_screen_construct",
+	"check_box_sprites_initialize", "citizen_art_construct",
+	"city_form_construct", "city_form_draw_production_art",
+	"city_form_load_art", "city_form_load_improvement_art",
+	"city_icon_sprites_initialize", "city_sprites_initialize",
+	"civilopedia_construct", "civilopedia_covers_initialize",
+	"close_button_sprites_initialize",
+	"control_border_bottom_lefts_initialize",
+	"control_border_bottom_rights_initialize",
+	"control_border_bottoms_initialize", "control_border_lefts_initialize",
+	"control_border_rights_initialize", "control_border_top_lefts_initialize",
+	"control_border_top_rights_initialize", "control_border_tops_initialize",
+	"control_style_backgrounds_initialize", "culture_advisor_show",
+	"cursor_sprites_initialize", "destroyed_city_sprites_initialize",
+	"diplomacy_form_construct", "diplomacy_sounds_initialize",
+	"domestic_advisor_show", "espionage_screen_construct",
+	"exit_x_sprites_initialize", "flc_player_attach", "font_table_create",
+	"game_end", "gamespy_connecting_construct", "governor_construct",
+	"history_book_construct", "improvement_art_load",
+	"interface_sounds_initialize", "leader_pictures_initialize",
+	"main_gui_construct", "main_screen_construct", "map_make_continents",
+	"map_renderer_construct", "map_renderer_load_images",
+	"map_reorder_continents", "map_view_lay_out",
+	"menu_scroll_arrows_initialize", "military_advisor_construct",
+	"movement_led_sprites_initialize", "ok_button_sprites_initialize",
+	"palaces_initialize", "plane_sprites_initialize", "player_base_construct",
+	"player_setup_screen_construct", "players_initialize", "region_map_grow",
+	"region_map_reset", "replay_screen_construct",
+	"round_button_sprites_initialize", "scenario_add_start_location",
+	"scenario_read_civilizations", "scenario_resize_civilizations",
+	"scenario_resize_governments", "science_advisor_construct",
+	"scroll_arrow_sprites_initialize", "small_plane_sprites_initialize",
+	"small_scroll_arrow_sprites_initialize", "sound_wave_manager_construct",
+	"spaceship_screen_construct", "tech_tree_build", "tech_tree_construct",
+	"text_indexes_construct", "title_button_sprites_initialize",
+	"unit_sounds_initialize", "units_load_art", "victory_status_construct",
+	"wonder_movie_construct", "world_setup_construct",
+]
 level = "native"
 
 # rand, srand and other remaining CRT callers share a lazily created TLS
@@ -3886,11 +3992,13 @@ recompiled = true
 [_lock]
 address = 0x0064f65f
 platform = true
+needed_by = { platform = "native startup (src/game_start.cpp) sets up none of the C runtime's locks: its recompiled callers lock host recursive mutexes" }
 level = "native"
 
 [_unlock]
 address = 0x0064f6c0
 platform = true
+needed_by = { platform = "native startup (src/game_start.cpp) sets up none of the C runtime's locks: its recompiled callers lock host recursive mutexes" }
 level = "native"
 
 # The float-to-integer conversion of every cast, which truncates ST(0) and
@@ -3901,6 +4009,22 @@ args = ["st0=double", "cw=rounding"]
 returns = "edx:eax"
 precision = [24, 53, 64]
 keeps.registers = ["edx"]
+needed_by = [
+	"aerial_view_lot_drawn", "campaign_record_add", "campaign_record_all_won",
+	"campaign_record_create", "campaign_score", "city_ai_choose_production",
+	"city_ai_prefers_irrigation", "city_best_worker_tile",
+	"city_culture_flip", "city_net_commerce", "city_rate_commerce",
+	"city_recompute_happiness", "city_specialist_commerce",
+	"culture_advisor_draw_cities", "culture_opinion", "date_format",
+	"date_haab", "date_tzolkin", "demographics_draw_statistics",
+	"diplomacy_by_affinity", "game_check_victory", "game_culture_to_win",
+	"game_end", "high_scores_write", "history_construct_turn",
+	"main_gui_draw_players_panel", "map_place_resources", "noise_map_at",
+	"player_advance_research", "player_ai_tech_value", "player_research_cost",
+	"player_research_income", "player_research_turns", "progress_window_step",
+	"random_int", "unit_ai_bombard_value", "unit_ai_target_value",
+	"unit_army_bonus", "unit_job_rate",
+]
 level = "native"
 
 # The streams (civ3/crt/streams.cpp), on the platform's (platform/stream.h),
@@ -3910,71 +4034,85 @@ level = "native"
 [fopen]
 address = 0x0064b09f
 platform = true
+needed_by = { platform = "the host's buffered files (platform/stream.h)" }
 level = "native"
 
 [fclose]
 address = 0x0064aeb8
 platform = true
+needed_by = { platform = "the host's buffered files (platform/stream.h)" }
 level = "native"
 
 [fread]
 address = 0x0064b3e3
 platform = true
+needed_by = { platform = "the host's buffered files (platform/stream.h)" }
 level = "native"
 
 [fwrite]
 address = 0x0064af35
 platform = true
+needed_by = { platform = "the host's buffered files (platform/stream.h)" }
 level = "native"
 
 [fseek]
 address = 0x0064c47b
 platform = true
+needed_by = { platform = "the host's buffered files (platform/stream.h)" }
 level = "native"
 
 [ftell]
 address = 0x0064c2f8
 platform = true
+needed_by = { platform = "the host's buffered files (platform/stream.h)" }
 level = "native"
 
 [rewind]
 address = 0x0064ae10
 platform = true
+needed_by = { platform = "the host's buffered files (platform/stream.h)" }
 level = "native"
 
 [fgets]
 address = 0x0064be33
 platform = true
+needed_by = { platform = "the host's buffered files (platform/stream.h)" }
 level = "native"
 
 [fflush]
 address = 0x0064c534
 platform = true
+needed_by = { platform = "the host's buffered files (platform/stream.h)" }
 level = "native"
 
 [_fflush_lk]
 address = 0x0064c563
 platform = true
+needed_by = { platform = "the runtime's flush of every stream at the exit, on the host's buffered files (platform/stream.h)" }
 level = "readable"
 
 [_filbuf]
 address = 0x00651e79
 platform = true
+needed_by = { platform = "printf's and scanf's reads and writes of a byte of a platform stream (platform/stream.h)" }
 level = "readable"
 
 [_flsbuf]
 address = 0x0064f7de
 platform = true
+needed_by = { platform = "printf's and scanf's reads and writes of a byte of a platform stream (platform/stream.h)" }
 level = "readable"
 
 [_ungetc_lk]
 address = 0x00654e41
 platform = true
+needed_by = { platform = "printf's and scanf's reads and writes of a byte of a platform stream (platform/stream.h)" }
 level = "readable"
 
 [_filelength]
 address = 0x0064b829
 platform = true
+needed_by = { platform = "the size of a platform stream's file (platform/stream.h)" }
 level = "readable"
 
 # The file system (civ3/crt/fileops.cpp), on the platform's
@@ -3998,30 +4136,35 @@ recompiled = true
 address = 0x0064b0b2
 args = ["path"]
 thread = { 8 = "int32", 0xc = "int32" }
+needed_by = { platform = "the host's file system (platform/file.h)" }
 level = "native"
 
 [_access]
 address = 0x0064be95
 args = ["path", "access-mode"]
 thread = { 8 = "int32", 0xc = "int32" }
+needed_by = { platform = "the host's file system (platform/file.h)" }
 level = "native"
 
 [_chmod]
 address = 0x0064bfd7
 args = ["path", "only-of:0x100,0x180"]
 thread = { 8 = "int32", 0xc = "int32" }
+needed_by = { platform = "the host's file system (platform/file.h)" }
 level = "native"
 
 [_mkdir]
 address = 0x0064c016
 args = ["path"]
 thread = { 8 = "int32", 0xc = "int32" }
+needed_by = { platform = "the host's file system (platform/file.h)" }
 level = "native"
 
 [rename]
 address = 0x0064c9c2
 args = ["path", "path"]
 thread = { 8 = "int32", 0xc = "int32" }
+needed_by = { platform = "the host's file system (platform/file.h)" }
 level = "native"
 
 # The directory search, its time_t times in UTC.
@@ -4031,6 +4174,7 @@ address = 0x0064c0df
 args = ["find-pattern", "find-data"]
 thread = { 8 = "int32", 0xc = "int32" }
 globals = { days_before_month = "image" }
+needed_by = { platform = "the host's directory search (platform/file.h)" }
 level = "native"
 
 [_findnext]
@@ -4038,12 +4182,14 @@ address = 0x0064c1ac
 args = ["find-handle", "find-data"]
 thread = { 8 = "int32", 0xc = "int32" }
 globals = { days_before_month = "image" }
+needed_by = { platform = "the host's directory search (platform/file.h)" }
 level = "native"
 
 [_findclose]
 address = 0x0064c274
 args = ["find-handle"]
 thread = { 8 = "int32", 0xc = "int32" }
+needed_by = { platform = "the host's directory search (platform/file.h)" }
 level = "native"
 
 [__timet_from_ft]
@@ -4068,12 +4214,14 @@ recompiled = true
 [atexit]
 address = 0x0064a46e
 platform = true
+needed_by = { platform = "host static lifetimes (platform/lifetime.h): native startup keeps no exit table of the C runtime's" }
 level = "native"
 
 [exit]
 address = 0x0064a10e
 noreturn = true
 platform = true
+needed_by = { platform = "host static lifetimes (platform/lifetime.h): native startup keeps no exit table of the C runtime's" }
 level = "native"
 
 [_amsg_exit]
@@ -15641,6 +15789,7 @@ level = "readable"
 address = 0x0064a531
 args = ["buffer:0x400", "printf-format", "printf-varargs"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+needed_by = ["fighter_fight"]
 level = "readable"
 
 [_output]
@@ -15648,6 +15797,7 @@ address = 0x0064f8f6
 args = ["stream", "printf-format", "printf-va-list"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "span:0,2387", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
+needed_by = ["sprintf"]
 level = "readable"
 
 # The conversions that _cfltcvt_init puts in _cfltcvt_tab, which _output
@@ -15858,16 +16008,19 @@ level = "readable"
 [operator_new]
 address = 0x00649a8b
 platform = true
+needed_by = { platform = "the platform's TLSF heap (platform/heap.h)" }
 level = "native"
 
 [operator_delete]
 address = 0x00649a80
 platform = true
+needed_by = { platform = "the platform's TLSF heap (platform/heap.h)" }
 level = "native"
 
 [malloc]
 address = 0x00649fa7
 platform = true
+needed_by = { platform = "the platform's TLSF heap (platform/heap.h)" }
 level = "native"
 
 [_nh_malloc]
@@ -15885,11 +16038,13 @@ recompiled = true
 [free]
 address = 0x00649ebe
 platform = true
+needed_by = { platform = "the platform's TLSF heap (platform/heap.h)" }
 level = "native"
 
 [realloc]
 address = 0x0064b4fa
 platform = true
+needed_by = { platform = "the platform's TLSF heap (platform/heap.h)" }
 level = "native"
 
 [calloc]

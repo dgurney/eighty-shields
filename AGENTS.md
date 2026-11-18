@@ -45,7 +45,14 @@ goes in it, with its evidence.
   needs one. Rewritten callers will use the host's C library, with the original's
   quirks only where game state or files depend on them (`qsort`'s order, `rand`,
   number formatting); the recompiled runtime is already exact (`docs/ROADMAP.md`,
-  "Toward readable source").
+  "Toward readable source"). Each one's `overrides.toml` entry names its `needed_by`,
+  the platform's reason or the hand-written callers, which `recomp report` (ctest's
+  `areas_done` and `areas_done_jgl`) checks against the code and the call graph.
+- **No JSON in the tooling:** no JSON files, `json` imports, JSON crates or JSON
+  libraries. The only JSON files are the configuration that tools dictate
+  (`.vscode/`, `CMakePresets.json`, `vcpkg.json`, `.claude/settings.json`,
+  `.codex/hooks.json`), and the list has no exceptions to extend; ctest's `json_ban`
+  enforces it.
 - If it turns out that a previously named struct field, function name, argument, etc. is misnamed while working, it is to be corrected immediately regardless of the scope.
 
 ## Build and run
