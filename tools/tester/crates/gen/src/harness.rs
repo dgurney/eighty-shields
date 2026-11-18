@@ -474,6 +474,9 @@ pub struct Test {
     pub places: Places,
     pub ret_label: String,
     pub functions: Vec<(&'static str, u32)>,
+    /// The game functions its copies reach that the tables stub (gen-stubs' why.rs), by
+    /// entry, and whether the tested function calls each itself.
+    pub stubbed: Vec<(u32, bool)>,
     pub state_key: String,
     pub dead: Option<(i64, i64)>,
     pub keeps: Option<Keeps>,
@@ -506,6 +509,7 @@ impl Test {
             places: Places::default(),
             ret_label: String::new(),
             functions: Vec::new(),
+            stubbed: Vec::new(),
             state_key: String::new(),
             dead: None,
             keeps: None,

@@ -12,7 +12,9 @@
 # tools/tester/, with `:<part>` for a part of it (overrides.toml's functions
 # that keep the original's frame, or some of it; the areas' libraries'
 # unreachable addresses, waived addresses and unhashed output; the
-# evidence baseline's lines of one table).
+# evidence baseline's lines of one table), or `gen-stubs:hand-written:<reason>`:
+# the tester's stubs of hand-written functions with that reason (why.rs), all
+# of them stubbed in every test but their own.
 
 civ3/overrides.toml:frame 0
 civ3/overrides.toml:keeps 25
@@ -38,6 +40,18 @@ data/reached.toml 559
 data/reads.toml 3
 data/stack-reads.toml 6
 data/unrecorded.toml 17
+gen-stubs:hand-written:answer 209
+gen-stubs:hand-written:exit 6
+gen-stubs:hand-written:heap 9
+gen-stubs:hand-written:host 106
+gen-stubs:hand-written:loop 66
+gen-stubs:hand-written:model 45
+gen-stubs:hand-written:output 377
+gen-stubs:hand-written:paired 43
+gen-stubs:hand-written:start-up 99
+gen-stubs:hand-written:uncopyable 4
+gen-stubs:hand-written:unreached 0
+gen-stubs:hand-written:world 369
 golden::save::UNSET 23
 jgl/overrides.toml:frame 0
 jgl/overrides.toml:keeps 0

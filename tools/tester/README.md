@@ -660,8 +660,10 @@ dead-copies.toml, kept.toml's hand-written functions that keep something,
 the overrides.toml functions that keep the original's frame (`frame`,
 `keeps`), the areas' libraries' unreachable functions, waivers and unhashed
 output, the golden master's unset bytes of the saves
-(`crates/golden/src/save.rs`, `UNSET`) and evidence-baseline.txt's lines of
-each table. Every run, before anything else, and the unit tests fail while a
+(`crates/golden/src/save.rs`, `UNSET`), evidence-baseline.txt's lines of
+each table, and the stubs of hand-written functions by their reason
+(`gen-stubs:hand-written:<reason>`, "Stubs, callbacks and the call log"),
+which rise with a new stub of one, or a stubbed function made hand-written. Every run, before anything else, and the unit tests fail while a
 count differs from the file, up or down, so an addition changes the file in
 the same commit, where it shows in review: a rise is a new waiver, which
 needs its evidence and its reviewer's eye. `civ3-tester waivers` prints the
@@ -1062,7 +1064,14 @@ they import (through their relocated IAT slots, whether a copy calls through the
 a register first; `IMPORT_STUBS` by name, and `TEST_IMPORT_STUBS`, which replace some of them for one
 override's tests) and game functions by entry (`GAME_STUBS`, `crates/gen-stubs/src/game_stubs_*.rs`).
 A stub stands for code that works on other objects or the rest of the game; its comment says what it
-does and what it answers. Among them the C runtime's `calloc`, `malloc`, `realloc` (a new block, nothing
+does and what it answers. The tables stub a function by its entry, for every test but its own (one stub
+an entry, which every test shares), and each entry takes the reason it is stubbed where it is declared
+(`Tables::stub`, a row of `stubs_list` or of a table such as `UI_STUBS`): a `Why` of
+`crates/gen-stubs/src/why.rs`, whose variants say what qualifies and what the stub must still do. A stub of
+a hand-written function keeps it from running in its callers' tests, so every run checks at its start, and
+a unit test, that each has a reason, naming any that has none; `data/waivers.txt` counts them by reason
+("The waiver tables"). Where the real function can run in its callers' worlds, it is better not stubbed:
+the report's section of these stubs (below) shows the groups whose tests reach each. Among them the C runtime's `calloc`, `malloc`, `realloc` (a new block, nothing
 copied) and `free`, whose heap is set up at startup, `operator new` and `delete`, which are `malloc`'s
 and `free`'s, `_heap_init` and `_msize`.
 
@@ -1076,6 +1085,11 @@ that call one reach its stub, as hand-written code does: the tester
 builds `civ3/` with weak definitions, so that the stubs take their names (`civ3_<name>`) for the other
 functions' tests, and each hand-written function's tests call it as `civ3_tested_<name>`, an entry that
 `override.h`'s macros add for the tester (`CIV3_TESTER`).
+
+The report's summary has a line of the stubs of hand-written functions by reason, and its body a section
+that lists them once by reason, then, by overrides group, those that the tested function calls itself
+(the recompiler's direct calls and tail jumps of it), which are the ones that matter, and those that only
+its copies reach.
 
 The stubs keep one thread's TLS slot, last error and id, and a small heap, which starts again at its
 start when it is full (so that a function can allocate more than it holds). The national language

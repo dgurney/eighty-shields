@@ -82,6 +82,8 @@ pub struct Input<'a> {
     pub prog: &'a civ3_recomp::cfg::Program,
     pub hand_written: &'a [(u32, String)],
     pub warnings: &'a Warnings<'a>,
+    /// The hand-written functions the tables stub, with their reasons.
+    pub stubs: &'a crate::stubs::Account,
 }
 
 // The lifter's warnings.
@@ -756,6 +758,60 @@ fn ranges_report(input: &Input, f: &RangeFindings) -> (Vec<String>, Vec<String>,
     (summary, lines, failing)
 }
 
+/// The stubs of hand-written functions (#394): the summary's line, and the body's
+/// section, which lists them all once by reason, then by group those that the tested
+/// function calls itself and those that only its copies reach.
+fn stubs_report(input: &Input) -> (String, Vec<String>) {
+    let account = input.stubs;
+    let tag = |e: &u32| {
+        let (name, why) = &account.stubbed[e];
+        format!("{name} ({})", why.label())
+    };
+    let mut groups: BTreeMap<&str, (BTreeSet<u32>, BTreeSet<u32>)> = BTreeMap::new();
+    for t in input.tests.iter().filter(|t| t.suite == "overrides") {
+        for (e, called) in t.stubbed.iter().filter(|(e, _)| account.stubbed.contains_key(e)) {
+            let g = groups.entry(t.group.as_str()).or_default();
+            if *called { g.0.insert(*e) } else { g.1.insert(*e) };
+        }
+    }
+    for (called, reached) in groups.values_mut() {
+        reached.retain(|e| !called.contains(e));
+    }
+    let reached: BTreeSet<u32> = groups.values().flat_map(|(c, r)| c.iter().chain(r)).copied().collect();
+    let pairs: usize = groups.values().map(|(c, _)| c.len()).sum();
+    let by_reason: Vec<(civ3_gen_stubs::why::Why, usize)> = account.by_reason().into_iter().filter(|(_, n)| *n != 0).collect();
+    let summary = format!(
+        "overrides stubs of hand-written functions (why.rs), each stubbed in every test but its own: {} ({}); the tests of {} groups reach {} of them, {} called by the tested function itself",
+        account.stubbed.len(),
+        by_reason.iter().map(|(w, n)| format!("{} {n}", w.label())).collect::<Vec<_>>().join(", "),
+        groups.len(),
+        reached.len(),
+        pairs
+    );
+    let mut lines = vec!["## overrides: the stubs of hand-written functions by reason (why.rs), then by group those the tested function calls and those only its copies reach".to_owned()];
+    for (why, n) in &by_reason {
+        let mut names: Vec<&str> = account.stubbed.values().filter(|(_, w)| w == why).map(|(name, _)| name.as_str()).collect();
+        names.sort_unstable();
+        lines.push(format!("  {} ({n}): {}", why.label(), names.join(" ")));
+    }
+    let sorted = |set: &BTreeSet<u32>| {
+        let mut out: Vec<String> = set.iter().map(tag).collect();
+        out.sort_unstable();
+        out.join(", ")
+    };
+    for (group, (called, reached)) in &groups {
+        let mut parts = Vec::new();
+        if !called.is_empty() {
+            parts.push(format!("calls {}", sorted(called)));
+        }
+        if !reached.is_empty() {
+            parts.push(format!("reaches {}", sorted(reached)));
+        }
+        lines.push(format!("  {group}: {}", parts.join("; ")));
+    }
+    (summary, lines)
+}
+
 fn uncompared_count(t: &Test, c: &civ3_engine::results::Counts) -> u32 {
     c.inconclusive + if t.traps { 0 } else { c.trapped }
 }
@@ -993,6 +1049,7 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
     let mut coverage_detail = Vec::new();
     let mut under_floor = 0;
     let mut stale_exceptions = 0;
+    let mut stubs_lines = Vec::new();
     if on_overrides {
         let rows = function_coverage(input);
         let listed = coverage::exceptions();
@@ -1002,6 +1059,9 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
         // Those that wait for a world, which the shadow check and the golden master
         // check meanwhile: listed, so that the gap shows.
         summary.push(format!("hand-written functions without a world yet (untested in overrides.toml): {}", input.untested_overrides.len()));
+        let (stubs_line, lines) = stubs_report(input);
+        summary.push(stubs_line);
+        stubs_lines = lines;
         // A listed function's blocks but those its entry excuses reach the floor, and a
         // state that reaches an excused block, or an excused address that is no block
         // of the function, makes the entry wrong.
@@ -1088,6 +1148,10 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
     if !input.untested_overrides.is_empty() {
         lines.push("## overrides: the hand-written functions without a world yet (untested), which the shadow check and the golden master check meanwhile".to_owned());
         lines.extend(input.untested_overrides.iter().map(|(name, why)| format!("  {name}: {why}")));
+        lines.push(String::new());
+    }
+    if !stubs_lines.is_empty() {
+        lines.extend(stubs_lines);
         lines.push(String::new());
     }
     if !coverage_detail.is_empty() {

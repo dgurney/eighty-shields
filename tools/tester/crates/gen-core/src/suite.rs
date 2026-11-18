@@ -28,6 +28,12 @@ pub fn core_module() -> Module {
     }
 }
 
+/// The stub tables of core's module and `modules`, as a run builds them.
+pub fn stub_tables(modules: &[Module]) -> Tables {
+    let core = core_module();
+    Tables::base().finish(std::iter::once(&core).chain(modules).filter_map(|m| m.stubs).map(|f| f()).collect())
+}
+
 /// Builds the run's registry and stub tables from the module crates' modules.
 pub struct Suite {
     pub root: PathBuf,
@@ -50,9 +56,13 @@ struct Names {
 }
 
 impl Suite {
+    pub fn tables(&self) -> &'static Tables {
+        self.tables
+    }
+
     pub fn new(mut modules: Vec<Module>, root: PathBuf) -> Suite {
+        let tables = stub_tables(&modules);
         modules.insert(0, core_module());
-        let tables = Tables::base().finish(modules.iter().filter_map(|m| m.stubs).map(|f| f()).collect());
         let reg: &'static Registry = Box::leak(Box::new(Registry::new(modules)));
         Suite { root, reg, tables: Box::leak(Box::new(tables)), masked: Mutex::new(Vec::new()), names: Mutex::default() }
     }

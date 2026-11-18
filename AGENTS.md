@@ -146,6 +146,11 @@ receipt, or both an `overrides` and a `selfcheck` one, for the pushed tree.
   by reaching its path again, not by swapping the bug, unless the old path is shown
   unreachable. `tools/tester/data/waivers.txt` counts every such table, and every run
   fails until an added entry raises its count there in the same commit.
+- **Stubs of hand-written functions.** A tester stub keeps the function from running
+  in its callers' tests: each entry takes its reason where it is declared
+  (`tools/tester/crates/gen-stubs/src/why.rs`), the report lists by group the ones
+  its tests reach, and `waivers.txt` counts them. Let the real function run where its
+  callers' worlds allow it.
 - **Real golden sessions.** A golden-master session starts from a real game's save, set
   up through the game's own actions, and must reach code no other session does. A new
   one goes through the poison experiment (`docs/re/stack.md`, "What the reads change").

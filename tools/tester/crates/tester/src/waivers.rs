@@ -5,6 +5,7 @@
 //! waiver, which needs its evidence and its reviewer's eye.
 
 use civ3_gen::toml::{self, Table, Value};
+use civ3_gen_stubs::why::Why;
 use civ3_recomp::overrides;
 use civ3_recomp::util::{data_dir, path_str, read_text};
 use std::collections::BTreeMap;
@@ -46,6 +47,19 @@ const TABLES: &[(&str, Count)] = &[
     ("data/evidence-baseline.txt:jgl/overrides.toml", |_| baseline("jgl/overrides.toml")),
     ("data/evidence-baseline.txt:limits.toml", |_| baseline("tools/tester/data/limits.toml")),
     ("data/evidence-baseline.txt:unrecorded.toml", |_| baseline("tools/tester/data/unrecorded.toml")),
+    // The stubs of hand-written functions, every one global, by their reason (#394).
+    ("gen-stubs:hand-written:world", |_| crate::stubs::count(Why::World)),
+    ("gen-stubs:hand-written:answer", |_| crate::stubs::count(Why::Answer)),
+    ("gen-stubs:hand-written:output", |_| crate::stubs::count(Why::Output)),
+    ("gen-stubs:hand-written:host", |_| crate::stubs::count(Why::Host)),
+    ("gen-stubs:hand-written:loop", |_| crate::stubs::count(Why::Loop)),
+    ("gen-stubs:hand-written:start-up", |_| crate::stubs::count(Why::StartUp)),
+    ("gen-stubs:hand-written:exit", |_| crate::stubs::count(Why::Exit)),
+    ("gen-stubs:hand-written:heap", |_| crate::stubs::count(Why::Heap)),
+    ("gen-stubs:hand-written:model", |_| crate::stubs::count(Why::Model)),
+    ("gen-stubs:hand-written:paired", |_| crate::stubs::count(Why::Paired)),
+    ("gen-stubs:hand-written:uncopyable", |_| crate::stubs::count(Why::Uncopyable)),
+    ("gen-stubs:hand-written:unreached", |_| crate::stubs::count(Why::Unreached)),
 ];
 
 fn data_table(name: &str) -> Result<Table, String> {

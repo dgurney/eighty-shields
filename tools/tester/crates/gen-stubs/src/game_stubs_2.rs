@@ -5,6 +5,7 @@ use crate::guest::*;
 use crate::helpers::*;
 use crate::marks::*;
 use crate::tables::Tables;
+use crate::why::Why::*;
 
 fn game_stubs_2_0(t: &mut Tables) {
     t.game("picker_set_parent", g(1, rl(&["ret 4"])).this().game());
@@ -45,16 +46,16 @@ fn game_stubs_2_0(t: &mut Tables) {
     // (civ3/game/build_kinds.cpp), which only the game's reset of its arrays
     // of them and the tech's kinds call, and which need the scenario's
     // records; their own tests copy them.
-    t.stub(0x00443300, "game_building_kinds");
-    t.stub(0x00443600, "game_unit_type_kinds");
-    t.stub(0x00443730, "game_tech_kinds");
+    t.stub(0x00443300, "game_building_kinds", Answer);
+    t.stub(0x00443600, "game_unit_type_kinds", Answer);
+    t.stub(0x00443730, "game_tech_kinds", Answer);
     t.game("game_building_kinds", g(2, rl(&["ret 8"])).this().game());
     t.game("game_unit_type_kinds", g(2, rl(&["ret 8"])).this().game());
     t.game("game_tech_kinds", g(1, rl(&["ret 4"])).this().game());
     // A player's negotiations with all, which the AI players' turn of
     // negotiations calls (game_ai_diplomacy) and which needs the diplomacy's
     // world; its own tests copy it.
-    t.stub(0x0043f370, "player_negotiate_all");
+    t.stub(0x0043f370, "player_negotiate_all", World);
     t.game("player_negotiate_all", g(0, rl(&["ret"])).this().game());
     // And what a new tech calls of the screens: the civilopedia's entry, the
     // diplomats' screen, the map revealed, the era's splash, a unit's art,

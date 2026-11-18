@@ -11,6 +11,7 @@ mod coverage;
 mod cxx;
 mod report;
 mod selfcheck;
+mod stubs;
 mod waivers;
 mod work;
 
@@ -294,6 +295,8 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
         civ3_gen::known::validate_fill(&k.allow);
     }
     let root = repo_root();
+    // A stub of a hand-written function has its reason (#394).
+    let stubs = stubs::account().unwrap_or_else(|e| die(&e));
     // An addition to a table of waivers changes waivers.txt in the same commit (#393).
     if let Err(e) = waivers::check(&root) {
         die(&e);
@@ -520,6 +523,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
             prog: &prog,
             hand_written: &hand_names,
             warnings: &warnings,
+            stubs,
         };
         let status = report::write(&input, &a, &path);
         phases.done("wrote the report");

@@ -71,7 +71,8 @@ pub fn module() -> Module {
   `"ui.engine_lines"`. The label is a key of the tables' fixed order: `Tables::finish`
   joins each list at its label's place, so a new label needs its joins there, and it panics
   on a list it doesn't join. A guest carries its own `.returns(..)`. Whether a function is
-  stubbed or copied decides every test's closure.
+  stubbed or copied decides every test's closure: an entry is stubbed in `gen-stubs`'
+  tables (`Tables::stub`, `stubs_list`), with its reason (`why.rs`), never by a module.
 - `init`: what `generate()` does first for the module, given the game's directory and a
   directory for its data.
 

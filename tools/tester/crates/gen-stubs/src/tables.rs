@@ -11,6 +11,7 @@ use crate::late::POLICY_UI_STUBS;
 use crate::marks::*;
 use crate::stub_entries;
 use crate::test_imports;
+use crate::why::Why::{self, *};
 
 /// An import stub of a test: as it is, or made of the places of the named globals.
 #[derive(Clone)]
@@ -50,6 +51,8 @@ pub struct Tables {
     /// The game functions stubbed, by entry. Complete without any contribution, since
     /// whether a function is stubbed or copied decides every test's closure.
     pub stubs: OrdMap<i64, String>,
+    /// Why each of them is stubbed, by entry (why.rs).
+    pub reasons: OrdMap<i64, Why>,
     pub game_stubs: OrdMap<String, Guest>,
     pub callbacks: OrdMap<String, Guest>,
     pub import_stubs: OrdMap<String, Guest>,
@@ -75,13 +78,16 @@ impl Tables {
         self.import_stubs.insert(name.to_string(), g);
     }
 
-    pub(crate) fn stub(&mut self, entry: i64, name: &str) {
+    /// A stub takes its reason where it is declared; an entry declared again takes
+    /// the later name and reason.
+    pub(crate) fn stub(&mut self, entry: i64, name: &str, why: Why) {
         self.stubs.insert(entry, name.to_string());
+        self.reasons.insert(entry, why);
     }
 
-    pub(crate) fn stubs_list(&mut self, entries: &[(i64, &str)]) {
-        for (entry, name) in entries {
-            self.stub(*entry, name);
+    pub(crate) fn stubs_list(&mut self, entries: &[(i64, &str, Why)]) {
+        for (entry, name, why) in entries {
+            self.stub(*entry, name, *why);
         }
     }
 
@@ -173,7 +179,7 @@ impl Tables {
         self.join_callbacks(&mut c, "jgl.win32");
         // The window's draw (0x00602b30), which the popup's picture draw calls
         // first; no other tested function calls it.
-        self.stub(0x00602b30, "form_draw_frame_parts");
+        self.stub(0x00602b30, "form_draw_frame_parts", Output);
         self.game("form_draw_frame_parts", g(1, rl(&["ret 4"])).this().game());
         // What only the popup's layout and draw of its text call (0x00612b90,
         // 0x00613bb0): its choices' layout (0 or 7 for no rows, their members'),
@@ -188,21 +194,21 @@ impl Tables {
             &format!("cmp dword ptr [esi-4], {:#x}", ui::engine_control_parts::SCRIPT_LINE_MARK), "jne 8f", "7:",
             "mov al, byte ptr [esi]", "mov byte ptr [edi], al", "inc esi", "inc edi", "test al, al", "jnz 7b", "8:",
             "pop edi", "pop esi", "pop eax", "ret"])).game());
-        self.stub(0x006199c0, "popup_choices_measure");
+        self.stub(0x006199c0, "popup_choices_measure", Answer);
         self.game("popup_choices_measure", g(0, rl(&["and eax, 7", "cmp eax, 7", "je 1f", "xor eax, eax", "1:",
             "ret"])).this().game().returns(answers::one_of(&[0, 7],
             "the choices' members' layouts return 0, or 7 without rows")));
-        self.stub(0x005ffab0, "surface_begin_text_measure");
+        self.stub(0x005ffab0, "surface_begin_text_measure", Output);
         self.game("surface_begin_text_measure", g(2, rl(&["ret 8"])).this().game());
-        self.stub(0x005ffae0, "surface_append_text_measure");
+        self.stub(0x005ffae0, "surface_append_text_measure", Output);
         self.game("surface_append_text_measure", g(1, rl(&["ret 4"])).this().game());
-        self.stub(0x005ffbb0, "surface_end_text_measure");
+        self.stub(0x005ffbb0, "surface_end_text_measure", Answer);
         self.game("surface_end_text_measure", g(0, rl(&["and eax, 0x1ff",
             "ret"])).this().game().returns(answers::span(0, 0x1ff, "the measured lines' height in pixels")));
-        self.stub(0x005fd420, "surface_draw_paragraphs");
+        self.stub(0x005fd420, "surface_draw_paragraphs", Output);
         self.game("surface_draw_paragraphs", g(5, rl(&["and eax, 0x3ff",
             "ret 20"])).this().game().returns(answers::span(0, 0x3ff, "the y below the lines drawn")));
-        self.stub(0x00621b40, "picker_selected_text");
+        self.stub(0x00621b40, "picker_selected_text", Answer);
         self.game("picker_selected_text", g(0, l(&[&format!("mov eax, dword ptr [{:#x}]",
             ui::engine_text::PICKER_ANSWER),
             "ret"])).this().game().returns(answers::pointer("a picker's selected row's name, or null", true)));
@@ -235,7 +241,7 @@ impl Tables {
         self.stubs_list(stub_entries::ENGINE_WINDOW_PARTS);
         self.stubs_list(stub_entries::ADVISOR_TREE_TRADE);
         self.stubs_list(&[
-            (0x00626980, "pump_keyboard"), (0x006269e0, "pump_mouse"),
+            (0x00626980, "pump_keyboard", Host), (0x006269e0, "pump_mouse", Host),
         ]);
         self.import("?CreateDevice@CImmDevice@@SAPAV1@PAUHINSTANCE__@@PAUHWND__@@@Z", g(2, l(&["xor eax, eax",
             "ret"])).unrecorded());
@@ -261,10 +267,10 @@ impl Tables {
         self.join_game_stubs(&mut c, "flc");
         self.join_game_stubs(&mut c, "pcx");
         self.stubs_list(&[
-            (0x005fbfa0, "palette_construct"), (0x005fbfe0, "palette_destruct"),
-            (0x005f7b30, "flc_player_construct"), (0x005f7b60, "flc_player_attach"), (0x005f8af0, "sprite_copy"),
-            (0x0060eff0, "table_construct"), (0x0060f070, "table_destruct"),
-            (0x005fff40, "surface_reset_links"), (0x005fff90, "surface_reset_dropdowns"),
+            (0x005fbfa0, "palette_construct", Model), (0x005fbfe0, "palette_destruct", Paired),
+            (0x005f7b30, "flc_player_construct", Model), (0x005f7b60, "flc_player_attach", Output), (0x005f8af0, "sprite_copy", Output),
+            (0x0060eff0, "table_construct", Model), (0x0060f070, "table_destruct", Paired),
+            (0x005fff40, "surface_reset_links", Output), (0x005fff90, "surface_reset_dropdowns", Output),
         ]);
         self.join_game_stubs(&mut c, "ui.drawing");
         self.game("sprite_construct", drawing::sprite_construct());
@@ -274,7 +280,7 @@ impl Tables {
         self.stubs_list(stub_entries::ENGINE_SURFACE_TEXT);
         self.game("atexit", g(1, l(&["xor eax, eax", "ret"])).game().returns(answers::one_of(&[0],
             "the CRT records the destructor for process exit")));
-        self.stub(0x0064a46e, "atexit");
+        self.stub(0x0064a46e, "atexit", Exit);
         self.game("surface_copy_at", g(3, cat(&[&LOADED_IMAGE_COPY,
             &l(&["ret 12"])])).this().game().returns(answers::one_of(&[0, 3, 0x10],
             "a loaded deferred image copies successfully, or rejects an absent destination/DC")));
@@ -282,36 +288,36 @@ impl Tables {
             &l(&["ret 16"])])).this().game().returns(answers::one_of(&[0, 3, 0x10],
             "a loaded deferred image copies successfully, or rejects an absent destination/DC")));
         self.stubs_list(&[
-            (0x005fcb10, "surface_copy_at"), (0x005fcb50, "surface_copy_keyed"),
+            (0x005fcb10, "surface_copy_at", Output), (0x005fcb50, "surface_copy_keyed", Output),
         ]);
         self.game("surface_set_clip", g(1, cat(&[&l(&["cmp dword ptr [ecx+4], 0", "je 82f"]),
             &ui::drawing::observe_rectangles(&[0]), &l(&["82:"]), &RESULT, &l(&["ret 4"])])).this().game());
         self.stubs_list(&[
-            (0x005f7e50, "sprite_construct"), (0x005f7e80, "sprite_release"),
+            (0x005f7e50, "sprite_construct", Output), (0x005f7e80, "sprite_release", Paired),
         ]);
         self.stubs_list(&[
-            (0x0062ee60, "sprite_capture8"), (0x0062e950, "sprite_capture_scaled8"), (0x0062f2d0, "screen_pixel_format"),
-            (0x005f7d90, "flc_player_release"), (0x005f7dd0, "flc_player_decode"), (0x006015b0, "flc_decode_frame"),
-            (0x005f8b70, "sprite_create8"), (0x0062f3e0, "palette_list_free_item"),
+            (0x0062ee60, "sprite_capture8", Output), (0x0062e950, "sprite_capture_scaled8", Output), (0x0062f2d0, "screen_pixel_format", Answer),
+            (0x005f7d90, "flc_player_release", Paired), (0x005f7dd0, "flc_player_decode", Output), (0x006015b0, "flc_decode_frame", Output),
+            (0x005f8b70, "sprite_create8", Output), (0x0062f3e0, "palette_list_free_item", Paired),
         ]);
         self.callback("engine_pump", g(0, rl(&["and eax, 1",
             "ret"])).this().returns(answers::boolean("jgl's filtered event pumps return whether they dispatched a message")));
         // Pending additions after policy activation; apply before the callbacks' assembly.
 
-        for (addr, name, n, this) in POLICY_UI_STUBS {
-            self.stub(*addr, name);
+        for (addr, name, why, n, this) in POLICY_UI_STUBS {
+            self.stub(*addr, name, *why);
             let pops = if *this { 4 * n } else { 0 };
             self.game(name, g(*n, l(&["xor eax,eax", &ret_n(pops)])).this_if(*this).game()
                 .returns(answers::one_of(&[0], "this control or multiplayer command is void to the preferences caller")));
         }
-        self.stub(0x0054c8c0, "min_install");
+        self.stub(0x0054c8c0, "min_install", Host);
         self.game("min_install", g(0, l(&["xor eax,eax", "ret"])).game().returns(answers::one_of(&[0],
             "the GOG install and platform have no minimal-install capability")));
-        self.stub(0x0061de30, "check_box_construct");
+        self.stub(0x0061de30, "check_box_construct", Model);
         self.game("check_box_construct", g(1, l(&["mov eax,ecx",
             "ret 4"])).this().game().returns(answers::pointer("the checkbox constructor returns its receiver",
             false)));
-        self.stub(0x0052e3e0, "check_box_complete_destruct");
+        self.stub(0x0052e3e0, "check_box_complete_destruct", Paired);
         self.game("check_box_complete_destruct", g(0, l(&["xor eax,eax",
             "ret"])).this().game().returns(answers::one_of(&[0],
             "the complete checkbox destructor is void to the array iterator")));
@@ -337,6 +343,17 @@ impl Tables {
             }
         }
         self
+    }
+
+    /// The stubbed entries that `hand_written` holds without a reason, as `<name>
+    /// (0x<entry>)`: `stub` takes one, so only an entry written into `stubs` otherwise
+    /// has none (#394).
+    pub fn unexplained(&self, hand_written: &dyn Fn(i64) -> bool) -> Vec<String> {
+        self.stubs
+            .iter()
+            .filter(|(entry, _)| hand_written(*entry) && !self.reasons.contains(entry))
+            .map(|(entry, name)| format!("{name} ({entry:#010x})"))
+            .collect()
     }
 
     /// `import_stubs(ov, places)`'s answer for one import: the test's own, else the common one.

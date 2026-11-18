@@ -981,6 +981,10 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
         }
     }
     let p = g.prepare(&roots, &ov.name, &ov.globals, &[]);
+    // The stubs its copies reach, for the report (#394): a root is copied, not stubbed.
+    let calls = targets(g.function(va));
+    let reached_stubs: Vec<(u32, bool)> =
+        p.closure.iter().filter(|f| tables.stubs.contains(f) && !roots.contains(f)).map(|f| (*f as u32, calls.contains(&(*f as u32)))).collect();
     // The callbacks: of the kinds, of a command world, of the import stubs and of the
     // game stubs reached, sorted.
     let mut wanted: Vec<&'static str> = Vec::new();
@@ -1243,6 +1247,7 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
         test.nstates = nstates as usize;
         test.ret_label = ret;
         test.functions = p.copied.iter().map(|f| (g.exe(), *f as u32)).collect();
+        test.stubbed = reached_stubs.clone();
         test.state_key = format!("overrides:{}", ov.name);
         test.dead = Some(dead);
         test.keeps = Some(g.keeps.clone());
