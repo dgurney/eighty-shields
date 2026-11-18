@@ -31,7 +31,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override city_base_construct \\| civ3_city_base_construct against ",
         reason: "a city's timers' vector (the city's 0x378): its allocator, which the original copies from [esp+13h] (0x004ac73e, stored at 0x004ac748), a byte of its frame that nothing set, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml); the vector's code takes only its pointers, and the city's save leaves it out: that byte only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x378, size: 0x1 }], ..NONE },
-        states: Count::Recorded(70),
+        states: Count::Recorded(77),
     },
     Known {
         pattern: "^override flak_units_construct \\| civ3_flak_units_construct against ",
@@ -55,7 +55,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override (unit_base_construct|unit_construct) \\| civ3_(unit_base_construct|unit_construct) against ",
         reason: "a unit's escorters' vector (the unit's 0x21c): its allocator, which the base constructor copies from [esp+13h] (0x005b289a, stored at 0x005b28a1), a byte of its frame that nothing set, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml); the IDLS record is the vector's count and ids, and the escorters' code takes only the pointers: that byte only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x21c, size: 0x1 }], ..NONE },
-        states: Count::Recorded(137),
+        states: Count::Recorded(147),
     },
     Known {
         pattern: "^override main_screen_construct \\| civ3_main_screen_construct against ",
@@ -73,7 +73,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override player_spawn_unit \\| civ3_player_spawn_unit against ",
         reason: "the unit that the spawn makes: its escorters' vector's allocator (the unit's 0x21c), which its base constructor copies from [esp+13h] (0x005b289a, stored at 0x005b28a1), a byte of its frame that nothing set, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml); the IDLS record is the vector's count and ids, and the escorters' code takes only the pointers: that byte of each unit only",
         allow: Allow { ranges: &[Range { base: Base::Vtable("unit_vtable"), offset: 0x21c, size: 0x1 }], ..NONE },
-        states: Count::Recorded(1629),
+        states: Count::Recorded(1745),
     },
     Known {
         pattern: "^override unit_type_construct \\| civ3_unit_type_construct against ",
@@ -204,7 +204,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override player_choose_research \\| civ3_player_choose_research against ",
         reason: "the game popup's picture (0x13d8 of the popup that get_popup_form gives, which the tests keep at 0x2000007c), where the original set it to its own sprite on its stack (0x00562d07, 0x00562e2b) and leaves it as it returns, the sprite gone: the rewrite drops it (docs/re/departures.md, \"The game popup's picture after its caller\"); those four bytes only",
         allow: Allow { ranges: &[Range { base: Base::At(0x2000007c), offset: 0x13d8, size: 0x4 }], when: &[Ran { all: &[0x562d07], none: &[], starts: &[] }, Ran { all: &[0x562e2b], none: &[], starts: &[] }], ..NONE },
-        states: Count::Recorded(46),
+        states: Count::Recorded(47),
     },
     Known {
         pattern: "^override civilopedia_section_construct \\| civ3_civilopedia_section_construct against ",
@@ -432,7 +432,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override animator_construct \\| ",
         reason: "its three vectors' allocators (the animations' at 0x18dc, the battle effects' at 0x18ec, the battle units' at 0x18fc), an empty class's byte that the original copies from its frame's [esp+3] and [esp+0bh], which nothing set (0x004ee7d8, 0x004ee7fe, 0x004ee81e), and which nothing reads: the vectors' code (int_vector_erase, int_vector_insert, the animator's and the strikes' readers) copies and compares only their pointers, and the value hash and the saves leave the animator out; the hand-written one writes 0: those bytes only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x18dc, size: 0x1 }, Range { base: Base::Reg("ecx"), offset: 0x18ec, size: 0x1 }, Range { base: Base::Reg("ecx"), offset: 0x18fc, size: 0x1 }], ..NONE },
-        states: Count::Recorded(69),
+        states: Count::Recorded(75),
     },
     Known {
         pattern: "^override menu_unit_items_resize \\| civ3_menu_unit_items_resize against ",
