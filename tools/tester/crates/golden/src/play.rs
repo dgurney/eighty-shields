@@ -15,7 +15,7 @@ use crate::sessions::Session;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// What a run asks of each session, beyond playing it.
 #[derive(Clone, Default)]
@@ -346,7 +346,7 @@ fn prefix_rejection(o: &Options) -> Option<String> {
     // New instrumentation needs explicit resource/counter ownership first.
     let unknown: Vec<_> = std::env::vars_os().filter_map(|(k, _)| {
         let k = k.to_string_lossy();
-        (k.starts_with("CIV3R_") && !matches!(&*k, "CIV3R_JOBS" | "CIV3R_CALL_SCRIBBLE" | "CIV3R_HEAVY" | "CIV3R_HEAVY_OWNER" | "CIV3R_HEAVY_PID" | "CIV3R_BOAT_RUN" | "CIV3R_BOAT_LOCK_FD" | "CIV3R_GOLDEN_WORK" | "CIV3R_PREFIX_REPLAY" | "CIV3R_PREFIX_CROSSCHECK" | "CIV3R_PROFILE" | "CIV3R_PROFILE_EVERY" | "CIV3R_SETTINGS" | "CIV3R_SESSION_TIMEOUT")).then(|| k.into_owned())
+        (k.starts_with("CIV3R_") && !matches!(&*k, "CIV3R_JOBS" | "CIV3R_CALL_SCRIBBLE" | "CIV3R_HEAVY" | "CIV3R_HEAVY_OWNER" | "CIV3R_HEAVY_PID" | "CIV3R_HEAVY_DIR" | "CIV3R_MEM_FLOOR_MB" | "CIV3R_MEM_PRESSURE" | "CIV3R_DISK_FLOOR_MB" | "CIV3R_BOAT_RUN" | "CIV3R_BOAT_LOCK_FD" | "CIV3R_GOLDEN_WORK" | "CIV3R_PREFIX_REPLAY" | "CIV3R_PREFIX_CROSSCHECK" | "CIV3R_PROFILE" | "CIV3R_PROFILE_EVERY" | "CIV3R_SETTINGS" | "CIV3R_SESSION_TIMEOUT")).then(|| k.into_owned())
     }).collect();
     (!unknown.is_empty()).then(|| format!("unsupported instrumentation: {}", unknown.join(", ")))
 }
@@ -531,38 +531,86 @@ pub fn all(jobs: &[Job], max: usize) -> Vec<Report> {
 /// one: what it keeps of a job stays kept if a later one never ends.
 pub fn all_then(jobs: &[Job], max: usize, done: impl Fn(usize, &Report) + Sync) -> Vec<Report> {
     let units = units(jobs, groups(jobs), max);
-    let next = AtomicUsize::new(0);
-    let drained = AtomicBool::new(false);
     let results: Mutex<Vec<Option<Report>>> = Mutex::new(jobs.iter().map(|_| None).collect());
-    std::thread::scope(|scope| {
-        for _ in 0..max.clamp(1, jobs.len().max(1)) {
-            scope.spawn(|| {
-                loop {
-                    // The games that play finish; no other starts.
-                    if crate::heavy::draining().is_some() {
-                        drained.store(true, Ordering::Relaxed);
-                        return;
-                    }
-                    let k = next.fetch_add(1, Ordering::Relaxed);
-                    let Some(unit) = units.get(k) else { return };
-                    play_unit(jobs, unit, &|id, r| {
-                        done(id, &r);
-                        results.lock().unwrap()[id] = Some(r);
-                    });
-                }
-            });
-        }
+    let drained = schedule(&units, max.clamp(1, jobs.len().max(1)), || crate::heavy::draining().is_some(), |unit| {
+        play_unit(jobs, unit, &|id, r| {
+            done(id, &r);
+            results.lock().unwrap()[id] = Some(r);
+        })
     });
     let results = results.into_inner().unwrap();
-    if drained.into_inner() {
+    if drained {
         crate::heavy::exit_drained(&format!("playing {} of {} sessions", results.iter().flatten().count(), jobs.len()));
     }
     results.into_iter().map(|r| r.expect("every job was played")).collect()
 }
 
+/// Plays the units on `threads` threads, each taking the next one as soon as it is
+/// free. While `draining` says so, the units that play finish and no other starts;
+/// whether that left some unplayed.
+fn schedule<U: Sync>(units: &[U], threads: usize, draining: impl Fn() -> bool + Sync, play: impl Fn(&U) + Sync) -> bool {
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                while !draining() {
+                    let Some(unit) = units.get(next.fetch_add(1, Ordering::Relaxed)) else { return };
+                    play(unit);
+                }
+            });
+        }
+    });
+    // The threads stop taking units before the last only when draining.
+    next.into_inner() < units.len()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::AtomicBool;
+
+    /// What `schedule` did with units that take the given milliseconds, the drain
+    /// starting as the unit `drain_at` starts: the units started, those finished,
+    /// and whether it drained.
+    fn scheduled(millis: &[u64], threads: usize, drain_at: Option<usize>) -> (Vec<usize>, Vec<usize>, bool) {
+        let units: Vec<usize> = (0..millis.len()).collect();
+        let draining = AtomicBool::new(false);
+        let (started, finished) = (Mutex::new(Vec::new()), Mutex::new(Vec::new()));
+        let drained = schedule(&units, threads, || draining.load(Ordering::SeqCst), |&u| {
+            started.lock().unwrap().push(u);
+            if drain_at == Some(u) {
+                draining.store(true, Ordering::SeqCst);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(millis[u]));
+            finished.lock().unwrap().push(u);
+        });
+        let sorted = |m: Mutex<Vec<usize>>| {
+            let mut v = m.into_inner().unwrap();
+            v.sort();
+            v
+        };
+        (sorted(started), sorted(finished), drained)
+    }
+
+    #[test]
+    fn a_drain_lets_the_playing_units_finish_and_starts_no_other() {
+        // Unit 1 plays on while the other thread plays unit 0, then unit 2, which
+        // starts the drain: 1 and 2 finish, and 3 to 5 never start.
+        let (started, finished, drained) = scheduled(&[10, 300, 10, 10, 10, 10], 2, Some(2));
+        assert_eq!(started, [0, 1, 2]);
+        assert_eq!(finished, [0, 1, 2]);
+        assert!(drained);
+    }
+
+    #[test]
+    fn a_drain_after_the_last_unit_started_is_a_whole_run() {
+        let (started, finished, drained) = scheduled(&[10, 10, 50], 2, Some(2));
+        assert_eq!((started.len(), finished.len()), (3, 3));
+        assert!(!drained);
+        let (_, finished, drained) = scheduled(&[1; 7], 3, None);
+        assert_eq!(finished, (0..7).collect::<Vec<_>>());
+        assert!(!drained);
+    }
 
     #[test]
     fn finds_hashes_as_the_log_has_them() {

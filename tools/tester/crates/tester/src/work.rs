@@ -99,6 +99,12 @@ impl Shared {
         done.fold((f64::MAX, 0.0), |(a, b), t| (a.min(t), b.max(t)))
     }
 
+    /// How many of the plan's `total` tests the workers took. Fewer than all only
+    /// when a drain stopped them, as they stop taking only then.
+    pub fn taken(&self, total: usize) -> usize {
+        self.control().next.load(Ordering::Relaxed).min(total)
+    }
+
     pub fn current(&self, worker: usize) -> u64 {
         self.control().workers[worker].current.load(Ordering::Relaxed)
     }
@@ -453,6 +459,19 @@ pub struct Plan<'a> {
     pub planted: Vec<PlantedRun>,
 }
 
+impl Plan<'_> {
+    /// How many tests the workers take: the run's own, then the planted bugs' runs.
+    pub fn count(&self) -> usize {
+        self.work.len() + self.planted.len()
+    }
+
+    /// How many test runs the first `taken` of them are, with their variants.
+    pub fn runs(&self, taken: usize) -> usize {
+        let test = |k: usize| if k < self.work.len() { self.work[k] } else { self.planted[k - self.work.len()].test };
+        (0..taken).map(|k| 1 + self.tests[test(k)].variants.len()).sum()
+    }
+}
+
 /// A test's run with a planted bug on. Its variants' results are in the slots from
 /// `first_slot`, in the driver's order.
 #[derive(Clone, Copy)]
@@ -489,8 +508,12 @@ fn worker(plan: &Plan, patches: &mut Patches, shared: &Shared, index: usize, sta
     let mut wire = Vec::new();
     let mut make_micros = 0u64;
     loop {
+        // While the heavy runs drain, the tests that run finish and no other starts.
+        if civ3_golden::heavy::draining().is_some() {
+            break;
+        }
         let k = control.next.fetch_add(1, Ordering::Relaxed);
-        if k >= plan.work.len() + plan.planted.len() {
+        if k >= plan.count() {
             break;
         }
         let (test, planted) = if k < plan.work.len() {

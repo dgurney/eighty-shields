@@ -479,6 +479,11 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
             eprintln!("{e}");
             return 1;
         }
+        let taken = shared.taken(plan.count());
+        if taken < plan.count() {
+            // Before the report and the receipt: a part of the tests is no verdict.
+            heavy::exit_drained(&format!("running {} of {} tests{}", plan.runs(taken), plan.runs(plan.count()), if selfcheck_only { " with the planted bugs" } else { "" }));
+        }
         let mut results = work::Results::default();
         for k in 0..a.jobs {
             work::read_arena(shared.arena(k), &mut results);

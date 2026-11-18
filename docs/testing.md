@@ -330,11 +330,13 @@ stop`) writes the drain marker `/tmp/civ3r-heavy-<uid>.drain`, which says who
 asked and when. While it is there, a run doesn't start, nor does one that was
 waiting once the lock reaches it, and the holder stops at its next step: `all`
 before each phase, the tester between its steps (discovering the functions,
-making, assembling and lifting the tests, compiling; not in the middle of running
-them), the `golden` commands before each session (the games that play finish),
-`heavy.sh`'s `limit_jobs` before each job, and any command that takes the lock
-under a holder. A drained run says what it had done and exits with status 75,
-never with a pass: `all` prints `DRAINED` and the phases that passed.
+making, assembling and lifting the tests, compiling) and while it runs them (its
+workers take no other test, and the tests that run finish), the `golden` commands
+before each session (the games that play finish), `heavy.sh`'s `limit_jobs`
+before each job, and any command that takes the lock under a holder. A drained
+run says what it had done (the tester: how many of its tests it ran) and exits
+with status 75, never with a pass, a report or a receipt: `all` prints `DRAINED`
+and the phases that passed.
 `golden stop --now` also ends the holder's run and the waiters at once.
 `golden resume` removes the marker; a reboot clears it too, since it is in `/tmp`.
 
