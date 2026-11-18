@@ -93,7 +93,6 @@ pub const VICTORY_STUBS: &[(i64, &str, Why, i64)] = &[
     (0x00615e20, "list_box_destruct", Paired, 0),
 ];
 pub const NEW_GAME_STUBS: &[(i64, &str, Why, i64, bool, &[i64])] = &[
-    (0x005f1f50, "map_finalize_settings", World, 0, true, &[]),
     (0x005eceb0, "map_make_land", World, 0, true, &[]),
     (0x005ed440, "map_separate_continents", World, 0, true, &[]),
     (0x005eeb00, "map_make_coasts", World, 0, true, &[]),
@@ -112,7 +111,6 @@ pub const NEW_GAME_STUBS: &[(i64, &str, Why, i64, bool, &[i64])] = &[
     (0x00542020, "history_clear", World, 0, true, &[]),
     (0x00538880, "game_reset_wonder_arrays", World, 0, true, &[]),
     (0x005387f0, "game_reset_tech_array", World, 0, true, &[]),
-    (0x00539040, "game_reset_building_arrays", World, 0, true, &[]),
     (0x005dee10, "prefs_read_fdt", Host, 0, false, &[]),
     (0x00599ef0, "scenario_set_up_leaders", World, 0, true, &[]),
     (0x00539290, "game_has_setup_kind", Answer, 1, true, &[]),
@@ -123,8 +121,6 @@ pub const NEW_GAME_STUBS: &[(i64, &str, Why, i64, bool, &[i64])] = &[
     (0x00581380, "player_setup_screen_construct", Model, 0, true, &[]),
     (0x005816d0, "player_setup_screen_run", Loop, 4, true, &[3]),
     (0x00581510, "player_setup_screen_destruct", Paired, 0, true, &[]),
-    (0x005d16f0, "map_generate_world", World, 2, true, &[]),
-    (0x005d1840, "map_set_up_scenario", World, 2, true, &[]),
     (0x00587090, "prefs_write_setup", Host, 0, false, &[]),
     (0x005a0050, "game_start_players", World, 50, false, &[49]),
     (0x00593ac0, "remove_autosaves", Host, 0, false, &[]),
@@ -688,7 +684,6 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x004d3c00, "civilopedia_worker_job_construct", Model, 2, true),
     (0x004d2800, "civilopedia_terrain_construct", Model, 2, true),
     (0x005f9300, "sound_mixer_set_volume", Host, 2, true),
-    (0x0058b2e0, "replay_clear", World, 0, true),
     (0x005940f0, "scenario_set_up", World, 0, true),
     // The global object's life (civ3/game/scenario_life.cpp): each part's
     // constructor and destructor, which its own tests copy, and what the
@@ -815,7 +810,6 @@ pub const START_UP_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x00416eb0, "city_form_init", StartUp, 0, true),
     (0x005049d0, "diplomacy_form_init", StartUp, 0, true),
     (0x0042b260, "advisor_words_init", StartUp, 0, true),
-    (0x0052cf90, "flavors_reset", StartUp, 0, true),
 ];
 /// The scenario's loads (civ3/game/scenario_load.cpp): what they call that reads the install's
 /// files or plays the interface (the load sequence, the BIQ file's write, the folders, the scenario
@@ -1273,10 +1267,6 @@ fn late_0(t: &mut Tables) {
         (0x004397f0, "player_ai_choose_war", World),
         (0x00439a10, "player_ai_propose_trade", World),
         (0x00440e10, "player_ai_would_meet_with", Answer),
-        (0x0043d160, "player_ai_offer_peace", World),
-        (0x0043b880, "player_ai_demand_tribute", World),
-        (0x0043d8c0, "player_ai_offer_pact", World),
-        (0x0043dbc0, "player_ai_offer_alliance", World),
         (0x0043de10, "player_ai_offer_embargo", World),
         (0x0056b450, "player_queue_ai_contact", World),
         (0x0056b4a0, "player_queue_ai_deal", World),
@@ -1413,7 +1403,7 @@ fn late_1(t: &mut Tables) {
     t.stubs_list(&[
         (0x005b2f10, "unit_set_escortee", World), (0x0044ce50, "unit_find_transport", Answer),
         (0x0044e610, "unit_ai_wait_for_escorts", World), (0x005b34c0, "unit_found_city", World),
-        (0x005b39d0, "unit_join_city", World), (0x005bc300, "unit_disband", World), (0x005c5110, "unit_load", World),
+        (0x005b39d0, "unit_join_city", World), (0x005c5110, "unit_load", World),
         (0x005676c0, "player_optimal_city_count", Answer), (0x0044d450, "unit_site_unclaimed", Answer),
         (0x005d7180, "map_food_yield_at", Answer), (0x005d75f0, "map_shield_yield_at", Answer),
         (0x005d7ad0, "map_commerce_yield_at", Answer),
@@ -1948,8 +1938,8 @@ fn late_7(t: &mut Tables) {
         "xor edx, edx", "div ecx", "lea eax, [edx-1]", "test eax, eax", "js 3f", "mov ecx, dword ptr [esp]",
         "mov edx, dword ptr [ecx+0xe0]", "cmp dword ptr [edx+eax*8+4], 0", "jne 3f", "or eax, -1", "3:", "pop ecx",
         "pop edx", "ret 12"])).this().game());
-    // Successful demands and gifts name the third player in their last
-    // out-parameter (0043dbc0, 0043de10); begin_turn passes that on to the UI.
+    // A successful embargo names the third player in its last out-parameter
+    // (0043de10); begin_turn passes that on to the UI.
     offers(t);
     // The FLC's constructor, which the end's Historical Ranking passes to an
     // iterator, calls the FLC player's: the flc test's stub of it (flc::stubs),
@@ -2084,11 +2074,14 @@ fn start_up(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
     }
-    // A vector of ints' constructor (0x0052d870), as the game's: the allocator's byte from its
-    // argument, and no storage.
+    // A vector of ints' constructor (0x0052d870), as the game's: no storage, and its allocator,
+    // an empty class's byte that no caller reads (the vectors' code takes only the pointers),
+    // 0 as the hand-written one makes it. The original copies the byte its argument points to,
+    // which each of its callers points at a byte of its frame that nothing set (its own tests'
+    // known difference): a copy here would hand a caller's test the two sides' unset bytes.
     t.stub(0x0052d870, "int_vector_construct", Model);
-    t.game("int_vector_construct", g(1, l(&["push eax", "mov eax, dword ptr [esp+8]", "mov al, byte ptr [eax]", "mov byte ptr [ecx], al",
-        "mov dword ptr [ecx+4], 0", "mov dword ptr [ecx+8], 0", "mov dword ptr [ecx+0xc], 0", "pop eax", "mov eax, ecx", "ret 4"])).this().game());
+    t.game("int_vector_construct", g(1, l(&["mov byte ptr [ecx], 0",
+        "mov dword ptr [ecx+4], 0", "mov dword ptr [ecx+8], 0", "mov dword ptr [ecx+0xc], 0", "mov eax, ecx", "ret 4"])).this().game());
     // The scenario screen's run (0x0059ec50), as far as the load reads it after: the path of the file
     // the person chose (+0x854, ScenarioScreen::path), which the list's choice copies there
     // (scenario_screen_choose, 0x0059f6a0), here "a.biq".
@@ -2155,11 +2148,11 @@ fn civilopedia_constructors(t: &mut Tables) {
     }
 }
 
-// Successful demands and gifts name the third player in their last out-parameter (0043dbc0, 0043de10);
-// begin_turn passes that on to the UI.
+// A successful embargo names the third player in its last out-parameter (0043de10), which begin_turn
+// passes on to the UI, and puts the embargo (item 2) against it on both lists.
 fn offers(t: &mut Tables) {
-    for name in ["player_ai_offer_alliance", "player_ai_offer_embargo"] {
-        let item = if name == "player_ai_offer_alliance" { 1 } else { 2 };
+    {
+        let (name, item) = ("player_ai_offer_embargo", 2);
         let mut nodes = Vec::new();
         for (off, arg) in [(0, "esi"), (24, "edi")] {
             nodes.extend(l(&[

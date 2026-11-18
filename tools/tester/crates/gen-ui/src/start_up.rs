@@ -6,8 +6,9 @@
 //! stubbed calls before it would have made (a window's surface, a field's text), at the global's
 //! own place, which the original passes:
 //!
-//! - start-scenario: the scenario, its flavours' object, and the lists by id as their static
-//!   constructors leave them (0x00537c00 and the others): without slots, none free, none in use;
+//! - start-scenario: the scenario, its flavours' object and the lists by id as their static
+//!   constructors leave them (0x0052ce40, 0x00537c00 and the others): seven default flavours, and
+//!   lists without slots, none free, none in use;
 //! - start-tile-units: the tiles' units as the start-up has just made them: 100 slots of the heap,
 //!   none free, none in use;
 //! - start-main-screen: the main screen, its vtable's open (0x4), its child form's, whose surface's jgl
@@ -30,12 +31,12 @@
 //! - start-renderer, start-map: the map's renderer and the scenario's map, which the start-up passes.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::state::{Placed, Sparse};
+use civ3_gen::state::Placed;
 use civ3_gen_controls::ui_parts::begin;
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE;
-use civ3_gen_units::{place as place_bytes, place_sparse};
+use civ3_gen_units::place as place_bytes;
 use civ3_gen_world::cx::Cx;
 
 // The lists by id (id_list.h): their slots, free list, free count, last, capacity and, for the
@@ -51,7 +52,13 @@ const LISTS: [&str; 8] = [
     "victory_location_list",
 ];
 const SCENARIO_FLAVORS: i64 = 0x3E2C;
-const FLAVORS_SIZE: usize = 0x1C;
+// The flavours' object (biq/flavor.h): its vector at 0xc, and a flavour's version, relations' count
+// and relations' vector; the reset's seven, each with a relation to every one.
+const FLAVORS_VECTOR: usize = 0xC;
+const FLAVOR_SIZE: usize = 0x118;
+const FLAVOR_RELATION_COUNT: usize = 0x104;
+const FLAVOR_RELATIONS: usize = 0x108;
+const DEFAULT_FLAVORS: usize = 7;
 
 const MAIN_CHILD: i64 = 0x4ED8;
 const MAIN_CHILD_JGL: i64 = MAIN_CHILD + 0x278;
@@ -103,8 +110,25 @@ fn scenario(cx: &mut Cx) -> R<i64> {
     for name in LISTS {
         constructed_list(cx, name);
     }
-    // The flavours' object, which only the stub of their reset takes.
-    let flavors = place_sparse(cx, &Sparse::new(FLAVORS_SIZE))?;
+    // The flavours' object as its static constructor leaves it (flavors_construct, 0x0052ce40,
+    // whose reset runs before the labels are loaded, so names none): version 1 and seven flavours,
+    // each of version 1 and seven relations, 100 to itself and 50 to the others. The start-up's
+    // reset makes them so again.
+    let mut list = vec![0u8; DEFAULT_FLAVORS * FLAVOR_SIZE];
+    for i in 0..DEFAULT_FLAVORS {
+        let relations: Vec<i64> = (0..DEFAULT_FLAVORS).map(|j| if i == j { 100 } else { 50 }).collect();
+        let first = place_bytes(cx, &words(&relations))?;
+        let end = first + 4 * DEFAULT_FLAVORS as i64;
+        let at = i * FLAVOR_SIZE;
+        list[at..at + 4].copy_from_slice(&d(1));
+        list[at + FLAVOR_RELATION_COUNT..at + FLAVOR_RELATION_COUNT + 4].copy_from_slice(&d(DEFAULT_FLAVORS as i64));
+        list[at + FLAVOR_RELATIONS + 4..at + FLAVOR_SIZE].copy_from_slice(&words(&[first, end, end]));
+    }
+    let first = place_bytes(cx, &list)?;
+    let end = first + list.len() as i64;
+    let mut object = words(&[global(cx, "flavors_vtable"), 1, DEFAULT_FLAVORS as i64, 0, first, end, end]);
+    object[FLAVORS_VECTOR] = 0;
+    let flavors = place_bytes(cx, &object)?;
     let at = global(cx, "scenario");
     cx.st.write(at + SCENARIO_FLAVORS, &d(flavors));
     Ok(at)

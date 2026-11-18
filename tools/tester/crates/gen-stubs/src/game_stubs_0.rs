@@ -285,7 +285,17 @@ fn game_stubs_0_1(t: &mut Tables) {
         "mov dword ptr [ecx+0x54], 0", "mov dword ptr [ecx+0x58], -1", "mov dword ptr [ecx+0x64], 0", "1:", "ret 4"]))
         .this().game());
     t.game("unit_score_kill", g(2, rl(&["ret 8"])).this().game());
-    t.game("unit_despawn", g(7, rl(&["ret 28"])).this().game());
+    // A unit's despawn lowers its owner's count of each of the first twenty strategies of its type,
+    // not below 0 (player_unit_type_lost, which it always reaches: civ3/game/unit_life.cpp), which
+    // the review of a player's units reads after each disband (player_turn.cpp's above_quarter).
+    t.game("unit_despawn", g(7, rl(&[
+        "push ebx", "push edx", "push esi", "mov ebx, dword ptr [ecx+0x40]", "imul ebx, ebx, 0x138",
+        "add ebx, dword ptr [{scenario_unit_types}]", "mov ebx, dword ptr [ebx+0x8c]", "mov esi, dword ptr [ecx+0x34]",
+        "imul esi, esi, 0x20e4", "add esi, {players}", "xor edx, edx",
+        "1:", "bt ebx, edx", "jnc 2f", "push eax", "movsx eax, word ptr [esi+edx*2+0x108]", "dec eax", "jns 3f",
+        "xor eax, eax", "3:", "mov word ptr [esi+edx*2+0x108], ax", "pop eax",
+        "2:", "inc edx", "cmp edx, 20", "jb 1b", "pop esi", "pop edx", "pop ebx", "ret 28",
+    ])).this().game());
     t.game("unit_check_bombard_target", g(2, rl(&["ret 8"])).this().game());
     t.game("unit_bombard_tile", g(2, rl(&["ret 8"])).this().game());
     t.game("city_destroy_building", g(1, rl(&["ret 4"])).this().game());
@@ -439,8 +449,15 @@ fn game_stubs_0_3(t: &mut Tables) {
     // The city screen after its city drafted, which the draft calls where the screen is shown.
     t.game("city_form_after_draft", g(0, rl(&["ret"])).this().game());
     // Its flag of a king lost in regicide is read as a byte (the despawn
-    // sets al alone).
-    t.game("player_check_elimination", g(3, rl(&["ret 12"])).this().game().bytes(&[2]));
+    // sets al alone). A player's elimination (civ3/game/player_end.cpp),
+    // whose game's players a razed or taken city's landmasses are recomputed
+    // over next (city_raze.cpp, city_capture.cpp), the one thing of it its
+    // callers read: never the barbarians'; as the queue's bit 0 says, the
+    // player out of the game's players (true), which it is after every
+    // elimination, or staying (false).
+    t.game("player_check_elimination", g(3, cat(&[&l(&["cmp dword ptr [ecx+0x1c], 0", "jne 1f", "xor eax, eax", "ret 12", "1:"]),
+        &RESULT, &l(&["and eax, 1", "jz 2f", "push edx", "mov edx, dword ptr [ecx+0x1c]", "and edx, 31",
+        "btr dword ptr [{game}+0x68], edx", "pop edx", "2:", "ret 12"])])).this().game().bytes(&[2]));
     t.game("unit_check_rebase_target", g(2, rl(&["ret 8"])).this().game());
     t.game("unit_rebase", g(2, rl(&["ret 8"])).this().game());
     // What a tile that changes hands calls of what is on it, the trade
@@ -515,7 +532,14 @@ fn game_stubs_0_4(t: &mut Tables) {
     t.game("main_screen_unit_on_screen", g(3, rl(&["ret 12"])).this().game());
     t.game("player_declare_war", g(2, rl(&["ret 8"])).this().game());
     t.game("player_leader_gender", g(0, rl(&["ret"])).this().game());
-    t.game("player_capture_city", g(4, rl(&["ret 16"])).this().game());
+    // A capture of a city (civ3/game/city_capture.cpp's capture_city), whose taker the flip and the
+    // propaganda read after it (city_flip.cpp, espionage_outcomes.cpp): the barbarians' raid answers
+    // true and leaves the city as it was; another's capture answers false, and as the queue's bit 0
+    // says gives the city to the taker (player_do_capture_city's owner, which every capture that
+    // goes through reaches) or leaves it, where the city is refused or razed.
+    t.game("player_capture_city", g(4, cat(&[&l(&["cmp dword ptr [ecx+0x1c], 0", "jne 1f", "mov eax, 1", "ret 16", "1:"]),
+        &RESULT, &l(&["test al, 1", "jz 2f", "mov eax, dword ptr [esp+4]", "mov dl, byte ptr [ecx+0x1c]",
+        "mov byte ptr [eax+0x28], dl", "2:", "xor eax, eax", "ret 16"])])).this().game());
     t.game("player_spawn_at_capital", g(1, rl(&["ret 4"])).this().game());
     t.game("government_leader_title", g(2, rl(&["ret 8"])).this().game());
     // The player whose race the civilization is, by the result: one of the

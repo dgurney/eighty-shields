@@ -497,6 +497,9 @@ pub fn phase_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let government = if barbarians { cx.rng.randrange_to(GOVS) } else { q.government };
     cq::set_player(cx, k, cq::PLAYER_GOVERNMENT, government);
     cx.ctx.phase_id = Some(k);
+    // The world's unit (SPAWNED_UNIT) is the player's: the one it spawns, and the one it would disband.
+    let spawned = read32(cx.st, SPAWNED_UNIT);
+    cx.st.write32(spawned + UNIT_OWNER, k);
     turn(cx.ctx).phase_government = government;
     let scenario = cx.places["scenario"];
     // The transition government (anarchy): the scenario's, its first GOVT record in the stock rules, or none.

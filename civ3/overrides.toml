@@ -6807,7 +6807,7 @@ level = "native"
 [main_screen_issue_command]
 address = 0x004daa70
 args = ["ecx=main-screen-keys", "command", "command-target"]
-globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", "mp_object+0x3a268" = "mp-queue" }
 states = 4096
 returns = "al"
 level = "native"
@@ -13829,8 +13829,9 @@ recompiled = true
 address = 0x00446840
 args = ["ecx=phase-reviewer"]
 globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "only-of:0,4,5", triple_node_vtable = "callback:thiscall1" }
-# Meetings and the offers within them each have their own rare draws.
-states = 8192
+# Meetings and the offers within them each have their own rare draws, and the
+# offers' own conditions (their techs, embassies, third players) hold seldom.
+states = 16384
 returns = "none"
 level = "native"
 
@@ -14342,7 +14343,7 @@ level = "readable"
 address = 0x0054f5d0
 args = ["bool"]
 # The adjacent direct/pending join bytes share one generated dword.
-globals = { jgl = "object:jgl_is_rgb565@0xb4,jgl_hwnd@0x20", text_labels = "label-table", text_buffer = "text-buffer", script_file = "image:strings", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x218" = "buffer:0x200", str_version_txt = "image", str_remark = "image", str_version_number = "image", str_dash = "image", mp_join_direct = "one-of:0,1,0x100,0x101", "popup_vtable+0x170" = "callback:thiscall6", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", quit_game = "main-loop", "new_game+4" = "one-of:0,8" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4,jgl_hwnd@0x20", text_labels = "label-table", text_buffer = "text-buffer", script_file = "image:strings", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x218" = "buffer:0x200", str_version_txt = "image", str_remark = "image", str_version_number = "image", str_dash = "image", mp_join_direct = "one-of:0,1,0x100,0x101", "popup_vtable+0x170" = "callback:thiscall6", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", quit_game = "main-loop", "new_game+4" = "one-of:0,8", replay = "replay-global", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image" }
 returns = "eax"
 level = "native"
 states = 512
@@ -18399,7 +18400,7 @@ level = "native"
 [scenario_start_up]
 address = 0x004c8da0
 args = ["ecx=start-scenario"]
-globals = { screen_width = "one-of:1024,1025,1280,1600", screen_height = "one-of:768,769,1024,1200", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_map_zoom = "image", str_no_sound = "image" }
+globals = { text_labels = "label-table", text_buffer = "text-buffer", "text_buffer+0x18" = "bool", screen_width = "one-of:1024,1025,1280,1600", screen_height = "one-of:768,769,1024,1200", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_map_zoom = "image", str_no_sound = "image" }
 returns = "al"
 level = "native"
 
@@ -20637,7 +20638,7 @@ level = "native"
 
 [game_reset]
 address = 0x0059fd80
-globals = { "unit_list+4" = "id-slots:0x20", "unit_list+0x14" = "only-of:100", "tile_units+4" = "id-slots:0x20", "tile_units+0x14" = "only-of:100", "city_list+4" = "id-slots:0x20", "city_list+0x14" = "only-of:100", "colony_list+4" = "id-slots:0x20", "colony_list+0x14" = "only-of:100", "airbase_list+4" = "id-slots:0x20", "airbase_list+0x14" = "only-of:100" }
+globals = { "unit_list+4" = "id-slots:0x20", "unit_list+0x14" = "only-of:100", "tile_units+4" = "id-slots:0x20", "tile_units+0x14" = "only-of:100", "city_list+4" = "id-slots:0x20", "city_list+0x14" = "only-of:100", "colony_list+4" = "id-slots:0x20", "colony_list+0x14" = "only-of:100", "airbase_list+4" = "id-slots:0x20", "airbase_list+0x14" = "only-of:100", "game+0x500" = "game-kinds" }
 returns = "none"
 level = "native"
 

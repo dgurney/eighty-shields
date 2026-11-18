@@ -337,6 +337,12 @@ pub static KNOWN: &[Known] = &[
         states: Count::Recorded(1052),
     },
     Known {
+        pattern: "^override (replay_(destruct|delete|destroy|read)|game_start) \\| (civ3_replay_(destruct|delete|destroy|read)|civ3_game_start) against ",
+        reason: "the first turn that the log's clear adds (0x0058b000, through the clear's tail jump), which the log's destructors, its read and the game's start (front_end.cpp's start, 0x0054f5d0) call: its 0x24 takes a byte of the original's frame that nothing set ([esp+13h], 0x0058b041, dead-copies.toml), which neither the game nor a save reads (replay_write and replay_turn_write, 0x0058b3a0 and 0x0058ade0, save neither; the destructors leave the turn allocated, as the original does); the hand-written clear writes 0: that byte of the turn only",
+        allow: Allow { ranges: &[Range { base: Base::Vtable("replay_turn_vtable"), offset: 0x24, size: 0x1 }], ..NONE },
+        states: Count::Recorded(778),
+    },
+    Known {
         pattern: "^override scenario_(set_up|renew_flavors) \\| civ3_scenario_(set_up|renew_flavors) against ",
         reason: "the BIQ data's set-up makes FLAV's object anew (0x00595a70), whose constructor (0x0052ce58) takes its vector's allocator byte from a byte of its frame that nothing set; an allocator is an empty class, whose byte neither the game nor a scenario's FLAV section (flavors_write writes the version, name, count and flavours) reads, and the hand-written constructor's is 0: the new object's 0xc only",
         allow: Allow { ranges: &[Range { base: Base::Field("ecx", 0x3e2c), offset: 0xc, size: 0x1 }], ..NONE },

@@ -18,6 +18,8 @@
 //!   record is short, or 0 where the read clears it), the date's and plague's records of the
 //!   record's version, or failing (a size of -8), and the two dwords; for the write, room for
 //!   what it writes;
+//! - game-kinds: for game_reset, the game's arrays by building, unit type and tech, none or of
+//!   the last scenario's counts, and the scenario's counts, as the install's files have them;
 //! - game-record-count: the continents that the read allocates for, the record's count:
 //!   none, one, a few or many;
 //! - history-record: the history (score.h) at its global: for the read empty, as the save's
@@ -27,9 +29,8 @@
 //! - history-record-bytes: for the read, the HIST record of a few such turns; for the write,
 //!   room for what it writes.
 //!
-//! The game_reset_building_arrays that the read calls is a stub, which leaves the arrays by
-//! building but the wonders', by unit type and the second by tech as the state has them, as
-//! the reset would make them.
+//! The read's game_reset_building_arrays frees and makes anew the arrays by building but the
+//! wonders', by unit type and the second by tech, which the read then reads into.
 
 use crate::d;
 use civ3_gen::args::{Kind, Val};
@@ -391,6 +392,39 @@ fn game_value(cx: &mut Cx, edge: Option<usize>) -> Result<Val, GenError> {
     Ok(Val::Int(game))
 }
 
+/// The game's arrays by kind (game-kinds), for game_reset, which frees them and makes them
+/// anew for the scenario's counts (game_reset_building_arrays): the counts as the install's
+/// scenario files have them, and each array none, as a first game's object holds them, or of
+/// the count of the scenario the last game played. The arrays by building's first is the value,
+/// for the game's 0x500.
+fn kinds_value(cx: &mut Cx) -> Result<Val, GenError> {
+    // The reset allocates unchecked and clears what it allocated.
+    cx.ctx.allocations_hold = true;
+    let s = scenario(cx.rng, Counts::Files);
+    for (name, v) in [("scenario_tech_count", s.techs), ("scenario_building_count", s.buildings), ("scenario_unit_type_count", s.unit_types)] {
+        cx.st.write32(cx.places[name], v);
+    }
+    let game = cx.places["game"];
+    let first_game = cx.rng.random() < 0.2;
+    let last = scenario(cx.rng, Counts::Files);
+    let mut first = 0;
+    for (offset, n) in [
+        (GAME_PER_BUILDING_3, last.buildings),
+        (GAME_PER_BUILDING_4, last.buildings),
+        (GAME_PER_UNIT_TYPE_1, last.unit_types),
+        (GAME_PER_UNIT_TYPE_2, last.unit_types),
+        (GAME_PER_TECH_2, last.techs),
+    ] {
+        let a = if first_game || n == 0 { 0 } else { array(cx, offset, n)? };
+        if offset == GAME_PER_BUILDING_3 {
+            first = a;
+        } else {
+            cx.st.write32(game + offset as i64, a);
+        }
+    }
+    Ok(Val::Int(first))
+}
+
 /// A record's header: its FOURCC and size.
 fn header(out: &mut Vec<u8>, fourcc: &[u8; 4], size: i64) {
     out.extend(fourcc);
@@ -719,6 +753,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     match k.base {
         "game-record" => game_value(cx, edge),
         "game-record-bytes" => game_bytes(cx),
+        "game-kinds" => kinds_value(cx),
         "game-record-count" => Ok(Val::Int(match edge {
             Some(e) => COUNT_EDGES[e],
             None => cx.rng.randrange_to(65),
@@ -736,6 +771,7 @@ pub fn module() -> Module {
         kinds: vec![
             KindDecl::new("game-record", EDGES.len() as i64).guests(VTABLE),
             KindDecl::new("game-record-bytes", 1),
+            KindDecl::new("game-kinds", 1),
             KindDecl::new("game-record-count", COUNT_EDGES.len() as i64),
             KindDecl::new("history-record", HISTORY_EDGES.len() as i64),
             KindDecl::new("history-record-bytes", 1),
@@ -746,6 +782,7 @@ pub fn module() -> Module {
         looping: Some(Loop::Order(&[
             "game-record",
             "game-record-bytes",
+            "game-kinds",
             "game-record-count",
             "history-record",
             "history-record-bytes",

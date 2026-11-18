@@ -180,7 +180,8 @@ pub const TRADE_CITY_OWNER: i64 = 0x28;
 /// The map (civ3/include/civ3/game/map.h) as its coordinate helpers read it: its fields
 /// up to the wrap flags, and random bytes between them.
 pub const MAP_SIZE: i64 = 0x1F4;
-/// The map's world size (map.h's 0x34).
+/// The map's world settings, its WCHR record (map.h's 0x04), and its world size (0x34).
+pub const MAP_WORLD: i64 = 0x04;
 pub const MAP_WORLD_SIZE: i64 = 0x34;
 pub const MAP_TILE_COUNT: i64 = 0x40;
 pub const MAP_TILES: i64 = 0x148;
@@ -1246,6 +1247,21 @@ pub fn map_world_object(rng: &mut Random, lay: &mut Layout, st: &mut State, edge
     data.put_u32(MAP_SEED as usize, tiles * 0x9E3779B1 % 187637349);
     // And its world size, a WSIZ index of the five (city_turn.rs).
     data.put_u32(MAP_WORLD_SIZE as usize, rng.randrange_to(5));
+    // Its world's settings (map.h's WorldCharacteristics), which a new game's set-up finalizes
+    // (map::finalize_settings): each as the World Setup screen chooses it, 0 to 2 or random (3),
+    // the barbarians -1 to 4 (4 is theirs random), and the final ones as the last finalization
+    // left them. From a generator of their own, as the seed, so that the other draws stay as
+    // they were.
+    let mut own = Random::from_int(i128::from(tiles));
+    for k in 0..6 {
+        let chosen = if k == 1 { own.randrange(-1, 5) } else { own.randrange_to(4) };
+        let last = match k {
+            1 => own.randrange(-1, 4),
+            _ => own.randrange_to(3),
+        };
+        data.put_u32((MAP_WORLD + 8 * k) as usize, chosen);
+        data.put_u32((MAP_WORLD + 8 * k + 4) as usize, last);
+    }
     Ok((data, width, height, count))
 }
 

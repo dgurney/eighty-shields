@@ -136,7 +136,28 @@ fn game_stubs_1_1(t: &mut Tables) {
     t.game("world_characteristics_read", g(1, rl(&["ret 4"])).this().game());
     t.game("world_map_reset", g(0, rl(&["ret"])).this().game());
     t.game("world_map_read", g(1, rl(&["ret 4"])).this().game());
-    t.game("map_allocate_tiles", g(1, rl(&["ret 4"])).this().game());
+    // The tiles' allocation (civ3/game/map_slots.cpp's allocate_tiles) leaves what the TILE
+    // reader then walks: the count's low 16 bits as the map's tile count and that many tiles,
+    // or where the count is 0 or an allocation fails no tiles and a count of 0, answering
+    // whether it made them; the map's own count keeps its tiles. Its new tiles are the old
+    // ones again, whose methods the world's tiles have, in turn: what the reader does with each
+    // is a call of the tile's own (the call log's), and the tiles a map holds are never none.
+    t.game("map_allocate_tiles", g(1, cat(&[
+        &l(&[
+            "push ebx", "push esi", "push edi", "mov esi, ecx", "movzx ebx, word ptr [esp+16]",
+            "movzx edi, word ptr [esi+0x40]", "mov eax, 1", "cmp ebx, edi", "je 9f", "mov word ptr [esi+0x40], bx",
+            "test ebx, ebx", "jz 8f", "lea ecx, [ebx*4]",
+        ]),
+        &alloc(false),
+        &l(&[
+            "test eax, eax", "jz 8f", "mov edx, dword ptr [esi+0x148]", "mov dword ptr [esi+0x148], eax",
+            "push ebp", "xor ebp, ebp", "xor ecx, ecx", "1:", "cmp ebp, edi", "jb 2f", "xor ebp, ebp", "2:",
+            "push dword ptr [edx+ebp*4]", "pop dword ptr [eax+ecx*4]", "inc ebp", "inc ecx", "cmp ecx, ebx", "jb 1b",
+            "pop ebp", "mov eax, 1", "jmp 9f",
+            "8:", "mov dword ptr [esi+0x148], 0", "mov word ptr [esi+0x40], 0", "xor eax, eax",
+            "9:", "pop edi", "pop esi", "pop ebx", "ret 4",
+        ]),
+    ])).this().game());
     t.game("tile_read_biq", g(3, rl(&["ret 12"])).this().game().bytes(&[1, 2]));
     // The landmass's constructor makes it land of no tiles, which the map's
     // finish and sort read of the array's records it constructs, with its
@@ -264,18 +285,15 @@ fn game_stubs_1_3(t: &mut Tables) {
     t.game("mp_unit_wake", g(1, rl(&["ret 4"])).this().game());
     t.game("city_reaches_capital", g(0, rl(&["ret"])).this().game());
     // What the start of an AI's turn calls: its warning, threat, war, demand
-    // and meeting, the offers that fill a meeting's deals, and the hotseat
-    // queue's contact and deal. The offers' flags are bytes (their callees'
-    // chars), which the original pushes from sete over is_multiplayer's eax.
+    // and meeting, the embargo that fills a meeting's deals (its peace, tribute,
+    // pact and alliance run), and the hotseat queue's contact and deal. The
+    // embargo's flags are bytes (its callees' chars), which the original pushes
+    // from sete over is_multiplayer's eax.
     t.game("player_ai_warn_intruder", g(1, rl(&["ret 4"])).this().game());
     t.game("player_ai_threaten_intruder", g(1, rl(&["ret 4"])).this().game());
     t.game("player_ai_choose_war", g(0, rl(&["ret"])).this().game());
     t.game("player_ai_propose_trade", g(2, rl(&["ret 8"])).this().game());
     t.game("player_ai_would_meet_with", g(1, rl(&["ret 4"])).this().game());
-    t.game("player_ai_offer_peace", g(4, rl(&["ret 16"])).this().game().bytes(&[3]));
-    t.game("player_ai_demand_tribute", g(3, rl(&["ret 12"])).this().game());
-    t.game("player_ai_offer_pact", g(5, rl(&["ret 20"])).this().game().bytes(&[3, 4]));
-    t.game("player_ai_offer_alliance", g(6, rl(&["ret 24"])).this().game().bytes(&[3, 4]));
     t.game("player_ai_offer_embargo", g(6, rl(&["ret 24"])).this().game().bytes(&[3, 4]));
     t.game("player_queue_ai_contact", g(2, rl(&["ret 8"])).this().game());
     t.game("player_queue_ai_deal", g(8, rl(&["ret 32"])).this().game());
@@ -364,7 +382,6 @@ fn game_stubs_1_4(t: &mut Tables) {
     t.game("unit_found_city", g(2, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jnz 5f"]),
         &world_object(unit_move::HUT_CITY), &l(&["5:", "ret 8"])])).this().game());
     t.game("unit_join_city", g(1, rl(&["ret 4"])).this().game());
-    t.game("unit_disband", g(0, rl(&["ret"])).this().game());
 }
 
 fn game_stubs_1_5(t: &mut Tables) {
@@ -429,7 +446,37 @@ fn game_stubs_1_5(t: &mut Tables) {
     t.game("city_hurry", g(1, rl(&["ret 4"])).this().game());
     t.game("game_ai_trade_margin", g(0, rl(&["ret"])).this().game());
     t.game("game_setup_has_alliances", g(0, rl(&["ret"])).this().game());
-    t.game("player_ai_add_gold", g(6, rl(&["ret 24"])).this().game());
+    // The gold another adds toward a deal's value (civ3/game/ai_diplomacy.cpp's ai_add_gold),
+    // whose `gold` and `have` its callers read next. Nothing where a pointer is null or the value
+    // is had; else as the queue's low two bits say: nothing (the other has none to give), a part
+    // of what is short (all it has, 1 or more), or as much as is asked: what is short, for a
+    // rounded sum a turn the least whose nine tenths make it up (the ask's loop), rounded up to
+    // tens past 25 with `round`. Without `round`, a sum past 20 is rounded down to tens. `have`
+    // goes up by it, or by nine tenths of it for a rounded sum a turn.
+    t.game("player_ai_add_gold", g(6, cat(&[
+        &l(&[
+            "push ebx", "push esi", "push edi", "mov esi, dword ptr [esp+20]", "test esi, esi", "jz 9f",
+            "mov edi, dword ptr [esp+24]", "test edi, edi", "jz 9f", "mov ebx, dword ptr [esp+28]", "test ebx, ebx", "jz 9f",
+            "mov ebx, dword ptr [ebx]", "cmp dword ptr [edi], ebx", "jge 9f", "sub ebx, dword ptr [edi]",
+        ]),
+        &RESULT,
+        &l(&[
+            "test al, 3", "jz 9f", "test al, 2", "jnz 6f",
+            // A part: 1 to what is short.
+            "shr eax, 2", "xor edx, edx", "div ebx", "lea eax, [edx+1]", "jmp 7f",
+            // All that is asked.
+            "6:", "mov eax, ebx", "cmp byte ptr [esp+32], 0", "je 7f", "cmp byte ptr [esp+36], 0", "je 8f",
+            "imul eax, ebx, 10", "add eax, 8", "xor edx, edx", "mov ecx, 9", "div ecx",
+            "8:", "cmp eax, 0x19", "jle 7f", "push eax", "xor edx, edx", "mov ecx, 10", "div ecx", "pop eax", "test edx, edx",
+            "jz 7f", "add eax, 10", "sub eax, edx",
+            "7:", "cmp byte ptr [esp+32], 0", "jne 3f", "cmp eax, 20", "jle 4f", "push eax", "xor edx, edx", "mov ecx, 10",
+            "div ecx", "pop eax", "sub eax, edx",
+            "4:", "mov dword ptr [esi], eax", "add dword ptr [edi], eax", "jmp 9f",
+            "3:", "mov dword ptr [esi], eax", "cmp byte ptr [esp+36], 0", "jne 5f", "add dword ptr [edi], eax", "jmp 9f",
+            "5:", "imul eax, eax, 9", "cdq", "mov ecx, 10", "idiv ecx", "add dword ptr [edi], eax",
+            "9:", "pop edi", "pop esi", "pop ebx", "ret 24",
+        ]),
+    ])).this().game());
     t.game("game_check_victory", g(1, rl(&["ret"])).game());
     t.game("game_united_nations_vote", g(1, rl(&["ret"])).game());
     t.game("main_screen_end_human_turn", g(0, rl(&["ret"])).this().game());

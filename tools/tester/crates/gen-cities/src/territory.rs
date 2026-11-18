@@ -71,6 +71,7 @@ pub const DATE_WEEK: i64 = 0x64;
 pub const DATE_YEAR: i64 = 0x68;
 // The players' culture totals (player.h's Culture at 0x181c, its total at 0x20).
 pub const PLAYER_SIZE: i64 = 0x20E4;
+pub const PLAYER_UNITS_BY_STRATEGY: i64 = 0x108;
 pub const PLAYER_CULTURE_TOTAL: i64 = 0x183C;
 pub const PLAYERS: i64 = 4;
 // The city list's slots and last (id_list.h).
@@ -133,6 +134,7 @@ pub const UNIT_OWNER: i64 = 0x34;
 pub const UNIT_TYPE: i64 = 0x40;
 pub const UNITS: i64 = 6;
 pub const TYPE_SIZE: i64 = 0x138;
+pub const TYPE_STRATEGIES: i64 = 0x8C;
 pub const TYPE_CLASS: i64 = 0x9C;
 pub const TYPES: i64 = 4;
 // The worker jobs (13 of 0x74, the airfield's the 9th, its tech at 0x48), the resources (0x5c each, their tech at 0x4c),
@@ -364,6 +366,8 @@ fn extras(cx: &mut Cx, m: &WorldMap) -> R<()> {
     let mut types = Sparse::new((TYPE_SIZE * TYPES) as usize);
     for k in 0..TYPES {
         types.put_u32((TYPE_SIZE * k + TYPE_CLASS) as usize, [0, 1, 2, 2][k as usize]);
+        // Its AI strategies, which a despawn takes from its owner's counts: offence or defence.
+        types.put_u32((TYPE_SIZE * k + TYPE_STRATEGIES) as usize, [1, 2, 1, 2][k as usize]);
     }
     let at = place_sparse(cx, &types)?;
     cx.st.write32(cx.places["scenario_unit_types"], at);
@@ -413,6 +417,10 @@ fn extras(cx: &mut Cx, m: &WorldMap) -> R<()> {
         cx.st.write(base + PLAYER_AT_WAR, &wars[p as usize]);
         let v = tiles_discovered(cx.rng, m);
         cx.st.write32(base + PLAYER_TILES_DISCOVERED, v);
+        // Its units by AI strategy (player.h's units_by_strategy), few, which a despawn of a
+        // trespasser lowers.
+        let by: Vec<u8> = (0..32).flat_map(|_| (cx.rng.choice(&[0, 0, 0, 1, 2, 5]) as i16).to_le_bytes()).collect();
+        cx.st.write(base + PLAYER_UNITS_BY_STRATEGY, &by);
     }
     let v = if cx.rng.random() < 0.8 { cx.rng.getrandbits(32) } else { M32 };
     cx.st.write32(game + GAME_PLAYER_BITS, v);
