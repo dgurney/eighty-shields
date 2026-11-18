@@ -94,6 +94,15 @@ without a long run. How to run each check, what it answers and the build it need
 | Other changes, such as platform input, display or the debug overlay | only the appropriate build and tests of what they touch |
 | Any change | it compiles with both GCC and Clang ("Build and run"); `all` builds with one compiler |
 
+A passing run of the first row's checks leaves a receipt for the inputs of the tree
+it ran on: its content without the Markdown files, as a commit, a checkout or a copy
+holds it. The pre-push hook (`tools/hooks/pre-push`) refuses a push to `main` that
+changes `civ3/`, `jgl/`, `hle/`, `runtime/` or `tools/tester/` without an `all`
+receipt, or both an `overrides` and a `selfcheck` one, for the pushed tree.
+`all --skip` passes as `PARTIAL`, never `PASS`, and leaves none (`docs/testing.md`,
+"Receipts"). The git hooks are never bypassed: no `--no-verify`, `-n` or changed
+`core.hooksPath`; fix what they refuse.
+
 **The instruments**, run on demand or to make data the tests read:
 
 | Question | Command | Documented in |
@@ -168,10 +177,12 @@ without a long run. How to run each check, what it answers and the build it need
   If you will keep editing during a final run, freeze its inputs first (`git worktree
   add` or `git archive` into a scratch directory, with its own build directory), test
   that snapshot, and commit the same tested inputs. Do not add another full run just
-  because the commit was created afterward.
+  because the commit was created afterward. The receipts follow these rules: a run
+  over inputs that changed while it ran leaves none (`PARTIAL`), and one of a frozen
+  copy counts for the commit of the same inputs.
   Judge a run's speed by the times it prints once it holds the lock (the tester's `ran
   in` and `in all` lines, `golden check`'s `ran in`, `all`'s line per phase and `PASS
-  in` or `FAIL in`); the rest may be waiting for the lock.
+  in`, `PARTIAL in` or `FAIL in`); the rest may be waiting for the lock.
 - **Don't end a turn** while a run you need is still going. The Stop hook refuses
   while your session's build, test or heavy run still runs or waits for the lock
   (`docs/testing.md`, "The stop hook").

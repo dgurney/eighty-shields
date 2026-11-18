@@ -15,6 +15,19 @@ if(IOS)
 	enable_language(OBJCXX) # platform/src/haptic_ios.mm
 endif()
 
+# The repository's git hooks (tools/hooks/install.sh, docs/testing.md, "The
+# hooks"), in a git checkout where bash is: not in a copy without git.
+if(EXISTS "${CMAKE_SOURCE_DIR}/.git")
+	find_program(CIV3_BASH bash)
+	mark_as_advanced(CIV3_BASH)
+	if(CIV3_BASH)
+		execute_process(COMMAND "${CIV3_BASH}" "${CMAKE_SOURCE_DIR}/tools/hooks/install.sh" RESULT_VARIABLE hooks_result)
+		if(NOT hooks_result EQUAL 0)
+			message(WARNING "tools/hooks/install.sh failed (${hooks_result}): the repository's git hooks may be off")
+		endif()
+	endif()
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -729,11 +742,14 @@ set_tests_properties(heap PROPERTIES ENVIRONMENT "CIV3R_RANGES=heap-test")
 add_executable(lifetime_test hle/test/lifetime_test.cpp)
 target_link_libraries(lifetime_test PRIVATE hle rcruntime)
 add_test(NAME lifetime COMMAND lifetime_test)
-# The agents' Stop hook against made-up runs and sessions (#388), and the
-# heavy lock's watchdog, disk floor and drain on a lock of their own (#389).
+# The agents' Stop hook against made-up runs and sessions (#388), the heavy
+# lock's watchdog, disk floor and drain on a lock of their own (#389), and the
+# git hooks, the gate's key and the agents' Bash hook on repositories of their
+# own (#390).
 if(NOT WIN32)
 	add_test(NAME stop_hook COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/stop_hook_test.sh")
 	add_test(NAME heavy COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/heavy_test.sh")
+	add_test(NAME hooks COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/hooks_test.sh")
 endif()
 # Other processes holding names are forked, and their lock files looked at.
 if(NOT WIN32)

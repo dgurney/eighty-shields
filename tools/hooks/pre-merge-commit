@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# A merge's commit gets tools/hooks/pre-commit's checks too: git runs no
+# pre-commit hook for it.
+exec "$(dirname "$0")/pre-commit" "$@"

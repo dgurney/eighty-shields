@@ -163,6 +163,27 @@ root=/home/user/civ3-tests
 boat resume "$sandbox" --ttl 7200 > /dev/null
 boat extend "$sandbox" --ttl 7200 > /dev/null
 
+# A passing run's receipt of `civ3-tester all` (all's logs, or verified's,
+# also where it reused earlier evidence) counts here as a local run's
+# (docs/testing.md, "Receipts") where its key is that of what was uploaded.
+install_receipt() {
+	local results=$1 uploaded receipt key receipts
+	uploaded=$(sed -n 's/^inputs: //p' "$results/source.txt")
+	for receipt in "$results/all/receipt.txt" "$results/verified/logs/receipt.txt"; do
+		[[ -f $receipt ]] || continue
+		key=$(sed -n 's/^key = //p' "$receipt")
+		if [[ -n $uploaded && $key == "$uploaded" ]]; then
+			receipts=${XDG_STATE_HOME:-$HOME/.local/state}
+			mkdir -p "$receipts/civ3-receipts"
+			cp "$receipt" "$receipts/civ3-receipts/$key.all"
+			printf 'Receipt: %s\n' "$receipts/civ3-receipts/$key.all"
+		else
+			printf 'boat.sh: the receipt of %s is for inputs %s, not those uploaded (%s): not kept\n' \
+				"$receipt" "${key:-unknown}" "${uploaded:-unknown}" >&2
+		fi
+	done
+}
+
 # Follows the run's job until it ends, then brings its results back and exits
 # with its status. The job runs detached from this client, so a client that
 # is stopped or loses its connection loses nothing: `collect` picks it up.
@@ -192,6 +213,7 @@ collect() {
 	elif ((status == 0)); then
 		status=$(cat "$results/exit-status")
 	fi
+	if ((status == 0)); then install_receipt "$results"; fi
 	printf 'Boat results: %s\n' "$results"
 	exit "$status"
 }
@@ -224,6 +246,8 @@ git ls-files --cached --others --exclude-standard -z | while IFS= read -r -d '' 
 	if [[ -f $file || -L $file ]]; then printf '%s\0' "$file"; fi
 done > "$scratch/files"
 tar --null --no-recursion -czf "$scratch/source.tar.gz" -T "$scratch/files"
+# The key of those files, which the sandbox's run takes of its copy of them.
+inputs=$(tools/hooks/inputs-tree.sh --worktree)
 tag=$(date -u +%Y%m%dT%H%M%SZ)
 run=$(boat ssh "$sandbox" "mkdir -p $root/runs && mktemp -d $root/runs/$tag-XXXXXX")
 results=$repo/build-boat/$(basename "$run")
@@ -232,6 +256,7 @@ mkdir -p "$results"
 	git rev-parse HEAD
 	git status --short
 	sha256sum "$scratch/source.tar.gz"
+	printf 'inputs: %s\n' "$inputs"
 	printf 'command:'
 	printf ' %q' "$mode" "$@"
 	printf '\nremote: %s\n' "$run"

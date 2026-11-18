@@ -6,6 +6,7 @@
 mod all;
 mod assumptions;
 mod conv;
+mod receipt;
 mod coverage;
 mod cxx;
 mod report;
@@ -74,6 +75,11 @@ pub struct Args {
     pub verbose: bool,
     /// The recorded known-difference counts hold for the default test set.
     pub default_run: bool,
+    /// Nothing narrows or weakens the tests of the suites run: the states, the
+    /// seed, the corpus, the known counts, the compiler's defines and the test set
+    /// are the defaults, and the run is one, not --again's. Such a run of the
+    /// overrides suite or of the self-check leaves a receipt (receipt.rs).
+    pub unweakened: bool,
 }
 
 /// The repository's root: where this program was built from, a frozen copy's own
@@ -117,8 +123,11 @@ fn parse_args(argv: &[String], root: &Path) -> Args {
         again: false,
         verbose: false,
         default_run: false,
+        unweakened: false,
     };
     let mut build_dir = None;
+    // Whether --suites, and the other test counts and the seed, are the defaults.
+    let mut suites = true;
     let mut defaults = true;
     let mut k = 0;
     while k < argv.len() {
@@ -141,7 +150,7 @@ fn parse_args(argv: &[String], root: &Path) -> Args {
             "--build-dir" => build_dir = Some(PathBuf::from(value("--build-dir"))),
             "--suites" => {
                 let v = value("--suites");
-                defaults &= v == DEFAULT_SUITES;
+                suites &= v == DEFAULT_SUITES;
                 a.suites = v.split(',').map(str::to_owned).collect();
             }
             "--states" => {
@@ -196,7 +205,8 @@ fn parse_args(argv: &[String], root: &Path) -> Args {
         }
     }
     a.build_dir = build_dir.unwrap_or_else(|| default_build_dir(root));
-    a.default_run = defaults && !a.ignore_known_counts;
+    a.default_run = suites && defaults && !a.ignore_known_counts;
+    a.unweakened = defaults && !a.ignore_known_counts && a.filter.is_none() && a.corpus.is_empty() && a.defines.is_empty() && !a.again;
     a
 }
 
@@ -283,6 +293,12 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
     }
     let root = repo_root();
     let mut a = parse_args(argv, &root);
+    let gate_kind = if selfcheck_only {
+        Some("selfcheck")
+    } else {
+        a.suites.iter().any(|s| s == "overrides").then_some("overrides")
+    }
+    .filter(|_| a.unweakened);
     if selfcheck_only {
         a = selfcheck::options(a, &modules());
     }
@@ -294,6 +310,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
     check_tracing(&a);
     let what = format!("civ3-tester{} in {}", a.filter.as_ref().map_or(String::new(), |f| format!(" --filter {}", &f[..f.len().min(60)])), root.display());
     let mut lock = heavy::acquire(&what, &[&a.build_dir]);
+    let gate = gate_kind.map(|kind| receipt::Gate::start(kind, &root).unwrap_or_else(|e| die(&format!("the inputs' key for the receipt: {e}"))));
     let mut phases = Phases::new();
     std::fs::create_dir_all(&a.build_dir).unwrap_or_else(|e| die(&format!("{}: {e}", a.build_dir.display())));
     let build_dir = std::fs::canonicalize(&a.build_dir).unwrap();
@@ -472,7 +489,11 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
         if selfcheck_only {
             let bad = rounds.report(&plan.planted, &shared, &tests) + selfcheck::bookkeeping(&a, &root, &build_dir, &mut phases);
             eprintln!("{:.1}s in all", phases.start.elapsed().as_secs_f64());
-            return (bad != 0) as i32;
+            let status = (bad != 0) as i32;
+            if let Some(gate) = gate {
+                gate.finish(status, &a.game);
+            }
+            return status;
         }
         let path = build_dir.join("report.txt");
         let input = report::Input {
@@ -492,6 +513,9 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
         phases.done("wrote the report");
         eprintln!("{:.1}s in all", phases.start.elapsed().as_secs_f64());
         if !a.again {
+            if let Some(gate) = gate {
+                gate.finish(status, &a.game);
+            }
             return status;
         }
         eprintln!("Return runs the tests again (end of input stops)");

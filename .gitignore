@@ -1,14 +1,13 @@
 # The Civ3 Complete install: GOG's installer extracted by tools/extract-gog.sh
 # (never commit game files)
 /game_gog
-# Ghidra projects, exports and other large reverse-engineering artifacts
-/re/ghidra/
-/re/exports/
-/re/logs/
+# The reverse-engineering files (Ghidra's project, its exports and logs, the
+# third-party sources), or a worktree's link to the main checkout's: no
+# trailing slash, which would match a directory but not a link
+/re
 # Build outputs, including generated (recompiled) game code
 /build*/
 /gen/
-/re/thirdparty/
 tools/tester/target/
 # An agent's own settings for this checkout (the shared ones are .claude/settings.json)
 .claude/settings.local.json

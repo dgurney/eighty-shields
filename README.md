@@ -58,6 +58,9 @@ only), miniaudio and TLSF always are. FFmpeg is cached in `~/.cache/civ3-remaste
 (`-DCIV3_CCACHE=OFF` disables it), so other build directories and worktrees with the
 same inputs reuse them.
 
+In a git checkout, configure also enables the repository's git hooks
+(`tools/hooks/install.sh`, `docs/testing.md`, "The hooks").
+
 For playing, the release build is a faster game, at the cost of a longer build
 (about 2 minutes on 24 CPUs, against 25 to 40 seconds) that a change to the code
 makes again in full: `-O3` with link-time and profile-guided optimisation. The

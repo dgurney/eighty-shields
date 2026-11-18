@@ -1,8 +1,10 @@
 //! `civ3-tester all`: the whole suite, from this program's own tree, with nothing kept
 //! between runs: the differential tests, the self-check, the game's two builds, their
 //! unit tests and the golden master, side by side under the machine's lock. One line per
-//! phase as it ends, then one verdict.
+//! phase as it ends, then one verdict, and for a pass a receipt for the inputs it ran on
+//! (receipt.rs).
 
+use crate::receipt;
 use civ3_golden::heavy;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -15,7 +17,13 @@ pub const USAGE: &str = "usage: civ3-tester all --scratch DIR [--game DIR] [--cx
   but for the logs, unless --keep. Phases: differential, selfcheck, configure, build,
   ctest, golden, unit. FFmpeg's pinned libraries come from the user's cache, where any build
   keeps them (cmake/FFmpeg.cmake), unless --fresh-ffmpeg: its download takes longer
-  than the rest of a build, and nothing of this repository goes into them.";
+  than the rest of a build, and nothing of this repository goes into them.
+  PASS (exit 0) leaves a receipt for the inputs; FAIL is 1; PARTIAL (3) is a run whose
+  phases passed but some were skipped, or whose inputs changed while it ran; DRAINED is 75.";
+
+/// The exit status of a run whose phases passed without making the gate's run: some
+/// were skipped, or the inputs changed while it ran.
+pub const PARTIAL: i32 = 3;
 
 const PHASES: &[&str] = &["differential", "selfcheck", "configure", "build", "ctest", "golden", "unit"];
 
@@ -29,6 +37,50 @@ fn check_skips(skip: &[String]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// What a run's phases add up to.
+#[derive(Debug, PartialEq)]
+enum Verdict {
+    /// Every phase ran and passed on inputs that stayed the same: a receipt.
+    Pass,
+    /// The phases that ran passed, but some were skipped.
+    Skipped(Vec<String>),
+    /// Every phase passed, but the inputs changed while they ran.
+    Changed(String),
+    Fail,
+    Drained,
+}
+
+/// `passed`: the phases that ran and passed; `keys`: the inputs' at the start and at
+/// the end.
+fn verdict(passed: &[&str], drained: bool, skip: &[String], keys: (&str, &str)) -> Verdict {
+    if drained {
+        Verdict::Drained
+    } else if !PHASES.iter().all(|name| skip.iter().any(|s| s == name) || passed.contains(name)) {
+        Verdict::Fail
+    } else if !skip.is_empty() {
+        Verdict::Skipped(skip.to_vec())
+    } else if let Some(why) = receipt::changed(keys.0, keys.1) {
+        Verdict::Changed(why)
+    } else {
+        Verdict::Pass
+    }
+}
+
+/// The verdict's line and exit status, after writing the receipt of a pass into `dir`
+/// and the logs.
+fn conclude(verdict: &Verdict, receipt: &receipt::Receipt, dir: &Path, logs: &Path, summary: &str) -> (String, i32) {
+    match verdict {
+        Verdict::Pass => match receipt.write(dir, Some(&logs.join("receipt.txt"))) {
+            Ok(path) => (format!("PASS {summary}; receipt {}", path.display()), 0),
+            Err(e) => (format!("FAIL {summary}: every phase passed, but the receipt could not be written in {}: {e}", dir.display()), 1),
+        },
+        Verdict::Skipped(skip) => (format!("PARTIAL {summary} (skipped: {}): no receipt", skip.join(", ")), PARTIAL),
+        Verdict::Changed(why) => (format!("PARTIAL {summary}: {why}: no receipt"), PARTIAL),
+        Verdict::Fail => (format!("FAIL {summary}"), 1),
+        Verdict::Drained => unreachable!("a drained run has its own line"),
+    }
 }
 
 struct Outcome {
@@ -151,6 +203,11 @@ fn c_compiler(cxx: &str) -> String {
 pub fn main(argv: &[String], root: &Path) -> i32 {
     let o = parse(argv, root);
     let lock = heavy::acquire(&format!("civ3-tester all in {}", root.display()), &[&o.scratch]);
+    // From here on the phases read the inputs.
+    let start_key = receipt::key(root).unwrap_or_else(|e| {
+        eprintln!("the inputs' key for the receipt: {e}");
+        std::process::exit(2)
+    });
     let start = Instant::now();
     // Not the scratch directory itself: the user's to name, and it may hold the rest
     // of what they keep there.
@@ -274,8 +331,10 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
     }
     std::fs::write(logs.join("timeline.tsv"), timeline).expect("the phase resource measurements");
     let (wall, cpu) = (start.elapsed().as_secs_f64(), outcomes.iter().map(|o| o.cpu).sum::<f64>());
-    let ok = PHASES.iter().all(|name| skipped(name) || outcomes.iter().any(|o| o.name == *name && o.ok));
+    let passed: Vec<&str> = outcomes.iter().filter(|o| o.ok).map(|o| o.name).collect();
     let drained = outcomes.iter().any(|o| o.drained);
+    let end_key = receipt::key(root).unwrap_or_else(|e| format!("unknown ({e})"));
+    let verdict = verdict(&passed, drained, &o.skip, (&start_key, &end_key));
     heavy::release(lock);
     if !o.keep {
         // The saves' worth is in their hashes once they compared the same.
@@ -287,18 +346,77 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
             }
         }
     }
-    if drained {
-        let finished: Vec<&str> = outcomes.iter().filter(|o| o.ok).map(|o| o.name).collect();
-        println!("DRAINED in {wall:.1} s wall, {cpu:.0} CPU-s, having passed {}; logs in {}", if finished.is_empty() { "no phase".to_owned() } else { finished.join(", ") }, logs.display());
+    if verdict == Verdict::Drained {
+        println!("DRAINED in {wall:.1} s wall, {cpu:.0} CPU-s, having passed {}; logs in {}", if passed.is_empty() { "no phase".to_owned() } else { passed.join(", ") }, logs.display());
         return heavy::DRAINED;
     }
-    println!("{} in {wall:.1} s wall, {cpu:.0} CPU-s; logs in {}", if ok { "PASS" } else { "FAIL" }, logs.display());
-    i32::from(!ok)
+    let mut receipt = receipt::Receipt::new("all", &start_key);
+    if verdict == Verdict::Pass {
+        receipt.describe(root, &o.cxx, &o.game);
+        for outcome in &outcomes {
+            receipt.add(&format!("phase {}", outcome.name), format!("{:.1} s", outcome.wall));
+        }
+    }
+    let (line, status) = conclude(&verdict, &receipt, &receipt::dir(), &logs, &format!("in {wall:.1} s wall, {cpu:.0} CPU-s; logs in {}", logs.display()));
+    println!("{line}");
+    status
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const KEYS: (&str, &str) = ("k1", "k1");
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("civ3-all-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("logs")).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_pass_writes_its_receipt() {
+        let dir = scratch("pass");
+        let v = verdict(PHASES, false, &[], KEYS);
+        assert_eq!(v, Verdict::Pass);
+        let mut r = receipt::Receipt::new("all", "k1");
+        r.add("phase unit", "2.0 s");
+        let (line, status) = conclude(&v, &r, &dir.join("receipts"), &dir.join("logs"), "in 1 s");
+        assert_eq!(status, 0);
+        assert!(line.starts_with("PASS in 1 s; receipt "), "{line}");
+        let text = std::fs::read_to_string(dir.join("receipts/k1.all")).unwrap();
+        assert_eq!(text, "key = k1\nkind = all\nphase unit = 2.0 s\n");
+        assert_eq!(std::fs::read_to_string(dir.join("logs/receipt.txt")).unwrap(), text);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn no_receipt_without_every_phase_on_the_same_inputs() {
+        let dir = scratch("partial");
+        let r = receipt::Receipt::new("all", "k1");
+        let receipts = dir.join("receipts");
+        let without_golden: Vec<&str> = PHASES.iter().copied().filter(|p| *p != "golden").collect();
+
+        let skipped = verdict(&without_golden, false, &["golden".into()], KEYS);
+        assert_eq!(skipped, Verdict::Skipped(vec!["golden".into()]));
+        let (line, status) = conclude(&skipped, &r, &receipts, &dir.join("logs"), "in 1 s");
+        assert_eq!((line.as_str(), status), ("PARTIAL in 1 s (skipped: golden): no receipt", PARTIAL));
+
+        let changed = verdict(PHASES, false, &[], ("k1", "k2"));
+        let (line, status) = conclude(&changed, &r, &receipts, &dir.join("logs"), "in 1 s");
+        assert_eq!(status, PARTIAL);
+        assert!(line.contains("key k1 at its start, k2 at its end"), "{line}");
+
+        assert_eq!(verdict(&without_golden, false, &[], KEYS), Verdict::Fail);
+        assert_eq!(conclude(&Verdict::Fail, &r, &receipts, &dir.join("logs"), "in 1 s"), ("FAIL in 1 s".to_owned(), 1));
+        // A failure stays one whatever else holds, and a drained run stays drained.
+        assert_eq!(verdict(&without_golden, false, &["unit".into()], ("k1", "k2")), Verdict::Fail);
+        assert_eq!(verdict(PHASES, true, &["unit".into()], ("k1", "k2")), Verdict::Drained);
+
+        assert!(!receipts.exists() && !dir.join("logs/receipt.txt").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn skips_name_distinct_phases() {

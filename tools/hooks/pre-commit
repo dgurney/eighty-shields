@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Refuses a commit that adds or changes what the repository never holds
+# (AGENTS.md, "Never commit"), naming each path and the rule:
+#   - a path under re/, build*/, gen/ or game_gog/, also one forced past
+#     .gitignore;
+#   - a symbolic link, anywhere (a worktree's re or game_gog link);
+#   - a tracked file that .gitignore matches: tools/hooks/inputs-tree.sh's key
+#     of a copy without git leaves such a file out, and of a checkout keeps it;
+#   - a file copied from the game install: one of at least 256 bytes (smaller
+#     ones collide by chance) with the bytes of a file of the install, which is
+#     CIV3_DIR or the checkout's game_gog, as for the build; the player's saves
+#     there (Saves/) excepted, which saves/ takes in (AGENTS.md, "Troubleshooting
+#     saves"). Without an install this check is skipped;
+#   - a binary over 256 KiB outside the places that hold such files.
+# tools/hooks/install.sh enables it (core.hooksPath). It needs nothing built,
+# only bash, git, find and cmp.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+limit=$((256 * 1024))
+# The binaries over the limit that the repository holds, and why.
+large_ok() {
+	case $1 in
+	saves/*) ;; # real games' saves, which the golden master's sessions and the tests load
+	tools/tester/data/ranges.bin) ;; # real games' values (tools/tester/README.md, "Real values")
+	tools/tester/data/*.meta) ;; # the recompiler's metadata of the game's binaries
+	*) return 1 ;;
+	esac
+}
+
+refusals=()
+refuse() {
+	refusals+=("$1: $2")
+}
+
+# What the commit adds or changes: a file replaced by a link (T) too, and a
+# rename's new path as an addition.
+modes=() shas=() paths=()
+while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
+	read -r _ mode _ sha _ <<<"${meta#:}"
+	modes+=("$mode") shas+=("$sha") paths+=("$path")
+done < <(git diff --cached --raw -z --no-renames --diff-filter=ACMT)
+((${#paths[@]})) || exit 0
+
+sizes=()
+while read -r _ size; do
+	sizes+=("$size")
+done < <(printf '%s\n' "${shas[@]}" | git cat-file --batch-check='%(objectname) %(objectsize)')
+
+for k in "${!paths[@]}"; do
+	path=${paths[k]}
+	case $path in
+	re | re/* | gen | gen/* | game_gog | game_gog/* | build* )
+		refuse "$path" "under re/, build*/, gen/ or game_gog/, which the repository never holds" ;;
+	esac
+	if [[ ${modes[k]} == 120000 ]]; then
+		refuse "$path" "a symbolic link"
+	fi
+done
+
+while IFS= read -r -d '' path; do
+	refuse "$path" "a tracked file that .gitignore matches"
+done < <(git -c core.excludesFile=/dev/null ls-files -z -ci --exclude-standard)
+
+while IFS=$'\t' read -r -d '' added _ path; do
+	if [[ $added == - ]]; then
+		for k in "${!paths[@]}"; do
+			if [[ ${paths[k]} == "$path" ]] && ((sizes[k] > limit)) && ! large_ok "$path"; then
+				refuse "$path" "a binary of ${sizes[k]} bytes, over 256 KiB, outside saves/ and the tester's data"
+			fi
+		done
+	fi
+done < <(git diff --cached --numstat -z --no-renames --diff-filter=ACMT)
+
+install=${CIV3_DIR:-$PWD/game_gog}
+if [[ -d $install ]]; then
+	# The install's files of a size that a staged file has, in one walk.
+	expr=()
+	for k in "${!paths[@]}"; do
+		if [[ ${modes[k]} == 100* ]] && ((sizes[k] >= 256)); then
+			expr+=(${expr[0]+-o} -size "${sizes[k]}c")
+		fi
+	done
+	if ((${#expr[@]})); then
+		while IFS= read -r -d '' file; do
+			size=$(wc -c <"$file")
+			size=${size//[[:space:]]/}
+			for k in "${!paths[@]}"; do
+				if [[ ${modes[k]} == 100* && ${sizes[k]} == "$size" ]] && git cat-file blob "${shas[k]}" | cmp -s - "$file"; then
+					refuse "${paths[k]}" "a copy of the game install's ${file#"$install"/}"
+				fi
+			done
+		done < <(find -L "$install" -name Saves -prune -o -type f \( "${expr[@]}" \) -print0)
+	fi
+fi
+
+((${#refusals[@]})) || exit 0
+{
+	echo "pre-commit: refused (AGENTS.md, \"Never commit\"; tools/hooks/pre-commit):"
+	printf '  %s\n' "${refusals[@]}"
+	echo "Unstage them (git restore --staged <path>) and commit again."
+} >&2
+exit 1

@@ -36,7 +36,16 @@ and the golden master, side by side under the machine's lock
 | `unit` | the tooling's `cargo test --workspace --release --locked` and `tools/tests/verify_test.py`, the verification's mutation probes |
 
 It prints one line per phase as it ends, with its wall and CPU time, then one
-verdict (`PASS in` or `FAIL in`, with the logs' folder). `DIR/civ3-all` holds
+verdict, with the logs' folder:
+
+| Verdict | Exit | What it means |
+|---|---|---|
+| `PASS in` | 0 | every phase ran and passed on inputs that stayed the same; it names its receipt (below) |
+| `PARTIAL in` | 3 | the phases that ran passed, but some were skipped (`--skip`, named), or the inputs changed while it ran: no receipt |
+| `FAIL in` | 1 | a phase failed |
+| `DRAINED in` | 75 | `golden stop` drained the heavy runs ("The heavy lock") |
+
+ `DIR/civ3-all` holds
 everything and is emptied first; all but its logs go at the end, unless
 `--keep`. It compiles with `$CXX`, else `clang++` where it is, else `c++`:
 one compiler, so the second compiler's build is a build of its own
@@ -50,6 +59,74 @@ wait precedes that timeline.
 When a completed run can be reused for a commit, and how to freeze its inputs
 while editing goes on, is `AGENTS.md`, "Checkpoints"; a verified checkpoint
 (below) is a run whose reuse a receipt proves.
+
+### Receipts
+
+A passing run of the gate leaves a receipt for the inputs it ran on, which the
+pre-push hook asks of a push to `main` (below). Its key is the git tree of the
+tree's content as it is on disk, tracked and untracked files but not ignored ones,
+without the Markdown files (`tools/hooks/inputs-tree.sh`): nothing of the build, the
+tester, the scripts or their tests reads a `.md` file, and the rest of `docs/` stays
+an input, as `json_ban` reads it. The same content has the same key as a commit, as
+an uncommitted checkout, as a `git archive` copy and as Boat's snapshot, so a run of
+a frozen copy counts for the commit of its inputs, and a rebase that changes no input
+keeps its receipt. The key is taken when a run holds the heavy lock and again at its
+end; where they differ, the inputs changed under it and it leaves none. So a scratch
+directory inside the checkout must be an ignored one (`build-all/`, as `/build*/`).
+
+The receipts are `name = value` lines in
+`${XDG_STATE_HOME:-~/.local/state}/civ3-receipts/<key>.<kind>`, shared by every
+checkout and copy (`tools/tester/crates/tester/src/receipt.rs`): the key, the kind,
+the date, the commit of the tree where it is a checkout, the tester, the compiler,
+the game install's files with the MD5s the tester accepted, and for `all` each
+phase's wall time. The kinds:
+
+- `all`: a `PASS` of `civ3-tester all`, also in its `logs/receipt.txt`.
+- `overrides`: a passing run of the overrides suite (`--suites overrides`, or the
+  default suites) that nothing narrows or weakens: no `--filter`, `--corpus`, `-D`,
+  `--ignore-known-counts` or `--again`, and the default states, instances, blocks,
+  functions and seed.
+- `selfcheck`: a passing `civ3-tester selfcheck` with the same defaults.
+
+The gate is met for a key by an `all` receipt, or by both an `overrides` and a
+`selfcheck` one. `all`'s differential and self-check phases leave those two as well.
+Boat's `all` and `verified` modes bring back the receipt of the sandbox's `all`
+(`all/receipt.txt` and `verified/logs/receipt.txt` of the results, the original
+run's where `verified` reused its evidence); `boat.sh` keeps a passing run's in the
+local receipts where its key is the one of what it uploaded, which `source.txt`
+records as `inputs:`.
+
+### The hooks
+
+`tools/hooks/install.sh` sets `core.hooksPath` to `tools/hooks` in the
+repository's shared configuration, so each worktree runs its own checkout's hooks;
+configure runs it in a git checkout, and leaves a `core.hooksPath` set to something
+else as it is, saying so. Its settings are a list, one a line. The hooks need
+nothing built:
+
+- `pre-push` refuses a push to `main` whose changes against what the remote has
+  touch `civ3/`, `jgl/`, `hle/`, `runtime/` or `tools/tester/` without the gate's
+  receipts for the pushed tip's key, naming the key, the receipts it has and the
+  runs that make them. Pushes to other branches pass.
+- `pre-commit` (and `pre-merge-commit`, for a merge's commit) refuses a staged path
+  under `re/`, `build*/`, `gen/` or `game_gog/`, a symbolic link, a tracked file that
+  `.gitignore` matches (which would give a copy without git another key), a file of
+  256 bytes or more with the bytes of a file of the game install (`CIV3_DIR`, else
+  `game_gog`; the player's saves in its `Saves/` excepted; skipped without an
+  install), and a binary over 256 KiB outside `saves/`,
+  `tools/tester/data/ranges.bin` and `tools/tester/data/*.meta`.
+
+The agents' `PreToolUse` hook of their shell tool (`.claude/settings.json`,
+`.codex/hooks.json`) runs `tools/hooks/agent-bash.sh`, which refuses a command line
+that runs `git commit` with `--no-verify` or `-n`, `git push` or `git merge` with
+`--no-verify`, or sets or unsets `core.hooksPath` (`git -c`, `--config-env`, `git
+config`, `GIT_CONFIG_*`). It reads the words as the shell splits them, so a
+message, a here-document or an `echo` that names them passes; it misses aliases,
+scripts that run git and commands made at run time. Codex runs its `PreToolUse`
+hook for shell commands and unified exec, but not for every tool, and only once
+its `/hooks` has trusted it, as for the stop hook. A check that fails refuses
+nothing. `tools/tests/hooks_test.sh` (ctest's `hooks`) checks the key, the hooks
+and the agents' hook on repositories of its own.
 
 ## The instruments
 
@@ -231,7 +308,7 @@ jobserver.
 
 Each command's times start once it holds the lock: the tester's line per step
 (`made the tests in`, `compiled in`, `ran in` and the rest) and its total
-(`<seconds>s in all`), `all`'s line per phase and its `PASS in` or `FAIL in`
+(`<seconds>s in all`), `all`'s line per phase and its `PASS in`, `PARTIAL in` or `FAIL in`
 line, and `golden check`'s `ran in`, which also covers
 bringing its builds up to date. Plain `golden`, `golden seeds` and `golden
 audit` print no total. The rest of a run's wall time may be waiting for the
