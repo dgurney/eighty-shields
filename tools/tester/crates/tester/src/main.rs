@@ -314,6 +314,12 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
         unsafe { std::env::set_var("DIFFTEST_FILL_TRACES", "0") };
     }
     check_tracing(&a);
+    // The generated data files are their generators' (recomp sealed, #398), checked
+    // before the run waits for the lock.
+    let sealed = civ3_recomp::seal::check_repo(&root);
+    if !sealed.errors.is_empty() {
+        die(&format!("the generated data files (recomp sealed):\n{}", sealed.errors.join("\n")));
+    }
     let what = format!("civ3-tester{} in {}", a.filter.as_ref().map_or(String::new(), |f| format!(" --filter {}", &f[..f.len().min(60)])), root.display());
     let mut lock = heavy::acquire(&what, &[&a.build_dir]);
     let gate = gate_kind.map(|kind| receipt::Gate::start(kind, &root).unwrap_or_else(|e| die(&format!("the inputs' key for the receipt: {e}"))));

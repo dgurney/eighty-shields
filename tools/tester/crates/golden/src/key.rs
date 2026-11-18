@@ -109,13 +109,28 @@ pub fn sessions(build: &Path, install: &Path, mode: &str, sessions: &[&Session],
     common.push(format!("cpu {}", cpu_features()));
     let mut keys = Vec::new();
     for s in sessions {
-        let line = s.list_line();
         let mut lines = common.clone();
-        lines.push(format!("session {line}"));
-        for f in line.split('\t').nth(1).unwrap_or_default().split_whitespace() {
-            lines.push(format!("file {f} {}", file_hash(&repo.join(f))?));
-        }
+        lines.extend(definition_lines(s, repo)?);
         keys.push((s.name.clone(), sha256(lines.join("\n").as_bytes())));
     }
     Ok(keys)
+}
+
+/// The key's lines of the session's own: its line of `golden list` and the files it
+/// names.
+fn definition_lines(s: &Session, repo: &Path) -> Result<Vec<String>, String> {
+    let line = s.list_line();
+    let mut lines = vec![format!("session {line}")];
+    for f in line.split('\t').nth(1).unwrap_or_default().split_whitespace() {
+        lines.push(format!("file {f} {}", file_hash(&repo.join(f))?));
+    }
+    Ok(lines)
+}
+
+/// The part of a session's key that the repository alone gives (its definition and the
+/// files it names), which needs no build: what the generated data files made from the
+/// sessions record of each (recomp sealed, #398), so that a session changed since
+/// shows as one they are stale for.
+pub fn definition(s: &Session, repo: &Path) -> Result<String, String> {
+    Ok(sha256(definition_lines(s, repo)?.join("\n").as_bytes()))
 }

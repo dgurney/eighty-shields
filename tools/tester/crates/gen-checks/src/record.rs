@@ -13,7 +13,9 @@
 //!
 //! ```text
 //! "CIV3RNG3", then sections to the file's end, each: u tag, u length, its bytes.
-//! A reader leaves out a section whose tag it does not know. Tag 1, the record:
+//! A reader leaves out a section whose tag it does not know. Tag 2 is the stamp
+//! (civ3_recomp::stamp), 4 the inputs and 3, the last, the seal (civ3_recomp::ranges,
+//! civ3_recomp::seal). Tag 1, the record:
 //! u strings, each: u length, its UTF-8 bytes
 //! str generated, u walks, u calls, u sessions
 //! u bases, each:

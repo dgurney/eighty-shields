@@ -11,7 +11,12 @@
 #     CIV3_DIR or the checkout's game_gog, as for the build; the player's saves
 #     there (Saves/) excepted, which saves/ takes in (AGENTS.md, "Troubleshooting
 #     saves"). Without an install this check is skipped;
-#   - a binary over 256 KiB outside the places that hold such files.
+#   - a binary over 256 KiB outside the places that hold such files;
+#   - a generated data file (tools/tester/data/kept.toml, ranges.bin, *.meta)
+#     that its generator did not write: its seal fails (recomp sealed, #398).
+#     This one runs only where this checkout's recompiler is built
+#     (tools/tester/target, which tools/tests/recomp.sh keeps up to date) or
+#     CIV3R_RECOMP names one; otherwise ctest and the tester check the seals.
 # tools/hooks/install.sh enables it (core.hooksPath). It needs nothing built,
 # only bash, git, find and cmp.
 set -euo pipefail
@@ -94,10 +99,32 @@ if [[ -d $install ]]; then
 	fi
 fi
 
+recomp=${CIV3R_RECOMP:-}
+if [[ -z $recomp && -x ${CARGO_TARGET_DIR:-tools/tester/target}/release/recomp ]]; then
+	recomp=tools/tests/recomp.sh
+fi
+sealed=$(mktemp -d)
+trap 'rm -rf "$sealed"' EXIT
+for k in "${!paths[@]}"; do
+	path=${paths[k]}
+	case $path in
+	tools/tester/data/kept.toml | tools/tester/data/ranges.bin | tools/tester/data/*.meta) ;;
+	*) continue ;;
+	esac
+	[[ -n $recomp ]] || break
+	# The staged file, under its own name, which tells recomp its kind.
+	mkdir "$sealed/$k"
+	file=$sealed/$k/${path##*/}
+	git cat-file blob "${shas[k]}" >"$file"
+	if ! out=$("$recomp" sealed "$file" 2>&1 >/dev/null); then
+		refuse "$path" "${out#"error: $file: "}"
+	fi
+done
+
 ((${#refusals[@]})) || exit 0
 {
-	echo "pre-commit: refused (AGENTS.md, \"Never commit\"; tools/hooks/pre-commit):"
+	echo "pre-commit: refused (AGENTS.md, \"Never commit\" and \"Tools\"; tools/hooks/pre-commit):"
 	printf '  %s\n' "${refusals[@]}"
-	echo "Unstage them (git restore --staged <path>) and commit again."
+	echo "Unstage them (git restore --staged <path>), or write them again with their generator, and commit again."
 } >&2
 exit 1

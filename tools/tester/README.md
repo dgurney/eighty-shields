@@ -521,7 +521,8 @@ the walk reaches (`units[]`, `scenario.map.tiles[]`,
 `scenario.buildings[]`). The sessions' records are merged into
 `tools/tester/data/ranges.bin` (`recomp ranges merge --onto`), which they add to, as
 how many walks a session gets decides what it sees: the values of the user's own runs,
-nothing of the game's files:
+nothing of the game's files. The file is sealed, and git merges two branches' records
+(`docs/testing.md`, "Generated data files"):
 
 ```sh
 CIV3_DIR=$PWD/game_gog tools/tests/ranges.sh build-shadow <scratch dir>/ranges

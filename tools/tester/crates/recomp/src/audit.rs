@@ -29,6 +29,7 @@ use crate::args::Args;
 use crate::bail;
 use crate::cfg::{Function, Kind, Program, seh_prologues, with_info};
 use crate::frame;
+use crate::kept;
 use crate::map;
 use crate::metadata::metadata_for;
 use crate::overrides::{self, Override, Overrides, parse_table};
@@ -1200,32 +1201,31 @@ fn toml_ranges(v: &Value) -> String {
 /// callers read as results, by convention, pushed to a slot a run reads, or in
 /// merges that change the game. Then, as `recompiled`, the bytes of the recompiled
 /// functions' frames that the runs read, by entry: those of a function not listed
-/// are read nowhere. TOML, a function to a line, which keeps the file's diffs
-/// readable.
-pub fn kept_toml(r: &Value) -> String {
-    let mut lines = vec![
-        "generated = \"recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it\"".to_string(),
-        String::new(),
-        "[hand-written]".to_string(),
-    ];
+/// are read nowhere. With the game the runs played and the definitions of the
+/// sessions whose logs `logs` holds, as the repository has them now (kept.rs).
+pub fn kept_toml(r: &Value, logs: &str) -> Res<String> {
     let empty = Value::List(Vec::new());
+    let mut k = kept::Kept { game: r["md5"].str().to_owned(), ..kept::Kept::default() };
     // Every hand-written function, so that one missing is one the runs predate.
     for name in r["hand_written"].list() {
         let name = name.str();
         let frame = r["keeps"].get(name).unwrap_or(&empty);
         let regs = r["register_keeps"].get(name).unwrap_or(&empty);
         let parts: Vec<String> = regs.strs().iter().map(|p| format!("\"{p}\"")).collect();
-        lines.push(format!(
-            "{name} = {{ frame = {}, registers = [{}] }}",
-            toml_ranges(frame),
-            parts.join(", ")
-        ));
+        k.hand_written.insert(name.to_owned(), format!("{{ frame = {}, registers = [{}] }}", toml_ranges(frame), parts.join(", ")));
     }
-    lines.extend([String::new(), "[recompiled]".to_string()]);
     for (a, ranges) in r["recompiled_keeps"].entries() {
-        lines.push(format!("{a} = {}", toml_ranges(ranges)));
+        k.recompiled.insert(a.clone(), toml_ranges(ranges));
     }
-    lines.join("\n") + "\n"
+    // A log of a session that the audit no longer has is of no definition today.
+    let today = kept::definitions(&repo_root())?;
+    for path in tsv_files(logs) {
+        let session = stem(&path).to_string();
+        if let Some(d) = today.get(&session) {
+            k.sessions.insert(session, d.clone());
+        }
+    }
+    Ok(k.text())
 }
 
 /// `recomp audit`.
@@ -1253,7 +1253,7 @@ pub fn main(argv: &[String]) -> i32 {
             write_value(&path, &r)?;
         }
         if let Some(path) = args.value("--kept") {
-            std::fs::write(&path, kept_toml(&r)).map_err(|e| os_error(&e, &path))?;
+            std::fs::write(&path, kept_toml(&r, &logs)?).map_err(|e| os_error(&e, &path))?;
         }
         Ok(())
     };

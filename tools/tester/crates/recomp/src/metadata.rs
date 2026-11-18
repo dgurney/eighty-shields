@@ -7,14 +7,22 @@
 //! CMakeLists.txt reads them), and then, each number a LEB128: the program's
 //! name; the functions, each its entry, a flags byte (bit 0 a name follows,
 //! bit 1 it never returns) and its name; the computed jumps, each its address
-//! and its targets. `recomp dump` prints it a line per function and jump.
+//! and its targets, and last the seal (seal.rs) of the bytes before it. `recomp dump`
+//! prints it a line per function and jump.
+//!
+//! `recomp trim-ghidra` writes it, and `recomp merge3` merges two sides' by function
+//! and jump (tools/hooks/merge-driver).
 
 use crate::bail;
 use crate::pe::Image;
 use crate::util::{RecompileError, Res, basename, data_dir, path_str, read_file};
+use crate::seal::{Kind, Seal};
 use crate::value::{Reader, put_uleb};
+use std::collections::BTreeMap;
 
 pub const MAGIC: &[u8; 4] = b"C3RM";
+pub const GENERATOR: &str = "recomp trim-ghidra";
+pub const VERSION: u64 = 1;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MetaFunction {
@@ -64,7 +72,20 @@ impl Metadata {
         out
     }
 
+    /// The file: `encode`'s bytes and their seal.
+    pub fn encode_sealed(&self) -> Vec<u8> {
+        let mut out = self.encode();
+        let seal = Seal::of(Kind::Meta, &out).block();
+        out.extend(seal);
+        out
+    }
+
     pub fn decode(data: &[u8]) -> Res<Metadata> {
+        Ok(Metadata::decode_to(data)?.0)
+    }
+
+    /// The metadata, and where its bytes end: the seal follows.
+    fn decode_to(data: &[u8]) -> Res<(Metadata, usize)> {
         if data.len() < 36 || &data[..4] != MAGIC {
             bail!("not a metadata file of the recompiler");
         }
@@ -95,12 +116,16 @@ impl Metadata {
             }
             computed.push(Computed { at, targets });
         }
-        Ok(Metadata {
-            program,
-            md5,
-            functions,
-            computed,
-        })
+        let end = 36 + r.position();
+        Ok((
+            Metadata {
+                program,
+                md5,
+                functions,
+                computed,
+            },
+            end,
+        ))
     }
 
     pub fn load(path: &str) -> Res<Metadata> {
@@ -127,6 +152,58 @@ impl Metadata {
         }
         out
     }
+}
+
+/// A file's bytes before its seal, and the seal's, none in a file of before it.
+pub fn split_seal(data: &[u8]) -> Res<(&[u8], Option<&[u8]>)> {
+    let end = Metadata::decode_to(data)?.1;
+    let (content, seal) = data.split_at(end);
+    Ok((content, (!seal.is_empty()).then_some(seal)))
+}
+
+/// The one-time conversion (seal.rs): a file of before the seal, its bytes as they
+/// were, then the seal.
+pub fn convert_unsealed(data: &[u8]) -> Res<Vec<u8>> {
+    let meta = Metadata::decode(data)?;
+    if meta.encode() != data {
+        bail!("the metadata would change in more than its seal: not the writer's");
+    }
+    Ok(meta.encode_sealed())
+}
+
+/// `recomp merge3` of two sides' metadata: each function by its entry (its name and
+/// whether it returns), each computed jump by its address (its targets), the program's
+/// name and MD5, each taken from the side that added, changed or removed it; what both
+/// changed differently comes of two exports that disagree, which only an export
+/// settles.
+pub fn merge3(a: &[u8], o: &[u8], t: &[u8]) -> Res<Vec<u8>> {
+    use crate::kept::{merge_map, three_way};
+    let (a, o, t) = (Metadata::decode(a)?, Metadata::decode(o)?, Metadata::decode(t)?);
+    let functions = |m: &Metadata| -> BTreeMap<String, (Option<String>, bool)> { m.functions.iter().map(|f| (format!("{:08x}", f.entry), (f.name.clone(), f.noreturn))).collect() };
+    let jumps = |m: &Metadata| -> BTreeMap<String, Vec<u32>> { m.computed.iter().map(|c| (format!("{:08x}", c.at), c.targets.clone())).collect() };
+    let mut conflicts = Vec::new();
+    let mut scalar = |what: &str, f: fn(&Metadata) -> &String| match three_way(Some(f(&a)), Some(f(&o)), Some(f(&t))) {
+        Some(Some(v)) => v,
+        _ => {
+            conflicts.push(what.to_owned());
+            String::new()
+        }
+    };
+    let program = scalar("the program", |m| &m.program);
+    let md5 = scalar("the MD5", |m| &m.md5);
+    let fs = merge_map(&functions(&a), &functions(&o), &functions(&t), &mut conflicts, "function");
+    let js = merge_map(&jumps(&a), &jumps(&o), &jumps(&t), &mut conflicts, "computed jump");
+    if !conflicts.is_empty() {
+        bail!("both sides' exports changed {} differently", conflicts.join(", "));
+    }
+    let entry = |k: &String| u32::from_str_radix(k, 16).expect("a key is an entry");
+    let merged = Metadata {
+        program,
+        md5,
+        functions: fs.into_iter().map(|(k, (name, noreturn))| MetaFunction { entry: entry(&k), name, noreturn }).collect(),
+        computed: js.into_iter().map(|(k, targets)| Computed { at: entry(&k), targets }).collect(),
+    };
+    Ok(merged.encode_sealed())
 }
 
 /// The metadata of a game binary; an error if it is not the file the metadata
@@ -234,6 +311,26 @@ mod tests {
         let data = m.encode();
         assert_eq!(&data[4..36], m.md5.as_bytes());
         assert_eq!(Metadata::decode(&data).unwrap(), m);
+    }
+
+    // Each side adds a function or a jump: both are taken, sealed; a function both
+    // renamed differently is a conflict.
+    #[test]
+    fn merges_by_function_and_jump() {
+        let f = |entry, name: Option<&str>| MetaFunction { entry, name: name.map(str::to_owned), noreturn: false };
+        let a = Metadata { program: "x.exe".into(), md5: "m".into(), functions: vec![f(0x401000, None), f(0x402000, None)], computed: vec![] };
+        let mut o = a.clone();
+        o.functions.insert(1, f(0x401800, Some("split")));
+        let mut t = a.clone();
+        t.computed.push(Computed { at: 0x401004, targets: vec![0x401010] });
+        t.functions[1].name = Some("named".into());
+        let merged = merge3(&a.encode_sealed(), &o.encode_sealed(), &t.encode_sealed()).unwrap();
+        let m = Metadata::decode(&merged).unwrap();
+        assert_eq!(m.functions, vec![f(0x401000, None), f(0x401800, Some("split")), f(0x402000, Some("named"))]);
+        assert_eq!(m.computed, t.computed);
+        assert_eq!(crate::seal::state(Kind::Meta, &merged), crate::seal::State::Sealed);
+        o.functions[2].name = Some("other".into());
+        assert!(merge3(&a.encode_sealed(), &o.encode_sealed(), &t.encode_sealed()).unwrap_err().0.contains("function 00402000"));
     }
 
     #[test]

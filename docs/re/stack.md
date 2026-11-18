@@ -109,7 +109,10 @@ functions of `jgl/overrides.toml` too. The audit builds have no
 overrides, so a new hand-written function leaves their logs as they were,
 and only the analysis runs (about a minute, configuring the build
 included); the tester's overrides suite refuses a hand-written function
-that `kept.toml` lacks.
+that `kept.toml` lacks. The file is sealed: it records the game the audit
+played and each session's definition, `tools/tests/kept.sh --check` says
+which sessions it is stale for, and git merges two branches' entry by entry
+(`docs/testing.md`, "Generated data files").
 
 ## Results
 

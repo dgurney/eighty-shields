@@ -10,16 +10,30 @@
 # for heavy work (tools/tests/heavy.sh), the build too.
 #
 #   tools/tests/kept.sh [<audit build>]
+#   tools/tests/kept.sh --check
 #
 # By default build-audit, configured with -DCIV3_STACK_AUDIT=ON
 # -DCIV3_OVERRIDES=OFF; it plays the install it was configured with
 # (CIV3_DIR).
+#
+# The file is sealed (recomp sealed, tools/tester/crates/recomp/src/seal.rs):
+# it holds the digest of its content, the game the audit played and each
+# session's definition then, and ctest and every tester run fail on a file
+# that this did not write. Never edit it by hand. --check checks the seal
+# without running the audit, and says which sessions it is stale for (added,
+# changed or gone since), which it does not fail on. Git merges two branches'
+# with `recomp merge3` (tools/hooks/merge-driver), entry by entry, and leaves
+# it in conflict only where both changed one entry differently: then take one
+# side and run this.
 # Bash reads a script as it runs it: as one command, this one is read
 # whole first, so that editing it during a run does not change the run.
 {
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
+if [[ ${1:-} == --check ]]; then
+	exec "$repo/tools/tests/recomp.sh" sealed "$repo/tools/tester/data/kept.toml"
+fi
 # Under the lock, the build too, which runs this again with the same
 # arguments: before they are parsed.
 civ3r_writes=("${1:-build-audit}")

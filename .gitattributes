@@ -1,1 +1,9 @@
-tools/tester/data/*.meta binary diff=recomp
+# The generated data files, which only their generators write (AGENTS.md,
+# "Tools"; recomp sealed checks their seals): git merges them with their
+# generators (tools/hooks/merge-driver, merge=recomp, which
+# tools/hooks/install.sh registers), and without that driver as it would
+# otherwise: the binary ones in conflict. `git diff` shows a .meta file a
+# function to a line with diff.recomp.textconv (docs/re/install.md).
+tools/tester/data/*.meta binary diff=recomp merge=recomp
+tools/tester/data/ranges.bin binary merge=recomp
+tools/tester/data/kept.toml merge=recomp

@@ -32,6 +32,18 @@
 # (tools/tester/README.md, "Real values"). A session recorded by a shadow build
 # from before the stamp has none, which the merge refuses.
 #   tools/tests/ranges.sh <build> <out> [--sessions=<session>,...] [--merged=<file>]
+#   tools/tests/ranges.sh --check
+#
+# ranges.bin is sealed (recomp sealed, tools/tester/crates/recomp/src/seal.rs):
+# it holds the digest of its content, the game binaries it was recorded on and
+# each session's definition when recorded, and ctest and every tester run fail
+# on a record that recomp ranges merge did not write, which also takes only such
+# records to merge onto. --check checks the seal without recording, and says
+# which sessions were recorded under another definition than today's, which it
+# does not fail on: their values stay real values. Git merges two branches'
+# records with `recomp merge3` (tools/hooks/merge-driver): the union, with what
+# the ancestor had counted once. So a branch records its sessions onto its own
+# ranges.bin, and a merge or rebase needs nothing more.
 #
 # The walks of the game's state, which record its objects' fields, run at
 # each value hash and every CIV3R_RANGES_EVERY hand-written calls (200000
@@ -41,7 +53,11 @@
 # whole first, so that editing it during a run does not change the run.
 {
 set -euo pipefail
-usage="usage: $0 <build> <out> [--sessions=<session>,...] [--merged=<file>]"
+if [[ $# == 1 && $1 == --check ]]; then
+	repo=$(cd "$(dirname "$0")/../.." && pwd)
+	exec "$repo/tools/tests/recomp.sh" sealed "$repo/tools/tester/data/ranges.bin"
+fi
+usage="usage: $0 <build> <out> [--sessions=<session>,...] [--merged=<file>] | --check"
 build=${1:?$usage}
 out=${2:?$usage}
 shift 2

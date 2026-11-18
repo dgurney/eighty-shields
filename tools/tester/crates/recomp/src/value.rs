@@ -310,6 +310,16 @@ impl<'a> Reader<'a> {
         Reader { data, at: 0 }
     }
 
+    /// How many bytes it has read.
+    pub fn position(&self) -> usize {
+        self.at
+    }
+
+    /// Passes over `n` bytes, which the caller has checked are there.
+    pub fn skip(&mut self, n: usize) {
+        self.at += n;
+    }
+
     pub fn byte(&mut self) -> Res<u8> {
         let b = *self
             .data

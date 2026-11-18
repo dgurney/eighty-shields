@@ -59,4 +59,7 @@ done
 ```
 
 `git config diff.recomp.textconv "tools/tests/recomp.sh dump"` makes `git diff` show a
-change to a `.meta` file a function to a line (`.gitattributes`).
+change to a `.meta` file a function to a line (`.gitattributes`). The files are
+sealed, as `trim-ghidra` writes them, and git merges two branches' function by
+function and jump by jump (`docs/testing.md`, "Generated data files"): an entry
+both changed differently is a conflict, which an export settles.

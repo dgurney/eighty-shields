@@ -4,7 +4,9 @@
 # and Boat's snapshot, and only an input changes it; pre-push wants the gate's
 # receipts for a push to main that touches the gate's paths, and only then;
 # pre-commit refuses each thing the repository never holds; the agents'
-# PreToolUse hook refuses what gets past the hooks and passes ordinary commands.
+# PreToolUse hook refuses what gets past the hooks and passes ordinary commands;
+# install.sh sets the repository's settings. The merge driver and pre-commit's
+# seal check, which need the recompiler, are tools/tests/merge_test.sh's.
 # It needs no install and no network. ctest runs it (CMakeLists.txt).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -266,6 +268,19 @@ echo 'BEGIN {' >"$tmp/broken/agent-bash.awk"
 status=0
 echo '{"tool_input":{"command":"git commit -n"}}' | "$tmp/broken/agent-bash.sh" 2>/dev/null || status=$?
 check "a broken check refuses nothing (exit 1)" [ "$status" = 1 ]
+
+# install.sh: the hooks and the generated data files' merge driver, in the
+# repository's own configuration; a setting someone set otherwise stays.
+inst=$tmp/install-sh
+mkdir -p "$inst/tools"
+cp -R "$repo/tools/hooks" "$inst/tools/hooks"
+git -C "$inst" init -q -b main
+git -C "$inst" config merge.recomp.name custom
+"$inst/tools/hooks/install.sh" 2>"$tmp/install.err"
+check "install.sh sets core.hooksPath" [ "$(git -C "$inst" config core.hooksPath)" = tools/hooks ]
+check "install.sh registers the merge driver" [ "$(git -C "$inst" config merge.recomp.driver)" = "tools/hooks/merge-driver %O %A %B %P" ]
+check "install.sh leaves a setting someone set" [ "$(git -C "$inst" config merge.recomp.name)" = custom ]
+check "and says so" grep -q 'merge.recomp.name is custom here' "$tmp/install.err"
 
 if ((failures)); then
 	echo "$failures failed"

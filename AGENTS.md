@@ -116,7 +116,7 @@ receipt, or both an `overrides` and a `selfcheck` one, for the pushed tree.
 | What values do real games give hand-written functions (`ranges.bin`), and is the record stale for a new one? | `tools/tests/ranges.sh <build> <out>`; the verdict without a run: `tools/tests/recomp.sh ranges unrecorded` | `tools/tester/README.md`, "Real values" |
 | What do the sessions run, and which hand-written functions do they miss? | `tools/tests/coverage.sh <build> <out>` | `docs/ARCHITECTURE.md`, "Testing aids" |
 | What reads dead stack, scratch registers or unset heap, and does it change the game? | `tools/tests/tool.sh golden audit`, `stack-poison.sh`, `stack-bisect.sh` | `docs/re/stack.md`, `docs/re/heap.md` |
-| What does a hand-written function keep of its original's frame (`kept.toml`)? | `tools/tests/kept.sh` | `docs/re/stack.md`, "The runs" |
+| What does a hand-written function keep of its original's frame (`kept.toml`)? | `tools/tests/kept.sh`; its seal and staleness without a run: `tools/tests/kept.sh --check` | `docs/re/stack.md`, "The runs" |
 | Do `areas.toml`'s `done` and `rest` match the code and the issues? | `tools/tests/areas-issues.sh` | "Tools" below |
 | Does every address have one name, and every name one address? | `recomp names <exe>` (ctest's `names_unique`) | `docs/testing.md`, "The instruments" |
 | How fast does a build play, and does it play the same game? | `tools/tests/bench.sh <build> [session ...]` | its header |
@@ -214,6 +214,10 @@ receipt, or both an `overrides` and a `selfcheck` one, for the pushed tree.
   --manifest-path tools/tester/Cargo.toml`. `tools/tests/tool.sh` runs its commands
   around the golden master (`golden`, `savediff`, `savedebug`, `control`) without
   building the generators.
+- **Generated data files** (`tools/tester/data/kept.toml`, `ranges.bin`, `*.meta`) are
+  written and merged only by their generators, never by hand: the gate checks their
+  seals (`recomp sealed`), and git merges two branches' with the generators once
+  `tools/hooks/install.sh` has run (`docs/testing.md`, "Generated data files").
 - **Closing an area's issue:** set its subsystem's `done` or `rest` in
   `tools/tester/data/areas.toml` (jgl.dll's parts: `jgl-areas.toml`), then run
   `tools/tests/areas-issues.sh`, which checks them against `recomp report --check`

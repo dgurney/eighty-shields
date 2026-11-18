@@ -10,13 +10,25 @@
 //! game knows them, and the merge resolves those names at once through the same
 //! checkout's overrides.toml. `recomp ranges convert` writes a record of an older
 //! format, which named them, in this one.
+//!
+//! The file ends in its seal (seal.rs), before which a section of its inputs: the
+//! game's binaries it was recorded on and each session's definition then (Inputs).
+//! A merge takes only records that their generator wrote: sealed, of before the seal
+//! (seal::UNSEALED), or of the formats before this one. `recomp merge3`, git's merge
+//! of two branches' records (tools/hooks/merge-driver), is three.rs.
+
+mod three;
 
 use crate::keys::{self, Input as Key, Keys};
 use crate::overrides;
 use crate::pe::Image;
+use crate::seal::{Kind, Seal, Verdict};
 use crate::stamp::{self, Stamp};
 use crate::util::{RecompileError, Res, data_dir, repo_root};
+use crate::value::{Reader, put_uleb};
 use std::collections::{BTreeMap, BTreeSet};
+
+pub use three::merge3;
 
 const MAGIC: &[u8; 8] = b"CIV3RNG3";
 /// The formats before, which keyed functions and inputs by name: CIV3RNG1 without
@@ -25,6 +37,12 @@ const NAMED_MAGIC: &[u8; 8] = b"CIV3RNG2";
 const LEGACY_MAGIC: &[u8; 8] = b"CIV3RNG1";
 /// The section of the record itself (record.rs); the stamp's is stamp::TAG.
 const RECORD: u64 = 1;
+/// The seal's section, the file's last.
+const SEAL: u64 = 3;
+/// The inputs' section.
+const INPUTS: u64 = 4;
+pub const GENERATOR: &str = "recomp ranges merge";
+pub const VERSION: u64 = 1;
 const GENERATED: &str = "tools/tests/ranges.sh (recomp ranges merge): the golden master's sessions' values of the hand-written functions' inputs";
 
 pub fn dump(data: &[u8]) -> Option<Res<String>> {
@@ -32,7 +50,9 @@ pub fn dump(data: &[u8]) -> Option<Res<String>> {
         let keys = Keys::load(&repo_root())?;
         let (text, sessions) = unpack(data, &keys)?;
         let stamp = stamp_of(data)?.summary(&stamp::session_list(&repo_root())?);
-        Ok(format!("# {sessions} sessions\n{stamp}{text}"))
+        let inputs = inputs_of(data)?.map_or_else(|| "# inputs: none recorded\n".to_owned(), |i| i.summary());
+        let seal = crate::seal_text(crate::seal::split(Kind::Ranges, data)?.1);
+        Ok(format!("# {sessions} sessions\n# {seal}{inputs}{stamp}{text}"))
     })
 }
 
@@ -51,7 +71,8 @@ pub fn functions_of(data: &[u8]) -> Res<BTreeSet<stamp::Function>> {
     Ok(text.lines().filter_map(|l| l.strip_prefix("function\t")).filter_map(|rest| keys.function(rest.split('\t').next()?)).collect())
 }
 
-/// A record's file: the magic, then each section's tag, length and bytes.
+/// A record's file: the magic, then each section's tag, length and bytes, and last
+/// the seal of those.
 fn file(sections: &[(u64, Vec<u8>)]) -> Vec<u8> {
     let mut out = Writer { body: MAGIC.to_vec(), ..Writer::default() };
     for (tag, body) in sections {
@@ -59,7 +80,147 @@ fn file(sections: &[(u64, Vec<u8>)]) -> Vec<u8> {
         out.u(body.len() as u64);
         out.body.extend_from_slice(body);
     }
+    let seal = Seal::of(Kind::Ranges, &out.body).block();
+    out.u(SEAL);
+    out.u(seal.len() as u64);
+    out.body.extend(seal);
     out.body
+}
+
+/// The file's bytes before its seal, and the seal's, none in a record of before it.
+pub fn split_seal(data: &[u8]) -> Res<(&[u8], Option<&[u8]>)> {
+    let Some(body) = data.strip_prefix(MAGIC) else {
+        return Ok((data, None));
+    };
+    let spans = section_spans(body)?;
+    match spans.iter().position(|s| s.0 == SEAL) {
+        None => Ok((data, None)),
+        Some(k) if k + 1 == spans.len() => {
+            let (_, head, start, end) = spans[k];
+            Ok((&data[..MAGIC.len() + head], Some(&body[start..end])))
+        }
+        Some(_) => Err(RecompileError("the record has sections after its seal".into())),
+    }
+}
+
+/// What the record was made from, as far as the check can tell without recording: each
+/// game binary's MD5, by its file, from the metadata the shadow build was held to
+/// (metadata.rs), and each session's definition when it was recorded, as the
+/// stack audit's key has it (civ3_golden::key::definition). A session of the stamp
+/// without one is of a record converted at the seal; an empty one is unknown, as both
+/// sides of a merge recorded the session again under other definitions.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Inputs {
+    pub games: BTreeMap<String, String>,
+    pub sessions: BTreeMap<String, String>,
+}
+
+impl Inputs {
+    fn pack(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        for map in [&self.games, &self.sessions] {
+            put_uleb(&mut out, map.len() as u64);
+            for (k, v) in map {
+                for text in [k, v] {
+                    put_uleb(&mut out, text.len() as u64);
+                    out.extend_from_slice(text.as_bytes());
+                }
+            }
+        }
+        out
+    }
+
+    fn parse(data: &[u8]) -> Res<Inputs> {
+        let mut r = Reader::new(data);
+        let mut maps = [BTreeMap::new(), BTreeMap::new()];
+        for map in &mut maps {
+            for _ in 0..r.uleb()? {
+                let k = r.text()?;
+                map.insert(k, r.text()?);
+            }
+        }
+        if r.position() != data.len() {
+            return Err(RecompileError("the record's inputs have bytes after their end".into()));
+        }
+        let [games, sessions] = maps;
+        Ok(Inputs { games, sessions })
+    }
+
+    fn summary(&self) -> String {
+        let games: Vec<String> = self.games.iter().map(|(f, m)| format!("{f} {m}")).collect();
+        format!("# inputs: {}; {} sessions' definitions\n", games.join(", "), self.sessions.len())
+    }
+
+    /// Today's games, from the metadata.
+    fn games_today(root: &std::path::Path) -> Res<BTreeMap<String, String>> {
+        crate::module::MODULES.iter().map(|m| Ok((m.file.to_owned(), crate::kept::game_md5(root, m.file)?))).collect()
+    }
+}
+
+/// The record's inputs: none in a record of before them.
+pub fn inputs_of(data: &[u8]) -> Res<Option<Inputs>> {
+    match data.strip_prefix(MAGIC) {
+        Some(body) => sections(body)?.get(&INPUTS).map(|s| Inputs::parse(s)).transpose(),
+        None => Ok(None),
+    }
+}
+
+/// The golden master's sessions' definitions today, by name.
+fn definitions(root: &std::path::Path) -> Res<BTreeMap<String, String>> {
+    let sessions = civ3_golden::sessions::load(root).map_err(RecompileError)?;
+    sessions.iter().map(|s| Ok((s.name.clone(), civ3_golden::key::definition(s, root).map_err(RecompileError)?))).collect()
+}
+
+/// What the record says of its inputs against the repository's: an error for other
+/// game binaries; a note for the sessions recorded under a definition other than
+/// today's, or one it does not record, whose values are real values all the same.
+pub fn check_inputs(data: &[u8], root: &std::path::Path) -> Res<Verdict> {
+    let mut v = Verdict::default();
+    let inputs = inputs_of(data)?.unwrap_or_default();
+    let today = Inputs::games_today(root)?;
+    if inputs.games != today {
+        v.errors.push(format!("it was recorded on the game binaries {:?}, not the metadata's {today:?}: {}", inputs.games, Kind::Ranges.remake()));
+    }
+    // Of the sessions recorded that today's list has.
+    let definitions = definitions(root)?;
+    let stamp = stamp_of(data)?;
+    let recorded: BTreeMap<String, String> = stamp.session_names().filter_map(|s| definitions.get(s).map(|d| (s.clone(), d.clone()))).collect();
+    let mut held = inputs.sessions.clone();
+    held.retain(|s, _| recorded.contains_key(s));
+    let stale = crate::kept::stale_sessions(&held, &recorded, false);
+    if !stale.is_empty() {
+        v.notes.push(format!("of the sessions recorded, {stale} (their values stay real values; tools/tests/ranges.sh records them again)"));
+    }
+    Ok(v)
+}
+
+/// Whether a merge takes the record as one its generator wrote (seal.rs): sealed, of
+/// before the seal, or of a format before this one, which no seal had.
+fn intact(path: &str, data: &[u8]) -> Res<()> {
+    if !data.starts_with(MAGIC) {
+        return Ok(());
+    }
+    match crate::seal::state(Kind::Ranges, data) {
+        crate::seal::State::Sealed | crate::seal::State::Unsealed | crate::seal::State::Older(_) => Ok(()),
+        crate::seal::State::Broken(why) => Err(RecompileError(format!("{path}: {why}: a merge takes only records that recomp ranges merge wrote"))),
+    }
+}
+
+/// The one-time conversion (seal.rs): the record of before the seal, its sections'
+/// bytes as they were, then the inputs (the metadata's games, no sessions'
+/// definitions, which it did not record) and the seal.
+pub fn convert_unsealed(data: &[u8]) -> Res<Vec<u8>> {
+    let body = data.strip_prefix(MAGIC).ok_or_else(|| RecompileError("ranges.bin is not of this format".into()))?;
+    let mut sections: Vec<(u64, Vec<u8>)> = sections(body)?.into_iter().map(|(t, s)| (t, s.to_vec())).collect();
+    if sections.iter().any(|s| s.0 == INPUTS || s.0 == SEAL) {
+        return Err(RecompileError("ranges.bin has inputs or a seal already".into()));
+    }
+    sections.push((INPUTS, Inputs { games: Inputs::games_today(&repo_root())?, sessions: BTreeMap::new() }.pack()));
+    let out = file(&sections);
+    if !out.starts_with(data) {
+        return Err(RecompileError("ranges.bin would change in more than its inputs and seal: not the writer's".into()));
+    }
+    Ok(out)
 }
 
 /// A bound of a field: as a session wrote it, an integer or a float. A float that
@@ -704,30 +865,31 @@ fn unpack(data: &[u8], keys: &Keys) -> Res<(String, u64)> {
 /// A record's sections after its magic, by tag: each a LEB128 tag and length, then
 /// that many bytes. A reader leaves out the sections it does not know, so a later
 /// format adds one without a conversion.
-fn sections(mut data: &[u8]) -> Res<BTreeMap<u64, &[u8]>> {
-    fn uleb(data: &mut &[u8]) -> Res<u64> {
-        let (mut v, mut shift) = (0u64, 0);
-        loop {
-            let (&b, rest) = data.split_first().ok_or_else(|| RecompileError("the record ends early".into()))?;
-            *data = rest;
-            v |= u64::from(b & 0x7f) << shift;
-            if b < 0x80 {
-                return Ok(v);
-            }
-            shift += 7;
-        }
-    }
+fn sections(data: &[u8]) -> Res<BTreeMap<u64, &[u8]>> {
     let mut out = BTreeMap::new();
-    while !data.is_empty() {
-        let (tag, n) = (uleb(&mut data)?, uleb(&mut data)? as usize);
-        if n > data.len() {
-            return Err(RecompileError(format!("the record's section {tag} ends early")));
-        }
-        let (section, rest) = data.split_at(n);
-        if out.insert(tag, section).is_some() {
+    for (tag, _, start, end) in section_spans(data)? {
+        if out.insert(tag, &data[start..end]).is_some() {
             return Err(RecompileError(format!("the record has two sections {tag}")));
         }
-        data = rest;
+    }
+    Ok(out)
+}
+
+/// The sections in their order: each one's tag, where its tag starts, and where its
+/// bytes start and end.
+fn section_spans(data: &[u8]) -> Res<Vec<(u64, usize, usize, usize)>> {
+    let mut r = Reader::new(data);
+    let mut out = Vec::new();
+    while r.position() < data.len() {
+        let head = r.position();
+        let short = |_| RecompileError("the record ends early".into());
+        let (tag, n) = (r.uleb().map_err(short)?, r.uleb().map_err(short)? as usize);
+        let start = r.position();
+        if n > data.len() - start {
+            return Err(RecompileError(format!("the record's section {tag} ends early")));
+        }
+        out.push((tag, head, start, start + n));
+        r.skip(n);
     }
     Ok(out)
 }
@@ -1168,12 +1330,13 @@ fn older(keys: &mut Keys, arg: Option<&String>) -> Res<()> {
 }
 
 /// A record's file as text with today's names (canonical), how many sessions it
-/// sums and its stamp.
-fn read_record(path: &str, keys: &Keys) -> Res<(String, u64, Stamp)> {
+/// sums, its stamp and its inputs: of a record that its generator wrote (`intact`).
+fn read_record(path: &str, keys: &Keys) -> Res<(String, u64, Stamp, Option<Inputs>)> {
     let located = |e: RecompileError| RecompileError(format!("{path}: {}", e.0));
     let data = std::fs::read(path).map_err(|e| RecompileError(format!("{path}: {e}")))?;
+    intact(path, &data)?;
     let (text, n) = unpack(&data, keys).map_err(located)?;
-    Ok((canonical(&text, keys).map_err(located)?, n, stamp_of(&data).map_err(located)?))
+    Ok((canonical(&text, keys).map_err(located)?, n, stamp_of(&data).map_err(located)?, inputs_of(&data).map_err(located)?))
 }
 
 /// A session's record without its `stamp` lines, and the functions they name: the
@@ -1233,23 +1396,38 @@ fn merge(argv: &[String]) -> Res<()> {
         }
         k += 1;
     }
-    // The sessions' stamps replace those the records merged onto have of them.
+    // The sessions' stamps and definitions replace those the records merged onto have
+    // of them; those are of the game binaries the metadata has today.
     let mut stamp = Stamp::default();
+    let root = repo_root();
+    let mut inputs = Inputs { games: Inputs::games_today(&root)?, sessions: BTreeMap::new() };
     let onto: Vec<(String, String, u64)> = onto
         .into_iter()
         .map(|path| {
-            let (text, n, s) = read_record(&path, &keys)?;
+            let (text, n, s, i) = read_record(&path, &keys)?;
             stamp.join(s);
+            if let Some(i) = i {
+                if i.games != inputs.games {
+                    return Err(RecompileError(format!("{path}: recorded on the game binaries {:?}, not the metadata's {:?}", i.games, inputs.games)));
+                }
+                inputs.sessions.extend(i.sessions);
+            }
             Ok((path, text, n))
         })
         .collect::<Res<_>>()?;
+    let definitions = definitions(&root)?;
     let sessions: Vec<(String, String)> = sessions
         .into_iter()
         .map(|path| {
             let located = |e: RecompileError| RecompileError(format!("{path}: {}", e.0));
             let text = std::fs::read_to_string(&path).map_err(|e| RecompileError(format!("{path}: {e}")))?;
             let (text, set) = session_stamp(&text, &keys).map_err(located)?;
-            stamp.set(&session_name(&path), set);
+            let name = session_name(&path);
+            match definitions.get(&name) {
+                Some(d) => inputs.sessions.insert(name.clone(), d.clone()),
+                None => inputs.sessions.remove(&name),
+            };
+            stamp.set(&name, set);
             let text = canonical(&text, &keys).map_err(located)?;
             Ok((path, text))
         })
@@ -1306,10 +1484,12 @@ fn merge(argv: &[String]) -> Res<()> {
     }
     let list: BTreeSet<String> = stamp::session_list(&repo_root())?.into_iter().collect();
     say("sessions golden-sessions.txt no longer has dropped from the stamp", &stamp.retain_sessions(&list));
+    inputs.sessions.retain(|s, _| stamp.has_session(s));
     let mut sections = vec![(RECORD, record.section(&keys)?)];
     if !stamp.is_empty() {
         sections.push((stamp::TAG, stamp.pack()));
     }
+    sections.push((INPUTS, inputs.pack()));
     std::fs::write(&out, file(&sections)).map_err(|e| RecompileError(format!("{out}: {e}")))?;
     eprintln!("{out}: {} sessions, {} walks, {} calls, {} functions, {} bases", record.sessions, record.walks, record.calls, record.functions.len(), record.bases.len());
     eprint!("{}", stamp.summary(&list.into_iter().collect::<Vec<_>>()));
@@ -1338,7 +1518,7 @@ fn convert(argv: &[String]) -> Res<()> {
 /// A record's text, as the sessions write theirs, with its count of sessions first: to
 /// compare two records.
 fn text(path: &str) -> Res<()> {
-    let (text, sessions, _) = read_record(path, &Keys::load(&repo_root())?)?;
+    let (text, sessions, _, _) = read_record(path, &Keys::load(&repo_root())?)?;
     println!("sessions\t{sessions}");
     print!("{text}");
     Ok(())

@@ -67,6 +67,46 @@ impl Stamp {
         self.sessions.is_empty()
     }
 
+    pub fn session_names(&self) -> impl Iterator<Item = &String> {
+        self.sessions.keys()
+    }
+
+    pub fn has_session(&self, session: &str) -> bool {
+        self.sessions.contains_key(session)
+    }
+
+    /// The functions that some session was recorded against.
+    pub fn functions(&self) -> BTreeSet<Function> {
+        self.sessions.values().flatten().copied().collect()
+    }
+
+    /// Two sides' stamps of the ancestor's `a` (`recomp merge3`, ranges/three.rs), each
+    /// session's: as the side that recorded it again has it; gone where a side dropped
+    /// it from its list; and where both recorded it again, against the functions of
+    /// either recording, both of whose values the merge keeps. The functions of
+    /// `dropped`, whose values a side dropped, are in none.
+    pub fn merge3(a: &Stamp, o: &Stamp, t: &Stamp, dropped: &BTreeSet<Function>) -> Stamp {
+        let names: BTreeSet<&String> = a.sessions.keys().chain(o.sessions.keys()).chain(t.sessions.keys()).collect();
+        let mut out = Stamp::default();
+        for name in names {
+            let (sa, so, st) = (a.sessions.get(name), o.sessions.get(name), t.sessions.get(name));
+            let set = match crate::kept::three_way(sa, so, st) {
+                Some(set) => set,
+                // Both recorded it again (or one dropped it while the other recorded it
+                // again: gone, as the list no longer has it).
+                None => match (so, st) {
+                    (Some(so), Some(st)) => Some(so | st),
+                    _ => None,
+                },
+            };
+            if let Some(mut set) = set {
+                set.retain(|f| !dropped.contains(f));
+                out.sessions.insert(name.clone(), set);
+            }
+        }
+        out
+    }
+
     /// The distinct sets, with the sessions of each, in the sessions' order.
     fn sets(&self) -> Vec<(&BTreeSet<Function>, Vec<&str>)> {
         let mut out: Vec<(&BTreeSet<Function>, Vec<&str>)> = Vec::new();
@@ -261,6 +301,26 @@ mod tests {
         assert_eq!(s.lacking(&["new".to_owned()], (0, 1)), vec!["new"]);
         s.retain_functions(|f| f.1 != 1);
         assert_eq!(s.lacking(&list, (0, 1)), vec!["a", "b"]);
+    }
+
+    // Of two sides' stamps: a session one recorded again is that side's; one both
+    // recorded again has the functions of both; one a side dropped goes; a function a
+    // side dropped is in none.
+    #[test]
+    fn two_sides_stamps_merge() {
+        let stamp = |ss: &[(&str, &[Function])]| {
+            let mut s = Stamp::default();
+            for (name, fs) in ss {
+                s.set(name, set(fs));
+            }
+            s
+        };
+        let a = stamp(&[("a", &[(0, 1)]), ("b", &[(0, 1)]), ("c", &[(0, 1)]), ("gone", &[(0, 1)])]);
+        let o = stamp(&[("a", &[(0, 1), (0, 2)]), ("b", &[(0, 1), (0, 2)]), ("c", &[(0, 1)]), ("new", &[(0, 1)])]);
+        let t = stamp(&[("a", &[(0, 1)]), ("b", &[(0, 1), (0, 3)]), ("c", &[(0, 1), (0, 9)]), ("gone", &[(0, 1)])]);
+        let m = Stamp::merge3(&a, &o, &t, &set(&[(0, 9)]));
+        assert_eq!(m, stamp(&[("a", &[(0, 1), (0, 2)]), ("b", &[(0, 1), (0, 2), (0, 3)]), ("c", &[(0, 1)]), ("new", &[(0, 1)])]));
+        assert_eq!(Stamp::merge3(&a, &t, &o, &set(&[(0, 9)])), m);
     }
 
     // Of the functions the record has no values of: one some session's stamp lacks

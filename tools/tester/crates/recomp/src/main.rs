@@ -8,7 +8,9 @@
 //! the value hash leaves out, `recomp ranges` the record of real games' values, `recomp
 //! names` the check of one name per address (unique.rs), `recomp handwritten-sources <repo> [<module>]` the hand-written
 //! code's files, a line each, `recomp trim-ghidra` the metadata of a
-//! Ghidra export, and `recomp dump <file>` any of the binary files as text.
+//! Ghidra export, `recomp sealed` the check of the generated data files' seals and
+//! `recomp merge3` git's merge of them (seal.rs), and `recomp dump <file>` any of the
+//! binary files as text.
 
 use civ3_recomp::args::Args;
 use civ3_recomp::cfg::Program;
@@ -237,7 +239,7 @@ fn trim(argv: &[String]) -> Res<()> {
     };
     let md5 = format!("{:x}", Md5::digest(read_file(binary)?));
     let meta = trim_ghidra(&read_text(export)?, &md5)?;
-    std::fs::write(dst, meta.encode()).map_err(|e| RecompileError(format!("{dst}: {e}")))
+    std::fs::write(dst, meta.encode_sealed()).map_err(|e| RecompileError(format!("{dst}: {e}")))
 }
 
 fn exit_of(result: Res<()>) -> i32 {
@@ -266,6 +268,9 @@ usage: recomp --input <pe> --metadata <meta> --prefix <prefix> --out <dir> [--ov
        recomp names <exe>
        recomp handwritten-sources <repo> [jgl.dll]
        recomp trim-ghidra <export> <binary> <meta>
+       recomp sealed [<file>...]
+       recomp sealed --convert
+       recomp merge3 <ancestor> <ours> <theirs> <path>
        recomp dump <file>";
 
 fn main() {
@@ -298,6 +303,8 @@ fn main() {
             0
         }
         Some("trim-ghidra") => exit_of(trim(rest)),
+        Some("sealed") => civ3_recomp::seal::main(rest),
+        Some("merge3") => civ3_recomp::seal::merge3_main(rest),
         Some("dump") if rest.len() == 1 => match civ3_recomp::dump_file(&rest[0]) {
             Ok(text) => {
                 print!("{text}");

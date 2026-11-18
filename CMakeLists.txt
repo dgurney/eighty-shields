@@ -654,6 +654,13 @@ add_test(NAME evidence COMMAND "${RECOMP}" evidence "${CIV3_EXE}" "${CIV3_JGL}")
 # metadata, the tester's tables and the hand-written code's constants (recomp
 # names, tools/tester/crates/recomp/src/unique.rs).
 add_test(NAME names_unique COMMAND "${RECOMP}" names "${CIV3_EXE}")
+# The generated data files (kept.toml, ranges.bin, the .meta files) are their
+# generators' (recomp sealed), and git merges them with their generators
+# (tools/hooks/merge-driver), as a temporary repository shows (#398).
+add_test(NAME sealed COMMAND "${RECOMP}" sealed)
+if(NOT WIN32)
+	add_test(NAME merge_drivers COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/merge_test.sh" "${RECOMP}" "${CIV3_EXE}")
+endif()
 # Hand-written code writes guest memory with the host's functions only through
 # the helpers that tell the audits (#368).
 add_executable(raw_writes_test tools/tests/raw_writes.cpp)

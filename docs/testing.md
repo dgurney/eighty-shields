@@ -99,9 +99,10 @@ records as `inputs:`.
 ### The hooks
 
 `tools/hooks/install.sh` sets `core.hooksPath` to `tools/hooks` in the
-repository's shared configuration, so each worktree runs its own checkout's hooks;
-configure runs it in a git checkout, and leaves a `core.hooksPath` set to something
-else as it is, saying so. Its settings are a list, one a line. The hooks need
+repository's shared configuration, so each worktree runs its own checkout's hooks,
+and registers the generated data files' merge driver ("Generated data files"
+below); configure runs it in a git checkout, and leaves a setting that holds
+something else as it is, saying so. Its settings are a list, one a line. The hooks need
 nothing built:
 
 - `pre-push` refuses a push to `main` whose changes against what the remote has
@@ -114,7 +115,9 @@ nothing built:
   256 bytes or more with the bytes of a file of the game install (`CIV3_DIR`, else
   `game_gog`; the player's saves in its `Saves/` excepted; skipped without an
   install), and a binary over 256 KiB outside `saves/`,
-  `tools/tester/data/ranges.bin` and `tools/tester/data/*.meta`.
+  `tools/tester/data/ranges.bin` and `tools/tester/data/*.meta`. Where this
+  checkout's recompiler is built (`tools/tester/target`), it also refuses a staged
+  generated data file whose seal fails; otherwise ctest and the tester do.
 
 The agents' `PreToolUse` hook of their shell tool (`.claude/settings.json`,
 `.codex/hooks.json`) runs `tools/hooks/agent-bash.sh`, which refuses a command line
@@ -125,8 +128,40 @@ message, a here-document or an `echo` that names them passes; it misses aliases,
 scripts that run git and commands made at run time. Codex runs its `PreToolUse`
 hook for shell commands and unified exec, but not for every tool, and only once
 its `/hooks` has trusted it, as for the stop hook. A check that fails refuses
-nothing. `tools/tests/hooks_test.sh` (ctest's `hooks`) checks the key, the hooks
-and the agents' hook on repositories of its own.
+nothing. `tools/tests/hooks_test.sh` (ctest's `hooks`) checks the key, the hooks,
+`install.sh` and the agents' hook on repositories of their own.
+
+### Generated data files
+
+`tools/tester/data/kept.toml` (`tools/tests/kept.sh`), `ranges.bin`
+(`tools/tests/ranges.sh`) and the `.meta` files (`recomp trim-ghidra`,
+`docs/re/install.md`) are written by their generators, never by hand
+(`tools/tester/crates/recomp/src/seal.rs`). Each carries a seal: its generator's
+name and version, and the SHA-256 of the rest of the file. kept.toml and
+ranges.bin also record the game binaries they were made from, which must be
+the metadata's, and each session's definition when it was audited or recorded
+(the part of the stack audit's cache key that the repository gives:
+`crates/golden/src/key.rs`). `recomp sealed` (ctest's `sealed`, and every
+tester run at its start) fails on a file whose seal is not of its content, of
+another version of its generator, or of other game binaries, naming the command
+that writes it again; it notes, without failing, the sessions a file is stale for
+(added, changed or gone since), as a committed save or session needs no new
+audit or recording. `tools/tests/kept.sh --check` and `tools/tests/ranges.sh
+--check` check one file. Nothing seals a file as it is: `recomp sealed
+--convert` sealed the files of before the seal once, and only those, by their
+digests.
+
+Git merges them with their generators once `install.sh` has run: `.gitattributes`
+gives them `merge=recomp`, `tools/hooks/merge-driver`, which runs `recomp merge3`
+on the ancestor's, ours and theirs, in a rebase too, and seals the result. The
+record of real values merges as the union of what each side added to the
+ancestor's, the ancestor's counted once; kept.toml and the metadata merge
+entry by entry, by function (and jump). Where both sides changed one entry
+differently, or corrected one field's layout differently, the driver says so and
+leaves the file in conflict, as ours: take one side and run its generator.
+Without the driver git merges them as before, the binary ones in conflict.
+`tools/tests/merge_test.sh` (ctest's `merge_drivers`) merges and rebases two
+branches of a repository of its own, whose files the real recompiler writes.
 
 ## The instruments
 
@@ -179,7 +214,10 @@ so take the machine's lock.
   on one no session calls unless `tools/tester/data/unrecorded.toml` says why,
   with evidence. `tools/tests/recomp.sh ranges unrecorded` prints that verdict
   without a run. Boat's `ranges` mode makes the build and the record there
-  (below).
+  (below). The file is sealed, and git merges two branches' records with
+  `recomp merge3` ("Generated data files" above): a branch records its own
+  sessions onto its own `ranges.bin`, and a merge or rebase needs nothing more.
+  `--check` checks the seal without recording.
 - **Coverage:** `tools/tests/coverage.sh <build> <out>`, on a
   `-DCIV3_COVERAGE=ON` build, lists what the golden master's sessions run, by area
   and by session, and the hand-written functions that no session reaches, which
@@ -198,7 +236,9 @@ so take the machine's lock.
 - **What hand-written functions keep:** `tools/tests/kept.sh [<audit build>]`
   writes `tools/tester/data/kept.toml` from the stack audit's runs; the overrides
   suite refuses a hand-written function that it lacks (`docs/re/stack.md`, "The
-  runs").
+  runs"). The file is sealed, and git merges it entry by entry ("Generated data
+  files" above); `--check` checks the seal and lists the sessions it is stale for
+  without running the audit.
 - **Areas' issues:** `tools/tests/areas-issues.sh` checks the subsystems' `done`
   and `rest` in `tools/tester/data/areas.toml`, and jgl.dll's parts' in
   `tools/tester/data/jgl-areas.toml`, against `recomp report --check`
