@@ -93,34 +93,35 @@ const SHAKE: &str = "rand only through screen_shake (0x004f0660), behind the ani
 
 pub const DRAWS: &[Draw] = &[
     // The diplomacy screen and the AI's meetings, which open it.
-    d("diplomacy_form_do_diplomacy", "game", Bit(GAME_BIT, 1),
-        "the person's leaving with the AI offended rolls for war once (diplomacy_form_close, diplomacy_form.cpp:190, \
-         roll_to_declare_war's one draw outside a network game, attitude.cpp:306)"),
-    d("diplomacy_form_do_diplomacy", "rand", Bit(RAND_BIT, 1),
-        "its words without a message draw once (diplomacy_form.cpp:1102, where not at war), and the leader's art \
-         sways at most once a frame (leader_art_draw's stub's rand)"),
-    d("player_ai_warn_intruder", "game", Custom(screen_meeting),
-        "only through the diplomacy screen it opens for the screen's person (ai_diplomacy.cpp:369): its draws, as \
+    d("diplomacy_form_do_diplomacy", "game", Several(MANY),
+        "the screen open before closes, which rolls for war once where the AI was offended (diplomacy_form_close, \
+         diplomacy_form.cpp:190, roll_to_declare_war's draw outside a network game, attitude.cpp:301); a meeting of an \
+         AI's flag (diplomacy_form.cpp:983, player_hold_meeting); the message choices ask the AI's answer and mood \
+         (diplomacy_form_reset_our_message_choices: player_consider_trade's haggle and tech values); then the \
+         screen's run (its slot 0x110, diplomacy_form.cpp:1184), where what the person does draws: deals accepted \
+         (techs unlocked, cities given), offers weighed, leaving with the AI offended. The person decides how many"),
+    d("diplomacy_form_do_diplomacy", "rand", Several(MANY),
+        "its words without a message draw once where not at war (diplomacy_form.cpp:1105), the leader's art sways \
+         (leader_art_draw, at the start and in each frame of the screen's run), and the advisor speaks: as many as the \
+         person's time on the screen"),
+    d("player_expire_deals", "game", Several(MANY),
+        "only through the diplomacy screen, which it opens for the screen's person outside a network game where a \
+         deal's turn has passed and the AI weighs it again (ai_diplomacy.cpp:1057): the screen's draws, as \
          diplomacy_form_do_diplomacy's entry says"),
-    d("player_ai_warn_intruder", "rand", Custom(screen_meeting),
-        "only through the diplomacy screen it opens for the screen's person (ai_diplomacy.cpp:369): its draws, as \
-         diplomacy_form_do_diplomacy's entry says"),
-    d("player_ai_threaten_intruder", "game", Custom(screen_meeting),
-        "only through the diplomacy screen it opens for the screen's person (ai_diplomacy.cpp:390): its draws, as \
-         diplomacy_form_do_diplomacy's entry says"),
-    d("player_ai_threaten_intruder", "rand", Custom(screen_meeting),
-        "only through the diplomacy screen it opens for the screen's person (ai_diplomacy.cpp:390): its draws, as \
-         diplomacy_form_do_diplomacy's entry says"),
-    d("player_make_peace", "game", Bit(GAME_BIT, 1),
-        "its deals' expiry opens the diplomacy screen (player_expire_deals), whose leaving rolls for war once"),
-    d("player_ai_choose_war", "game", Bit(GAME_BIT, 1),
-        "one draw for each player it could plot against past the treaties' checks (cannot_plot_war_against, \
-         attitude.cpp:322): the players' records decide how many, one for one such player"),
-    d("player_ai_propose_trade", "game", Bit(GAME_BIT, 1),
-        "a proposal's haggle draws once (player_ai_adjust_value, ai_diplomacy.cpp; propose_luxury's)"),
-    d("player_ai_propose_trade", "rand", Bit(RAND_BIT, 1),
-        "a proposal found draws once for whether it is made (one_in, ai_diplomacy.cpp:229 and 598)"),
-    d("player_ai_offer_embargo", "game", Bit(GAME_BIT, 1), "its haggle draws once (player_ai_adjust_value)"),
+    d("player_ai_propose_trade", "game", Several(MANY),
+        "each of its five proposals that gets as far haggles once (propose_luxury, _tech, _map_1, _map_0, \
+         _communications: player_ai_adjust_value's draw, ai_diplomacy.cpp:1594, where not forced), the tech \
+         proposal values each tech it could give (player_ai_tech_value's two draws, ai_diplomacy.cpp:465), and the \
+         proposal made goes to the diplomacy screen (ai_diplomacy.cpp:587): the goods, techs and maps of the \
+         players, which begin_turn's world does not hold (no flavours: flavors_affinity, ai_diplomacy.cpp:460)"),
+    d("player_ai_propose_trade", "rand", Several(MANY),
+        "one draw for each proposal found but not forced (one_in, ai_diplomacy.cpp:599-605, up to four), one for \
+         communications (ai_diplomacy.cpp:609), and the diplomacy screen's for the screen's person"),
+    d("player_ai_offer_embargo", "game", Custom(embargo),
+        "where its haggle flag is set (its fourth argument's low byte, ai_offers.cpp:74) and outside a network game, \
+         one haggle (player_ai_adjust_value's draw, ai_diplomacy.cpp:1594) for each third player that p is at war \
+         with, q is not, q has met and an embargo may be signed against (third_player, ai_offers.cpp:81-95; \
+         can_sign_embargo's trade with it, diplomacy.cpp:109): as many as the players' records allow"),
     d("player_ai_adjust_value", "game", Own, "its stub draws once where it haggles outside a network game"),
     d("player_ai_tech_value", "game", Own, "its stub draws the noise's two draws (helpers.rs's tech_value)"),
     d("player_ai_tech_value", "rand", Never,
@@ -133,25 +134,6 @@ pub const DRAWS: &[Draw] = &[
         "rand only by leaving the diplomacy screen where it is open (0x00a360a7, the form's open byte at +0xea7, \
          then diplomacy_form_leave's advisor's words); its tested caller diplomacy_form_do_diplomacy calls it only \
          in a network game after returning where the screen is open (diplomacy_form.cpp:894)"),
-    // Espionage: each draws against its chance once the target city is there (and a second time for the
-    // thefts' and missions' success or exposure, once per citizen for propaganda), which the Espionage
-    // object's city and the city list decide.
-    d("espionage_establish_embassy", "game", Bit(GAME_BIT, 1), "one draw where its city is (espionage_outcomes.cpp:251)"),
-    d("espionage_investigate_city", "game", Bit(GAME_BIT, 1), "one draw where its city is (espionage_outcomes.cpp:291)"),
-    d("espionage_steal_tech", "game", Bit(GAME_BIT, 1),
-        "one draw where its city is, a second where it is not caught (espionage_outcomes.cpp:314, 320)"),
-    d("espionage_steal_world_map", "game", Bit(GAME_BIT, 1),
-        "one draw where its city is, a second where it is not caught (espionage_outcomes.cpp:374, 379)"),
-    d("espionage_plant_spy", "game", Bit(GAME_BIT, 1),
-        "one draw where its city is and no spy was caught there (espionage_outcomes.cpp:402)"),
-    d("espionage_steal_plans", "game", Bit(GAME_BIT, 1),
-        "one draw where its city is, a second on a success (espionage_outcomes.cpp:441, 203)"),
-    d("espionage_spread_propaganda", "game", Bit(GAME_BIT, 1),
-        "one draw for each of the city's citizens (espionage_outcomes.cpp:507): one for a city of one, lost"),
-    d("espionage_sabotage_production", "game", Bit(GAME_BIT, 1),
-        "one draw where its city is, a second on a success (espionage_outcomes.cpp:541, 203)"),
-    d("espionage_expose_spy", "game", Bit(GAME_BIT, 1),
-        "one draw where its city and its own capital are, a second on a success (espionage_outcomes.cpp:591, 203)"),
     // Combat and units.
     // A network game's battles, which its callers queue (unit_move.cpp:565, the attack of a person's unit), run
     // apart from the move that queues them.
@@ -252,6 +234,11 @@ pub const DRAWS: &[Draw] = &[
          removal draws none"),
     d("city_animation_setup", "rand", IfByteArgument(8, 1),
         "one draw where its random_start argument is set (city_upkeep.cpp:194)"),
+    d("city_do_upkeep", "game", Several(MANY),
+        "a city's turn (city_upkeep.cpp:216): its citizens' assimilation and resistance, its growth or starvation, \
+         its culture's flip, pollution, disease, meltdown, production and the units it makes, its disorder (the \
+         draws of citizen_assimilate, city_grow, city_culture_flip, city_spawn_pollution, city_disease, city_meltdown, \
+         city_do_production, city_disorder, city_produce_units): as many as the city's state gives"),
     d("citizen_update_resistance", "game", Bit(GAME_BIT, 1),
         "one draw for a resisting citizen whose old owner is at war with its city's (citizens.cpp:101)"),
     d("city_show_production_done", "rand", Bit(RAND_BIT, 1), "its popup's leader title (government_leader_title's draw)"),
@@ -259,42 +246,37 @@ pub const DRAWS: &[Draw] = &[
     d("volcano_lava", "game", Bit(GAME_BIT, 1),
         "a city of one in its way razed (city_raze: remove_population's one draw)"),
     // Players.
-    d("player_unlock_technology", "game", Bit(GAME_BIT, 1),
-        "a tech's effect on the capital draws once (player_techs.cpp, 'draw(100) < chance && capital')"),
-    d("player_unlock_technology", "rand", Bit(RAND_BIT, 1),
-        "its popups' leader title or researcher's name (government_leader_title, scenario_researcher_name): one"),
-    d("player_advance_research", "game", Bit(GAME_BIT, 1), "the tech it reaches unlocked (player_unlock_technology's one)"),
-    d("player_choose_research", "rand", Bit(RAND_BIT, 1),
-        "its popup's leader title or researcher's name (government_leader_title, scenario_researcher_name): one"),
-    d("player_choose_government", "game", Bit(GAME_BIT, 1),
-        "its government set (player_set_government), whose resettlement takes a citizen: remove_population's one"),
-    d("player_set_government", "game", Bit(GAME_BIT, 1),
-        "a city's resettlement takes a citizen (city_force_resettlement, remove_population's one draw)"),
-    d("player_update_cities_and_units", "game", Bit(GAME_BIT, 1),
-        "a city's turn (city_do_upkeep): a citizen's assimilation draws once (citizens.cpp:119)"),
-    d("player_sell_improvement", "game", Custom(one_and_bit),
-        "one draw of the city to start from in every call (player_economy.cpp:347), then one for each city of its \
-         own asked to destroy a building (city_destroy_building's): one more for one"),
-    d("player_place_barbarian_camp", "game", Custom(camp),
-        "the barbarians' alone (its id 0) on a map of 16 tiles or more (world_turn.cpp:766-767): a draw for each \
-         try, a sixteenth of the tiles where none is found, else two where the first is (its tile and tribe)"),
-    d("player_place_barbarian_camp", "rand", Custom(camp_units),
-        "its two barbarians made where it finds a site (world_turn.cpp:808): their animations' draws (animation_construct)"),
-    d("player_capture_city", "game", Bit(GAME_BIT, 1),
-        "a captured city's citizen lost (city_remove_population's one draw)"),
-    d("player_capture_city", "rand", Bit(RAND_BIT, 1), "its popups' leader title (government_leader_title's draw)"),
-    d("player_check_elimination", "rand", Bit(RAND_BIT, 1),
-        "an elimination's notice or the game's end (main_screen_civ_destroyed, game_end): a title's one draw"),
-    d("player_create_city", "game", IfAnswer(1),
-        "the city it founds has one citizen, whose init draws once (city_founding.cpp:547, citizen_init)"),
-    d("player_create_city", "rand", IfAnswer(6),
-        "the city it founds draws its six variants, distinct, from rand (city_founding.cpp:598-599): six where none \
-         repeats"),
-    d("player_start", "rand", Bit(RAND_BIT, 1), "its era's splash or its popups' title (era_splash_show, government_leader_title)"),
+    d("player_unlock_technology", "game", Custom(unlock),
+        "one draw for a scientific leader, exactly where its arguments and the game decide it: a tech below the count \
+         that it lacks and no other player knows, researched, after the first turn, in a game of science leaders \
+         (player_techs.cpp:278-290); then, as the bit says, what follows: the leader's unit spawned \
+         (player_spawn_unit's), the eras entered (era_free_tech's draw, player_techs.cpp:508; the barbarians' \
+         uprising's camps), a government chosen and its resettlement (player_techs.cpp:334-344: city_remove_population \
+         a citizen), the free tech given (player_techs.cpp:371, its own unlock)"),
+    d("player_capture_city", "game", Several(MANY),
+        "the barbarians' raid takes a citizen (city_capture.cpp:322, city_remove_population's draw) and its raider \
+         goes (unit_despawn's); another's capture can raze the city (city_raze: a draw a citizen), take a citizen and \
+         its buildings on the way (player_do_capture_city), and end its owner (player_check_elimination, \
+         city_capture.cpp:278: its razes and units): as many as the city and the players give"),
+    d("player_capture_city", "rand", Several(MANY),
+        "its popups' leader titles (government_leader_title's draw, city_capture.cpp's ruler_title) and, where it \
+         ends the owner, the notice or the game's end (main_screen_civ_destroyed, game_end): one a popup"),
+    d("player_create_city", "game", Custom(founded),
+        "the city it founds (bit 0 of the answer) has one citizen, whose init draws once (city_founding.cpp:547, \
+         citizen_init); and as the bit says, what its set-up draws: an AI's first city's units of its difficulty \
+         (player_spawn_unit's), its palace or a wonder (city_add_or_remove_improvement's), its borders \
+         (territory_recompute_borders's)"),
+    d("player_start", "rand", Several(MANY),
+        "the screen player's splash of each era it enters after the first turn (player_start.cpp:140, \
+         player_techs.cpp:446: era_splash_show's draw of its text, and its title's and name's), and each unit it \
+         starts with constructs its animation (player_start.cpp:137, player_spawn_unit's): as many as its eras and \
+         units"),
     d("era_splash_show", "rand", Custom(one_and_bit),
         "one draw of its text in every call (era_splash.cpp:231), and the title's and researcher's name's (one more for one)"),
     d("player_setup_screen_run", "rand", Bit(RAND_BIT, 1),
-        "the person's random civilization among the human leaders' (player_setup.cpp:230)"),
+        "the person's choice of the random civilization among more than one human leader draws once \
+         (player_setup_place_players, player_setup.cpp:218-230): where the state gives the choices, the stub's own \
+         body draws exactly so (late.rs); without them, the person's choice is the bit"),
     d("advisor_click", "rand", Bit(RAND_BIT, 1), "its advisor's words (advisor_advice, advisor_quip's draw)"),
     // The map.
     d("map_place_scenario_city", "game", Bit(GAME_BIT, 1),
@@ -317,6 +299,11 @@ fn draws(generator: &str, n: usize) -> Vec<String> {
         "rand" => (0..n).flat_map(|_| relabel(rand_draw())).collect(),
         _ => panic!("no generator {generator}"),
     }
+}
+
+/// `n` draws of rand, labelled apart from a stub body's own (relabel).
+pub fn rand_draws(n: usize) -> Vec<String> {
+    draws("rand", n)
 }
 
 // rand_draw's labels (its allocation's 3 to 5, its own 71 and 72) as 53 to 57, which no
@@ -394,16 +381,6 @@ fn on_bit(generator: &str, n: usize) -> Vec<String> {
     out
 }
 
-// The diplomacy screen's draws (diplomacy_form_do_diplomacy's), where the intruder q, the
-// stub's argument, is the screen's player.
-fn screen_meeting(generator: &str) -> Vec<String> {
-    let label = 60 + bit_of(generator);
-    let mut out = vec!["push eax".to_owned(), "mov eax, dword ptr [esp+8]".to_owned(),
-        "cmp eax, dword ptr [{screen_player}]".to_owned(), "pop eax".to_owned(), format!("jne {label}f")];
-    out.extend(on_bit(generator, 1));
-    out
-}
-
 // The city's size draws, then one more by the bit.
 fn raze(generator: &str) -> Vec<String> {
     let mut out = per_count("dword ptr [ecx+0x138]");
@@ -426,24 +403,39 @@ fn one_and_bit(generator: &str) -> Vec<String> {
     out
 }
 
-// The tries' count where no site is found (a sixteenth of the tiles), else the two draws
-// of the first try's site and tribe; nothing for another player or a map below 16 tiles.
-fn camp(_: &str) -> Vec<String> {
-    let mut out = l_owned(&["cmp dword ptr [ecx+0x1c], 0", "jne 69f", "push ecx", "movzx ecx, word ptr [{map}+0x40]",
-        "test ecx, 0xfff0", "jz 68f", &format!("test eax, {:#x}", 1u32 << GAME_BIT), "jz 67f"]);
-    out.extend(game_draws(2));
-    out.extend(l_owned(&["jmp 68f", "67:", "shr ecx, 4", "66:"]));
-    out.extend(game_draws(1));
-    out.extend(l_owned(&["dec ecx", "jnz 66b", "68:", "pop ecx", "69:"]));
+// The embargo's haggles: only where its fourth argument's low byte is set.
+fn embargo(generator: &str) -> Vec<String> {
+    let mut out = l_owned(&["cmp byte ptr [esp+16], 0", "je 72f"]);
+    out.extend(some(generator, MANY));
+    out.push("72:".to_owned());
     out
 }
 
-// The two barbarians' animations where the first try finds the site, as camp's draws say.
-fn camp_units(_: &str) -> Vec<String> {
-    let mut out = l_owned(&["cmp dword ptr [ecx+0x1c], 0", "jne 65f", "push ecx", "movzx ecx, word ptr [{map}+0x40]",
-        "test ecx, 0xfff0", "pop ecx", "jz 65f", &format!("test eax, {:#x}", 1u32 << GAME_BIT), "jz 65f"]);
-    out.extend(draws("rand", 2));
-    out.push("65:".to_owned());
+// A scientific leader's draw (player_techs.cpp:278-290) where the tech t (its first argument) is one
+// below the count that the player ecx lacks and no other player knows, researched (its second
+// argument's low byte), after the first turn in a game of science leaders (Game+0x54, +0x24's 0x40000;
+// the mask of who knows each tech at Game+0x4f4, the players' ids at players_id); then the rest by
+// the bit.
+fn unlock(generator: &str) -> Vec<String> {
+    let mut out = l_owned(&["push eax", "push edx", "push esi", "push ebx", "mov eax, dword ptr [esp+20]",
+        "cmp eax, dword ptr [{scenario_tech_count}]", "jae 79f", "cmp byte ptr [esp+24], 0", "je 79f",
+        "cmp dword ptr [{game}+0x54], 0", "jle 79f", "test dword ptr [{game}+0x24], 0x40000", "jz 79f",
+        "mov edx, dword ptr [{game}+0x4f4]", "mov edx, dword ptr [edx+eax*4]", "mov ebx, dword ptr [ecx+0x1c]",
+        "bt edx, ebx", "jc 79f", "mov esi, {players_id}", "push ecx", "mov ecx, 31", "78:",
+        &format!("add esi, {:#x}", crate::marks::map_scenario::PLAYER_SIZE), "mov eax, dword ptr [esi]",
+        "cmp eax, ebx", "je 77f", "bt edx, eax", "jc 76f", "77:", "dec ecx", "jnz 78b", "pop ecx"]);
+    out.extend(game_draws(1));
+    out.extend(l_owned(&["jmp 79f", "76:", "pop ecx", "79:", "pop ebx", "pop esi", "pop edx", "pop eax"]));
+    out.extend(some(generator, MANY));
+    out
+}
+
+// The founded city's citizen where bit 0 of the answer makes one, and its set-up's by the bit.
+fn founded(generator: &str) -> Vec<String> {
+    let mut out = l_owned(&["test eax, 1", "jz 72f"]);
+    out.extend(draws(generator, 1));
+    out.extend(some(generator, MANY));
+    out.push("72:".to_owned());
     out
 }
 

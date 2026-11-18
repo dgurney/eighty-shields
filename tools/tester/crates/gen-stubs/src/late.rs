@@ -1035,15 +1035,10 @@ fn late_0(t: &mut Tables) {
         (0x00561290, "player_recompute_gains", World),
         (0x005612f0, "player_recompute_economy", World),
         (0x005d8520, "map_sea_direction", Answer),
-        (0x0055f9f0, "player_place_barbarian_camp", World),
         (0x0055b540, "player_check_contact", World),
         (0x00560160, "player_collect_income", World),
         (0x0055cfb0, "player_improvements_maintenance", Answer),
         (0x0055d310, "player_units_maintenance", Answer),
-        (0x00560280, "player_sell_improvement", World),
-        (0x00562200, "player_advance_research", World),
-        (0x00560050, "player_update_cities_and_units", World),
-        (0x0055cbb0, "player_choose_government", World),
         (0x005007b0, "player_war_weariness", Answer),
         (0x004f8e20, "culture_add_turn", World),
         (0x00500ad0, "player_update_war_weariness", World),
@@ -1199,7 +1194,6 @@ fn late_0(t: &mut Tables) {
         (0x0046be70, "mp_forget_unit", Host),
         (0x0055a020, "player_unit_type_lost", World),
         (0x0055c830, "player_set_science_age", World),
-        (0x0055cd60, "player_set_government", World),
         (0x0055c8c0, "player_start_golden_age", World),
         (0x00425a30, "popup_choices_destruct", Paired),
         (0x004731e0, "mp_start_revolution", Host),
@@ -1271,9 +1265,6 @@ fn late_0(t: &mut Tables) {
         (0x00472190, "mp_unit_set_state", Host),
         (0x00471a20, "mp_unit_wake", Host),
         (0x004addc0, "city_reaches_capital", Answer),
-        (0x004380f0, "player_ai_warn_intruder", World),
-        (0x00438370, "player_ai_threaten_intruder", World),
-        (0x004397f0, "player_ai_choose_war", World),
         (0x00439a10, "player_ai_propose_trade", World),
         (0x00440e10, "player_ai_would_meet_with", Answer),
         (0x0043de10, "player_ai_offer_embargo", World),
@@ -1314,7 +1305,6 @@ fn late_0(t: &mut Tables) {
         (0x00535d20, "play_city_sound", Output),
         (0x00437e30, "city_get_order", Model),
         (0x004baaf0, "city_reset_specialists", World),
-        (0x0055cd00, "city_force_resettlement", World),
         // The city screen, for the person (city_form_show).
         (0x004acd20, "city_zoom_to", Loop),
         // Its one caller, do_capture_city (city_capture.cpp:535-542), writes
@@ -1327,7 +1317,6 @@ fn late_0(t: &mut Tables) {
         (0x0046f7e0, "mp_forget_city", Host),
         (0x00500830, "player_cancel_deals", World),
         (0x00503a10, "player_cancel_pact", World),
-        (0x005025b0, "player_make_peace", World),
         (0x0055e9b0, "player_trade_route_to", Answer),
         (0x00475670, "mp_send_diplomacy", Host),
         (0x004f0e60, "game_end", Loop),
@@ -1405,11 +1394,7 @@ fn late_1(t: &mut Tables) {
     t.stubs_list(&[
         (0x00472c90, "mp_send_espionage", Host), (0x004f8c50, "culture_opinion", Answer),
         (0x0044a630, "player_ai_propaganda_target", Answer), (0x0044a800, "player_ai_sabotage_target", Answer),
-        (0x00526870, "espionage_establish_embassy", World), (0x00526c00, "espionage_investigate_city", World),
-        (0x00526da0, "espionage_steal_tech", World), (0x00527470, "espionage_steal_world_map", World),
-        (0x00527870, "espionage_plant_spy", World), (0x00527bb0, "espionage_steal_plans", World),
-        (0x00527fc0, "espionage_spread_propaganda", World), (0x005283e0, "espionage_sabotage_production", World),
-        (0x00528800, "espionage_expose_spy", World), (0x0055b3a0, "player_reveal_map", World),
+        (0x0055b3a0, "player_reveal_map", World),
         (0x004bcff0, "city_recompute_happiness", World), (0x0044a5b0, "player_best_tech_from", Answer),
     ]);
     t.stubs_list(&[
@@ -1507,13 +1492,24 @@ fn late_3(t: &mut Tables) {
     // The screen of the players' choices fills the screen player's civilization
     // and the others' as a person chose them (map_scenario's setup-mode, at
     // marks::map_scenario::SETUP_CHOICES; its result too), where the state gives them.
-
+    // Its placement of the players then draws rand once where that civilization is
+    // the random one (the count) and the scenario has more than one human leader
+    // (player_setup_place_players, player_setup.cpp:218-230; a leader's human
+    // flag at +8 of its 0x6c bytes).
+    let mut placed = l(&["push eax", "push ecx", "push edx", &format!("mov eax, dword ptr [{:#x}]",
+        map_scenario::SETUP_CHOICES), "mov eax, dword ptr [eax+4]", "cmp eax, dword ptr [{scenario_civilization_count}]",
+        "jne 9f", "mov ecx, dword ptr [{scenario_leader_count}]", "test ecx, ecx", "jle 9f",
+        "cmp dword ptr [{scenario_human_leader}], -1", "jle 9f", "mov edx, dword ptr [{scenario_leaders}]",
+        "xor eax, eax", "8:", "cmp dword ptr [edx+8], 0", "je 7f", "inc eax", "7:", "add edx, 0x6c", "dec ecx",
+        "jnz 8b", "cmp eax, 1", "jle 9f"]);
+    placed.extend(crate::draws::rand_draws(1));
+    placed.extend(l(&["9:", "pop edx", "pop ecx", "pop eax"]));
     t.game("player_setup_screen_run", g(4, cat(&[&l(&[&format!("mov eax, dword ptr [{:#x}]",
         map_scenario::SETUP_CHOICES), "test eax, eax", "jz 6f", "push esi", "push edi", "push ecx", "mov esi, eax",
         "mov edi, dword ptr [esp+0x10]", "mov eax, dword ptr [esi+4]", "mov dword ptr [edi], eax",
         "mov edi, dword ptr [esp+0x14]", "lea esi, [esi+8]", "mov ecx, 32", "cld", "rep movsd", "pop ecx", "pop edi",
-        "pop esi", &format!("mov eax, dword ptr [{:#x}]", map_scenario::SETUP_CHOICES), "mov eax, dword ptr [eax]",
-        "ret 16", "6:"]), &RESULT, &l(&["ret 16"])])).this().game().bytes(&[3]));
+        "pop esi"]), &placed, &l(&[&format!("mov eax, dword ptr [{:#x}]", map_scenario::SETUP_CHOICES),
+        "mov eax, dword ptr [eax]", "ret 16", "6:"]), &RESULT, &l(&["ret 16"])])).this().game().bytes(&[3]));
     // The check that the GAME section allows a civilization: as the game's (none
     // listed allows any) where the state set up the section's list
     // (marks::map_scenario::PLAYABLE_SETUP holds its address), else a result.

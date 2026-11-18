@@ -197,15 +197,10 @@ fn game_stubs_1_2(t: &mut Tables) {
         "inc ecx", "71:", "mov dword ptr [edx], ecx", "72:", "mov edx, dword ptr [esp+24]", "test edx, edx", "jz 74f",
         "or ecx, -1", "test eax, eax", "jz 73f", "mov ecx, dword ptr [esp]", "shr ecx, 16", "and ecx, 3", "73:",
         "mov dword ptr [edx], ecx", "74:", "add esp, 4", "ret 20"])).this().game());
-    t.game("player_place_barbarian_camp", g(0, rl(&["ret"])).this().game());
     t.game("player_check_contact", g(1, rl(&["ret 4"])).this().game());
     t.game("player_collect_income", g(0, rl(&["ret"])).this().game());
     t.game("player_improvements_maintenance", g(1, rl(&["ret 4"])).this().game());
     t.game("player_units_maintenance", g(1, rl(&["ret 4"])).this().game());
-    t.game("player_sell_improvement", g(0, rl(&["ret"])).this().game());
-    t.game("player_advance_research", g(0, rl(&["ret"])).this().game());
-    t.game("player_update_cities_and_units", g(0, rl(&["ret"])).this().game());
-    t.game("player_choose_government", g(0, rl(&["ret"])).this().game());
     t.game("player_war_weariness", g(0, rl(&["ret"])).this().game());
     t.game("culture_add_turn", g(0, rl(&["ret"])).this().game());
     t.game("player_update_war_weariness", g(0, rl(&["ret"])).this().game());
@@ -222,13 +217,11 @@ fn game_stubs_1_2(t: &mut Tables) {
     t.game("player_cities_gold", g(0, rl(&["ret"])).this().game());
     t.game("player_cities_corruption", g(0, rl(&["ret"])).this().game());
     t.game("player_gold_paid", g(0, rl(&["ret"])).this().game());
-    // And what its government calls (#195): its government set, a golden
-    // age, two of the popup's members' destructors, the network's
+    // And what its government calls (#195): a golden age, two of the popup's members' destructors, the network's
     // revolution, the rest of a unit's military test, the owner of a military
     // unit at a tile (-16 to 15, which the war weariness indexes the players'
     // wars by), a city's upkeep and an airbase's airlift cleared. (The turns
     // of anarchy run: they draw from the game's random numbers.)
-    t.game("player_set_government", g(1, rl(&["ret 4"])).this().game());
     t.game("player_start_golden_age", g(0, rl(&["ret"])).this().game());
     t.game("popup_choices_destruct", g(0, rl(&["ret"])).this().game());
     t.game("mp_start_revolution", g(1, rl(&["ret 4"])).this().game());
@@ -283,14 +276,13 @@ fn game_stubs_1_3(t: &mut Tables) {
     t.game("mp_unit_set_state", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_unit_wake", g(1, rl(&["ret 4"])).this().game());
     t.game("city_reaches_capital", g(0, rl(&["ret"])).this().game());
-    // What the start of an AI's turn calls: its warning, threat, war, demand
-    // and meeting, the embargo that fills a meeting's deals (its peace, tribute,
-    // pact and alliance run), and the hotseat queue's contact and deal. The
-    // embargo's flags are bytes (its callees' chars), which the original pushes
-    // from sete over is_multiplayer's eax.
-    t.game("player_ai_warn_intruder", g(1, rl(&["ret 4"])).this().game());
-    t.game("player_ai_threaten_intruder", g(1, rl(&["ret 4"])).this().game());
-    t.game("player_ai_choose_war", g(0, rl(&["ret"])).this().game());
+    // What the start of an AI's turn calls: its proposal, whether it would
+    // meet, the embargo that fills a meeting's deals (its warning, threat, war,
+    // peace, tribute, pact and alliance run), and the hotseat queue's contact and
+    // deal. The proposal stays a stub: its offers need the negotiators' goods, techs'
+    // flavours and civilizations, which the turn's world does not hold
+    // (flavors_affinity, ai_diplomacy.cpp:460). The embargo's flags are bytes (its
+    // callees' chars), which the original pushes from sete over is_multiplayer's eax.
     t.game("player_ai_propose_trade", g(2, rl(&["ret 8"])).this().game());
     t.game("player_ai_would_meet_with", g(1, rl(&["ret 4"])).this().game());
     t.game("player_ai_offer_embargo", g(6, rl(&["ret 24"])).this().game().bytes(&[3, 4]));
@@ -346,21 +338,12 @@ fn game_stubs_1_4(t: &mut Tables) {
     t.game("player_exchanges_resource_with", g(1, rl(&["ret 4"])).this().game());
     // What espionage calls (#209, civ3/game/espionage_missions.cpp): the network's
     // mission sent to the host, the culture opinion of two players' cultures
-    // (one of the world's first four CULT records), the AI's cities to spread
-    // propaganda in and sabotage, and the nine missions' outcomes (#210).
+    // (one of the world's first four CULT records), and the AI's cities to
+    // spread propaganda in and sabotage.
     t.game("mp_send_espionage", g(6, rl(&["ret 24"])).this().game());
     t.game("culture_opinion", g(2, rl(&["and eax, 3", "ret 8"])).this().game());
     t.game("player_ai_propaganda_target", g(1, cat(&[&RESULT, &AI_SPY_TARGET])).this().game());
     t.game("player_ai_sabotage_target", g(1, cat(&[&RESULT, &AI_SPY_TARGET])).this().game());
-    t.game("espionage_establish_embassy", g(0, rl(&["ret"])).this().game());
-    t.game("espionage_investigate_city", g(0, rl(&["ret"])).this().game());
-    t.game("espionage_steal_tech", g(0, rl(&["ret"])).this().game());
-    t.game("espionage_steal_world_map", g(0, rl(&["ret"])).this().game());
-    t.game("espionage_plant_spy", g(0, rl(&["ret"])).this().game());
-    t.game("espionage_steal_plans", g(0, rl(&["ret"])).this().game());
-    t.game("espionage_spread_propaganda", g(0, rl(&["ret"])).this().game());
-    t.game("espionage_sabotage_production", g(0, rl(&["ret"])).this().game());
-    t.game("espionage_expose_spy", g(0, rl(&["ret"])).this().game());
     // And what the outcomes call (#210): a player's map revealed to another,
     // a city's happiness recomputed, and the AI's tech of another's it values
     // most.

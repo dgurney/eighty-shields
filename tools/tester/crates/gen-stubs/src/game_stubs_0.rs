@@ -557,9 +557,10 @@ fn game_stubs_0_4(t: &mut Tables) {
     // propaganda read after it (city_flip.cpp, espionage_outcomes.cpp): the barbarians' raid answers
     // true and leaves the city as it was; another's capture answers false, and as the queue's bit 0
     // says gives the city to the taker (player_do_capture_city's owner, which every capture that
-    // goes through reaches) or leaves it, where the city is refused or razed.
-    t.game("player_capture_city", g(4, cat(&[&l(&["cmp dword ptr [ecx+0x1c], 0", "jne 1f", "mov eax, 1", "ret 16", "1:"]),
-        &RESULT, &l(&["test al, 1", "jz 2f", "mov eax, dword ptr [esp+4]", "mov dl, byte ptr [ecx+0x1c]",
+    // goes through reaches) or leaves it, where the city is refused or razed. The queue is read first
+    // for the raid's draws too (draws.rs).
+    t.game("player_capture_city", g(4, cat(&[&RESULT, &l(&["cmp dword ptr [ecx+0x1c], 0", "jne 1f", "mov eax, 1",
+        "ret 16", "1:", "test al, 1", "jz 2f", "mov eax, dword ptr [esp+4]", "mov dl, byte ptr [ecx+0x1c]",
         "mov byte ptr [eax+0x28], dl", "2:", "xor eax, eax", "ret 16"])])).this().game());
     t.game("player_spawn_at_capital", g(1, rl(&["ret 4"])).this().game());
     t.game("government_leader_title", g(2, rl(&["ret 8"])).this().game());
@@ -705,7 +706,6 @@ fn game_stubs_0_5(t: &mut Tables) {
         "test eax, eax", "jz 3f", "mov edx, dword ptr [ecx+0x4c]", "mov dword ptr [eax], edx", "3:",
         "ret 8"])).this().game());
     t.game("city_reset_specialists", g(2, rl(&["ret 8"])).this().game());
-    t.game("city_force_resettlement", g(1, rl(&["ret"])).game());
     t.game("city_zoom_to", g(1, rl(&["ret 4"])).this().game());
     t.game("city_ctpg_construct", g(0, l(&["mov eax, ecx", "ret"])).this().game());
 }
@@ -720,15 +720,16 @@ fn game_stubs_0_6(t: &mut Tables) {
     // of a player.
     t.game("player_cancel_deals", g(2, rl(&["ret 8"])).this().game());
     t.game("player_cancel_pact", g(4, rl(&["ret 16"])).this().game());
-    // And what the deals call (civ3/game/diplomacy_deals.cpp): peace, a trade
-    // route between two players and the network's message of a treaty. The
-    // contact runs: negotiate_with reads the contact it makes.
-    t.game("player_make_peace", g(1, rl(&["ret 4"])).this().game());
+    // And what the deals call (civ3/game/diplomacy_deals.cpp): a trade route
+    // between two players and the network's message of a treaty. The contact
+    // runs: negotiate_with reads the contact it makes; and peace.
     t.game("player_trade_route_to", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_send_diplomacy", g(4, rl(&["ret 16"])).this().game());
     // What contact, war and peace call (diplomacy_war.cpp): an AI's cities'
     // rush_unit and its end of its deals (the slots 0x48 and 0x70, called
-    // directly).
+    // directly). The end of the deals stays a stub: the deal lists of the
+    // diplomacy screen's world are not a game's two sides' records, which it
+    // walks together (ai_diplomacy.cpp:938), and the original goes astray in them.
     t.game("player_cities_rush_unit", g(0, rl(&["ret"])).this().game());
     t.game("player_expire_deals", g(0, rl(&["ret"])).this().game());
     t.game("game_end", g(2, rl(&["ret"])).game());

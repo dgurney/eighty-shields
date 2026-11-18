@@ -12371,7 +12371,7 @@ level = "native"
 [player_plan_espionage]
 address = 0x00445490
 args = ["ecx=phase-spy-player"]
-globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer", str_espionage_steal_plans_success = "image", str_espionage_steal_plans_failure = "image", str_espionage_sabotage_success = "image", str_espionage_sabotage_failure = "image", str_espionage_expose_spy_success = "image", str_espionage_expose_spy_failure = "image", str_espionage_exposed = "image" }
 returns = "none"
 level = "native"
 
@@ -13828,7 +13828,7 @@ recompiled = true
 [player_begin_turn]
 address = 0x00446840
 args = ["ecx=phase-reviewer"]
-globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "only-of:0,4,5", triple_node_vtable = "callback:thiscall1" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "only-of:0,4,5", triple_node_vtable = "callback:thiscall1", nearest_city_distance = "int32" }
 # Meetings and the offers within them each have their own rare draws, and the
 # offers' own conditions (their techs, embassies, third players) hold seldom.
 states = 16384
@@ -19928,14 +19928,14 @@ level = "native"
 [espionage_carry_out]
 address = 0x005266a0
 args = ["ecx=phase-spy"]
-globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_steal_plans_success = "image", str_espionage_steal_plans_failure = "image", str_espionage_sabotage_success = "image", str_espionage_sabotage_failure = "image", str_espionage_expose_spy_success = "image", str_espionage_expose_spy_failure = "image", str_espionage_exposed = "image", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
 [espionage_start]
 address = 0x00528ca0
 args = ["ecx=phase-spy", "espionage-mission", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer", str_espionage_steal_plans_success = "image", str_espionage_steal_plans_failure = "image", str_espionage_sabotage_success = "image", str_espionage_sabotage_failure = "image", str_espionage_expose_spy_success = "image", str_espionage_expose_spy_failure = "image", str_espionage_exposed = "image" }
 returns = "al"
 level = "native"
 
@@ -19992,7 +19992,7 @@ level = "native"
 [espionage_start_plans_theft]
 address = 0x00525780
 args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_steal_plans_success = "image", str_espionage_steal_plans_failure = "image", str_espionage_exposed = "image", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "al"
 level = "native"
 
@@ -20006,21 +20006,21 @@ level = "native"
 [espionage_start_sabotage]
 address = 0x00525ea0
 args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
-globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_sabotage_success = "image", str_espionage_sabotage_failure = "image", str_espionage_exposed = "image" }
 returns = "al"
 level = "native"
 
 [espionage_start_exposure]
 address = 0x005263a0
 args = ["ecx=phase-spy", "spy-target-asks", "espionage-choice"]
-globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_expose_spy_success = "image", str_espionage_expose_spy_failure = "image", str_espionage_exposed = "image" }
 returns = "al"
 level = "native"
 
 [player_choose_espionage]
 address = 0x00445160
 args = ["phase-spy", "ecx=spy-owner", "spy-target"]
-globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer", str_espionage_steal_plans_success = "image", str_espionage_steal_plans_failure = "image", str_espionage_sabotage_success = "image", str_espionage_sabotage_failure = "image", str_espionage_expose_spy_success = "image", str_espionage_expose_spy_failure = "image", str_espionage_exposed = "image" }
 returns = "none"
 level = "native"
 states = 1024
