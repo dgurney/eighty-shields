@@ -175,7 +175,8 @@ int32_t ai_target_value(rc::Cpu& c, Unit u, Unit target) {
 // point more for each neighbour no enemy is on. The original tests the
 // place itself, not the neighbour, against the map's bounds. Its frame
 // gives neighbor_offset the slot of `x` for dx and a local 8 below the
-// entry esp for dy; `third` picks between two copies of the same loop.
+// entry esp for dy; the site's city, or 0 for a unit's site
+// (find_teleport_target), picks between two copies of the same loop.
 int32_t ai_site_value(rc::Cpu& c, Unit u, int32_t x, int32_t y, uint32_t) {
 	constexpr uint32_t depth = 8;
 	const uint32_t dx = c.esp + 4, dy = c.esp - depth;

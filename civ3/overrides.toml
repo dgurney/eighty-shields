@@ -5501,9 +5501,11 @@ args = ["ecx=move-unit", "move-other"]
 globals = { map = "map-world", double_1_1 = "image", double_1_25 = "image", double_1_5 = "image", double_1_2 = "image" }
 level = "native"
 
+# The site's city or 0, which only picks between two copies of the same loop
+# (0x0044bfd3).
 [unit_ai_site_value]
 address = 0x0044bef0
-args = ["ecx=move-unit", "move-x", "move-y", "bool"]
+args = ["ecx=move-unit", "move-x", "move-y", "move-site-city"]
 globals = { map = "map-world" }
 level = "native"
 

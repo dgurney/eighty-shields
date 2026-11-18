@@ -261,7 +261,7 @@ struct Unit : View<Unit, UnitLayout> {
 		has_enough_escorts = 0x20,         // () -> bool, against escorts_needed
 		escorts_with_it = 0x24,            // (any*, moving*): whether an escorter is with it, and one may move
 		ai_pillage_at = 0x28,              // (x, y): an AI's pillage of a tile of a player at war
-		ai_site_value = 0x2c,              // (x, y, any) -> its AI's value of a telepad's site
+		ai_site_value = 0x2c,              // (x, y, City* or 0) -> its AI's value of a telepad's site
 		ai_tile_value = 0x30,              // (x, y) -> its AI's value of a tile, from ai_site_value
 		adjacent_sea = 0x34,               // () -> the landmass of its city's sea or its tile's water, or -1
 		takes_aboard = 0x38,               // (unit) -> bool, whether the transport takes the unit
@@ -425,7 +425,7 @@ void set_target(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 bool escorter_here(rc::Cpu& c, Unit u);
 void clear_orders(rc::Cpu& c, Unit u);
 int32_t ai_target_value(rc::Cpu& c, Unit u, Unit target);
-int32_t ai_site_value(rc::Cpu& c, Unit u, int32_t x, int32_t y, uint32_t third);
+int32_t ai_site_value(rc::Cpu& c, Unit u, int32_t x, int32_t y, uint32_t city);
 int32_t ai_tile_value(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 
 } // namespace units

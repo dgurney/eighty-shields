@@ -2967,6 +2967,11 @@ about = ["kind:strike-x", "kind:strike-y"]
 evidence = [0x005c3510, 0x00466a11]
 why = "a valid strike target chosen on the world's map, which unit_check_bombard_target (0x005c3510; the auto bombard's call, 0x00466a11) and the strike order take: any tile of the map in the weapon's range, its row and column 0 among them"
 
+["placed:site-city"]
+about = ["kind:move-site-city"]
+evidence = [0x005c3b8f, 0x005c3b9a]
+why = "the city on a telepad's site that the AI values: the teleport's search (unit_find_teleport_target) passes each city of the unit's owner's that can take its teleport (0x005c3b8f, its call of the vtable's unit_ai_site_value at 0x005c3b9a); the sessions, a sample, pass 0 only"
+
 ["placed:interception-tile"]
 about = ["fighter_air_combat:s2", "fighter_air_combat:s3"]
 evidence = [0x005c68a0]
@@ -3118,7 +3123,7 @@ evidence = [0x005e4b70, 0x005e54b0, 0x005e58d2, 0x005e58d8]
 why = "a scenario's PRTO record's telepads and their range, which its reader reads from the file (unit_type_read, 0x005e54b0; the lists' read, 0x005e58d2)"
 
 ["placed:city-teleported"]
-about = ["cities[]|unknown_36c"]
+about = ["cities[]|teleports"]
 evidence = [0x004c0ff0, 0x004be999]
 why = "a city's teleport this turn, which 0x004c0ff0 counts and the upkeep clears (0x004be999)"
 

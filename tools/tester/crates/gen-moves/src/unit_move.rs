@@ -3946,6 +3946,24 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             values.push(cx.rng.randrange_to(n));
             return Ok(values[e]);
         }
+        "move-site-city" => {
+            // The city on a telepad's site that the AI values (unit_ai_site_value), or none: its teleport's search
+            // passes 0 for a telepad unit's site and the city there for a city of the unit's owner's (0x005c3b0a,
+            // 0x005c3b8f), and the tile's value 0 (0x0044bc71).
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[1.0, 1.0]));
+            let to = *cx.ctx.get::<MoveTo>().expect("a move-x before it");
+            let q = query(cx.ctx);
+            let city = city_query(cx.ctx).cities.into_iter().find(|&city| {
+                read_shorts(cx.st, city + cq::CITY_X) == (to.0, to.1) && read_u8(cx.st, city + CITY_OWNER) == q.owner
+            });
+            return Ok(match city {
+                Some(city) if e == 1 => {
+                    ranges::reached(cx.st, Where::Name("s2".into()), Placed("site-city"), 4);
+                    city
+                }
+                _ => 0,
+            });
+        }
         "move-city" => {
             let cities = city_query(cx.ctx).cities;
             let e = edge.unwrap_or_else(|| pick(cx.rng, &[4.0, 1.0]));
@@ -4517,6 +4535,7 @@ pub fn module() -> Module {
             KindDecl::new("move-building-id", 1),
             KindDecl::new("move-other", 2),
             KindDecl::new("move-unit-id", 4),
+            KindDecl::new("move-site-city", 2),
             world("move-city", 2),
             world("found-unit", 4),
             world("found-owner", 2),

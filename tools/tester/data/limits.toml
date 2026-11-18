@@ -412,6 +412,18 @@ hi = 361
 evidence = [0x0054e140, 0x00426710]
 why = "a tile's coordinate on the map: the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
 
+["kind:teleport-x"]
+lo = 0
+hi = 361
+evidence = [0x005c4050, 0x0054e140]
+why = "a tile's coordinate on the map: the teleport's one caller, unit_teleport_by (0x005c4050), calls the vtable's teleport (unit_escorted_teleport, which alone calls unit_teleport and unit_can_teleport_to) only for 0 to the map's width less one, and the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int)"
+
+["kind:teleport-y"]
+lo = 0
+hi = 361
+evidence = [0x005c4050, 0x0054e140]
+why = "a tile's coordinate on the map: the teleport's one caller, unit_teleport_by (0x005c4050), calls the vtable's teleport (unit_escorted_teleport, which alone calls unit_teleport and unit_can_teleport_to) only for 0 to the map's height less one, and the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int)"
+
 ["kind:move-state"]
 lo = 0
 hi = 34
@@ -2509,6 +2521,18 @@ why = "a unit type that a telepad of this type carries: int_list_read (0x005e4b7
 lo = 0
 hi = 2147483647
 why = "the buildings that act as a telepad for this type (the teleport action 0x10008000 and 0x005c44e0): a PRTO list whose count the reader takes from the file unchecked; the install's scenarios, a sample, have none, but the game's teleport reads them"
+
+["scenario.unit_types[].stealth_targets.items.items[]|"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x005e4b70, 0x005e590a]
+why = "a unit type that a stealth attack of this type may target: int_list_read (0x005e4b70), which unit_type_read calls for the PRTO record's list (0x005e590a), reads each of the list's ints from the file into its items unchecked"
+
+["scenario.unit_types[].building_telepads.items.items[]|"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x005e4b70, 0x005e5917]
+why = "a building that acts as a telepad for this type: int_list_read (0x005e4b70), which unit_type_read calls for the PRTO record's list (0x005e5917), reads each of the list's ints from the file into its items unchecked"
 
 ["g:scenario_base_unit_type_count"]
 lo = 0
