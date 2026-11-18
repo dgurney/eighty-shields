@@ -351,6 +351,12 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
             die(&format!("the evidence of limits.toml and overrides.toml (recomp evidence):\n{}", checked.errors.join("\n")));
         }
     }
+    if on_overrides {
+        // A stub makes the draws its function makes before a tested function's (#401).
+        if let Err(e) = draws::check(&root, &a.game) {
+            die(&e);
+        }
+    }
     heavy::stop_if_draining("discovering the game's functions");
 
     let suite = Suite::new(modules(), root.clone());

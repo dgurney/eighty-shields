@@ -436,6 +436,34 @@ pub fn findings(root: &Path, game: &str, modules: Vec<civ3_gen_core::registry::M
     Ok((out, names))
 }
 
+/// What is wrong between the findings and gen-stubs' draws.rs: a stub that skips a
+/// draw a tested function's later draw sees with no entry saying what it does about
+/// it, and an entry that no finding has (its stub's function no longer draws from
+/// the generator, or the table names it wrongly).
+fn problems(found: &[Finding]) -> Vec<String> {
+    let mut out: Vec<String> = found
+        .iter()
+        .filter(|f| !f.after.is_empty() && civ3_gen_stubs::draws::of(&f.name, f.generator).is_none())
+        .map(|f| format!("{}'s stub skips a draw of {} that {} tested functions draw after, with no entry in gen-stubs' draws.rs", f.name, f.generator, f.after.len()))
+        .collect();
+    out.extend(
+        civ3_gen_stubs::draws::DRAWS
+            .iter()
+            .filter(|e| !found.iter().any(|f| f.name == e.stub && f.generator == e.generator))
+            .map(|e| format!("gen-stubs' draws.rs has {} ({}), whose function makes no such draw", e.stub, e.generator)),
+    );
+    out
+}
+
+/// Every overrides run's check: fails on a stub that `civ3-tester draws` would list
+/// as unaccounted, and on a stale entry.
+pub fn check(root: &Path, game: &Path) -> Result<(), String> {
+    let game = game.to_str().ok_or("the game's path is not UTF-8")?;
+    let (found, _) = findings(root, game, crate::modules(), &[])?;
+    let wrong = problems(&found);
+    if wrong.is_empty() { Ok(()) } else { Err(format!("the stubs' draws (civ3-tester draws):\n{}", wrong.join("\n"))) }
+}
+
 fn usage() -> ! {
     eprintln!("usage: civ3-tester draws [--game DIR] [--all] [--paths] [--tree] [--why] [--without NAME,...]");
     std::process::exit(2)
@@ -500,17 +528,13 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
             }
         }
     }
-    // The entries that no finding has: their stub's function no longer draws from the
-    // generator, or the table names it wrongly.
-    let stale: Vec<String> = civ3_gen_stubs::draws::DRAWS
-        .iter()
-        .filter(|e| !found.iter().any(|f| f.name == e.stub && f.generator == e.generator))
-        .map(|e| format!("{} ({})", e.stub, e.generator))
-        .collect();
     println!("{} stubs, {pairs} (stub, generator, tested function) pairs, {unaccounted} unaccounted", stubs.len());
-    if !stale.is_empty() && without.is_empty() {
-        println!("entries of gen-stubs' draws.rs with no such draw: {}", stale.join(", "));
-        return 1;
+    if !without.is_empty() {
+        return i32::from(unaccounted != 0);
     }
-    i32::from(unaccounted != 0)
+    let wrong = problems(&found);
+    for w in &wrong {
+        println!("{w}");
+    }
+    i32::from(!wrong.is_empty())
 }

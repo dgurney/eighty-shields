@@ -1083,7 +1083,7 @@ block that the call's block reaches, or in the callee after its own call of the 
 stubs, and a stub's own draws, whose values nothing reads, do not count). It prints, a line each, the stub's
 reason, entry and name, whether it is hand-written or recompiled, the generator, whether its body draws, its
 entry's kind in draws.rs (`unaccounted` without one) and the tested functions, then the counts; it fails
-where a stub has no entry, or an entry no such draw. `--all` adds the stubs whose function draws with no
+where a stub has no entry, or an entry no such draw, and so does every overrides run, at its start. `--all` adds the stubs whose function draws with no
 tested function drawing after it, `--why` each entry's reason, `--paths` a shortest chain of calls from the
 stub to a draw, `--tree` each function of its call tree that draws, and `--without NAME,...` leaves functions
 out of the graph (as if nothing called them), to see what is left once a path is accounted for. Conditions
