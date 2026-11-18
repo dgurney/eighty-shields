@@ -132,6 +132,14 @@ gaddr<RegionEntry> allocate(rc::Cpu& c, uint32_t count) {
 	                                          static_cast<int32_t>(count),
 	                                          entries::region_entry_construct,
 	                                          entries::region_entry_destruct);
+	// The constructor sets the vtable and the tooltip: the rectangle, the
+	// detail and the id keep what the block held, which may be pointers into
+	// frames that are gone (a freed block's). Nothing reads an entry past the
+	// map's count (hit and region_map_grow stop at it, and show_tip's index
+	// is hit's) before region_map_add writes them all.
+	for (uint32_t i = 0; i < count; ++i)
+		for (uint32_t at = offsetof(RegionEntryLayout, rect); at < offsetof(RegionEntryLayout, tooltip); at += 4)
+			frame_pointer_left(c, result.addr + 0x20 * i + at);
 	return result;
 }
 }

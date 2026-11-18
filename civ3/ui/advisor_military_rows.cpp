@@ -102,8 +102,10 @@ void destroy_rows(rc::Cpu& c, uint32_t first, uint32_t last) {
 UnitRow unit_row_make(rc::Cpu& c, UnitRow self) {
 	const uint32_t r = self.addr;
 	// The allocator's byte, an empty class's that nothing reads: the
-	// original's is a byte of its frame that nothing set.
+	// original's is its `this`'s top byte, read back from its push
+	// (dead-copies.toml's 0x00577877).
 	rc::wr8(c.mem, r, 0);
+	civ3::dead_stack_copied(c, r, 1);
 	wr(c, r + first_at, 0);
 	wr(c, r + end_at, 0);
 	wr(c, r + last_at, 0);

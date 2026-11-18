@@ -121,13 +121,19 @@ void entry_destruct(Cpu& c, uint32_t depth, CampaignEntry e) {
 }
 
 // The vector made `target` entries long: copies of `fill` added at its end,
-// or the entries past `target` erased (vector::resize, inlined).
+// or the entries past `target` erased (vector::resize, inlined). Every fill
+// is entry_at's, whose DataIO's last_error the constructor leaves as the
+// frame held it, so each entry's is a copy of a frame's that nothing set,
+// moved with the entry where the insert grows the vector: nothing reads it
+// (shadow_known.cpp's campaign_last_error).
 void resize(Cpu& c, uint32_t depth, CampaignRecord record, int32_t target, CampaignEntry fill) {
 	const uint32_t entries = record.entries().addr;
 	if (record.size() < target) {
 		const uint32_t last = record.entries().last().get();
 		civ3::method_at(c, depth, civ3_campaign_entries_insert, entries,
 		                {last, static_cast<uint32_t>(target - record.size()), fill.addr});
+		for (int32_t i = 0; i < record.size(); ++i)
+			civ3::dead_stack_copied(c, record.entry(i).io().last_error().addr, 4);
 	} else if (record.size() > target) {
 		civ3::method_at(c, depth, civ3_campaign_entries_erase, entries,
 		                {record.entry(target).addr, record.entries().last().get()});

@@ -603,6 +603,12 @@ void climate(rc::Cpu& c) {
 			// constructor leaves and nothing reads (dataio.h).
 			dead_stack_copied(c, last.addr + 0x1d, offsetof(Date::Layout, unit) - 0x1d);
 			dead_stack_copied(c, last.io().last_error().addr, 4);
+			// The block's pointers are the temporary's, into this frame. The
+			// date's write and read set its block before they use it (date_write,
+			// date_read), and its record's copy only tests it for null
+			// (date_copy_record).
+			frame_pointer_left(c, last.io().block_begin().addr);
+			frame_pointer_left(c, last.io().block_end().addr);
 		}
 		method_at(c, depth, civ3_dataio_destruct, now.addr);
 	}

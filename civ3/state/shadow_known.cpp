@@ -90,7 +90,31 @@ constexpr const char* fill_8_static =
 	"reads it, and no instruction or data of jgl.dll holds its address (`recomp scratch "
 	"game_gog/Conquests/jgl.dll 10070d64 10070d68`)";
 
+// The C runtime's time zone, which __tzset (0x0065399d, behind its once flag
+// at 0x00ccf690, 0x0065396f) sets from GetTimeZoneInformation.
+constexpr const char* time_zone =
+	"the C runtime's time zone that __tzset sets the first time it runs (0x0065399d, behind 0x0065396f's flag "
+	"0x00ccf690): _timezone, _daylight, _dstbias and the two names' buffers (0x0073d418 to 0x0073d4a3), the "
+	"daylight time's cached years (0x0073d4b0, 0x0073d4c0), whether it asked Windows (0x00ccf5d8) and the "
+	"TIME_ZONE_INFORMATION it got (0x00ccf5e0). The original _findfirst and _findnext run it, through "
+	"__timet_from_ft and __loctotime_t (0x00652d18), and the hand-written ones, which convert the times "
+	"themselves (civ3/crt/fileops.cpp), do not. Its readers are __loctotime_t, which calls __tzset first, and "
+	"_isindst (0x00653c45, through 0x00653c24), which only __loctotime_t calls: so nothing reads those bytes "
+	"before a __tzset sets them, and they are only whether it has run yet";
+
 constexpr Known table[] = {
+	{"_findfirst", Reg::none, 0x0073d418, 0x8c, time_zone},
+	{"_findfirst", Reg::none, 0x0073d4b0, 4, time_zone},
+	{"_findfirst", Reg::none, 0x0073d4c0, 4, time_zone},
+	{"_findfirst", Reg::none, 0x00ccf5d8, 4, time_zone},
+	{"_findfirst", Reg::none, 0x00ccf5e0, 0xac, time_zone},
+	{"_findfirst", Reg::none, 0x00ccf690, 4, time_zone},
+	{"_findnext", Reg::none, 0x0073d418, 0x8c, time_zone},
+	{"_findnext", Reg::none, 0x0073d4b0, 4, time_zone},
+	{"_findnext", Reg::none, 0x0073d4c0, 4, time_zone},
+	{"_findnext", Reg::none, 0x00ccf5d8, 4, time_zone},
+	{"_findnext", Reg::none, 0x00ccf5e0, 0xac, time_zone},
+	{"_findnext", Reg::none, 0x00ccf690, 4, time_zone},
 	{"jgl_surface_draw_behind_8_to_16", Reg::none, 0x10070d68, 0xc, draw_behind_statics},
 	{"jgl_surface_draw_behind_8_to_16", Reg::none, 0x10070d78, 0xc, draw_behind_statics},
 	{"jgl_surface_draw_behind_8_to_8", Reg::none, 0x10070d84, 4, draw_behind_statics},

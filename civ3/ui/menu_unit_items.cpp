@@ -197,7 +197,13 @@ MenuUnitItems menu_unit_items_construct(rc::Cpu& c, MenuUnitItems self) {
 	// Room for 0x400 items, as the original's insert of that many into the
 	// empty list makes, each of no unit.
 	constexpr uint32_t n = 0x400;
+	// The list's allocator (an empty class's byte) and each item's padding
+	// after `idle`, which the original copies from bytes of its frame that
+	// nothing set (the allocator's and its inserted item's): nothing reads
+	// them, and the shadow check is told of them.
+	constexpr uint32_t padding = 0xb;
 	self.allocator() = 0;
+	dead_stack_copied(c, self.addr, 1);
 	self.first() = 0;
 	self.last() = 0;
 	self.end() = 0;
@@ -209,6 +215,7 @@ MenuUnitItems menu_unit_items_construct(rc::Cpu& c, MenuUnitItems self) {
 		item.in_army() = 0;
 		item.colored() = 0;
 		item.idle() = 1;
+		dead_stack_copied(c, item.addr + padding, 1);
 	}
 	// The old room freed, which an empty list has none of.
 	direct<crt::operator_delete>(c, gaddr<void>(self.first().get()));

@@ -141,12 +141,16 @@ CIV3_THISCALL(check_box_key_down, 1) {
 }
 
 // The choice (form slot 0x98): the choice's callback told the marks; its
-// result, or 0 without one.
+// result, or 0 without one. The original calls it through eax (0x0061eff7),
+// which a callback that answers nothing returns as it found it: the
+// popups' popup_answer_running does for a check box's popup, so the result
+// is then the callback's address.
 CIV3_THISCALL(check_box_chosen, 2) {
 	const CheckBox box = box_of(c.ecx, c);
 	set_dispatch(c, box);
 	const uint32_t callback = box.unknown_0c();
 	if (!callback) return 0;
+	c.eax = callback;
 	return civ3::call_indirect(c, callback, {u32(box.base().selected())});
 }
 

@@ -730,10 +730,11 @@ void animator_queue_animations(rc::Cpu& c, Animator self, biq::IntVector v) {
 Animator animator_construct(rc::Cpu& c, Animator self) {
 	// The vectors empty, their allocators (an empty class's byte, which
 	// nothing reads) 0: the original's copy a byte of its frame that nothing
-	// set (a known difference).
+	// set (a known difference), which the shadow check is told of.
 	constexpr uint32_t depth = 0x1c;
 	for (const biq::IntVector v : {self.animations(), self.battle_effects(), self.battle_units()}) {
 		v.allocator() = 0;
+		dead_stack_copied(c, v.addr, 1);
 		rc::wr32(c.mem, v.addr + 4, 0);
 		rc::wr32(c.mem, v.addr + 8, 0);
 		rc::wr32(c.mem, v.addr + 0xc, 0);
