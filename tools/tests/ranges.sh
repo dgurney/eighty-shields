@@ -16,8 +16,9 @@
 # dimensions' strides otherwise, the merge joins the older name's values to the
 # new one's, with those of the arrays under it and the inputs' pointees into
 # them, and so for a renamed base that no field names, the one like it of its
-# parent; a field whose offset, size or type the code corrected loses the older
-# layout's values (recomp ranges merge). A field that no session names or
+# parent; a field whose offset, size or type the code corrected, or that the
+# walk now declares a number, loses the older layout's values (recomp ranges
+# merge). A field that no session names or
 # declares (the walk declares what it names only under a condition, a go-to's
 # path, a player's arrays), of a base they walk, is gone from the code (or now
 # a text, which the walk does not record), and the merge drops it, with the

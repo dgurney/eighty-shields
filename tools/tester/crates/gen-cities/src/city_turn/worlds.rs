@@ -136,6 +136,9 @@ pub const PLAYER_C30: i64 = 0xC30;
 pub const CIV_CULTURE_GROUP: i64 = 0x90C;
 pub const CIV_SHUNNED: i64 = 0x920;
 pub const CIV_FLAVOURS: i64 = 0x960;
+/// A read record's format: the file's, any but 0, which the reader makes 3 (biq_civilization_read,
+/// civ3/game/biq/civilization.cpp).
+pub const CIV_FORMAT: i64 = 0x964;
 pub const CIV_LEADER_GENDER: i64 = 0x910;
 pub const CIV_TEXTS: [(i64, [&[u8]; 2]); 5] =
     [(0x1C, [b"Caesar", b"Cleopatra"]), (0x3C, [b"Emperor", b"Queen"]), (0x74, [b"Roman", b"Egyptian"]), (0x9C, [b"Rome", b"Egypt"]), (0xC4, [b"Romans", b"Egyptians"])];
@@ -489,6 +492,7 @@ pub fn negotiator_world(cx: &mut Cx, k: i64, units: &[i64]) -> R<()> {
         put(CIV_SHUNNED, cx.rng.choice(&[-1, 0, 1, 2]));
         put(CIV_SHUNNED + 4, cx.rng.choice(&[-1, 0, 1, 3]));
         put(CIV_FLAVOURS, cx.rng.choice(&[0, 1, 2, 3, 0x41]));
+        put(CIV_FORMAT, 3);
     }
     let civs_at = place(cx, &civs)?;
     turn(cx.ctx).civs_at = civs_at;

@@ -36,7 +36,7 @@ data/jgl-areas.toml:unreachable 188
 data/jgl-areas.toml:waivers 124
 data/kept.toml:hand-written 20
 data/limits.toml 1258
-data/reached.toml 560
+data/reached.toml 559
 data/reads.toml 3
 data/stack-reads.toml 6
 data/unrecorded.toml 17

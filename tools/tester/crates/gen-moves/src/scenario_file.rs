@@ -899,7 +899,6 @@ fn record_scenario(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     data.put(FILE, &field);
     let a = cx.lay.place(cx.rng, data.len() as i64, 0)?;
     cx.st.write_sparse(a, &data);
-    ranges::reached(cx.st, Where::Address(a + 8), Placed("saved-scenario-fourcc"), 4);
     for k in 0..2 {
         if kinds[k] == 2 {
             ranges::reached(

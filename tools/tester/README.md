@@ -533,7 +533,10 @@ memory or of an image) or another value, the least and greatest of those,
 and what the pointers pointed into, of the last walk's objects
 (`units[]+0x0`); a field's, its type, size and place, how often a pointer
 was null, how often an integer held an address (a vtable's), and the least
-and greatest of its other values.
+and greatest of its other values. A field that the walk declares a number
+(a FOURCC, a random state, a bit set: `as_numbers` in
+`civ3/state/value_hash.cpp`, types `I` and `U`) counts no addresses: each of
+its values is a value, wherever it falls in memory.
 
 The recorder checks the heap allocation's identity and current bounds before
 naming a dynamic object, including buffers without a vtable. Freeing and reusing

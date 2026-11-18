@@ -2997,11 +2997,6 @@ about = ["scenario_record_read:ecx"]
 evidence = [0x0059a2a0]
 why = "a saved game's \"BIC \" record: scenario_record_read (0x0059a2a0, civ3/game/biq/saved_scenario.cpp) reads its block, biq_size included, with dataio_read and checks no field of it, so a save gives any dword"
 
-["placed:saved-scenario-fourcc"]
-about = ["scenario|io.fourcc"]
-evidence = [0x0059401a, 0x0059a2a0]
-why = "the scenario's FOURCC, \"BIC \", which its constructor gives (scenario_base_construct, 0x0059401a) and scenario_record_read (0x0059a2a0) reads back; its 0x20434942 is the number the record of real games, a sample, took for an address"
-
 ["placed:network-rules-kind-2"]
 about = ["scenario|rules_kind", "scenario|default_rules_kind"]
 evidence = [0x0054f5d0, 0x005392ab, 0x005392b5]

@@ -262,6 +262,7 @@ fn plain_field(kind: u8, size: i64, n: u64, addresses: Option<u64>, nulls: Optio
     Field {
         name: 0,
         kind,
+        number: false,
         size,
         offset: 0,
         n,
@@ -445,6 +446,21 @@ fn pointer_boundaries() {
             assert_eq!(tester_pointer(v), TESTER.iter().any(|(a, b)| *a <= v && v < *b), "{v:#x}");
         }
     }
+}
+
+// A field the walk declares a number (U) keeps its values that are addresses as values:
+// the tester's value that is its own address is checked against them, as another number.
+#[test]
+fn declared_numbers_have_no_addresses() {
+    let fourcc = F { name: "fourcc", kind: b'U', size: 4, offset: 8, n: 1, addresses: Some(0), lo: Some(DATA + 0x10), hi: Some(DATA + 0x10), ..F::default() };
+    let rec = record(vec![root("io", 0x500000, 0x10, vec![fourcc])], vec![]);
+    let raw = &rec.raw;
+    let f = raw.field_of(&raw.bases[raw.base_id("io").unwrap()], "fourcc").unwrap();
+    assert_eq!((f.kind, f.number), (b'u', true));
+    let at = |v: i64| finding(&[(DATA, pack("<I", &[v]))], DATA, f, None, None);
+    assert_eq!(at(DATA + 0x10), None);
+    let why = at(DATA + 0x14).expect("an address the games never had");
+    assert!(why.starts_with("an address, never in the games"), "{why}");
 }
 
 // One session's record of the game's turns and an input of function f.

@@ -42,7 +42,9 @@ const SEAL: u64 = 3;
 /// The inputs' section.
 const INPUTS: u64 = 4;
 pub const GENERATOR: &str = "recomp ranges merge";
-pub const VERSION: u64 = 1;
+/// 2: a field's type may be I or U, a number that the walk declares (value_hash.cpp),
+/// whose values that are addresses are values.
+pub const VERSION: u64 = 2;
 const GENERATED: &str = "tools/tests/ranges.sh (recomp ranges merge): the golden master's sessions' values of the hand-written functions' inputs";
 
 pub fn dump(data: &[u8]) -> Option<Res<String>> {
@@ -451,9 +453,9 @@ impl Record {
     /// Adds a session's record, line by line as value_hash.cpp writes it: the walks
     /// and calls; each base, with its fields after it; each function, with its inputs
     /// and an input's pointees after it. A field whose layout differs from the one the
-    /// sessions given now have (`current`, its offset, size or type corrected) is the
-    /// old layout's, whose values are of other bytes: it is left out, and counted in
-    /// `stale`.
+    /// sessions given now have (`current`, its offset, size or type corrected, or now
+    /// declared a number, I or U) is the old layout's, whose values are of other bytes
+    /// or left addresses out: it is left out, and counted in `stale`.
     fn add(&mut self, text: &str, current: &Current, stale: &mut std::collections::BTreeSet<(String, String)>) -> Res<()> {
         self.sessions += 1;
         let (mut base, mut function) = (String::new(), String::new());
@@ -1848,6 +1850,20 @@ mod tests {
         let f = &r.bases["p"].fields["score"];
         assert_eq!((f.offset, f.n), (24, 1));
         assert!(matches!(f.lo, Some(Num::Int(9))));
+    }
+
+    // A field that the walk now declares a number loses the addresses that the older
+    // records counted, with their values.
+    #[test]
+    fn a_declared_number_drops_the_addresses() {
+        let base = "record\t1\t10\nbase\tscenario\tr\t\t0\t256\t0\t1\t-\n";
+        let old = format!("{base}field\tio.fourcc\tu\t4\t8\t-\t0\t7\t0\t0\t-\n");
+        let new = format!("{base}field\tio.fourcc\tU\t4\t8\t-\t2\t0\t541346114\t541346114\t541346114\n");
+        let (r, _, stale) = merged(&old, &new);
+        assert_eq!(stale, vec!["scenario|io.fourcc".to_owned()]);
+        let f = &r.bases["scenario"].fields["io.fourcc"];
+        assert_eq!((f.kind, f.n, f.addresses), (b'U', 2, Some(0)));
+        assert!(matches!(f.lo, Some(Num::Int(541346114))));
     }
 
     // An array in place that the code renamed, a base of its own, keeps the older record's values; the

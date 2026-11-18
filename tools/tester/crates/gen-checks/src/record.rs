@@ -21,7 +21,9 @@
 //! u bases, each:
 //!     str name, str parent, byte kind (r, e or h), s addr, u n, s offset,
 //!     s size, dims, u fields, each:
-//!         str name, byte type (i, u, p or f), s size, s offset, u n, dims,
+//!         str name, byte type (i, u, p or f; I and U for an i and a u that the
+//!         walk declares a number, whose values that are addresses it keeps
+//!         as values: value_hash.cpp), s size, s offset, u n, dims,
 //!         byte flags, then those it says of, in this order:
 //!             1 u addresses, 2 u nulls, 4 u nans, 8 lo, 16 hi, 32 values;
 //!             lo and hi are `s`, or the 8 little-endian bytes of a double
@@ -92,7 +94,9 @@ pub enum Values {
 #[derive(Clone, Debug)]
 pub struct Field {
     pub name: u32,
+    /// i, u, p or f: a declared number's I or U is its i or u, with `number`.
     pub kind: u8,
+    pub number: bool,
     pub size: i64,
     pub offset: i64,
     pub n: u64,
@@ -276,6 +280,10 @@ impl RawRecord {
             let from = out.fields.len() as u32;
             for _ in 0..r.u() {
                 let (name, kind, size, offset, n) = (r.u() as u32, r.byte(), r.s(), r.s(), r.u());
+                let (kind, number) = match kind {
+                    b'I' | b'U' => (kind.to_ascii_lowercase(), true),
+                    _ => (kind, false),
+                };
                 let dims = r.dims(&mut out.dims);
                 let flags = r.byte();
                 let addresses = (flags & 1 != 0).then(|| r.u());
@@ -284,7 +292,7 @@ impl RawRecord {
                 let lo = (flags & 8 != 0).then(|| r.num(flags & 64 != 0));
                 let hi = (flags & 16 != 0).then(|| r.num(flags & 128 != 0));
                 let values = if flags & 32 != 0 { r.values(&mut out.values) } else { Values::Absent };
-                out.fields.push(Field { name, kind, size, offset, n, dims, addresses, nulls, nans, lo, hi, values });
+                out.fields.push(Field { name, kind, number, size, offset, n, dims, addresses, nulls, nans, lo, hi, values });
             }
             let fields = (from, out.fields.len() as u32);
             out.bases.push(Base { name, parent, kind, addr, n, offset, size, dims, fields });
@@ -428,7 +436,7 @@ impl RawRecord {
                     out,
                     "field {key}|{} type={} size={} offset={} n={} dims={}",
                     self.str(f.name),
-                    f.kind as char,
+                    if f.number { f.kind.to_ascii_uppercase() } else { f.kind } as char,
                     f.size,
                     f.offset,
                     f.n,

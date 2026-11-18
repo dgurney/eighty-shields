@@ -121,7 +121,10 @@ struct Dim {
 	uint32_t stride = 0, count = 0;
 };
 struct ValueStat {
-	char type = 'i';                   // i signed, u unsigned, f float, p pointer
+	// i signed, u unsigned, f float, p pointer; I and U a signed and an
+	// unsigned number that the walk declares (Hasher::as_numbers), which has no
+	// `addresses`.
+	char type = 'i';
 	uint32_t size = 0, offset = 0;     // the field's, from its base's address
 	std::vector<Dim> dims;             // the arrays in the base that it is an element of
 	// Of an integer, `addresses` held a guest or image address (a vtable,
@@ -174,28 +177,36 @@ struct Ranges {
 
 // The views whose walks are not just their fields in order (below).
 void visit(Hasher& h, const biq::IntVector& v);
+void visit(Hasher& h, const biq::Building& v);
 void visit(Hasher& h, const biq::Government& v);
 void visit(Hasher& h, const biq::Civilization& v);
 void visit(Hasher& h, const biq::City& v);
 void visit(Hasher& h, const biq::Leader& v);
 void visit(Hasher& h, const biq::GameSetup& v);
 void visit(Hasher& h, const biq::Rules& v);
+void visit(Hasher& h, const biq::Tech& v);
 void visit(Hasher& h, const biq::Terrain& v);
+void visit(Hasher& h, const biq::UnitType& v);
 void visit(Hasher& h, const DataIO& v);
+void visit(Hasher& h, const Random& v);
 void visit(Hasher& h, const Game& v);
 void visit(Hasher& h, const UnitEscorters& v);
 void visit(Hasher& h, const Unit& v);
 void visit(Hasher& h, const IdSlot& v);
 void visit(Hasher& h, const IdList& v);
 void visit(Hasher& h, const Tile& v);
+void visit(Hasher& h, const MapJob& v);
 void visit(Hasher& h, const Map& v);
 void visit(Hasher& h, const Scenario& v);
 void visit(Hasher& h, const TripleList& v);
 void visit(Hasher& h, const PlayerHash& v);
+void visit(Hasher& h, const Culture& v);
 void visit(Hasher& h, const Player& v);
 void visit(Hasher& h, const CityBuildings& v);
+void visit(Hasher& h, const CityOrder& v);
 void visit(Hasher& h, const City& v);
 void visit(Hasher& h, const TileUnits& v);
+void visit(Hasher& h, const PathStep& v);
 void visit(Hasher& h, const TradeNet& v);
 void visit(Hasher& h, const ReplayTurn& v);
 void visit(Hasher& h, const ReplayEntry& v);
@@ -247,30 +258,56 @@ public:
 		f();
 	}
 
-	// A view's fields in order, but for those `skip` names, each of which
-	// must name one of them: a field renamed in its layout but not here would
-	// otherwise be hashed again, and the hashes move with no change of state.
-	template <class V> void fields(const V& v, std::initializer_list<std::string_view> skip = {}) {
-		uint64_t skipped = 0;
-		v.for_each_field([&](const char* name, const auto& p) {
+	// A view's fields in order, but for those `skip` names, and with those
+	// `numbers` names as numbers (below). Each name must name one of them: a
+	// field renamed in its layout but not here would otherwise be hashed
+	// again, and the hashes move with no change of state.
+	template <class V>
+	void fields(const V& v, std::initializer_list<std::string_view> skip = {},
+	            std::initializer_list<std::string_view> numbers = {}) {
+		uint64_t skipped = 0, numbered = 0;
+		const auto find = [](std::initializer_list<std::string_view> names, const char* name) {
 			uint32_t k = 0;
-			for (const std::string_view s : skip) {
-				if (s == name) {
-					skipped |= uint64_t{1} << k;
-					declare(name);
-					return;
-				}
+			for (const std::string_view s : names) {
+				if (s == name) return k;
 				++k;
 			}
-			(*this)(name, p);
-		});
-		uint32_t k = 0;
-		for (const std::string_view s : skip) {
-			if (!(skipped >> k++ & 1)) {
-				std::fprintf(stderr, "value hash: %.*s names no field of its view\n", static_cast<int>(s.size()), s.data());
-				std::abort();
+			return ~0u;
+		};
+		v.for_each_field([&](const char* name, const auto& p) {
+			if (const uint32_t k = find(skip, name); k != ~0u) {
+				skipped |= uint64_t{1} << k;
+				declare(name);
+			} else if (const uint32_t k = find(numbers, name); k != ~0u) {
+				numbered |= uint64_t{1} << k;
+				as_numbers([&] { (*this)(name, p); });
+			} else {
+				(*this)(name, p);
 			}
-		}
+		});
+		const auto check = [](std::initializer_list<std::string_view> names, uint64_t found) {
+			uint32_t k = 0;
+			for (const std::string_view s : names) {
+				if (!(found >> k++ & 1)) {
+					std::fprintf(stderr, "value hash: %.*s names no field of its view\n", static_cast<int>(s.size()), s.data());
+					std::abort();
+				}
+			}
+		};
+		check(skip, skipped);
+		check(numbers, numbered);
+	}
+
+	// The integers that `f` visits are numbers, which may fall in guest memory
+	// but are never addresses (a FOURCC, a random state, a bit set): the
+	// ranges record keeps all their values, under a type of their own
+	// (ValueStat), where of another integer it only counts the values that
+	// are addresses. The hash is the same either way.
+	template <class F> void as_numbers(F&& f) {
+		const bool was = number_;
+		number_ = true;
+		f();
+		number_ = was;
 	}
 
 	// `count` elements at the pointer, or what the pointer is when it points
@@ -514,10 +551,10 @@ private:
 			v->fhi = std::max(v->fhi, d);
 		} else {
 			using I = std::conditional_t<std::is_enum_v<T>, std::underlying_type<T>, std::type_identity<T>>::type;
-			ValueStat* v = stat(addr, std::is_signed_v<I> ? 'i' : 'u', sizeof(T));
+			ValueStat* v = stat(addr, std::is_signed_v<I> ? (number_ ? 'I' : 'i') : (number_ ? 'U' : 'u'), sizeof(T));
 			if (!v) return;
 			if constexpr (sizeof(T) == 4) {
-				if (is_address(static_cast<uint32_t>(value))) {
+				if (!number_ && is_address(static_cast<uint32_t>(value))) {
 					++v->addresses;
 					return;
 				}
@@ -666,6 +703,7 @@ private:
 	std::vector<Base> bases_;
 	std::vector<Index> indices_;
 	uint32_t leaf_addr_ = 0;
+	bool number_ = false;
 
 public:
 	// What the players', the game's and the trade network's arrays are sized
@@ -679,12 +717,14 @@ public:
 // An MSVC 6 std::vector's allocator is an empty class's byte, copied from
 // the stack where the vector is made: not the game's.
 void visit(Hasher& h, const biq::IntVector& v) { h.vector("items", v.first(), v.last()); }
+// The records' bit sets and formats, which the readers read from the file.
+void visit(Hasher& h, const biq::Building& v) { h.fields(v, {}, {"flags", "flavours", "format"}); }
 void visit(Hasher& h, const biq::Government& v) {
 	h.fields(v, {"relations"});
 	h.array("relations", v.relations(), v.relation_count());
 }
 void visit(Hasher& h, const biq::Civilization& v) {
-	h.fields(v, {"city_names", "military_leaders", "scientific_leaders"});
+	h.fields(v, {"city_names", "military_leaders", "scientific_leaders"}, {"flavours", "format"});
 	h.array("city_names", v.city_names(), v.city_name_count());
 	h.array("military_leaders", v.military_leaders(), v.military_leader_count());
 	h.array("scientific_leaders", v.scientific_leaders(), v.scientific_leader_count());
@@ -708,9 +748,17 @@ void visit(Hasher& h, const biq::Rules& v) {
 	h.array("spaceship_parts", v.spaceship_parts(), v.spaceship_part_count());
 	h.array("culture_level_names", v.culture_level_names(), v.culture_level_count());
 }
+void visit(Hasher& h, const biq::Tech& v) { h.fields(v, {}, {"flags", "flavours", "format"}); }
+// The landmark's yields and bonuses are numbers as the terrain's are
+// (map_yields.cpp, terrain_default_landmark).
 void visit(Hasher& h, const biq::Terrain& v) {
-	h.fields(v, {"resource_bits"});
+	h.fields(v, {"resource_bits"},
+	         {"flags", "landmark_shields", "landmark_commerce", "landmark_irrigation_bonus", "landmark_mining_bonus",
+	          "landmark_movement_cost", "landmark_defence_bonus"});
 	h.array("resource_bits", v.resource_bits(), (static_cast<int64_t>(v.resource_count()) + 7) / 8);
+}
+void visit(Hasher& h, const biq::UnitType& v) {
+	h.fields(v, {}, {"abilities", "available_to", "old_orders", "old_air_missions"});
 }
 
 void visit(Hasher& h, const Scenario& s) {
@@ -743,13 +791,17 @@ void visit(Hasher& h, const Scenario& s) {
 // as nothing writes them (docs/re/heap.md, "The saves"): those that the heap
 // audit finds unset in the golden master's sessions. The DataIO's
 // last_error is the constructor's to leave, and set only by a failed read.
-void visit(Hasher& h, const DataIO& v) { h.fields(v, {"last_error"}); }
+void visit(Hasher& h, const DataIO& v) { h.fields(v, {"last_error"}, {"fourcc", "size"}); }
+
+void visit(Hasher& h, const Random& v) { h.fields(v, {}, {"state"}); }
 
 // The game object's arrays, by the scenario's counts as the GAME record has
 // them.
 void visit(Hasher& h, const Game& g) {
-	h.fields(g, {"per_continent", "per_tech_1", "wonder_cities", "wonders_built", "building_kinds",
-	             "building_kinds_often", "unit_type_kinds", "unit_type_kinds_often", "tech_kinds"});
+	h.fields(g,
+	         {"per_continent", "per_tech_1", "wonder_cities", "wonders_built", "building_kinds",
+	          "building_kinds_often", "unit_type_kinds", "unit_type_kinds_often", "tech_kinds"},
+	         {"races", "play_time"});
 	h.array("per_continent", g.per_continent(), g.continent_count());
 	h.array("per_tech_1", g.per_tech_1(), h.tech_count);
 	h.array("wonder_cities", g.wonder_cities(), h.building_count);
@@ -763,9 +815,12 @@ void visit(Hasher& h, const Game& g) {
 
 // The map and its tiles. A tile's `effect` is an animation's address.
 void visit(Hasher& h, const Tile& t) {
-	h.fields(t, {"effect", "unknown_06", "unknown_21"});
+	h.fields(t, {"effect", "unknown_06", "unknown_21"},
+	         {"resource", "unit", "old_flags", "flags", "shake", "explored", "visible", "sight_mask",
+	          "visible_by_recon", "radar_cover"});
 	h.pointer("effect", t.effect());
 }
+void visit(Hasher& h, const MapJob& j) { h.fields(j, {}, {"adds"}); }
 void visit(Hasher& h, const Map& m) {
 	h.fields(m, {"tiles"});
 	h.note("tiles", m.tiles().addr);
@@ -796,7 +851,7 @@ void visit(Hasher& h, const UnitEscorters& v) {
 // The go-to's path is its first path_length directions, of which it takes
 // the last next; where the unit was drawn is not the game's.
 void visit(Hasher& h, const Unit& u) {
-	h.fields(u, {"path", "unknown_1cc", "screen_rect", "unknown_26c"});
+	h.fields(u, {"path", "unknown_1cc", "screen_rect", "unknown_26c"}, {"leader_kind"});
 	const int32_t n = u.path_length();
 	h.group("path", [&] {
 		for (int32_t i = 0; i < n && i < static_cast<int32_t>(decltype(u.path())::count); ++i) h.at(i, u.path()[i]);
@@ -807,9 +862,15 @@ void visit(Hasher& h, const CityBuildings& b) {
 	h.fields(b, {"entries"});
 	h.array("entries", b.entries(), b.count());
 }
+void visit(Hasher& h, const CityOrder& o) { h.fields(o, {}, {"id", "type"}); }
 void visit(Hasher& h, const City& c) {
-	h.fields(c, {"timers_allocator", "timers", "timers_last", "timers_end", "unknown_29", "old_founding_year",
-	             "unknown_60", "unknown_69", "unknown_a1", "unknown_d5", "teleports"});
+	h.fields(c,
+	         {"timers_allocator", "timers", "timers_last", "timers_end", "unknown_29", "old_founding_year",
+	          "unknown_60", "unknown_69", "unknown_a1", "unknown_d5", "teleports"},
+	         {"status", "governor", "build_never", "shields", "pollution", "flip_grace", "culture_level",
+	          "draft_count", "draft_unhappy_turns", "variants", "variants_too", "animation_id", "hud_icons",
+	          "culture", "propaganda_unhappy", "rush_unhappy_turns", "tile_yields", "rally_x", "rally_y",
+	          "queue_count", "yields"});
 	h.vector("timers", c.timers(), c.timers_last());
 	const IdList citizens = c.citizens();
 	h.group("citizen_objects", [&] {
@@ -835,10 +896,11 @@ void visit(Hasher& h, const PlayerHash& v) {
 	h.fields(v, {"buckets"});
 	h.pointer("buckets", v.buckets());
 }
+void visit(Hasher& h, const Culture& v) { h.fields(v, {}, {"total"}); }
 void visit(Hasher& h, const Player& p) {
 	h.fields(p, {"building_counts", "improvements_ordered", "improvement_weights", "small_wonder_cities", "small_wonders_announced", "unit_type_counts",
 	             "units_ordered", "unit_weights", "spaceship_parts", "unknown_1600", "unknown_1604", "unknown_1608",
-	             "unknown_160c", "cities_on_landmass", "unknown_1614", "spare_resources"});
+	             "unknown_160c", "cities_on_landmass", "unknown_1614", "spare_resources"}, {"gold_rest"});
 	// Not allocated, the arrays' pointers are whatever they were.
 	if (p.arrays_allocated()) {
 		h.array("building_counts", p.building_counts(), h.building_count);
@@ -853,7 +915,8 @@ void visit(Hasher& h, const Player& p) {
 		h.array("unknown_1614", p.unknown_1614(), static_cast<int64_t>(h.resource_count) * Player::count * 3);
 		h.array("spare_resources", p.spare_resources(), h.resource_count);
 	}
-	h.array("unknown_1600", p.unknown_1600(), p.landmass_count());
+	// A bit set by landmass (ai_player.cpp's recompute_landmasses).
+	h.as_numbers([&] { h.array("unknown_1600", p.unknown_1600(), p.landmass_count()); });
 	h.array("unknown_1604", p.unknown_1604(), p.landmass_count());
 	h.array("unknown_1608", p.unknown_1608(), p.landmass_count());
 	h.array("unknown_160c", p.unknown_160c(), p.landmass_count());
@@ -868,6 +931,7 @@ void visit(Hasher& h, const TileUnits& l) {
 // The searches' key, the kept arrays from the first search with flag 1
 // that clears them on (before, they are the heap's), and the cities'
 // connections, a row each in the dump.
+void visit(Hasher& h, const PathStep& s) { h.fields(s, {}, {"cost", "estimate"}); }
 void visit(Hasher& h, const TradeNet& t) {
 	h.fields(t, {"key_unit", "per_tile", "kept_steps", "kept_frontier", "steps", "frontier", "count",
 	             "connections"});
@@ -1022,7 +1086,7 @@ void walk(Hasher& h) {
 	h("replay", Replay(mem, globals::replay));
 	// The C runtime's rand, in the main thread's data block.
 	const uint32_t tls = rc::current_thread()->teb + 0xE10 + 4 * rc::rd32(mem, globals::__tlsindex);
-	if (const uint32_t ptd = rc::rd32(mem, tls)) h("holdrand", Field<uint32_t>(mem, ptd + 0x14));
+	if (const uint32_t ptd = rc::rd32(mem, tls)) h.as_numbers([&] { h("holdrand", Field<uint32_t>(mem, ptd + 0x14)); });
 }
 
 void record_ranges();
