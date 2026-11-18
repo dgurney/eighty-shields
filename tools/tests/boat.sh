@@ -149,8 +149,9 @@ fi
 
 sandbox=${1:-}
 mode=${2:-}
-if [[ -z $sandbox || ! $mode =~ ^(setup|check|tester|all|ranges|shadow|kept|verified)$ ]]; then
+if [[ -z $sandbox || ! $mode =~ ^(setup|check|tester|all|ranges|shadow|kept|verified|collect)$ ]]; then
 	echo "usage: tools/tests/boat.sh <sandbox-id> <setup|check|tester|all|ranges|shadow|kept|verified> [test arguments]" >&2
+	echo "       tools/tests/boat.sh <sandbox-id> collect <run>" >&2
 	exit 2
 fi
 shift 2
@@ -161,6 +162,42 @@ root=/home/user/civ3-tests
 
 boat resume "$sandbox" --ttl 7200 > /dev/null
 boat extend "$sandbox" --ttl 7200 > /dev/null
+
+# Follows the run's job until it ends, then brings its results back and exits
+# with its status. The job runs detached from this client, so a client that
+# is stopped or loses its connection loses nothing: `collect` picks it up.
+collect() {
+	local results=$1 run pid state status=0
+	run=$(sed -n 's/^remote: //p' "$results/source.txt")
+	pid=$(cat "$results/process")
+	if [[ ! $pid =~ ^[0-9]+$ ]]; then
+		echo "boat.sh: no job was started for $results" >&2
+		exit 1
+	fi
+	state=$(boat exec "$sandbox" --status "$pid" --json | jq -r .status)
+	if [[ $state == running ]]; then
+		boat exec "$sandbox" --attach "$pid" --json |
+			jq -j --unbuffered 'select(.type == "stdout" or .type == "stderr") | .data' || true
+		state=$(boat exec "$sandbox" --status "$pid" --json | jq -r .status)
+	fi
+	if [[ $state == running ]]; then
+		printf 'boat.sh: the job is still running; collect it later with tools/tests/boat.sh %s collect %s\n' \
+			"$sandbox" "$(basename "$results")" >&2
+		exit 75
+	fi
+	boat scp --recursive "$sandbox:$run/results/." "$results/" || status=1
+	if [[ ! -f $results/exit-status ]]; then
+		echo "boat.sh: the job left no exit status (killed, or the sandbox stopped)" >&2
+		status=1
+	elif ((status == 0)); then
+		status=$(cat "$results/exit-status")
+	fi
+	printf 'Boat results: %s\n' "$results"
+	exit "$status"
+}
+if [[ $mode == collect ]]; then
+	collect "$repo/build-boat/${1:?usage: tools/tests/boat.sh <sandbox-id> collect <run>}"
+fi
 if [[ $mode == setup ]]; then
 	boat ssh "$sandbox" bash -s <<'REMOTE'
 set -euo pipefail
@@ -209,9 +246,8 @@ boat scp "$results/source.txt" "$sandbox:$run/source.txt"
 boat ssh "$sandbox" "mkdir -p $run/src $run/results && tar -xzmf $run/source.tar.gz -C $run/src"
 printf -v command '%q ' bash "$run/src/tools/tests/boat.sh" --remote "$mode" "$@"
 printf -v log '%q' "$run/results/run.log"
-status=0
-boat ssh "$sandbox" "bash -o pipefail -c $(printf '%q' "$command 2>&1 | tee $log")" || status=$?
-boat scp --recursive "$sandbox:$run/results/." "$results/" || status=1
-printf 'Boat results: %s\n' "$results"
-exit "$status"
+printf -v exit_status '%q' "$run/results/exit-status"
+boat exec "$sandbox" --detach --json -- bash -o pipefail -c \
+	"$command 2>&1 | tee $log; s=\$?; echo \$s > $exit_status; exit \$s" | jq -r .processId > "$results/process"
+collect "$results"
 }

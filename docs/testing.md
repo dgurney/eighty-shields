@@ -260,7 +260,11 @@ Each run also resumes the sandbox and extends its time to live to 7200 s. Its
 snapshot is the files that `git ls-files` lists, tracked and untracked but not
 ignored, and the record of what was tested is `source.txt` (the commit, `git
 status`, the snapshot's hash and the command) and `changes.patch`, beside the
-results and `run.log` in `build-boat/<run>/`. On the sandbox each job
+results and `run.log` in `build-boat/<run>/`. The job runs detached from the
+local command (`boat exec --detach`), which follows its output and ends with its
+exit status; its process id is in `process` and the status in `exit-status`.
+If the local command stops first, `collect <run>` waits for the job, again with
+its output, and brings the results back. On the sandbox each job
 takes `run.lock` (in `/home/user/civ3-tests`) for its whole run, builds the
 tools and runs under the heavy lock, with every CPU.
 
@@ -273,9 +277,10 @@ tools and runs under the heavy lock, with every CPU.
 | `ranges [--sessions=...]` | A Clang `-DCIV3_SHADOW=ON` build in the sandbox's `build-ranges`, then `ranges.sh` with `--merged=`: each session's record comes back in `ranges/`, and `ranges.bin` holds this run's records alone, not added to the repository's. |
 | `shadow <function>[,...] [--sessions=...]` | The same build, then `shadow.sh` (`docs/ARCHITECTURE.md`, "Testing aids"): the sessions' reports come back in `shadow/`. It plays with the call guard on, as `shadow.sh` does; `--no-call-scribble` leaves it off (`CIV3R_CALL_SCRIBBLE=0`). |
 | `kept` | A Clang stack-audit build without the hand-written code (`-DCIV3_STACK_AUDIT=ON -DCIV3_OVERRIDES=OFF`) in the sandbox's `build-audit`, then `kept.sh` on it: the `kept.toml` it writes comes back in the results, to copy into `tools/tester/data/`. |
+| `collect <run>` | Nothing new: waits for the job of `build-boat/<run>/`, then brings its results back and exits with its status. |
 | `verified --dependencies <dir> [--fresh] [--max-bytes N]` | A verified checkpoint (above), with `tools/tests/verify.py`; its manifest, receipt and logs come back in `verified/`. |
 
-Every mode but `setup` takes these, anywhere among its arguments:
+Every mode but `setup` and `collect` takes these, anywhere among its arguments:
 
 - `--profile`, `--native-profile`, `--state-proof`: `CIV3R_PROFILE`,
   `CIV3R_NATIVE_PROFILE` and `CIV3R_STATE_PROOF` in the results' `profile/`,

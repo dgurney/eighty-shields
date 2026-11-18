@@ -199,7 +199,10 @@ remotely, and brings the results and a record of what was tested back to
 `build-boat/<run>/`. Local editing can continue meanwhile. Make a private sandbox
 with `boat new --name civ3-tests --no-env --ttl 7200`, run the `setup` mode once,
 and `boat stop <sandbox-id>` when finished. The modes (`check` builds with GCC and
-Clang), their options and the sandbox's desktop: `docs/testing.md`, "Boat". Old
+Clang), their options and the sandbox's desktop: `docs/testing.md`, "Boat". The
+job runs detached on the sandbox: if the local command stops before it ends (a
+time limit, a lost connection), wait for it and fetch its results with
+`tools/tests/boat.sh <sandbox-id> collect <run>`, not with a polling loop. Old
 directories in the sandbox's `/home/user/civ3-tests/runs` can be removed once their
 results are collected.
 
