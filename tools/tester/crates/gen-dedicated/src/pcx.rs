@@ -24,8 +24,8 @@
 //! fields and the engine's surface by default. A later call writes over an earlier one's frame, which the
 //! test compares after the last, so most states make one call. The states are:
 //! - every PCX of the installs, each content once, read through the reader as the game reads them, with
-//!   each of its palette modes, into 8 bits or (as its hash picks) 16 bits through a delegate, of either
-//!   format and pitch;
+//!   each of its palette modes, into 8 bits, with a delegate or (as its hash picks) not, of either format
+//!   and pitch;
 //! - PCX files made for the edge cases: runs of every count (0 among them), literal bytes, runs across the
 //!   ends of lines and of the image, odd widths, the optional prefix, headers that are not 8-bit RLE PCX or
 //!   of another version, bits and planes, palettes loaded at offsets that wrap around or are negative, and
@@ -635,7 +635,7 @@ impl Script {
     }
 }
 
-/// A state: the file, the script and the world: the delegate, the screen's bits, the pitch's extra pixels,
+/// A state: the file, the script and the world: the delegate, the pitch's extra pixels,
 /// the jgl surface's creation's result, whether LockBits gives the pixels, whether the decoder's local
 /// palette has a jgl palette, the default palette, the jgl surface's size, bits and clip RECT before the
 /// script; the name the file is found by, whether it opens, its mapping or view fails, a second file (at IN2),
@@ -648,7 +648,6 @@ struct Case {
     strings: Arc<[u8]>,
     script: Arc<[u8]>,
     delegate: bool,
-    screen_bits: i64,
     pitch_extra: i64,
     create: i64,
     locks: bool,
@@ -678,7 +677,6 @@ impl Case {
             strings: Arc::from(&script.strings[..]),
             script: script.bytes(),
             delegate: false,
-            screen_bits: 16,
             pitch_extra: 0,
             create: 0,
             locks: true,
@@ -827,7 +825,10 @@ fn setup(rng: &mut Random, st: &mut State, case: &Case, w: &World) {
         st.write(f, &[0]);
     }
     w32(st, w.default_palette, &[case.default_palette]);
-    w32(st, w.screen_bits, &[case.screen_bits]);
+    // The screen's bits as every game has them, the loader's 0 (civ3/overrides.toml, screen_depth): so
+    // screen_depth answers 8 and pcx_decode never takes its block at 0x006002d8, which makes the game's
+    // only call of the 16-bit decoder (0x006002f4).
+    w32(st, w.screen_bits, &[0]);
     st.write_shared(STRINGS, case.strings.clone());
     st.write_shared(SCRIPT, case.script.clone());
     // The generic stubs' thread, heap, call log and queue of results.
@@ -843,19 +844,18 @@ fn corpus_keep(d: &[u8]) -> bool {
 }
 
 /// A PCX of the installs, read through the reader: with the surface's own palette, a new one of the palette
-/// list or the palette given (or none), into 8 bits, or into 16 bits through a delegate for one in four, of
-/// either format and pitch, by a name with or without its extension, as its hash picks.
+/// list or the palette given (or none), into 8 bits, with a delegate for one in four, of either format and
+/// pitch, by a name with or without its extension, as its hash picks.
 fn corpus_case(f: &corpus::Entry, dir: &std::path::Path) -> Case {
     let pick = f.sha1;
-    let sixteen = pick[0] & 3 == 0;
+    let delegate = pick[0] & 3 == 0;
     let (flags, palette) = [(OWN, 0), (FROM_LIST, 0), (0, PALETTE_AT), (0, 0)][(pick[1] & 3) as usize];
     let (first, count) = [(0, 256), (0, 256), (10, 236), (0, 128)][(pick[2] & 3) as usize];
     let name = if pick[5] & 1 != 0 { NAME } else { &NAME[..NAME.len() - 4] };
     let s = Script::default().read_full(Some(name), flags, palette, first, count, SURF_AT);
     let link: Arc<str> = Arc::from(dir.join(format!("{}.pcx", f.hex())).to_str().unwrap());
     Case {
-        delegate: sixteen,
-        screen_bits: 16,
+        delegate,
         pitch_extra: (pick[4] % 5) as i64,
         list_nodes: (pick[6] % 3) as i64,
         list_arena: pick[7] & 1 != 0,
@@ -882,10 +882,8 @@ fn edge_cases(rng: &mut Random) -> Vec<Case> {
     let raw = made(rng, 20, 6);
     let n = raw.len() as i64;
     let data = Input::of(&raw);
-    // The screen's bits pick the decoder only with a delegate.
-    for bits in [0, 8, 16, 32] {
-        cases.push(Case { delegate: true, screen_bits: bits, ..Case::new(data.clone(), Script::default().decode_plain(n, OP_DECODE)) });
-    }
+    // With a delegate, the screen's depth picks the decoder: 8 bits in every game.
+    cases.push(Case { delegate: true, ..Case::new(data.clone(), Script::default().decode_plain(n, OP_DECODE)) });
     // The palette's entries: offsets that wrap around or are negative, none, and no palette; the offset is
     // added to every pixel. Entries past 255 only without a palette: the palette's load reads them past the
     // table, which in its frame reaches the return address, the copy's in the test, not the game's. Entries
@@ -949,7 +947,8 @@ fn edge_cases(rng: &mut Random) -> Vec<Case> {
     let no_lines = Input::of(&no_lines);
     for op in [OP_DECODE, OP_DECODE8, OP_DECODE16] {
         for local_jgl in [true, false] {
-            let delegate = op == OP_DECODE;
+            // The 16-bit decoder's surface has a delegate, as the front end's one call of it asks (0x006002c7).
+            let delegate = op != OP_DECODE8;
             cases.push(Case { local_jgl, delegate, ..Case::new(data.clone(), Script::default().decode_at(n, PALETTE_AT, 0, 256, op, 0)) });
             // Not the 16-bit decoder's with the local palette when the surface is not made: it decodes on
             // all the same, through the lookup table that the local palette has none of.
@@ -1073,7 +1072,7 @@ fn surface_cases(rng: &mut Random) -> Vec<Case> {
 /// The reader: each palette mode and flags beyond them, with a palette given or not, the own palette there or
 /// not, its allocation failing, the palette list empty or not; names with and without a dot, a dot first or in
 /// a folder, none, the file missing, its mapping or view failing, the decoder failing; files one after another
-/// into the same surface, into 16 bits through the delegate, and into a surface without a jgl surface.
+/// into the same surface, into a surface with the delegate, and into one without a jgl surface.
 fn read_cases(rng: &mut Random) -> Vec<Case> {
     let mut cases = Vec::new();
     let raw = made(rng, 20, 6);

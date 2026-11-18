@@ -1341,7 +1341,7 @@ fn late_0(t: &mut Tables) {
         (0x0043a790, "player_expire_deals", World),
         (0x00473b50, "mp_send_relation", Host), (0x00475d00, "mp_send_end_deal_item", Host),
         (0x0055e940, "player_exchanges_resource_with", Answer), (0x00443a40, "game_ai_trade_margin", Answer),
-        (0x005e2420, "game_setup_has_alliances", Answer), (0x0043a5d0, "player_ai_add_gold", World),
+        (0x005e2420, "game_setup_has_alliances", Answer),
         (0x00590030, "serialize_game_data", Host), (0x0059a270, "scenario_record_size", Answer), (0x00538ef0, "game_record_size", Answer),
         (0x00559e30, "player_record_size", Answer), (0x005d9740, "map_world_record_size", Answer),
         (0x00542670, "history_record_size", Answer), (0x0058b580, "replay_record_size", Answer), (0x00591e20, "save_size", Answer),

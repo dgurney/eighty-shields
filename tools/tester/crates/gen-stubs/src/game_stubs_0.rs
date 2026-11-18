@@ -199,19 +199,50 @@ fn game_stubs_0_0(t: &mut Tables) {
     // tile's resource.
     t.game("hash_table_look_up", g(2, rl(&["ret 8"])).this().game());
     t.game("trade_net_connected", g(3, rl(&["ret 12"])).this().game());
-    t.game("player_imports_resource", g(1, rl(&["ret 4"])).this().game());
+    // Whether a player imports a resource (diplomacy_deals.cpp's
+    // imports_resource): never for none (-1) or a player not in the game,
+    // else one answer for each player and resource in a state, as its trades
+    // decide it, whoever asks: a bit of a hash of the player's id and the
+    // resource with the state's first result of the queue. The AI's values
+    // of a resource ask it again of what their callers asked
+    // (diplomacy_value.cpp's embargo_value and luxury_value), where the
+    // queue's next results would answer otherwise.
+    t.game("player_imports_resource", g(1, l(&["mov eax, dword ptr [esp+4]", "cmp eax, -1", "je 8f", "push edx",
+        "mov edx, dword ptr [ecx+0x1c]", "and edx, 31", "bt dword ptr [{game}+0x68], edx", "jnc 7f",
+        "imul edx, edx, 0x27d4eb2f", "imul eax, eax, 0x9e3779b1", "add eax, edx",
+        &format!("mov edx, dword ptr [{RESULTS_START:#x}]"), "xor eax, dword ptr [edx]", "imul eax, eax, 0x85ebca6b",
+        "shr eax, 31", "pop edx", "ret 4", "7:", "pop edx", "8:", "xor eax, eax", "ret 4"])).this().game());
 }
 
 fn game_stubs_0_1(t: &mut Tables) {
     // The AI's value of a deal's callees (#205): its adjustment of a value by
     // a draw and its attitude, its values of maps and of a tech, and the
     // tests of a resource's trade, which reach its whole view of the world.
-    // The adjustment draws once from the game's random numbers where it
-    // haggles outside a network game (civ3/game/ai_diplomacy.cpp,
-    // ai_adjust_value), as the stub does.
-    t.game("player_ai_adjust_value", g(4, cat(&[&l(&["cmp byte ptr [esp+12], 0", "je 70f",
-        "cmp dword ptr [{multiplayer_state}], 4", "je 70f", "cmp dword ptr [{multiplayer_state}], 5", "je 70f"]),
-        &game_draws(1), &l(&["70:"]), &rl(&["ret 16"])])).this().game().bytes(&[2, 3]));
+    // The adjustment (civ3/game/ai_diplomacy.cpp, ai_adjust_value) as the
+    // original computes it, with its markup by attitude from the queue: where
+    // it haggles outside a network game, its draw from the game's random
+    // numbers and the share below twice the difficulty that the draw gives,
+    // that many percent more; with `by_attitude`, a markup of 100 to 100 plus
+    // 12 times the difficulty percent (the aggression is at most 4 times the
+    // difficulty, the hostility's part from minus it to twice it). The
+    // products wrap as the original's do; where the most markup's could, the
+    // answer is the queue's result, which it takes either way. It stays a
+    // stub: run for real, the AI's make-up loop (make_up_deal) steps the
+    // shortfall down a unit at a time while its wrapped markup stays above
+    // it, through up to 2^31 values for the sums that the other stubs' values
+    // make (compute_income's, tech_value's).
+    t.game("player_ai_adjust_value", g(4, cat(&[&l(&["push ebx", "push ecx", "push edx",
+        "mov ebx, dword ptr [esp+20]", "cmp byte ptr [esp+24], 0", "je 71f", "cmp dword ptr [{multiplayer_state}], 4",
+        "je 71f", "cmp dword ptr [{multiplayer_state}], 5", "je 71f", "mov eax, dword ptr [{game}+0x5c]",
+        "imul eax, eax, 0x41c64e6d", "add eax, 0x3039", "mov dword ptr [{game}+0x5c], eax", "shr eax, 16",
+        "and eax, 0x7fff", "mov ecx, dword ptr [{game}+0x2c]", "add ecx, ecx", "and ecx, 0xffff", "imul eax, ecx",
+        "shr eax, 15", "add eax, 100", "imul eax, ebx", "cdq", "mov ecx, 100", "idiv ecx", "mov ebx, eax", "71:"]),
+        &RESULT, &l(&["cmp byte ptr [esp+28], 0", "jne 72f", "mov eax, ebx", "jmp 79f", "72:",
+        "mov ecx, dword ptr [{game}+0x2c]", "cmp ecx, 0xaaaaaaa", "ja 79f", "imul ecx, ecx, 12", "push eax",
+        "mov eax, ebx", "cdq", "xor eax, edx", "sub eax, edx", "lea edx, [ecx+100]", "mul edx", "test edx, edx",
+        "jnz 78f", "test eax, eax", "js 78f", "pop eax", "inc ecx", "xor edx, edx", "div ecx", "lea eax, [edx+100]",
+        "imul eax, ebx", "cdq", "mov ecx, 100", "idiv ecx", "jmp 79f", "78:", "pop eax", "79:", "pop edx", "pop ecx",
+        "pop ebx", "ret 16"])])).this().game().bytes(&[2, 3]));
     t.game("player_ai_map_value", g(2, rl(&["ret 8"])).this().game());
     t.game("player_ai_tech_value", g(3, tech_value()).this().game());
     // Whether a player can import a resource from another: the result, but

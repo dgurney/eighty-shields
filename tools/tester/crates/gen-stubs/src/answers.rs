@@ -490,9 +490,10 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("mp_session_run", span(0, 5, "the session's result, 0 to 5 (ui::game_start's cases)"));
     d.insert("path_finder_find", span(-1, MOST, "a path's length, or -1 for none"));
     d.insert("player_ai_adjust_value", span(-(1 << 0x1f), MOST,
-        "the value it is given, of either sign, by a draw and the attitude's percentages"));
-    d.insert("player_ai_map_value", count("a map's value"));
-    d.insert("player_ai_tech_value", count("a tech's value"));
+        "the value it is given marked up by a draw's share and its attitude, which its stub computes as the original (the products wrap)"));
+    d.insert("player_ai_map_value", span(0, 0xBFFF,
+        "a map's value (players::map_value): at most 12 for each of the map's tiles, a word's count, in sixteenths"));
+    d.insert("player_ai_tech_value", span(10, MOST, "a tech's value, at least least_value, 10 (players::tech_value)"));
     d.insert("player_can_research", span(0, 1, "whether the player can research the tech"));
     d.insert("player_setup_screen_run", span(0, 1, "1 when done, else cancelled (new_game.cpp's screen_done)"));
     d.insert("player_third_of_relation_1",
@@ -702,8 +703,9 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("surface_lock_bits", pointer("the surface's pixels (jgl's LockBits)", false));
     d.insert("record_size", count("a record's bytes (player.h's record_size)"));
     d.insert("civ_free_tech", index("scenario_tech_count", "one of its free techs, or none (civilization.h)", true));
-    d.insert("player_tech_value", count("the AI's value of a tech"));
-    d.insert("player_map_value", count("the value of a map"));
+    d.insert("player_tech_value", span(10, MOST, "the AI's value of a tech, at least least_value, 10 (players::tech_value)"));
+    d.insert("player_map_value", span(0, 0xBFFF,
+        "the value of a map (players::map_value): at most 12 for each of the map's tiles, a word's count, in sixteenths"));
     d.insert("player_consider_trade", one_of(&[0x24, 0x25, 0x26, 0x27, 0x28, 0x2a, 0x2b, 0x2c],
         "the AI's answer to a deal (players::consider_trade's answers)"));
     d.insert("civ_has_trait", span(0, 1, "0 or 1, its bit of the traits (civilization.h)"));

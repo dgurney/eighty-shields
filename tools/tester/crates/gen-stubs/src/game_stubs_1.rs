@@ -445,37 +445,6 @@ fn game_stubs_1_5(t: &mut Tables) {
     t.game("city_hurry", g(1, rl(&["ret 4"])).this().game());
     t.game("game_ai_trade_margin", g(0, rl(&["ret"])).this().game());
     t.game("game_setup_has_alliances", g(0, rl(&["ret"])).this().game());
-    // The gold another adds toward a deal's value (civ3/game/ai_diplomacy.cpp's ai_add_gold),
-    // whose `gold` and `have` its callers read next. Nothing where a pointer is null or the value
-    // is had; else as the queue's low two bits say: nothing (the other has none to give), a part
-    // of what is short (all it has, 1 or more), or as much as is asked: what is short, for a
-    // rounded sum a turn the least whose nine tenths make it up (the ask's loop), rounded up to
-    // tens past 25 with `round`. Without `round`, a sum past 20 is rounded down to tens. `have`
-    // goes up by it, or by nine tenths of it for a rounded sum a turn.
-    t.game("player_ai_add_gold", g(6, cat(&[
-        &l(&[
-            "push ebx", "push esi", "push edi", "mov esi, dword ptr [esp+20]", "test esi, esi", "jz 9f",
-            "mov edi, dword ptr [esp+24]", "test edi, edi", "jz 9f", "mov ebx, dword ptr [esp+28]", "test ebx, ebx", "jz 9f",
-            "mov ebx, dword ptr [ebx]", "cmp dword ptr [edi], ebx", "jge 9f", "sub ebx, dword ptr [edi]",
-        ]),
-        &RESULT,
-        &l(&[
-            "test al, 3", "jz 9f", "test al, 2", "jnz 6f",
-            // A part: 1 to what is short.
-            "shr eax, 2", "xor edx, edx", "div ebx", "lea eax, [edx+1]", "jmp 7f",
-            // All that is asked.
-            "6:", "mov eax, ebx", "cmp byte ptr [esp+32], 0", "je 7f", "cmp byte ptr [esp+36], 0", "je 8f",
-            "imul eax, ebx, 10", "add eax, 8", "xor edx, edx", "mov ecx, 9", "div ecx",
-            "8:", "cmp eax, 0x19", "jle 7f", "push eax", "xor edx, edx", "mov ecx, 10", "div ecx", "pop eax", "test edx, edx",
-            "jz 7f", "add eax, 10", "sub eax, edx",
-            "7:", "cmp byte ptr [esp+32], 0", "jne 3f", "cmp eax, 20", "jle 4f", "push eax", "xor edx, edx", "mov ecx, 10",
-            "div ecx", "pop eax", "sub eax, edx",
-            "4:", "mov dword ptr [esi], eax", "add dword ptr [edi], eax", "jmp 9f",
-            "3:", "mov dword ptr [esi], eax", "cmp byte ptr [esp+36], 0", "jne 5f", "add dword ptr [edi], eax", "jmp 9f",
-            "5:", "imul eax, eax, 9", "cdq", "mov ecx, 10", "idiv ecx", "add dword ptr [edi], eax",
-            "9:", "pop edi", "pop esi", "pop ebx", "ret 24",
-        ]),
-    ])).this().game());
     t.game("game_check_victory", g(1, rl(&["ret"])).game());
     t.game("game_united_nations_vote", g(1, rl(&["ret"])).game());
     t.game("main_screen_end_human_turn", g(0, rl(&["ret"])).this().game());

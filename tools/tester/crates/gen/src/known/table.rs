@@ -204,7 +204,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override player_choose_research \\| civ3_player_choose_research against ",
         reason: "the game popup's picture (0x13d8 of the popup that get_popup_form gives, which the tests keep at 0x2000007c), where the original set it to its own sprite on its stack (0x00562d07, 0x00562e2b) and leaves it as it returns, the sprite gone: the rewrite drops it (docs/re/departures.md, \"The game popup's picture after its caller\"); those four bytes only",
         allow: Allow { ranges: &[Range { base: Base::At(0x2000007c), offset: 0x13d8, size: 0x4 }], when: &[Ran { all: &[0x562d07], none: &[], starts: &[] }, Ran { all: &[0x562e2b], none: &[], starts: &[] }], ..NONE },
-        states: Count::Recorded(47),
+        states: Count::Recorded(50),
     },
     Known {
         pattern: "^override civilopedia_section_construct \\| civ3_civilopedia_section_construct against ",

@@ -112,7 +112,13 @@ fn callbacks_0(t: &mut Tables) {
     // A player's methods whose results the AI's code reads (player.h's
     // slots): attitude_toward, mood_toward, relation_score, eight,
     // tech_value, map_value and consider_trade.
-    t.callback("player_attitude", g(2, rl(&["ret 8"])).this());
+    // The attitude within half the map's height and width, as attitude_toward
+    // clamps it (attitude.cpp): the queue's result modulo the span's size, from
+    // its least.
+    t.callback("player_attitude", g(2, rl(&["push ecx", "push edx", "mov ecx, dword ptr [{map}+0x154]",
+        "add ecx, dword ptr [{map}+0x168]", "mov edx, ecx", "shr edx, 31", "add ecx, edx", "sar ecx, 1",
+        "lea ecx, [ecx+ecx+1]", "xor edx, edx", "div ecx", "shr ecx, 1", "mov eax, edx", "sub eax, ecx", "pop edx",
+        "pop ecx", "ret 8"])).this());
     t.callback("player_mood", g(2, rl(&["ret 8"])).this());
 }
 

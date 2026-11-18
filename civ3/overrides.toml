@@ -31427,10 +31427,14 @@ address = 0x0062f2d0
 args = []
 level = "readable"
 
+# screen_bits keeps the loader's zero: its only references are
+# screen_pixel_format's taking of its address, sprite_create_screen's read
+# through it and screen_depth's read.
 [screen_depth]
 address = 0x0062f2e0
 args = []
-globals = { screen_bits = "one-of:0,8,16,24,32" }
+globals = { screen_bits = "only-of:0" }
+evidence = { "g:screen_bits" = [0x0062f2d0, 0x005f8c1d, 0x0062f2e0] }
 level = "readable"
 
 # The DirectDraw objects that nothing makes: their cells as the image

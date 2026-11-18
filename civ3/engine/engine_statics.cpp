@@ -47,8 +47,9 @@ CIV3_CDECL(unread_dword_initialize) {
 }
 
 // The screen's pixel format, which sprite_create_screen passes to jgl, and
-// its bits per pixel, 8 where it has none. Nothing writes it but through
-// that pointer.
+// its bits per pixel, 8 where it has none. Nothing writes it, and
+// sprite_create_screen only reads through that pointer (0x005f8c1d), so it
+// keeps the loader's 0 and screen_depth answers 8 in every game.
 CIV3_CDECL(screen_pixel_format) {
 	static_cast<void>(c);
 	return civ3::globals::screen_bits;
