@@ -73,7 +73,6 @@ pub const VICTORY_STUBS: &[(i64, &str, Why, i64)] = &[
     (0x004e2820, "main_screen_victory_movie", Output, 1),
     (0x0046e3c0, "mp_un_election", Host, 0),
     (0x00475ec0, "mp_request_end", Host, 0),
-    (0x004015d0, "name_list_clear", Paired, 0),
     // The name list's base's destructor, which deletes its nodes and items
     // and so sets the object arena: its callers read neither the list nor the
     // arena after, as each sets the arena to the list's own next
@@ -601,7 +600,6 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x00522890, "domestic_advisor_arrange", Output, 0, true),
     (0x005741c0, "military_advisor_arrange", Output, 0, true),
     (0x00577a40, "military_advisor_destruct", StartUp, 0, true),
-    (0x005771d0, "unit_rows_out_of_range", Exit, 0, true),
     (0x005778e0, "unit_rows_reset", Output, 0, true),
     (0x00577120, "unit_rows_erase", Output, 2, true),
     (0x005778a0, "unit_row_reset", Output, 0, true),
@@ -1121,7 +1119,6 @@ fn late_0(t: &mut Tables) {
         // game_popup.cpp:50, screen_statics.cpp:815, picker.cpp:402,
         // list_part.cpp:146) and read none of it after.
         (0x005f78d0, "arena_destruct", World),
-        (0x005b6820, "unit_choose_stealth_target", Answer),
         (0x005b8b50, "unit_after_win", World),
         (0x005c59b0, "unit_disembark", World),
         // Its callers read none of the passengers after it: unit_step and
@@ -1474,6 +1471,19 @@ fn late_3(t: &mut Tables) {
         t.stub(*addr, name, *why);
         t.game(name, g(*n, rl(&[&ret_n(4 * n)])).this().game());
     }
+    // A name list emptied (civ3/ui/name_list.cpp's name_list_clear), which its
+    // callers fill again (file_browser_list, city_form_improvement_popup) or
+    // destroy: what the list's code reads of it next, as the clear leaves it.
+    // Its first, count and index 0, and where it had nodes the cursor at the
+    // first, where the walk round their circle ends (add, list_template.h, links
+    // the last to the first), and object_arena 0, as the nodes' deletes leave it
+    // (delete_arena_object). A first goes with a count of 1 or more: only add
+    // sets a first, and grows the count with it. The items' names freed and the
+    // nodes deleted are memory that nothing reads again.
+    t.stub(0x004015d0, "name_list_clear", Model);
+    t.game("name_list_clear", g(0, l(&["mov eax, dword ptr [ecx+8]", "test eax, eax", "jz 1f",
+        "mov dword ptr [ecx+0xc], eax", "mov dword ptr [{object_arena}], 0", "1:", "mov dword ptr [ecx+8], 0",
+        "mov dword ptr [ecx+0x10], 0", "mov dword ptr [ecx+0x14], 0", "ret"])).this().game());
     // The generation's sequence and the new game (#226): the steps that slot
     // 0x74 calls directly, whose tests are their own; the generation that the
     // generated map calls; and what the setup, the start, a player's start and
@@ -1600,6 +1610,10 @@ fn late_4(t: &mut Tables) {
     // constructor's set_defaults takes it (list_part.cpp:77).
     t.game_mut("list_part_construct").body = rl(&["push edx", "mov edx, dword ptr [{list_part_image_defaults}+0x14]",
         "mov dword ptr [ecx+0x80], edx", "pop edx", "ret"]);
+    // The unit rows' range error, which throws an out_of_range that the game
+    // never catches: the stub ends the state.
+    t.stub(0x005771d0, "unit_rows_out_of_range", Exit);
+    t.game("unit_rows_out_of_range", g(0, ends_state()).this().game());
     // The "really quit?" popup of the main screen (0x004dfe30): a yes sets quit_game (0x00cc37bc), which
     // its callers read next (main_screen_leave, main_screen_key_down): the person's answer, by the queue.
     t.stub(0x004dfe30, "main_screen_cancel", Loop);
@@ -1852,16 +1866,18 @@ fn late_6(t: &mut Tables) {
 }
 
 fn late_7(t: &mut Tables) {
-    // The tile's menu's list's index out of range, which throws: never, as
-    // the menu indexes only its items.
+    // The tile's menu's list's index out of range, which throws an
+    // out_of_range that the game never catches: never, as the menu indexes
+    // only its items, and where it did the stub ends the state.
     t.stub(0x004edbe0, "menu_unit_items_out_of_range", Exit);
-    t.game("menu_unit_items_out_of_range", g(0, rl(&["ret"])).this().game());
+    t.game("menu_unit_items_out_of_range", g(0, ends_state()).this().game());
     // The luxuries' list's copy of the range error, which the originals of
     // the list's subscript and draw call and the hand-written ones replace
     // with vector_out_of_range's (both throw the same): never, as its draw
-    // and sort index only its entries.
+    // and sort index only its entries; where they did, the stub ends the
+    // state.
     t.stub(0x00425ee0, "luxury_list_out_of_range", Exit);
-    t.game("luxury_list_out_of_range", g(0, rl(&["ret"])).this().game());
+    t.game("luxury_list_out_of_range", g(0, ends_state()).this().game());
     // A unit's animation's art recoloured for a player (0x00403040, thiscall,
     // the player), which answers the palette object of its kind's art (that
     // art's 0x78): here the object at 0x78 of the animation's art (its 0xe4),

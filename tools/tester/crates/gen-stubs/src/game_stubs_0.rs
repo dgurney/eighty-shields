@@ -118,9 +118,9 @@ fn game_stubs_0_0(t: &mut Tables) {
     t.game("deferred_delete", g(0, rl(&["ret"])).this().game());
     // The game's error message (the TERR section's reader's, for a count of
     // terrains it does not take): its dialog box, then the game's shutdown and
-    // exit with the code (civ3/ui/error_message.cpp). The call log has its
-    // text's key and the code.
-    t.game("error_message", g(2, rl(&["ret"])).game());
+    // exit with the code (civ3/ui/error_message.cpp), which never returns: the
+    // stub ends the state. The call log has its text's key and the code.
+    t.game("error_message", g(2, ends_state()).game());
     // The C runtime's iterators over arrays of objects (`eh vector constructor
     // iterator'(array, size, count, constructor, destructor), `eh vector
     // destructor iterator'(array, size, count, destructor)), as the game's do
@@ -483,13 +483,11 @@ fn game_stubs_0_3(t: &mut Tables) {
     t.game("map_city_site_blocked", g(4, rl(&["ret 16"])).this().game());
     t.game("map_near_fresh_water", g(3, rl(&["ret 12"])).this().game());
     // What the moves call (civ3/game/unit_move.cpp) that works on the rest
-    // of the game: a stealth attack's target, a won battle's end, a
-    // transport left, passengers set down, a unit added to an army, the
-    // network game's messages and battle, the main screen's redraw and
-    // look-up, a declaration of war, a leader's gender and title, a city
-    // taken, a flag's unit spawned, a race's player, a palace's upgrade and
-    // the radar tower's and outpost's removal.
-    t.game("unit_choose_stealth_target", g(5, rl(&["ret 20"])).this().game());
+    // of the game: a won battle's end, a transport left, passengers set
+    // down, a unit added to an army, the network game's messages and battle,
+    // the main screen's redraw and look-up, a declaration of war, a leader's
+    // gender and title, a city taken, a flag's unit spawned, a race's
+    // player, a palace's upgrade and the radar tower's and outpost's removal.
     t.game("unit_after_win", g(3, rl(&["ret 12"])).this().game());
     // Off its transport, as the game's: a transport's passengers set down
     // one by one until none is left to (unit_disembark_passengers).
@@ -597,7 +595,9 @@ fn game_stubs_0_5(t: &mut Tables) {
     t.game("unit_animate_strike", g(2, rl(&["ret 8"])).this().game());
     t.game("unit_animate_air_drop", g(2, rl(&["ret 8"])).this().game());
     t.game("unit_animate_paradrop", g(2, rl(&["ret 8"])).this().game());
-    t.game("vector_out_of_range", g(0, rl(&["ret"])).this().game());
+    // The vector's range error, which throws an out_of_range that the game
+    // never catches: the stub ends the state.
+    t.game("vector_out_of_range", g(0, ends_state()).this().game());
     // 0x00473f80 copies arguments 4 and 8 into byte fields of its packet.
     t.game("mp_send_unit_action", g(9, rl(&["ret 36"])).this().game().bytes(&[3, 7]));
     t.game("mp_send_rebase", g(2, rl(&["ret 8"])).this().game());

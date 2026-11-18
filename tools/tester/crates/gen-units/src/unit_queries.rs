@@ -1385,8 +1385,9 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
                 cx.st.write32(types + TYPE_SIZE * t + TYPE_DEFENCE, defence);
             }
             near.push(other);
-            if cx.ctx.function == "unit_choose_stealth_target" && !defending_army {
-                // A stealth attack chooses among the tile's units of the player: a few more of the foe's there.
+            if ["unit_choose_stealth_target", "unit_attack"].contains(&cx.ctx.function.as_str()) && !defending_army {
+                // A stealth attack chooses among the tile's units of the player: a few more of the foe's there
+                // (unit_attack's too, which makes the choice, unit_move.cpp's attack).
                 let more = cx.rng.choice(&[0, 1, 2, 3]).min(rest.len());
                 for _ in 0..more {
                     let member = rest.remove(0);

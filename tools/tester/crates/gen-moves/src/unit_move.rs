@@ -1017,8 +1017,11 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     for (slot, guest) in UNIT_METHODS {
         words[(slot / 4) as usize] = entry(cx, guest);
     }
-    // Its AI's value of a target (slot 0x6c), whose whole result a stealth attack's choice compares.
-    if cx.ctx.function == "unit_choose_stealth_target" {
+    // Its AI's value of a target (slot 0x6c), whose whole result a stealth attack's choice compares: in its tests and
+    // in those of unit_attack, which makes the choice (0x005b63b3), and of unit_step and its callers, which attack.
+    if ["unit_choose_stealth_target", "unit_attack", "unit_step", "unit_escorted_step", "main_screen_move_unit"]
+        .contains(&cx.ctx.function.as_str())
+    {
         words[(0x6C / 4) as usize] = entry(cx, "unit_target_value");
     }
     let vtable = place(cx, &le_words(words))?;
@@ -4096,7 +4099,13 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             Ok(cx.rng.choice(&[0, 1, 1, 2, 3, 4, 6]))
         }
         "attack-x" | "attack-y" | "attack-toward" => {
-            // (A stealth attack's player picked the tile first.)
+            // (A stealth attack's player picked the tile first.) An attack is a stealth attack now and then, which
+            // chooses its target among the tile's units of the player it attacks (unit_attack's call of
+            // unit_choose_stealth_target, 0x005b63b3): the player its move-player gives.
+            if base == "attack-x" && cx.ctx.function == "unit_attack" && cx.ctx.get::<AttackTo>().is_none() && cx.rng.random() < 0.4 {
+                let p = stealth_player(cx, &q, &m, None)?;
+                cx.ctx.set(VictimPlayer(p));
+            }
             if base == "attack-x" && cx.ctx.get::<AttackTo>().is_none() {
                 // The game attacks a neighbour, the one in the attack's direction (neighbor_offset's index, from 1), mostly
                 // a defended one.

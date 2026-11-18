@@ -1086,8 +1086,11 @@ and `free`'s, `_heap_init` and `_msize`.
 
 `exit`, `_exit` and `_amsg_exit` end the process: their stubs load from an unmapped address (`EXIT`),
 and the driver compares the states of runs that both stop there as those of a return, but for the
-registers, esp among them, which nothing sees once the process ends. They note their calls before they
-stop the run. Hand-written code that calls one of those calls its stub.
+registers, esp among them, and the thread's exception list (fs:0, where the original leaves a handler's
+frame that it registered), which nothing sees once the process ends. They note their calls before they
+stop the run. So do the stubs of the game's functions that end it: `error_message`, and the range errors
+that throw what the game never catches (`vector_out_of_range` and its copies). Hand-written code that
+calls one of those calls its stub.
 
 Those stubs that are hand-written functions are copied for their own tests, where other copies
 that call one reach its stub, as hand-written code does: the tester

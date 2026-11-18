@@ -635,7 +635,9 @@ impl TestRun {
             // its first instruction: both runs stop there with the memory of
             // the call, which is compared as a return's. Nothing sees the
             // registers that the process ends with, nor the depth it was
-            // called at.
+            // called at, nor the thread's exception list (fs:0), which the
+            // original leaves at a handler's frame that it registered and
+            // never takes back (error_message's, 0x005cdad3; a throw's).
             let exits = l.status == "fault" && rf.status == "fault" && l.fault == EXIT as u64 && rf.fault == EXIT as u64;
             if exits {
                 l.status = Cow::Borrowed("ok");
@@ -699,6 +701,7 @@ impl TestRun {
                     fill: &gl.fill,
                     regions: &gl.fill.regions,
                     show: gl.cfg.show,
+                    unread: if exits { Some(gl.fs_base) } else { None },
                 };
                 let _profile = profile::span("comparison");
                 bad = diff(t, s, &l, &rf, &gl.folds, allow, &mut sides, &mut d);

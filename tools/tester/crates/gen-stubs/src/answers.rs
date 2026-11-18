@@ -554,7 +554,9 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("foreign_advisor_next_word_kind", span(0, 2, "the foreign advisor's next word's kind (0x3754), 0 to 2"));
     d.insert("player_leader_gender", span(0, 1, "a leader's gender"));
     d.insert("player_color", span(0, 0xffffff, "a colour, three bytes of the palette's"));
-    d.insert("save_size", count("the save's size"));
+    // Its header and slack (0x1e and 0x100) and the records' sizes, which may
+    // be 0 (an empty list's): civ3/game/save.cpp's save_size.
+    d.insert("save_size", span(0x11e, MOST, "the save's size, its header and slack at least"));
     d.insert("surface_wrap_line", count("the lines a text wraps to"));
     d.insert("surface_wrap_text", count("the lines a text wraps to"));
     d.insert("text_field_group_text", pointer("a text field group's field's text, or none", true));

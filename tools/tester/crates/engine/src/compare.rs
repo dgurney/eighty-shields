@@ -144,6 +144,8 @@ pub struct Sides<'a> {
     pub fill: &'a crate::memory::Fill,
     pub regions: &'a [crate::memory::Region],
     pub show: i32,
+    /// A word that nothing reads after the runs, which is not compared.
+    pub unread: Option<u32>,
 }
 
 fn hex(v: u64) -> String {
@@ -346,6 +348,7 @@ pub fn diff(t: &Test, s: &State, l: &Final, rf: &Final, folds: &Folds, a: &Allow
     sides.lifted.region_pages.sort_unstable();
 
     let (lm, rm) = (&*sides.lifted, &*sides.reference);
+    let unread = sides.unread;
     let mut shown = 0i32;
     let mut words_ok = true; // every differing memory word is allowed
     let mut compare = |out: &mut String, bad: &mut bool, base: u32, size: u32| {
@@ -358,7 +361,7 @@ pub fn diff(t: &Test, s: &State, l: &Final, rf: &Final, folds: &Folds, a: &Allow
             let word = w;
             w += 4;
             let (mut lv, mut rv) = (lm.rd32(word), rm.rd32(word));
-            if lv == rv || in_mem_tol(a, word) || in_log(word) {
+            if lv == rv || in_mem_tol(a, word) || in_log(word) || unread == Some(word) {
                 continue;
             }
             if word >= t.dead_lo && word < t.dead_hi {

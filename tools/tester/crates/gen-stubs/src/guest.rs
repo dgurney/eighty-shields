@@ -111,6 +111,12 @@ pub fn rl(lines: &[&str]) -> Vec<String> {
     out
 }
 
+/// A body that ends the state as exit's stub does: its load from EXIT faults on both
+/// sides, after the call is logged (crates/engine/src/driver.rs, `EXIT`).
+pub fn ends_state() -> Vec<String> {
+    l(&[&format!("mov eax, dword ptr [{EXIT:#x}]"), "ret"])
+}
+
 /// Lists of lines, one after another.
 pub fn cat(parts: &[&[String]]) -> Vec<String> {
     parts.concat()

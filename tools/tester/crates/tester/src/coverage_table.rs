@@ -54,6 +54,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the redraw list's erase's move of the elements after the range, a loop from its last to its last behind `cmp eax, eax` (0x004df3b1); and the vector's destructor's destroy of [first, last) (0x004df3ec), after the erase set its last to its first (0x004df3df): between them only the animator's destructor runs (0x004ee8c0), which frees the animator's vectors and destroys its animation (0x004023a0: the animation's sprites and owned object), and the list's only adder is main_screen_redraw_tile (0x004ed0c0)",
     },
     Unreachable {
+        name: "list_part_destruct",
+        blocks: &[0x0060C04B, 0x0060C056, 0x0060C057, 0x0060C06F, 0x0060C07F, 0x0060C090, 0x0060C09E, 0x0060C0B4, 0x0060C0B7],
+        reason: "the rows' base destructor's clear, inlined (0x0060c044 on), of the list that name_list_clear has just emptied (0x0060c01f, civ3/ui/name_list.cpp: its first 0); between them only the list's index and vtables are written (0x0060c026 to 0x0060c03c), so the first is null at the clear's test (0x0060c047), which always skips the walk of the nodes",
+    },
+    Unreachable {
         name: "luxury_list_destruct",
         blocks: &[0x0041C80F, 0x0041C810, 0x0041C824],
         reason: "the inlined erase(begin, end)'s copy of [end, end): its test of the end against itself (0x0041c80b) always skips it",

@@ -4,12 +4,6 @@ use super::*;
 
 pub static KNOWN: &[Known] = &[
     Known {
-        pattern: "^override error_message \\| civ3_error_message against ",
-        reason: "the fatal error (0x005cdac0) registers its exception handler's frame in the thread's exception list (fs:0, the harness's FS_BASE, 0x005cdad3) and never takes it back, as exit ends the process (0x005cdc43, noreturn); the tester's exit returns, which leaves the original's list pointing into its dead frame. Nothing runs after exit to read it: that word only",
-        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x22000800, size: 0x4 }], ..NONE },
-        states: Count::Recorded(484),
-    },
-    Known {
         pattern: "^override replay_(catch_up|first_turn_caught_up) \\| civ3_replay_(catch_up|first_turn_caught_up) against ",
         reason: "the turns that the replay's catch-up adds (0x0058b7b0, and through it 0x0058b8e0) take a byte of the original's frame that nothing set at their 0x24 ([esp+13h], 0x0058b81f, stored at 0x0058b82a, dead-copies.toml), which neither the game nor a save reads (replay_write and replay_turn_write, 0x0058b3a0 and 0x0058ade0, save neither); the hand-written catch-up writes 0: that byte of each new turn only",
         allow: Allow { ranges: &[Range { base: Base::Vtable("replay_turn_vtable"), offset: 0x24, size: 0x1 }], ..NONE },
@@ -356,9 +350,9 @@ pub static KNOWN: &[Known] = &[
     },
     Known {
         pattern: "^override flavors_read \\| civ3_flavors_read against ",
-        reason: "the relations of the default flavour that FLAV's reader inserts copies of (0x0052d32f) take their allocator byte from a byte of the original's frame that nothing set, which the flavours' copy constructor (0x0052de04) copies into each new flavour's relations; an allocator is an empty class, whose byte neither the game nor a scenario's FLAV section (flavors_write writes the version, name, count and ints) reads, and the hand-written default's is 0: the first nine flavours' relations' (0x108 of each, the most flavours the tests' files have); and the reader's throw on a version not 1 (0x0052d31d), which ends the game (docs/ARCHITECTURE.md, \"Exceptions\"), leaves fs:[0] at the original's exception registration in its frame, which the hand-written reader does not make and nothing reads after the throw, which the HLE reports and traps on: the thread's fs:[0], which differs only in the states that throw",
-        allow: Allow { ranges: &[Range { base: Base::Field("ecx", 0x10), offset: 0x108, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x220, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x338, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x450, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x568, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x680, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x798, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x8b0, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x9c8, size: 0x1 }, Range { base: Base::Zero, offset: 0x22000800, size: 0x4 }], ..NONE },
-        states: Count::Recorded(1085),
+        reason: "the relations of the default flavour that FLAV's reader inserts copies of (0x0052d32f) take their allocator byte from a byte of the original's frame that nothing set, which the flavours' copy constructor (0x0052de04) copies into each new flavour's relations; an allocator is an empty class, whose byte neither the game nor a scenario's FLAV section (flavors_write writes the version, name, count and ints) reads, and the hand-written default's is 0: the first nine flavours' relations' (0x108 of each, the most flavours the tests' files have)",
+        allow: Allow { ranges: &[Range { base: Base::Field("ecx", 0x10), offset: 0x108, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x220, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x338, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x450, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x568, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x680, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x798, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x8b0, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x9c8, size: 0x1 }], ..NONE },
+        states: Count::Recorded(469),
     },
     Known {
         pattern: "^override campaign_(entries_reset|record_read|record_clear|record_all_won|record_add|screen_init|screen_show) \\| civ3_campaign_(entries_reset|record_read|record_clear|record_all_won|record_add|screen_init|screen_show) against ",
@@ -376,7 +370,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override unit_attack \\| civ3_unit_attack against ",
         reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
         allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], known_fill: true, fill_stores: &[0x403cc4, 0x4a6f34, 0x4a6f69, 0x4a7078, 0x4a70ad], ..NONE },
-        states: Count::Recorded(11),
+        states: Count::Recorded(27),
     },
     Known {
         pattern: "^override unit_step \\| civ3_unit_step against ",

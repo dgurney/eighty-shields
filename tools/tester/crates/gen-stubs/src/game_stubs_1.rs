@@ -71,7 +71,7 @@ fn game_stubs_1_0(t: &mut Tables) {
     t.game("map_world_record_size", g(0, rl(&["ret"])).this().game());
     t.game("history_record_size", g(0, rl(&["ret"])).this().game());
     t.game("replay_record_size", g(0, rl(&["ret"])).this().game());
-    t.game("save_size", g(0, rl(&["and eax, 0xff", "add eax, 0x40", "ret"])).game());
+    t.game("save_size", g(0, rl(&["ret"])).game());
     t.game("sound_is_playing", g(0, rl(&["ret"])).this().game());
     t.game("sound_fade_out", g(1, rl(&["ret 4"])).this().game());
     t.game("map_music_stop", g(0, rl(&["ret"])).game());
@@ -245,7 +245,9 @@ fn game_stubs_1_3(t: &mut Tables) {
         "mov eax, dword ptr [ebx]", "mov dword ptr [edi], eax", "mov eax, dword ptr [ebx+4]",
         "mov dword ptr [edi+4], eax", "add edi, 8", "jmp 2b", "3:",
         "mov dword ptr [ecx+8], edx", "4:", "pop edi", "pop esi", "pop ebx", "pop eax", "ret 8"])).this().game());
-    t.game("lava_out_of_range", g(0, rl(&["ret"])).this().game());
+    // The lava's range error, which throws an out_of_range that the game
+    // never catches: the stub ends the state.
+    t.game("lava_out_of_range", g(0, ends_state()).this().game());
     // And the turn loop's (#197): a player's units' animations reset and
     // fortified, its start of turn and slot 0x3c's, the main screen's person
     // (a byte's result) and units, the units' orders, the message pump, the
@@ -391,25 +393,28 @@ fn game_stubs_1_5(t: &mut Tables) {
     // part (each its own test's).
     t.game("unit_ai_seek_city", g(2, rl(&["ret 8"])).this().game());
     t.game("unit_ai_seek_victory_location", g(2, rl(&["ret 8"])).this().game());
-    t.game("unit_ai_barbarian", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_offence", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_defence", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_move_artillery", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_explore", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_army", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_cruise_missile", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_air_bombard", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_air_defence", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_naval_power", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_air_transport", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_naval_transport", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_carrier", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_move_leader", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_nuke", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_icbm", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_naval_missile", g(0, rl(&["ret"])).this().game());
-    t.game("unit_ai_king", g(0, rl(&["ret"])).this().game());
-    t.game("unit_sacrifice", g(0, rl(&["ret"])).this().game());
+    // The dispatcher reads whether the unit has hit points left after each
+    // (units::ai_dispatch's alive, civ3/game/ai_units.cpp): its damage, by the
+    // queue, as the move leaves it (unit_damage_after).
+    t.game("unit_ai_barbarian", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_offence", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_defence", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_move_artillery", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_explore", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_army", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_cruise_missile", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_air_bombard", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_air_defence", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_naval_power", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_air_transport", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_naval_transport", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_carrier", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_move_leader", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_nuke", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_icbm", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_naval_missile", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_ai_king", g(0, unit_damage_after(false)).this().game());
+    t.game("unit_sacrifice", g(0, unit_damage_after(true)).this().game());
     // The turns a player's research takes, whose techs' costs the moves'
     // world leaves to chance (the AI's production choice, #216).
     // The turns to research a tech, as player_research_turns gives them: none
@@ -523,4 +528,33 @@ pub(crate) fn game_stubs_1(t: &mut Tables) {
     game_stubs_1_4(t);
     game_stubs_1_5(t);
     game_stubs_1_6(t);
+}
+
+// The damage of the unit (`this`) after an AI's move or its sacrifice: from what
+// it had up to its full hit points, the most a battle leaves it, which its death
+// sets (units::despawn, civ3/game/unit_life.cpp); a sacrifice only refuses or
+// despawns it. Full is its experience level's base hit points and its type's
+// bonus, at least 1 (units::max_hit_points). An army's (ability 0x12), whose full
+// is its units' sum, and a damage outside that range stay as they were, as a move
+// that does nothing leaves them.
+fn unit_damage_after(sacrifice: bool) -> Vec<String> {
+    let mut body = l(&["push ebx", "push esi"]);
+    body.extend(RESULT.iter().cloned());
+    body.extend(l(&[
+        "mov esi, dword ptr [ecx+0x40]", "imul esi, esi, 0x138", "add esi, dword ptr [{scenario_unit_types}]",
+        "test dword ptr [esi+0x88], 0x40000", "jnz 9f", "mov ebx, dword ptr [esi+0xa4]",
+        "mov esi, dword ptr [ecx+0x44]", "imul esi, esi, 0x2c", "add esi, dword ptr [{scenario_experience}]",
+        "add ebx, dword ptr [esi+0x24]", "cmp ebx, 1", "jge 1f", "mov ebx, 1", "1:",
+        "mov esi, dword ptr [ecx+0x4c]", "test esi, esi", "js 9f", "cmp esi, ebx", "jg 9f",
+    ]));
+    if sacrifice {
+        body.extend(l(&["test al, 1", "jz 9f", "mov dword ptr [ecx+0x4c], ebx"]));
+    } else {
+        body.extend(l(&[
+            "sub ebx, esi", "inc ebx", "push edx", "xor edx, edx", "div ebx", "add esi, edx", "pop edx",
+            "mov dword ptr [ecx+0x4c], esi",
+        ]));
+    }
+    body.extend(l(&["9:", "pop esi", "pop ebx", "ret"]));
+    body
 }
