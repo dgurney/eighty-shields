@@ -678,22 +678,63 @@ fn range_findings(input: &Input) -> RangeFindings {
     out
 }
 
-fn ranges_report(input: &Input, f: &RangeFindings) -> (Vec<String>, Vec<String>) {
-    let rec = civ3_gen_checks::ranges::record();
-    let unrecorded: BTreeSet<&str> = input
-        .tests
-        .iter()
-        .filter(|t| t.suite == "overrides" && t.group.starts_with("override "))
-        .filter(|t| rec.is_some_and(|r| r.raw.function(&t.group["override ".len()..]).is_none()))
-        .map(|t| t.group.as_str())
-        .collect();
+/// The verdict on the functions under test that the record has no values of
+/// (civ3_recomp::stamp::judge), with today's sessions; none without a record.
+fn unrecorded(input: &Input) -> Option<(civ3_recomp::stamp::Unrecorded, usize)> {
+    let rec = civ3_gen_checks::ranges::record()?;
+    let fail = |e: civ3_recomp::util::RecompileError| -> ! { panic!("the record's stamp: {}", e.0) };
+    let data = std::fs::read(civ3_gen_checks::ranges::data_path()).unwrap_or_else(|e| panic!("ranges.bin: {e}"));
+    let stamp = civ3_recomp::ranges::stamp_of(&data).unwrap_or_else(|e| fail(e));
+    let list = civ3_recomp::stamp::session_list(&civ3_recomp::util::repo_root()).unwrap_or_else(|e| fail(e));
+    let table = civ3_recomp::evidence::unrecorded_names().unwrap_or_else(|e| fail(e));
+    let keys = civ3_gen_checks::ranges::keys();
+    let names: BTreeSet<&str> = input.tests.iter().filter(|t| t.suite == "overrides").filter_map(|t| t.group.strip_prefix("override ")).collect();
+    // Not the tester's own examples (tools/tester/overrides), which are no functions
+    // of the game: no session could call them.
+    let functions: Vec<(&str, civ3_recomp::stamp::Function)> = names.into_iter().filter_map(|n| Some((n, keys.function(n)?))).collect();
+    let recorded = |f: civ3_recomp::stamp::Function| rec.raw.function(&keys.function_text(f.0, f.1)).is_some();
+    Some((civ3_recomp::stamp::judge(&functions, recorded, &stamp, &list, &table), list.len()))
+}
+
+/// The summary's and the report's lines of the record's findings, and how many
+/// functions under test it fails on.
+fn ranges_report(input: &Input, f: &RangeFindings) -> (Vec<String>, Vec<String>, usize) {
+    let verdict = unrecorded(input);
     let total: u32 = f.states.values().sum();
-    let summary = vec![format!(
-        "overrides states with values outside the real games' (ranges.rs): {total} in {} groups; functions no session calls: {}{}",
+    let mut summary = vec![format!(
+        "overrides states with values outside the real games' (ranges.rs): {total} in {} groups; {}",
         f.states.len(),
-        unrecorded.len(),
-        if rec.is_some() { "" } else { " (no record)" }
+        match &verdict {
+            None => "functions the record has no values of: not judged (no record)".to_owned(),
+            Some((u, _)) => format!(
+                "functions the record has no values of: {} it is stale for, {} that no session calls without an entry in unrecorded.toml, {} explained there",
+                u.stale.len(),
+                u.unexplained.len(),
+                u.explained.len()
+            ),
+        }
     )];
+    let mut failing = 0;
+    if let Some((u, sessions)) = &verdict {
+        failing = u.stale.len() + u.unexplained.len();
+        let mut fails: Vec<String> = u
+            .stale
+            .iter()
+            .map(|(name, lacking)| {
+                let which = if lacking.len() == *sessions { format!("none of the {sessions} sessions' stamps has it") } else { format!("the stamps of {} sessions lack it: {}", lacking.len(), lacking.join(" ")) };
+                format!("the record is stale for {name}: run tools/tests/ranges.sh ({which})")
+            })
+            .collect();
+        fails.extend(u.unexplained.iter().map(|name| {
+            format!("[overrides] {name}: no session calls it, and tools/tester/data/unrecorded.toml has no entry of it: add one, whose why says what state of the game its callers need that the sessions do not play, with every call site, taker and slot of it as evidence")
+        }));
+        for line in fails.iter().take(40) {
+            summary.push(line.clone());
+        }
+        if fails.len() > 40 {
+            summary.push(format!("  ... {} more", fails.len() - 40));
+        }
+    }
     let mut lines = vec!["## overrides states with values outside the real games' (ranges.rs): by group and input, the random and edge states with a value outside, and the first one's reason".to_owned()];
     let mut groups: Vec<(&String, &u32)> = f.states.iter().collect();
     groups.sort_by_key(|(g, n)| (std::cmp::Reverse(**n), (*g).clone()));
@@ -705,12 +746,14 @@ fn ranges_report(input: &Input, f: &RangeFindings) -> (Vec<String>, Vec<String>)
             lines.push(format!("      {random:6} random {edges:6} edge  {i}: {why}"));
         }
     }
-    if !unrecorded.is_empty() {
+    if let Some((u, _)) = &verdict
+        && !u.explained.is_empty()
+    {
         lines.push(String::new());
-        lines.push("## overrides functions that no session of the record calls (not checked)".to_owned());
-        lines.extend(unrecorded.iter().map(|g| format!("  {g}")));
+        lines.push("## overrides functions that no session calls, as tools/tester/data/unrecorded.toml explains (not checked against real games' values)".to_owned());
+        lines.extend(u.explained.iter().map(|g| format!("  {g}")));
     }
-    (summary, lines)
+    (summary, lines, failing)
 }
 
 fn uncompared_count(t: &Test, c: &civ3_engine::results::Counts) -> u32 {
@@ -916,7 +959,7 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
     }
     summary.push(format!("overrides states the original does not run to its end: {} in {} groups", by_group.values().sum::<u64>(), uncompared_groups.len()));
     let findings = range_findings(input);
-    let (ranges_summary, ranges_lines) = ranges_report(input, &findings);
+    let (ranges_summary, ranges_lines, unrecorded_failing) = ranges_report(input, &findings);
     summary.extend(ranges_summary);
     let mut ranges_counts: Vec<(&String, &u32)> = findings.states.iter().collect();
     ranges_counts.sort();
@@ -1195,7 +1238,8 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
         || !warnings.unexpected.is_empty()
         || under_floor != 0
         || stale_exceptions != 0
-        || !findings.states.is_empty();
+        || !findings.states.is_empty()
+        || unrecorded_failing != 0;
     bad as i32
 }
 

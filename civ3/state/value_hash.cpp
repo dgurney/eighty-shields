@@ -1053,7 +1053,10 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 // calls (none by default) up to CIV3R_RANGES_WALKS times (100), each field
 // that the walk above reaches, by its base and place in it, and the fields
 // of each base that the walk walks apart (a `declare` line each), which it
-// may reach only under a condition. The record is written at exit.
+// may reach only under a condition. The record is written at exit, with the
+// names of the build's hand-written functions (a `stamp` line each, from the
+// shadow check's tables): those a session that calls them has values of,
+// which tells a function no session calls from one added since.
 constexpr int stack_args = 12;
 
 struct InputStat {
@@ -1112,6 +1115,7 @@ struct Record {
 	// each call.
 	std::unordered_map<const char*, FunctionStat*> by_name;
 	std::map<std::string, std::vector<Probe>> probes;
+	std::vector<const char*> hand_written;
 };
 
 // Native WinMain return runs the platform's final callback after game statics.
@@ -1150,6 +1154,7 @@ void write_record() {
 		std::_Exit(1);
 	}
 	std::fprintf(f, "record\t%" PRIu64 "\t%" PRIu64 "\nrecorder\t1\n", r.ranges.walks, r.calls);
+	for (const char* name : r.hand_written) std::fprintf(f, "stamp\t%s\n", name);
 	for (const auto& [key, b] : r.ranges.bases) {
 		std::fprintf(f, "base\t%s\t%c\t%s\t%u\t%u\t%u\t%" PRIu64 "\t", key.c_str(), b.kind, b.parent.c_str(), b.addr, b.size, b.offset, b.n);
 		write_dims(f, b.dims);
@@ -1266,6 +1271,10 @@ void record_ranges() {
 
 // A call of the hand-written function `name`, at its entry (c.esp at its
 // return address).
+void ranges_hand_written(const char* const* names, uint32_t count) {
+	record().hand_written.insert(record().hand_written.end(), names, names + count);
+}
+
 void ranges_call(const char* name, const rc::Cpu& c) {
 	Record& r = record();
 	if (!r.ready) setup_record();

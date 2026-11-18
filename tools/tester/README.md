@@ -571,11 +571,34 @@ the object a pointer argument points to where the games' pointers all
 pointed to one kind at one offset, the static objects' fields, and the
 objects those lead to: the units and cities of the lists by id, a city's
 citizens, the map's tiles and the arrays that pointer fields point to.
-What the record has nothing of (a function no session calls, a field no
-walk reached) is not checked; the report lists the functions. The report
-counts the states with a value outside the record by group, and each
-group's by input, apart for the random states and the edge states, and
-fails their tests.
+What the record has nothing of (a field no walk reached, a function no
+session calls) is not checked. The report counts the states with a value
+outside the record by group, and each group's by input, apart for the
+random states and the edge states, and fails their tests.
+
+A function under test that the record has no values of fails the run,
+unless it is explained (#392). Each session's record carries a stamp, the
+names of the shadow build's hand-written functions (`stamp` lines, from
+the tables the recompiler emits for the shadow check), and the merge keeps,
+for every session of `tools/tests/golden-sessions.txt`, the set it was last
+recorded against, in a section of `ranges.bin` of its own
+(`crates/recomp/src/stamp.rs`): a session recorded again replaces its set,
+and a session the list no longer has drops out. A function that some
+session of the list was not recorded against fails as one the record is
+stale for: run `tools/tests/ranges.sh`, all sessions or those named. One
+that every session was recorded against, and that the record still has no
+values of, is one no session calls, and fails unless
+`data/unrecorded.toml` has it: an entry's `why` says what state of the game
+its callers need that the sessions do not play, and its `evidence` lists
+every call site, tail jump, taker and slot of it that the call graph has,
+which `recomp evidence` checks (`Claim::Unreached`). An entry whose
+function the record has values of, or that is no longer hand-written,
+fails too. The functions without an entry from before the table are
+lines of `evidence-baseline.txt`. A filtered run judges only the functions
+it runs; without a `ranges.bin` none is judged. `recomp ranges unrecorded`
+prints the verdict of every hand-written function with a world without
+running any states, and `recomp dump ranges.bin` prints the stamp's sets
+and the sessions of each.
 
 When placing only some fields of a record array, give `place_strided` or
 `place_records` its base in the record (`"scenario.worker_jobs[]"`,

@@ -504,6 +504,21 @@ fn write_originals(out: &mut String, prefix: &str, ovs: &[&Override]) -> Res<()>
     Ok(())
 }
 
+/// The names of all the module's hand-written functions, shadowed or not, which
+/// the ranges record writes as the set its session was recorded against
+/// (civ3/state/value_hash.cpp, `stamp` lines).
+fn write_hand_written(out: &mut String, prefix: &str, names: &[&str]) {
+    out.push_str(&format!("extern const char* const {prefix}_hand_written[] = {{\n"));
+    if names.is_empty() {
+        out.push_str("    nullptr,\n");
+    }
+    for name in names {
+        out.push_str(&format!("    {},\n", cstr(name)));
+    }
+    out.push_str("};\n");
+    out.push_str(&format!("extern const uint32_t {prefix}_hand_written_count = {}u;\n\n", names.len()));
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct EmitOptions<'a> {
     pub overrides: Option<&'a Overrides>,
@@ -910,6 +925,9 @@ pub fn emit_module(
                 .map(|va| overrides.get(va).unwrap())
                 .collect();
             write_originals(&mut m, prefix, &ovs)?;
+            let mut names: Vec<&str> = overrides.values().filter(|ov| !ov.recompiled).map(|ov| ov.name.as_str()).collect();
+            names.sort_unstable();
+            write_hand_written(&mut m, prefix, &names);
         }
         m.push_str(&format!("const rc::ModuleDesc {prefix}_module = {{\n"));
         m.push_str(&format!("    {}, {},\n", cstr(&image_name), cstr(&img.md5)));

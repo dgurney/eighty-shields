@@ -4242,7 +4242,8 @@ mod endless_blocks {
 
 mod evidence {
     use super::*;
-    use civ3_recomp::evidence::{Claim, Code as Evidence, Layouts, ModuleTable, Outcome, Tables, check, check_tables, pruned, sample_clause};
+    use civ3_recomp::evidence::{Claim, Code as Evidence, Layouts, ModuleTable, Outcome, Tables, check, check_tables, pruned, sample_clause, sample_clause_beyond_absence};
+    use std::collections::BTreeSet;
 
     // The claimed function, its caller, a function unrelated to it, readers of a
     // global and of a record's field, a virtual call through a vtable that holds
@@ -4350,8 +4351,13 @@ mod evidence {
     const OVERRIDES: &str = "[target]\naddress = 0x00404000\nargs = [\"only-of:0,1\", \"int32\"]\nlevel = \"native\"\n";
 
     fn run(limits: &str, overrides: &str, baseline: &str) -> Outcome {
+        run_with(limits, overrides, baseline, "", &BTreeSet::new())
+    }
+
+    fn run_with(limits: &str, overrides: &str, baseline: &str, unrecorded: &str, recorded: &BTreeSet<(usize, u32)>) -> Outcome {
         let code = code();
         let limits = parse_table(limits).unwrap();
+        let unrecorded = parse_table(unrecorded).unwrap();
         let table = parse_table(overrides).unwrap();
         let ovr = overrides::load_table("overrides.toml", &table).unwrap();
         let globals = overrides::globals_of("overrides.toml", &table).unwrap();
@@ -4359,9 +4365,12 @@ mod evidence {
         let t = Tables {
             limits: &limits,
             limits_label: "limits.toml",
-            modules: vec![ModuleTable { label: "overrides.toml", overrides: &ovr, globals: &globals }],
+            modules: vec![ModuleTable { module: 0, label: "overrides.toml", overrides: &ovr, globals: &globals }],
             baseline,
             layouts: &layouts,
+            unrecorded: &unrecorded,
+            unrecorded_label: "unrecorded.toml",
+            recorded,
         };
         check_tables(&code, &t)
     }
@@ -4404,6 +4413,74 @@ mod evidence {
         // A line of a claim that is gone.
         let o = run("", OVERRIDES, &format!("{KEPT_INPUT}overrides.toml\ttarget:s2\tspan:0,7\n"));
         assert_eq!(o.errors, ["evidence-baseline.txt: overrides.toml has no claim target:s2: drop the line (--prune)"]);
+    }
+
+    // That no session enters a function is a claim about every way in: its
+    // caller's call and the vtable's slot that holds it.
+    #[test]
+    fn unreached_needs_every_way_in() {
+        let code = code();
+        let unreached = Claim::Unreached { name: "target".into(), entry: TARGET };
+        assert_eq!(check(&code, &unreached, &[CALL_SITE, VTABLE + 4]), Ok(()));
+        let e = check(&code, &unreached, &[CALL_SITE]).unwrap_err();
+        assert!(e.contains("leaves out ways into target") && e.contains(&format!("{:#010x} (a slot that holds it)", VTABLE + 4)), "{e}");
+        let e = check(&code, &unreached, &[VTABLE + 4, TARGET]).unwrap_err();
+        assert!(e.contains(&format!("{CALL_SITE:#010x} (in {CALLER:#010x})")), "{e}");
+        // A function no other refers to needs an address of its own.
+        let unrelated = Claim::Unreached { name: "unrelated".into(), entry: CALLER };
+        assert_eq!(check(&code, &unrelated, &[CALLER]), Ok(()));
+        assert!(check(&code, &unrelated, &[UNRELATED]).is_err());
+    }
+
+    // unrecorded.toml's reason may say that the sessions do not play something, in
+    // a clause that starts so, but rests on no sample otherwise.
+    #[test]
+    fn an_unrecorded_reason_may_say_what_the_sessions_do_not_play() {
+        for why in [
+            "a network game's host calls it (mp_host, 0x00401000); no session plays a network game",
+            "the sessions never load a scenario with its rule set",
+        ] {
+            assert_eq!(sample_clause_beyond_absence(why), None, "{why}");
+        }
+        for why in ["the record of real games has no values of it", "no session calls it, as the record has none", "it is 0 in the install's files"] {
+            assert!(sample_clause_beyond_absence(why).is_some(), "{why}");
+        }
+    }
+
+    const ENTRY: &str = "[target]\nwhy = \"the debug menu calls it; no session plays the debug menu\"\n";
+
+    // An entry of unrecorded.toml has every way in, names a hand-written function
+    // and one the record has no values of; the baseline keeps one without it.
+    #[test]
+    fn unrecorded_entries_hold_or_go() {
+        let none = BTreeSet::new();
+        let evidence = format!("evidence = [{CALL_SITE:#x}, {:#x}]\n", VTABLE + 4);
+        assert!(run_with("", OVERRIDES, KEPT_INPUT, &format!("{ENTRY}{evidence}"), &none).errors.is_empty());
+        let o = run_with("", OVERRIDES, KEPT_INPUT, &format!("{ENTRY}evidence = [{CALL_SITE:#x}]\n"), &none);
+        assert_eq!(o.errors.len(), 1, "{:?}", o.errors);
+        assert!(o.errors[0].starts_with("unrecorded.toml: [target]'s evidence: the evidence leaves out ways into target"), "{:?}", o.errors);
+        // A session calls it now.
+        let recorded: BTreeSet<(usize, u32)> = [(0, TARGET)].into_iter().collect();
+        let o = run_with("", OVERRIDES, KEPT_INPUT, &format!("{ENTRY}{evidence}"), &recorded);
+        assert_eq!(o.errors, ["unrecorded.toml: [target] has values in the record of real games now, so a session calls it: drop the entry"]);
+        // No longer hand-written.
+        let o = run_with("", "[target]\naddress = 0x00404000\nrecompiled = true\n", "", &format!("{ENTRY}{evidence}"), &none);
+        assert_eq!(o.errors, ["unrecorded.toml: [target] is no hand-written function of overrides.toml: drop the entry"]);
+        // Without a why, or with one that rests on a sample.
+        let o = run_with("", OVERRIDES, KEPT_INPUT, &format!("[target]\n{evidence}"), &none);
+        assert!(o.errors[0].contains("[target] has no why"), "{:?}", o.errors);
+        let o = run_with("", OVERRIDES, KEPT_INPUT, &format!("[target]\nwhy = \"the record has no values of it\"\n{evidence}"), &none);
+        assert!(o.errors[0].contains("[target]'s why rests on a sample"), "{:?}", o.errors);
+        // The baseline's line of a function without an entry, which goes once a
+        // session calls it.
+        let kept = format!("{KEPT_INPUT}unrecorded.toml\ttarget\tunreached\n");
+        let o = run_with("", OVERRIDES, &kept, "", &none);
+        assert!(o.errors.is_empty(), "{:?}", o.errors);
+        assert_eq!(o.counts["unrecorded.toml"], (0, 1));
+        let o = run_with("", OVERRIDES, &kept, "", &recorded);
+        assert_eq!(o.errors, ["evidence-baseline.txt: unrecorded.toml has no claim target: drop the line (--prune)"]);
+        let o = run_with("", OVERRIDES, &kept, &format!("{ENTRY}{evidence}"), &none);
+        assert_eq!(o.errors, ["unrecorded.toml: [target] has evidence now: drop its line of evidence-baseline.txt (--prune)"]);
     }
 
     #[test]

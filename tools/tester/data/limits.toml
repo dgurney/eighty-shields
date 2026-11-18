@@ -2499,6 +2499,12 @@ lo = 0
 hi = 2147483647
 why = "the unit types a telepad of this type carries (the teleport action 0x10008000 and 0x005c44e0): a PRTO list whose count the reader takes from the file unchecked; the install's scenarios, a sample, have none, but the game's teleport reads them"
 
+["scenario.unit_types[].unit_telepads.items.items[]|"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x005e4b70, 0x005e58d2]
+why = "a unit type that a telepad of this type carries: int_list_read (0x005e4b70), which unit_type_read calls for the PRTO record's list (0x005e58d2), reads each of the list's ints from the file into its items unchecked"
+
 ["scenario.unit_types[]|building_telepads.count"]
 lo = 0
 hi = 2147483647

@@ -173,7 +173,12 @@ so take the machine's lock.
   build, records the values that the sessions give the hand-written functions'
   inputs and adds them to `tools/tester/data/ranges.bin`, which the overrides
   suite checks its states against (`tools/tester/README.md`, "Real values"; the
-  script's header). Boat's `ranges` mode makes the build and the record there
+  script's header). The record is stamped with the hand-written functions each
+  session was recorded against: the suite fails on a function under test that
+  the record is stale for (a session recorded before it was hand-written), and
+  on one no session calls unless `tools/tester/data/unrecorded.toml` says why,
+  with evidence. `tools/tests/recomp.sh ranges unrecorded` prints that verdict
+  without a run. Boat's `ranges` mode makes the build and the record there
   (below).
 - **Coverage:** `tools/tests/coverage.sh <build> <out>`, on a
   `-DCIV3_COVERAGE=ON` build, lists what the golden master's sessions run, by area

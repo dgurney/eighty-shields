@@ -147,6 +147,11 @@ impl Keys {
         self.entries.get(text).copied()
     }
 
+    /// Whether today's overrides.toml has the function.
+    pub fn has(&self, f: (usize, u32)) -> bool {
+        self.functions.contains_key(&f)
+    }
+
     /// A function's text: its name today, or its address.
     pub fn function_text(&self, module: usize, entry: u32) -> String {
         match self.functions.get(&(module, entry)) {

@@ -23,6 +23,14 @@
 # a text, which the walk does not record), and the merge drops it, with the
 # arrays of it, and the functions overrides.toml no longer has; it prints what
 # it drops and joins.
+# Each session's record is stamped with the build's hand-written functions, and
+# the merge keeps each session's last stamp in the file, dropping the sessions
+# that tools/tests/golden-sessions.txt no longer has: the overrides suite fails
+# on a function that a session was not recorded against (the record is stale
+# for it: run this again, for those sessions at least), and on one that no
+# session calls unless tools/tester/data/unrecorded.toml says why
+# (tools/tester/README.md, "Real values"). A session recorded by a shadow build
+# from before the stamp has none, which the merge refuses.
 #   tools/tests/ranges.sh <build> <out> [--sessions=<session>,...] [--merged=<file>]
 #
 # The walks of the game's state, which record its objects' fields, run at

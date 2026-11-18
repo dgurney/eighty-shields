@@ -1,0 +1,102 @@
+# The hand-written functions that no session of the golden master calls, so
+# that the record of real games' values (ranges.bin, tools/tests/ranges.sh)
+# has none of them (#392). The overrides suite fails on a function under
+# test that the record has no values of, unless the record's stamp says that
+# every session was recorded against it and this table says why none calls
+# it (tools/tester/README.md, "Real values").
+#
+# An entry is the function's name:
+#
+#   [<function>]
+#   why = "..."
+#   evidence = [0x..., ...]
+#
+# `why` says what state of the game the function's callers need that the
+# sessions do not play (a network game, a scenario's rule, a debug mode, an
+# error path), from the callers' code. It may say that the sessions do not
+# play something, in a clause of its own that starts so ("no session plays
+# a network game", "the sessions never load a map"); a clause that rests on
+# the record, the replay or the install's files is a sample, as in
+# limits.toml. `evidence` lists every way into the function that the call
+# graph has: each instruction of another function that calls or tail-jumps
+# to it or takes its address, and each data slot that holds it (a vtable's
+# among them), with any other addresses that show the state they need.
+# `recomp evidence` checks both (crates/recomp/src/evidence.rs,
+# Claim::Unreached), and fails on an entry whose function the record has
+# values of or that is no longer hand-written. The functions from before the
+# table that have no entry yet are lines of evidence-baseline.txt, which only
+# shrinks.
+
+# Network games: the sends of a move to the other players.
+
+[mp_send_accept_deal]
+why = "sends the player's move to the other players of a network game: diplomacy_form_handle_left_click calls it only where is_multiplayer (0x00499fe0) says the game is one, for an accepted deal with a human player (diplomacy_form_other_is_person, 0x0051cad0) in a game that is not hot-seat (game_is_offline_mp, 0x0051c7f0); no session plays a network game"
+evidence = [0x0050b6ab, 0x0051c7f0, 0x0051cad0]
+
+[mp_send_alliance_peace]
+why = "sends the player's move to the other players of a network game: diplomacy_form_accept_deal calls it only where is_multiplayer (0x00499fe0) says the game is one; no session plays a network game"
+evidence = [0x00499fe0, 0x0051745f]
+
+[mp_send_bounce_trespassers]
+why = "sends the player's move to the other players of a network game: diplomacy_form_handle_left_click calls it only where is_multiplayer (0x00499fe0) says the game is one; no session plays a network game"
+evidence = [0x00499fe0, 0x005085e0, 0x00508985]
+
+[mp_send_clear_queue]
+why = "sends the player's move to the other players of a network game: city_form_key_down calls it only where is_multiplayer (0x00499fe0) says the game is one, on Shift+Delete in the city's queue; no session plays a network game"
+evidence = [0x0041f7b9, 0x00499fe0]
+
+[mp_send_goals]
+why = "sends the player's move to the other players of a network game: tech_tree_can_close calls it only where is_multiplayer (0x00499fe0) says the game is one, when the science advisor's goals changed; no session plays a network game"
+evidence = [0x00499fe0, 0x005a7588]
+
+[mp_send_offer]
+why = "sends the player's move to the other players of a network game: diplomacy_form_handle_left_click calls it only where is_multiplayer (0x00499fe0) says the game is one, for an offer to a human player (diplomacy_form_other_is_person, 0x0051cad0); no session plays a network game"
+evidence = [0x00499fe0, 0x0050988f, 0x00509aa3, 0x0050a687, 0x0051cad0]
+
+[mp_send_sell_improvement]
+why = "sends the player's move to the other players of a network game: city_form_improvement_popup calls it only where is_multiplayer (0x00499fe0) says the game is one; no session plays a network game"
+evidence = [0x00422eea, 0x00499fe0]
+
+[mp_send_spaceship_choice]
+why = "sends the player's move to the other players of a network game: spaceship_screen_click calls it only where is_multiplayer (0x00499fe0) says the game is one; no session plays a network game"
+evidence = [0x00499fe0, 0x005a5106]
+
+[mp_send_work_tile]
+why = "sends the player's move to the other players of a network game: city_form_click_tile calls it only where is_multiplayer (0x00499fe0) says the game is one; no session plays a network game"
+evidence = [0x00420577, 0x00499fe0]
+
+# Offline multiplayer games: the diplomacy of two human players.
+
+[player_hotseat_accepted]
+why = "keeps the offers and acceptances of diplomacy between two human players of an offline multiplayer game (hot-seat or play-by-email): diplomacy_form_handle_left_click calls it only where the other party is a human player (diplomacy_form_other_is_person, 0x0051cad0) and the game is offline multiplayer (game_is_offline_mp, 0x0051c7f0), not a network one (is_multiplayer, 0x00499fe0); no session plays an offline multiplayer game"
+evidence = [0x00499fe0, 0x0050b532, 0x0050b566, 0x0051c7f0, 0x0051cad0]
+
+[player_hotseat_offer]
+why = "keeps the offers and acceptances of diplomacy between two human players of an offline multiplayer game (hot-seat or play-by-email): diplomacy_form_handle_left_click calls it only where the other party is a human player (diplomacy_form_other_is_person, 0x0051cad0) and the game is offline multiplayer (game_is_offline_mp, 0x0051c7f0), not a network one (is_multiplayer, 0x00499fe0); no session plays an offline multiplayer game"
+evidence = [0x00499fe0, 0x005098ff, 0x0051c7f0, 0x0051cad0]
+
+[player_hotseat_offer_first]
+why = "keeps the offers and acceptances of diplomacy between two human players of an offline multiplayer game (hot-seat or play-by-email): diplomacy_form_handle_left_click calls it only where the other party is a human player (diplomacy_form_other_is_person, 0x0051cad0) and the game is offline multiplayer (game_is_offline_mp, 0x0051c7f0), not a network one (is_multiplayer, 0x00499fe0); no session plays an offline multiplayer game"
+evidence = [0x00499fe0, 0x0050901a, 0x0050904f, 0x0051c7f0, 0x0051cad0]
+
+[player_hotseat_offers]
+why = "keeps the offers and acceptances of diplomacy between two human players of an offline multiplayer game (hot-seat or play-by-email): diplomacy_form_handle_left_click calls it only where the other party is a human player (diplomacy_form_other_is_person, 0x0051cad0) and the game is offline multiplayer (game_is_offline_mp, 0x0051c7f0), not a network one (is_multiplayer, 0x00499fe0); no session plays an offline multiplayer game"
+evidence = [0x00499fe0, 0x0050b648, 0x0050b67b, 0x0051c7f0, 0x0051cad0]
+
+[player_hotseat_withdraw]
+why = "keeps the offers and acceptances of diplomacy between two human players of an offline multiplayer game (hot-seat or play-by-email): diplomacy_form_handle_left_click calls it only where the other party is a human player (diplomacy_form_other_is_person, 0x0051cad0) and the game is offline multiplayer (game_is_offline_mp, 0x0051c7f0), not a network one (is_multiplayer, 0x00499fe0); no session plays an offline multiplayer game"
+evidence = [0x00499fe0, 0x0050a95c, 0x0050a999, 0x0051c7f0, 0x0051cad0]
+
+[player_toggle_hotseat_accepted]
+why = "keeps the offers and acceptances of diplomacy between two human players of an offline multiplayer game (hot-seat or play-by-email): diplomacy_form_handle_left_click calls it only where the other party is a human player (diplomacy_form_other_is_person, 0x0051cad0) and the game is offline multiplayer (game_is_offline_mp, 0x0051c7f0), not a network one (is_multiplayer, 0x00499fe0); no session plays an offline multiplayer game"
+evidence = [0x00499fe0, 0x0050b506, 0x0050b5f0, 0x0050b61c, 0x0051c7f0, 0x0051cad0]
+
+# The debug mode.
+
+[main_screen_debug_key]
+why = "the debug mode's Shift+F1: main_screen_key_down calls it only outside a network game (is_multiplayer, 0x00499fe0) with the game's debug bit 4 set; no session plays in the debug mode"
+evidence = [0x00499fe0, 0x004e0a82]
+
+[main_screen_debug_start]
+why = "the start of a game in the debug mode: game_loop calls it only where game_setup_debug_mode is set outside a network game (is_multiplayer, 0x00499fe0); no session starts a game in the debug mode"
+evidence = [0x00499fe0, 0x004f637b]

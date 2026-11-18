@@ -113,7 +113,7 @@ receipt, or both an `overrides` and a `selfcheck` one, for the pushed tree.
 | What are a build's hashes, against a baseline from the same machine? | `civ3-tester golden` | `docs/testing.md`, "The instruments" |
 | Do a build's executables with and without overrides play the same? | `civ3-tester golden check` | `docs/testing.md`, "The instruments" |
 | Does a hand-written function leave what its original does in real games? Use it for functions whose tester worlds are hard to make (high in the call graph). | `tools/tests/shadow.sh <build> <out> <function>,...` | `docs/ARCHITECTURE.md`, "Testing aids" |
-| What values do real games give hand-written functions (`ranges.bin`)? | `tools/tests/ranges.sh <build> <out>` | `tools/tester/README.md`, "Real values" |
+| What values do real games give hand-written functions (`ranges.bin`), and is the record stale for a new one? | `tools/tests/ranges.sh <build> <out>`; the verdict without a run: `tools/tests/recomp.sh ranges unrecorded` | `tools/tester/README.md`, "Real values" |
 | What do the sessions run, and which hand-written functions do they miss? | `tools/tests/coverage.sh <build> <out>` | `docs/ARCHITECTURE.md`, "Testing aids" |
 | What reads dead stack, scratch registers or unset heap, and does it change the game? | `tools/tests/tool.sh golden audit`, `stack-poison.sh`, `stack-bisect.sh` | `docs/re/stack.md`, `docs/re/heap.md` |
 | What does a hand-written function keep of its original's frame (`kept.toml`)? | `tools/tests/kept.sh` | `docs/re/stack.md`, "The runs" |

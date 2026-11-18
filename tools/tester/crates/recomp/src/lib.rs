@@ -33,6 +33,7 @@ pub mod registers;
 pub mod report;
 pub mod scratch;
 pub mod stack;
+pub mod stamp;
 pub mod sync;
 pub mod testlift;
 pub mod unique;

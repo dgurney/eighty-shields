@@ -139,9 +139,14 @@ extern const rc::ShadowDesc civ3_originals[];
 extern const uint32_t civ3_original_count;
 extern const rc::ShadowDesc jgl_originals[];
 extern const uint32_t jgl_original_count;
+extern const char* const civ3_hand_written[];
+extern const uint32_t civ3_hand_written_count;
+extern const char* const jgl_hand_written[];
+extern const uint32_t jgl_hand_written_count;
 
 namespace civ3::state {
 void ranges_call(const char* name, const rc::Cpu& c);
+void ranges_hand_written(const char* const* names, uint32_t count);
 }
 
 namespace civ3::shadow {
@@ -1189,6 +1194,10 @@ void report() {
 void setup() {
 	State& s = state();
 	s.ready = true;
+	// What the ranges record was recorded against: every hand-written function,
+	// shadowed or not, as each goes through run() and so into the record.
+	state::ranges_hand_written(civ3_hand_written, civ3_hand_written_count);
+	state::ranges_hand_written(jgl_hand_written, jgl_hand_written_count);
 	const char* names = std::getenv("CIV3R_SHADOW");
 	if (!names || !*names) return;
 	const auto refuse = [](const char* why) {

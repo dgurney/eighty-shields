@@ -243,6 +243,7 @@ dependencies = [
 name = "civ3-recomp"
 version = "0.1.0"
 dependencies = [
+ "civ3-golden",
  "iced-x86",
  "md-5",
  "rayon",

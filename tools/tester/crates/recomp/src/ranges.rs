@@ -14,23 +14,52 @@
 use crate::keys::{self, Input as Key, Keys};
 use crate::overrides;
 use crate::pe::Image;
+use crate::stamp::{self, Stamp};
 use crate::util::{RecompileError, Res, data_dir, repo_root};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const MAGIC: &[u8; 8] = b"CIV3RNG3";
 /// The formats before, which keyed functions and inputs by name: CIV3RNG1 without
 /// the pointees' provenance.
 const NAMED_MAGIC: &[u8; 8] = b"CIV3RNG2";
 const LEGACY_MAGIC: &[u8; 8] = b"CIV3RNG1";
-/// The section of the record itself (record.rs).
+/// The section of the record itself (record.rs); the stamp's is stamp::TAG.
 const RECORD: u64 = 1;
 const GENERATED: &str = "tools/tests/ranges.sh (recomp ranges merge): the golden master's sessions' values of the hand-written functions' inputs";
 
 pub fn dump(data: &[u8]) -> Option<Res<String>> {
     [MAGIC, NAMED_MAGIC, LEGACY_MAGIC].iter().any(|m| data.starts_with(*m)).then(|| {
         let keys = Keys::load(&repo_root())?;
-        unpack(data, &keys).map(|(text, sessions)| format!("# {sessions} sessions\n{text}"))
+        let (text, sessions) = unpack(data, &keys)?;
+        let stamp = stamp_of(data)?.summary(&stamp::session_list(&repo_root())?);
+        Ok(format!("# {sessions} sessions\n{stamp}{text}"))
     })
+}
+
+/// The record's stamp: none in a record of a format before.
+pub fn stamp_of(data: &[u8]) -> Res<Stamp> {
+    match data.strip_prefix(MAGIC) {
+        Some(body) => sections(body)?.get(&stamp::TAG).map_or_else(|| Ok(Stamp::default()), |s| Stamp::parse(s)),
+        None => Ok(Stamp::default()),
+    }
+}
+
+/// The functions the record has values of.
+pub fn functions_of(data: &[u8]) -> Res<BTreeSet<stamp::Function>> {
+    let keys = Keys::default();
+    let text = unpack(data, &keys)?.0;
+    Ok(text.lines().filter_map(|l| l.strip_prefix("function\t")).filter_map(|rest| keys.function(rest.split('\t').next()?)).collect())
+}
+
+/// A record's file: the magic, then each section's tag, length and bytes.
+fn file(sections: &[(u64, Vec<u8>)]) -> Vec<u8> {
+    let mut out = Writer { body: MAGIC.to_vec(), ..Writer::default() };
+    for (tag, body) in sections {
+        out.u(*tag);
+        out.u(body.len() as u64);
+        out.body.extend_from_slice(body);
+    }
+    out.body
 }
 
 /// A bound of a field: as a session wrote it, an integer or a float. A float that
@@ -351,9 +380,15 @@ impl Record {
         Ok(())
     }
 
-    /// The record in ranges.bin's format, its functions and inputs keyed by what
-    /// `keys` resolves their names to.
+    /// The record in ranges.bin's format without a stamp.
+    #[cfg(test)]
     fn pack(&self, keys: &Keys) -> Res<Vec<u8>> {
+        Ok(file(&[(RECORD, self.section(keys)?)]))
+    }
+
+    /// The record's section of ranges.bin, its functions and inputs keyed by what
+    /// `keys` resolves their names to.
+    fn section(&self, keys: &Keys) -> Res<Vec<u8>> {
         let mut w = Writer::default();
         w.string(GENERATED);
         w.u(self.walks);
@@ -474,12 +509,8 @@ impl Record {
             head.u(s.len() as u64);
             head.body.extend_from_slice(s.as_bytes());
         }
-        let mut out = Writer { body: MAGIC.to_vec(), ..Writer::default() };
-        out.u(RECORD);
-        out.u((head.body.len() + w.body.len()) as u64);
-        out.body.extend_from_slice(&head.body);
-        out.body.extend_from_slice(&w.body);
-        Ok(out.body)
+        head.body.extend_from_slice(&w.body);
+        Ok(head.body)
     }
 }
 
@@ -1136,12 +1167,45 @@ fn older(keys: &mut Keys, arg: Option<&String>) -> Res<()> {
     keys.add_older(module, path, &overrides::read(path)?)
 }
 
-/// A record's file as text with today's names (canonical), and how many sessions it sums.
-fn read_record(path: &str, keys: &Keys) -> Res<(String, u64)> {
+/// A record's file as text with today's names (canonical), how many sessions it
+/// sums and its stamp.
+fn read_record(path: &str, keys: &Keys) -> Res<(String, u64, Stamp)> {
     let located = |e: RecompileError| RecompileError(format!("{path}: {}", e.0));
     let data = std::fs::read(path).map_err(|e| RecompileError(format!("{path}: {e}")))?;
     let (text, n) = unpack(&data, keys).map_err(located)?;
-    Ok((canonical(&text, keys).map_err(located)?, n))
+    Ok((canonical(&text, keys).map_err(located)?, n, stamp_of(&data).map_err(located)?))
+}
+
+/// A session's record without its `stamp` lines, and the functions they name: the
+/// hand-written functions of the build that recorded it.
+fn session_stamp(text: &str, keys: &Keys) -> Res<(String, BTreeSet<stamp::Function>)> {
+    let (mut rest, mut set, mut unknown) = (String::with_capacity(text.len()), BTreeSet::new(), Vec::new());
+    for line in text.lines() {
+        match line.strip_prefix("stamp\t") {
+            Some(name) => match keys.function(name) {
+                Some(f) => {
+                    set.insert(f);
+                }
+                None => unknown.push(name),
+            },
+            None => {
+                rest.push_str(line);
+                rest.push('\n');
+            }
+        }
+    }
+    if !unknown.is_empty() {
+        return Err(RecompileError(format!("its stamp names {} functions that no overrides.toml has: {}", unknown.len(), unknown.join(", "))));
+    }
+    if set.is_empty() {
+        return Err(RecompileError("it has no stamp: a shadow build from before #392 recorded it, so rebuild the shadow build".into()));
+    }
+    Ok((rest, set))
+}
+
+/// A session's name: its record's file name without `.ranges`.
+fn session_name(path: &str) -> String {
+    std::path::Path::new(path).file_stem().map_or_else(|| path.to_owned(), |s| s.to_string_lossy().into_owned())
 }
 
 fn merge(argv: &[String]) -> Res<()> {
@@ -1169,13 +1233,24 @@ fn merge(argv: &[String]) -> Res<()> {
         }
         k += 1;
     }
-    let onto: Vec<(String, String, u64)> =
-        onto.into_iter().map(|path| read_record(&path, &keys).map(|(text, n)| (path, text, n))).collect::<Res<_>>()?;
+    // The sessions' stamps replace those the records merged onto have of them.
+    let mut stamp = Stamp::default();
+    let onto: Vec<(String, String, u64)> = onto
+        .into_iter()
+        .map(|path| {
+            let (text, n, s) = read_record(&path, &keys)?;
+            stamp.join(s);
+            Ok((path, text, n))
+        })
+        .collect::<Res<_>>()?;
     let sessions: Vec<(String, String)> = sessions
         .into_iter()
         .map(|path| {
+            let located = |e: RecompileError| RecompileError(format!("{path}: {}", e.0));
             let text = std::fs::read_to_string(&path).map_err(|e| RecompileError(format!("{path}: {e}")))?;
-            let text = canonical(&text, &keys).map_err(|e| RecompileError(format!("{path}: {}", e.0)))?;
+            let (text, set) = session_stamp(&text, &keys).map_err(located)?;
+            stamp.set(&session_name(&path), set);
+            let text = canonical(&text, &keys).map_err(located)?;
             Ok((path, text))
         })
         .collect::<Res<_>>()?;
@@ -1225,9 +1300,19 @@ fn merge(argv: &[String]) -> Res<()> {
             }
         }
         say("functions overrides.toml no longer has dropped", &record.drop_dead_functions(&names));
+        // A function that comes back later is one that no session has been
+        // recorded against since.
+        stamp.retain_functions(|f| keys.has(f));
     }
-    std::fs::write(&out, record.pack(&keys)?).map_err(|e| RecompileError(format!("{out}: {e}")))?;
+    let list: BTreeSet<String> = stamp::session_list(&repo_root())?.into_iter().collect();
+    say("sessions golden-sessions.txt no longer has dropped from the stamp", &stamp.retain_sessions(&list));
+    let mut sections = vec![(RECORD, record.section(&keys)?)];
+    if !stamp.is_empty() {
+        sections.push((stamp::TAG, stamp.pack()));
+    }
+    std::fs::write(&out, file(&sections)).map_err(|e| RecompileError(format!("{out}: {e}")))?;
     eprintln!("{out}: {} sessions, {} walks, {} calls, {} functions, {} bases", record.sessions, record.walks, record.calls, record.functions.len(), record.bases.len());
+    eprint!("{}", stamp.summary(&list.into_iter().collect::<Vec<_>>()));
     Ok(())
 }
 
@@ -1253,20 +1338,68 @@ fn convert(argv: &[String]) -> Res<()> {
 /// A record's text, as the sessions write theirs, with its count of sessions first: to
 /// compare two records.
 fn text(path: &str) -> Res<()> {
-    let (text, sessions) = read_record(path, &Keys::load(&repo_root())?)?;
+    let (text, sessions, _) = read_record(path, &Keys::load(&repo_root())?)?;
     println!("sessions\t{sessions}");
     print!("{text}");
     Ok(())
 }
 
+/// `recomp ranges unrecorded`: the overrides suite's verdict on the record without
+/// running it (#392), of every hand-written function with a world (no `untested`):
+/// those the record is stale for, those no session calls that unrecorded.toml does
+/// not explain, and with `--all` those it does. Fails if any of the first two.
+fn unrecorded(all: bool) -> Res<bool> {
+    let root = repo_root();
+    let keys = Keys::load(&root)?;
+    let data = crate::util::read_file(&crate::util::path_str(&data_dir().join("ranges.bin")))?;
+    let recorded = functions_of(&data)?;
+    let stamp = stamp_of(&data)?;
+    let list = stamp::session_list(&root)?;
+    let table = crate::evidence::unrecorded_names()?;
+    let mut tested: Vec<String> = Vec::new();
+    for m in crate::module::MODULES {
+        let toml = m.overrides();
+        if std::path::Path::new(&toml).exists() {
+            tested.extend(overrides::load(&toml)?.values().filter(|ov| !ov.recompiled && ov.untested.is_empty()).map(|ov| ov.name.clone()));
+        }
+    }
+    let functions: Vec<(&str, stamp::Function)> = tested.iter().filter_map(|n| keys.function(n).map(|f| (n.as_str(), f))).collect();
+    let u = stamp::judge(&functions, |f| recorded.contains(&f), &stamp, &list, &table);
+    for (name, lacking) in &u.stale {
+        println!("stale\t{name}\t{} of {} sessions lack it", lacking.len(), list.len());
+    }
+    for name in &u.unexplained {
+        println!("unexplained\t{name}");
+    }
+    if all {
+        for name in &u.explained {
+            println!("explained\t{name}");
+        }
+    }
+    eprintln!("{} hand-written functions with a world: {} the record is stale for, {} that no session calls without an entry in unrecorded.toml, {} explained there", functions.len(), u.stale.len(), u.unexplained.len(), u.explained.len());
+    Ok(u.stale.is_empty() && u.unexplained.is_empty())
+}
+
 pub fn main(argv: &[String]) -> i32 {
+    if let [c, rest @ ..] = argv
+        && c == "unrecorded"
+        && rest.iter().all(|a| a == "--all")
+    {
+        return match unrecorded(!rest.is_empty()) {
+            Ok(good) => i32::from(!good),
+            Err(e) => {
+                eprintln!("error: {e}");
+                1
+            }
+        };
+    }
     let done = match argv {
         [c, exe] if c == "probes" => probes(exe),
         [c, rest @ ..] if c == "merge" => merge(rest),
         [c, rest @ ..] if c == "convert" => convert(rest),
         [c, record] if c == "text" => text(record),
         _ => Err(RecompileError(
-            "usage: recomp ranges probes <exe>\n       recomp ranges merge [--out <file>] [--onto <record>] [--older <module>=<overrides.toml>] <session>...\n       recomp ranges convert <record> <out> [--older <module>=<overrides.toml>]...\n       recomp ranges text <record>".into(),
+            "usage: recomp ranges probes <exe>\n       recomp ranges merge [--out <file>] [--onto <record>] [--older <module>=<overrides.toml>] <session>...\n       recomp ranges convert <record> <out> [--older <module>=<overrides.toml>]...\n       recomp ranges text <record>\n       recomp ranges unrecorded [--all]".into(),
         )),
     };
     match done {
@@ -1340,6 +1473,27 @@ mod tests {
         let mut again = Record::default();
         again.add(&canonical(&text, &Keys::default()).unwrap(), &Current::default(), &mut Default::default()).unwrap();
         assert_eq!(again.pack(&Keys::default()).unwrap(), packed);
+    }
+
+    // A session's stamp lines name the build's hand-written functions, which the
+    // file keeps in a section of its own beside the record.
+    #[test]
+    fn a_session_stamp_goes_to_its_section() {
+        let keys = keys_named("draw", "counter");
+        let (rest, set) = session_stamp("record\t0\t1\nstamp\tdraw\nfunction\tdraw\t1\n", &keys).unwrap();
+        assert_eq!(rest, "record\t0\t1\nfunction\tdraw\t1\n");
+        assert_eq!(set, [(0, 0x401000)].into_iter().collect());
+        assert!(session_stamp("record\t0\t1\n", &keys).unwrap_err().0.contains("it has no stamp"));
+        assert!(session_stamp("stamp\tpaint\n", &keys).unwrap_err().0.contains("no overrides.toml has: paint"));
+        let mut record = Record::default();
+        record.add(&canonical(&rest, &keys).unwrap(), &Current::default(), &mut Default::default()).unwrap();
+        let mut stamp = Stamp::default();
+        stamp.set(&session_name("out/benchmark.ranges"), set);
+        let data = file(&[(RECORD, record.section(&keys).unwrap()), (stamp::TAG, stamp.pack())]);
+        assert_eq!(stamp_of(&data).unwrap(), stamp);
+        assert_eq!(stamp.lacking(&["benchmark".to_owned()], (0, 0x401000)), Vec::<&str>::new());
+        assert_eq!(functions_of(&data).unwrap(), [(0, 0x401000)].into_iter().collect());
+        assert!(stamp_of(&record.pack(&keys).unwrap()).unwrap().is_empty());
     }
 
     // A section that this reader does not know is left out: a later format adds one.

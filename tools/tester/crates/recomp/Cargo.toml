@@ -13,6 +13,7 @@ name = "recomp"
 path = "src/main.rs"
 
 [dependencies]
+civ3-golden.workspace = true
 iced-x86 = { workspace = true, features = ["masm"] }
 md-5 = "0.10"
 rayon = "1"

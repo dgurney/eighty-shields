@@ -35,6 +35,9 @@ pub struct Code {
     /// its address.
     callers: FxMap<u32, FxSet<u32>>,
     takers: FxMap<u32, FxSet<u32>>,
+    /// Each function's ways in from other functions: the instructions that call
+    /// or tail-jump to it or take its address, sorted.
+    sites: FxMap<u32, Vec<u32>>,
     /// The data slots that hold a function's address, with that function, and
     /// each function's slots.
     slots: FxMap<u32, u32>,
@@ -63,6 +66,7 @@ impl Code {
             places: Vec::new(),
             callers: FxMap::default(),
             takers: FxMap::default(),
+            sites: FxMap::default(),
             slots: FxMap::default(),
             held: FxMap::default(),
             absolute: FxMap::default(),
@@ -105,12 +109,38 @@ impl Code {
             for t in edges(f) {
                 code.callers.entry(t).or_default().insert(f.entry);
             }
+            let mut site = |target: u32, ip: u32| {
+                if target != f.entry && prog.functions.contains_key(&target) {
+                    code.sites.entry(target).or_default().push(ip);
+                }
+            };
+            for b in &f.blocks {
+                if b.tails()
+                    && let (Some(t), Some(last)) = (b.target, b.insns.last())
+                {
+                    site(t, last.ip());
+                }
+            }
+            for ins in f.insns() {
+                if ins.i.flow_control() == F::Call && ins.i.op0_kind() == OK::NearBranch32 {
+                    site(ins.i.near_branch32(), ins.ip());
+                }
+                for k in 0..ins.i.op_count() {
+                    if ins.i.op_kind(k) == OK::Immediate32 {
+                        site(ins.i.immediate32(), ins.ip());
+                    }
+                }
+            }
             for t in taken(f).into_iter().filter(|t| prog.functions.contains_key(t)) {
                 code.takers.entry(t).or_default().insert(f.entry);
             }
         }
         code.places.sort_unstable();
         code.places.dedup();
+        for list in code.sites.values_mut() {
+            list.sort_unstable();
+            list.dedup();
+        }
         for s in prog.img.data_sections() {
             let data = prog.img.read(s.va as u64, s.vsize.min(s.raw_size) as u64);
             for (k, w) in data.as_chunks::<4>().0.iter().enumerate() {
@@ -227,6 +257,12 @@ pub enum Claim {
     Field { offsets: Vec<u32>, places: Vec<Place> },
     /// A kind's limit, which holds for every input of the kind: any valid address.
     Any,
+    /// That nothing the sessions play enters the function `name` at `entry`
+    /// (tools/tester/data/unrecorded.toml), a claim about every way in: the
+    /// evidence has each instruction of another function that calls or tail-jumps
+    /// to it or takes its address, and each data slot that holds it, and as for
+    /// Input, an address that bears on it.
+    Unreached { name: String, entry: u32 },
 }
 
 /// Checks `evidence` for `claim` against the images' code: every address valid, and
@@ -253,7 +289,7 @@ pub fn check(codes: &[Code], claim: &Claim, evidence: &[u32]) -> Result<(), Stri
         let mut fs = c.functions_at(va);
         let has = |list: Option<&Vec<u32>>, f: &dyn Fn(u32) -> bool| list.is_some_and(|l| l.iter().any(|v| f(*v)));
         match claim {
-            Claim::Input { entry: f, .. } => {
+            Claim::Input { entry: f, .. } | Claim::Unreached { entry: f, .. } => {
                 let offsets = c.vtable_offsets(*f);
                 c.slots.get(&va) == Some(f) || fs.any(|g| g == *f || c.calls(g, *f, &offsets) || c.takers.get(f).is_some_and(|s| s.contains(&g)))
             }
@@ -275,11 +311,27 @@ pub fn check(codes: &[Code], claim: &Claim, evidence: &[u32]) -> Result<(), Stri
         Claim::Any => true,
         _ => false,
     };
+    if let Claim::Unreached { name, entry } = claim {
+        let c = code_of(*entry).ok_or_else(|| format!("{name} ({entry:#010x}) is in no image"))?;
+        let cited: BTreeSet<u32> = evidence.iter().copied().collect();
+        let mut missing: Vec<String> = c
+            .sites
+            .get(entry)
+            .into_iter()
+            .flatten()
+            .filter(|va| !cited.contains(va))
+            .map(|va| format!("{va:#010x} (in {})", c.functions_at(*va).map(|g| format!("{g:#010x}")).collect::<Vec<_>>().join(", ")))
+            .collect();
+        missing.extend(c.held.get(entry).into_iter().flatten().filter(|va| !cited.contains(va)).map(|va| format!("{va:#010x} (a slot that holds it)")));
+        if !missing.is_empty() {
+            return Err(format!("the evidence leaves out ways into {name} ({entry:#010x}) that the call graph has: {}", missing.join(", ")));
+        }
+    }
     if open || evidence.iter().any(|va| bears(*va)) {
         return Ok(());
     }
     Err(match claim {
-        Claim::Input { name, entry } => {
+        Claim::Input { name, entry } | Claim::Unreached { name, entry } => {
             format!("no address is in {name} ({entry:#010x}) itself, in a function that calls it (or through a vtable that holds it) or takes its address, or a slot that holds it")
         }
         Claim::Global { name, at, size, offset, .. } => {
@@ -338,6 +390,26 @@ pub fn inputs(ov: &Override) -> Vec<(String, String)> {
 /// say what a sample holds, as long as it says that it is one and the code carries
 /// the claim.
 pub fn sample_clause(why: &str) -> Option<&str> {
+    sample_clause_but(why, |_| false)
+}
+
+/// sample_clause for unrecorded.toml's reasons, whose subject is what the sessions
+/// do not play: a clause that says only that (`no session plays a network game`,
+/// `the sessions never load a scenario`) is no sample, but one that rests a claim
+/// on the record or the install still is.
+pub fn sample_clause_beyond_absence(why: &str) -> Option<&str> {
+    static ABSENCE: OnceLock<Regex> = OnceLock::new();
+    let absence = ABSENCE.get_or_init(|| {
+        Regex::new(concat!(
+            r"(?i-u)^\s*(but |and |so |as |since |while |which )?(no (golden )?session (of the golden master )?(plays|reaches|loads|starts|opens|runs|enters|ends|makes|uses|has|sets|chooses|takes)\b",
+            r"|(the|golden master's|its) sessions? (do not|don't|never|play no|reach no|load no|have no)\b)"
+        ))
+        .unwrap()
+    });
+    sample_clause_but(why, |c| absence.is_match(c) && !c.to_lowercase().contains("record"))
+}
+
+fn sample_clause_but(why: &str, allowed: impl Fn(&str) -> bool) -> Option<&str> {
     static SAMPLES: OnceLock<Regex> = OnceLock::new();
     let samples = SAMPLES.get_or_init(|| {
         Regex::new(concat!(
@@ -348,7 +420,7 @@ pub fn sample_clause(why: &str) -> Option<&str> {
     });
     why.split([';', '(', ')'])
         .flat_map(|c| c.split(". "))
-        .find(|c| samples.is_match(c) && !c.to_lowercase().contains("sample"))
+        .find(|c| samples.is_match(c) && !c.to_lowercase().contains("sample") && !allowed(c))
         .map(str::trim)
 }
 
@@ -402,12 +474,6 @@ impl Layouts {
         out
     }
 
-    /// The record's layouts, from tools/tester/data/ranges.bin.
-    pub fn load() -> Res<Layouts> {
-        let path = path_str(&data_dir().join("ranges.bin"));
-        Ok(Layouts::parse(&crate::ranges::record_text(&read_file(&path)?)?))
-    }
-
     /// The static objects' starts and sizes.
     fn statics(&self) -> impl Iterator<Item = (u32, u32)> + '_ {
         self.bases.values().filter(|b| b.kind == b'r' && b.addr != 0).map(|b| (b.addr, b.size))
@@ -453,6 +519,8 @@ impl Layouts {
 
 /// One module's overrides.toml, as the check reads it.
 pub struct ModuleTable<'a> {
+    /// Its index in module.rs's MODULES.
+    pub module: usize,
     /// The path as messages and the baseline name it (`civ3/overrides.toml`).
     pub label: &'a str,
     pub overrides: &'a Overrides,
@@ -469,7 +537,15 @@ pub struct Tables<'a> {
     /// evidence-baseline.txt's text.
     pub baseline: &'a str,
     pub layouts: &'a Layouts,
+    /// unrecorded.toml as parsed, and as messages and the baseline name it.
+    pub unrecorded: &'a toml::Table,
+    pub unrecorded_label: &'a str,
+    /// The functions the record of real games has values of.
+    pub recorded: &'a BTreeSet<(usize, u32)>,
 }
+
+/// The kind of unrecorded.toml's claims in the baseline.
+const UNREACHED: &str = "unreached";
 
 /// What the check found: its errors, the baseline's lines that no longer hold
 /// (which `--prune` drops), and for limits.toml and each overrides.toml the claims
@@ -622,6 +698,59 @@ pub fn check_tables(codes: &[Code], t: &Tables) -> Outcome {
             }
         }
     }
+    // unrecorded.toml's functions, with those the baseline keeps without an entry:
+    // each is hand-written and has no values in the record, else the entry or line
+    // goes (the baseline's, below).
+    let file = t.unrecorded_label;
+    let mut named: BTreeSet<&String> = t.unrecorded.keys().collect();
+    named.extend(kept.keys().filter(|(f, _)| f == file).map(|(_, k)| k));
+    for name in named {
+        let entry = t.unrecorded.get(name);
+        let found = t.modules.iter().find_map(|m| m.overrides.values().find(|ov| ov.name == *name && !ov.recompiled).map(|ov| (m.module, ov)));
+        let Some((module, ov)) = found else {
+            if entry.is_some() {
+                out.errors.push(format!("{file}: [{name}] is no hand-written function of overrides.toml: drop the entry"));
+            }
+            continue;
+        };
+        if t.recorded.contains(&(module, ov.entry)) {
+            if entry.is_some() {
+                out.errors.push(format!("{file}: [{name}] has values in the record of real games now, so a session calls it: drop the entry"));
+            }
+            continue;
+        }
+        let claim = Some(Claim::Unreached { name: name.clone(), entry: ov.entry });
+        let Some(e) = entry else {
+            judge(&mut out, file, name, UNREACHED, claim, None);
+            continue;
+        };
+        let Some(e) = e.as_table() else {
+            out.errors.push(format!("{file}: {name} is not a table"));
+            continue;
+        };
+        if let Some(k) = e.keys().find(|k| !matches!(k.as_str(), "why" | "evidence")) {
+            out.errors.push(format!("{file}: [{name}] has {k}: an entry has only why and evidence"));
+        }
+        match e.get("why").and_then(toml::Value::as_str).filter(|w| !w.trim().is_empty()) {
+            None => out.errors.push(format!("{file}: [{name}] has no why: the state of the game its callers need that the sessions do not play")),
+            Some(why) => {
+                if let Some(clause) = sample_clause_beyond_absence(why) {
+                    out.errors.push(format!("{file}: [{name}]'s why rests on a sample, not on the game's code: {clause:?}"));
+                }
+            }
+        }
+        let evidence = match e.get("evidence") {
+            None => None,
+            Some(v) => match addresses(v) {
+                Some(a) => Some(a),
+                None => {
+                    out.errors.push(format!("{file}: [{name}]'s evidence is not a list of addresses"));
+                    continue;
+                }
+            },
+        };
+        judge(&mut out, file, name, UNREACHED, claim, evidence);
+    }
     for ((file, key), (_, line)) in &kept {
         if !seen.contains(&(file.clone(), key.clone())) {
             out.errors.push(format!("evidence-baseline.txt: {file} has no claim {key}: drop the line (--prune)"));
@@ -663,23 +792,51 @@ pub fn check_repo(codes: &[Code]) -> Res<Outcome> {
     let limits_path = path_str(&data_dir().join("limits.toml"));
     let limits = overrides::parse_table(&read_text(&limits_path)?).map_err(|e| crate::util::RecompileError(format!("{limits_path}: {e}")))?;
     let mut tables = Vec::new();
-    for m in crate::module::MODULES {
+    for (k, m) in crate::module::MODULES.iter().enumerate() {
         let path = m.overrides();
         if std::path::Path::new(&path).exists() {
             let table = overrides::read(&path)?;
-            tables.push((format!("{}/overrides.toml", m.folder), overrides::load_table(&path, &table)?, overrides::globals_of(&path, &table)?));
+            tables.push((k, format!("{}/overrides.toml", m.folder), overrides::load_table(&path, &table)?, overrides::globals_of(&path, &table)?));
         }
     }
     let baseline = read_text(&baseline_path())?;
-    let layouts = Layouts::load()?;
+    let record = read_file(&path_str(&data_dir().join("ranges.bin")))?;
+    let layouts = Layouts::parse(&crate::ranges::record_text(&record)?);
+    let recorded = crate::ranges::functions_of(&record)?;
+    let unrecorded_path = unrecorded_path();
+    let unrecorded = overrides::parse_table(&read_text(&unrecorded_path)?).map_err(|e| crate::util::RecompileError(format!("{unrecorded_path}: {e}")))?;
     let t = Tables {
         limits: &limits,
         limits_label: "tools/tester/data/limits.toml",
-        modules: tables.iter().map(|(label, overrides, globals)| ModuleTable { label, overrides, globals }).collect(),
+        modules: tables.iter().map(|(module, label, overrides, globals)| ModuleTable { module: *module, label, overrides, globals }).collect(),
         baseline: &baseline,
         layouts: &layouts,
+        unrecorded: &unrecorded,
+        unrecorded_label: UNRECORDED_LABEL,
+        recorded: &recorded,
     };
     Ok(check_tables(codes, &t))
+}
+
+/// unrecorded.toml, the reviewed table of the hand-written functions that no
+/// session calls (#392): its path, and its name in messages and the baseline.
+pub fn unrecorded_path() -> String {
+    path_str(&data_dir().join("unrecorded.toml"))
+}
+pub const UNRECORDED_LABEL: &str = "tools/tester/data/unrecorded.toml";
+
+/// The functions that unrecorded.toml explains: its entries, and the baseline's
+/// lines of it.
+pub fn unrecorded_names() -> Res<BTreeSet<String>> {
+    let path = unrecorded_path();
+    let table = overrides::parse_table(&read_text(&path)?).map_err(|e| crate::util::RecompileError(format!("{path}: {e}")))?;
+    let mut out: BTreeSet<String> = table.keys().cloned().collect();
+    for line in read_text(&baseline_path())?.lines() {
+        if let Some(rest) = line.strip_prefix(UNRECORDED_LABEL).and_then(|r| r.strip_prefix('\t')) {
+            out.extend(rest.split('\t').next().map(str::to_owned));
+        }
+    }
+    Ok(out)
 }
 
 /// The counts as `recomp evidence` prints them.
