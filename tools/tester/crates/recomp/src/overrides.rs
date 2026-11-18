@@ -122,6 +122,10 @@ pub struct Override {
     /// The bytes of the tester's heap in its states, for a function that
     /// allocates more than the suite's heap holds, or 0 for that.
     pub heap: i64,
+    /// Where the original's code bounds each input that a narrowing kind gives
+    /// (evidence.rs), by the record's name of the input (`s0`, `ecx`,
+    /// `g:<global>`), as addresses of the original binary.
+    pub evidence: Vec<(String, Vec<u32>)>,
 }
 
 impl Override {
@@ -149,6 +153,7 @@ impl Override {
             constants: Vec::new(),
             states: 0,
             heap: 0,
+            evidence: Vec::new(),
         }
     }
 }
@@ -283,7 +288,7 @@ pub fn sources_of(root: &str, folder: &str) -> Vec<String> {
     out
 }
 
-fn read(path: &str) -> Res<Table> {
+pub fn read(path: &str) -> Res<Table> {
     parse_table(&read_text(path)?).map_err(|e| RecompileError(format!("{path}: {e}")))
 }
 
@@ -298,7 +303,7 @@ pub fn parse_table(text: &str) -> Result<Table, String> {
 /// bytes as, with why (`alias = { of = "<name>", why = "..." }`: a vtable or
 /// string the linker folded). A new overlap is an error: one thing with two
 /// names, or a size that runs into the next.
-fn globals_of(path: &str, table: &Table) -> Res<OrdMap<String, (i64, i64)>> {
+pub fn globals_of(path: &str, table: &Table) -> Res<OrdMap<String, (i64, i64)>> {
     let mut out = OrdMap::new();
     let Some(spec) = table.get("globals") else {
         return Ok(out);
@@ -698,6 +703,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 "constants",
                 "states",
                 "heap",
+                "evidence",
             ]
         };
         let mut unknown: Vec<&str> = spec
@@ -842,6 +848,20 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
         };
         let states = count("states", "states")?;
         let heap = count("heap", "bytes")?;
+        let evidence_value = spec.get("evidence").unwrap_or(&no_table);
+        let Some(evidence_table) = evidence_value.as_table() else {
+            bail!("{path}: [{name}] has evidence = {}, not a table of inputs' addresses", toml_text(evidence_value));
+        };
+        let mut evidence = Vec::new();
+        for (input, list) in evidence_table {
+            let addresses: Option<Vec<u32>> = list.as_array().filter(|a| !a.is_empty()).and_then(|a| {
+                a.iter().map(|v| v.as_integer().filter(|n| 0 < *n && *n < 1 << 32).map(|n| n as u32)).collect()
+            });
+            let Some(addresses) = addresses else {
+                bail!("{path}: [{name}] has evidence {} = {}, not a list of addresses", quoted(input), toml_text(list));
+            };
+            evidence.push((input.clone(), addresses));
+        }
         let entry = match spec.get("address") {
             Some(Value::Integer(n)) if 0 < *n && *n < 1 << 32 => *n as u32,
             Some(v) => bail!(
@@ -890,6 +910,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 constants,
                 states,
                 heap,
+                evidence,
             },
         );
     }

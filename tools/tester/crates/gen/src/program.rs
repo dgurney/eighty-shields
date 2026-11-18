@@ -116,15 +116,20 @@ pub struct Program {
 }
 
 /// The recompiler's discovery of the game's two binaries, in this process, on the
-/// calling thread's rayon pool.
-pub fn discover(game_dir: &std::path::Path) -> Result<Vec<Program>, String> {
+/// calling thread's rayon pool; with `evidence`, also each one's code for the check
+/// of the tables' evidence (civ3_recomp::evidence).
+pub fn discover(game_dir: &std::path::Path, evidence: bool) -> Result<(Vec<Program>, Vec<civ3_recomp::evidence::Code>), String> {
     let game = game_dir.to_str().ok_or("the game's path is not UTF-8")?;
-    let mut out = Vec::new();
+    let (mut out, mut codes) = (Vec::new(), Vec::new());
     for exe in civ3_recomp::testlift::GAME_FILES {
         let prog = civ3_recomp::testlift::discover(game, exe).map_err(|e| e.0)?;
+        if evidence {
+            let module = civ3_recomp::module::Module::of(exe).map_err(|e| e.0)?;
+            codes.push(civ3_recomp::evidence::code_of(&prog, module).map_err(|e| e.0)?);
+        }
         out.push(from_recomp(exe, prog));
     }
-    Ok(out)
+    Ok((out, codes))
 }
 
 pub fn from_recomp(exe: &'static str, p: civ3_recomp::cfg::Program) -> Program {

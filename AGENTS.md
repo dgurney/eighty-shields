@@ -119,7 +119,9 @@ without a long run. How to run each check, what it answers and the build it need
   record of real games is a sample too: a value outside it is real unless the code
   rules it out. Where the code doesn't bound a value (callers pass a computed or
   file-read value with no check), allow it with an entry that cites those call sites;
-  narrow only where code excludes the value.
+  narrow only where code excludes the value. The tester checks that each limit
+  and narrowed input cites addresses of that code (`recomp evidence`,
+  `tools/tester/README.md`, "Real values").
 - **No blanket waivers.** Every `known::KNOWN`, `coverage::EXCEPTIONS`, `limits.toml` and
   `mark_reached` entry names its evidence and is as narrow as that evidence allows:
   only the states where its condition holds, the outputs it explains, the blocks its

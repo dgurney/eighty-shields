@@ -574,7 +574,19 @@ range the game's code allows, each with where (a reader's or a reset's
 clamp, the editor's limits that the resets give, the code that makes the
 value), such as a map's width and height, which the new game's setup
 clamps to 16..362 and makes even. A limit needs the game's evidence; none
-is added only to pass a generator's values. The sessions all play the
+is added only to pass a generator's values. Each limit, and each input that
+overrides.toml narrows with a kind (`only-of`, `one-of`, `span`, `enum`,
+`records` and jgl's ranges), cites that evidence as addresses of the original
+binary (`evidence`), which `recomp evidence` checks before every overrides
+run and in ctest (`crates/recomp/src/evidence.rs`): each address starts an
+instruction of a function or is a slot that holds one, and one of them is in
+code that bears on the claim (the function, a caller or a taker of its address
+for an argument, an operand on the global, the field's offset). A limit whose
+why rests on the record, the sessions or the install's files fails, as those
+are samples. The claims from before the check pass as
+`data/evidence-baseline.txt` lists them, a list that only shrinks
+(`recomp evidence <exe> <jgl> --prune`): a new or changed one needs its
+evidence. The sessions all play the
 default rules, so a field of a scenario's records (`scenario.governments[]`,
 `scenario.unit_types[]`) and the scenario's count of them also pass inside
 what the install's own scenario files hold (`real_biq::field_values`,
@@ -1170,8 +1182,8 @@ covers the recompiler's (`crates/recomp/tests/unit.rs`; `cargo test -p civ3-reco
 tester's own. The recompiler's check function discovery, switch-table bounds, resume points (`setjmp` returns, `__except`
 blocks, catch continuations), returns past the caller (which `ret`s return far and which calls they can leave), its diagnostics
 (warnings and metadata errors), the checks on flags passed between functions, and hand-written functions (what is emitted for
-them, which ones it refuses, the errors in `civ3/overrides.toml` it reports, and the named globals and imports it resolves), on
-small synthetic images; they need no game files. The tester's check its generators' copies of switch tables and their byte tables
+them, which ones it refuses, the errors in `civ3/overrides.toml` it reports, and the named globals and imports it resolves) and
+the evidence check of the tables (`recomp evidence`), on small synthetic images; they need no game files. The tester's check its generators' copies of switch tables and their byte tables
 of indexes, the states' bytes and draws, the checks of overrides.toml, of kinds, of relocated places, real values, answers and
 invariants. The answers' tests run code on the CPU, built with GNU `as` and `ld`.
 

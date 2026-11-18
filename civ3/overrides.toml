@@ -25,6 +25,13 @@
 #               "<global>+<offset>" sets a dword in one
 #   thread      the fields of the C runtime's per-thread data block that the
 #               tester sets, as { <byte offset> = "<kind>" }
+#   evidence    where the original's code bounds each input that a narrowing
+#               kind gives (only-of, one-of, span, enum, records and jgl's
+#               ranges: evidence.rs's NARROWING), as { <input> = [addresses] }
+#               by the record's names (s0 the first stack dword, ecx,
+#               "g:<global>"), which `recomp evidence` checks as limits.toml's
+#               (its header); a narrowed input without it passes only as
+#               tools/tester/data/evidence-baseline.txt has it
 #   frame       true for a function that keeps the original's frame and
 #               scratch registers (civ3::push in override.h): the tester
 #               compares them too, return addresses as the game's, also

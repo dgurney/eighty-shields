@@ -39,9 +39,8 @@
 //! - jgl-x, jgl-y, jgl-extent: a point's coordinates and a width or height about the
 //!   surface, as the rectangles' sides, within the range of their parameter (`jgl-x:lo,hi`):
 //!   the range the function's callers pass, where it is narrower than the surface's (the
-//!   record of real games' values, ranges.bin, which the overrides suite checks them
-//!   against); jgl-count-locks the locks or holds undone, the exe's and jgl's 1 or a count of
-//!   those taken.
+//!   input's `evidence` in overrides.toml); jgl-count-locks the locks or holds undone, the
+//!   exe's and jgl's 1 or a count of those taken.
 //! - jgl-colour: a colour, a 16-bit RGB555 pixel where it is below 0 (bit 31 set, as the
 //!   clear colour has) or a palette index (its low byte) where it is 0 or more: of the range
 //!   of its parameter (`jgl-colour:lo,hi`), indexes only where it is 0 or more, pixels only

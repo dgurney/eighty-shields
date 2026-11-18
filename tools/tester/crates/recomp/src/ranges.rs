@@ -440,6 +440,12 @@ impl Record {
 
 /// Reads a record that `pack` wrote back as the lines of one session (`Record::add`), so
 /// that a new recording adds to it, and how many sessions it sums.
+/// The record as text, as `recomp dump` prints it without its count of sessions:
+/// its bases and their fields with their layouts, and the functions' inputs.
+pub fn record_text(data: &[u8]) -> Res<String> {
+    unpack(data).map(|(text, _)| text)
+}
+
 fn unpack(data: &[u8]) -> Res<(String, u64)> {
     use std::fmt::Write;
     struct Reader<'a> {

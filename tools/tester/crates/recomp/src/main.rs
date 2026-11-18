@@ -252,6 +252,7 @@ usage: recomp --input <pe> --metadata <meta> --prefix <prefix> --out <dir> [--ov
        recomp value-coverage <exe> <dir> [--out <file>] [--top N]
        recomp ranges probes <exe>
        recomp ranges merge [--out <file>] [--onto <record>] <session>...
+       recomp evidence <exe> <jgl.dll> [--prune]
        recomp scratch <pe> <start> <end>
        recomp handwritten-sources <repo> [jgl.dll]
        recomp trim-ghidra <export> <binary> <meta>
@@ -270,6 +271,7 @@ fn main() {
         Some("heap-audit") => heap_audit::main(rest),
         Some("value-coverage") => value_coverage::main(rest),
         Some("ranges") => ranges::main(rest),
+        Some("evidence") => civ3_recomp::evidence::main(rest),
         Some("scratch") => civ3_recomp::scratch::main(rest),
         Some("handwritten-sources") if rest.len() == 1 || rest.len() == 2 => {
             // The exe's civ3/, or the folder of the module named second (module.rs).

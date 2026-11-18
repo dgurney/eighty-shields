@@ -18,6 +18,7 @@ pub mod audit;
 pub mod cache;
 pub mod cfg;
 pub mod emit;
+pub mod evidence;
 pub mod frame;
 pub mod heap_audit;
 pub mod libraries;

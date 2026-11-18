@@ -633,6 +633,9 @@ enable_testing()
 # does a part of jgl.dll that tools/tester/data/jgl-areas.toml calls done.
 add_test(NAME areas_done COMMAND "${RECOMP}" report "${CIV3_EXE}" --check)
 add_test(NAME areas_done_jgl COMMAND "${RECOMP}" report "${CIV3_JGL}" --check)
+# The tester's limits and narrowed inputs cite the game's code that bounds them,
+# or are the baseline's from before the check (recomp evidence, #391).
+add_test(NAME evidence COMMAND "${RECOMP}" evidence "${CIV3_EXE}" "${CIV3_JGL}")
 # Hand-written code writes guest memory with the host's functions only through
 # the helpers that tell the audits (#368).
 add_executable(raw_writes_test tools/tests/raw_writes.cpp)

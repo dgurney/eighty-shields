@@ -256,10 +256,10 @@ pub fn limits() -> &'static HashMap<String, Limit> {
         let mut out = HashMap::new();
         for (key, e) in toml::parse(&text).items {
             let refused = || -> ! {
-                panic!("{path}: [{key}] needs lo <= hi, a mask of the game's bits or the values the game sets, and its why, and nothing else")
+                panic!("{path}: [{key}] needs lo <= hi, a mask of the game's bits or the values the game sets, and its why, with its evidence if it has any, and nothing else")
             };
             let Value::Table(t) = e else { refused() };
-            if t.items.iter().any(|(k, _)| !["lo", "hi", "even", "mask", "values", "why"].contains(&k.as_str())) {
+            if t.items.iter().any(|(k, _)| !["lo", "hi", "even", "mask", "values", "why", "evidence"].contains(&k.as_str())) {
                 refused();
             }
             let int = |k: &str| {

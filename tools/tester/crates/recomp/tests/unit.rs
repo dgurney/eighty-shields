@@ -4105,3 +4105,177 @@ mod endless_blocks {
         assert!(prog.build_function(TEXT + 0x40).unwrap().endless().is_empty());
     }
 }
+
+mod evidence {
+    use super::*;
+    use civ3_recomp::evidence::{Claim, Code as Evidence, Layouts, ModuleTable, Outcome, Tables, check, check_tables, pruned, sample_clause};
+
+    // The claimed function, its caller, a function unrelated to it, readers of a
+    // global and of a record's field, a virtual call through a vtable that holds
+    // the claimed function at 4, and the constructor that stores that vtable.
+    const TARGET: u32 = TEXT;
+    const CALLER: u32 = TEXT + 0x20;
+    const CALL_SITE: u32 = CALLER + 2;
+    const UNRELATED: u32 = TEXT + 0x40;
+    const GLOBAL_READER: u32 = TEXT + 0x60;
+    const FIELD_READER: u32 = TEXT + 0x80;
+    const VIRTUAL_CALLER: u32 = TEXT + 0xa0;
+    const CONSTRUCTOR: u32 = TEXT + 0xc0;
+    const COUNTER: u32 = DATA + 0x10;
+    const VTABLE: u32 = DATA + 0x40;
+
+    fn code() -> Vec<Evidence> {
+        let text: Code = vec![
+            // mov eax, [esp+4]; ret
+            (TARGET, b"\x8b\x44\x24\x04\xc3".to_vec()),
+            // push 1; call TARGET; add esp, 4; ret
+            (CALLER, cat(&[b"\x6a\x01", &call(CALL_SITE, TARGET), b"\x83\xc4\x04\xc3"])),
+            // mov eax, 1; ret
+            (UNRELATED, b"\xb8\x01\x00\x00\x00\xc3".to_vec()),
+            // mov eax, [COUNTER]; ret
+            (GLOBAL_READER, cat(&[b"\xa1", &le(&[COUNTER as i64]), b"\xc3"])),
+            // mov eax, [ecx+0x2c]; ret
+            (FIELD_READER, b"\x8b\x41\x2c\xc3".to_vec()),
+            // mov eax, [ecx]; call [eax+4]; ret
+            (VIRTUAL_CALLER, b"\x8b\x01\xff\x50\x04\xc3".to_vec()),
+            // mov dword [ecx], VTABLE; ret
+            (CONSTRUCTOR, cat(&[b"\xc7\x01", &le(&[VTABLE as i64]), b"\xc3"])),
+            (VTABLE, le(&[UNRELATED as i64, TARGET as i64])),
+        ];
+        let entries: Vec<MetaFunction> = [TARGET, CALLER, UNRELATED, GLOBAL_READER, FIELD_READER, VIRTUAL_CALLER, CONSTRUCTOR].map(entry).to_vec();
+        let mut prog = program_with(&text, &entries);
+        prog.discover().unwrap();
+        vec![Evidence::new(&prog, &FxSet::default())]
+    }
+
+    fn input() -> Claim {
+        Claim::Input { name: "target".into(), entry: TARGET }
+    }
+
+    #[test]
+    fn an_input_needs_an_address_that_reaches_it() {
+        let code = code();
+        for at in [TARGET, CALL_SITE, CALLER, VTABLE + 4, VIRTUAL_CALLER] {
+            assert_eq!(check(&code, &input(), &[at]), Ok(()), "{at:#x}");
+        }
+        // Another address may be a caller further up, as long as one reaches it.
+        assert_eq!(check(&code, &input(), &[UNRELATED, CALL_SITE]), Ok(()));
+        let unrelated = check(&code, &input(), &[UNRELATED]).unwrap_err();
+        assert!(unrelated.starts_with("no address is in target (0x00404000) itself"), "{unrelated}");
+        // The vtable's other slot holds another function.
+        assert!(check(&code, &input(), &[VTABLE]).is_err());
+        assert!(check(&code, &input(), &[]).is_err());
+    }
+
+    #[test]
+    fn an_address_starts_an_instruction_or_is_a_slot() {
+        let code = code();
+        for at in [TARGET + 1, COUNTER, BASE + 0x100000] {
+            let e = check(&code, &Claim::Any, &[at]).unwrap_err();
+            assert!(e.contains("no instruction's start in a function"), "{at:#x}: {e}");
+        }
+        assert_eq!(check(&code, &Claim::Any, &[UNRELATED, VTABLE]), Ok(()));
+    }
+
+    #[test]
+    fn globals_and_fields_need_their_readers() {
+        let code = code();
+        let counter = Claim::Global { name: "counter".into(), at: COUNTER, size: 4, offset: 0, within: Vec::new() };
+        assert_eq!(check(&code, &counter, &[GLOBAL_READER]), Ok(()));
+        assert!(check(&code, &counter, &[UNRELATED]).is_err());
+        // A dword of a static object that a method reads through `this`.
+        let part = Claim::Global { name: "part".into(), at: COUNTER + 0x2c, size: 4, offset: 0, within: vec![COUNTER] };
+        assert_eq!(check(&code, &part, &[FIELD_READER]), Ok(()));
+        let layouts = Layouts::parse("base\tunits[]\th\t\t0\t0x100\t0\t1\t-\nfield\tx\ti\t4\t44\t-\t1\t0\t0\t1\t*\nfield\tid\ti\t4\t0\t-\t1\n");
+        let x = layouts.claim("units[]", "x").unwrap();
+        assert_eq!(check(&code, &x, &[FIELD_READER]), Ok(()));
+        assert!(check(&code, &x, &[UNRELATED]).is_err());
+        // Offset 0 can't be told from the record itself.
+        assert_eq!(check(&code, &layouts.claim("units[]", "id").unwrap(), &[UNRELATED]), Ok(()));
+    }
+
+    #[test]
+    fn a_reason_that_rests_on_a_sample_fails() {
+        for why in [
+            "a city's id, up to the 400 the recorded games hold",
+            "0 or 1, as the record of real games has it",
+            "the sessions pass 2 to 7 (main_screen_mouse_move, 0x004e0d40)",
+            "the install's files have it 0",
+        ] {
+            assert!(sample_clause(why).is_some(), "{why}");
+        }
+        for why in [
+            "the new game's setup clamps it to 16..362 (game_set_up, 0x0054e140)",
+            "the GAME record's flag, which its reader takes unchecked; the install's files are a sample of it",
+            "the record's reader takes it unchecked (biq_game_setup_read, 0x005e26e0)",
+        ] {
+            assert_eq!(sample_clause(why), None, "{why}");
+        }
+    }
+
+    const OVERRIDES: &str = "[target]\naddress = 0x00404000\nargs = [\"only-of:0,1\", \"int32\"]\nlevel = \"native\"\n";
+
+    fn run(limits: &str, overrides: &str, baseline: &str) -> Outcome {
+        let code = code();
+        let limits = parse_table(limits).unwrap();
+        let table = parse_table(overrides).unwrap();
+        let ovr = overrides::load_table("overrides.toml", &table).unwrap();
+        let globals = overrides::globals_of("overrides.toml", &table).unwrap();
+        let layouts = Layouts::parse("");
+        let t = Tables {
+            limits: &limits,
+            limits_label: "limits.toml",
+            modules: vec![ModuleTable { label: "overrides.toml", overrides: &ovr, globals: &globals }],
+            baseline,
+            layouts: &layouts,
+        };
+        check_tables(&code, &t)
+    }
+
+    const KEPT_INPUT: &str = "overrides.toml\ttarget:s0\tonly-of:0,1\n";
+
+    #[test]
+    fn a_limit_needs_evidence_or_its_baseline_line() {
+        let limit = |hi: i64, extra: &str| format!("[\"target:s1\"]\nlo = 0\nhi = {hi}\n{extra}why = \"the ability index, which nothing bounds below 30\"\n");
+        let o = run(&limit(30, ""), OVERRIDES, KEPT_INPUT);
+        assert_eq!(o.errors, ["limits.toml: [target:s1] (lo=0 hi=30) has no evidence: the addresses of the game's code that bound it"]);
+        let kept = format!("{KEPT_INPUT}limits.toml\ttarget:s1\tlo=0 hi=30\n");
+        assert!(run(&limit(30, ""), OVERRIDES, &kept).errors.is_empty());
+        // A narrowed limit is a new claim.
+        let o = run(&limit(7, ""), OVERRIDES, &kept);
+        assert_eq!(o.errors.len(), 1, "{:?}", o.errors);
+        assert!(o.errors[0].contains("is lo=0 hi=7 now, lo=0 hi=30 in evidence-baseline.txt"), "{:?}", o.errors);
+        // Evidence in a function unrelated to it.
+        let o = run(&limit(30, &format!("evidence = [{UNRELATED:#x}]\n")), OVERRIDES, KEPT_INPUT);
+        assert_eq!(o.errors.len(), 1, "{:?}", o.errors);
+        assert!(o.errors[0].starts_with("limits.toml: [target:s1]'s evidence: no address is in target"), "{:?}", o.errors);
+        // Its caller's push, and the baseline's line left over once it has it.
+        let o = run(&limit(30, &format!("evidence = [{CALL_SITE:#x}]\n")), OVERRIDES, &kept);
+        assert_eq!(o.errors, ["limits.toml: [target:s1] has evidence now: drop its line of evidence-baseline.txt (--prune)"]);
+        assert_eq!(pruned(&kept, &o.stale), KEPT_INPUT);
+    }
+
+    #[test]
+    fn a_changed_narrowing_needs_evidence() {
+        assert!(run("", OVERRIDES, KEPT_INPUT).errors.is_empty());
+        let narrower = OVERRIDES.replace("only-of:0,1", "only-of:1");
+        let o = run("", &narrower, KEPT_INPUT);
+        assert_eq!(o.errors.len(), 1, "{:?}", o.errors);
+        assert!(o.errors[0].contains("[target:s0] is only-of:1 now, only-of:0,1 in evidence-baseline.txt"), "{:?}", o.errors);
+        let with = format!("{narrower}evidence = {{ s0 = [{CALL_SITE:#x}] }}\n");
+        assert!(run("", &with, "").errors.is_empty());
+        // Evidence names only an input it narrows.
+        let stray = format!("{OVERRIDES}evidence = {{ s1 = [{CALL_SITE:#x}] }}\n");
+        assert!(run("", &stray, KEPT_INPUT).errors[0].contains("has evidence of s1, which is no input it narrows"));
+        // A line of a claim that is gone.
+        let o = run("", OVERRIDES, &format!("{KEPT_INPUT}overrides.toml\ttarget:s2\tspan:0,7\n"));
+        assert_eq!(o.errors, ["evidence-baseline.txt: overrides.toml has no claim target:s2: drop the line (--prune)"]);
+    }
+
+    #[test]
+    fn a_limit_whose_reason_rests_on_the_record_fails() {
+        let limits = format!("[\"target:s1\"]\nvalues = [1]\nevidence = [{CALL_SITE:#x}]\nwhy = \"1, as the record of real games has it\"\n");
+        let o = run(&limits, OVERRIDES, KEPT_INPUT);
+        assert_eq!(o.errors, ["limits.toml: [target:s1]'s why rests on a sample, not on the game's code: \"1, as the record of real games has it\""]);
+    }
+}

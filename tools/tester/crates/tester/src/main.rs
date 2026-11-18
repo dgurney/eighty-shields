@@ -299,13 +299,21 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
     let build_dir = std::fs::canonicalize(&a.build_dir).unwrap();
 
     let needs_programs = a.suites.iter().any(|s| matches!(s.as_str(), "forms" | "blocks" | "funcs" | "overrides"));
-    let programs = if needs_programs {
+    let on_overrides = a.suites.iter().any(|s| s == "overrides");
+    let (programs, codes) = if needs_programs {
         // Refuses another game's binaries before the long work.
-        pool(a.jobs).install(|| civ3_gen::program::discover(&a.game)).unwrap_or_else(|e| die(&e))
+        pool(a.jobs).install(|| civ3_gen::program::discover(&a.game, on_overrides)).unwrap_or_else(|e| die(&e))
     } else {
-        Vec::new()
+        (Vec::new(), Vec::new())
     };
     phases.done("discovered the game's functions");
+    if on_overrides {
+        // The tables' claims of what the game allows cite its code (#391).
+        let checked = civ3_recomp::evidence::check_repo(&codes).unwrap_or_else(|e| die(&e.0));
+        if !checked.errors.is_empty() {
+            die(&format!("the evidence of limits.toml and overrides.toml (recomp evidence):\n{}", checked.errors.join("\n")));
+        }
+    }
 
     let suite = Suite::new(modules(), root.clone());
     let options = Options {
@@ -327,7 +335,6 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
             build::Corpus::Paths(a.corpus.clone())
         },
     };
-    let on_overrides = a.suites.iter().any(|s| s == "overrides");
     let made = build::make_tests(&options, &programs, on_overrides.then_some(&suite as &dyn OverridesSuite));
     let tests = made.tests;
     if tests.is_empty() {
