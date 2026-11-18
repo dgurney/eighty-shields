@@ -9,7 +9,7 @@
 //!   trade-other: another civilization of the world.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::state::Sparse;
+use civ3_gen::state::{Placed, Sparse};
 use civ3_gen_controls::ui_parts::begin;
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
@@ -116,7 +116,7 @@ fn form(cx: &mut Cx) -> R<i64> {
     let world_goods = read32(cx.st, cx.places["scenario_good_count"]);
     let n_goods = world_goods.max(cx.rng.choice(&[0, 0, 0, 12, 26, 64, 160]));
     if n_goods > 26 {
-        reached_bytes(cx, cx.places["scenario_good_count"], "the GOOD reader takes the count from the file unbounded (scenario_file.cpp's records, resources_resize); real scenarios' 26 is a sample", 4);
+        reached_bytes(cx, cx.places["scenario_good_count"], Placed("good-count-unbounded"), 4);
     }
     let old_goods = read32(cx.st, cx.places["scenario_goods"]);
     let mut goods_data = Sparse::new((0x5C * n_goods.max(1)) as usize);

@@ -129,20 +129,8 @@ pub struct Module {
     pub dedicated: Vec<Dedicated>,
     /// Its guests (stubs, callbacks, imports), by their stage.
     pub stubs: Option<fn() -> Contribution>,
-    /// The reached arguments it owns (reached.rs has the others).
-    pub reached_args: Vec<ReachedArg>,
     /// What generate() does first: (game directory, a directory for its data).
     pub init: Option<fn(&std::path::Path, &std::path::Path)>,
-}
-
-/// One function's arguments of which some values are of games that the real
-/// games' sessions do not play: which values, and the caller that passes them.
-#[derive(Clone, Copy)]
-pub struct ReachedArg {
-    pub function: &'static str,
-    pub input: &'static str,
-    pub test: fn(i64) -> bool,
-    pub why: &'static str,
 }
 
 /// make_args' order of the modules' work. It decides each state's draws and writes: a

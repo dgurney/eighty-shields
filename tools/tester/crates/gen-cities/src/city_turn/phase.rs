@@ -2,6 +2,7 @@
 //! turn and the game's end read, over a turn-city's world (phase_world and money,
 //! with the small worlds they call).
 
+use civ3_gen::state::Placed;
 use super::*;
 use civ3_gen::harness::{DATA_SIZE, M32};
 use civ3_gen_checks::{invariants, real_biq};
@@ -276,14 +277,14 @@ fn phase_marks(cx: &mut Cx) {
     let name = |s: &str| Where::Name(s.to_owned());
     match cx.ctx.function.as_str() {
         "player_ai_propose_map_0" | "player_ai_propose_map_1" | "player_ai_propose_communications" => {
-            ranges::reached(cx.st, name("s4"), "propose() passes !is_multiplayer() as by_attitude; a network game passes 0", 4);
+            ranges::reached(cx.st, name("s4"), Placed("propose-by-attitude"), 4);
         }
         "player_unlock_technology" => {
-            ranges::reached(cx.st, name("s2"), "the Great Library passes silent=0 for a gift other than the current research", 4);
+            ranges::reached(cx.st, name("s2"), Placed("great-library-gift"), 4);
         }
         "game_check_victory" => {
-            ranges::reached(cx.st, name("g:game+0x339"), "is_offline_mp is 0 in a single-player or network game", 4);
-            ranges::reached(cx.st, name("s0"), "the network handler at 0x47a510 passes from_network=1 (call at 0x47a523)", 4);
+            ranges::reached(cx.st, name("g:game+0x339"), Placed("victory-not-offline"), 4);
+            ranges::reached(cx.st, name("s0"), Placed("victory-from-network"), 4);
         }
         _ => {}
     }
@@ -757,7 +758,7 @@ pub fn victory_locations(cx: &mut Cx) -> R<()> {
         let future = cx.rng.choice(&[0, 0, 0, 1, 3]);
         cx.st.write32(base + PLAYER_FUTURE_TECHS, future);
         if future != 0 {
-            ranges::reached(cx.st, Where::Address(base + PLAYER_FUTURE_TECHS), "each future tech learned counts one", 4);
+            ranges::reached(cx.st, Where::Address(base + PLAYER_FUTURE_TECHS), Placed("future-techs"), 4);
         }
         let points = cx.rng.choice(&[0, 0, 10, 300, 3000]);
         let second = cx.rng.choice(&[0, 0, 1]);
@@ -1276,7 +1277,7 @@ pub fn money(cx: &mut Cx, q: &CityQuery, k: i64, player: i64) -> R<()> {
         for i in 1..leads + 1 {
             let at = (LEAD_SIZE * i + LEAD_TECH_COUNT) as usize;
             if data[at..at + 4] == [0; 4] {
-                ranges::reached(cx.st, Where::Address(records_at + LEAD_SIZE * i + LEAD_TECHS), "a LEAD record with no starting techs, read from the supplied scenarios (real_biq.leader)", 4);
+                ranges::reached(cx.st, Where::Address(records_at + LEAD_SIZE * i + LEAD_TECHS), Placed("leader-without-techs"), 4);
             }
         }
     }

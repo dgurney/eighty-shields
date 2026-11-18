@@ -11,6 +11,7 @@ mod coverage;
 mod cxx;
 mod report;
 mod selfcheck;
+mod waivers;
 mod work;
 
 use civ3_gen::build::{self, Options, OverridesSuite};
@@ -278,6 +279,7 @@ fn main() {
         Some("selfcheck") => std::process::exit(run(&argv[1..], true)),
         Some("assumptions") => std::process::exit(assumptions::main(&argv[1..], &repo_root())),
         Some("all") => std::process::exit(all::main(&argv[1..], &repo_root())),
+        Some("waivers") => std::process::exit(waivers::main(&argv[1..], &repo_root())),
         _ => std::process::exit(run(&argv, false)),
     }
 }
@@ -292,6 +294,10 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
         civ3_gen::known::validate_fill(&k.allow);
     }
     let root = repo_root();
+    // An addition to a table of waivers changes waivers.txt in the same commit (#393).
+    if let Err(e) = waivers::check(&root) {
+        die(&e);
+    }
     let mut a = parse_args(argv, &root);
     let gate_kind = if selfcheck_only {
         Some("selfcheck")

@@ -19,7 +19,7 @@
 //!   that popup.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::state::Sparse;
+use civ3_gen::state::{Placed, Sparse};
 use civ3_gen_controls::ui_parts::begin;
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_world::cx::Cx;
@@ -117,9 +117,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             const SIZE: i64 = 0x5D00;
             let at = cx.places["replay_screen"];
             cx.st.write_zeros(at, SIZE);
-            let why = "the loader's zeros, which a static constructor of the C runtime's table finds";
-            civ3_gen_checks::ranges::reached(cx.st, civ3_gen::state::Where::Address(at), why, SIZE);
-            civ3_gen_checks::ranges::reached(cx.st, civ3_gen::state::Where::Name("g:replay_screen".to_owned()), why, 4);
+            civ3_gen_checks::ranges::reached(cx.st, civ3_gen::state::Where::Address(at), Placed("static-on-loader-zeros"), SIZE);
+            civ3_gen_checks::ranges::reached(cx.st, civ3_gen::state::Where::Name("g:replay_screen".to_owned()), Placed("static-on-loader-zeros"), 4);
             cx.st.write32(civ3_gen_stubs::marks::city_turn::POPUP_FORM, cx.places["popup_form"]);
             at
         }

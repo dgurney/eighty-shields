@@ -5,7 +5,7 @@
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::pack::pack_into;
 use civ3_gen::state::M32;
-use civ3_gen_core::registry::{KindDecl, Module, ReachedArg};
+use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::*;
 use civ3_gen_engine::engine_regions::{engine_rect, regions, scrollbar, RectQuery, RegionQuery, Regions, ScrollBounds};
 use civ3_gen_world::cx::Cx;
@@ -77,109 +77,6 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     }
 }
 
-fn signed32(v: i64) -> i64 {
-    v as u32 as i32 as i64
-}
-
-pub const MOUSE_WHY: &str = "captured pointer dispatch at0x605890..0x605e40 forwards translated client coordinates; window_to_client subtracts the window origin without clipping, including positions outside its rectangle";
-
-pub fn mouse_x(v: i64) -> bool {
-    (-257..=1280).contains(&signed32(v))
-}
-
-pub fn mouse_y(v: i64) -> bool {
-    (-257..=1024).contains(&signed32(v))
-}
-
-const WHEEL_WHY: &str = "the slot 0x64 of the window under the pointer (engine_sink_wheel, civ3/engine/event_sink.cpp) gets a WM_MOUSEWHEEL's delta and position: on_wheel (hle/src/user32.cpp) sends only whole notches, 120 each, and the mouse's place on the screen";
-
-fn reached_args() -> Vec<ReachedArg> {
-    let mut out = Vec::new();
-    out.extend([
-        // A button's slot 0x80, the right button's press.
-        ReachedArg { function: "button_show_tip_now", input: "s0", test: mouse_x, why: MOUSE_WHY },
-        ReachedArg { function: "button_show_tip_now", input: "s1", test: mouse_y, why: MOUSE_WHY },
-        ReachedArg {
-            function: "button_show_tip_now",
-            input: "g:scroll_bar_width",
-            test: |v| v == 20,
-            why: "scroll_bar_defaults_large (0x0054caf0) gives it the large thumb's sprite's width (0x00b3ef20), the art's 20, as ui_styles_init (0x0054cc30) and the screens that make large bars leave it; scroll_bar_defaults_small (0x0054cb90) the small one's",
-        },
-        ReachedArg {
-            function: "window_focus_next",
-            input: "g:focus_lost",
-            test: |v| v == 0,
-            why: "the image's 0 until a focus moves, and window_focus (civ3/ui/window.cpp) writes it the control that had the focus, none (0) where none had; window_focus_next itself writes it before it reads it",
-        },
-        ReachedArg {
-            function: "list_box_wheel",
-            input: "s0",
-            test: |v| {
-                let s = signed32(v);
-                s != 0 && s % 120 == 0 && i16::try_from(s).is_ok()
-            },
-            why: WHEEL_WHY,
-        },
-        ReachedArg { function: "list_box_wheel", input: "s1", test: mouse_x, why: WHEEL_WHY },
-        ReachedArg { function: "list_box_wheel", input: "s2", test: mouse_y, why: WHEEL_WHY },
-    ]);
-    for function in ["rect_contains", "region_map_at", "region_map_at_rect"] {
-        out.push(ReachedArg { function, input: "s0", test: mouse_x, why: MOUSE_WHY });
-        out.push(ReachedArg { function, input: "s1", test: mouse_y, why: MOUSE_WHY });
-    }
-    out.extend([
-        ReachedArg {
-            function: "region_map_add",
-            input: "s0",
-            test: |v| v == M32 || (0..=38).contains(&v),
-            why: "surface_render_text_run passes hypertext_count-1 at0x5fed8d/0x5feed9; LINK increments the counter and adds only below40, while a first DROPLINK may leave count0",
-        },
-        ReachedArg {
-            function: "region_map_add",
-            input: "s2",
-            test: |v| (-256..=1024).contains(&signed32(v)),
-            why: "surface_render_text_run0x5fed8d/0x5feed9 passes the current text pen x without a clamp; centered and right-aligned text can start left of its rectangle",
-        },
-        ReachedArg {
-            function: "region_map_add",
-            input: "s3",
-            test: |v| (-256..=768).contains(&signed32(v)),
-            why: "the text renderer passes its computed pen y at0x5fed8d/0x5feed9; vertical alignment subtracts text height without clipping the resulting coordinate",
-        },
-        ReachedArg {
-            function: "region_map_add",
-            input: "s4",
-            test: |v| (0..=1024).contains(&v),
-            why: "0x5fed8d/0x5feed9 pass the measured text advance, including empty labels, and city-form0x418ce9 passes right-left from its layout rectangle without a size clamp",
-        },
-        ReachedArg {
-            function: "region_map_add",
-            input: "s5",
-            test: |v| (0..=768).contains(&v),
-            why: "0x418ce9 passes bottom-top of the layout rectangle without rejecting an empty rectangle; the markup calls pass the selected font's computed line height",
-        },
-        ReachedArg {
-            function: "region_map_reset",
-            input: "s0",
-            test: |v| [1, 4, 10, 16, 80].contains(&v),
-            why: "0x614ade passes the popup choice count, with no further cap; popup_show skips the choice control only when its count is zero",
-        },
-        ReachedArg {
-            function: "scroll_bar_set_position",
-            input: "s0",
-            test: |v| (-2..=128).contains(&signed32(v)),
-            why: "preferences forwards saved music/effects volume to the sliders at0x5882e0; sound_set_up obtains those signed values from INI without clamping",
-        },
-        ReachedArg {
-            function: "scroll_bar_set_range",
-            input: "s1",
-            test: |v| [-1, 0, M32].contains(&v),
-            why: "list_box_attach/list_box_refresh's scroll_ranges passes rows.count()-1, including an empty list with its vertical scrollbar;0x62407e also directly passes0/0 (civ3/ui/list_box.cpp)",
-        },
-    ]);
-    out
-}
-
 fn kinds() -> Vec<KindDecl> {
     const PLAIN: [(&str, i64); 17] = [
         ("engine-regions", 8), ("engine-region-x", 1), ("engine-region-y", 1), ("engine-rect", 8), ("engine-rect-x", 1), ("engine-rect-y", 1), ("engine-output", 2),
@@ -193,10 +90,8 @@ fn kinds() -> Vec<KindDecl> {
 }
 
 pub fn module() -> Module {
-    let mut m = civ3_gen_engine::common::module("engine_controls", kinds(), |cx, k: &Kind, edge| {
+    civ3_gen_engine::common::module("engine_controls", kinds(), |cx, k: &Kind, edge| {
         begin(cx, k);
         value(cx, k.base, edge)
-    });
-    m.reached_args = reached_args();
-    m
+    })
 }

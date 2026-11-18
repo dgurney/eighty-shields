@@ -11,7 +11,7 @@
 //!   out.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::state::Sparse;
+use civ3_gen::state::{Placed, Sparse};
 use civ3_gen_checks::invariants;
 use civ3_gen_controls::ui_parts::begin;
 use civ3_gen_core::registry::Module;
@@ -192,7 +192,7 @@ fn world(cx: &mut Cx, some_parts: bool) -> R<()> {
         }
         let field = players + invariants::PLAYER_SIZE * p + PLAYER_PARTS;
         let at = if parts == 0 {
-            reached_bytes(cx, field, "player_allocate_arrays skips the array where the scenario has no kinds of part (0x00567a17), leaving the null its constructor set (0x00558e03)", 4);
+            reached_bytes(cx, field, Placed("no-spaceship-parts"), 4);
             0
         } else {
             place_bytes(cx, &counts)?

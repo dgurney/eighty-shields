@@ -42,7 +42,7 @@ use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
 use civ3_gen::layout::Layout;
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, State, Where};
+use civ3_gen::state::{Placed, Sparse, State, Where};
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_stubs::consts::POPUP_FORM;
 use civ3_gen_stubs::files_stubs::{ATTR_ARCHIVE, ATTR_DIRECTORY, ATTR_NORMAL, ATTR_READONLY, F_ATTR, F_NAME, F_SIZE, F_SIZE_HIGH, FILE_SIZE, NAME_CAPACITY, NFILES};
@@ -356,7 +356,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             cx.st.write_sparse(a, &unit);
             cx.st.mark_reached(
                 Where::Name("g:current_unit".to_owned()),
-                "a game loaded during another's play (the game menu's Load), whose screen has a unit selected, which the load clears (load_game, 0x005920e0)",
+                Placed("load-with-unit"),
                 4,
             );
             a

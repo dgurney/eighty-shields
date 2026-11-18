@@ -933,10 +933,8 @@ pub fn module() -> Module {
         KindDecl::new("foreign-leader", 1),
         KindDecl::new("advisor-line", 1),
     ];
-    let mut m = common::module("advisors", kinds, |cx, k: &Kind, edge| {
+    common::module("advisors", kinds, |cx, k: &Kind, edge| {
         begin(cx, k);
         value(cx, k.base, edge)
-    });
-    m.reached_args = crate::advisor_inputs::reached_args();
-    m
+    })
 }

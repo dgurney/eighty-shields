@@ -4,7 +4,7 @@ use crate::unit_move::continent_records;
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, State, Where};
+use civ3_gen::state::{Placed, Sparse, State, Where};
 use civ3_gen_checks::{ranges, real_biq};
 use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};
 use civ3_gen_stubs::marks::city_turn::SPAWNED_UNIT;
@@ -434,7 +434,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
         civs.push(data);
     }
     let civ_array = if starting {
-        ranges::reached(cx.st, Where::Name("g:cursor_busy_flag".into()), "game_start_players starts a progress log when cursor_busy_flag is zero", 4);
+        ranges::reached(cx.st, Where::Name("g:cursor_busy_flag".into()), Placed("progress-log"), 4);
         // The cultural-neighbours search reads the culture group of RACE -1 while the other players are
         // not started yet (game_start.cpp).
         let mut before = Sparse::new(RACE_SIZE);
@@ -634,7 +634,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
                     ranges::reached(
                         cx.st,
                         Where::Address(at + CLNY_SIZE * i),
-                        "a scenario's colony of a player (owner type 3), which the placement handles (map_place_scenario_colony, 0x005d24b0) and the CLNY reader takes from the file (biq_colony_read, 0x005e0d10)",
+                        Placed("player-colony"),
                         4,
                     );
                 }
@@ -642,7 +642,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
                     ranges::reached(
                         cx.st,
                         Where::Address(at + CLNY_SIZE * i + 0x10),
-                        "a scenario's outpost, the colony's improvement 3 that its placement adds as one (map_scenario.cpp, place_scenario_colony)",
+                        Placed("scenario-outpost"),
                         4,
                     );
                 }

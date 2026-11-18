@@ -39,6 +39,7 @@
 //! - paragraph-surface: a text-flow surface (engine_surface_text's) whose paragraph hook is none
 //!   or a callback of (id, kind).
 
+use civ3_gen::state::Placed;
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::pack::{pack, pack_into, unpack1};
 use civ3_gen_core::registry::{KindDecl, Module};
@@ -165,15 +166,15 @@ fn progress_window(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
 fn sink_object(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
     if edge_or_randrange(cx, edge, 4) == 0 {
         if base == "sink-window" && cx.ctx.function == "engine_sink_char" {
-            reached(cx, "g:engine_input_last", "the key before the character found no window to take it (engine_input_target, as engine_sink_key's games have it none)");
+            reached(cx, "g:engine_input_last", Placed("char-without-window"));
         }
         return Ok(0);
     }
     if base == "sink-captured" {
-        reached(cx, "g:window_captured", "window_capture (0x006033e0) holds a window while a button is down, when the game can lose or regain the focus (WM_ACTIVATE, hle/src/user32.cpp)");
+        reached(cx, "g:window_captured", Placed("captured-at-focus"));
     }
     if base == "sink-screen" {
-        reached(cx, "g:window_host", "window_set_host (0x00609d90) sets it and then resizes the window to the host's rectangle (SetWindowPos), whose WM_SIZE comes after");
+        reached(cx, "g:window_host", Placed("host-before-size"));
     }
     let slots: Slots = match base {
         "sink-screen" => &[(0x0C, "thiscall4")],
@@ -425,7 +426,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             if edge_or_randrange(cx, edge, 2) == 0 {
                 return int(0);
             }
-            reached(cx, "g:file_window_title", "engine_start's load (0x00620440) keeps the title of jackal.txt's FILEWIN section, which engine_shutdown frees (0x006204d8)");
+            reached(cx, "g:file_window_title", Placed("file-window-title-kept"));
             let old = place(cx, 16)?;
             cx.st.write(old, b"Old title\0");
             int(old)
@@ -435,7 +436,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // a form (0x00607260's callers), none before the first sets it, while engine_start's
             // window (0x0056c31a) already takes keys.
             if edge_or_randrange(cx, edge, 8) == 0 {
-                reached(cx, "g:engine_input_root", "keys reach the sink from engine_start's window (0x0056c31a) before the first form sets the root (0x00607260)");
+                reached(cx, "g:engine_input_root", Placed("keys-before-root"));
                 return int(0);
             }
             value(cx, "sink-window", Some(1))
@@ -444,7 +445,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // sound_set_up's debug_trace (0x00537560), none before it runs, after engine_start's
             // window (0x0056c31a) takes keys.
             if edge_or_randrange(cx, edge, 8) == 0 {
-                reached(cx, "g:engine_after_key_hook", "keys reach the sink from engine_start's window (0x0056c31a) before sound_set_up sets the hook (0x00537560)");
+                reached(cx, "g:engine_after_key_hook", Placed("keys-before-hook"));
                 return int(0);
             }
             int(entry(cx, "cdecl0"))
@@ -463,7 +464,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 return int(0);
             }
             let name = if base == "sink-hovered2" { "g:hovered_window2" } else { "g:hovered_window" };
-            reached(cx, name, "the pointer was over a window (0x00608a40) when the game lost the focus");
+            reached(cx, name, Placed("focus-lost-over-window"));
             let window = place(cx, 0x274)?;
             cx.st.write(window, &[0; 0x274]);
             int(window)

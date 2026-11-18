@@ -21,7 +21,7 @@
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::ESP0;
-use civ3_gen::state::Sparse;
+use civ3_gen::state::{Placed, Sparse};
 use civ3_gen::templates::ESP_SHIFT;
 use civ3_gen_checks::invariants;
 use civ3_gen_controls::ui_parts::begin;
@@ -386,7 +386,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             player.put(PLAYER_COLOUR as usize, &d(colour));
             let at = place_sparse(cx, &player)?;
             if colour == PALETTES - 1 {
-                reached_bytes(cx, at + PLAYER_COLOUR, "the last of the 32 colours, which the game's start gives a player where the others are taken: the first that no player has (game_start_players, 0x005a0050: the loop at 0x005a26a6, which ends at 0x20, 0x005a26b2)", 4);
+                reached_bytes(cx, at + PLAYER_COLOUR, Placed("last-colour"), 4);
             }
             int(at)
         }

@@ -30,7 +30,7 @@ use civ3_gen::harness::SLOT_POPUP_CHOICES;
 use civ3_gen_stubs::consts::{POPUP_CHOICES_AT, POPUP_CHOICES_LIST};
 use civ3_gen_stubs::guest::{g, rl, Guest};
 use civ3_gen_stubs::tables::Contribution;
-use civ3_gen::state::{Sparse, Where};
+use civ3_gen::state::{Placed, Sparse, Where};
 use civ3_gen_checks::ranges;
 use civ3_gen_world::objects::{ID_LIST_ITEM, ID_LIST_OWNERS};
 
@@ -98,9 +98,8 @@ fn end_list(cx: &mut Cx, edge: Option<usize>) -> R<Val> {
     let vtable = cx.places[vtable];
     let none = edge == Some(0) || (edge.is_none() && cx.rng.random() < 0.15);
     if none {
-        let why = "the list's static constructor leaves no slots (game_statics.cpp), as the exit finds them when no game started";
-        ranges::reached(cx.st, Where::Address(cx.places[list] + 4), why, 4);
-        ranges::reached(cx.st, Where::Address(cx.places[list] + 0x14), why, 4);
+        ranges::reached(cx.st, Where::Address(cx.places[list] + 4), Placed("list-at-exit-unstarted"), 4);
+        ranges::reached(cx.st, Where::Address(cx.places[list] + 0x14), Placed("list-at-exit-unstarted"), 4);
         return Ok(Val::Words(vec![vtable, 0, M32, 0, M32, 0]));
     }
     let item_vtable = table(cx, &[(0, "thiscall1")])?;
@@ -223,14 +222,7 @@ fn arrays_player(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let v = if freed || size == 0 { 0 } else { zeros(cx, size)? };
         cx.st.write(p + at, &d(v));
         if v == 0 {
-            reached_bytes(
-                cx,
-                p + at,
-                "a player's array by record before its allocation: the constructor leaves it null (player_base_construct, \
-                 civ3/game/player.cpp), and the player's start frees it before it allocates it anew (player_start.cpp's \
-                 player_free_arrays, then player_allocate_arrays); none for a count of none (0x0056796e)",
-                4,
-            );
+            reached_bytes(cx, p + at, Placed("player-array-unallocated"), 4);
         }
     }
     // Its three arrays of 32 deals' lists, empty, which its destructor's iterator ends.

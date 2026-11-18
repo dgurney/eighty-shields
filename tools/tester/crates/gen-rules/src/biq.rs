@@ -40,7 +40,7 @@ use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{DATA, DATA_SIZE, FIXED_SLOTS_END, GenError, M32};
 use civ3_gen::layout::Layout;
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, State, Where};
+use civ3_gen::state::{Placed, Sparse, State, Where};
 use civ3_gen_checks::real_biq;
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_world::cx::Cx;
@@ -224,8 +224,7 @@ fn civilization(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: Option
         if c.f(borrowed).get(&data, 0) != 0 {
             st.mark_reached(
                 Where::Address(obj + c.offset(borrowed, 0)),
-                "a local RACE record that its reader's caller cleans up with set_*(0, borrowed 1) \
-                 (0x00596340, 0x0059b4f0; coverage_table.rs)",
+                Placed("race-borrowed-lists"),
                 4,
             );
         }

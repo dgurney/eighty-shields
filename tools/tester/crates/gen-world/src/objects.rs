@@ -9,7 +9,7 @@ use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{DATA, ESP0, GenError, game_place};
 use civ3_gen::layout::{DATA_END, Layout};
 use civ3_gen::random::Random;
-use civ3_gen::state::{M32, Sparse, State, Where};
+use civ3_gen::state::{M32, Placed, Sparse, State, Where};
 use civ3_gen::templates::ESP_SHIFT;
 use civ3_gen_checks::{invariants, real_biq};
 use civ3_gen_stubs::files_stubs as fs;
@@ -956,9 +956,7 @@ pub fn id_list_object(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: 
     if slots == 0 {
         st.mark_reached(
             Where::Address(a + 4),
-            "a list's slots before its first allocation: the tile units' global, zero until the game's reset \
-             allocates them (0x004c8da0), or a city's citizens, which its construction leaves without \
-             (civ3/game/city.cpp); the lookups check for none",
+            Placed("list-without-slots"),
             4,
         );
     }

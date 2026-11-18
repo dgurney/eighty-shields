@@ -6,7 +6,7 @@
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{game_place, DATA};
 use civ3_gen::pack::{pack_into, unpack1};
-use civ3_gen::state::M32;
+use civ3_gen::state::{M32, Placed};
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_stubs::answers;
 use civ3_gen_stubs::consts::{TEXT_LEFT, TEXT_LINES, TEXT_LINE_AT};
@@ -180,7 +180,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 return int(0);
             }
             if matches!(cx.ctx.function.as_str(), "window_cursor_erase" | "window_show_tip") {
-                reached(cx, "g:window_tooltip_text", "window_show_tip 0x00609d3e keeps the shown tip's text until tooltip_hide 0x00609d77: the pointer moves (window_cursor_update's erases) and the next tip (its own hide at 0x00609c1d) find it");
+                reached(cx, "g:window_tooltip_text", Placed("tip-text-kept"));
             }
             let text = place(cx, 8)?;
             cx.st.write(text, b"Tip^two\0");
@@ -246,7 +246,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let e = edge_or_randrange(cx, edge, 4);
             let a = string(cx, texts[e])?;
             // The sessions' text pointers fell in a citizen's bytes, a sample: a window keeps its own tip.
-            reached_bytes(cx, a, "a window's tooltip text (button_set_tooltip, advisors_hover_tabs), not a citizen's bytes", texts[e].len() as i64 + 1);
+            reached_bytes(cx, a, Placed("tip-text-any"), texts[e].len() as i64 + 1);
             int(a)
         }
         "window-tip-anchor" => {
@@ -261,7 +261,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             if edge_zero_or_one_in(cx, edge, 3) {
                 keys(cx).cursor_size = Some(cx.rng.choice(&[(0, 0), (32, 32)]));
                 if cx.ctx.function == "window_cursor_erase" {
-                    reached(cx, "g:window_cursor_sprite", "window_cursor_update's frame cases erase without testing for a sprite (0x00606e24, 0x00606e3a, 0x00606e5e, 0x00606e6f, 0x00606e90, 0x00606eb1, 0x00606ed2)");
+                    reached(cx, "g:window_cursor_sprite", Placed("cursor-erase-no-sprite"));
                 }
                 return int(0);
             }
@@ -477,7 +477,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             if !one {
                 return int(0);
             }
-            reached(cx, "s2", "slot 0x110's callers forward their own argument (0x00612a60 the popup run's [esp+0x44], 0x0050d81e its caller's) with no check");
+            reached(cx, "s2", Placed("modal-other"));
             let other = place(cx, 0x274)?;
             cx.st.write(other, &[0; 0x274]);
             write_table(cx, other, &[(4, "thiscall1")])?;
@@ -630,7 +630,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // labels_load fails does startup_init return first (0x004c8da3), and 0x004c9170 then
             // refreshes the palace view's form (0x004c91ae) and the exit destroys the forms.
             if matches!(cx.ctx.function.as_str(), "form_reset" | "form_destruct") && edge_zero_or_one_in(cx, edge, 4) {
-                reached(cx, "g:popup_background_hook", "a failed labels_load returns from startup_init before title_load_art sets it; 0x004c91ae then refreshes the palace view and the exit destroys the forms");
+                reached(cx, "g:popup_background_hook", Placed("background-hook-unset"));
                 return int(0);
             }
             int(entry(cx, "cdecl0"))
@@ -688,10 +688,10 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             if base == "window-route-held" {
                 keys(cx).route_held = held;
                 if held == 0 {
-                    reached(cx, "g:hovered_window", "a modal loop (window_run_modal 0x0060543e), pump_discard_mouse 0x00626a62, a window's open or close (0x0060504f, 0x00605213) or the activation (0x006305f2) forget the press before its release");
+                    reached(cx, "g:hovered_window", Placed("press-forgotten"));
                 }
             } else if held != 0 {
-                reached(cx, "g:hovered_window2", "the presses keep a window pressed with the alternate mode there (0x00608a69, 0x00608bf8) until the release");
+                reached(cx, "g:hovered_window2", Placed("pressed-alternate"));
             }
             int(held)
         }

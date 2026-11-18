@@ -26,6 +26,11 @@ struct Write {
     is_shared: bool,
 }
 
+/// The name of a generator's mark of tools/tester/data/reached.toml (`placed:<name>`),
+/// which gives the reason and the evidence of a value the game reaches.
+#[derive(Clone, Copy, Debug)]
+pub struct Placed(pub &'static str);
+
 /// Where `State::mark_reached` says a value is: an address or an input's name.
 #[derive(Clone)]
 pub enum Where {
@@ -78,7 +83,8 @@ pub struct State {
     pub files: Vec<FileInput>,
     /// (address, size): after `files`, before `writes`.
     pub zeros: Vec<(u32, i64)>,
-    pub reached: Vec<(Where, i64, String)>,
+    /// (where, size, why): the values that reached.toml's marks pass.
+    pub reached: Vec<(Where, i64, &'static str)>,
     /// (input, why, edge): what ranges::check found outside the real games' values.
     pub ranges: Vec<(String, String, bool)>,
     /// (lo, hi) or (lo, hi, the record's start): place_strided's partial records.
@@ -118,11 +124,18 @@ impl State {
         }
     }
 
-    /// A value of the state is an edge case the game reaches,
-    /// for the reason `why`: `size` bytes at an address, or an input by its name
-    /// in the record (eax, s<n> for the n-th stack dword, g:<global>).
-    pub fn mark_reached(&mut self, at: Where, why: impl Into<String>, size: i64) {
-        self.reached.push((at, size, why.into()));
+    /// A value of the state is an edge case the game reaches, which the mark
+    /// `placed:<name>` of tools/tester/data/reached.toml gives with its evidence:
+    /// `size` bytes at an address, or an input by its name in the record (eax,
+    /// s<n> for the n-th stack dword, g:<global>).
+    pub fn mark_reached(&mut self, at: Where, mark: Placed, size: i64) {
+        self.reached.push((at, size, civ3_recomp::reached::placed(mark.0)));
+    }
+
+    /// An input that one of reached.toml's marks of inputs passes (gen-core's
+    /// reached.rs, which make_args applies), for its why.
+    pub fn mark_input(&mut self, input: String, why: &'static str) {
+        self.reached.push((Where::Name(input), 4, why));
     }
 
     #[inline]

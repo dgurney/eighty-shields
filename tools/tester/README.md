@@ -36,6 +36,7 @@ from (or `$CIV3_REPO`). It needs an x86-64 host ("The reference").
 | `civ3-tester all --scratch DIR [--game DIR] [--cxx COMPILER] [--fresh-ffmpeg] [--dependencies DIR] [--keep] [--skip PHASE,...]` | The whole suite from this program's tree, with nothing kept between runs, in phases `differential`, `selfcheck`, `configure`, `build`, `ctest`, `golden` and `unit` (`docs/testing.md`, "The gate"); a pass leaves a receipt for its inputs ("Receipts"). |
 | `civ3-tester golden check [<build> \| <build with overrides> <build without>...]` | The golden master, on a build and a `-DCIV3_OVERRIDES=OFF` build; `golden`, `stop`, `resume`, `savediff`, `savedebug` and `control` are `crates/golden`'s commands (`USAGE` in its `lib.rs`). |
 | `civ3-tester assumptions [--game DIR] [--limit N]` | Lists game code that breaks the recompiler's design assumptions ("Static checks"). |
+| `civ3-tester waivers [--write]` | The waiver tables' counts beside `data/waivers.txt`'s; `--write` writes them ("The waiver tables"). |
 | `civ3-tester replay <spec> <shared object> [max failures printed per test]` | Runs a kept spec again ("Debugging a failure"). |
 
 Options of the differential tests:
@@ -633,11 +634,41 @@ what the install's own scenario files hold (`real_biq::field_values`,
 `real_biq::counts`): a game that loads one of them holds those values.
 
 A value outside the record that the game reaches all the same is an edge
-case, which its generator marks with `ranges::reached(state, at, why, size)`,
-`at` an address of the state or an input's name in the record (`ecx`,
-`s0` for the first stack dword, `g:<global>`), and `why` how the game
-reaches it, as "Reachable states" asks; the check passes it.
-`crates/gen-core/src/reached.rs` holds the marks that go by input or kind.
+case, which a mark of `data/reached.toml` passes (its header says what a mark
+holds). A mark of an input (`<function>:<input>`, `g:<global>`,
+`kind:<kind>`) gives a test of its values as data (`values`, `lo` and `hi`,
+`mask`, `except`, ...), which make_args applies to each state
+(`crates/gen-core/src/reached.rs`); a generator that makes such a value
+itself marks it with `ranges::reached(state, at, Placed("<name>"), size)`,
+`at` an address of the state or an input's name in the record (`ecx`, `s0`
+for the first stack dword, `g:<global>`), and the mark `placed:<name>` says
+what it is about. Each mark gives how the game reaches its values (`why`)
+and the addresses of the original's code that do (`evidence`), which `recomp
+evidence` checks as it does limits.toml's, with no baseline; a unit test
+holds the generators' `Placed` names to the table's. A mark is an edge case
+of the game, never a defect of the check: a value that is a recorded one's
+bytes at another width or sign is the check's to compare right.
+
+## The waiver tables
+
+`data/waivers.txt` counts the entries of every table that lets a difference,
+an untested path or a value outside the record pass: `known::KNOWN`,
+`coverage::EXCEPTIONS` and `JGL_EXCEPTIONS` (and their blocks), limits.toml,
+reached.toml, heap-reads.toml, stack-reads.toml, reads.toml,
+dead-copies.toml, kept.toml's hand-written functions that keep something,
+the overrides.toml functions that keep the original's frame (`frame`,
+`keeps`), the areas' libraries' unreachable functions, waivers and unhashed
+output, the golden master's unset bytes of the saves
+(`crates/golden/src/save.rs`, `UNSET`) and evidence-baseline.txt's lines of
+each table. Every run, before anything else, and the unit tests fail while a
+count differs from the file, up or down, so an addition changes the file in
+the same commit, where it shows in review: a rise is a new waiver, which
+needs its evidence and its reviewer's eye. `civ3-tester waivers` prints the
+counts beside the file's, and `--write` writes them and names each table
+whose count rose. A new table is a line of `TABLES` in
+`crates/tester/src/waivers.rs` and one of the file. The selfcheck's planted
+bugs (each a check that must fail or pass) and `tools/tests/guest_offsets.baseline`
+(a count of raw offsets in hand-written code that only falls) are no waivers.
 
 ## Known differences
 
@@ -1223,9 +1254,9 @@ tester's own. The recompiler's check function discovery, switch-table bounds, re
 blocks, catch continuations), returns past the caller (which `ret`s return far and which calls they can leave), its diagnostics
 (warnings and metadata errors), the checks on flags passed between functions, and hand-written functions (what is emitted for
 them, which ones it refuses, the errors in `civ3/overrides.toml` it reports, and the named globals and imports it resolves) and
-the evidence check of the tables (`recomp evidence`), on small synthetic images; they need no game files. The tester's check its generators' copies of switch tables and their byte tables
+the evidence check of the tables (`recomp evidence`) and reached.toml's tests of values, on small synthetic images; they need no game files. The tester's check its generators' copies of switch tables and their byte tables
 of indexes, the states' bytes and draws, the checks of overrides.toml, of kinds, of relocated places, real values, answers and
-invariants. The answers' tests run code on the CPU, built with GNU `as` and `ld`.
+invariants, the waiver tables' counts against `data/waivers.txt` and the generators' reached marks against `data/reached.toml`. The answers' tests run code on the CPU, built with GNU `as` and `ld`.
 
 ## Static checks
 

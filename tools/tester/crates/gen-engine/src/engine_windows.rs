@@ -5,7 +5,7 @@
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::DATA;
 use civ3_gen::pack::pack_into;
-use civ3_gen::state::M32;
+use civ3_gen::state::{M32, Placed};
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_stubs::answers;
 use civ3_gen_stubs::guest::{g, l, rl, Guest};
@@ -490,13 +490,13 @@ fn timer_user(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
         let user = place(cx, 4)?;
         cx.st.write(user, &[0; 4]);
         keys(cx).timer_argument = 37;
-        reached(cx, "s1", "map delayed selection4eb469/4eb6d7 forwards its MainScreen context to timer_set_window and timer_configure_method");
+        reached(cx, "s1", Placed("timer-main-screen-user"));
         user
     } else {
         mode
     };
     if mode != 0 && mode != 3 {
-        reached(cx, "s1", "region_map_hover60f4fb forwards any matched index below count; button repeat60b48e/60b508/60b777/60b9ea forwards1/2");
+        reached(cx, "s1", Placed("timer-index-user"));
     }
     let intervals: &[i64] = if mode == 3 {
         &[250, 500]
@@ -637,7 +637,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "timer-method-user" | "timer-window-user" | "timer-repeat-user" => int(timer_user(cx, base, edge)?),
         "timer-method-argument" => {
-            reached(cx, "s2", "map delayed selection4eb469/4eb6d7 pass a16-bit linear tile index; button repeat60b48e/60b508 instead passes its Control pointer and region hover60f4fb passes its Map pointer");
+            reached(cx, "s2", Placed("timer-argument-passed"));
             int(keys(cx).timer_argument)
         }
         "timer-plain-interval" => {
@@ -654,7 +654,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             };
             let interval = wrapped_or_choice(cx, edge, intervals);
             if interval > 59081 {
-                reached(cx, "s2", "ambience4d7f60 computes rand()%30000+30000; rand's0..32767 domain permits every30000..59999 interval");
+                reached(cx, "s2", Placed("timer-ambience-interval"));
             }
             int(interval)
         }
@@ -670,16 +670,16 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "timer-method-interval" => {
             let interval = keys(cx).timer_interval;
             if interval == 50 {
-                reached(cx, "s3", "scrollbar_create60d03a/60d1a7 sets its buttons' repeat interval50; button60b48e/60b508 forwards it through timer_set_window into timer_configure_method");
+                reached(cx, "s3", Placed("timer-scroll-repeat"));
             }
             int(interval)
         }
         "timer-message-window" => {
-            reached(cx, "s0", "the platform's jgl window handle is1; timer dispatch user32.cpp forwards that opaque HWND to the callback");
+            reached(cx, "s0", Placed("timer-window-handle"));
             int(1)
         }
         "timer-clock" => {
-            reached(cx, "s3", "DispatchMessage forwards the WM_TIMER message timestamp from tick_count; elapsed milliseconds are not bounded by recorded session durations");
+            reached(cx, "s3", Placed("timer-message-time"));
             int(100000)
         }
         "window-dispatch-initial" => int(keys(cx).dispatch_initial),
@@ -690,7 +690,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             };
             if mode != 0 {
                 let at = if POINT_AFTER_BUTTONS.contains(&cx.ctx.function.as_str()) { "s3" } else { "s2" };
-                reached(cx, at, "window_at_pointer609110 sets mode1 for captured secondary input or a frame hit selected by608d50; it forwards that mode through608a40..608c50");
+                reached(cx, at, Placed("window-pointer-mode"));
             }
             int(mode)
         }
@@ -706,14 +706,14 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             };
             keys(cx).pump_hover_secondary = if which == 2 { obj } else { 0 };
             if which == 1 {
-                reached(cx, "g:hovered_window", "raw button down608a40/608bd0 stores the shown window until button up; a held mouse button leaves it nonnull between pump iterations");
+                reached(cx, "g:hovered_window", Placed("pump-hovered"));
             }
             int(if which == 1 { obj } else { 0 })
         }
         "window-pump-hover-secondary" => {
             let obj = keys(cx).pump_hover_secondary;
             if obj != 0 {
-                reached(cx, "g:hovered_window2", "raw button down608a40/608bd0 stores the shown window for secondary/frame input until button up; this excludes the primary hovered window");
+                reached(cx, "g:hovered_window2", Placed("pump-hovered-secondary"));
             }
             int(obj)
         }
@@ -766,7 +766,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                     if !SHUTDOWN_REACHED.contains(&cx.ctx.function.as_str()) || !m.roots.is_empty() || edge != Some(0) {
                         return int(m.screen);
                     }
-                    reached(cx, "g:window_screen_surface+4", "engine_shutdown 0x006204b0 releases jgl's screen surface at the program's end, and the exit's destruction of a form still open reaches window_reset's 0x006039d8, then windows_update and windows_refresh_clips");
+                    reached(cx, "g:window_screen_surface+4", Placed("exit-screen-surface"));
                     int(0)
                 }
                 "window-new-root" => int(m.spare),
@@ -786,7 +786,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // The callers compute the place (window_fit's 0x00606fcd..0x00607018, the scroll
             // bars' 0x0060ddad..0x0060de0f, the context menu's 0x0061a789, the list's
             // 0x00613c22) without bounding it.
-            reached(cx, if base.ends_with("-y") { "s1" } else { "s0" }, "window_move's callers compute the place (0x00606fcd, 0x0060ddad, 0x0061a789, 0x00613c22) with no clamp");
+            reached(cx, if base.ends_with("-y") { "s1" } else { "s0" }, Placed("window-move-unclamped"));
             let v = match edge {
                 Some(e) => [-1, 0, 1, 100, 400][e],
                 None => cx.rng.randrange(-1024, 2049),
@@ -824,7 +824,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let hover = keys(cx).lifetime_hover;
             let held = if secondary { hover.1 } else { hover.0 };
             if held != 0 {
-                reached(cx, if secondary { "g:hovered_window2" } else { "g:hovered_window" }, "the presses (0x00608a69..0x00608a7d, 0x00608bf8..0x00608c0c) keep the pressed window until the release (0x00608b3a, 0x00608c6a); a press that closes its window (a button's) destroys it first");
+                reached(cx, if secondary { "g:hovered_window2" } else { "g:hovered_window" }, Placed("pressed-window"));
             }
             int(held)
         }
@@ -833,7 +833,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let input = keys(cx).lifetime_input;
             let held = if secondary { input.1 } else { input.0 };
             if held != 0 {
-                reached(cx, if secondary { "g:ui_defaults+0x6c" } else { "g:ui_defaults+0x68" }, "the pointer's capture: window_at_pointer (0x00609188, 0x006091a3), button_press 0x0060b40c, scroll_bar_press 0x0060d88d, edit_field_press 0x0062590c and context_menu_open 0x0061a7a2 keep the window until the release; a press that closes its window destroys it first");
+                reached(cx, if secondary { "g:ui_defaults+0x6c" } else { "g:ui_defaults+0x68" }, Placed("captured-window"));
             }
             int(held)
         }
@@ -845,7 +845,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let refs = keys(cx).lifetime_references.clone();
             let owner = cx.rng.choice(&refs);
             if owner != 0 {
-                reached(cx, "g:tooltip_owner", "window_show_tip 0x00609c22 keeps the window whose tip is shown until tooltip_hide 0x00609d72; closing or remaking the window while its tip shows reaches window_reset");
+                reached(cx, "g:tooltip_owner", Placed("tooltip-owner"));
             }
             int(owner)
         }
@@ -890,7 +890,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // The point is the first two arguments, or the next two after the pressed buttons'
             // flag of the presses (window_route_*_down).
             let first = i64::from(POINT_AFTER_BUTTONS.contains(&cx.ctx.function.as_str()));
-            reached(cx, &format!("s{}", first + i64::from(y)), "window_at_pointer609110 keeps captured input routed to the window outside its bounds;604ba0/604c70 translate signed screen coordinates without clamping");
+            reached(cx, &format!("s{}", first + i64::from(y)), Placed("captured-outside"));
             let q = cx.ctx.get::<RegionQuery>().unwrap();
             int((if y { q.1 } else { q.0 }) & M32)
         }
@@ -900,7 +900,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let values = [if vertical { -1 } else { 0 }, 0, high.div_euclid(2), high, (high - 1).max(0), if high != 0 { 1 } else { 0 }];
             let position = edge_or_choice(cx, edge, &values);
             if position >= 0 {
-                reached(cx, "s0", "listbox_select615fa0 and listbox_wheel618f10 compute a top item from runtime list/file counts; they do not impose the recorded86-item bound");
+                reached(cx, "s0", Placed("list-top-item"));
             }
             int(position & M32)
         }
@@ -909,13 +909,13 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 Some(e) => [-1, 0, 1, 4, 127][e],
                 None => cx.rng.randrange(-1, 128),
             };
-            reached(cx, "s1", "listbox_initialize616720/refresh618af0 pass itemcount-1 (or itemcount/rows-1); file/list enumeration is not bounded by the recorded123 items");
+            reached(cx, "s1", Placed("list-scroll-range"));
             int(maximum & M32)
         }
         "window-scroll-page" => {
             let page = edge_or_choice(cx, edge, &[1, 4, 10]);
             if page == 1 {
-                reached(cx, "s0", "listbox_initialize616720/refresh618af0 pass visibleRows-1; visibleRows comes from widget geometry/font height, and two visible rows are permitted");
+                reached(cx, "s0", Placed("list-scroll-page"));
             }
             int(page)
         }
@@ -957,7 +957,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // (engine_window_parts) takes it from here.
             let width = scroll_width(cx);
             if width == 10 {
-                reached(cx, "g:scroll_bar_width", "ui_styles_init54d3e0 copies the loaded scrollbar Sprite's width fromb3ef20/b3eef4; PCX input dimensions are not bounded by the recorded20 pixels");
+                reached(cx, "g:scroll_bar_width", Placed("scroll-bar-width"));
             }
             int(width)
         }

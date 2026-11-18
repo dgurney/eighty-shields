@@ -32,7 +32,7 @@
 //!   Text\labels.txt in the stdio world, with each of its two sections or none.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::state::Sparse;
+use civ3_gen::state::{Placed, Sparse};
 use civ3_gen_checks::real_biq;
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
@@ -433,7 +433,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
                 // once (0x004c8da3, from the run's one call by WinMain, 0x0056c4fe), before any
                 // tables: interface_load_art makes them anew with its own copy (0x0054ba28).
                 let at = cx.places["explosion_shade_tables"];
-                reached_bytes(cx, at, "the explosion palette's tables before the start's make, the first (startup_init's startup_load_art, 0x005508a4); the walks see them made", 4);
+                reached_bytes(cx, at, Placed("shade-tables-first"), 4);
                 return int(0);
             }
             // Those the start made: shade_tables_make always makes them, or its fills write
@@ -466,7 +466,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         "art-improvement-kind" => int(edge_or_randrange(cx, edge, 3) as i64),
         "art-improvement-number" => {
             let n = cx.rng.choice(&[0, 1, 12, 82, -1, 0x7FFF_FFFF]);
-            reached(cx, "s1", "an entry's number is atoi's of its line (improvement_art_load, 0x0054c0b6), any int, or else the building's index, of as many as the scenario's BLDG records, whose count its reader takes from the file");
+            reached(cx, "s1", Placed("improvement-art-number"));
             int(n)
         }
         "art-improvement-memory" => {

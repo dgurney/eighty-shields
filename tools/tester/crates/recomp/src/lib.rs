@@ -29,6 +29,7 @@ pub mod module;
 pub mod overrides;
 pub mod pe;
 pub mod ranges;
+pub mod reached;
 pub mod registers;
 pub mod report;
 pub mod scratch;

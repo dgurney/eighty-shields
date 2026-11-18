@@ -7,7 +7,7 @@ use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
 use civ3_gen::layout::Layout;
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, State, Where};
+use civ3_gen::state::{Placed, Sparse, State, Where};
 use civ3_gen_checks::{ranges, real_biq};
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_rules::{biq, rules, sections};
@@ -569,9 +569,9 @@ fn loaded_kinds(rng: &mut Random) -> [u8; 3] {
     [kind, loaded, rng.choice(&[0, 1, 1])]
 }
 
-// Why a scenario has civ3F.bix's rules or a first human leader past its first (`mark_reached`).
-const RULES_KIND_2: &str = "civ3F.bix's default rules (scenario.h's rules_kind 2)";
-const LATER_LEADER: &str = "a scenario's first human leader past its first";
+// The reached marks of a scenario with civ3F.bix's rules or a first human leader past its first.
+const RULES_KIND_2: Placed = Placed("rules-kind-2");
+const LATER_LEADER: Placed = Placed("later-first-leader");
 
 /// The default rules' kinds (RULES_KIND, the kind loaded last and whether that load worked).
 fn write_kinds(rng: &mut Random, st: &mut State, obj: i64) {
@@ -864,7 +864,7 @@ fn embedded(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         ranges::reached(
             cx.st,
             Where::Address(a + BIQ_SIZE as i64),
-            "a saved game's \"BIC \" record: scenario_record_read (0x0059a2a0, civ3/game/biq/saved_scenario.cpp) reads its block, biq_size included, with dataio_read and checks no field of it, so a save gives any dword",
+            Placed("saved-scenario-size"),
             4,
         );
     }
@@ -899,13 +899,13 @@ fn record_scenario(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     data.put(FILE, &field);
     let a = cx.lay.place(cx.rng, data.len() as i64, 0)?;
     cx.st.write_sparse(a, &data);
-    ranges::reached(cx.st, Where::Address(a + 8), "the scenario's FOURCC, \"BIC \", whose 0x20434942 the record of real games took for an address", 4);
+    ranges::reached(cx.st, Where::Address(a + 8), Placed("saved-scenario-fourcc"), 4);
     for k in 0..2 {
         if kinds[k] == 2 {
             ranges::reached(
                 cx.st,
                 Where::Address(a + 0x1C + k as i64),
-                "civ3F.bix's default rules (scenario.h's rules_kind 2), which a network game's set-up chooses (0x0054f5d0)",
+                Placed("network-rules-kind-2"),
                 1,
             );
         }

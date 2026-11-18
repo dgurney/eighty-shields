@@ -12,7 +12,7 @@
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::GenError;
-use civ3_gen::state::Sparse;
+use civ3_gen::state::{Placed, Sparse};
 use civ3_gen_cities::city_turn::{citizens, ctzn_records, CITY_CITIZENS, CTZNS};
 use civ3_gen_controls::ui_parts::{begin, font};
 use civ3_gen_core::registry::{Hook, KindDecl, Module, Phase};
@@ -278,7 +278,7 @@ fn form_at(cx: &mut Cx, edge: Option<usize>, fixed: Option<i64>) -> R<i64> {
             let at = cities[*id as usize] + 0x2C;
             let v = cx.rng.randrange(10_000, 25_601);
             cx.st.write(at, &d(v));
-            reached_bytes(cx, at, "a city's upkeep past 9999: improvements' maintenance added up, each at most 100 (biq_building_init), up to 256 of them (civ3/game/city_production.cpp)", 4);
+            reached_bytes(cx, at, Placed("city-upkeep-high"), 4);
         }
         data.put(COLUMN, &words(&[4, 4]));
         data.put(ASCENDING + 4 * 4, &d(0));

@@ -32,7 +32,7 @@ use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, ESP0};
 use civ3_gen::layout::Layout;
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, State, Where};
+use civ3_gen::state::{Placed, Sparse, State, Where};
 use civ3_gen::templates::ESP_SHIFT;
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_world::cx::Cx;
@@ -126,8 +126,7 @@ fn entry(rng: &mut Random, lay: &mut Layout, st: &mut State, vtable: i64) -> Res
     let a = lay.place(rng, ENTRY_SIZE, 0)?;
     st.write_sparse(a, &data);
     if text != 0 {
-        let why = "an entry's text: a great leader's name (combat_credit.cpp's replay_add of kind 0xd), or a saved game's (replay_entry_read, 0x0058ad10)";
-        st.mark_reached(Where::Address(a + 0x24), why, 4);
+        st.mark_reached(Where::Address(a + 0x24), Placed("replay-entry-text"), 4);
     }
     Ok(a)
 }
@@ -148,8 +147,7 @@ fn turn(rng: &mut Random, lay: &mut Layout, st: &mut State, vtable: i64, entries
     let a = lay.place(rng, TURN_SIZE, 0)?;
     st.write_sparse(a, &data);
     if turn < 0 {
-        let why = "a turn a saved game's replay gives it, which its read takes unchecked (replay_turn_read, 0x0058ae50)";
-        st.mark_reached(Where::Address(a + 0x1C), why, 4);
+        st.mark_reached(Where::Address(a + 0x1C), Placed("replay-turn-unchecked"), 4);
     }
     Ok(a)
 }

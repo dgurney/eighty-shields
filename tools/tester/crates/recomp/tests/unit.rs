@@ -4351,11 +4351,20 @@ mod evidence {
     const OVERRIDES: &str = "[target]\naddress = 0x00404000\nargs = [\"only-of:0,1\", \"int32\"]\nlevel = \"native\"\n";
 
     fn run(limits: &str, overrides: &str, baseline: &str) -> Outcome {
-        run_with(limits, overrides, baseline, "", &BTreeSet::new())
+        run_all(limits, overrides, baseline, "", &BTreeSet::new(), "")
     }
 
     fn run_with(limits: &str, overrides: &str, baseline: &str, unrecorded: &str, recorded: &BTreeSet<(usize, u32)>) -> Outcome {
+        run_all(limits, overrides, baseline, unrecorded, recorded, "")
+    }
+
+    fn run_marks(limits: &str, overrides: &str, baseline: &str, reached: &str) -> Outcome {
+        run_all(limits, overrides, baseline, "", &BTreeSet::new(), reached)
+    }
+
+    fn run_all(limits: &str, overrides: &str, baseline: &str, unrecorded: &str, recorded: &BTreeSet<(usize, u32)>, reached: &str) -> Outcome {
         let code = code();
+        let reached = civ3_recomp::reached::parse(reached).unwrap();
         let limits = parse_table(limits).unwrap();
         let unrecorded = parse_table(unrecorded).unwrap();
         let table = parse_table(overrides).unwrap();
@@ -4371,6 +4380,8 @@ mod evidence {
             unrecorded: &unrecorded,
             unrecorded_label: "unrecorded.toml",
             recorded,
+            reached: &reached,
+            reached_label: "reached.toml",
         };
         check_tables(&code, &t)
     }
@@ -4484,6 +4495,41 @@ mod evidence {
     }
 
     #[test]
+    fn a_mark_needs_evidence_of_what_it_is_about() {
+        let mark = |key: &str, extra: &str| format!("[\"{key}\"]\n{extra}why = \"its caller pushes 1\"\n");
+        let arg = |ev: u32| mark("target:s1", &format!("values = [1]\nevidence = [{ev:#x}]\n"));
+        assert!(run_marks("", OVERRIDES, KEPT_INPUT, &arg(CALL_SITE)).errors.is_empty());
+        let o = run_marks("", OVERRIDES, KEPT_INPUT, &arg(UNRELATED));
+        assert_eq!(o.errors.len(), 1, "{:?}", o.errors);
+        assert!(o.errors[0].starts_with("reached.toml: [target:s1]'s evidence: no address is in target"), "{:?}", o.errors);
+        // No baseline holds a mark without evidence.
+        let o = run_marks("", OVERRIDES, KEPT_INPUT, &mark("target:s1", "values = [1]\n"));
+        assert_eq!(o.errors, ["reached.toml: [target:s1]'s evidence: no evidence"]);
+        // A placed mark's evidence bears on each thing it is about.
+        let placed = |ev: u32| mark("placed:pushed", &format!("about = [\"target:s0\", \"other:s0\"]\nevidence = [{ev:#x}]\n"));
+        let o = run_marks("", OVERRIDES, KEPT_INPUT, &placed(CALL_SITE));
+        assert_eq!(o.errors, ["reached.toml: [placed:pushed]'s other:s0 names no function, global, field or kind of the tables"]);
+        // The inputs of a kind: one of its functions' is enough.
+        let kind = |ev: u32| mark("placed:pushed", &format!("about = [\"kind:int32\"]\nevidence = [{ev:#x}]\n"));
+        assert!(run_marks("", OVERRIDES, KEPT_INPUT, &kind(CALL_SITE)).errors.is_empty());
+        let o = run_marks("", OVERRIDES, KEPT_INPUT, &kind(UNRELATED));
+        assert_eq!(o.errors.len(), 1, "{:?}", o.errors);
+        assert!(o.errors[0].starts_with("reached.toml: [placed:pushed]'s evidence of kind:int32: no address is in target"), "{:?}", o.errors);
+        let o = run_marks("", OVERRIDES, KEPT_INPUT, &mark("placed:pushed", &format!("about = [\"kind:none\"]\nevidence = [{CALL_SITE:#x}]\n")));
+        assert_eq!(o.errors, ["reached.toml: [placed:pushed]'s kind:none names no function, global, field or kind of the tables"]);
+        // An input the function does not have.
+        let o = run_marks("", OVERRIDES, KEPT_INPUT, &mark("target:s5", &format!("values = [1]\nevidence = [{CALL_SITE:#x}]\n")));
+        assert_eq!(o.errors, ["reached.toml: [target:s5] names an input that target does not have in its overrides.toml"]);
+        // A kind's evidence only has to be valid.
+        assert!(run_marks("", OVERRIDES, KEPT_INPUT, &mark("kind:bool", &format!("values = [1]\nevidence = [{UNRELATED:#x}]\n"))).errors.is_empty());
+        // Its why may name the record as a sample, not rest on it.
+        let sample = format!("[\"target:s1\"]\nvalues = [1]\nevidence = [{CALL_SITE:#x}]\nwhy = \"its caller pushes 1, which the sessions never reach\"\n");
+        assert_eq!(run_marks("", OVERRIDES, KEPT_INPUT, &sample).errors.len(), 1);
+        let contrast = sample.replace("which the sessions never reach", "which the sessions, a sample, never reach");
+        assert!(run_marks("", OVERRIDES, KEPT_INPUT, &contrast).errors.is_empty());
+    }
+
+    #[test]
     fn a_limit_whose_reason_rests_on_the_record_fails() {
         let limits = format!("[\"target:s1\"]\nvalues = [1]\nevidence = [{CALL_SITE:#x}]\nwhy = \"1, as the record of real games has it\"\n");
         let o = run(&limits, OVERRIDES, KEPT_INPUT);
@@ -4573,5 +4619,63 @@ mod one_name_per_address {
 
     fn named_fn(va: u32, name: &str) -> MetaFunction {
         super::named(va, name)
+    }
+}
+
+mod reached {
+    use civ3_recomp::reached::{Form, parse};
+
+    fn test_of(fields: &str) -> civ3_recomp::reached::Test {
+        let text = format!("[\"f:s0\"]\n{fields}\nevidence = [0x401000]\nwhy = \"w\"\n");
+        parse(&text).unwrap_or_else(|e| panic!("{fields}: {e}"))["f:s0"].test.clone()
+    }
+
+    fn passing(fields: &str, probes: &[i64]) -> Vec<i64> {
+        let t = test_of(fields);
+        probes.iter().copied().filter(|v| t.passes(*v)).collect()
+    }
+
+    const PROBES: &[i64] = &[i64::MIN, -0x8000_0001, -0x8000_0000, -32769, -32768, -240, -120, -1, 0, 1, 2, 0x80, 0x180, 120, 0x7fff_ffff, 0x8000_0000, 0xffff_ff88, 0xffff_ffff, 0x1_0000_0000];
+
+    #[test]
+    fn the_tests_pass_their_values() {
+        assert_eq!(passing("values = [1, 0xffffffff]", PROBES), [1, 0xffff_ffff]);
+        assert_eq!(passing("except = [0]", PROBES).len(), PROBES.len() - 1);
+        assert_eq!(passing("lo = 0\nhi = 2", PROBES), [0, 1, 2]);
+        assert_eq!(passing("hi = -32768", PROBES), [i64::MIN, -0x8000_0001, -0x8000_0000, -32769, -32768]);
+        // Signed, a dword's 0xffffffff is -1 and its 0x80000000 the least.
+        assert_eq!(passing("signed = true\nlo = -1\nhi = 0", PROBES), [i64::MIN, -1, 0, 0xffff_ffff, 0x1_0000_0000]);
+        assert_eq!(passing("signed = true\nlo = 0", &[-1, 0x7fff_ffff, 0x8000_0000]), [0x7fff_ffff]);
+        // The wheel's: whole notches of 120 either way, never 0, in a word.
+        let wheel = "signed = true\nexcept = [0]\nlo = -32768\nhi = 32767\nmultiple_of = 120";
+        assert_eq!(passing(wheel, PROBES), [-240, -120, 120, 0xffff_ff88]);
+        assert_eq!(passing("mask = 0xff\nvalues = [0x80]", PROBES), [0x80, 0x180]);
+        // A key with the bits of shift, control and alt (0x70000), whatever is above the dword.
+        assert_eq!(passing("mask = 0xfff8ffff\nlo = 1\nhi = 0xff", &[0, 1, 0x400ff, 0x100, 0x1_0000_0041, -1]), [1, 0x400ff, 0x1_0000_0041]);
+        assert_eq!(passing("only_bits = 0x700ff", &[0, 0xff, 0x100, 0x400ff, -1]), [0, 0xff, 0x400ff]);
+        // One of the values, or in the range.
+        assert_eq!(passing("values = [0xffffffff]\nlo = 0\nhi = 1", PROBES), [0, 1, 0xffff_ffff]);
+        assert_eq!(passing("any = true", PROBES).len(), PROBES.len());
+    }
+
+    #[test]
+    fn a_mark_says_what_it_is() {
+        let ok = |text: &str| parse(text).unwrap_or_else(|e| panic!("{text}: {e}"));
+        let marks = ok("[\"g:x\"]\nany = true\nevidence = [1]\nwhy = \"w\"\n[\"kind:k\"]\nvalues = [0]\nevidence = [1]\nwhy = \"w\"\n[\"placed:p\"]\nabout = [\"a|b\"]\nevidence = [1]\nwhy = \"w\"\n");
+        assert_eq!(marks.values().map(|m| m.form).collect::<Vec<_>>(), [Form::Global, Form::Kind, Form::Placed]);
+        for (text, error) in [
+            ("[\"f:s0\"]\nwhy = \"w\"\n", "has no test of its values"),
+            ("[\"f:s0\"]\nvalues = [1]\n", "has no why"),
+            ("[\"f:s0\"]\nvalue = [1]\nwhy = \"w\"\n", "has value, which no mark has"),
+            ("[\"f:s0\"]\nmask = 1\nwhy = \"w\"\n", "has no test of its values"),
+            ("[\"g:x\"]\nvalues = [1]\nwhy = \"w\"\n", "any = true and no other test"),
+            ("[\"placed:p\"]\nwhy = \"w\"\n", "says what about it is"),
+            ("[\"placed:p\"]\nany = true\nabout = [\"g:x\"]\nwhy = \"w\"\n", "its generator decides its values"),
+            ("[\"f:s0\"]\nany = true\nabout = [\"g:x\"]\nwhy = \"w\"\n", "only a placed mark has"),
+            ("[\"nothing\"]\nany = true\nwhy = \"w\"\n", "is no <function>:<input>"),
+        ] {
+            let e = parse(text).unwrap_err();
+            assert!(e.contains(error), "{text}: {e}");
+        }
     }
 }

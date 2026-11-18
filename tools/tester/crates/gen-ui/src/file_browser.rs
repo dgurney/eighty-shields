@@ -48,7 +48,7 @@ use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::state::Sparse;
+use civ3_gen::state::{Placed, Sparse};
 use civ3_gen_controls::ui_parts::{begin, list_box_bytes, Row, LIST_BOX_BASE, LIST_BOX_FORM};
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_engine::common::*;
@@ -521,7 +521,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let e = edge_or_randrange(cx, edge, START_FOLDERS_GIVEN.len() as i64);
             match &START_FOLDERS_GIVEN[e] {
                 None => {
-                    reached(cx, "s0", "0x006297b9 passes its caller's folder, none where it gives none (test ebp,ebp at 0x00629799)");
+                    reached(cx, "s0", Placed("no-start-folder"));
                     int(0)
                 }
                 Some(folder) => int(string_at(cx, folder)?),

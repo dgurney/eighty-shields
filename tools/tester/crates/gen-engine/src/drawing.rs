@@ -7,7 +7,7 @@
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::pack::{pack, pack_into, unpack1};
-use civ3_gen::state::Sparse;
+use civ3_gen::state::{Placed, Sparse};
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_stubs::answers;
 use civ3_gen_stubs::consts::LOG_HASH;
@@ -373,7 +373,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             if edge == Some(0) {
                 let surface = keys(cx).frame_surface;
                 cx.st.write(surface + 4, &d(0));
-                reached(cx, "s0", "list Draw60dc05 supplies NULL instead of GetBounds when its owned Surface has no inner;60dc14 forwards that rectangle");
+                reached(cx, "s0", Placed("frame-without-bounds"));
                 return int(0);
             }
             value(cx, "drawing-frame-rect", Some(2))
@@ -402,7 +402,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // Edge 0 is no FLC; edge 1 the FLC without frame data that drawing-flc's edge 0
             // makes, which the null leaves no edge for.
             if random_null(cx) {
-                reached(cx, "s0", "the unit art's callers of flc_player_attach (0x0040265a, 0x00402677, 0x00403023, 0x005cca26) push an entry of the art's FLC table (+0x13c) with no null check, and the attach itself refuses a null FLC (0x005f7b7d)");
+                reached(cx, "s0", Placed("flc-unchecked"));
                 return int(0);
             }
             value(cx, "drawing-flc", if edge == Some(1) { Some(0) } else { edge })
@@ -683,7 +683,6 @@ pub fn module() -> Module {
         hold_allocations(cx);
         value(cx, k.base, edge)
     });
-    m.reached_args = crate::exit_inputs::reached_args();
     m.stubs = Some(|| Contribution {
         module: "ui.drawing",
         game_stubs: stubs(),

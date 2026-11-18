@@ -37,7 +37,7 @@ use crate::{le_words, pick, place, place_sparse, read32, slots};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, State, Where};
+use civ3_gen::state::{Placed, Sparse, State, Where};
 use civ3_gen_checks::{invariants, ranges};
 use civ3_gen_core::make_args::COMMAND_WORLDS;
 use civ3_gen_core::registry::{Hook, KindDecl, Loop, Module, Phase};
@@ -111,11 +111,11 @@ pub const TILE_CITY: i64 = 0x1A;
 const COMMAND_EDGES: i64 = 6;
 // A city's order: its record and its kind (city.h).
 const CITY_ORDER: i64 = 0x4C;
-// Why a unit type has telepads and their range (`mark_reached`).
-pub const TELEPADS: &str = "a scenario's PRTO record's telepads, which its reader reads (unit_type_read, 0x005e54b0)";
+// The reached mark of a unit type's telepads and their range.
+pub const TELEPADS: Placed = Placed("unit-type-telepads");
 // The tests of a city's teleports, which take a city of the command world (city_telepads).
 const TELEPORT_TESTS: [&str; 2] = ["city_can_teleport", "city_count_teleport"];
-const TELEPORTED: &str = "a city's teleport this turn, which 0x004c0ff0 counts and the upkeep clears (0x004be999)";
+const TELEPORTED: Placed = Placed("city-teleported");
 const FIRST: &[&str] = &["command-unit", "command-list"];
 pub const COMMAND_GUESTS: &[(&str, Option<i64>)] =
     &[("hash_key_index", None), ("thiscall1", None), ("thiscall3", None), ("thiscall0", None), ("unit_count_2c", None), ("thiscall6", None)];
@@ -147,13 +147,13 @@ struct Target((i64, i64));
 /// The command's list.
 struct IntList(Vec<i64>);
 
-/// An IntList at `at` holding `ints` in a vector of its own; with `why`, a list that real games never had but
-/// the game reaches so (its reason, `mark_reached`).
-pub fn int_list(cx: &mut Cx, at: i64, ints: &[i64], why: &str) -> Result<(), GenError> {
+/// An IntList at `at` holding `ints` in a vector of its own; with `mark`, a list that real games never had but
+/// the game reaches so (the name of its reached mark, `mark_reached`).
+pub fn int_list(cx: &mut Cx, at: i64, ints: &[i64], mark: Option<Placed>) -> Result<(), GenError> {
     // An empty list's vector has no block (as the reset leaves it).
     let first = if ints.is_empty() { 0 } else { place(cx, &le_words(ints.iter().copied()))? };
-    if !why.is_empty() {
-        ranges::reached(cx.st, Where::Address(at), why, 0x18);
+    if let Some(mark) = mark {
+        ranges::reached(cx.st, Where::Address(at), mark, 0x18);
     }
     let end = first + 4 * ints.len() as i64;
     cx.st.write32(at, 1);
@@ -177,9 +177,9 @@ pub fn types(cx: &mut Cx, r: UnitRules) -> Result<(), GenError> {
         // Its telepads and their range: real games' rules have none, but the PRTO record holds them, which a
         // scenario's file gives (unit_type_read).
         let telepads = type_list(cx.rng, n);
-        int_list(cx, at + TYPE_TELEPADS, &telepads, if telepads.is_empty() { "" } else { TELEPADS })?;
+        int_list(cx, at + TYPE_TELEPADS, &telepads, (!telepads.is_empty()).then_some(TELEPADS))?;
         let stealth = type_list(cx.rng, n);
-        int_list(cx, at + TYPE_STEALTH, &stealth, "")?;
+        int_list(cx, at + TYPE_STEALTH, &stealth, None)?;
         let base = if cx.rng.random() < 0.7 { M32 } else { cx.rng.randrange_to(n) };
         cx.st.write32(at + TYPE_BASE, base);
         let range = cx.rng.choice(&[0, 0, 1, 2, 5]);
@@ -556,7 +556,7 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             };
             let ints: Vec<i64> = (0..n).map(|_| cx.rng.randrange_to(8)).collect();
             let at = cx.lay.place(cx.rng, 0x18, 0)?;
-            int_list(cx, at, &ints, "")?;
+            int_list(cx, at, &ints, None)?;
             cx.ctx.set(IntList(ints));
             at
         }
@@ -828,7 +828,7 @@ pub fn city_telepads(cx: &mut Cx, city: i64) -> Result<(), GenError> {
     }
     let count = cx.rng.choice(&[0, 1, 2, 4]);
     let pads: Vec<i64> = (0..count).map(|_| cx.rng.randrange_to(n)).collect();
-    int_list(cx, t + TYPE_BUILDING_TELEPADS, &pads, if pads.is_empty() { "" } else { TELEPADS })?;
+    int_list(cx, t + TYPE_BUILDING_TELEPADS, &pads, (!pads.is_empty()).then_some(TELEPADS))?;
     // Its count, which the hand-written set-up of a new city starts at 0 (docs/re/departures.md, "A new city's
     // teleports").
     if cx.rng.random() < 0.3 {
@@ -864,7 +864,7 @@ fn command_target(cx: &mut Cx, base: &str, edge: Option<usize>) -> Result<i64, G
             let v = read32(cx.st, at + TYPE_ACTIONS + 4) | bit;
             cx.st.write32(at + TYPE_ACTIONS + 4, v);
         }
-        int_list(cx, traveller + TYPE_TELEPADS, &[q.unit_type], TELEPADS)?;
+        int_list(cx, traveller + TYPE_TELEPADS, &[q.unit_type], Some(TELEPADS))?;
         cx.st.write32(q.unit + uq::UNIT_DAMAGE, 0);
         if !q.army && cx.rng.random() < 0.5 {
             let level = read32(cx.st, q.unit + uq::UNIT_EXPERIENCE);
@@ -874,7 +874,7 @@ fn command_target(cx: &mut Cx, base: &str, edge: Option<usize>) -> Result<i64, G
         }
     }
     if chosen != 0 && cx.ctx.function == "main_screen_issue_command" {
-        ranges::reached(cx.st, Where::Name("s1".to_owned()), "the city's right-click menu orders the unit it names (0x00422805)", 4);
+        ranges::reached(cx.st, Where::Name("s1".to_owned()), Placed("city-menu-unit"), 4);
     }
     Ok(chosen)
 }

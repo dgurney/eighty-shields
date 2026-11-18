@@ -41,7 +41,7 @@ use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, BIG, M32};
 use civ3_gen::layout::Layout;
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, State, Where};
+use civ3_gen::state::{Placed, Sparse, State, Where};
 use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};
 use civ3_gen_world::cx::{Cx, Guests};
 use civ3_gen_world::objects::{map_side, SIDE_MAX};
@@ -397,7 +397,7 @@ fn gen_map(rng: &mut Random, lay: &mut Layout, st: &mut State, guests: &Guests, 
     for off in hand_edited {
         st.mark_reached(
             Where::Address(a + off as i64),
-            "a hand-edited conquests.ini World* setting, which the settings' finalization clamps (civ3/game/map_generation.cpp, finalize_settings)",
+            Placed("world-setting-edited"),
             4,
         );
     }

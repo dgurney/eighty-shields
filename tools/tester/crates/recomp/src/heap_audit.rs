@@ -115,7 +115,7 @@ fn load_logs(paths: &[String]) -> Res<Logs> {
 }
 
 /// data/heap-reads.toml's classes of the readers, by instruction.
-fn classes() -> Res<FxMap<u64, String>> {
+pub fn classes() -> Res<FxMap<u64, String>> {
     let path = reads_path();
     let table =
         parse_table(&read_text(&path)?).map_err(|e| RecompileError(format!("{path}: {e}")))?;

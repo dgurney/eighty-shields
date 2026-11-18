@@ -31,7 +31,7 @@
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::M32;
-use civ3_gen::state::{Sparse, Where};
+use civ3_gen::state::{Placed, Sparse, Where};
 use civ3_gen_checks::ranges;
 use civ3_gen_checks::real_biq;
 use civ3_gen::harness::SLOT_POPUP_CHOICES;
@@ -63,8 +63,8 @@ const RACE_SIZE: usize = 0x974;
 const LISTING: &[&str] = &["player_setup_list_civs"];
 /// The functions that the scenario's leaders shape, which run only where it has a human's.
 const LED: &[&str] = &["player_setup_count_civs", "player_setup_make_civ_list"];
-/// How a leader's civilization is any of the scenario's, none (-3) or random (-2).
-const NO_CIV_WHY: &str = "a LEAD record's civilization, which the reader reads from the scenario's file unchecked (civ3/game/biq/leader.cpp), -3 from its reset: any of the scenario's RACE indices, or -3 or -2, which the screen's count tests (0x0058584c, 0x00585851)";
+/// The reached mark of a leader's civilization of any of the scenario's, none (-3) or random (-2).
+const NO_CIV: Placed = Placed("leader-civilization");
 
 pub fn world(cx: &mut Cx) -> SetupWorld {
     if let Some(w) = cx.ctx.get::<SetupWorld>() {
@@ -190,7 +190,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             }
             let at = place_sparse(cx, &data)?;
             for j in 0..w.leaders.len() {
-                ranges::reached(cx.st, Where::Address(at + (LEAD_SIZE * j) as i64 + 0x58), NO_CIV_WHY, 4);
+                ranges::reached(cx.st, Where::Address(at + (LEAD_SIZE * j) as i64 + 0x58), NO_CIV, 4);
             }
             int(at)
         }

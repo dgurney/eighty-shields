@@ -50,7 +50,7 @@ use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::GenError;
 use civ3_gen::state::Sparse;
 use civ3_gen_controls::ui_parts::begin;
-use civ3_gen_core::registry::{Hook, KindDecl, Module, Phase, ReachedArg};
+use civ3_gen_core::registry::{Hook, KindDecl, Module, Phase};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_engine::drawing;
 use civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE;
@@ -952,24 +952,6 @@ pub fn module() -> Module {
         run: world,
     }];
     m.init = Some(read_lots);
-    m.reached_args = reached_args();
     m
 }
 
-/// The jgl object at the view's destructors, which run at the process's exit (atexit's): a quit releases
-/// it before (engine_release_jgl, 0x006343fa, 0x0063440b), as the games' sessions do, but a fatal error
-/// exits with it loaded (error_message's exit, 0x005cdc43; arena_alloc's out of memory, 0x005f7b1b).
-const EXIT_JGL: &str = "an exit on a fatal error with jgl loaded (error_message's exit at 0x005cdc43, arena_alloc's at 0x005f7b1b), which runs the atexit destructors before any release of jgl";
-
-fn reached_args() -> Vec<ReachedArg> {
-    vec![
-        ReachedArg { function: "aerial_view_destruct", input: "g:jgl", test: |v| v != 0, why: EXIT_JGL },
-        ReachedArg { function: "aerial_view_static_destruct", input: "g:jgl", test: |v| v != 0, why: EXIT_JGL },
-        ReachedArg {
-            function: "aerial_view_open",
-            input: "s0",
-            test: |v| v == 0,
-            why: "the culture advisor's command (culture_advisor_command, 0x004f93e0) passes the city its row's id looks up (0x004f941b..0x004f9446), none for an id that is no city's, unchecked (0x004f945f); the open returns for none",
-        },
-    ]
-}

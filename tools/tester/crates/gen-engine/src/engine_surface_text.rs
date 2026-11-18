@@ -5,7 +5,7 @@
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::pack::{pack, pack_into};
-use civ3_gen::state::{Sparse, M32};
+use civ3_gen::state::{M32, Placed, Sparse};
 use civ3_gen::toml;
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_stubs::answers;
@@ -154,7 +154,7 @@ fn text_value(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     if length != 0 {
         // The games' were all a city's or a difficulty's name; the callers' others are the text
         // buffer's (0x00cab2d8) and their own, longer than a name's field.
-        reached_bytes(cx, block + TEXT_PAD, "the callers' texts are their buffers' (0x00cab2d8), not only names", length + 1);
+        reached_bytes(cx, block + TEXT_PAD, Placed("text-from-buffer"), length + 1);
     }
     keys(cx).text_length = length;
     Ok(block + TEXT_PAD)
@@ -176,7 +176,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             }
             if n == 0 {
                 if let Some(slot) = count_slot(&cx.ctx.function) {
-                    reached(cx, slot, "the callers measure texts the game's files and formats give, an empty label among them");
+                    reached(cx, slot, Placed("empty-text-count"));
                 }
             }
             int(n)
@@ -184,7 +184,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "drawing-label-or-null" => {
             // A label text_buffer_check_ptr gives: none for a pointer past the text buffer.
             if edge == Some(0) || edge.is_none() && cx.rng.randrange_to(8) == 0 {
-                reached(cx, "s1", "text_buffer_check_ptr (0x0060f6a0), whose result all eight callers pass, gives none for a label past the text buffer");
+                reached(cx, "s1", Placed("label-past-buffer"));
                 return int(0);
             }
             int(text_value(cx, None)?)

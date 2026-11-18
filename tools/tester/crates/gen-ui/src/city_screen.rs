@@ -38,7 +38,7 @@
 //!   install's scenarios have (17 to 26).
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::state::{Sparse, M32};
+use civ3_gen::state::{M32, Placed, Sparse};
 use civ3_gen_checks::real_biq;
 use civ3_gen_cities::city_turn::{citizens, ctzn_records, CITY_CITIZENS, CTZNS};
 use civ3_gen_controls::ui_parts::begin;
@@ -619,7 +619,7 @@ fn form_at(cx: &mut Cx, edge: Option<usize>, place_at: Option<i64>) -> R<i64> {
             let v = order(cx, &q, &[1, 2]);
             cx.st.write(players + cq::PLAYER_SIZE * p + PLAYER_QUEUE + 8 * k, &v);
         }
-        reached_bytes(cx, players + cq::PLAYER_SIZE * p + PLAYER_QUEUE, "a production queue copied from the city screen's list (kept_queue; 0x0041f9b2, 0x0041f9b9)", 9 * 8);
+        reached_bytes(cx, players + cq::PLAYER_SIZE * p + PLAYER_QUEUE, Placed("kept-queue"), 9 * 8);
     }
     // The surface's jgl surface: its state (slot 0xc0), clip's reset (0xc4) and width (0xd8), or none.
     let jgl = if cx.rng.random() < 0.1 {

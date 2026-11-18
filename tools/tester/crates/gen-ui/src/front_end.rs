@@ -41,7 +41,7 @@ use std::sync::{Arc, OnceLock};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, BIG};
 use civ3_gen::layout::WIDE_ROOM;
-use civ3_gen::state::{Sparse, M32};
+use civ3_gen::state::{M32, Placed, Sparse};
 use civ3_gen_checks::real_biq;
 use civ3_gen_controls::ui_parts::{begin, font_with};
 use civ3_gen_core::registry::{KindDecl, Module};
@@ -685,9 +685,9 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int([-1, 0][e] & M32)
         }
         "main-loop" => {
-            reached(cx, "s0", "prepare_start passes loaded=1 after successfully loading a saved game (turn_loop.cpp)");
-            reached(cx, "g:new_game+4", "the preferences screen can turn the credits/menu music bit 8 off");
-            reached(cx, "g:mp_join_direct", "two adjacent bool bytes: direct join at byte 0, pending join at byte 1");
+            reached(cx, "s0", Placed("start-loaded"));
+            reached(cx, "g:new_game+4", Placed("music-bit-off"));
+            reached(cx, "g:mp_join_direct", Placed("join-pending"));
             ui::popup_form(cx)?;
             cx.st.write(GAME_QUIT_AT, &d(cx.places["quit_game"]));
             cx.st.write(GAME_JOIN_AT, &d(cx.places["mp_join_pending"]));

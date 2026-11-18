@@ -18,7 +18,7 @@
 //!   leader_art_rest_frame, and 5 less and more than a frame to the sway's two setters.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::state::{Sparse, M32};
+use civ3_gen::state::{M32, Placed, Sparse};
 use civ3_gen_controls::ui_parts::begin;
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
@@ -236,7 +236,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let era = cx.rng.randrange_to(4);
             // The names' lookup is passed the load's own argument (0x004c8235).
             let input = if cx.ctx.function == "leader_art_files" { "s4" } else { "s2" };
-            reached(cx, input, "the player setup's loads (0x005821c4, 0x00583a1b) push the dword at 0x0072d00c unchecked, which the image starts at -1; an era picks one of the RACE record's four names");
+            reached(cx, input, Placed("leader-art-era-unchecked"));
             int(era)
         }
         "leader-art-since" => int(cx.rng.randrange_to(1 << 32)),

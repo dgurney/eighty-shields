@@ -63,7 +63,7 @@
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::pack::{pack_into, unpack1};
-use civ3_gen::state::{Sparse, M32};
+use civ3_gen::state::{M32, Placed, Sparse};
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_stubs::guest::{g, l, Guest};
 use civ3_gen_stubs::tables::Contribution;
@@ -371,7 +371,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let e = edge_or_randrange(cx, edge, 5);
             if e == 0 {
                 if cx.ctx.function == "engine_sink_left_down" {
-                    reached(cx, "g:window_host", "a click reaches the sink from engine_start's window (0x0056c31a) before window_set_host first sets the host (0x00609d90)");
+                    reached(cx, "g:window_host", Placed("sink-before-host"));
                 }
                 return int(0);
             }
@@ -435,7 +435,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // (0x004a0690) redraws its controls (slot 0x124, 0x004a0724 to 0x004a0779) before it
             // sets it again (0x004a077f).
             if edge_or_randrange(cx, edge, 4) == 0 {
-                reached(cx, "g:file_window_open", "the file window's redraw (0x004a0690) redraws its controls before it sets it (0x004a077f), after its close cleared it (0x004a07ce)");
+                reached(cx, "g:file_window_open", Placed("file-window-closed"));
                 return int(0);
             }
             let a = place(cx, 4)?;
@@ -466,7 +466,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // callers free and clear just before the call (0x0054b9c3, 0x0054ba13): no tables.
             let a = place(cx, 4)?;
             cx.st.write(a, &d(0));
-            reached_bytes(cx, a, "the explosion palette's tables, which both callers of the make free and clear just before it (0x0054b9c3, 0x0054ba13); the walks see them made", 4);
+            reached_bytes(cx, a, Placed("shade-tables-cleared"), 4);
             int(a)
         }
         "shade-jgl" => {

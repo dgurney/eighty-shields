@@ -24,7 +24,7 @@
 use crate::{d, ljust};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::GenError;
-use civ3_gen::state::Where;
+use civ3_gen::state::{Placed, Where};
 use civ3_gen_checks::ranges;
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_stubs::files_stubs::{FS_PROFILE, NPROFILE, PROFILE_ENTRY, PROFILE_KEY, PROFILE_VALUE};
@@ -169,9 +169,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             let size = i64::from_str_radix(size.trim_start_matches("0x"), 16).expect("loader-zeros' size in hex");
             let at = cx.places[name];
             cx.st.write_zeros(at, size);
-            let why = "the loader's zeros, which a static constructor of the C runtime's table finds";
-            ranges::reached(cx.st, Where::Address(at), why, size);
-            ranges::reached(cx.st, Where::Name(format!("g:{name}")), why, 4);
+            ranges::reached(cx.st, Where::Address(at), Placed("static-on-loader-zeros"), size);
+            ranges::reached(cx.st, Where::Name(format!("g:{name}")), Placed("static-on-loader-zeros"), 4);
             if k.base == "static-object" { at } else { 0 }
         }
         _ => unreachable!("{}", k.base),

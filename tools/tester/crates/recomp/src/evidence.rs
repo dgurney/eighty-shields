@@ -9,6 +9,10 @@
 //! sessions or the install's files fails too: those are samples, not bounds
 //! (AGENTS.md, "Evidence, not samples").
 //!
+//! The marks of tools/tester/data/reached.toml, the values outside the record that
+//! the game reaches, cite the code that reaches them in the same way, with no
+//! baseline (#393).
+//!
 //! `recomp evidence <exe> <jgl>` runs the check, and `--prune` drops the baseline's
 //! lines that no longer hold; the tester runs it before every overrides run.
 
@@ -263,6 +267,17 @@ pub enum Claim {
     /// to it or takes its address, and each data slot that holds it, and as for
     /// Input, an address that bears on it.
     Unreached { name: String, entry: u32 },
+}
+
+impl Claim {
+    /// What the claim is about, as messages name it.
+    fn name(&self) -> &str {
+        match self {
+            Claim::Input { name, .. } | Claim::Global { name, .. } | Claim::Unreached { name, .. } => name,
+            Claim::Field { .. } => "a field",
+            Claim::Any => "anything",
+        }
+    }
 }
 
 /// Checks `evidence` for `claim` against the images' code: every address valid, and
@@ -542,6 +557,9 @@ pub struct Tables<'a> {
     pub unrecorded_label: &'a str,
     /// The functions the record of real games has values of.
     pub recorded: &'a BTreeSet<(usize, u32)>,
+    /// reached.toml's marks, and as messages name it.
+    pub reached: &'a BTreeMap<String, crate::reached::Mark>,
+    pub reached_label: &'a str,
 }
 
 /// The kind of unrecorded.toml's claims in the baseline.
@@ -751,10 +769,95 @@ pub fn check_tables(codes: &[Code], t: &Tables) -> Outcome {
         };
         judge(&mut out, file, name, UNREACHED, claim, evidence);
     }
+    check_marks(codes, t, &mut out);
     for ((file, key), (_, line)) in &kept {
         if !seen.contains(&(file.clone(), key.clone())) {
             out.errors.push(format!("evidence-baseline.txt: {file} has no claim {key}: drop the line (--prune)"));
             out.stale.insert(line.clone());
+        }
+    }
+    out
+}
+
+/// The claim of a key of limits.toml's forms that a mark names: `<function>:<input>`
+/// (an input of the function, or with `g:<global>` the global's bytes), `g:<global>`
+/// or `<base>|<field>`. A field the record has no layout of is any valid address's.
+fn mark_claim(t: &Tables, key: &str) -> Option<Claim> {
+    if let Some(g) = key.strip_prefix("g:") {
+        return global_claim(&t.modules, t.layouts, g);
+    }
+    if let Some((base, field)) = key.split_once('|') {
+        return Some(t.layouts.claim(base, field).unwrap_or(Claim::Field { offsets: Vec::new(), places: Vec::new() }));
+    }
+    let (f, input) = key.split_once(':')?;
+    if let Some(g) = input.strip_prefix("g:") {
+        return global_claim(&t.modules, t.layouts, g);
+    }
+    t.modules.iter().find_map(|m| m.overrides.values().find(|ov| ov.name == f)).map(|ov| Claim::Input { name: ov.name.clone(), entry: ov.entry })
+}
+
+/// Checks reached.toml's marks: each has evidence that bears on what it is about (a
+/// kind's, any valid address), and a why that rests on no sample. A mark exists
+/// because the record lacks its values, so its why may say what the record
+/// holds, as a sample: the claim that the game reaches them is the evidence's.
+fn check_marks(codes: &[Code], t: &Tables, out: &mut Outcome) {
+    let file = t.reached_label;
+    for (key, m) in t.reached {
+        out.counts.entry(file.to_owned()).or_default().0 += 1;
+        if let Some(clause) = sample_clause(&m.why) {
+            out.errors.push(format!("{file}: [{key}]'s why rests on a sample, not on the game's code: {clause:?}"));
+        }
+        if let Some((f, input)) = m.arg()
+            && let Some(ov) = t.modules.iter().find_map(|md| md.overrides.values().find(|ov| ov.name == f))
+            && !inputs(ov).iter().any(|(n, _)| n == input)
+        {
+            out.errors.push(format!("{file}: [{key}] names an input that {f} does not have in its overrides.toml"));
+        }
+        let about: Vec<&str> = match m.form {
+            crate::reached::Form::Placed => m.about.iter().map(String::as_str).collect(),
+            crate::reached::Form::Kind => Vec::new(),
+            _ => vec![key.as_str()],
+        };
+        if about.is_empty()
+            && let Err(e) = check(codes, &Claim::Any, &m.evidence)
+        {
+            out.errors.push(format!("{file}: [{key}]'s evidence: {e}"));
+        }
+        for a in about {
+            if a.split_once('|').is_some_and(|(b, f)| t.layouts.claim(b, f).is_none()) {
+                out.unlaid.push(format!("{key} ({a})"));
+            }
+            let claims: Vec<Claim> = match a.strip_prefix("kind:") {
+                Some(kind) => kind_claims(t, kind),
+                None => mark_claim(t, a).into_iter().collect(),
+            };
+            if claims.is_empty() {
+                out.errors.push(format!("{file}: [{key}]'s {a} names no function, global, field or kind of the tables"));
+                continue;
+            }
+            // A kind's inputs are its functions': one that the evidence bears on is enough.
+            let failed: Vec<String> = claims.iter().filter_map(|c| check(codes, c, &m.evidence).err()).collect();
+            if failed.len() == claims.len() {
+                let of = if a == key { String::new() } else { format!(" of {a}") };
+                let e = match failed.as_slice() {
+                    [one] => one.clone(),
+                    _ => format!("no address bears on an input of the kind ({})", claims.iter().map(Claim::name).collect::<Vec<_>>().join(", ")),
+                };
+                out.errors.push(format!("{file}: [{key}]'s evidence{of}: {e}"));
+            }
+        }
+    }
+}
+
+/// The functions with an input of the kind `kind` (its base, `sink-host`), as
+/// claims of their inputs.
+fn kind_claims(t: &Tables, kind: &str) -> Vec<Claim> {
+    let mut out = Vec::new();
+    for m in &t.modules {
+        for ov in m.overrides.values() {
+            if inputs(ov).iter().any(|(_, k)| k.split(':').next() == Some(kind) || k.strip_prefix("table:").is_some_and(|r| r.split(':').nth(1) == Some(kind))) {
+                out.push(Claim::Input { name: ov.name.clone(), entry: ov.entry });
+            }
         }
     }
     out
@@ -787,7 +890,7 @@ pub fn code_of(prog: &Program, module: &crate::module::Module) -> Res<Code> {
 }
 
 /// The check of the repository's tables: limits.toml, civ3/ and jgl/overrides.toml,
-/// the baseline and the record's layouts.
+/// reached.toml, the baseline and the record's layouts.
 pub fn check_repo(codes: &[Code]) -> Res<Outcome> {
     let limits_path = path_str(&data_dir().join("limits.toml"));
     let limits = overrides::parse_table(&read_text(&limits_path)?).map_err(|e| crate::util::RecompileError(format!("{limits_path}: {e}")))?;
@@ -805,6 +908,7 @@ pub fn check_repo(codes: &[Code]) -> Res<Outcome> {
     let recorded = crate::ranges::functions_of(&record)?;
     let unrecorded_path = unrecorded_path();
     let unrecorded = overrides::parse_table(&read_text(&unrecorded_path)?).map_err(|e| crate::util::RecompileError(format!("{unrecorded_path}: {e}")))?;
+    let reached = crate::reached::load()?;
     let t = Tables {
         limits: &limits,
         limits_label: "tools/tester/data/limits.toml",
@@ -814,6 +918,8 @@ pub fn check_repo(codes: &[Code]) -> Res<Outcome> {
         unrecorded: &unrecorded,
         unrecorded_label: UNRECORDED_LABEL,
         recorded: &recorded,
+        reached: &reached,
+        reached_label: "tools/tester/data/reached.toml",
     };
     Ok(check_tables(codes, &t))
 }

@@ -23,9 +23,9 @@
 //! click's place is counted in are the font's.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::state::M32;
+use civ3_gen::state::{M32, Placed};
 use civ3_gen_controls::ui_parts::begin;
-use civ3_gen_core::registry::{KindDecl, Module, ReachedArg};
+use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_cities::city_turn::{deal_item, deal_nodes, query, turn, Item};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_stubs::consts::POPUP_FORM;
@@ -174,7 +174,7 @@ fn hotseat_offers(cx: &mut Cx, from: i64, to: i64) -> R<Vec<Item>> {
     let list = cx.places["players"] + cq::PLAYER_SIZE * from + HOTSEAT_OFFERS + 0x10 * to;
     cx.st.write(list + 4, &words(&[items.len() as i64, head, tail]));
     if !items.is_empty() {
-        reached_bytes(cx, list + 4, "a hotseat game's deal: an offer of a person to another is added to this list (player_hotseat_offer_first, 0x0056b2db; player_hotseat_offer, 0x0056b34b), which the sessions, of one person, never make", 12);
+        reached_bytes(cx, list + 4, Placed("hotseat-offer"), 12);
     }
     Ok(items)
 }
@@ -699,42 +699,9 @@ pub fn module() -> Module {
         KindDecl::new("diplomacy-click-sprite", 1),
         KindDecl::new("diplomacy-click-game", 1),
     ];
-    let mut m = common::module("diplomacy_click", kinds, |cx, k: &Kind, edge| {
+    common::module("diplomacy_click", kinds, |cx, k: &Kind, edge| {
         begin(cx, k);
         value(cx, k.base, edge)
-    });
-    m.reached_args = reached_args();
-    m
+    })
 }
 
-fn signed(v: i64) -> i64 {
-    v as u32 as i32 as i64
-}
-
-/// The arguments that real games reach and the golden master's sessions don't pass, each with what
-/// passes it.
-fn reached_args() -> Vec<ReachedArg> {
-    const CLICK: &str = "window_route_left_up (0x00608b20) passes on the mouse's place on the 1024 by 768 screen, anywhere in the window that held the button, which the form fills, through window_left_up (0x00605a30) to slot 0x74";
-    const PARTNER: &str = "its calls (0x0050ab7e, 0x0050abbb, 0x0050b1ac, 0x0050b313, 0x0050b341, 0x0050b39d, 0x0050b3da, all in 0x00507600) pass the screen's other party (its 0xe98) or the main screen's player (0x0051cac0), each a civilization's slot, 1 to 31, as g:screen_player's limit has the one and the screen's opening (0x00505f40), which leaves where the player chosen is the barbarians, the other";
-    const NODE: &str = "its calls in 0x00507600 (0x0050ab7e, 0x0050abbb, 0x0050b39d, 0x0050b3da; 0x0050b1ac) pass what the call before returned, as often as the deal's head counts items, with no test between them: none once a list ends before its count, which the function tests for itself (0x0051ca04, 0x0051ca35)";
-    const OFFER: &str = "its calls copy an item of a deal in force to a list of offers (0x0050b150 in the diplomacy screen's handler; 0x0043b3cd, 0x0043b44e, 0x00447ecf and 0x00447f56 of deals that end), which a deal's making keeps only of the kinds that last (diplomacy.cpp's item_lasts: 0, 1, 2, 5, 6 and 7): a treaty, a civilization, a resource of the scenario's or gold a turn, and its amount, gold's, which nothing bounds";
-    let row = |function, input, test, why| ReachedArg { function, input, test, why };
-    vec![
-        row("diplomacy_form_handle_left_click", "s0", |v| (0..1024).contains(&signed(v)), CLICK),
-        row("diplomacy_form_handle_left_click", "s1", |v| (0..768).contains(&signed(v)), CLICK),
-        row("player_first_deal_node", "s0", |v| (1..32).contains(&v), PARTNER),
-        row("player_next_deal_node", "s0", |v| (1..32).contains(&v), PARTNER),
-        row("player_remove_deal_node", "s0", |v| (1..32).contains(&v), PARTNER),
-        row("player_next_deal_node", "s1", |v| v == 0, NODE),
-        row("player_remove_deal_node", "s1", |v| v == 0, NODE),
-        row("triple_node_construct", "s0", |v| [0, 1, 2, 5, 6, 7].contains(&v), OFFER),
-        row("triple_node_construct", "s1", |v| signed(v) >= 0, OFFER),
-        row("triple_node_construct", "s2", |v| signed(v) >= 0, OFFER),
-        row(
-            "player_unit_value",
-            "s0",
-            |v| v == 0,
-            "its calls pass a unit's id: that of an offer of the units' category (0x004412e5, 0x00441306, 0x004417d9, 0x004417e6 in player_consider_trade, the offer's item) or a unit's own (0x0043d2bb, 0x0043d2ca: its 0x20), and the first unit made has id 0, one past the last of -1 that the list's reset leaves (0x0056bc60; id_list.cpp's insert)",
-        ),
-    ]
-}

@@ -4,7 +4,7 @@
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::pack::pack_into;
-use civ3_gen::state::M32;
+use civ3_gen::state::{M32, Placed};
 use civ3_gen_core::registry::Module;
 use civ3_gen_stubs::answers;
 use civ3_gen_stubs::guest::{g, l};
@@ -119,7 +119,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // A place on the screen or in the parent, or from its far side.
             let at: i64 = pick(cx, edge, &[0, 40, 300, -1, -200]);
             if at < 0 {
-                reached(cx, if base == "create-y" { "s1" } else { "s0" }, "the controls' makings forward their callers' place (0x00614ac4, 0x00616862, 0x0061c9a1, 0x0061e04d, 0x0061f6b7), and window_set_rect its rectangle's (0x0060221e), with no check; window_create_base counts a negative one from the far side");
+                reached(cx, if base == "create-y" { "s1" } else { "s0" }, Placed("create-place-unchecked"));
             }
             int(at & M32)
         }
@@ -144,7 +144,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let extra = cx.rng.choice(&[0, 0, 0x44, 0x48, 0x4C, 0x800, 0x84C, 0x100000, 0x30000000, 0x40000000, 0x80000000, 0x2000000]);
             let mut flags = base_flags | extra;
             if extra & 0xF2000000 != 0 {
-                reached(cx, "s5", "the controls' makings forward their callers' flags with 0x100000 (0x00614a88, 0x00616821, 0x0061c965, 0x0061e011, 0x0061f67a) and the popups' runs theirs with 0x10000000 and 0x800 (0x00611684, 0x00611738), unchecked");
+                reached(cx, "s5", Placed("create-flags-unchecked"));
             }
             // The parent, which the next argument gives: controls have one.
             let of = if cx.rng.randrange_to(3) == 0 { 0 } else { parent(cx)? };

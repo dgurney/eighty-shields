@@ -27,7 +27,6 @@ pub mod engine_window_drawing;
 pub mod engine_window_parts;
 pub mod engine_window_pointer;
 pub mod engine_windows;
-pub mod exit_inputs;
 
 use civ3_gen_core::registry::Module;
 

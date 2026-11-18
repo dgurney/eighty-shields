@@ -65,7 +65,7 @@ use crate::{get_i32, get_u32, le_words, ljust, pick, put32, slots};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, BIG, DATA, DATA_SIZE, FIXED_SLOTS_END, M32};
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, State, Where};
+use civ3_gen::state::{Placed, Sparse, State, Where};
 use civ3_gen::util::OrdMap;
 use civ3_gen_checks::{invariants, ranges};
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
@@ -176,8 +176,8 @@ pub const TESTED: [i64; 5] = [ARMY, RADAR, INVISIBLE, DETECTS, HIDDEN];
 // The abilities under which player_can_build_unit (0x0056a7c0) asks more than a unit type's tech,
 // race and resources: a king's, an army's and 0x10's.
 pub const ALWAYS_EXCLUDED: i64 = (1 << 0x1D) | (1 << ARMY) | (1 << 0x10);
-// Why a unit has a network game's battle's fields (`mark_reached`).
-const NETWORK_BATTLE: &str = "a network game's battle's opponent, player and byte (civ3/game/fight.cpp, civ3/game/unit_move.cpp)";
+// The reached mark of a unit's fields of a network game's battle.
+const NETWORK_BATTLE: Placed = Placed("network-battle");
 // A great leader's ability (0x13), which its hurry and army ask (unit_commands.cpp,
 // can_hurry_production).
 pub const LEADERS: [i64; 1] = [0x13];

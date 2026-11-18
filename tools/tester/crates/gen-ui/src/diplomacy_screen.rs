@@ -24,7 +24,7 @@
 //! which the AI's words read.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::state::{Sparse, M32};
+use civ3_gen::state::{M32, Placed, Sparse};
 use civ3_gen_checks::invariants;
 use civ3_gen_controls::ui_parts::{begin, font_with};
 use civ3_gen_core::registry::Module;
@@ -227,7 +227,7 @@ fn form_data(cx: &mut Cx, edge: Option<usize>, at: i64) -> R<Sparse> {
         if mem.read(cx.st, at, 32).is_none() {
             let flags: Vec<u8> = (0..32).map(|_| u8::from(cx.rng.random() < 0.05)).collect();
             cx.st.write(at, &flags);
-            reached_bytes(cx, at, "a hotseat game's players' acceptance of each other's deal, which the screen's accept box toggles (player_toggle_hotseat_accepted, 0x0051c940, from the click's handler 0x00507600)", 32);
+            reached_bytes(cx, at, Placed("hotseat-accepted"), 32);
         }
     }
     let techs = mem.read(cx.st, cx.places["scenario_techs"], 4);

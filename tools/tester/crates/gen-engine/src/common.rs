@@ -3,7 +3,7 @@
 
 use civ3_gen::args::Val;
 use civ3_gen::harness::GenError;
-use civ3_gen::state::{Sparse, Where, M32};
+use civ3_gen::state::{M32, Placed, Sparse, Where};
 use civ3_gen_core::registry::{KindDecl, Loop, Module, ValueFn};
 use civ3_gen_core::ui_order::UI_ORDER;
 use civ3_gen_world::cx::Cx;
@@ -43,14 +43,16 @@ pub fn signed(cx: &mut Cx, at: i64) -> i64 {
     word(cx, at) as u32 as i32 as i64
 }
 
-/// A stack input or a global, by its record's name.
-pub fn reached(cx: &mut Cx, input: &str, why: &str) {
-    cx.st.mark_reached(Where::Name(input.to_owned()), why, 4);
+/// A stack input or a global, by its record's name, that reached.toml's mark
+/// `placed:<name>` says the game reaches.
+pub fn reached(cx: &mut Cx, input: &str, mark: Placed) {
+    cx.st.mark_reached(Where::Name(input.to_owned()), mark, 4);
 }
 
-/// Bytes of the state that are an edge case the game reaches.
-pub fn reached_bytes(cx: &mut Cx, at: i64, why: &str, size: i64) {
-    cx.st.mark_reached(Where::Address(at), why, size);
+/// Bytes of the state that reached.toml's mark `placed:<name>` says the game
+/// reaches.
+pub fn reached_bytes(cx: &mut Cx, at: i64, mark: Placed, size: i64) {
+    cx.st.mark_reached(Where::Address(at), mark, size);
 }
 
 /// A table of the slots' callbacks, the driver's random words elsewhere. A slot listed twice

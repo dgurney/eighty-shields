@@ -127,7 +127,7 @@ receipt, or both an `overrides` and a `selfcheck` one, for the pushed tree.
 - **States the game makes.** A new or changed overrides test builds only states a real
   game can produce (the tester's README, "Reachable states" and "Real values"). Every
   run checks the fill, the coverage floor and real games' values, and fails on a
-  finding that `coverage::EXCEPTIONS`, `limits.toml` or `mark_reached` doesn't allow.
+  finding that `coverage::EXCEPTIONS`, `limits.toml` or `reached.toml` doesn't allow.
 - **Evidence, not samples.** A limit, a coverage exception, a claim that a path is
   unreachable, or a replaced planted bug rests on what the game allows: its code, its
   readers' and the editor's bounds, its call sites. What the install's files or the
@@ -140,11 +140,12 @@ receipt, or both an `overrides` and a `selfcheck` one, for the pushed tree.
   and narrowed input cites addresses of that code (`recomp evidence`,
   `tools/tester/README.md`, "Real values").
 - **No blanket waivers.** Every `known::KNOWN`, `coverage::EXCEPTIONS`, `limits.toml` and
-  `mark_reached` entry names its evidence and is as narrow as that evidence allows:
+  `reached.toml` entry names its evidence and is as narrow as that evidence allows:
   only the states where its condition holds, the outputs it explains, the blocks its
   reason makes unreachable. A selfcheck planted bug the states stop catching is fixed
   by reaching its path again, not by swapping the bug, unless the old path is shown
-  unreachable.
+  unreachable. `tools/tester/data/waivers.txt` counts every such table, and every run
+  fails until an added entry raises its count there in the same commit.
 - **Real golden sessions.** A golden-master session starts from a real game's save, set
   up through the game's own actions, and must reach code no other session does. A new
   one goes through the poison experiment (`docs/re/stack.md`, "What the reads change").

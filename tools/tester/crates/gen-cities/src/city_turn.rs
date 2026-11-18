@@ -40,7 +40,7 @@ use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, DATA, ESP0, M32};
 use civ3_gen::pack::choice_bytes;
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, Where};
+use civ3_gen::state::{Placed, Sparse, Where};
 use civ3_gen::templates::ESP_SHIFT;
 use civ3_gen_checks::{invariants, ranges};
 use civ3_gen_core::registry::{CopyRule, Hook, KindDecl, Loop, Module};
@@ -641,7 +641,7 @@ fn quelled(cx: &mut Cx, diffs: i64) {
         let v = cx.rng.choice(&[1, 1, 0, 2, 3, -1, 100]);
         cx.st.write32(at, v);
         if v != 1 {
-            ranges::reached(cx.st, Where::Address(at), "a DIFF record's quelled citizens, which its reader takes unchecked", 4);
+            ranges::reached(cx.st, Where::Address(at), Placed("difficulty-quelled"), 4);
         }
     }
 }
@@ -697,7 +697,7 @@ pub fn city_turn(cx: &mut Cx, a: i64, capital_edge: bool, most: i64, n: i64, typ
     // (0x004b99ff), so 3 stands for them, which the known difference's exact bytes name.
     if cx.ctx.function == "city_do_production" && cx.rng.random() < 0.1 {
         cx.st.write32(a + CITY_ORDER_TYPE, 3);
-        ranges::reached(cx.st, Where::Address(a + CITY_ORDER_TYPE), "a save's city record gives the order unchecked (city_read's first block)", 4);
+        ranges::reached(cx.st, Where::Address(a + CITY_ORDER_TYPE), Placed("saved-order-kind"), 4);
     }
     // Its production queue, for the functions that work on it (the others' draws stay as they were): empty in
     // most games, orders of the world's up to the count, and past it the orders that it held before, or none.
@@ -717,7 +717,7 @@ pub fn city_turn(cx: &mut Cx, a: i64, capital_edge: bool, most: i64, n: i64, typ
         cx.st.write(a + CITY_QUEUE, &queue);
     }
     if propaganda != 0 {
-        ranges::reached(cx.st, Where::Address(a + CITY_PROPAGANDA_UNHAPPY), "a propaganda mission's unhappy faces (civ3/game/espionage_outcomes.cpp)", 4);
+        ranges::reached(cx.st, Where::Address(a + CITY_PROPAGANDA_UNHAPPY), Placed("propaganda-unhappy"), 4);
     }
     for k in 0..3 {
         let v = cx.rng.randrange_to(30);
@@ -1206,7 +1206,7 @@ fn corruption_cities(cx: &mut Cx, world_sizes: i64) {
         let at = world_sizes + WSIZE_SIZE * i + WSIZE_OPTIMAL;
         let v = cx.rng.choice(&[1, 2, 3]);
         cx.st.write32(at, v);
-        ranges::reached(cx.st, Where::Address(at), "a scenario WSIZ record's positive optimal_cities, read without a clamp (biq/world_size.cpp)", 4);
+        ranges::reached(cx.st, Where::Address(at), Placed("world-size-optimal-cities"), 4);
     }
 }
 
@@ -3387,61 +3387,6 @@ fn phase_rival(cx: &mut Cx, edge: Option<usize>) -> R<Val> {
     int(q)
 }
 
-/// Values of the cities' functions' inputs outside the record that callers pass, each with the call sites.
-fn reached_args() -> Vec<civ3_gen_core::registry::ReachedArg> {
-    use civ3_gen_core::registry::ReachedArg;
-    vec![
-        ReachedArg {
-            function: "city_queue_set",
-            input: "s2",
-            test: |v| (0..9).contains(&v),
-            why: "an entry of the queue's nine: the city screen's queue sets the row it shows (city_form_queue_set, 0x0041c274) and the spaceship screen each of its parts' (0x005a51bc, 0x005a5244, 0x005a52b1)",
-        },
-        ReachedArg {
-            function: "city_reset_specialists",
-            input: "s1",
-            test: |v| (0..0x10000).contains(&v),
-            why: "citizen_set_resisting (0x004ac07d) passes the slot of the citizen that begins to resist, of the city's list",
-        },
-        ReachedArg {
-            function: "city_make_specialist",
-            input: "s1",
-            test: |v| (0..3).contains(&v),
-            why: "the citizens' menu passes the specialist the person picks, a CTZN record (city_citizen_menu, 0x004bf4db and 0x004bf625; the network's 0x004783d6)",
-        },
-        ReachedArg {
-            function: "city_improvement_gold",
-            input: "s0",
-            test: |v| (0..256).contains(&v),
-            why: "a BLDG record's index, any of a scenario's: the improvements' popup and the sale pass any building the city has (city_form_improvement_popup, city_add_or_remove_improvement)",
-        },
-        ReachedArg {
-            function: "city_zoom_to",
-            input: "s0",
-            test: |v| v == 0x72 || v == 0x74,
-            why: "the military advisor opens the city screen with 0x72 (civ3/ui/advisor_military_input.cpp) and the culture advisor with 0x74 (civ3/ui/advisor_culture.cpp, culture_advisor_double_click)",
-        },
-        ReachedArg {
-            function: "game_set_wonder_city",
-            input: "s0",
-            test: |v| (0..256).contains(&v),
-            why: "city_add_or_remove_improvement (0x004ad204, 0x004ad81b) passes the wonder it adds or removes, a BLDG record of any index a scenario gives its wonders (the default rules' are 22 to 37)",
-        },
-        ReachedArg {
-            function: "game_set_wonder_built",
-            input: "s0",
-            test: |v| (0..256).contains(&v),
-            why: "city_add_or_remove_improvement (0x004ad211) passes the wonder it adds, a BLDG record of any index a scenario gives its wonders (the default rules' are 22 to 37)",
-        },
-        ReachedArg {
-            function: "bitmap_init",
-            input: "s0",
-            test: |v| (0..=256).contains(&v),
-            why: "city_base_construct (0x004ac6bb, 0x004ac711) passes the scenario's BLDG count, which the section's reader takes from the file, up to the bitmap's 256",
-        },
-    ]
-}
-
 pub fn module() -> Module {
     let worlds = TURN_WORLDS.len() as i64;
     let turn = |base| KindDecl::new(base, worlds).guests(TURN_GUESTS).wide();
@@ -3564,7 +3509,6 @@ pub fn module() -> Module {
                 Ok(())
             },
         }],
-        reached_args: reached_args(),
         copies: vec![
             CopyRule { slot: "territory", names: &[], bases: &["phase-map", "phase-map-id"] },
             CopyRule { slot: "civ", names: CIV_NAMES, bases: CIV_COPYING },

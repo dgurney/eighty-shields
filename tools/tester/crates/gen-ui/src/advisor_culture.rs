@@ -16,7 +16,7 @@
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, ESP0};
-use civ3_gen::state::Sparse;
+use civ3_gen::state::{Placed, Sparse};
 use civ3_gen::templates::ESP_SHIFT;
 use civ3_gen_controls::ui_parts::begin;
 use civ3_gen_core::registry::{Hook, KindDecl, Module, Phase};
@@ -355,7 +355,7 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             let at = cities[*id as usize] + CITY_CULTURE + 4 * player;
             let v = cx.rng.randrange(100_000_000, 2_000_000_000);
             cx.st.write(at, &d(v));
-            reached_bytes(cx, at, "a city's culture past 99999999: it only saturates at the int32's top (city_update_culture, civ3/game/city_culture.cpp)", 4);
+            reached_bytes(cx, at, Placed("city-culture-high"), 4);
         }
         data.put(COLUMN, &words(&[2, 2]));
         data.put(ASCENDING + 4 * 2, &d(0));

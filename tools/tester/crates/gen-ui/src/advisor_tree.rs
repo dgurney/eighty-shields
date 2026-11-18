@@ -9,7 +9,7 @@
 //! - tree-row: a row of the rows, for tech_row_queue; tree-order: its counter; tree-ring: the ring.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::state::Sparse;
+use civ3_gen::state::{Placed, Sparse};
 use civ3_gen_controls::engine_check_box_form::surface_at;
 use civ3_gen_controls::ui_parts::begin;
 use civ3_gen_core::registry::{KindDecl, Module};
@@ -97,8 +97,8 @@ fn eras(cx: &mut Cx) -> R<()> {
 
 /// A ring's start and count, which the record of real games holds few of.
 fn marks(cx: &mut Cx, ring: i64) {
-    reached_bytes(cx, ring + 8, "the start moves on, modulo 256, as each goal is reached (player_research.cpp's pop), and only a click without shift sets it back", 4);
-    reached_bytes(cx, ring + 0xC, "a click queues a tech and each it needs (tech_row_queue), and shift adds to the goals: up to the scenario's techs", 4);
+    reached_bytes(cx, ring + 8, Placed("research-ring-start"), 4);
+    reached_bytes(cx, ring + 0xC, Placed("research-ring-count"), 4);
 }
 
 /// The form's surface at `at` (engine_check_box_form's), its jgl surface with the state its clear asks of it

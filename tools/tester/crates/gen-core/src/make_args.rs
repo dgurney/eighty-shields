@@ -260,7 +260,7 @@ struct Made {
     any_string: bool,
     unit_kinds: HashSet<&'static str>,
     reached_inputs: Vec<(String, &'static str)>,
-    reached_args: Vec<(usize, String, fn(i64) -> bool, &'static str)>,
+    reached_args: Vec<(usize, String, &'static civ3_recomp::reached::Mark)>,
     cfltcvt_guests: Vec<Snip>,
     list_name: Vec<Option<&'static str>>,
     numeric_fns: Arc<NumericFns>,
@@ -592,12 +592,7 @@ pub fn make_args(reg: &'static Registry, s: Spec) -> (IndexedCon, i64) {
     let mut reached_args = Vec::new();
     for (j, (w, (_, k))) in s.inputs.iter().zip(args.iter()).enumerate() {
         let Some(w) = w else { continue };
-        if let Some((test, why)) = reached::kind(k.base) {
-            reached_args.push((j, w.clone(), test, why));
-        }
-        for (test, why) in reached::arg(reg, &s.name, w) {
-            reached_args.push((j, w.clone(), test, why));
-        }
+        reached_args.extend(reached::kind(k.base).into_iter().chain(reached::arg(&s.name, w)).map(|mark| (j, w.clone(), mark)));
     }
     let cfltcvt_guests = if bases.contains(&"cfltcvt-table") {
         objects::CFLTCVT_TABLE.iter().map(|n| s.guests[&format!("copy:{n}")].clone()).collect()
@@ -1547,11 +1542,11 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
         }
         if !name.is_empty() {
             for (w, why) in &m.reached_inputs {
-                st.mark_reached(civ3_gen::state::Where::Name(w.clone()), *why, 4);
+                st.mark_input(w.clone(), why);
             }
-            for (j, w, test, why) in &m.reached_args {
-                if vals[*j].as_int().is_some_and(test) {
-                    st.mark_reached(civ3_gen::state::Where::Name(w.clone()), *why, 4);
+            for (j, w, mark) in &m.reached_args {
+                if vals[*j].as_int().is_some_and(|v| mark.test.passes(v)) {
+                    st.mark_input(w.clone(), &mark.why);
                 }
             }
             if let Some(plan) = &m.plan {

@@ -30,7 +30,7 @@ use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{DATA, DATA_SIZE, FIXED_SLOTS_END, GenError, M32};
 use civ3_gen::layout::Layout;
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, State, Where};
+use civ3_gen::state::{Placed, Sparse, State, Where};
 use civ3_gen_checks::real_biq;
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_world::cx::Cx;
@@ -637,7 +637,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 if data.get_u32(pointer as usize) != 0 {
                     cx.st.mark_reached(
                         Where::Address(at + pointer),
-                        "unit_type_read reads each PRTO list with int_list_read, which allocates its items",
+                        Placed("unit-type-lists"),
                         4,
                     );
                 }
@@ -662,7 +662,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             if TERRAIN.f("unknown_80").get(&data, 0) == 0 {
                 cx.st.mark_reached(
                     Where::Address(at + TERRAIN.offset("unknown_80", 0)),
-                    "terrain_read defaults unknown_80 to 0 when the record ends before it",
+                    Placed("terrain-unknown-80"),
                     4,
                 );
             }

@@ -35,7 +35,7 @@ use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
 use civ3_gen::layout::Layout;
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, State, Where};
+use civ3_gen::state::{Placed, Sparse, State, Where};
 use civ3_gen_checks::real_biq;
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_world::cx::Cx;
@@ -499,8 +499,7 @@ fn record_object(rng: &mut Random, lay: &mut Layout, st: &mut State, name: &str,
         if data.get_u32(*ptr) == 0 && data.get_u32(*cnt) == 0 {
             st.mark_reached(
                 Where::Address(obj + *ptr as i64),
-                "a reader allocates no array for a count of 0 (civ3/game/biq/leader.cpp, counted; map_objects.cpp, the \
-                 city's buildings)",
+                Placed("array-of-none"),
                 4,
             );
         }

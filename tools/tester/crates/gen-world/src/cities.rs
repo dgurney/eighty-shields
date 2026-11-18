@@ -18,7 +18,7 @@ use crate::world::{CITY, CITY_CITIZEN_INDEX, CITY_CITIZEN_RECORD, CITY_FOURCC, C
 use civ3_gen::harness::GenError;
 use civ3_gen::layout::Layout;
 use civ3_gen::random::Random;
-use civ3_gen::state::{M32, Sparse, State, Where};
+use civ3_gen::state::{M32, Placed, Sparse, State, Where};
 
 /// A citizens' list slot of the edge cities: an empty one, a citizen, or an item
 /// whose object is at 0.
@@ -235,8 +235,7 @@ pub fn city_object(
     if timers.is_none() {
         st.mark_reached(
             Where::Address(obj + const { CITY.offset("timers", 0) }),
-            "a city's timers before any storage: the construction empties the vector (civ3/game/city.cpp) and it \
-             grows to the scenario's BLDG count, which the reader takes from the file, 0 among them",
+            Placed("city-timers-empty"),
             4,
         );
     }

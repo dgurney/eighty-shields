@@ -1,6 +1,7 @@
 //! The worlds over a phase-player's: what its government, plague, diplomacy, deals, units, attitude,
 //! espionage and the value of a deal read.
 
+use civ3_gen::state::Placed;
 use super::*;
 use civ3_gen::harness::M32;
 use civ3_gen_checks::{invariants, real_biq};
@@ -1242,7 +1243,7 @@ pub fn government_world(cx: &mut Cx, k: i64, player: i64) -> R<()> {
     cx.st.write32(player + PLAYER_15D0, age);
     cx.st.write32(player + PLAYER_15D4, end);
     if end > 25 {
-        ranges::reached(cx.st, Where::Address(player + PLAYER_15D4), "a science age ends 20 turns after its start", 4);
+        ranges::reached(cx.st, Where::Address(player + PLAYER_15D4), Placed("science-age-end"), 4);
     }
     // 1 once another takes its capital, then 0 after its cities' turns.
     let v = cx.rng.choice(&[0, 0, 1]);
@@ -1306,7 +1307,7 @@ pub fn plague_world(cx: &mut Cx, q: &CityQuery) -> R<()> {
         let drawn = if cx.rng.random() < 0.5 { M32 } else { cx.rng.choice(&[0, 7]) };
         cx.st.write(setup + SETUP_FIELDS, &le_words([first, variation, duration, strength, grace, most, drawn]));
         if later {
-            ranges::reached(cx.st, Where::Address(setup + SETUP_FIELDS), "an ended plague sets the next start to a later year", 4);
+            ranges::reached(cx.st, Where::Address(setup + SETUP_FIELDS), Placed("plague-later-start"), 4);
         }
         most
     } else {
@@ -1318,7 +1319,7 @@ pub fn plague_world(cx: &mut Cx, q: &CityQuery) -> R<()> {
     let occurrences = cx.rng.choice(&[0, 0, 1, any]);
     cx.st.write32(game + GAME_OCCURRENCES, occurrences);
     if occurrences > 1 {
-        ranges::reached(cx.st, Where::Address(game + GAME_OCCURRENCES), "each plague's end counts one, to the setup's most", 4);
+        ranges::reached(cx.st, Where::Address(game + GAME_OCCURRENCES), Placed("plague-occurrences"), 4);
     }
     // The climate's: the game's date (its unit and year), the GAME section's eruption period, the volcanoes' stages
     // (Tile's unknown_34) and the vector of lava, at the size an eruption gives it (mostly).
@@ -1337,22 +1338,22 @@ pub fn plague_world(cx: &mut Cx, q: &CityQuery) -> R<()> {
     let (offline, pbem) = (cx.rng.random() < 0.25, cx.rng.random() < 0.25);
     cx.st.write(game + GAME_OFFLINE_MP, &[offline as u8]);
     cx.st.write(game + GAME_PBEM, &[pbem as u8]);
-    for (at, on, why) in [(game + GAME_OFFLINE_MP, offline, "a hotseat game, of the new game's menu"), (game + GAME_PBEM, pbem, "a play-by-email game, of the new game's menu")] {
+    for (at, on, name) in [(game + GAME_OFFLINE_MP, offline, Placed("hotseat-game")), (game + GAME_PBEM, pbem, Placed("pbem-game"))] {
         if on {
-            ranges::reached(cx.st, Where::Address(at), why, 1);
+            ranges::reached(cx.st, Where::Address(at), name, 1);
         }
     }
     let hotseat = offline || pbem;
     let v = if hotseat { cx.rng.randrange_to(cq::PLAYERS) } else { 0 };
     cx.st.write32(game + GAME_HOTSEAT_PLAYER, v);
     if hotseat {
-        ranges::reached(cx.st, Where::Address(game + GAME_HOTSEAT_PLAYER), "the player whose turn a hotseat game is at", 4);
+        ranges::reached(cx.st, Where::Address(game + GAME_HOTSEAT_PLAYER), Placed("hotseat-player"), 4);
     }
     let words: &[&[u8]] = if hotseat { &[b"\0", b"pw\0", b"other\0"] } else { &[b"\0"] };
     let w = cx.rng.choice(words);
     cx.st.write(game + GAME_MASTER_PASSWORD, w);
     if hotseat {
-        ranges::reached(cx.st, Where::Address(game + GAME_MASTER_PASSWORD), "a hotseat game's passwords", 8);
+        ranges::reached(cx.st, Where::Address(game + GAME_MASTER_PASSWORD), Placed("hotseat-master-password"), 8);
     }
     for j in 0..cq::PLAYERS {
         let base = cx.places["players"] + cq::PLAYER_SIZE * j;
@@ -1363,7 +1364,7 @@ pub fn plague_world(cx: &mut Cx, q: &CityQuery) -> R<()> {
         let w = cx.rng.choice(words);
         cx.st.write(base + PLAYER_PASSWORD, w);
         if hotseat {
-            ranges::reached(cx.st, Where::Address(base + PLAYER_PASSWORD), "a hotseat game's passwords", 8);
+            ranges::reached(cx.st, Where::Address(base + PLAYER_PASSWORD), Placed("hotseat-password"), 8);
         }
     }
     if let Some(&at) = cx.places.get("entered_text") {
@@ -1400,7 +1401,7 @@ pub fn plague_world(cx: &mut Cx, q: &CityQuery) -> R<()> {
         cx.st.write(game + off - 12, &[0; 12]);
         cx.st.write32(game + off, year);
         if later {
-            ranges::reached(cx.st, Where::Address(game + off), "a plague of a later year", 4);
+            ranges::reached(cx.st, Where::Address(game + off), Placed("plague-later-year"), 4);
         }
     }
     let (goods_at, techs) = {
@@ -1452,24 +1453,23 @@ pub fn plague_world(cx: &mut Cx, q: &CityQuery) -> R<()> {
         uq::list_room(cx.st, list, used);
         cx.st.write32(list + 0x18, M32);
     }
-    const PLAGUE: &str = "the plague (world_plague) infects a city where the scenario permits plagues (GAME's permit_plagues; With Plague.biq), whose animation (0xb, world_turn.cpp) it shows";
     for a in &q.cities {
         let infected = cx.rng.choice(&[0u8, 0, 1]);
         cx.st.write(a + CITY_INFECTED, &[infected]);
         if infected != 0 {
-            ranges::reached(cx.st, Where::Address(a + CITY_INFECTED), PLAGUE, 1);
+            ranges::reached(cx.st, Where::Address(a + CITY_INFECTED), Placed("plague-infected"), 1);
         }
         // Its losses to the plague, which each unit the plague kills counts (world_turn.cpp), 0 where it has none.
         let losses = cx.rng.choice(&[0, 0, 1, 5, 25]);
         cx.st.write32(a + CITY_LOSSES, losses);
         if losses != 0 {
-            ranges::reached(cx.st, Where::Address(a + CITY_LOSSES), "each unit the plague kills counts one", 4);
+            ranges::reached(cx.st, Where::Address(a + CITY_LOSSES), Placed("plague-losses"), 4);
         }
         // Its animation's id, as real games' cities have it, or the plague's in an infected city.
         let animation = if infected != 0 && cx.rng.random() < 0.8 { PLAGUE_ANIMATION } else { cx.rng.choice(&[0, 0, 2, -1]) };
         cx.st.write32(a + CITY_ANIMATION, animation);
         if animation == PLAGUE_ANIMATION {
-            ranges::reached(cx.st, Where::Address(a + CITY_ANIMATION), PLAGUE, 4);
+            ranges::reached(cx.st, Where::Address(a + CITY_ANIMATION), Placed("plague-animation"), 4);
         }
     }
     Ok(())

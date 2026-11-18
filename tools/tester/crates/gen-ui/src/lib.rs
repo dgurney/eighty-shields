@@ -3,7 +3,6 @@
 
 pub mod advisor_form;
 pub mod aerial_view;
-pub mod advisor_inputs;
 pub mod advisor_spaceship;
 pub mod advisor_wonders;
 pub mod advisor_military;

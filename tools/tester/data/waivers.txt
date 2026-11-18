@@ -1,0 +1,44 @@
+# The count of each table that lets a difference, an untested path or a value
+# outside the record of real games pass (tools/tester/README.md, "The waiver
+# tables"). Every tester run, the unit tests and `civ3-tester waivers` fail
+# while a table's count differs from its line here, up or down, so that an
+# addition to a table changes this file in the same commit. A rise is a new
+# waiver, which needs its evidence and its reviewer's eye; a fall lowers the
+# count. `civ3-tester waivers --write` writes the counts, and names each
+# table whose count rose.
+#
+# Each line is `<table> <count>`: a Rust table by its name (the entries, and
+# with `:blocks` the blocks they excuse), a data file by its path under
+# tools/tester/, with `:<part>` for a part of it (overrides.toml's functions
+# that keep the original's frame, or some of it; the areas' libraries'
+# unreachable addresses, waived addresses and unhashed output; the
+# evidence baseline's lines of one table).
+
+civ3/overrides.toml:frame 0
+civ3/overrides.toml:keeps 25
+coverage::EXCEPTIONS 222
+coverage::EXCEPTIONS:blocks 1498
+coverage::JGL_EXCEPTIONS 35
+coverage::JGL_EXCEPTIONS:blocks 1642
+data/areas.toml:output 3
+data/areas.toml:unreachable 356
+data/areas.toml:waivers 260
+data/dead-copies.toml 39
+data/evidence-baseline.txt:civ3/overrides.toml 4603
+data/evidence-baseline.txt:jgl/overrides.toml 217
+data/evidence-baseline.txt:limits.toml 436
+data/evidence-baseline.txt:unrecorded.toml 736
+data/heap-reads.toml 21
+data/jgl-areas.toml:output 0
+data/jgl-areas.toml:unreachable 188
+data/jgl-areas.toml:waivers 124
+data/kept.toml:hand-written 20
+data/limits.toml 1254
+data/reached.toml 559
+data/reads.toml 3
+data/stack-reads.toml 6
+data/unrecorded.toml 17
+golden::save::UNSET 23
+jgl/overrides.toml:frame 0
+jgl/overrides.toml:keeps 0
+known::KNOWN 108

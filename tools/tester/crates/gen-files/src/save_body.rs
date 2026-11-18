@@ -34,7 +34,7 @@
 use crate::d;
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
-use civ3_gen::state::{Sparse, Where};
+use civ3_gen::state::{Placed, Sparse, Where};
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_world::cx::Cx;
 use civ3_gen_world::objects;
@@ -384,7 +384,7 @@ fn body(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     cx.st.write32(cx.places["save_minor"], minor & M32);
     if minor < 0 {
         cx.st.mark_reached(Where::Name("g:save_minor".to_owned()),
-            "a corrupt save's minor below 0, which the loader takes (it refuses only 1, load_game 0x005920e0)", 4);
+            Placed("save-minor-corrupt"), 4);
     }
     // The static objects' vtable: their records' write and read; and the network queue's.
     let statics = vtable(cx, &[(8, "save_record_write"), (0xC, "save_record_skip")], 5)?;
@@ -416,7 +416,7 @@ fn body(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         if n < 0 {
             fixed -= n;
             cx.st.mark_reached(Where::Address(p + PLAYER_UNIT_COUNT),
-                "a corrupt save's player's unit count below 0, which the body moves to the game's (0x005901fb)", 4);
+                Placed("save-unit-count-corrupt"), 4);
         }
     }
     let game = cx.places["game"];

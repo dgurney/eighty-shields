@@ -4,7 +4,7 @@
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::pack::{pack_into, unpack1};
-use civ3_gen::state::M32;
+use civ3_gen::state::{M32, Placed};
 use civ3_gen_core::registry::Module;
 use civ3_gen_stubs::answers;
 use civ3_gen_stubs::guest::{g, l, Guest};
@@ -163,7 +163,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let which = [-1, 0][edge_or_randrange(cx, edge, 2)];
             if which == 0 {
                 let at = if cx.ctx.function == "window_draw_frame_to_screen" { "s1" } else { "s0" };
-                reached(cx, at, "0x00605290 draws the first part through slots 0x138 and 0x140 (0x00605317, 0x00605325)");
+                reached(cx, at, Placed("window-first-part"));
             }
             int(which & M32)
         }
@@ -174,7 +174,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // window-tooltip-rect-or-null), and form_blit_rect's one caller passes a local
             // (0x0061b42a).
             if cx.ctx.function == "window_draw_frame_to_screen" && engine_window_parts::edge_zero_or_one_in(cx, edge, 3) {
-                reached(cx, "s0", "slot 0x140's callers 0x00605325 and 0x00602ab8 pass none");
+                reached(cx, "s0", Placed("window-no-rect"));
                 return int(0);
             }
             let r = cx.rng.choice(&SCREEN_RECTS);

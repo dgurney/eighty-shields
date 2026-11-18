@@ -2,7 +2,7 @@
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::pack::{pack, unpack1};
-use civ3_gen::state::M32;
+use civ3_gen::state::{M32, Placed};
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_stubs::answers;
 use civ3_gen_stubs::guest::{g, l, Guest};
@@ -152,7 +152,7 @@ fn font_array(cx: &mut Cx, at: i64, count: i64, live: impl Fn(i64) -> bool) -> R
 
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     if base == "engine-font-query-size" {
-        reached(cx, "s0", "tech chooser56c82b/56c9f0 reads its font size through read_ini_int585b00 and forwards EDI unchanged at56c837/847/857 and56c9fc/ca0c/ca1c; no clamp bounds the INI integer");
+        reached(cx, "s0", Placed("font-size-from-ini"));
         return int(wrapped_or_choice(cx, edge, &[-2147483648, -1, 6, 8, 16, 24, 43, 2147483647]) & M32);
     }
     if matches!(base, "engine-font-table" | "engine-font-table-state" | "engine-font-delete") {
@@ -164,7 +164,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let text = *cx.rng.choice_ref(&[&b""[..], &b"one"[..], &b"one two"[..], &b"two  spaces"[..], &b"longword followed by small words"[..]]);
             let a = string(cx, text)?;
             // The sessions' text pointers fell in a citizen's bytes, a sample: font_text_width measures any string.
-            reached_bytes(cx, a, "a text of any of font_text_width's callers, not a citizen's bytes", text.len() as i64 + 1);
+            reached_bytes(cx, a, Placed("font-text-any"), text.len() as i64 + 1);
             keys(cx).text_length = text.len() as i64;
             int(a)
         }
@@ -187,7 +187,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 // The text adapters' font (their first argument): their callers pass a form's
                 // font (+0x574, +0x578) or their own argument unchecked, and 0x0049f39a passes
                 // none.
-                reached(cx, "s0", "callers pass forms' fonts (+0x574, +0x578) and their own arguments unchecked; 0x0049f39a passes none");
+                reached(cx, "s0", Placed("text-no-font"));
                 return int(0);
             }
             int(font(cx)?)

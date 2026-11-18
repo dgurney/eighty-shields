@@ -647,7 +647,8 @@ enable_testing()
 add_test(NAME areas_done COMMAND "${RECOMP}" report "${CIV3_EXE}" --check)
 add_test(NAME areas_done_jgl COMMAND "${RECOMP}" report "${CIV3_JGL}" --check)
 # The tester's limits and narrowed inputs cite the game's code that bounds them,
-# or are the baseline's from before the check (recomp evidence, #391).
+# or are the baseline's from before the check (recomp evidence, #391), and its
+# reached marks the code that reaches their values (#393).
 add_test(NAME evidence COMMAND "${RECOMP}" evidence "${CIV3_EXE}" "${CIV3_JGL}")
 # One name per address and one address per name, in overrides.toml, the
 # metadata, the tester's tables and the hand-written code's constants (recomp

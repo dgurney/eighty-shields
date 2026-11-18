@@ -322,7 +322,7 @@ fn field_scan_matches_a_plain_loop() {
             st.typed_parts.push((("root".to_owned(), base), vec![(base + 4, base + 40), (base + 60, base + 148)]));
         }
         if k % 2 != 0 {
-            reached(&mut st, Where::Address(base), "a marked byte", 12);
+            st.reached.push((Where::Address(base), 12, "a marked byte"));
         }
         let used = [(base, base + rng.randrange(80, 161))];
         let actual: Vec<(String, String)> = check_none(&mut st, rec, &used, &mut mem).into_iter().map(|(i, w, _)| (i, w)).collect();
@@ -415,7 +415,7 @@ fn repeated_field_findings_stay_with_their_state() {
         let mut st = State::default();
         st.write(at, &pack("<ii", &[first, first + 1]));
         if marked {
-            reached(&mut st, Where::Address(at), "first element's edge case", 4);
+            st.reached.push((Where::Address(at), 4, "first element's edge case"));
         }
         let found = check_none(&mut st, rec, &[], &mut mem);
         assert_eq!(found, [("root[]|value".to_owned(), format!("{expected}, outside 1..1"), false)]);
@@ -462,9 +462,9 @@ fn check_finds_what_no_game_has() {
     st.write(game + 8, &pack("<ii", &[3, 9]));
     let found = check_ecx(&mut st, rec, "pointer:4", 0, &[]);
     assert_eq!(labels(&found), HashSet::from(["ecx pointer:4", "game|turn[]"]));
-    // A value the generator marks as reached passes.
-    reached(&mut st, Where::Address(game + 12), "the game's own", 4);
-    reached(&mut st, Where::Name("ecx".to_owned()), "the game's own", 4);
+    // A value a mark of reached.toml passes passes.
+    st.reached.push((Where::Address(game + 12), 4, "the game's own"));
+    st.reached.push((Where::Name("ecx".to_owned()), 4, "the game's own"));
     assert_eq!(check_ecx(&mut st, rec, "pointer:4", 0, &[]), []);
 }
 

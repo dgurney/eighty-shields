@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{game_place, GenError};
 use civ3_gen::pack::choice_bytes;
-use civ3_gen::state::{Sparse, M32};
+use civ3_gen::state::{M32, Placed, Sparse};
 use civ3_gen_checks::invariants;
 use civ3_gen_checks::memory::Memory;
 use civ3_gen_checks::real_biq;
@@ -2811,7 +2811,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                         reached_bytes(
                             cx,
                             a + size * k as i64 + at + first,
-                            "a telepad list the PRTO reader allocated for a count the file gives (unit_type_read, 0x005e54b0), which the teleport reads",
+                            Placed("telepad-list-read"),
                             4,
                         );
                     }

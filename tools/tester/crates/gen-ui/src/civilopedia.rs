@@ -27,8 +27,7 @@
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::state::Sparse;
 use civ3_gen_controls::ui_parts::{begin, font, list_box_bytes_of, Row};
-use civ3_gen_controls::engine_controls::{mouse_x, mouse_y, MOUSE_WHY};
-use civ3_gen_core::registry::{KindDecl, Module, ReachedArg};
+use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_engine::engine_regions::{self, Regions};
 use civ3_gen_engine::{drawing, engine_menus, engine_surface_text};
@@ -378,72 +377,6 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     }
 }
 
-fn signed32(v: i64) -> i64 {
-    v as u32 as i32 as i64
-}
-
-/// The arguments that real games reach and the golden master's sessions don't pass, each with what
-/// passes it.
-fn reached_args() -> Vec<ReachedArg> {
-    fn row(function: &'static str, input: &'static str, test: fn(i64) -> bool, why: &'static str) -> ReachedArg {
-        ReachedArg { function, input, test, why }
-    }
-    // A place on the Civilopedia's window.
-    fn form_x(v: i64) -> bool {
-        (0..0x2A5).contains(&signed32(v))
-    }
-    fn form_y(v: i64) -> bool {
-        (0..0x2DE).contains(&signed32(v))
-    }
-    fn position(v: i64) -> bool {
-        signed32(v) >= 0
-    }
-    fn bar(v: i64) -> bool {
-        [0, 1].contains(&v)
-    }
-    fn place(v: i64) -> bool {
-        signed32(v) >= 0
-    }
-    const LINK: &str = "the pages pass the places they lay out as they go, unchecked: a running y in a register and an x of its own (0x004cec5b, 0x004cfc35, 0x004d0a0a, 0x004d41cb, 0x004d4e52), the tech's page its boxes' (0x004d1a5c): any place on the form";
-    const ICON: &str = "an entry's small picture is drawn where its callers compute: civilopedia_entry_draw_link passes its own place on (0x004cdc15), a head's list each row's left and top (civ3/ui/list_box_draw.cpp, the row_draw call), a tech's page and the demographics screen places of their own: any place on a form";
-    const ROW: &str = "list_box_draw_row passes its row's rectangle's left and top (civ3/ui/list_box_draw.cpp, the row_draw call): a place in the list's window, which is the head's page's";
-    const BARS: &str = "the ids civilopedia_show gives the form's two scroll bars (civ3/ui/civilopedia.cpp, scroll_bar_create): 0 and 1";
-    const SCROLLED: &str = "a scroll bar tells its parent its position (slot 0xe4 or 0xe8, scroll_bar_input.cpp's tell), which scroll_bar_set_position keeps in the range the page gave it, from 0 to as many rows or columns as there are past what it shows: a count of the game's, which nothing bounds here";
-    const KEY: &str = "window_key_down (0x00605f10) gives slot 0x8c any key the host sends (on_key, hle/src/user32.cpp) with engine_sink_key's bits of shift, control and alt";
-    const BUTTON: &str = "the ids civilopedia_paint gives the form's seven buttons, 0 to 6 (0x004cc193..0x004cc5a5), and Return's and Escape's -1 and -2 (window_key_down, 0x00605f10)";
-    const INDEX: &str = "window_route_left_down passes the index of the link pressed, a region of the surface's links (civ3/engine/window_routing.cpp): the text's markup adds a link only below 40 (surface_render_text_run, 0x005fed8d), and a page one more while the count is no more than 40 (civilopedia_page.h, add_link)";
-    fn link(v: i64) -> bool {
-        (0..=0x28).contains(&v)
-    }
-    const TARGET: &str = "window_route_left_down passes the pressed link's target (civ3/engine/window_routing.cpp), which the text's $LINK gives as a number read from the texts' file, or a page as an entry's place: civilopedia_show_entry bounds it (0x004cbc20)";
-    const COUNT: &str = "the Civilopedia's count of entries, which the head's page passes (0x004d637a): the 20 that civilopedia_read adds (17 heads and three terrains) and the scenario's records' counts, which their readers take from the file";
-    let mut out = vec![
-        row("civilopedia_scrolled", "s0", bar, BARS),
-        row("civilopedia_scrolled", "s1", position, SCROLLED),
-        row("window_scroll_tracked", "s0", bar, BARS),
-        row("window_scroll_tracked", "s1", position, SCROLLED),
-        row("civilopedia_key", "s1", |v| (1..=0xff).contains(&(v & 0xfff8_ffff)), KEY),
-        row("civilopedia_button", "s0", |v| (-2..=6).contains(&signed32(v)), BUTTON),
-        row("civilopedia_follow", "s0", link, INDEX),
-        row("civilopedia_follow_key", "s0", link, INDEX),
-        row("civilopedia_follow", "s1", place, TARGET),
-        row("tagged_list_box_set_up", "s1", |v| signed32(v) >= 20, COUNT),
-        row("civilopedia_entry_draw_link", "s0", form_x, LINK),
-        row("civilopedia_entry_draw_link", "s1", form_y, LINK),
-        row("civilopedia_section_draw_row", "s3", form_x, ROW),
-        row("civilopedia_section_draw_row", "s4", form_y, ROW),
-    ];
-    for function in ["civilopedia_click", "civilopedia_move"] {
-        out.push(row(function, "s0", mouse_x, MOUSE_WHY));
-        out.push(row(function, "s1", mouse_y, MOUSE_WHY));
-    }
-    for function in ["civilopedia_concept_icon", "civilopedia_section_icon"] {
-        out.push(row(function, "s0", form_x, ICON));
-        out.push(row(function, "s1", form_y, ICON));
-    }
-    out
-}
-
 pub fn module() -> Module {
     let guests = common::distinct(&[&["thiscall0", "thiscall1", "thiscall2", "thiscall3", "cdecl1", "art_size"][..], &engine_surface_text::guests()].concat());
     let kinds = vec![
@@ -473,10 +406,8 @@ pub fn module() -> Module {
         KindDecl::new("pedia-section-number", SECTIONS as i64),
         KindDecl::new("pedia-form-memory", 1).wide(),
     ];
-    let mut m = common::module("civilopedia", kinds, |cx, k: &Kind, edge| {
+    common::module("civilopedia", kinds, |cx, k: &Kind, edge| {
         begin(cx, k);
         value(cx, k.base, edge)
-    });
-    m.reached_args = reached_args();
-    m
+    })
 }

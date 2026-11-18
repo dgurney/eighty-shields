@@ -72,9 +72,6 @@ pub fn module() -> Module {
   joins each list at its label's place, so a new label needs its joins there, and it panics
   on a list it doesn't join. A guest carries its own `.returns(..)`. Whether a function is
   stubbed or copied decides every test's closure.
-- `reached_args`: `ReachedArg`s, values of a function's argument outside the record of
-  real games that the game passes, each with the caller that passes it as its `why`. The
-  others are in `src/reached.rs`.
 - `init`: what `generate()` does first for the module, given the game's directory and a
   directory for its data.
 
@@ -107,7 +104,7 @@ with them the default run's recorded known-difference counts and the coverage.
 States must be ones the game can make: `tools/tester/README.md`, "Reachable states" and
 "Real values". Every run checks the fill, the coverage floor and real games' values, and
 fails on a finding that `crates/tester/src/coverage_table.rs`, `data/limits.toml` or a
-`State::mark_reached` doesn't allow. Each such allowance rests on the game's code and call
+`tools/tester/data/reached.toml` doesn't allow. Each such allowance rests on the game's code and call
 sites, and is as narrow as that evidence allows (`AGENTS.md`, "What tests must hold to").
 
 A tester run takes the machine's lock and every CPU, so run the groups you touch:
@@ -122,5 +119,7 @@ CIV3_DIR=$PWD/../../game_gog CIV3R_OVERLAY=<scratch> target/release/civ3-tester 
 A new kind's tests should compare states, not traps (the README, "What counts as
 compared"). A new world's objects join the invariants through `invariants::register`; a
 value outside the record that the game does reach is marked with
-`st.mark_reached(Where::Address(a), why, 4)`, `why` its evidence. Before pushing, the whole
+`st.mark_reached(Where::Address(a), Placed("<name>"), 4)`, with the mark `placed:<name>`
+of `tools/tester/data/reached.toml` that gives its evidence; a value of an input that
+callers pass gets a mark of the input there, with a test of its values. Before pushing, the whole
 suite and `civ3-tester selfcheck` run from a frozen copy (`AGENTS.md`, "Checkpoints").

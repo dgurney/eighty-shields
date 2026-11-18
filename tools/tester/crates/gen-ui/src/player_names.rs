@@ -14,7 +14,7 @@
 //!   masculine and feminine titles, the feminine sometimes empty as in the game's own rules.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::state::Sparse;
+use civ3_gen::state::{Placed, Sparse};
 use civ3_gen_cities::city_turn::{CIV_COPIED, CIV_SIZE, CIV_TEXTS};
 use civ3_gen_core::registry::{CopyRule, KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
@@ -84,7 +84,7 @@ fn civilizations(cx: &mut Cx, n: i64, getters: bool) -> R<i64> {
     }
     let at = place_sparse(cx, &data)?;
     for off in genders {
-        reached_bytes(cx, at + off, "a RACE record's gender, which its reader takes unchecked", 4);
+        reached_bytes(cx, at + off, Placed("race-gender"), 4);
     }
     cx.st.write(cx.places["scenario_civilizations"], &d(at));
     Ok(at)

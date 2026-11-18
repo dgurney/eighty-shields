@@ -32,7 +32,7 @@
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
-use civ3_gen::state::{State, Where};
+use civ3_gen::state::{Placed, State, Where};
 use civ3_gen_checks::ranges;
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_rules::sections::{array, random_array};
@@ -96,10 +96,10 @@ struct SwapPlace(i64);
 // The citizens' art, through its specialists' sprites (civ3/include/civ3/ui/scenario_art.h).
 const CITIZEN_ART_SIZE: i64 = 0x8070;
 
-// Why the object's bytes are zeros, outside what the games' walks of the built object saw.
-const ZEROS: &str = "the static constructor (0x004c8d70) builds the object on the loader's zeros, before WinMain";
-// Why a job's record holds no job: its first build's (map_base_construct's first loop, 0x005f3ac4).
-const NO_JOB: &str = "a worker job's record built for no job (-1), before its own index (0x005f3b62)";
+// The reached mark of the object's bytes as zeros, outside what the games' walks of the built object saw.
+const ZEROS: Placed = Placed("scenario-loader-zeros");
+// The reached mark of a job's record that holds no job: its first build's (map_base_construct's first loop, 0x005f3ac4).
+const NO_JOB: Placed = Placed("scenario-job-unset");
 
 // The advisors' sprites: their pictures (by advisor, era and mood) and backgrounds
 // (AdvisorsForm::pictures, ::backgrounds), each as sprite_construct leaves it.

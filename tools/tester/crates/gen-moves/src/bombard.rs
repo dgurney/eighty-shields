@@ -4,7 +4,7 @@
 use crate::unit_move::{self, read_bytes, MOVE_GUESTS};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
-use civ3_gen::state::{State, Where};
+use civ3_gen::state::{Placed, State, Where};
 use civ3_gen_checks::ranges;
 use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};
 use civ3_gen_units::city_queries::{self as cq, CityQuery, Table};
@@ -222,7 +222,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             // The replay's coordinates are samples. An order can target any valid map tile within its weapon's range,
             // including row/column 0.
             for slot in ["s0", "s1"] {
-                ranges::reached(cx.st, Where::Name(slot.into()), "a valid strike target selected on the world's map (unit_check_bombard_target and the strike order)", 4);
+                ranges::reached(cx.st, Where::Name(slot.into()), Placed("strike-target"), 4);
             }
             if cx.ctx.function == "unit_nuke" && cx.rng.random() < 0.5 {
                 sdi_world(cx, None);
@@ -236,7 +236,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
                 ranges::reached(
                     cx.st,
                     Where::Name(if base == "air-x" { "s2" } else { "s3" }.into()),
-                    "an interception at the bomber's valid map tile, passed by unit_try_flying_over_tile (0x005c68a0) to fighter_air_combat",
+                    Placed("interception-tile"),
                     4,
                 );
             }

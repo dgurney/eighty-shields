@@ -21,33 +21,29 @@ const FOURCCS: [&[u8; 4]; 27] = [
 const MAX_SIZE: usize = 0x200000;
 const MAGIC: &[u8] = b"CIV3\0\x1a";
 
+/// A record's FOURCC, its size and the inclusive ranges of its unset bytes.
+pub type Unset = (&'static [u8; 4], usize, &'static [(usize, usize)]);
+
 /// The bytes of a record's data that come from memory the game never set, by FOURCC
-/// and size (a record's parts share its FOURCC): what the heap poison changed in the
-/// golden master's and the stack audit's saves (docs/re/heap.md, "The saves").
+/// and size (a record's parts share its FOURCC), as inclusive ranges: what the heap
+/// poison changed in the golden master's and the stack audit's saves
+/// (docs/re/heap.md, "The saves"). tools/tester/data/waivers.txt counts the ranges.
+pub static UNSET: &[Unset] = &[
+    (b"AIBS", 0x14, &[(0x11, 0x13)]),
+    (b"CITY", 0x10, &[(0x09, 0x0b)]),
+    (b"CITY", 0x88, &[(0x09, 0x0b), (0x34, 0x37), (0x40, 0x47), (0x49, 0x4b), (0x81, 0x83)]),
+    (b"CITY", 0x94, &[(0x03, 0x17)]),
+    (b"CTPG", 0x10, &[(0x09, 0x0b)]),
+    (b"CTZN", 0x12c, &[(0x03, 0x107)]),
+    (b"DATE", 0x54, &[(0x01, 0x3f)]),
+    (b"RPLE", 0x0a, &[(0x07, 0x09)]),
+    (b"TILE", 0x24, &[(0x02, 0x03), (0x1d, 0x1d)]),
+    (b"TILE", 0x80, &[(0x76, 0x77)]),
+    (b"UNIT", 0x1d8, &[(0x3e, 0x3f), (0x49, 0x4b), (0x55, 0x8f), (0xa0, 0x19f), (0x1ac, 0x1af), (0x1bd, 0x1bf), (0x1c9, 0x1c9), (0x1ce, 0x1cf)]),
+];
+
 fn unset_of(tag: &[u8], size: usize) -> &'static [(usize, usize)] {
-    match (tag, size) {
-        (b"AIBS", 0x14) => &[(0x11, 0x13)],
-        (b"CITY", 0x10) => &[(0x09, 0x0b)],
-        (b"CITY", 0x88) => &[(0x09, 0x0b), (0x34, 0x37), (0x40, 0x47), (0x49, 0x4b), (0x81, 0x83)],
-        (b"CITY", 0x94) => &[(0x03, 0x17)],
-        (b"CTPG", 0x10) => &[(0x09, 0x0b)],
-        (b"CTZN", 0x12c) => &[(0x03, 0x107)],
-        (b"DATE", 0x54) => &[(0x01, 0x3f)],
-        (b"RPLE", 0x0a) => &[(0x07, 0x09)],
-        (b"TILE", 0x24) => &[(0x02, 0x03), (0x1d, 0x1d)],
-        (b"TILE", 0x80) => &[(0x76, 0x77)],
-        (b"UNIT", 0x1d8) => &[
-            (0x3e, 0x3f),
-            (0x49, 0x4b),
-            (0x55, 0x8f),
-            (0xa0, 0x19f),
-            (0x1ac, 0x1af),
-            (0x1bd, 0x1bf),
-            (0x1c9, 0x1c9),
-            (0x1ce, 0x1cf),
-        ],
-        _ => &[],
-    }
+    UNSET.iter().find(|(t, s, _)| t.as_slice() == tag && *s == size).map_or(&[], |(_, _, r)| r)
 }
 
 // PKWARE DCL's codes, as zlib's blast.c writes them: run lengths of code lengths,

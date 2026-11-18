@@ -7,7 +7,7 @@
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::DATA;
-use civ3_gen::state::{Sparse, M32};
+use civ3_gen::state::{M32, Placed, Sparse};
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_stubs::answers;
 use civ3_gen_stubs::guest::{g, l, ret_n, Guest};
@@ -530,10 +530,10 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "audio-state" => {
             if function.starts_with("sound_device_") || function.starts_with("sound_wave_device_") || function.starts_with("sound_midi_device_")
                 || matches!(function.as_str(), "sound_wave_manager_destroy" | "sound_midi_manager_destroy") {
-                reached(cx, "g:sound_initialized", "device creation/initialization precedes sound_initialized=1 in SoundOpenDevice5f9c50, while successful startup retains its device; shutdown clears initialized and the device before process-static destruction; Bink queries GetDirectSound even after NoSound/SDL startup failure");
+                reached(cx, "g:sound_initialized", Placed("sound-device-state"));
             }
             if matches!(function.as_str(), "sound_object_create" | "sound_wave_load" | "sound_amb_load" | "sound_wave_deferred_load") {
-                reached(cx, "g:sound_initialized", "SDL audio-device failure leaves sound uninitialized; interface loading still invokes CreateSound via WaveLoad5faa1a, which returns1 without creating an inner");
+                reached(cx, "g:sound_initialized", Placed("sound-uninitialized-load"));
             }
             return int(w.initialized);
         }
@@ -573,40 +573,40 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "audio-create-name" => {
             let kind = wrapped_or_choice(cx, edge, &[1, 5, 8]);
             cx.ctx.set(CreateType(kind));
-            reached(cx, "s1", "WaveLoad5faa1a and AMBLoad5fbb0c pass a filename; map music536112 passes NULL for its playlist");
+            reached(cx, "s1", Placed("sound-create-name"));
             return int(if kind == 8 { 0 } else { w.filename });
         }
         "audio-create-type" => {
-            reached(cx, "s2", "WaveLoad5faa1a creates type1, AMBLoad5fbb0c creates type5, and map music536112 creates type8");
+            reached(cx, "s2", Placed("sound-create-type"));
             return int(cx.ctx.get::<CreateType>().unwrap().0);
         }
         "audio-filename" => return int(w.filename),
         _ => {}
     }
     if base == "audio-volume" {
-        reached(cx, if function == "sound_mixer_set_volume" { "s1" } else { "s0" }, "Unchecked INI main/music/effects integers reach MixerSetVolume (54f58d,54f5bc) and interface sample SetVolume (536704) before its channel is assigned");
+        reached(cx, if function == "sound_mixer_set_volume" { "s1" } else { "s0" }, Placed("sound-volume-from-ini"));
     }
     if base == "audio-pan" {
-        reached(cx, "s0", "4d7f11 passes CRT rand()%127-63; rand includes zero and 126");
+        reached(cx, "s0", Placed("sound-pan-random"));
     }
     if base == "audio-pitch" {
-        reached(cx, "s0", "589a70 caps floor(Player.score*.004f) only above 13; 58a05d multiplies its signed index by 1000 with wrap, then float 1/14, permitting both pitch clamps");
+        reached(cx, "s0", Placed("sound-pitch-score"));
     }
     if base == "audio-time" && function == "sound_set_stream_position" {
-        reached(cx, "s0", "402597 passes unsigned FLC totalMilliseconds/frames (u32 at6c/u16 at62), with no upper bound and zero when no FLC; divisor one permits every u32");
+        reached(cx, "s0", Placed("sound-stream-position"));
     }
     if base == "audio-time" && function == "sound_set_fade_time" {
-        reached(cx, "s0", "proxy constructor5f9f3d sets1000; FadeOut callers pass2000/3000/5000 through the same virtual setter");
+        reached(cx, "s0", Placed("sound-fade-time"));
     }
     if base == "audio-channel-index" && function == "sound_mixer_disabled" {
-        reached(cx, "s0", "Play5fa6f4 checks the proxy channel; MixerAdd assigns music0 or effects1");
+        reached(cx, "s0", Placed("sound-mixer-channel"));
     }
     if base == "audio-channel-index" && matches!(function.as_str(), "sound_mixer_enable" | "sound_mixer_disable") {
-        reached(cx, "s0", "preferences effects/music callbacks at588d70/588ec0 enable/disable channel1/0");
+        reached(cx, "s0", Placed("sound-preferences-channel"));
     }
     match base {
         "audio-external-position" => {
-            reached(cx, "s0", "402597 synchronizes AMB playback to FLC frames; a u16 frame count allows indices0..65534");
+            reached(cx, "s0", Placed("sound-external-position"));
             return int(match edge {
                 Some(e) => [0, 1, 31, 63, 255, 1023, 65534][e % 7],
                 None => cx.rng.randrange_to(65535),

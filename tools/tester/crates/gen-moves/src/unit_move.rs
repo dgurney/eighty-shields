@@ -5,7 +5,7 @@ use civ3_gen::args::{Kind, Val, Where as ArgWhere};
 use civ3_gen::harness::{GenError, GenResult, ESP0, M32, SLOT_GOODS};
 use civ3_gen::pack::choice_bytes;
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, State, Where};
+use civ3_gen::state::{Placed, Sparse, State, Where};
 use civ3_gen::templates::ESP_SHIFT;
 use civ3_gen_checks::memory::Memory;
 use civ3_gen_checks::{invariants, ranges, real_biq};
@@ -83,9 +83,9 @@ const OUTPOST: i64 = 1 << 31;
 // The colonies' and victory locations' lists (id_list.h) and their objects: a location's place as
 // words.
 const COLONIES: i64 = 6;
-// Why the players and the game have more of the colonies, airbases, radar towers and outposts than
-// the sessions built (`mark_reached`).
-const BUILT: &str = "the players build as many as they like";
+// The reached mark of the players' and the game's counts of colonies, airbases, radar towers and
+// outposts past what the sessions built.
+const BUILT: Placed = Placed("places-built");
 const PLACES: i64 = 4;
 const PLACE_SIZE: usize = 0x2C;
 const PLACE_X: usize = 0x24;
@@ -384,8 +384,8 @@ const PLAYER_DIFFICULTY: i64 = 0x30;
 const PLAYER_CULTURE_TOTAL: i64 = 0x183C;
 const PLAYER_CAPITAL_LOSS: i64 = 0x15C8;
 const DIFF_QUELLED: i64 = 0x78;
-// Why a RULE section's unit or resource is any record (`mark_reached`).
-const RULE_RECORD: &str = "a scenario's RULE section names any of its PRTO and GOOD records (biq_rules_read, 0x005e78e0)";
+// The reached mark of a RULE section's unit or resource of any record.
+const RULE_RECORD: Placed = Placed("rule-records");
 // A scenario's CITY record: its name of 24 bytes at 2, and its buildings' array at 0x20.
 const SCEN_CITY_NAME: usize = 0x02;
 const SCEN_CITY_NAME_SIZE: usize = 0x18;
@@ -1351,7 +1351,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let b514 = cx.rng.choice(&[0u8, 1]);
     cx.st.write(game + GAME_514, &[b514]);
     if b514 != 0 {
-        ranges::reached(cx.st, Where::Address(game + GAME_514), "the GAME constructor's 1 (game.h, unknown_514)", 1);
+        ranges::reached(cx.st, Where::Address(game + GAME_514), Placed("game-flag-514"), 1);
     }
     if let Some(a) = cx.places.get("game_setup_respawn_flag") {
         cx.st.write32(*a, cx.rng.choice(&[0, 1, 1]));
@@ -1971,7 +1971,7 @@ fn air(cx: &mut Cx) -> R<()> {
         let (x, y) = if recon { cx.rng.choice(&around) } else { (-1, -1) };
         cx.st.write(v + UNIT_RECON, &dwords(&[x, y]));
         if recon {
-            ranges::reached(cx.st, Where::Address(v + UNIT_RECON), "an air recon's tile, with its status bit (unit_air_recon, 0x005c74a0)", 8);
+            ranges::reached(cx.st, Where::Address(v + UNIT_RECON), Placed("air-recon-tile"), 8);
         }
     }
     for name in ["scenario_air_intercept_chance", "scenario_stealth_intercept_chance"] {
@@ -2156,7 +2156,7 @@ fn found(cx: &mut Cx) -> R<()> {
     let governor = cx.rng.random() < 0.5;
     cx.st.write32(game + GAME_PREFERENCES, preferences | if governor { CAPITAL_GOVERNOR } else { 0 });
     if !governor {
-        ranges::reached(cx.st, Where::Address(game + GAME_PREFERENCES), "the preferences with the capital's governor off (conquests.ini's, game.h)", 4);
+        ranges::reached(cx.st, Where::Address(game + GAME_PREFERENCES), Placed("governor-off"), 4);
     }
     let flags = read32(cx.st, game + unit_commands::GAME_FLAGS) & !(DEFENDED_GAMES | FLAG_GAMES);
     let mode = cx.rng.choice(&[0, 0, 0x400, 0x4000, 0x20000, DEFENDED_GAMES]);
@@ -2665,7 +2665,7 @@ fn found_value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
                     cx.st.write32(lst + 0x14, n);
                 }
                 cx.st.write32(lst + 0x10, n - 1);
-                ranges::reached(cx.st, Where::Address(lst + 0x10), "a game of 512 cities, the most (civ3/game/city_founding.cpp, most_cities)", 8);
+                ranges::reached(cx.st, Where::Address(lst + 0x10), Placed("most-cities"), 8);
                 return Ok(M32);
             }
             Ok(match e {
@@ -2922,12 +2922,12 @@ fn capture(cx: &mut Cx, edge: Option<usize>) -> R<()> {
     let offline = if cx.rng.random() < 0.9 { 0 } else { 1 };
     cx.st.write(game + GAME_OFFLINE_MP, &[offline]);
     if offline != 0 {
-        ranges::reached(cx.st, Where::Address(game + GAME_OFFLINE_MP), "a hot seat or e-mail game (game.h, is_offline_mp)", 1);
+        ranges::reached(cx.st, Where::Address(game + GAME_OFFLINE_MP), Placed("hotseat-game"), 1);
     }
     let last = cx.rng.choice(&[PLAYERS - 1, PLAYERS - 1, 1, 31]);
     cx.st.write32(game + GAME_LAST_PLAYER, last);
     if last == 31 {
-        ranges::reached(cx.st, Where::Address(game + GAME_LAST_PLAYER), "a game of all 32 players", 4);
+        ranges::reached(cx.st, Where::Address(game + GAME_LAST_PLAYER), Placed("all-players"), 4);
     }
     for name in ["game_setup_auto_place_kings", "game_setup_place_captured_units"] {
         if let Some(a) = cx.places.get(name) {
@@ -3043,7 +3043,7 @@ fn capture(cx: &mut Cx, edge: Option<usize>) -> R<()> {
         let losses = if infected != 0 { cx.rng.choice(&[1, 2, 5]) } else { 0 };
         cx.st.write32(ctpg + 0x2C, losses);
         if infected != 0 && c == city {
-            ranges::reached(cx.st, Where::Address(city + CITY_CTPG_28), "a city that a plague infects (world_plague, 0x004f5250)", 1);
+            ranges::reached(cx.st, Where::Address(city + CITY_CTPG_28), Placed("plague-infected"), 1);
         }
     }
     cx.st.write(city + CITY_NAME, &name_field(cx.rng.choice(&CITY_NAMES)));
@@ -3743,7 +3743,7 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
                 let v = cx.rng.randrange_to(2);
                 cx.st.write32(at, v);
                 if v != 0 {
-                    ranges::reached(cx.st, Where::Address(at), "a network game's person whose cities build on (unknown_130c, the city's slot 0x58)", 1);
+                    ranges::reached(cx.st, Where::Address(at), Placed("network-builds-on"), 1);
                 }
             }
             // The sea lookup callbacks return the first three landmasses. Put a large sea among them, so naval
@@ -4323,7 +4323,7 @@ fn teleport_to(cx: &mut Cx, q: &Query, edge: Option<usize>) -> R<i64> {
         let v = read32(cx.st, own + unit_commands::TYPE_ACTIONS + 4) | 0x8000;
         cx.st.write32(own + unit_commands::TYPE_ACTIONS + 4, v);
         let pad_kind = read32(cx.st, pad + uq::UNIT_TYPE);
-        unit_commands::int_list(cx, own + unit_commands::TYPE_TELEPADS, &[pad_kind], unit_commands::TELEPADS)?;
+        unit_commands::int_list(cx, own + unit_commands::TYPE_TELEPADS, &[pad_kind], Some(unit_commands::TELEPADS))?;
         cx.st.write32(pad + uq::UNIT_DAMAGE, 0);
         let (px, py) = read_place(cx.st, pad + uq::UNIT_X);
         let range = ((px - q.x).abs() + (py - q.y).abs()).max(1) + cx.rng.choice(&[0, 0, 2]);
@@ -4367,7 +4367,7 @@ fn stealth_player(cx: &mut Cx, q: &Query, m: &WorldMap, edge: Option<usize>) -> 
         let mut targets: Vec<i64> = there.iter().map(|t| t.1).collect();
         targets.sort_unstable();
         targets.dedup();
-        unit_commands::int_list(cx, own + unit_commands::TYPE_STEALTH, &targets, "")?;
+        unit_commands::int_list(cx, own + unit_commands::TYPE_STEALTH, &targets, None)?;
     }
     let e = edge.unwrap_or_else(|| pick(cx.rng, &[6.0, 1.0]));
     let owners: Vec<i64> = there.iter().map(|t| read32(cx.st, t.0 + uq::UNIT_OWNER)).collect();

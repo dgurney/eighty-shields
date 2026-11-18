@@ -48,7 +48,7 @@ use crate::place_sparse;
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, Where};
+use civ3_gen::state::{Placed, Sparse, Where};
 use civ3_gen_checks::{ranges, real_biq};
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_world::cx::Cx;
@@ -220,12 +220,8 @@ fn buildings(cx: &mut Cx, n: i64, techs: i64) -> R<()> {
     }
     let a = put_array(cx, &recs, BUILDING_SIZE, BUILDING_READ, "scenario_buildings")?;
     for at in more {
-        let why = if GAINS.iter().any(|g| at % BUILDING_SIZE == *g) {
-            "the BLDG reader (biq_building_read, 0x005dffe9 and 0x005e000e) takes the gains from the file unchecked, and the editor offers every building"
-        } else {
-            "the BLDG reader (biq_building_read, 0x005dff40) takes the flags from the file unchecked"
-        };
-        ranges::reached(cx.st, Where::Address(a + at), why, 4);
+        let name = if GAINS.iter().any(|g| at % BUILDING_SIZE == *g) { Placed("building-gains") } else { Placed("building-flags") };
+        ranges::reached(cx.st, Where::Address(a + at), name, 4);
     }
     cx.st.write32(cx.places["scenario_building_count"], n);
     Ok(())
@@ -245,8 +241,7 @@ fn types(cx: &mut Cx, n: i64, techs: i64) -> R<()> {
     }
     let a = put_array(cx, &recs, TYPE_SIZE, TYPE_READ, "scenario_unit_types")?;
     for i in more {
-        let why = "the PRTO reader (unit_type_read, 0x005e54b0) takes the AI strategies from the file unchecked";
-        ranges::reached(cx.st, Where::Address(a + TYPE_SIZE * i + TYPE_AI_STRATEGIES), why, 4);
+        ranges::reached(cx.st, Where::Address(a + TYPE_SIZE * i + TYPE_AI_STRATEGIES), Placed("unit-type-strategies"), 4);
     }
     cx.st.write32(cx.places["scenario_unit_type_count"], n);
     Ok(())
@@ -396,8 +391,7 @@ fn value(cx: &mut Cx, k: &Kind, _edge: Option<usize>) -> R<Val> {
             data.put_u32(at, a);
         }
         if !started {
-            let why = "the trade network's static constructor leaves its arrays none (trade_net_initialize), as the exit finds them when no game started";
-            ranges::reached(cx.st, Where::Address(cx.places["trade_net"]), why, TRADE_NET_SIZE as i64);
+            ranges::reached(cx.st, Where::Address(cx.places["trade_net"]), Placed("trade-net-unstarted"), TRADE_NET_SIZE as i64);
         }
         return Ok(Val::Bytes(data));
     }
@@ -410,8 +404,7 @@ fn value(cx: &mut Cx, k: &Kind, _edge: Option<usize>) -> R<Val> {
         }
         let a = put_array(cx, &recs, ERA_SIZE, ERA_READ, "scenario_eras")?;
         if none {
-            let why = "the ERAS reader (biq_era_read, 0x005e1790) takes the researchers' count unchecked";
-            ranges::reached(cx.st, Where::Address(a + ERA_SIZE * era as i64 + ERA_RESEARCHER_COUNT), why, 4);
+            ranges::reached(cx.st, Where::Address(a + ERA_SIZE * era as i64 + ERA_RESEARCHER_COUNT), Placed("era-researchers"), 4);
         }
         return Ok(Val::Int(cx.places["scenario"]));
     }

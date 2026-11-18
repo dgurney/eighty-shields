@@ -17,7 +17,7 @@
 //!   section's list, on the list's window, or on the Civilopedia's page that shows it as a link.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::state::Sparse;
+use civ3_gen::state::{Placed, Sparse};
 use civ3_gen_controls::ui_parts::begin;
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_checks::real_biq;
@@ -541,7 +541,7 @@ fn spot(cx: &mut Cx) -> R<Spot> {
     if cx.ctx.function == "civilopedia_worker_job_icon" {
         let (across, down) = (cx.rng.randrange_to(4), cx.rng.randrange_to(3));
         if across > 1 {
-            reached(cx, "s0", "civilopedia_tech_page lays the worker jobs that a tech allows four to a row, 0x64 apart from 0x85 (0x004d1fb8, 0x004d200d): every job whose record requires the tech, which the scenario's file gives each job; the games' techs allowed two at most");
+            reached(cx, "s0", Placed("tech-page-jobs"));
         }
         return Ok(Spot { x: 0x85 + 0x64 * across, y: 0x227 + 0x32 * down, window: form });
     }

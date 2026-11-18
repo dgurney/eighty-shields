@@ -30,7 +30,7 @@
 //! - start-renderer, start-map: the map's renderer and the scenario's map, which the start-up passes.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::state::Sparse;
+use civ3_gen::state::{Placed, Sparse};
 use civ3_gen_controls::ui_parts::begin;
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
@@ -92,13 +92,10 @@ fn constructed_list(cx: &mut Cx, name: &str) {
     cx.st.write(at + 4, &words(&fields));
     // The real games' walks of the lists all come after the start-up, which gives them their slots,
     // their capacity of 100 and the tiles' units' no_unit of -1.
-    const WHY: &str = "a list by id before the start-up: its static constructor (0x00537c00 and the others) \
-                       leaves it without slots and capacity (and the tiles' units' no_unit 0, 0x00537cff), \
-                       which the start-up, the game's first code after them, replaces";
-    reached_bytes(cx, at + 4, WHY, 4);
-    reached_bytes(cx, at + 0x14, WHY, 4);
+    reached_bytes(cx, at + 4, Placed("list-before-start-up"), 4);
+    reached_bytes(cx, at + 0x14, Placed("list-before-start-up"), 4);
     if name == "tile_units" {
-        reached_bytes(cx, at + 0x18, WHY, 4);
+        reached_bytes(cx, at + 0x18, Placed("list-before-start-up"), 4);
     }
 }
 

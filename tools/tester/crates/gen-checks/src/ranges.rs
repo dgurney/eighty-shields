@@ -40,8 +40,10 @@
 //! holds those values, which the sessions, all of the default rules, never had.
 //!
 //! A value outside the record that the game reaches all the same is an edge
-//! case, which the generator that makes it marks with `reached`, with its reason
-//! (README, "Reachable states"); the check passes it.
+//! case, which a mark of tools/tester/data/reached.toml gives with its evidence:
+//! one of an input that make_args applies, or one that the generator that makes
+//! the value names with `reached` (README, "Reachable states"); the check passes
+//! it.
 //!
 //! The check is part of every run of the overrides suite: it fails the tests
 //! whose states have a value outside the record that neither a limit nor a
@@ -54,7 +56,7 @@ use std::sync::OnceLock;
 
 use civ3_gen::args::{Kind, Val, Where as ArgWhere};
 use civ3_gen::harness::{self, game_place, ABS_SIZE, IMAGE_BASE};
-use civ3_gen::state::{State, Where, M32};
+use civ3_gen::state::{Placed, State, Where, M32};
 use civ3_gen::toml::{self, Value};
 use civ3_gen::util::float_text;
 
@@ -825,13 +827,13 @@ pub fn recorded_outside(rec: Option<&Record>, name: &str, where_: Option<&str>, 
     }
 }
 
-/// Marks a value of the state as an edge case the game reaches, for the reason
-/// `why` (a comment of the generator's, said shortly): at an address of the
-/// state, `size` bytes of it, or an input of the function by its record's name
-/// (eax, ecx, edx, s<n> for the n-th stack dword, g:<global>).
-pub fn reached(st: &mut State, at: Where, why: &str, size: i64) {
-    assert!(!why.is_empty(), "an edge case the game reaches says how it reaches it");
-    st.mark_reached(at, why, size);
+/// Marks a value of the state as an edge case the game reaches, by the name of
+/// tools/tester/data/reached.toml's mark `placed:<name>`, which gives its reason
+/// and evidence: at an address of the state, `size` bytes of it, or an input of
+/// the function by its record's name (eax, ecx, edx, s<n> for the n-th stack
+/// dword, g:<global>).
+pub fn reached(st: &mut State, at: Where, mark: Placed, size: i64) {
+    st.mark_reached(at, mark, size);
 }
 
 fn marked_input(st: &State, at: &str) -> bool {
