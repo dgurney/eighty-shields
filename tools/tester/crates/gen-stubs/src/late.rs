@@ -902,8 +902,8 @@ fn late_0(t: &mut Tables) {
         // The bombard's animation draws from rand (0x005caf80's own call), whose seed the rules draw from too;
         // no tested function draws from rand after it (civ3-tester draws), so its stub makes none.
         (0x005631b0, "player_count_aggression", World), (0x005caf80, "unit_bombard_animation", World),
-        (0x005b3ab0, "unit_can_pillage", Answer), (0x005b4dc0, "unit_destroy_tile_improvements", World),
-        (0x005b3040, "unit_set_state", Model), (0x005bef00, "unit_score_kill", World), (0x005bbbc0, "unit_despawn", World),
+        (0x005b3ab0, "unit_can_pillage", Answer),
+        (0x005b3040, "unit_set_state", Model), (0x005bbbc0, "unit_despawn", World),
         (0x005c3510, "unit_check_bombard_target", Answer), (0x005c1410, "unit_bombard_tile", World),
         (0x004c1590, "city_destroy_building", World), (0x004ba230, "city_remove_population", World),
         (0x004c0c70, "city_bombard_defence", Answer), (0x004c1000, "city_naval_bombard_defence", Answer),
@@ -1118,7 +1118,6 @@ fn late_0(t: &mut Tables) {
         // game_popup.cpp:50, screen_statics.cpp:815, picker.cpp:402,
         // list_part.cpp:146) and read none of it after.
         (0x005f78d0, "arena_destruct", World),
-        (0x005b8b50, "unit_after_win", World),
         (0x005c59b0, "unit_disembark", World),
         // Its callers read none of the passengers after it: unit_step and
         // unit_teleport return its result (unit_move.cpp:806,1095), the
@@ -1177,7 +1176,6 @@ fn late_0(t: &mut Tables) {
         (0x004b3220, "city_has_improvements", Answer),
         (0x004c11e0, "city_air_defence", Answer),
         (0x0052c7a0, "path_finder_in_range", Answer),
-        (0x004a4520, "fighter_air_combat", World),
         // The two draw from rand, whose seed the rules draw from too: their animation's constructor
         // (animation_construct, 0x00402270). No tested function draws from rand after them (civ3-tester
         // draws), so their stubs make none of those draws.
@@ -1416,7 +1414,7 @@ fn late_1(t: &mut Tables) {
     ]);
     t.stubs_list(&[
         (0x005b2f10, "unit_set_escortee", World), (0x0044ce50, "unit_find_transport", Answer),
-        (0x0044e610, "unit_ai_wait_for_escorts", World), (0x005b34c0, "unit_found_city", World),
+        (0x005b34c0, "unit_found_city", World),
         (0x005b39d0, "unit_join_city", World), (0x005c5110, "unit_load", World),
         (0x005676c0, "player_optimal_city_count", Answer), (0x0044d450, "unit_site_unclaimed", Answer),
         (0x005d7180, "map_food_yield_at", Answer), (0x005d75f0, "map_shield_yield_at", Answer),
@@ -1442,7 +1440,7 @@ fn late_1(t: &mut Tables) {
 
 fn late_2(t: &mut Tables) {
     t.stubs_list(&[
-        (0x004a46a0, "fighter_finish_air_combat", World), (0x005c9f10, "unit_animate_air_combat", Output),
+        (0x005c9f10, "unit_animate_air_combat", Output),
     ]);
     // The strike order's effects and animations are compared as calls; each
     // rewritten callee is checked as a root, with its real queries and RNG.

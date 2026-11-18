@@ -5877,7 +5877,7 @@ args = ["ecx=fighter", "battle-unit", "query-direction", "battle-rival"]
 globals = { map = "map-world", multiplayer_state = "one-of:0,1,4,5", nearest_city_steps = "one-of:0,5,6,7", "mp_object+0x3a268" = "mp-queue", path_opposite = "image", direction_next = "image", direction_previous = "image" }
 returns = "al"
 # Few states get as far as a retreat or a network game's death.
-states = 2048
+states = 4096
 level = "native"
 
 # What it calls besides the set-up's and bombardment's: a unit's attack

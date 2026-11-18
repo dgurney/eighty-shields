@@ -304,7 +304,6 @@ fn game_stubs_0_1(t: &mut Tables) {
     t.game("player_count_aggression", g(2, rl(&["ret 8"])).this().game());
     t.game("unit_bombard_animation", g(3, rl(&["ret 12"])).this().game().bytes(&[2]));
     t.game("unit_can_pillage", g(2, rl(&["ret 8"])).this().game());
-    t.game("unit_destroy_tile_improvements", g(4, rl(&["ret 16"])).this().game());
     // A unit's orders: no orders (0) as the game's set_state always gives
     // them (civ3/game/unit_move.cpp), its destination, path and job cleared,
     // so that a loop on its orders (a person's exploration in a network
@@ -314,7 +313,6 @@ fn game_stubs_0_1(t: &mut Tables) {
         "mov dword ptr [ecx+0xb0], -1", "mov dword ptr [ecx+0xb4], -1", "mov dword ptr [ecx+0x1c0], 0",
         "mov dword ptr [ecx+0x54], 0", "mov dword ptr [ecx+0x58], -1", "mov dword ptr [ecx+0x64], 0", "1:", "ret 4"]))
         .this().game());
-    t.game("unit_score_kill", g(2, rl(&["ret 8"])).this().game());
     // A unit's despawn lowers its owner's count of each of the first twenty strategies of its type,
     // not below 0 (player_unit_type_lost, which it always reaches: civ3/game/unit_life.cpp), which
     // the review of a player's units reads after each disband (player_turn.cpp's above_quarter).
@@ -532,12 +530,11 @@ fn game_stubs_0_3(t: &mut Tables) {
     t.game("map_city_site_blocked", g(4, rl(&["ret 16"])).this().game());
     t.game("map_near_fresh_water", g(3, rl(&["ret 12"])).this().game());
     // What the moves call (civ3/game/unit_move.cpp) that works on the rest
-    // of the game: a won battle's end, a transport left, passengers set
-    // down, a unit added to an army, the network game's messages and battle,
-    // the main screen's redraw and look-up, a declaration of war, a leader's
-    // gender and title, a city taken, a flag's unit spawned, a race's
-    // player, a palace's upgrade and the radar tower's and outpost's removal.
-    t.game("unit_after_win", g(3, rl(&["ret 12"])).this().game());
+    // of the game: a transport left, passengers set down, a unit added to an
+    // army, the network game's messages and battle, the main screen's
+    // redraw and look-up, a declaration of war, a leader's gender and title,
+    // a city taken, a flag's unit spawned, a race's player, a palace's
+    // upgrade and the radar tower's and outpost's removal.
     // Off its transport, as the game's: a transport's passengers set down
     // one by one until none is left to (unit_disembark_passengers).
     t.game("unit_disembark", g(2, cat(&[&l(&["mov dword ptr [ecx+0x60], -1"]), &RESULT,
@@ -636,14 +633,12 @@ fn game_stubs_0_5(t: &mut Tables) {
     t.game("outpost_place", g(4, rl(&["ret 16"])).this().game());
     // What the transport and air missions call (unit_air.cpp): the main
     // screen's watch of a unit, a city's improvements and air defence, the
-    // path finder's reach, the air combat, the animations, a vector's range
-    // error and the network game's messages.
+    // path finder's reach, the animations, a vector's range error and the
+    // network game's messages.
     t.game("main_screen_watches_unit_at", g(3, rl(&["ret 12"])).this().game());
     t.game("city_has_improvements", g(0, rl(&["ret"])).this().game());
     t.game("city_air_defence", g(0, rl(&["ret"])).this().game());
     t.game("path_finder_in_range", g(5, rl(&["ret 20"])).this().game());
-    t.game("fighter_air_combat", g(4, rl(&["ret 16"])).this().game());
-    t.game("fighter_finish_air_combat", g(5, rl(&["ret 20"])).this().game().bytes(&[4]));
     t.game("unit_animate_air_combat", g(4, rl(&["ret 16"])).this().game().bytes(&[3]));
     t.game("unit_animate_interception", g(2, rl(&["ret 8"])).this().game());
     t.game("unit_animate_strike", g(2, rl(&["ret 8"])).this().game());

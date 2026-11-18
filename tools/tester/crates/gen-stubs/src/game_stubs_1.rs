@@ -368,14 +368,13 @@ fn game_stubs_1_4(t: &mut Tables) {
     t.game("city_recompute_happiness", g(0, rl(&["ret"])).this().game());
     t.game("player_best_tech_from", g(1, rl(&["ret 4"])).this().game());
     // And what the settlers call (#214): an escort let go, a transport
-    // looked for, the wait for escorts, a city founded and joined, the unit
-    // disbanded and loaded.
+    // looked for, a city founded and joined, the unit disbanded and
+    // loaded.
     t.game("unit_set_escortee", g(1, rl(&["ret 4"])).this().game());
     // A transport is none or a unit of the moves' world (marks::unit_move::TRANSPORT),
     // as the queue's bit 0 says.
     t.game("unit_find_transport", g(2, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jnz 5f"]),
         &world_object(unit_move::TRANSPORT), &l(&["5:", "ret 8"])])).this().game());
-    t.game("unit_ai_wait_for_escorts", g(0, rl(&["ret"])).this().game());
     // A city founded: none, or the world's (HUT_CITY), as the queue's bit 0
     // says.
     t.game("unit_found_city", g(2, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jnz 5f"]),

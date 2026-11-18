@@ -247,7 +247,13 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
                 _ => air.y,
             }
         }
-        "bombard-unit" => make_world(cx, edge, false)?,
+        "bombard-unit" => {
+            let u = make_world(cx, edge, false)?;
+            if uq::CREDIT_READERS.contains(&cx.ctx.function.as_str()) {
+                uq::credit_reads(cx, unit_rules(cx.ctx))?;
+            }
+            u
+        }
         "bombard-direction" => {
             let e = edge.unwrap_or_else(|| pick(cx.rng, &[1.0, 1.0, 1.0, 12.0]));
             let any = cx.rng.randrange(1, 9);
@@ -441,28 +447,7 @@ fn credit_world(cx: &mut Cx) -> R<i64> {
     let hp = read32(cx.st, levels + uq::EXPR_SIZE * level + uq::EXPR_HP) + read32(cx.st, t + uq::TYPE_HIT_POINT_BONUS);
     let damage = read32(cx.st, winner + UNIT_DAMAGE).min(hp - 1);
     cx.st.write32(winner + UNIT_DAMAGE, damage);
-    let leader = cx.rng.randrange_to(r.n);
-    cx.st.write32(cx.places["scenario_battle_created_unit"], leader);
-    let mut counts = vec![vec![0i64; r.n as usize]; 32];
-    for u in &units {
-        let (o, k) = (read32(cx.st, u + 0x34), read32(cx.st, u + 0x40));
-        counts[o as usize][k as usize] += 1;
-    }
-    let (players, counts_global) = (cx.places["players"], cx.places["players_unit_type_counts"]);
-    for (p, row) in counts.iter().enumerate() {
-        let bytes: Vec<u8> = row.iter().flat_map(|n| (*n as i16).to_le_bytes()).collect();
-        let a = place(cx, &bytes)?;
-        let p = p as i64;
-        cx.st.write32(players + uq::PLAYER_SIZE * p + 0x15F0, a);
-        cx.st.write32(counts_global + uq::PLAYER_SIZE * p, a);
-    }
-    for i in 0..r.n {
-        let t = r.types + TYPE_SIZE * i;
-        let enslaves = if cx.rng.random() < 0.4 { M32 } else { cx.rng.randrange_to(r.n) };
-        cx.st.write32(t + 0xF4, enslaves);
-        let action = read32(cx.st, t + 0xAC) & !0x40000;
-        cx.st.write32(t + 0xAC, action | if cx.rng.random() < 0.5 { 0x40000 } else { 0 });
-    }
+    uq::credit_reads(cx, r)?;
     if cx.ctx.get::<CreditLoser>().is_some() {
         let t = r.types + TYPE_SIZE * kind;
         let v = read32(cx.st, t + 0xAC) | 0x40000;
@@ -718,6 +703,9 @@ fn air_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     cx.st.write32(list + uq::NO_UNIT, M32);
     uq::list_room(cx.st, list, 2);
     cx.ctx.set(Air { rival: aircraft[1], x: positions[1].0, y: positions[1].1 });
+    if uq::CREDIT_READERS.contains(&cx.ctx.function.as_str()) {
+        uq::credit_reads(cx, rules)?;
+    }
     Ok(aircraft[0])
 }
 

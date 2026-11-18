@@ -1526,6 +1526,9 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     if !["found-unit", "found-owner", "found-city"].iter().any(|k| cx.ctx.unit_kinds.contains(*k)) {
         ai_turn(cx);
     }
+    if uq::CREDIT_READERS.contains(&cx.ctx.function.as_str()) {
+        uq::credit_reads(cx, r)?;
+    }
     Ok(u)
 }
 

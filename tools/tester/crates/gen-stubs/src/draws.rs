@@ -7,7 +7,9 @@
 //! stub's draws: exactly those the function makes where its arguments or the globals
 //! decide them, else as a bit of its answer says (the queue's value, which stands for what
 //! the callers' worlds do not hold), as many as the function makes on the path its entry
-//! names. An entry without draws says why the function makes none in its callers' states.
+//! names, or for a function that can draw several times there, one and as many more as other
+//! bits of it say (`Several`). An entry without draws says why the function makes none in its
+//! callers' states.
 //!
 //! The draws are helpers.rs's: a step of the game's generator (`game_draws`) or a call of
 //! rand (`rand_draw`). They keep every register, so they go before the stub's own code,
@@ -23,6 +25,10 @@ use crate::tables::Tables;
 pub enum How {
     /// `n` draws where bit `bit` of the queue's value is set.
     Bit(u32, usize),
+    /// Where its generator's bit of the queue's value is set, one draw and as many more as
+    /// that generator's count bits of it say, up to `most`: for a function that draws once
+    /// or several times on a path its callers' worlds do not hold.
+    Several(u32),
     /// `n` draws in every call.
     Always(usize),
     /// As many draws as the dword argument at [esp+off], where it is above 0.
@@ -62,6 +68,12 @@ use How::*;
 // what it answers.
 const GAME_BIT: u32 = 5;
 const RAND_BIT: u32 = 6;
+// The bits that count a `Several`'s draws beyond its first: 8 to 15 for the game's generator,
+// 16 to 23 for rand's.
+const GAME_COUNT: u32 = 8;
+const RAND_COUNT: u32 = 16;
+// The most draws a `Several` makes beyond its first: all its count's eight bits.
+const MANY: u32 = 0xff;
 
 /// The draws that a stub of a function's network game's poll would skip: mp_poll
 /// (0x00495a70) runs only in a network game (is_multiplayer) and draws only while it
@@ -141,38 +153,63 @@ pub const DRAWS: &[Draw] = &[
     d("espionage_expose_spy", "game", Bit(GAME_BIT, 1),
         "one draw where its city and its own capital are, a second on a success (espionage_outcomes.cpp:591, 203)"),
     // Combat and units.
-    d("fighter_air_combat", "game", Bit(GAME_BIT, 1),
-        "one draw a round until a side's last hit point goes (air_combat.cpp:70), none where neither can fight: one \
-         for a first round that ends it"),
-    d("mp_fight", "game", Bit(GAME_BIT, 1),
-        "the network game's queued attacks fought (fighter_fight's rounds' draws), none while it waits (its object's \
-         0x3a) or holds none: a fight of one round"),
-    d("unit_ai_wait_for_escorts", "game", Bit(GAME_BIT, 1),
-        "its attack of a tile can fly over it, which draws once (unit_attack_tile, unit_try_flying_over_tile)"),
-    d("unit_destroy_tile_improvements", "game", Bit(GAME_BIT, 1),
-        "a bombard's roll draws once a shot up to its rate of fire (fighter_bombard_roll, bombard.cpp:168)"),
-    d("unit_after_win", "game", Bit(GAME_BIT, 1),
-        "the units it captures, or a city's, can cost a defender its life (unit_capture_units, unit_despawn): \
-         one draw of such a path"),
-    d("unit_score_kill", "game", Bit(GAME_BIT, 1),
-        "a promotion draws once for a unit below elite (combat_credit.cpp:91)"),
-    d("unit_despawn", "game", Bit(GAME_BIT, 1),
-        "only where its owner is eliminated (player_check_elimination: a city of one razed, its one draw) or a \
-         passenger or flag moves"),
-    d("unit_despawn", "rand", Bit(RAND_BIT, 1),
-        "a flag going home makes its unit at the capital (unit_life.cpp:651, player_spawn_at_capital): the unit's \
-         animation draws once (animation_construct, 0x00402270)"),
-    d("unit_move", "game", Bit(GAME_BIT, 1),
-        "a goody hut on its new tile (unit_move.cpp:135, player_take_goody_hut: player_hut_kind's draw)"),
-    d("unit_move", "rand", Bit(RAND_BIT, 1),
-        "a flag brought to its capital makes its unit there (unit_move.cpp:139, flag_home): one animation's draw"),
-    d("unit_rebase", "rand", Bit(RAND_BIT, 1),
-        "its move (unit_move) with a passenger's flag to the capital: one animation's draw"),
-    d("player_spawn_unit", "game", Bit(GAME_BIT, 1),
-        "the unit's move onto its tile takes a goody hut there (unit_move.cpp:135): player_hut_kind's draw"),
+    // A network game's battles, which its callers queue (unit_move.cpp:565, the attack of a person's unit), run
+    // apart from the move that queues them.
+    d("mp_fight", "game", Several(MANY),
+        "only in a network game, where its one caller calls it for a person's attack (unit_move.cpp:565, after \
+         unit_id_list_append of the attacker): none where the session's object waits (0x00469b81, +0x3a with its \
+         argument 0, which the caller passes) or holds no buffer of tiles (+0x2164, 0x00469ba5) or holds no \
+         attack, else each queued attack's battle (fighter_fight: a draw a round until a side falls, and the kill \
+         credit's): the session's queue, which no world holds"),
+    // A tile's attack outside a city or colony (unit_finds.cpp:658): an aircraft's flight over it
+    // (unit_finds.cpp:674), and a bombard's pillage (unit_finds.cpp:708, fighter_bombard_roll).
+    d("unit_attack_tile", "game", Custom(attack_tile),
+        "an aircraft (its type's class 2) flies over the tile first (unit_try_flying_over_tile, unit_air.cpp:546): \
+         a city's SAMs' chance and roll, a draw for each of up to four enemy guns until one hits, one for each \
+         enemy interceptor in range until one goes up, then its air combat's rounds and kill credit, as many as \
+         the tile's and the map's units and the draws themselves give; a bombard (its third argument) with a \
+         bombard strength rolls once a shot up to its rate of fire until one hits (bombard.cpp:168, wins_one), \
+         none where the tile has nothing to pillage. None on a city's or colony's tile (unit_finds.cpp:658), which \
+         the bit stands for with the rest. Its tested callers that draw after it (unit_ai_wait_for_escorts' \
+         pillage, ai_units.cpp:2617) pass no bombard"),
+    d("unit_despawn", "game", Several(MANY),
+        "only through what it calls: its owner's elimination check unless told to keep the landmass or be quiet \
+         (unit_life.cpp:735, player_check_elimination: the cities razed, a draw a citizen, a city given, the game's \
+         end), and the same for each passenger that goes down with it (unit_life.cpp:693) or the move of one set \
+         down (unit_life.cpp:695), and its flags' new units' moves onto their tiles (unit_life.cpp:651, 658, 666), \
+         as unit_move's entry says. The other units, cities and players decide it"),
+    d("unit_despawn", "rand", Several(MANY),
+        "a flag going home or staying makes a unit (unit_life.cpp:651, 658, 666; player_spawn_unit), whose \
+         animation draws once (animation_construct, 0x00402270), and an elimination's notices their titles \
+         (player_check_elimination), for it and each passenger that goes down with it"),
+    d("unit_move", "game", Several(MANY),
+        "a goody hut on its new tile, taken by its passengers' moves first (unit_move.cpp:625) or by it \
+         (unit_move.cpp:719; none for the barbarians): player_hut_kind's draw, then its outcome's (unit_finds.cpp: \
+         a map's reveal draws once a tile around, a city's people, a tech's chance, a unit's type), which the map \
+         and the player decide"),
+    d("unit_move", "rand", Several(MANY),
+        "a flag brought to its capital or a victory location makes its unit there (unit_move.cpp:740, 769, \
+         flag_home: player_spawn_at_capital's new unit's animation), and a goody hut's outcome its units' \
+         animations and its popups' titles"),
+    d("unit_rebase", "game", Several(MANY),
+        "only through its move onto (x, y) (unit_air.cpp:446, unit_move): unit_move's draws, as its entry says"),
+    d("unit_rebase", "rand", Several(MANY),
+        "only through its move onto (x, y) (unit_air.cpp:446, unit_move): unit_move's draws, as its entry says"),
+    d("player_spawn_unit", "game", Several(MANY),
+        "the unit's move onto its tile (unit_spawn.cpp:342, unit_move) takes a goody hut there: unit_move's \
+         draws, as its entry says"),
     d("player_spawn_unit", "rand", IfAnswer(1),
         "the unit it makes constructs its animation, which draws once (unit_base_construct, animation_construct, \
-         0x00402270)"),
+         0x00402270). Its tested callers that draw after it make units in cities (city_do_upkeep, city_set_up), \
+         where a goody hut's outcome would draw more: none is left on a tile a unit founded a city on, and the \
+         stub leaves out one that a scenario's file puts on a city's tile"),
+    // A flag's unit made at its player's capital (unit_finds.cpp:514) in a flag game (the game's flags 0x24000)
+    // by a player in the game with a city.
+    d("player_spawn_at_capital", "game", Custom(at_capital),
+        "only where it makes the unit (unit_finds.cpp:516-522: a player in the game, the game's flags 0x24000, a \
+         city): the unit's move onto the capital's tile (player_spawn_unit, unit_move), which takes a goody hut \
+         there as unit_move's entry says, and a scenario's file may put one on a city's tile"),
+    d("unit_animate_air_combat", "game", Never, POLL),
     d("unit_set_escortee", "rand", Never, SHAKE),
     d("unit_set_state", "rand", Never, SHAKE),
     d("animator_play_unit", "rand", Never, SHAKE),
@@ -307,6 +344,47 @@ fn bit_of(generator: &str) -> u32 {
     if generator == "game" { GAME_BIT } else { RAND_BIT }
 }
 
+// Where the generator's bit is set, one draw and as many more as its count bits say, up to
+// `most`. The labels are 40 and 41 for the game's, 42 and 43 for rand's.
+fn some(generator: &str, most: u32) -> Vec<String> {
+    let (bit, shift, label) = if generator == "game" { (GAME_BIT, GAME_COUNT, 40) } else { (RAND_BIT, RAND_COUNT, 42) };
+    let mut out = l_owned(&[&format!("test eax, {:#x}", 1u32 << bit), &format!("jz {}f", label + 1), "push ecx",
+        "mov ecx, eax", &format!("shr ecx, {shift}"), &format!("and ecx, {most:#x}"), "inc ecx", &format!("{label}:")]);
+    out.extend(draws(generator, 1));
+    out.extend(l_owned(&["dec ecx", &format!("jnz {label}b"), "pop ecx", &format!("{}:", label + 1)]));
+    out
+}
+
+// A tile's attack (unit_attack_tile, ecx the unit, its third argument the bombard): for an
+// aircraft (its type's class at 0x9c, 2), its flight's draws as `Several` gives them; else for a
+// bombard of a type with a bombard strength (0x48), as many shots as the count bits say, up to
+// its rate of fire (0x6c), where the bit is set; none for another unit.
+fn attack_tile(_: &str) -> Vec<String> {
+    let mut out = l_owned(&["push edx", "mov edx, dword ptr [ecx+0x40]", "imul edx, edx, 0x138",
+        "add edx, dword ptr [{scenario_unit_types}]", "cmp dword ptr [edx+0x9c], 2", "pop edx", "jne 44f"]);
+    out.extend(some("game", MANY));
+    out.extend(l_owned(&["jmp 45f", "44:", "cmp dword ptr [esp+12], 0", "je 45f",
+        &format!("test eax, {:#x}", 1u32 << GAME_BIT), "jz 45f", "push ecx", "push edx", "mov edx, dword ptr [ecx+0x40]",
+        "imul edx, edx, 0x138", "add edx, dword ptr [{scenario_unit_types}]", "cmp dword ptr [edx+0x48], 0", "je 39f",
+        "mov ecx, eax", &format!("shr ecx, {GAME_COUNT}"), "and ecx, 0xff", "inc ecx", "cmp ecx, dword ptr [edx+0x6c]",
+        "jle 38f", "mov ecx, dword ptr [edx+0x6c]", "38:", "test ecx, ecx", "jle 39f", "37:"]));
+    out.extend(game_draws(1));
+    out.extend(l_owned(&["dec ecx", "jnz 37b", "39:", "pop edx", "pop ecx", "45:"]));
+    out
+}
+
+// A flag's unit at a capital (player_spawn_at_capital, ecx the player): only for a player in
+// the game's players (its id, 0x1c, in the game's bits at 0x68) in a flag game (the game's
+// flags at 0x24, 0x24000) with a city (its count at 0x194): the spawn's move's draws as
+// `Several` gives them.
+fn at_capital(generator: &str) -> Vec<String> {
+    let mut out = l_owned(&["push edx", "mov edx, dword ptr [ecx+0x1c]", "and edx, 31", "bt dword ptr [{game}+0x68], edx",
+        "pop edx", "jnc 44f", "test dword ptr [{game}+0x24], 0x24000", "jz 44f", "cmp dword ptr [ecx+0x194], 0", "jle 44f"]);
+    out.extend(some(generator, MANY));
+    out.push("44:".to_owned());
+    out
+}
+
 fn on_bit(generator: &str, n: usize) -> Vec<String> {
     let bit = bit_of(generator);
     let label = 60 + bit;
@@ -429,6 +507,10 @@ pub fn apply(t: &mut Tables) {
                 let at = after_result(stub, body);
                 insert(stub, body, at, on_bit(e.generator, n));
             }
+            Several(most) => {
+                let at = after_result(stub, body);
+                insert(stub, body, at, some(e.generator, most));
+            }
             Custom(f) => {
                 let at = after_result(stub, body);
                 insert(stub, body, at, f(e.generator));
@@ -470,7 +552,7 @@ impl How {
     /// A word for what the stub does.
     pub fn label(&self) -> &'static str {
         match self {
-            Bit(..) => "by-answer",
+            Bit(..) | Several(_) => "by-answer",
             Always(_) => "always",
             PerArgument(_) => "by-argument",
             IfArgument(..) | IfByteArgument(..) => "by-argument",

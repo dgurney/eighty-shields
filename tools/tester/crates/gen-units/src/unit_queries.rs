@@ -609,10 +609,12 @@ fn owner(rng: &mut Random) -> i64 {
     if rng.random() < 0.85 { rng.randrange(1, PLAYERS) } else { 0 }
 }
 
-/// Whether the world is the zone of control's, a battle's, a retreat's (attack-direction) or a
-/// move's, whose units have their animation's fields and mostly small damage.
+/// Whether the world is the zone of control's, a battle's, a retreat's (attack-direction), a
+/// move's or one whose battles give kill credit (CREDIT_READERS, which reads the winner's
+/// animation), whose units have their animation's fields and mostly small damage.
 pub fn zoc(ctx: &Ctx) -> bool {
     has_kind(ctx, &["query-pass-x", "battle-unit", "attack-direction"]) || battle_world(ctx) || full(ctx)
+        || CREDIT_READERS.contains(&ctx.function.as_str())
 }
 
 /// Whether the world is a battle's: a battle-unit's, or an attack's move (unit_move's
@@ -1108,6 +1110,67 @@ pub fn capacity(used: i64) -> i64 {
         n *= 2;
     }
     n
+}
+
+/// The tested functions whose copies reach a battle's kill credit (civ3/game/combat_credit.cpp's score_kill):
+/// the battle's, the bombard's, the interceptions' (unit_try_flying_over_tile's air combat) and the moves and
+/// missions that fight or fly over a tile.
+pub const CREDIT_READERS: &[&str] = &[
+    "fighter_fight", "fighter_bombard_tile", "fighter_air_combat", "fighter_finish_air_combat", "unit_attack", "unit_step",
+    "unit_escorted_step", "main_screen_move_unit", "unit_try_flying_over_tile", "unit_airdrop", "unit_airdrop_passengers",
+    "unit_precision_strike", "unit_attack_tile", "unit_prepare_bombard", "unit_ai_air_bombard", "unit_ai_air_defence",
+    "unit_ai_air_transport", "unit_ai_offence", "unit_carry_out_orders", "main_screen_left_up", "main_screen_middle_up",
+    "main_screen_perform_action", "main_screen_unit_action",
+];
+
+/// What the kill credit reads beyond a battle's units: the type a battle's leader is
+/// (scenario_battle_created_unit, a type of the world's), each player's counts of its units by
+/// type, which it reads for that type's (player.h 0x15f0, also in the players_ global): the
+/// world's units on the unit list and a few of the game's elsewhere, as players' counts of
+/// their units are; the types' enslavement (PRTO's enslave-results-in at 0xf4, none or a type,
+/// and the action bit 0x40000 of 0xac that allows it); and the unit that a player's new unit's
+/// stub gives (SPAWNED_UNIT), the leader or the slave it makes: of the world's types, with no
+/// name, as the spawn's init leaves it.
+pub fn credit_reads(cx: &mut Cx, r: UnitRules) -> Result<(), GenError> {
+    let leader = cx.rng.randrange_to(r.n);
+    cx.st.write32(cx.places["scenario_battle_created_unit"], leader);
+    let list = cx.places["unit_list"];
+    let (slots_at, last) = (read32(cx.st, list + LIST_SLOTS), read32(cx.st, list + LIST_LAST));
+    let mut counts = vec![vec![0i64; r.n as usize]; 32];
+    for i in 0..=last {
+        let item = read32(cx.st, slots_at + 8 * i + 4);
+        if item == 0 {
+            continue;
+        }
+        let (owner, kind) = (read32(cx.st, item - UNIT_ITEM + UNIT_OWNER), read32(cx.st, item - UNIT_ITEM + UNIT_TYPE));
+        if owner < 32 && kind < r.n {
+            counts[owner as usize][kind as usize] += 1;
+        }
+    }
+    let (players, counts_global) = (cx.places["players"], cx.places["players_unit_type_counts"]);
+    for (p, row) in counts.iter().enumerate() {
+        let bytes: Vec<u8> = row.iter().flat_map(|n| ((n + cx.rng.choice(&[0, 0, 0, 1])) as i16).to_le_bytes()).collect();
+        let a = place(cx, &bytes)?;
+        cx.st.write32(players + PLAYER_SIZE * p as i64 + 0x15F0, a);
+        cx.st.write32(counts_global + PLAYER_SIZE * p as i64, a);
+    }
+    for i in 0..r.n {
+        let t = r.types + TYPE_SIZE * i;
+        let enslaves = if cx.rng.random() < 0.4 { M32 } else { cx.rng.randrange_to(r.n) };
+        cx.st.write32(t + 0xF4, enslaves);
+        let action = read32(cx.st, t + 0xAC) & !0x40000;
+        cx.st.write32(t + 0xAC, action | if cx.rng.random() < 0.5 { 0x40000 } else { 0 });
+    }
+    let mut unit = Sparse::new(UNIT_SIZE as usize);
+    let words: Vec<i64> = (0..0x40).map(|_| cx.rng.getrandbits(32)).collect();
+    let vtable = place(cx, &le_words(words))?;
+    unit.put_u32(0, vtable);
+    unit.put_u32(UNIT_TYPE as usize, cx.rng.randrange_to(r.n));
+    unit.put_u32(UNIT_ID as usize, cx.rng.randrange(UNIT_IDS, 0x200));
+    unit.put(UNIT_NAME as usize, &[0]);
+    let at = place_sparse(cx, &unit)?;
+    cx.st.write32(marks::city_turn::SPAWNED_UNIT, at);
+    Ok(())
 }
 
 /// The free room of a list's slots past the `used` in use, to its capacity (list_room's).
@@ -1849,7 +1912,14 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             cx.st.write32(u + 0x1F4, kind);
             u
         }
-        "query-unit" | "battle-unit" => make_world(cx, edge)?,
+        "query-unit" | "battle-unit" => {
+            let u = make_world(cx, edge)?;
+            if base == "battle-unit" && CREDIT_READERS.contains(&cx.ctx.function.as_str()) {
+                let r = *cx.ctx.get::<UnitRules>().expect("the world just made");
+                credit_reads(cx, r)?;
+            }
+            u
+        }
         "query-unit-or-null" => {
             // A unit of the world's, or none, as the battles pass the other unit (unit_opponent_set's callers).
             let u = make_world(cx, edge)?;

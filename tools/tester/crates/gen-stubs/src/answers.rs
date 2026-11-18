@@ -510,7 +510,6 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
         "the path's first direction (its table at 0x0068d68c), 0 for none"));
     d.insert("unit_ai_seek_city", span(0, 8, "a path's first direction, or 0 (units::ai_seek_city)"));
     d.insert("unit_ai_seek_victory_location", span(0, 8, "a path's first direction, or 0"));
-    d.insert("unit_after_win", one_of(&[2, 3, 4], "2, 3 or 4, the codes its returns give"));
     d.insert("unit_disembark_passengers", span(0, 0, "0 at both its returns"));
     d.insert("world_setup_run", span(-1, 1, "the screen's result, -1 cancelled (ui::world_setup_run)"));
     // And those that only some tests' worlds reach.
@@ -628,7 +627,7 @@ const BOOLS: &[&str] = &[
     "player_in_game", "player_is_enemy_unit", "player_roll_to_declare_war", "player_trade_route_to",
     "player_uses_received_resource", "player_would_trade_tech", "science_advisor_advice", "screens_busy",
     "startup_init", "trade_advisor_advice", "trade_net_connected", "trade_net_tile_connected", "unit_add_escorter",
-    "unit_ai_wait_for_escorts", "unit_can_build_railroad_at", "unit_can_move", "unit_can_pillage",
+    "unit_can_build_railroad_at", "unit_can_move", "unit_can_pillage",
     "unit_check_bombard_target", "unit_check_rebase_target", "unit_has_military_ability", "unit_owner_on_military_map_of",
     "unit_prepare_bombard", "unit_prepare_nuke", "unit_site_unclaimed",
 ];
