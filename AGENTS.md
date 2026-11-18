@@ -158,7 +158,9 @@ without a long run. How to run each check, what it answers and the build it need
   Judge a run's speed by the times it prints once it holds the lock (the tester's `ran
   in` and `in all` lines, `golden check`'s `ran in`, `all`'s line per phase and `PASS
   in` or `FAIL in`); the rest may be waiting for the lock.
-- **Don't end a turn** while a run you need is still going.
+- **Don't end a turn** while a run you need is still going. The Stop hook refuses
+  while your session's build, test or heavy run still runs or waits for the lock
+  (`docs/testing.md`, "The stop hook").
 - **Decisions.** When one item needs a decision these rules don't cover, record it on
   its issue and keep working on the rest.
 

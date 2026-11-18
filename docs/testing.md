@@ -2,8 +2,8 @@
 
 How to run the project's checks: the gate that a change must pass, the
 instruments that answer other questions on demand or make data the tests read,
-the machine's lock for heavy work, profiling, prefix replay, verified
-checkpoints, and runs on Boat or in a container. What tests must hold to and
+the machine's lock for heavy work, the agents' stop hook, profiling, prefix
+replay, verified checkpoints, and runs on Boat or in a container. What tests must hold to and
 which checks a change requires are `AGENTS.md`'s rules ("Testing"). The
 differential tester's specification is `tools/tester/README.md`; how the aids
 inside the game work (scripted input, the control socket, the hashes, the
@@ -145,6 +145,16 @@ another one runs), and gives it `limit_jobs`: the outermost script plays
 `CIV3R_JOBS` (by default one per CPU) sessions at a time, and a script it runs
 plays its own one after another. A Boat job holds the sandbox's own lock too (below).
 
+Beside the lock, its register `/tmp/civ3r-heavy-<uid>.d/` has a plain-text file
+per process that holds the lock or waits for it, named by its pid: its state
+(`waiting` or `holding`), what it runs, its working directory, since when (seconds
+since the epoch), and the agent session it runs for (`CLAUDE_CODE_SESSION_ID` or
+`CODEX_THREAD_ID`), if any. A process writes it before it waits and again once it
+holds the lock, and removes it when it lets go; the file of one that ended without
+letting go (killed, or `golden lock`, which becomes its command) is removed by
+whoever reads the register next. `golden lock --status` (`tools/tests/tool.sh golden lock
+--status`) prints the holder and the waiters.
+
 Each command's times start once it holds the lock: the tester's line per step
 (`made the tests in`, `compiled in`, `ran in` and the rest) and its total
 (`<seconds>s in all`), `all`'s line per phase and its `PASS in` or `FAIL in`
@@ -157,6 +167,36 @@ Every command that plays sessions kills a game that plays one for longer than
 `CIV3R_SESSION_TIMEOUT` seconds (1800 by default, 0 for no limit), and that
 session fails; a prefix replay's root gets the limit once for each session it
 plays. Without it, a session that hangs stalls the whole run.
+
+## The stop hook
+
+An agent can't end its turn while a run of its session still goes: Claude Code's
+and Codex's Stop hook (`.claude/settings.json`, `.codex/hooks.json`) runs
+`tools/hooks/stop-hook.sh`, which refuses, naming each run with its pid, how long
+it has run and its command, while the session has a process holding or waiting
+for the heavy lock, or running `ninja`, `cmake --build`, `ctest`, a cargo build,
+test or run, `civ3-tester`, `civ3-golden`, `recomp` or a script of `tools/tests/`.
+The agent is told to wait for it or to stop it. A process is the session's when
+its environment names the session (on Linux, which reads it even after `setsid`
+or `nohup`), when it descends from Claude Code's process, or when its register
+entry names the session; another session's runs never count, in the same
+checkout or not. Runs that an agent's subagents start are its own. The hook needs
+nothing built; `tools/tests/stop_hook_test.sh` (ctest's `stop_hook`) checks it
+against made-up runs and sessions.
+
+What it doesn't cover:
+
+- **Codex needs it trusted.** Codex runs a project's hooks only once its `/hooks`
+  has reviewed and trusted them (and again after they change), and only in a
+  project it trusts. Without that the hook is skipped and nothing is refused.
+- **Codex on macOS** has no `/proc` to read a process's environment, and one Codex
+  process serves many sessions, so there only the heavy lock's register ties a run
+  to its session: a build or a script that isn't queued for the lock isn't seen.
+  Claude Code on macOS falls back to descent from its process, which `setsid` and
+  `nohup` don't escape but a process whose parent ended does.
+- **T3 Code** has no hook of its own for the end of a turn (none of its tools or
+  settings has one). It starts Claude Code with the project's settings and Codex
+  with its own configuration, so their sessions there run these hooks.
 
 ## Profiling and equivalence checks
 

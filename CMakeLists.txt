@@ -718,6 +718,10 @@ set_tests_properties(heap PROPERTIES ENVIRONMENT "CIV3R_RANGES=heap-test")
 add_executable(lifetime_test hle/test/lifetime_test.cpp)
 target_link_libraries(lifetime_test PRIVATE hle rcruntime)
 add_test(NAME lifetime COMMAND lifetime_test)
+# The agents' Stop hook against made-up runs and sessions (#388).
+if(NOT WIN32)
+	add_test(NAME stop_hook COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/stop_hook_test.sh")
+endif()
 # Other processes holding names are forked, and their lock files looked at.
 if(NOT WIN32)
 	add_executable(named_test hle/test/named_test.cpp)

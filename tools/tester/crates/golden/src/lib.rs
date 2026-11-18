@@ -22,6 +22,7 @@ pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessi
            golden check [--by-memory] [--no-scribble] [--sessions=<session>,...] [--no-build] [--keep=<dir>] [<build> | <build with overrides> <build without>...]
            golden seeds [--seeds=<n>] [--first=<k>] [<build> | <build with overrides> <build without>...]
            golden lock <what> -- <command>...
+           golden lock --status
        <tool> savediff [-v] [--unset] a.SAV b.SAV
        <tool> savediff --hash [--unset] a.SAV
        <tool> savedebug [--off] save.SAV
@@ -249,6 +250,18 @@ fn seeds_cmd(argv: &[String]) -> i32 {
 /// under the lock now.
 fn lock_cmd(argv: &[String]) -> i32 {
     use std::os::unix::process::CommandExt;
+    if let [a] = argv {
+        if a == "--status" {
+            let all = heavy::entries();
+            if all.is_empty() {
+                println!("nothing holds or waits for the heavy lock");
+            }
+            for e in all {
+                println!("{}", e.line());
+            }
+            return 0;
+        }
+    }
     let Some(split) = argv.iter().position(|a| a == "--") else { die(USAGE) };
     let [cmd, args @ ..] = &argv[split + 1..] else { die(USAGE) };
     heavy::acquire(&argv[..split].join(" "));
