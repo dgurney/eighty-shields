@@ -28,6 +28,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 # Under the lock, which runs this again with the same arguments: before
 # they are parsed.
+if [[ ${1:-} == --sessions=* ]]; then civ3r_writes=(${3:+"$3"}); else civ3r_writes=(${2:+"$2"}); fi
 source "$repo/tools/tests/heavy.sh"
 only=()
 if [[ ${1:-} == --sessions=* ]]; then

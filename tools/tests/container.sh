@@ -17,6 +17,19 @@
 # ~/.cache/civ3-container), and everything is built there. The install
 # (CIV3_DIR, default game_gog/) is mounted read-only. QEMU_CPU picks the emulated
 # CPU (e.g. cortex-a72, which has neither LSE nor LSE2); JOBS defaults to 8.
+#
+# guest, tester and golden run under the host's lock for heavy work
+# (tools/tests/heavy.sh), taken here on the host: they wait for another heavy
+# run, and other runs wait for them. The lock isn't mounted into the
+# container, whose pids and uid aren't the host's and would be meaningless in
+# the host's register of the lock; the tools inside take a lock of the
+# container's own, which nothing else waits for. image doesn't take it: it
+# downloads and installs packages, which takes the network and one CPU, not
+# the machine. The container is named and runs as this script's child, and
+# the script removes it when it ends, also on SIGTERM or SIGINT: ending
+# `podman run` doesn't end its container, and the lock's watchdog and
+# `golden stop --now` end a run by signalling its processes. A drain without
+# --now stops a container's run only when it ends.
 # Bash reads a script as it runs it: as one command, this one is read
 # whole first, so that editing it during a run does not change the run.
 {
@@ -34,9 +47,16 @@ if [[ -z $arch || -z $cmd ]]; then
 	sed -n '8,13s/^# //p' "$0" >&2
 	exit 2
 fi
-shift 2
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 root=${CIV3_CONTAINER_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/civ3-container}/$arch
+case $cmd in
+guest | tester | golden)
+	# Under the lock, which runs this again with the same arguments.
+	civ3r_writes=("$root")
+	source "$repo/tools/tests/heavy.sh"
+	;;
+esac
+shift 2
 image=localhost/civ3-dev:$arch
 mkdir -p "$root/src" "$root/home"
 
@@ -88,9 +108,24 @@ esac
 sync="rsync -a --delete --exclude=/.git --filter=':- .gitignore' /repo/ /work/src/"
 tty=()
 [[ -t 0 ]] && tty=(-it)
-exec podman run --rm "${tty[@]}" --arch "$arch" --security-opt label=disable \
-	-v "$repo:/repo:ro" -v "$(realpath "${CIV3_DIR:-$repo/game_gog}"):/game:ro" -v "$root:/work" \
-	-e HOME=/work/home -e XDG_CACHE_HOME=/work/cache -e CIV3_DIR=/game -e JOBS="${JOBS:-8}" \
-	${QEMU_CPU:+-e QEMU_CPU="$QEMU_CPU"} -w /work/src "$image" bash -c "$sync && $script" bash "$@"
+name=civ3-$arch-$$
+trap 'podman rm -f -t 0 "$name" >/dev/null 2>&1 || true' EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+# Without CIV3R_HEAVY_OWNER: podman's own processes outside the container
+# (conmon, its pause process) outlive this one, and the lock ends what has it
+# in its environment.
+run=(env -u CIV3R_HEAVY_OWNER podman run --rm --name "$name" "${tty[@]}" --arch "$arch" --security-opt label=disable
+	-v "$repo:/repo:ro" -v "$(realpath "${CIV3_DIR:-$repo/game_gog}"):/game:ro" -v "$root:/work"
+	-e HOME=/work/home -e XDG_CACHE_HOME=/work/cache -e CIV3_DIR=/game -e JOBS="${JOBS:-8}"
+	${QEMU_CPU:+-e QEMU_CPU="$QEMU_CPU"} -w /work/src "$image" bash -c "$sync && $script" bash "$@")
+if ((${#tty[@]})); then
+	"${run[@]}"
+else
+	# In the background, so that a signal runs the traps at once rather than
+	# when podman ends.
+	"${run[@]}" &
+	wait $!
+fi
 exit
 }

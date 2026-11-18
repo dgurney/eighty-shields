@@ -15,7 +15,7 @@ use crate::sessions::Session;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// What a run asks of each session, beyond playing it.
 #[derive(Clone, Default)]
@@ -532,11 +532,17 @@ pub fn all(jobs: &[Job], max: usize) -> Vec<Report> {
 pub fn all_then(jobs: &[Job], max: usize, done: impl Fn(usize, &Report) + Sync) -> Vec<Report> {
     let units = units(jobs, groups(jobs), max);
     let next = AtomicUsize::new(0);
+    let drained = AtomicBool::new(false);
     let results: Mutex<Vec<Option<Report>>> = Mutex::new(jobs.iter().map(|_| None).collect());
     std::thread::scope(|scope| {
         for _ in 0..max.clamp(1, jobs.len().max(1)) {
             scope.spawn(|| {
                 loop {
+                    // The games that play finish; no other starts.
+                    if crate::heavy::draining().is_some() {
+                        drained.store(true, Ordering::Relaxed);
+                        return;
+                    }
                     let k = next.fetch_add(1, Ordering::Relaxed);
                     let Some(unit) = units.get(k) else { return };
                     play_unit(jobs, unit, &|id, r| {
@@ -547,7 +553,11 @@ pub fn all_then(jobs: &[Job], max: usize, done: impl Fn(usize, &Report) + Sync) 
             });
         }
     });
-    results.into_inner().unwrap().into_iter().map(|r| r.expect("every job was played")).collect()
+    let results = results.into_inner().unwrap();
+    if drained.into_inner() {
+        crate::heavy::exit_drained(&format!("playing {} of {} sessions", results.iter().flatten().count(), jobs.len()));
+    }
+    results.into_iter().map(|r| r.expect("every job was played")).collect()
 }
 
 #[cfg(test)]

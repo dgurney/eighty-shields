@@ -154,7 +154,7 @@ pub fn main(argv: &[String]) -> i32 {
     let repo = repo_root();
     let all = sessions::audit(&repo).unwrap_or_else(|e| die(&e));
     let chosen = selected(&all, &only);
-    let lock = heavy::acquire(&format!("golden audit {}", argv.join(" ")));
+    let lock = heavy::acquire(&format!("golden audit {}", argv.join(" ")), &[&out]);
     let result = run(&repo, &build, &out, &chosen, verdict, cached, only.is_none());
     heavy::release(lock);
     match result {

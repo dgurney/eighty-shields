@@ -12,8 +12,14 @@
 #
 #   ./run.sh [--release] [game arguments]
 #   ./run.sh --ios|--ios-sim
+#
+# The build runs under the machine's lock for heavy work
+# (tools/tests/heavy-build.sh), and waits while a heavy run holds it; the game
+# doesn't.
 set -euo pipefail
 cd "$(dirname "$0")"
+repo=$PWD
+source tools/tests/heavy-build.sh
 game=$PWD/game_gog
 build=build
 if [[ ! -e $game ]]; then
@@ -38,14 +44,14 @@ if [[ ${1:-} == --release ]]; then
 	shift
 	build=build-release
 	if [[ ! -f $build/build.ninja ]] || ! grep -qxF "CIV3_DIR:PATH=$game" "$build/CMakeCache.txt"; then
-		cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCIV3_RELEASE=ON -DCIV3_DIR="$game"
+		heavy_configure "$build" -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCIV3_RELEASE=ON -DCIV3_DIR="$game"
 	fi
-	ninja -C "$build" Civ3Remaster
+	heavy_ninja "$build" Civ3Remaster
 	exec env CIV3_DIR="$game" "./$build/Civ3Remaster" "$@"
 fi
 
 if [[ ! -f $build/build.ninja ]] || ! grep -qxF "CIV3_DIR:PATH=$game" "$build/CMakeCache.txt"; then
-	cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR="$game"
+	heavy_configure "$build" -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR="$game"
 fi
-ninja -C "$build"
+heavy_ninja "$build"
 exec env CIV3_DIR="$game" "./$build/Civ3Remaster" "$@"

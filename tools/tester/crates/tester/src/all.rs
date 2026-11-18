@@ -37,14 +37,22 @@ struct Outcome {
     wall: f64,
     cpu: f64,
     ok: bool,
+    /// Not started, or stopped, because the heavy runs drain (`golden stop`).
+    drained: bool,
     log: PathBuf,
     started: f64,
     usage: libc::rusage,
 }
 
 /// Runs a command with its output in a log; its wall and CPU time, its children's too.
+/// None starts while the heavy runs drain.
 fn run(name: &'static str, mut cmd: Command, logs: &Path, epoch: Instant) -> Outcome {
     let log = logs.join(format!("{name}.log"));
+    if heavy::draining().is_some() {
+        println!("{name:<14} not started: the heavy runs are draining");
+        let started = epoch.elapsed().as_secs_f64();
+        return Outcome { name, pid: 0, wall: 0.0, cpu: 0.0, ok: false, drained: true, log, started, usage: unsafe { std::mem::zeroed() } };
+    }
     let file = std::fs::File::create(&log).unwrap_or_else(|e| panic!("{}: {e}", log.display()));
     let start = Instant::now();
     let started = start.duration_since(epoch).as_secs_f64();
@@ -52,7 +60,7 @@ fn run(name: &'static str, mut cmd: Command, logs: &Path, epoch: Instant) -> Out
     let child = cmd.spawn();
     let pid = child.as_ref().map_or(0, |c| c.id());
     let mut usage = unsafe { std::mem::zeroed::<libc::rusage>() };
-    let (ok, cpu) = match child {
+    let (ok, drained, cpu) = match child {
         Ok(child) => unsafe {
             let mut status = 0;
             let seconds = |t: libc::timeval| t.tv_sec as f64 + t.tv_usec as f64 * 1e-6;
@@ -62,15 +70,17 @@ fn run(name: &'static str, mut cmd: Command, logs: &Path, epoch: Instant) -> Out
                     break waited;
                 }
             };
-            (waited > 0 && libc::WIFEXITED(status) && libc::WEXITSTATUS(status) == 0, seconds(usage.ru_utime) + seconds(usage.ru_stime))
+            let code = (waited > 0 && libc::WIFEXITED(status)).then(|| libc::WEXITSTATUS(status));
+            (code == Some(0), code == Some(heavy::DRAINED), seconds(usage.ru_utime) + seconds(usage.ru_stime))
         },
         Err(e) => {
             eprintln!("{name}: {e}");
-            (false, 0.0)
+            (false, false, 0.0)
         }
     };
-    let o = Outcome { name, pid, wall: start.elapsed().as_secs_f64(), cpu, ok, log, started, usage };
-    println!("{:<14}{:>8.1} s wall {:>8.0} CPU-s  {}", o.name, o.wall, o.cpu, if o.ok { "ok".to_owned() } else { format!("FAILED, see {}", o.log.display()) });
+    let o = Outcome { name, pid, wall: start.elapsed().as_secs_f64(), cpu, ok, drained, log, started, usage };
+    let verdict = if o.ok { "ok".to_owned() } else if o.drained { format!("drained, see {}", o.log.display()) } else { format!("FAILED, see {}", o.log.display()) };
+    println!("{:<14}{:>8.1} s wall {:>8.0} CPU-s  {verdict}", o.name, o.wall, o.cpu);
     o
 }
 
@@ -140,7 +150,7 @@ fn c_compiler(cxx: &str) -> String {
 
 pub fn main(argv: &[String], root: &Path) -> i32 {
     let o = parse(argv, root);
-    let lock = heavy::acquire(&format!("civ3-tester all in {}", root.display()));
+    let lock = heavy::acquire(&format!("civ3-tester all in {}", root.display()), &[&o.scratch]);
     let start = Instant::now();
     // Not the scratch directory itself: the user's to name, and it may hold the rest
     // of what they keep there.
@@ -265,6 +275,7 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
     std::fs::write(logs.join("timeline.tsv"), timeline).expect("the phase resource measurements");
     let (wall, cpu) = (start.elapsed().as_secs_f64(), outcomes.iter().map(|o| o.cpu).sum::<f64>());
     let ok = PHASES.iter().all(|name| skipped(name) || outcomes.iter().any(|o| o.name == *name && o.ok));
+    let drained = outcomes.iter().any(|o| o.drained);
     heavy::release(lock);
     if !o.keep {
         // The saves' worth is in their hashes once they compared the same.
@@ -275,6 +286,11 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
                 let _ = std::fs::remove_dir_all(&entry);
             }
         }
+    }
+    if drained {
+        let finished: Vec<&str> = outcomes.iter().filter(|o| o.ok).map(|o| o.name).collect();
+        println!("DRAINED in {wall:.1} s wall, {cpu:.0} CPU-s, having passed {}; logs in {}", if finished.is_empty() { "no phase".to_owned() } else { finished.join(", ") }, logs.display());
+        return heavy::DRAINED;
     }
     println!("{} in {wall:.1} s wall, {cpu:.0} CPU-s; logs in {}", if ok { "PASS" } else { "FAIL" }, logs.display());
     i32::from(!ok)

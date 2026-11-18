@@ -34,7 +34,7 @@ from (or `$CIV3_REPO`). It needs an x86-64 host ("The reference").
 | `civ3-tester [options]` | The differential tests (below). |
 | `civ3-tester selfcheck [--game DIR] [--build-dir DIR] [-j N] [--long] [-v]` | Checks the tester itself ("Self-check"). |
 | `civ3-tester all --scratch DIR [--game DIR] [--cxx COMPILER] [--fresh-ffmpeg] [--dependencies DIR] [--keep] [--skip PHASE,...]` | The whole suite from this program's tree, with nothing kept between runs, in phases `differential`, `selfcheck`, `configure`, `build`, `ctest`, `golden` and `unit` (`docs/testing.md`, "The gate"). |
-| `civ3-tester golden check [<build> \| <build with overrides> <build without>...]` | The golden master, on a build and a `-DCIV3_OVERRIDES=OFF` build; `golden`, `savediff`, `savedebug` and `control` are `crates/golden`'s commands (`USAGE` in its `lib.rs`). |
+| `civ3-tester golden check [<build> \| <build with overrides> <build without>...]` | The golden master, on a build and a `-DCIV3_OVERRIDES=OFF` build; `golden`, `stop`, `resume`, `savediff`, `savedebug` and `control` are `crates/golden`'s commands (`USAGE` in its `lib.rs`). |
 | `civ3-tester assumptions [--game DIR] [--limit N]` | Lists game code that breaks the recompiler's design assumptions ("Static checks"). |
 | `civ3-tester replay <spec> <shared object> [max failures printed per test]` | Runs a kept spec again ("Debugging a failure"). |
 

@@ -149,7 +149,11 @@ without a long run. How to run each check, what it answers and the build it need
   `stack-bisect.sh` and their callers) takes one lock (`tools/tester/crates/golden/src/heavy.rs`,
   `tools/tests/heavy.sh`), uses every CPU (`CIV3R_JOBS`) at nice 19, and makes the next
   run wait. Don't work around the lock, and don't start heavy work detached from your
-  session (`setsid`, `nohup`, `systemd-run`).
+  session (`setsid`, `nohup`, `systemd-run`). Its watchdog ends a run that runs the
+  machine short of memory or disk (exit 74; `docs/testing.md`, "The heavy lock").
+- **Stopping everything.** `tools/tests/tool.sh golden stop` lets the running run
+  finish its current step and starts no more (exit 75); `golden stop --now` ends
+  them at once; `golden resume` lets runs start again.
 - **Overlays.** Always set `CIV3R_OVERLAY=<scratch dir>`, so the install is never
   written, and give each running instance its own: the game deletes and recreates
   files in its folder at startup.

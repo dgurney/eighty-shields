@@ -49,7 +49,7 @@ const USAGE: &str = "usage: civ3-tester [--game DIR] [--build-dir DIR] [--suites
        civ3-tester assumptions [--game DIR] [--limit N]
        civ3-tester replay <spec> <shared object> [max failures printed per test]
        civ3-tester all --scratch DIR [--game DIR] [--cxx COMPILER] [--fresh-ffmpeg] [--dependencies DIR] [--keep] [--skip PHASE,...]
-       civ3-tester golden ... | savediff ... | savedebug ... | control ...";
+       civ3-tester golden ... | stop [--now] | resume | savediff ... | savedebug ... | control ...";
 
 pub struct Args {
     pub game: PathBuf,
@@ -293,7 +293,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
     }
     check_tracing(&a);
     let what = format!("civ3-tester{} in {}", a.filter.as_ref().map_or(String::new(), |f| format!(" --filter {}", &f[..f.len().min(60)])), root.display());
-    let mut lock = heavy::acquire(&what);
+    let mut lock = heavy::acquire(&what, &[&a.build_dir]);
     let mut phases = Phases::new();
     std::fs::create_dir_all(&a.build_dir).unwrap_or_else(|e| die(&format!("{}: {e}", a.build_dir.display())));
     let build_dir = std::fs::canonicalize(&a.build_dir).unwrap();
@@ -314,6 +314,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
             die(&format!("the evidence of limits.toml and overrides.toml (recomp evidence):\n{}", checked.errors.join("\n")));
         }
     }
+    heavy::stop_if_draining("discovering the game's functions");
 
     let suite = Suite::new(modules(), root.clone());
     let options = Options {
@@ -345,9 +346,11 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
     let snippets = h::snippets_of(order.iter().map(|k| &tests[*k]));
     eprintln!("{} tests, {} snippets", tests.len(), snippets.len());
     phases.done("made the tests");
+    heavy::stop_if_draining("making the tests");
     eprintln!("building in {}", build_dir.display());
     let assembled = build::assemble(&snippets, &build_dir);
     phases.done("assembled");
+    heavy::stop_if_draining("assembling the tests");
 
     let mut request = build::lift_request(&snippets, &assembled.symbols);
     let (hand_names, named) = if on_overrides { suite.lift_names(&snippets) } else { (Vec::new(), Vec::new()) };
@@ -355,6 +358,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
     request.named = named.clone();
     let (lifted, prog) = civ3_gen::lift::run(&assembled.code, &request, a.jobs).unwrap_or_else(|e| die(&e));
     phases.done("lifted");
+    heavy::stop_if_draining("lifting the tests");
     let warnings = report::check_warnings(&lifted.warnings, &tests);
 
     let (headers, source) = if hand_names.is_empty() { (Vec::new(), String::new()) } else { suite.sources(&snippets) };
@@ -429,6 +433,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
             std::process::exit(1)
         });
         phases.done(if planted.is_empty() { "compiled" } else { "compiled, with the planted bugs" });
+        heavy::stop_if_draining("compiling the tests");
         if !opened.is_null() {
             unsafe { libc::dlclose(opened) };
         }
@@ -496,7 +501,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
         if std::io::stdin().read_line(&mut line).unwrap_or(0) == 0 {
             return status;
         }
-        lock = heavy::acquire(&what);
+        lock = heavy::acquire(&what, &[&a.build_dir]);
         phases = Phases::new();
     }
 }

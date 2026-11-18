@@ -6,8 +6,13 @@
 # identifier, tools/ios-device.sh). run.sh --ios does this, then runs it.
 #
 #   ./deploy-ios.sh [--sim]
+#
+# The build runs under the machine's lock for heavy work
+# (tools/tests/heavy-build.sh).
 set -euo pipefail
 cd "$(dirname "$0")"
+repo=$PWD
+source tools/tests/heavy-build.sh
 game=$PWD/game_gog
 if [[ ! -e $game ]]; then
 	echo "deploy-ios.sh: $game not found (run tools/extract-gog.sh)" >&2
@@ -18,11 +23,11 @@ preset=ios build=build-ios
 # Before the build, so a missing device doesn't wait for one.
 device=$(tools/ios-device.sh "$@")
 if [[ ! -f $build/build.ninja ]] || ! grep -qxF "CIV3_DIR:PATH=$game" "$build/CMakeCache.txt"; then
-	cmake --preset "$preset" -DCIV3_DIR="$game"
+	heavy_configure "$build" --preset "$preset" -DCIV3_DIR="$game"
 fi
 # The device's, so that the app is signed with a profile that has it.
 [[ ${1:-} == --sim ]] || export IOS_DEVICE=$device
-ninja -C "$build" app
+heavy_ninja "$build" app
 if [[ ${1:-} == --sim ]]; then
 	xcrun simctl install "$device" "$build/Civ3Remaster.app"
 else

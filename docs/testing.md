@@ -146,8 +146,9 @@ takes the machine's lock for heavy work (`crates/golden/src/heavy.rs`) before it
 does anything, and runs at nice 19: a second run waits for it, and says which run
 holds it. It is an flock on `/tmp/civ3r-heavy-<uid>.lock`, which the processes
 a holder starts inherit; the kernel lets go of it when the last process holding
-it ends, however it ends. `golden lock <what> -- <command>...` runs a command
-under it. The game's test scripts take it through `tools/tests/heavy.sh`, which
+it ends, however it ends. `golden lock [--writes <dir>]... <what> -- <command>...`
+runs a command under it, as its parent; under a holder already it becomes the
+command. The game's test scripts take it through `tools/tests/heavy.sh`, which
 runs the script again under the lock unless it already holds it (a script
 another one runs), and gives it `limit_jobs`: the outermost script plays
 `CIV3R_JOBS` (by default one per CPU) sessions at a time, and a script it runs
@@ -155,13 +156,78 @@ plays its own one after another. A Boat job holds the sandbox's own lock too (be
 
 Beside the lock, its register `/tmp/civ3r-heavy-<uid>.d/` has a plain-text file
 per process that holds the lock or waits for it, named by its pid: its state
-(`waiting` or `holding`), what it runs, its working directory, since when (seconds
-since the epoch), and the agent session it runs for (`CLAUDE_CODE_SESSION_ID` or
+(`waiting` or `holding`), its start time (to tell it from a later process with the
+same pid), what it runs, its working directory, since when (seconds since the
+epoch), and the agent session it runs for (`CLAUDE_CODE_SESSION_ID` or
 `CODEX_THREAD_ID`), if any. A process writes it before it waits and again once it
 holds the lock, and removes it when it lets go; the file of one that ended without
-letting go (killed, or `golden lock`, which becomes its command) is removed by
-whoever reads the register next. `golden lock --status` (`tools/tests/tool.sh golden lock
---status`) prints the holder and the waiters.
+letting go (killed, or `golden lock` under a holder, which becomes its command),
+or whose pid another process has since, is removed by whoever reads the register
+next. `golden lock --status` (`tools/tests/tool.sh golden lock --status`) prints
+the holder, the waiters and whether the runs drain.
+
+A run is the holder's descendants and every process whose environment has the
+holder's `CIV3R_HEAVY_OWNER`, which a process keeps when `setsid` or an ended
+parent takes it out of the holder's tree. Ending a run sends each of its processes
+SIGTERM, gives them 5 seconds for their traps, then sends SIGKILL to what is
+left; it never signals a process group or session, which an agent's shell may
+share with the agent. On macOS there is no `/proc`: a run is only the holder's
+descendants (by `ps`), so a process that left its tree isn't ended there.
+
+**The watchdog.** While a process holds the lock, a thread of it looks once a
+second at the machine's available memory (`MemAvailable` in `/proc/meminfo`), its
+memory pressure (`/proc/pressure/memory`'s `full avg10`, absent on kernels without
+PSI) and the free space of the filesystems the run writes to. When available
+memory stays under the floor or the pressure over the ceiling for 3 seconds, or a
+filesystem's free space falls under the disk floor, it ends the run, prints which
+run it was, the numbers that tripped it, the run's resident memory and the
+largest other processes, and the holder exits with status 74. If it can't read
+one of these files, it says so once and goes on without that signal. The memory
+checks are Linux only; on macOS only the disk floor holds.
+
+| Setting | Default | Off |
+|---|---|---|
+| `CIV3R_MEM_FLOOR_MB` | a twentieth of the memory, at least 1 GiB (3.1 GB on a 62 GB machine, 1 GiB on an 8 GiB Boat sandbox) | 0 |
+| `CIV3R_MEM_PRESSURE` | 40 (percent) | 0 |
+| `CIV3R_DISK_FLOOR_MB` | 4096: more than a full `civ3-tester all` writes (about 3 GB) | 0 |
+
+`heavy::limits` says how they were chosen.
+
+**The disk floor.** A run doesn't start (status 74, naming the path, its free
+space and the floor) while one of the filesystems it writes to has less free space
+than the floor: the temporary directory, the user's cache (the tester's default
+build directory is there), the repository's, the current directory's, the golden
+master's `CIV3R_GOLDEN_WORK`, and those the command names: the tester's
+`--build-dir`, `all`'s `--scratch`, the `golden` commands' build, save and output
+directories, and `golden lock --writes` (a script that sources `heavy.sh` sets
+`civ3r_writes`). This holds for a command that runs under a holder already too, so
+a run stops at its next command when it fills the disk.
+
+**Stopping.** `golden stop` (`civ3-tester stop`, `tools/tests/tool.sh golden
+stop`) writes the drain marker `/tmp/civ3r-heavy-<uid>.drain`, which says who
+asked and when. While it is there, a run doesn't start, nor does one that was
+waiting once the lock reaches it, and the holder stops at its next step: `all`
+before each phase, the tester between its steps (discovering the functions,
+making, assembling and lifting the tests, compiling; not in the middle of running
+them), the `golden` commands before each session (the games that play finish),
+`heavy.sh`'s `limit_jobs` before each job, and any command that takes the lock
+under a holder. A drained run says what it had done and exits with status 75,
+never with a pass: `all` prints `DRAINED` and the phases that passed.
+`golden stop --now` also ends the holder's run and the waiters at once.
+`golden resume` removes the marker; a reboot clears it too, since it is in `/tmp`.
+
+**Builds.** Builds that the repository's scripts start take the lock: `run.sh`'s
+and `deploy-ios.sh`'s (through `tools/tests/heavy-build.sh`: only the build, not
+the game, and not at all when `ninja -n` finds nothing to do, so that an up-to-date
+tree starts at once), `kept.sh`'s, a Boat job's and those of `civ3-tester` and
+`all`. The other scripts that play sessions (`shadow.sh`, `ranges.sh`,
+`coverage.sh`, `bench.sh`, `stack-*.sh`, `pgo-train.sh` through `bench.sh`) don't
+build. `tool.sh`'s cargo build makes the lock's own tool, so it can't take it;
+`recomp.sh`'s, of the recompiler alone, is left out too: cargo can't tell
+whether it has anything to do without building, so it would wait at every call
+during a heavy run. A `ninja` or `cmake --build` typed by hand or by an agent takes no
+lock: limiting builds machine-wide, however they are started, is #257's shared
+jobserver.
 
 Each command's times start once it holds the lock: the tester's line per step
 (`made the tests in`, `compiled in`, `ran in` and the rest) and its total
@@ -364,4 +430,8 @@ Backend=renderer` in the file named by `CIV3R_SETTINGS`, with `CIV3R_HEADLESS=0`
 so that the golden master's hashes of the two architectures can be compared. Its
 commands build the image, list its packages, run `guest_test`, the tester (amd64
 only: its reference needs an x86-64 CPU) or the game's build, ctest and golden
-master, or open a shell; the script's header says how.
+master, or open a shell; the script's header says how. `guest`, `tester` and
+`golden` take the host's heavy lock on the host side, and the script removes its
+container when it ends or is signalled, so that the watchdog and `golden stop
+--now` end a container's run; the tools inside take a lock of the container's
+own.

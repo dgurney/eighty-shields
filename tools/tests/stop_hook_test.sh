@@ -2,7 +2,8 @@
 # tools/hooks/stop-hook.sh against made-up processes and sessions: it refuses
 # for a run of its own session (by environment, by descent from the agent's
 # process, by the heavy lock's register) and names it, and lets the turn end for
-# another session's run, a register entry whose process ended, and no run.
+# another session's run, a register entry whose process ended or whose pid
+# another process has now, and no run.
 # ctest runs it (CMakeLists.txt).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -94,6 +95,22 @@ expect 2 "waiting for the heavy lock: golden check build" "the session's waiter 
 expect 0 "" "another session's waiter for the lock" claude s4
 printf 'state holding\nwhat golden check build\ncwd /x\nsince 0\nsession s3\n' >"$STOP_HOOK_REGISTER/$last"
 expect 2 "holding the heavy lock" "the session's holder of the lock" claude s3
+if [[ -r /proc/$last/stat ]]; then
+	stat=$(</proc/$last/stat)
+	# shellcheck disable=SC2086 # the fields after the command's name
+	set -- ${stat##*) }
+	start=${20}
+else
+	start=$(ps -o lstart= -p "$last" | sed 's/^ *//; s/ *$//')
+fi
+printf 'state holding\nstart %s\nwhat golden check build\ncwd /x\nsince 0\nsession s3\n' "$start" >"$STOP_HOOK_REGISTER/$last"
+expect 2 "holding the heavy lock" "the holder of the lock, with its start time" claude s3
+printf 'state holding\nstart 1\nwhat golden check build\ncwd /x\nsince 0\nsession s3\n' >"$STOP_HOOK_REGISTER/$last"
+expect 0 "" "a register entry whose pid another process has now" claude s3
+if [[ -e $STOP_HOOK_REGISTER/$last ]]; then
+	echo "FAIL: the entry of a pid used again is left"
+	failures=$((failures + 1))
+fi
 stop_all
 expect 0 "" "a register entry whose process ended" claude s3
 if [[ -e $STOP_HOOK_REGISTER/$last ]]; then

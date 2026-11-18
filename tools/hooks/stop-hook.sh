@@ -12,7 +12,8 @@
 # alone), when it descends from Claude Code's process (CLAUDE_PID; Codex serves
 # many sessions from one process), or when its entry in the heavy lock's
 # register names the session (tools/tester/crates/golden/src/heavy.rs). The
-# working directory decides nothing: sessions share checkouts.
+# working directory decides nothing: sessions share checkouts. An entry whose
+# pid another process has now (its start time differs) is the ended one's.
 #
 # It needs nothing built, only bash (3.2 too), ps and, on Linux, grep.
 
@@ -68,6 +69,23 @@ owned() {
 	return 1
 }
 
+# When a process started, as heavy.rs records it in the register: field 22
+# of /proc/<pid>/stat on Linux, ps's lstart elsewhere.
+started() {
+	local stat
+	if [[ -r /proc/$1/stat ]]; then
+		stat=$(<"/proc/$1/stat") || return 0
+		# shellcheck disable=SC2086 # the fields after the command's name
+		set -- ${stat##*) }
+		echo "${20}"
+	else
+		ps -o lstart= -p "$1" 2>/dev/null | {
+			read -r stat
+			echo "$stat"
+		}
+	fi
+}
+
 found=() lines=()
 note() {
 	found[$1]=1
@@ -89,15 +107,20 @@ for f in "$register"/*; do
 		continue
 	fi
 	[[ $name == "$pid" && -z ${skip[pid]:-} ]] || continue
-	state= what= cwd= mine=
+	state= start= what= cwd= mine=
 	while read -r key value; do
 		case $key in
 		state) state=$value ;;
+		start) start=$value ;;
 		what) what=$value ;;
 		cwd) cwd=$value ;;
 		session) [[ $value == "$session" ]] && mine=1 ;;
 		esac
 	done <"$f"
+	if [[ -n $start && $start != "$(started "$pid")" ]]; then
+		rm -f "$f"
+		continue
+	fi
 	if [[ -n $mine ]] || owned "$pid"; then
 		[[ $state == holding ]] && state="holding the heavy lock" || state="waiting for the heavy lock"
 		note "$pid" "$state: $what (in $cwd)"

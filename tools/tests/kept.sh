@@ -6,7 +6,8 @@
 # definition and the rest it depends on are unchanged: all of them after a
 # new hand-written function, the audit build having no overrides, all but
 # the new one after a session or a save added) and then
-# `recomp audit --kept` over the logs.
+# `recomp audit --kept` over the logs. All of it runs under the machine's lock
+# for heavy work (tools/tests/heavy.sh), the build too.
 #
 #   tools/tests/kept.sh [<audit build>]
 #
@@ -19,6 +20,10 @@
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
+# Under the lock, the build too, which runs this again with the same
+# arguments: before they are parsed.
+civ3r_writes=("${1:-build-audit}")
+source "$repo/tools/tests/heavy.sh"
 if (($# > 1)); then
 	echo "usage: $0 [<audit build>]" >&2
 	exit 2

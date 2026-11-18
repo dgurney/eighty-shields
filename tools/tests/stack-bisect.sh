@@ -38,6 +38,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 # Under the lock, which runs this again with the same arguments: before
 # they are parsed.
+civ3r_writes=(${2:+"$2"})
 source "$repo/tools/tests/heavy.sh"
 usage="usage: $0 <build> <out> <session> stack:<byte>|registers:<byte>|heap:<byte>"
 if (($# != 4)); then

@@ -21,8 +21,10 @@ pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessi
            golden audit [--verdict] [--no-cache] [--sessions=<session>,...] <build> <out>
            golden check [--by-memory] [--no-scribble] [--sessions=<session>,...] [--no-build] [--keep=<dir>] [<build> | <build with overrides> <build without>...]
            golden seeds [--seeds=<n>] [--first=<k>] [<build> | <build with overrides> <build without>...]
-           golden lock <what> -- <command>...
+           golden lock [--writes <dir>]... <what> -- <command>...
            golden lock --status
+           golden stop [--now]
+           golden resume
        <tool> savediff [-v] [--unset] a.SAV b.SAV
        <tool> savediff --hash [--unset] a.SAV
        <tool> savedebug [--off] save.SAV
@@ -48,6 +50,7 @@ impl Work {
         let base = std::env::var_os("CIV3R_GOLDEN_WORK").map_or_else(std::env::temp_dir, PathBuf::from);
         let dir = base.join(format!("civ3-golden-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap_or_else(|e| die(&format!("{}: {e}", dir.display())));
+        heavy::remove_if_ended(&dir);
         Work(dir)
     }
 }
@@ -118,14 +121,15 @@ fn play_cmd(argv: &[String]) -> i32 {
         }
     }
     let all = sessions::load(&repo).unwrap_or_else(|e| die(&e));
-    let lock = heavy::acquire(&format!("golden {}", argv.join(" ")));
     let build = absolute(positional.first().map_or("build", |s| s));
+    let saves = positional.get(1).map(|p| absolute(p));
+    let lock = heavy::acquire(&format!("golden {}", argv.join(" ")), &saves.iter().map(PathBuf::as_path).collect::<Vec<_>>());
     let work = Work::new();
     let mut o = base_options(&repo, &work.0);
     o.memory = memory;
     o.unset = unset;
     o.watch = watch.is_some();
-    o.keep_saves = positional.get(1).map(|p| absolute(p));
+    o.keep_saves = saves;
     if o.watch {
         o.jobs = 1;
         if let Some(Some(names)) = &watch {
@@ -209,7 +213,9 @@ fn check_cmd(argv: &[String]) -> i32 {
     if let Err(e) = check::pairs(&builds) {
         die(&e);
     }
-    let lock = heavy::acquire(&format!("golden check {}", argv.join(" ")));
+    let mut writes: Vec<&Path> = builds.iter().map(PathBuf::as_path).collect();
+    writes.extend(keep.as_deref());
+    let lock = heavy::acquire(&format!("golden check {}", argv.join(" ")), &writes);
     let start = std::time::Instant::now();
     let result = (if build_first { check::bring_up_to_date(&builds) } else { Ok(()) }).and_then(|()| check_builds(&builds, &only, by_memory, scribble, keep.as_deref(), &repo_root()));
     heavy::release(lock);
@@ -236,7 +242,7 @@ fn seeds_cmd(argv: &[String]) -> i32 {
     }
     let builds = builds_of(&positional);
     let pairs = check::pairs(&builds).unwrap_or_else(|e| die(&e));
-    let lock = heavy::acquire(&format!("golden seeds {}", argv.join(" ")));
+    let lock = heavy::acquire(&format!("golden seeds {}", argv.join(" ")), &[]);
     let repo = repo_root();
     let work = Work::new();
     let o = base_options(&repo, &work.0);
@@ -245,14 +251,19 @@ fn seeds_cmd(argv: &[String]) -> i32 {
     i32::from(!same)
 }
 
-/// Takes the lock, unless this process's parent has it, and becomes the command, with
-/// it: a script that sources tools/tests/heavy.sh knows by its own pid that it runs
-/// under the lock now.
+/// Runs the command under the lock. It takes the lock and stays as the command's
+/// parent, for the watchdog; where an ancestor has the lock already it becomes the
+/// command. Either way CIV3R_HEAVY_PID names this process: a script that sources
+/// tools/tests/heavy.sh knows by its parent's pid or its own that it runs under the
+/// lock now.
 fn lock_cmd(argv: &[String]) -> i32 {
     use std::os::unix::process::CommandExt;
     if let [a] = argv {
         if a == "--status" {
             let all = heavy::entries();
+            if let Some(who) = heavy::draining() {
+                println!("draining: `golden stop` was asked by {who}");
+            }
             if all.is_empty() {
                 println!("nothing holds or waits for the heavy lock");
             }
@@ -264,9 +275,30 @@ fn lock_cmd(argv: &[String]) -> i32 {
     }
     let Some(split) = argv.iter().position(|a| a == "--") else { die(USAGE) };
     let [cmd, args @ ..] = &argv[split + 1..] else { die(USAGE) };
-    heavy::acquire(&argv[..split].join(" "));
-    let error = std::process::Command::new(cmd).args(args).env("CIV3R_HEAVY_PID", std::process::id().to_string()).exec();
+    let (mut writes, mut what) = (Vec::new(), &argv[..split]);
+    while let [flag, dir, rest @ ..] = what {
+        if flag != "--writes" {
+            break;
+        }
+        writes.push(absolute(dir));
+        what = rest;
+    }
+    let fd = heavy::acquire(&what.join(" "), &writes.iter().map(PathBuf::as_path).collect::<Vec<_>>());
+    let mut command = std::process::Command::new(cmd);
+    command.args(args);
+    if fd >= 0 {
+        return heavy::hold_while(fd, &mut command);
+    }
+    let error = command.env("CIV3R_HEAVY_PID", std::process::id().to_string()).exec();
     die(&format!("{cmd}: {error}"))
+}
+
+fn stop_cmd(argv: &[String]) -> i32 {
+    match argv {
+        [] => heavy::stop(false),
+        [a] if a == "--now" => heavy::stop(true),
+        _ => die(USAGE),
+    }
 }
 
 fn golden(argv: &[String]) -> i32 {
@@ -286,6 +318,8 @@ fn golden(argv: &[String]) -> i32 {
         Some("check") => check_cmd(&argv[1..]),
         Some("seeds") => seeds_cmd(&argv[1..]),
         Some("lock") => lock_cmd(&argv[1..]),
+        Some("stop") => stop_cmd(&argv[1..]),
+        Some("resume") if argv.len() == 1 => heavy::resume(),
         _ => play_cmd(argv),
     }
 }
@@ -330,6 +364,8 @@ pub fn command(argv: &[String]) -> Option<i32> {
     let rest = argv.get(1..).unwrap_or(&[]);
     match argv.first().map(String::as_str)? {
         "golden" => Some(golden(rest)),
+        "stop" => Some(stop_cmd(rest)),
+        "resume" if rest.is_empty() => Some(heavy::resume()),
         "savediff" => Some(savediff(rest)),
         "savedebug" => Some(savedebug(rest)),
         #[cfg(unix)]
