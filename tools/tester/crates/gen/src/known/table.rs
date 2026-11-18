@@ -142,13 +142,13 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override map_renderer_draw_changed \\| civ3_map_renderer_draw_changed against ",
         reason: "the changed tiles' rectangle: the original joins each tile's rectangle (UnionRect, 0x004c4d8f) into its local at esp+0x1c, which nothing set before the first, so the rectangle it copies and fogs takes in what the stack held where that is not empty; the rewrite starts from an empty one (docs/re/departures.md, \"The map's changed tiles' rectangle\"); only the calls after can change, the copy's and the fog's, with the rectangle they are passed",
         allow: Allow { stub_traces: true, when: &[Ran { all: &[0x4c4d8f], none: &[], starts: &[] }], known_fill: true, ..NONE },
-        states: Count::Recorded(762),
+        states: Count::Recorded(739),
     },
     Known {
         pattern: "^override city_do_production \\| civ3_city_do_production against ",
         reason: "a city's order of a kind other than none, an improvement or a unit, which a save's city record gives (the tests' 3, its exact bytes at 0x50): the original's switch takes as its cost the local at its entry esp-4 (0x004b9a6e), which only the other kinds' cases write, so the stack's leftover decides whether the city keeps its shields or gets city_order_cost's (0x004b9a72 to 0x004b9a81); the rewrite takes a cost of 0 (docs/re/departures.md, \"A city's order of no kind\"); only the city's shields (0x44) and the city_order_cost call can change",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x44, size: 0x4 }], stub_traces: true, when: &[Ran { all: &[0x4b9a6e], none: &[], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Reg("ecx"), data: b"\x03\0\0\0", offset: 0x50 }], known_fill: true, ..NONE },
-        states: Count::Recorded(10),
+        states: Count::Recorded(5),
     },
     Known {
         pattern: "^override city_production_picker \\| civ3_city_production_picker against ",
@@ -222,19 +222,19 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override diplomacy_form_mouse_move \\| civ3_diplomacy_form_mouse_move against ",
         reason: "the force feedback for a list's row the mouse came to (0x0050c798, 0x0050c993) where the lists' search never reached its walk (0x0050c30c): the original reads the row's category at 0x0050c7ae or 0x0050c9ab, then the list's side and the Civilopedia's flag, from locals only the search sets, whatever earlier code left, and plays an effect for a leftover category of 0 to 10; the rewrite takes no row and plays none (docs/re/departures.md, \"The diplomacy screen's feedback over its lists\"); the effect's call takes a result of the stubs' queue, so what the function works out after it from the stubs' answers can change too: the rows under the mouse of their list and of the table, the box, the expression, the parts drawn again and the calls",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0xea1, size: 0x6 }, Range { base: Base::Reg("ecx"), offset: 0xeb8, size: 0xc }, Range { base: Base::Reg("ecx"), offset: 0xef8, size: 0x4 }, Range { base: Base::Reg("ecx"), offset: 0x206c, size: 0x4 }], stub_traces: true, when: &[Ran { all: &[0x50c7ae], none: &[0x50c30c], starts: &[] }, Ran { all: &[0x50c9ab], none: &[0x50c30c], starts: &[] }], ..NONE },
-        states: Count::Recorded(26),
+        states: Count::Recorded(25),
     },
     Known {
         pattern: "^override surface_text_width_n \\| civ3_surface_text_width_n against ",
         reason: "the short dropdown label repeats the nine-byte command skip at '=' and advances past its NUL; the original measures unset bytes, while the rewrite ends the label at the text's end (docs/re/departures.md, \"Drop-down labels that run past the text\"); only the width and measurement-call log can change",
         allow: Allow { regs: &["eax"], stub_traces: true, when: &[Ran { all: &[0x5fe745, 0x5fe780], none: &[], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Field("esp", -24572), data: b"$DROPLINK1choice=target>~\x00", offset: 0x0 }], known_fill: true, ..NONE },
-        states: Count::Recorded(90),
+        states: Count::Recorded(85),
     },
     Known {
         pattern: "^override surface_wrap_text \\| civ3_surface_wrap_text against ",
         reason: "the same exact short dropdown-label overrun, after the prefix fit on the line: end the label instead of wrapping unset bytes; only the returned split, remaining/cumulative width, dropdown state and measurement-call log can change (docs/re/departures.md, \"Drop-down labels that run past the text\")",
         allow: Allow { regs: &["eax"], ranges: &[Range { base: Base::Field("esp", -24568), offset: 0x0, size: 0x4 }, Range { base: Base::Reg("ecx"), offset: 0x48, size: 0x4 }, Range { base: Base::Zero, offset: 0x218ab2c0, size: 0x4 }], stub_traces: true, when: &[Ran { all: &[0x5fe3fa, 0x5fe41e], none: &[], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Field("esp", -24572), data: b"$DROPLINK1choice=target>~\x00", offset: 0x0 }], known_fill: true, ..NONE },
-        states: Count::Recorded(86),
+        states: Count::Recorded(79),
     },
     Known {
         pattern: "^override process_text_snippet \\| civ3_process_text_snippet against ",
@@ -294,7 +294,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override unit_ai_(take_captive_home|army|defence|offence) \\| civ3_unit_ai_(take_captive_home|army|defence|offence) against ",
         reason: "the same bug, through the captive's way home (take_captive_home, which the attackers, the defenders and the armies take with a captive in Reverse Capture the Flag): its choice decides the move that follows, the go-to's or the rest of the move function's",
         allow: Allow { kinds: 0x3, when: &[Ran { all: &[0x44f637], none: &[0x44f5b5], starts: &[] }], ..NONE },
-        states: Count::Recorded(324),
+        states: Count::Recorded(325),
     },
     Known {
         pattern: "^override unit_ai_naval_transport \\| civ3_unit_ai_naval_transport against ",
@@ -360,7 +360,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override replay_(construct|add|clear|add_first_turn) \\| civ3_replay_(construct|add|clear|add_first_turn) against ",
         reason: "the replay log's constructor and the turns that replay_add and the log's clear (its first turn's addition, 0x0058b000, through the clear's tail jump) make take a byte of the original's frame that nothing set (the log's 0x1c and each turn's 0x24, dead-copies.toml's stores), which neither the game nor a save reads (replay_write and replay_turn_write, 0x0058b3a0 and 0x0058ade0, save neither); the hand-written ones write 0: those bytes only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x1c, size: 0x1 }, Range { base: Base::Vtable("replay_turn_vtable"), offset: 0x24, size: 0x1 }], ..NONE },
-        states: Count::Recorded(1052),
+        states: Count::Recorded(1040),
     },
     Known {
         pattern: "^override (replay_(destruct|delete|destroy|read)|game_start) \\| (civ3_replay_(destruct|delete|destroy|read)|civ3_game_start) against ",
@@ -384,7 +384,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override flavors_read \\| civ3_flavors_read against ",
         reason: "the relations of the default flavour that FLAV's reader inserts copies of (0x0052d32f) take their allocator byte from a byte of the original's frame that nothing set, which the flavours' copy constructor (0x0052de04) copies into each new flavour's relations; an allocator is an empty class, whose byte neither the game nor a scenario's FLAV section (flavors_write writes the version, name, count and ints) reads, and the hand-written default's is 0: the first nine flavours' relations' (0x108 of each, the most flavours the tests' files have)",
         allow: Allow { ranges: &[Range { base: Base::Field("ecx", 0x10), offset: 0x108, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x220, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x338, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x450, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x568, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x680, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x798, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x8b0, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x9c8, size: 0x1 }], ..NONE },
-        states: Count::Recorded(469),
+        states: Count::Recorded(25),
     },
     Known {
         pattern: "^override campaign_(entries_reset|record_read|record_clear|record_all_won|record_add|screen_init|screen_show) \\| civ3_campaign_(entries_reset|record_read|record_clear|record_all_won|record_add|screen_init|screen_show) against ",
@@ -396,13 +396,13 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override fighter_fight \\| civ3_fighter_fight against ",
         reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
         allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], known_fill: true, fill_stores: &[0x403cc4, 0x4a6f34, 0x4a6f69, 0x4a7078, 0x4a70ad], ..NONE },
-        states: Count::Recorded(147),
+        states: Count::Recorded(175),
     },
     Known {
         pattern: "^override unit_attack \\| civ3_unit_attack against ",
         reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
         allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], known_fill: true, fill_stores: &[0x403cc4, 0x4a6f34, 0x4a6f69, 0x4a7078, 0x4a70ad], ..NONE },
-        states: Count::Recorded(27),
+        states: Count::Recorded(17),
     },
     Known {
         pattern: "^override unit_step \\| civ3_unit_step against ",
@@ -414,7 +414,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override unit_escorted_step \\| civ3_unit_escorted_step against ",
         reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
         allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], known_fill: true, fill_stores: &[0x403cc4, 0x4a6f34, 0x4a6f69, 0x4a7078, 0x4a70ad], ..NONE },
-        states: Count::Recorded(6),
+        states: Count::Recorded(0),
     },
     Known {
         pattern: "^override main_screen_move_unit \\| civ3_main_screen_move_unit against ",
@@ -438,13 +438,13 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override menu_unit_items_resize \\| civ3_menu_unit_items_resize against ",
         reason: "an item's padding (0xb), which the original copies with the item's dword at 8 from the item it copies, and so from the blank items its constructor and main_screen_open_right_click_menu make on their stacks (0x004e8760, 0x004e8ac0) over bytes nothing set (dead-copies.toml's stores), and which nothing reads: the items' readers (menu_unit_item_construct, _assign, _before and _write_text, main_screen_open_right_click_menu) read 0 to 0xa only; the hand-written ones copy the item's fields: that byte of the list's items only",
         allow: Allow { ranges: &[Range { base: Base::Elements("ecx", 0xc), offset: 0xb, size: 0x1 }], ..NONE },
-        states: Count::Recorded(179),
+        states: Count::Recorded(113),
     },
     Known {
         pattern: "^override main_screen_open_right_click_menu \\| civ3_main_screen_open_right_click_menu against ",
         reason: "an item's padding (0xb), which the original copies with the item's dword at 8 from the item it copies, and so from the blank items its constructor and main_screen_open_right_click_menu make on their stacks (0x004e8760, 0x004e8ac0) over bytes nothing set (dead-copies.toml's stores), and which nothing reads: the items' readers (menu_unit_item_construct, _assign, _before and _write_text, main_screen_open_right_click_menu) read 0 to 0xa only; the hand-written ones copy the item's fields, through the list's resize (0x004ed3b0): that byte of menu_unit_items' items only",
         allow: Allow { ranges: &[Range { base: Base::Elements("menu_unit_items", 0xc), offset: 0xb, size: 0x1 }], ..NONE },
-        states: Count::Recorded(1646),
+        states: Count::Recorded(1644),
     },
     Known {
         pattern: "^override serialize_game_data \\| civ3_serialize_game_data against ",
