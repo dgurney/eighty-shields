@@ -373,10 +373,10 @@ What fails nothing:
 Where the game's own outcome depends on what the heap or the stack held before
 (implode's reads past its input, a record cut short whose flavours the reader ORs
 into a field nothing set, a tally of players[-1] that a race no player plays adds to,
-which is another global's), the state writes those stale bytes itself, so that they
-are part of the state and no fill (`STALE_HEAP`, `STALE_STACK` and
-`STALE_BELOW_PLAYERS` in `crates/gen-core/src/make_args.rs`, and the DCL test's work
-buffer).
+or its culture total that an assimilation compares, which are another global's), the
+state writes those stale bytes itself, so that they are part of the state and no fill
+(`STALE_HEAP`, `STALE_STACK`, `STALE_BELOW_PLAYERS` and `STALE_CULTURE_BELOW_PLAYERS`
+in `crates/gen-core/src/make_args.rs`, and the DCL test's work buffer).
 
 There are no fill exceptions. A failure needs a reachable state with its constructor
 fields and the bytes legitimately left stale supplied by the generator; an impossible
@@ -939,8 +939,10 @@ address).
 
 A function that hand-written code passes by its game entry (`civ3::entries`) for others
 to call through the pointer, and the original by its address, the DCL's callbacks that
-compress and decompress give implode and explode (`BY_GAME_ENTRY` in
-`crates/gen-stubs/src/consts.rs`), is its copy on both sides: the copies of the originals
+compress and decompress give implode and explode and the city screen's queue's choice of
+a row that its fill gives the queue's list box (`BY_GAME_ENTRY` in
+`crates/gen-stubs/src/consts.rs`), is its copy on both sides: a copy that pushes or stores
+its address takes it into the test (`generate::pointed`), the copies of the originals
 take its copy's entry instead of the game's (`gen_funcs::function_info`'s `pointers`), and
 the tester's `civ3::entries` has it too (`generate::copy_entries`), so that both sides keep
 the same pointers (which a heap whose blocks overlap can write over) and call the

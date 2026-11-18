@@ -382,7 +382,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
         "the improvement it needs to grow, or none (cities::requires_improvement_to_grow)", true));
     d.insert("city_upgrade_type", index("scenario_unit_type_count", "the type it upgrades to, or none", true));
     d.insert("player_best_unit", index("scenario_unit_type_count", "the best type, or none", true));
-    d.insert("civilopedia_link_record", index("scenario_tech_count", "the record of a link's entry (a tech's here), or none", true));
+    d.insert("civilopedia_link_record", span(-1, MOST, "the record of a link's entry, or none: its stub's queue answers a tech's, and a marked world's Civilopedia an improvement's or unit type's"));
     d.insert("civilopedia_link_kind", one_of(&[-1, 5, 9, 0xA, 0xB], "the kind of a link's entry (Civilopedia::Kind): an improvement's, a unit's or a wonder's, or none"));
     d.insert("player_best_tech_from", index("scenario_tech_count", "the tech to steal, or none", true));
     d.insert("player_choose_research", index("scenario_tech_count", "its next research, or none", true));
@@ -399,7 +399,6 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("city_air_defence", count("a strength"));
     d.insert("city_bombard_defence", count("a strength"));
     d.insert("city_naval_bombard_defence", count("a strength"));
-    d.insert("city_change_moods", count("the citizens changed"));
     d.insert("city_citizen_at", span(-1, MOST, "a citizen's id in the city's list, or none"));
     d.insert("city_count_citizens_of_race", count("a count of citizens"));
     d.insert("city_count_improvements_with_flag", count("a count of improvements"));

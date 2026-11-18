@@ -18,8 +18,21 @@ fn game_stubs_2_0(t: &mut Tables) {
     t.game("scroll_bar_defaults_large", g(0, rl(&["ret"])).game());
     t.game("tech_picture", g(2, rl(&["ret 8"])).this().game());
     t.game("popup_picture_set", g(3, rl(&["ret 12"])).this().game());
-    t.game("civilopedia_link_record", g(1, rl(&["ret 4"])).this().game());
-    t.game("civilopedia_link_kind", g(1, rl(&["ret 4"])).this().game());
+    // A link's entry's record and kind: where a world marks its Civilopedia (marks::civilopedia), the
+    // entry's, or -1 for a link past the last, as the functions read them; else the queue's, a record
+    // within the techs' count, as the tech tree's and the advisors' worlds have their links.
+    let mark = format!("cmp dword ptr [{:#x}], {:#x}", civilopedia::LINKS_MARK, civilopedia::LINKS_MAGIC);
+    let entry = |field: &str| -> Vec<String> {
+        l(&["push edx", "mov edx, dword ptr [esp+8]", "mov eax, -1", "test edx, edx", "jl 2f",
+            "cmp edx, dword ptr [ecx+0x9070]", "jg 2f", "mov eax, dword ptr [ecx+0x9178]", "mov eax, dword ptr [eax+edx*4]",
+            &format!("mov eax, dword ptr [eax+{field}]"), "2:", "pop edx"])
+    };
+    t.game("civilopedia_link_record", g(1, cat(&[&RESULT, &l(&[&mark, "je 1f", "push ecx", "push edx",
+        "mov ecx, dword ptr [{scenario_tech_count}]", "cmp eax, -1", "jl 3f", "cmp eax, ecx", "jl 5f", "3:", "inc ecx",
+        "jle 4f", "xor edx, edx", "div ecx", "lea eax, [edx-1]", "jmp 5f", "4:", "mov eax, -1", "5:", "pop edx", "pop ecx",
+        "jmp 9f", "1:"]), &entry("0x110"), &l(&["9:", "ret 4"])])).this().game());
+    t.game("civilopedia_link_kind", g(1, cat(&[&RESULT, &l(&[&mark, "jne 9f"]), &entry("0x10c"), &l(&["9:", "ret 4"])]))
+        .this().game());
     t.game("advisors_open", g(1, rl(&["ret 4"])).this().game());
     // A debug remark (0x0058a900), printf's arguments after a level, which
     // the tester cannot copy: it keeps its return address in a global and
@@ -150,8 +163,15 @@ fn game_stubs_2_0(t: &mut Tables) {
     // text colour, the font of a size, the scenario's load for a
     // description and the screen's description of it. The call log has
     // them with their objects and arguments.
-    t.game("list_box_clear", g(0, rl(&["ret"])).this().game());
-    t.game("list_box_add", g(3, rl(&["ret 12"])).this().game());
+    // A box's rows cleared and a row added, of which a marked world's keep the count (marks::list_rows): the
+    // box's list part is its virtual base, at its vbtable's (4) entry 8.
+    let rows_mark = format!("cmp dword ptr [{:#x}], {:#x}", list_rows::ROWS_MARK, list_rows::ROWS_MAGIC);
+    let rows = ["mov eax, dword ptr [ecx+4]", "mov eax, dword ptr [eax+8]", "lea eax, [ecx+eax+4]"];
+    t.game("list_box_clear", g(0, cat(&[&l(&[&rows_mark, "jne 9f", "push eax"]), &l(&rows),
+        &l(&["mov dword ptr [eax+0xd0], 0", "pop eax", "9:"]), &RESULT, &l(&["ret"])])).this().game());
+    t.game("list_box_add", g(3, cat(&[&l(&[&rows_mark, "jne 9f", "cmp dword ptr [esp+4], 0", "jne 1f", "mov eax, 3",
+        "ret 12", "1:"]), &l(&rows), &l(&["inc dword ptr [eax+0xd0]", "xor eax, eax", "ret 12", "9:"]), &RESULT,
+        &l(&["ret 12"])])).this().game());
 }
 
 fn game_stubs_2_1(t: &mut Tables) {

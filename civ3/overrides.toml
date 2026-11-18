@@ -4984,7 +4984,7 @@ level = "native"
 address = 0x005da2a0
 args = ["ecx=tile:tile_overlays_any@0xa8", "enum:3", "one-of:0,1,2,3,4,8,0x10,0x40,0x41,0x4f,0xffffffff", "map-x:none", "map-y:none"]
 returns = "none"
-globals = { map = "map-world", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x14" = "only-of:100", "city_list+0x10" = "only-of:0xffffffff,0,7" }
+globals = { map = "map-world", "city_list+4" = "id-slots:0x100:thiscall1@0x38", "city_list+0x14" = "only-of:100", "city_list+0x10" = "only-of:0xffffffff,0,7" }
 level = "native"
 
 [tile_clear_flags]
@@ -23374,8 +23374,8 @@ level = "native"
 
 [city_form_key_down]
 address = 0x0041f6d0
-args = ["ecx=city-form", "key-char", "city-form-key"]
-globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd", screen_player = "only-of:1,2", __lc_handle = "image" }
+args = ["ecx=city-form-global", "key-char", "city-form-key"]
+globals = { map = "map-world", city_form = "city-form-at-global-lists", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd", screen_player = "only-of:1,2", __lc_handle = "image", jgl = "object:jgl_is_rgb565@0xb4" }
 level = "native"
 
 [region_map_at]

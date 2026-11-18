@@ -79,6 +79,15 @@ pub const PLAYER_GOVERNMENT: (i64, &str) = (0xA0, "players_government");
 pub const PLAYER_UNKNOWN_15D0: (i64, &str) = (0x15D0, "");
 pub const PLAYER_UNKNOWN_15D4: (i64, &str) = (0x15D4, "");
 pub const PLAYER_SMALL_WONDER_CITIES: (i64, &str) = (0x15E8, "");
+// A player's counts of the improvements and units its cities order and their weights, a word by BLDG or
+// PRTO record (player.h), which a city's change of order moves (city_set_production): small, as real
+// games' are. The worlds of the functions that change a city's order give them (ORDER_CHANGERS).
+pub const ORDER_ARRAYS: [((i64, &str), &[i64]); 4] = [
+    ((0x15E0, "players_improvements_ordered"), &[0, 0, 1, 2]),
+    ((0x15E4, "players_improvement_weights"), &[0, 0, 1, 0x40, -0x40]),
+    ((0x15F4, "players_units_ordered"), &[0, 0, 1, 2]),
+    ((0x15F8, "players_unit_weights"), &[0, 0, 1, 0x40, -0x40]),
+];
 pub const PLAYER_HASH: i64 = 0x20D0;
 // The player's culture (player.h's Culture, its player at 0x28) and whether it is mobilized.
 pub const PLAYER_CULTURE: i64 = 0x181C;
@@ -436,6 +445,26 @@ pub fn set_player(cx: &mut Cx, k: i64, field: (i64, &str), v: i64) {
     }
 }
 
+/// The functions whose tests change a city's order (city_set_production) in a city world: the city screen's
+/// choices, the production's popup, the spaceship screen's parts, the production menu, the AI's wonder.
+pub const ORDER_CHANGERS: [&str; 8] = [
+    "city_form_choose_order", "city_form_production_choose", "city_show_production_done", "spaceship_screen_click",
+    "main_screen_production_menu", "city_ai_take_wonder", "map_place_scenario_city", "map_place_scenario_cities",
+];
+
+/// A player's ORDER_ARRAYS, of `records` words each, where its world's function changes an order.
+pub fn order_arrays(cx: &mut Cx, k: i64, records: i64) -> Result<(), GenError> {
+    if !ORDER_CHANGERS.contains(&cx.ctx.function.as_str()) {
+        return Ok(());
+    }
+    for (field, values) in ORDER_ARRAYS {
+        let words = civ3_gen::pack::choice_bytes(cx.rng, 2, values, records.max(1) as usize);
+        let at = place(cx, &words)?;
+        set_player(cx, k, field, at);
+    }
+    Ok(())
+}
+
 /// A city is on a tile of the map: one whose coordinates' sum is even.
 fn on_map(m: &WorldMap, x: i64, y: i64) -> (i64, i64) {
     let (w, h) = (m.width, m.height);
@@ -621,6 +650,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
         for k in 0..PLAYERS {
             let capital = mine(k).first().copied().unwrap_or(-1);
             set_player(cx, k, PLAYER_CAPITAL, capital);
+            order_arrays(cx, k, n.max(ntypes))?;
         }
         return Ok(city);
     }
@@ -694,6 +724,10 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
         let ids = unit_queries::city_ids(cx.rng, n);
         let small = place(cx, &ids)?;
         set_player(cx, k, PLAYER_SMALL_WONDER_CITIES, small);
+        order_arrays(cx, k, n.max(ntypes))?;
+        // Not mobilized, which a city's change of order asks (city_set_production): a mobilized owner's puts
+        // the city's citizens to work again through its vtable, which these cities have none of.
+        set_player(cx, k, (PLAYER_MOBILIZED, "players_mobilized"), 0);
         let kind = if k == city_owner { table } else { cx.rng.choice(&[Table::Absent, Table::Keys]) };
         let data = hash_table(cx, kind, n, vtable)?;
         cx.st.write(cx.places["players"] + PLAYER_SIZE * k + PLAYER_HASH, &data);

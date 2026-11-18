@@ -383,14 +383,25 @@ pub mod sea {
     pub const SEA_COUNT: i64 = DATA + 0x54;
 }
 
-pub mod working {
+pub mod civilopedia {
     use super::DATA;
-    // Where WORKING_MARK holds WORKING_MAGIC, city_start_working_tile's stub puts the city's first citizen that
-    // resists nothing and works no tile (status 0, tile 0) on the tile it is given, as the game's start puts an
-    // idle citizen to work: the assignment's loop over its idle citizens (city_assign_citizens, 0x0043570b to
-    // 0x004357f6) then ends as its citizens run out.
-    pub const WORKING_MARK: i64 = DATA + 0x70;
-    pub const WORKING_MAGIC: i64 = 0x574F_524B;
+    // Where LINKS_MARK holds LINKS_MAGIC, the stubs of civilopedia_link, civilopedia_link_record and
+    // civilopedia_link_kind read the Civilopedia's tables as the functions do (civ3/ui/civilopedia.cpp), so
+    // that a link a world's menu or picker holds leads to the improvement's or unit type's record it was made
+    // of: its tables of links by kind (0x3618), its last entry (0x9070) and its entries (0x9178), whose kind
+    // and record are at 0x10c and 0x110.
+    pub const LINKS_MARK: i64 = DATA + 0xE4;
+    pub const LINKS_MAGIC: i64 = 0x4C49_4E4B;
+}
+
+pub mod list_rows {
+    use super::DATA;
+    // Where ROWS_MARK holds ROWS_MAGIC, the stubs of list_box_clear and list_box_add keep the count of the box's
+    // rows (its list part's, at the virtual base's 0xc0, a name list whose count is at 0x10) as the functions do
+    // (civ3/ui/list_box.cpp, list_part_reset's clear and name_list_add_named's add): the city screen's keys
+    // read the queue's rows again after each change of it (city_form_key_down's Shift+Delete).
+    pub const ROWS_MARK: i64 = DATA + 0x60;
+    pub const ROWS_MAGIC: i64 = 0x524F_5753;
 }
 
 pub mod population {

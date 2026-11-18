@@ -7,7 +7,8 @@ use civ3_gen::random::Random;
 use civ3_gen::state::{Placed, Sparse, State, Where};
 use civ3_gen_checks::{ranges, real_biq};
 use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};
-use civ3_gen_stubs::marks::city_turn::SPAWNED_UNIT;
+use civ3_gen_stubs::marks::city_turn::{POPUP_FORM, SPAWNED_UNIT};
+use civ3_gen_cities::city_turn::POPUP_SHOWN;
 use civ3_gen_stubs::marks::map_scenario::{PLAYABLE_SETUP, RACE_ID, RACE_SEARCH_AT, RACE_SEARCH_MARK, SETUP_CHOICES};
 use civ3_gen_stubs::marks::unit_move::HUT_CITY;
 use civ3_gen_units::{le_words, ljust, pick, place, place_sparse, put32, read32, slots};
@@ -83,6 +84,12 @@ const CITY_ID: usize = 0x20;
 const CITY_X: usize = 0x24;
 const CITY_NAME: usize = 0x1E0;
 const CITY_LEVEL: usize = 0x5C;
+const CITY_CULTURE: usize = 0x140;
+const CITY_STATUS: i64 = 0x30;
+const CITY_SHIELDS: i64 = 0x44;
+const CITY_ORDER_TYPE: i64 = 0x50;
+const CITY_RALLY: usize = 0x1D8;
+const CITY_POPULATION: i64 = 0x138;
 const CITY_SLOTS: i64 = 0x70 / 4;
 // A victory location (a map building, tile.h): its x and y.
 const VICTORY_SIZE: usize = 0x30;
@@ -347,10 +354,19 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
         put32(&mut data, CITY_ID as i64, cid);
         data.put_le(CITY_X, x, 2);
         data.put_le(CITY_X + 2, y, 2);
-        data.put(CITY_X + 4, &[cx.rng.randrange_to(PLAYERS + 1) as u8]);
+        let owner = cx.rng.randrange_to(PLAYERS + 1);
+        data.put(CITY_X + 4, &[owner as u8]);
         // Its culture level (City::culture_level), which the map view's refresh of its tile takes: 1 to 6, a
         // new city's 1 (city_founding.cpp) and the recompute's 1 to its 6 levels (city_culture.cpp).
         put32(&mut data, CITY_LEVEL as i64, cx.rng.choice(&[1, 1, 2, 4, 6]));
+        // Its culture by player, which the placed cities' recompute of their level reads of the owner's
+        // (city_recompute_cultural_level): none but the owner's, a scenario record's (place_scenario_city),
+        // as a city's set-up clears the others (city_founding.cpp).
+        if cx.ctx.function == "map_place_scenario_cities" {
+            let mut culture = vec![0; 32];
+            culture[owner as usize] = cx.rng.choice(&[0, 0, 3, 10, 100, 1000]);
+            put_words(&mut data, CITY_CULTURE, &culture);
+        }
         data.put(CITY_NAME, &name_field(cx.rng.choice(&CITY_NAMES), 24));
         cities.push(place_sparse(cx, &data)?);
         city_spots.push((x, y));
@@ -363,11 +379,19 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
     cx.st.write32(city_list + LIST_SLOTS, list);
     cx.st.write32(city_list + LIST_LAST, cities.len() as i64 - 1);
     // The city that the stub of a new city gives: as player_create_city leaves it, the next slot of
-    // the list, on a tile, named, of a new city's culture level (city_set_up's 1, city_founding.cpp).
+    // the list, on a tile, named, of a new city's culture level (city_set_up's 1, city_founding.cpp),
+    // its status, shields, order and rally point as the set-up clears them, which a scenario city's order of a
+    // building reads (city_set_production), and its size, the one citizen the set-up gives it, which the
+    // record's larger size adds to (city_add_population).
     let mut hut = Sparse::new(CITY_OBJECT);
     put32(&mut hut, 0, city_vtable);
     put32(&mut hut, CITY_ID as i64, cities.len() as i64);
     put32(&mut hut, CITY_LEVEL as i64, 1);
+    put32(&mut hut, CITY_STATUS, 0);
+    put32(&mut hut, CITY_SHIELDS, 0);
+    put32(&mut hut, CITY_ORDER_TYPE, 0);
+    put_words(&mut hut, CITY_RALLY, &[-1, -1]);
+    put32(&mut hut, CITY_POPULATION, 1);
     let i = cx.rng.randrange_to(count);
     let (x, y) = spot(width, i);
     hut.put_le(CITY_X, x, 2);
@@ -376,6 +400,12 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
     hut.put(CITY_NAME, &name_field(cx.rng.choice(&NAMES), 24));
     let a = place_sparse(cx, &hut)?;
     cx.st.write32(HUT_CITY, a);
+    // The game's popup form, which the scenario cities' recompute of their cultural level takes
+    // (city_recompute_cultural_level's get_popup_form) and, quiet, shows nothing in.
+    if cx.ctx.function == "map_place_scenario_cities" {
+        let popup = cx.lay.place(cx.rng, POPUP_SHOWN, 0)?;
+        cx.st.write32(POPUP_FORM, popup);
+    }
     let a = cx.lay.place(cx.rng, 0x404, 0)?;
     cx.st.write32(SPAWNED_UNIT, a);
 
@@ -693,6 +723,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
                 }
             }
         }
+        civ3_gen_units::city_queries::order_arrays(cx, p, nbuildings.max(ntypes))?;
     }
     let game = cx.places["game"];
     if starting {

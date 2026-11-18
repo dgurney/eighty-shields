@@ -67,11 +67,10 @@ fn game_stubs_0_0(t: &mut Tables) {
     // What the tiles' methods call (civ3/game/tile_methods.cpp): the tile's
     // destructor, the map's redraw of a tile and a city's recomputation of
     // its yields and happiness, which work on the game's lists and map, and
-    // the trade network's update for a road and a city's leaving a tile it
-    // works: the call log has them with their objects and arguments.
+    // the trade network's update for a road: the call log has them with
+    // their objects and arguments.
     t.game("tile_destruct", g(0, rl(&["ret"])).this().game());
     t.game("trade_net_road_changed", g(2, rl(&["ret 8"])).this().game());
-    t.game("city_stop_working_tile", g(1, rl(&["ret 4"])).this().game());
     t.game("map_refresh_tile", g(2, rl(&["ret 8"])).this().game());
     t.game("city_recompute_yields_and_happiness", g(0, rl(&["ret"])).this().game());
     // Who holds a tile, which the game finds in its lists of units, cities
@@ -380,10 +379,9 @@ fn game_stubs_0_2(t: &mut Tables) {
         "mov edx, dword ptr [esp+12]", "mov dword ptr [ecx+0x28], edx", "2:", "pop edx", "ret 8"])).this().game());
     // What the city's turn calls (civ3/game/city_yields.cpp) that works on the
     // rest of the game: the map's yields of a tile, a building's tourism, the
-    // income of building wealth, the citizens' base moods and their changes,
-    // war's happiness, weariness and the citizens of an enemy nationality,
-    // and the buildings of a continent. The call log has them with their
-    // objects and arguments, and their results are the queue's.
+    // income of building wealth and the buildings of a continent. The call
+    // log has them with their objects and arguments, and their results are
+    // the queue's.
     t.game("map_food_yield_at", g(6, rl(&["ret 24"])).this().game());
     t.game("map_shield_yield_at", g(6, rl(&["ret 24"])).this().game());
     t.game("map_commerce_yield_at", g(6, rl(&["ret 24"])).this().game());
@@ -391,16 +389,11 @@ fn game_stubs_0_2(t: &mut Tables) {
     // queue's, so masked, as the improvements' list draws an icon each.
     t.game("city_tourism", g(1, rl(&["and eax, 0xe", "ret 4"])).this().game());
     t.game("city_wealth_income", g(0, rl(&["ret"])).this().game());
-    t.game("city_set_base_moods", g(0, rl(&["ret"])).this().game());
-    t.game("city_change_moods", g(3, rl(&["ret 12"])).this().game());
-    t.game("city_add_war_happiness", g(2, rl(&["ret 8"])).this().game());
-    t.game("city_add_war_weariness", g(2, rl(&["ret 8"])).this().game());
-    t.game("city_add_nationality_unhappiness", g(2, rl(&["ret 8"])).this().game());
     t.game("city_count_on_continent", g(1, rl(&["ret 4"])).this().game());
-    // And its culture's: a building's culture by its owner's reckoning, the
-    // citizens of a race and the recomputation of its cultural level. The
-    // culture is a BLDG record's, the editor's small number, doubled for an
-    // old wonder: below 16, as the improvements' list draws an icon each.
+    // And its culture's: a building's culture by its owner's reckoning and
+    // the citizens of a race. The culture is a BLDG record's, the editor's
+    // small number, doubled for an old wonder: below 16, as the
+    // improvements' list draws an icon each.
     t.game("culture_building_points", g(2, rl(&["and eax, 0xf", "ret 8"])).this().game());
     // The years since a city built a building (#341): the queue's, not
     // negative, mostly below 4096, which takes every threshold of the
@@ -585,7 +578,6 @@ fn game_stubs_0_4(t: &mut Tables) {
     t.game("mp_send_city_name", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_send_capture", g(2, rl(&["ret 8"])).this().game());
     t.game("map_direction", g(2, rl(&["ret 8"])).this().game());
-    t.game("city_add_population", g(2, rl(&["ret 8"])).this().game());
     t.game("animation_info_has", g(1, rl(&["ret 4"])).this().game());
     // What the workers' jobs call (worker_jobs.cpp): the worker's animations,
     // the tile's bonuses of a mine and a road, the trade net's link of a tile
@@ -678,7 +670,6 @@ fn game_stubs_0_5(t: &mut Tables) {
     // work, a government's resettlement, the city on the screen, its CTPG's
     // constructor, a citizen's draw of resistance, the players' landmasses
     // recomputed and the network's forgetting of a city.
-    t.game("city_set_production", g(3, rl(&["ret 12"])).this().game());
     t.game("play_city_sound", g(1, rl(&["ret"])).game());
     // A city's order into the two pointers, where given: its type and its id, all
     // that the function does but leave the second pointer in eax, which no caller
@@ -727,9 +718,12 @@ fn game_stubs_0_6(t: &mut Tables) {
     t.game("window_refresh", g(0, rl(&["ret"])).this().game());
     t.game("city_show_production_done", g(2, rl(&["ret 8"])).this().game());
     t.game("game_wonder_built", g(1, rl(&["ret 4"])).this().game());
-    t.game("city_do_production", g(0, rl(&["ret"])).this().game());
     t.game("building_civilopedia_kind", g(1, rl(&["ret"])).game());
-    t.game("civilopedia_link", g(2, rl(&["ret 8"])).this().game());
+    // The link of a record of a kind: where a world marks its Civilopedia (marks::civilopedia), its table's,
+    // as the function reads it.
+    t.game("civilopedia_link", g(2, rl(&[&format!("cmp dword ptr [{:#x}], {:#x}", civilopedia::LINKS_MARK,
+        civilopedia::LINKS_MAGIC), "jne 9f", "push edx", "mov edx, dword ptr [esp+12]", "mov eax, dword ptr [ecx+edx*4+0x3618]",
+        "mov edx, dword ptr [esp+8]", "mov eax, dword ptr [eax+edx*4]", "pop edx", "9:", "ret 8"])).this().game());
     t.game("civilopedia_find_key", g(1, rl(&["ret 4"])).this().game());
     // The foreign advisor's base class and what it shows.
     t.game("advisor_mouse_move", g(2, rl(&["ret 8"])).this().game());

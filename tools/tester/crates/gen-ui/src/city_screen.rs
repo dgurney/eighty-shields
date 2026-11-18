@@ -41,6 +41,7 @@ use civ3_gen::args::{Kind, Val};
 use civ3_gen::state::{M32, Placed, Sparse};
 use civ3_gen_checks::real_biq;
 use civ3_gen_cities::city_turn::{citizens, ctzn_records, CITY_CITIZENS, CTZNS};
+use civ3_gen_stubs::marks::list_rows::{ROWS_MAGIC, ROWS_MARK};
 use civ3_gen_controls::ui_parts::begin;
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
@@ -400,9 +401,9 @@ fn with_lists(cx: &mut Cx, edge: Option<usize>, at: Option<i64>) -> R<i64> {
 
 /// What a change of the shown city's citizens reads beyond the screen's world: a citizen at least in
 /// its list, as a city has; the scenario's default kind of citizen (the first, as the citizens' kinds
-/// are made) and each kind's advance, one of the world's or none; the game's masks of the players
-/// that know each advance and its owner's id; and the city's methods of the tile it gives up first
-/// and of its citizens' reassignment.
+/// are made), each kind's advance, one of the world's or none, and its yields where a worker is made a
+/// specialist; the game's masks of the players that know each advance and its owner's id; and the
+/// city's methods of the tile it gives up first and of its citizens' reassignment.
 fn citizens_world(cx: &mut Cx, city: i64) -> R<()> {
     loop {
         let list = citizens(cx, 6, city)?;
@@ -418,6 +419,20 @@ fn citizens_world(cx: &mut Cx, city: i64) -> R<()> {
     for k in 0..CTZNS {
         let tech = if techs > 0 && cx.rng.random() < 0.6 { cx.rng.randrange_to(techs) } else { -1 };
         cx.st.write(records + 0x80 * k + 0x68, &d(tech));
+        // Its luxury, science and tax, which the best specialist of a yield weighs where a worker is made one
+        // (city_make_specialist, city_best_specialist), as the rules give them (real games' 0 to 1, 0 to 3 and
+        // 0 to 2).
+        if matches!(cx.ctx.function.as_str(), "city_toggle_tile" | "city_citizen_menu") {
+            for (off, most) in [(0x6C, 1), (0x70, 3), (0x74, 2)] {
+                cx.st.write(records + 0x80 * k + off, &d(cx.rng.randrange(0, most + 1)));
+            }
+        }
+    }
+    // The food, shields and commerce of the tiles it works (0x1c8), which a tile put to work or let go adds to
+    // or takes from (city_start_working_tile, city_make_specialist).
+    if matches!(cx.ctx.function.as_str(), "city_toggle_tile" | "city_citizen_menu") {
+        let yields: Vec<i64> = (0..3).map(|_| cx.rng.randrange(0, 30)).collect();
+        cx.st.write(city + 0x1C8, &words(&yields));
     }
     let masks: Vec<i64> = (0..techs.max(1)).map(|_| cx.rng.choice(&[0, 0xF, 0xFFFF_FFFF_i64, 0x2])).collect();
     let at = place_bytes(cx, &words(&masks))?;
@@ -459,6 +474,17 @@ fn form_at(cx: &mut Cx, edge: Option<usize>, place_at: Option<i64>) -> R<i64> {
         cx.rng.choice(&listed)
     };
     data.put(CITY, &d(city));
+    // The city's vtable, whose put to work of its citizens (slot 0x38, City::assign_citizens) a citizen added
+    // by the debug mode's 'A' calls (city_add_population): a callback, as that slot's own tests check it.
+    // And its owner's race, a civilization past the barbarians', which the new citizen is of; and the count of
+    // the queue's rows kept as its fill makes them (marks::list_rows), which Shift+Delete reads again.
+    if cx.ctx.function == "city_form_key_down" {
+        cx.st.write32(ROWS_MARK, ROWS_MAGIC);
+        write_table(cx, city, &[(0x38, "thiscall1")])?;
+        let owner = read(cx, city + 0x28, 1)[0] as i64;
+        let race = cx.rng.randrange(1, 8);
+        cq::set_player(cx, owner, (0x20, "players_race"), race);
+    }
     // The tiles about the city's own (tile.h's city_area, 0x6c): mostly in its area, now and then in
     // another city's or in none (-1), where the world leaves them in none.
     // The tiles' lists of units (unit_queries' tile_units), which a city's world without units leaves as
@@ -1003,6 +1029,11 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "city-form-shown-city" => {
             let city = word(cx, cx.places["city_form"] + CITY as i64);
             citizens_world(cx, city)?;
+            // The production's picker and its choice are links of the Civilopedia, whose record the city's
+            // new order takes (city_show_production_done).
+            if cx.ctx.function == "city_show_production_done" {
+                crate::ui::pedia_links(cx)?;
+            }
             int(city)
         }
         "city-form-citizen" => {

@@ -183,6 +183,8 @@ pub struct Generated {
     pub image: Vec<(i64, Vec<u8>)>,
 }
 
+/// The functions whose addresses `f` takes: pushes as an argument, or stores, of BY_GAME_ENTRY's (a
+/// callback a form's list calls, as city_form_queue_fill's mov of city_form_queue_choose, 0x0041de38).
 fn pointed(prog: &Program, f: &Function, pointers: &HashSet<u32>, by_game_entry: &HashSet<u32>) -> Vec<u32> {
     let mut out = Vec::new();
     for b in &f.blocks {
@@ -190,6 +192,11 @@ fn pointed(prog: &Program, f: &Function, pointers: &HashSet<u32>, by_game_entry:
             if i.mnemonic() == Mnemonic::Push && i.len() == 5 && i.op0_kind() == OpKind::Immediate32 {
                 let v = i.immediate32();
                 if pointers.contains(&v) || by_game_entry.contains(&v) {
+                    out.push(v);
+                }
+            } else if i.mnemonic() == Mnemonic::Mov && i.op_count() == 2 && i.op1_kind() == OpKind::Immediate32 {
+                let v = i.immediate32();
+                if by_game_entry.contains(&v) {
                     out.push(v);
                 }
             }
@@ -1139,13 +1146,13 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
             guests.insert(format!("copy:{n}"), c);
         }
     }
-    let mut pushed_at: Vec<u32> = Vec::new();
+    let mut pointed_at: Vec<u32> = Vec::new();
     for f in &p.copied {
-        pushed_at.extend(pointed(prog, g.function(*f), &g.pointers, &g.by_game_entry));
+        pointed_at.extend(pointed(prog, g.function(*f), &g.pointers, &g.by_game_entry));
     }
-    pushed_at.sort_unstable();
-    pushed_at.dedup();
-    let pushed: Vec<(i64, Snip)> = pushed_at.iter().map(|t| (*t as i64, g.copies[&(*t as i64)].clone())).collect();
+    pointed_at.sort_unstable();
+    pointed_at.dedup();
+    let pointed: Vec<(i64, Snip)> = pointed_at.iter().map(|t| (*t as i64, g.copies[&(*t as i64)].clone())).collect();
     let wide_kind = |b: &str| b == "map" || reg.kinds.get(b).is_some_and(|(_, d)| d.wide);
     let wide = args_.iter().any(|(_, k)| wide_kind(k.base)) || COMMAND_WORLDS.contains(&ov.name.as_str());
     let is_game = *path == g.toml_path;
@@ -1160,7 +1167,7 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
     spec.guests = Arc::new(guests);
     spec.files = files_process;
     spec.heap_size = if ov.heap != 0 { ov.heap } else { HEAP_SIZE };
-    spec.pushed = pushed;
+    spec.pointed = pointed;
     spec.wide = wide;
     spec.failures = in_crt;
     spec.rec = rec;

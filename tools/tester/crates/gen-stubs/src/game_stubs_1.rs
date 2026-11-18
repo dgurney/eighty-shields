@@ -56,7 +56,6 @@ fn game_stubs_1_0(t: &mut Tables) {
     // more).
     t.game("city_count_citizens_of_race", g(1, rl(&["test eax, 0x100", "jnz 5f", "and eax, 1", "ret 4", "5:",
         "and eax, 0xffff", "ret 4"])).this().game());
-    t.game("city_recompute_cultural_level", g(3, rl(&["ret 12"])).this().game());
     // What a save and a load call (civ3/game/save.cpp): the records'
     // writer and reader, the sizes of the objects' records (a player's is
     // hand-written, whose own tests copy it), the save's size, which is the

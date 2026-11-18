@@ -54,6 +54,11 @@ const STALE_STACK_SIZE: i64 = 0x4000;
 const STALE_BELOW_PLAYERS: [&str; 2] = ["city_remove_population", "unit_despawn"];
 const PLAYER_TALLY: i64 = 0x1F4;
 const TALLY_ROW: i64 = 0x4C;
+// Functions that compare a culture total of players[-1] (its culture's at 0x183c), where a citizen's race
+// is one no player plays (0x00539d60 gives -1): the dword there is another global's (cursor_sprites'), which
+// the state holds.
+const STALE_CULTURE_BELOW_PLAYERS: [&str; 1] = ["citizen_assimilate"];
+const PLAYER_CULTURE_TOTAL: i64 = 0x183C;
 /// The main screen's functions that read the selected unit's world (the
 /// commands' world, unit_commands::make_world) though no input names a unit,
 /// and the helpers of its commands, whose unit (command-actor) is one of it.
@@ -183,7 +188,7 @@ pub struct Spec {
     pub places: Arc<Places>,
     pub heap_size: i64,
     pub then: Option<Then>,
-    pub pushed: Vec<(i64, Snip)>,
+    pub pointed: Vec<(i64, Snip)>,
     pub wide: bool,
     pub failures: bool,
     pub rec: Option<&'static Record>,
@@ -205,7 +210,7 @@ impl Spec {
             places,
             heap_size: HEAP_SIZE,
             then: None,
-            pushed: Vec::new(),
+            pointed: Vec::new(),
             wide: false,
             failures: true,
             rec: None,
@@ -698,6 +703,12 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
                 let bytes = rng.randbytes(4);
                 st.write(players_at - invariants::PLAYER_SIZE + PLAYER_TALLY + TALLY_ROW * k, &bytes);
             }
+        }
+    }
+    if STALE_CULTURE_BELOW_PLAYERS.contains(&name) {
+        if let Some(players_at) = places.get("players") {
+            let bytes = rng.randbytes(4);
+            st.write(players_at - invariants::PLAYER_SIZE + PLAYER_CULTURE_TOTAL, &bytes);
         }
     }
     // A heap larger than the suite's takes the room of the world's large files
@@ -1426,14 +1437,14 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
         st.write32(TLS_FAILS, (fails == 2) as i64);
     }
     let mut table = 0;
-    if !s.pushed.is_empty() {
-        table = lay.place(rng, 8 * s.pushed.len() as i64 + 4, 0)?;
-        let out = st.reserve(table, 8 * s.pushed.len() + 4);
-        for (k, (g, c)) in s.pushed.iter().enumerate() {
+    if !s.pointed.is_empty() {
+        table = lay.place(rng, 8 * s.pointed.len() as i64 + 4, 0)?;
+        let out = st.reserve(table, 8 * s.pointed.len() + 4);
+        for (k, (g, c)) in s.pointed.iter().enumerate() {
             out[8 * k..8 * k + 4].copy_from_slice(&(*g as u32).to_le_bytes());
             out[8 * k + 4..8 * k + 8].copy_from_slice(&(c.entry() as u32).to_le_bytes());
         }
-        out[8 * s.pushed.len()..].fill(0);
+        out[8 * s.pointed.len()..].fill(0);
     }
     st.write32(POINTED_TABLE, table);
     if s.recorded {

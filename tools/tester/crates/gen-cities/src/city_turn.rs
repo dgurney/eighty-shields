@@ -43,11 +43,12 @@ use civ3_gen::random::Random;
 use civ3_gen::state::{Placed, Sparse, Where};
 use civ3_gen::templates::ESP_SHIFT;
 use civ3_gen_checks::{invariants, ranges};
-use civ3_gen_core::registry::{CopyRule, Hook, KindDecl, Loop, Module};
+use civ3_gen_core::registry::{CopyRule, Hook, KindDecl, Loop, Module, Phase};
 use civ3_gen_units::city_queries::{self as cq, CitiesNeeded, CityQuery};
 use civ3_gen_units::unit_queries::{self as uq, UnitRules};
 use civ3_gen_units::{le_words, pick, place, place_sparse, read32};
 use civ3_gen_world::cx::{Ctx, Cx};
+use civ3_gen_world::objects;
 use std::collections::HashMap;
 
 pub type R<T> = Result<T, GenError>;
@@ -1442,6 +1443,9 @@ fn upkeep_world(cx: &mut Cx, city: i64) -> R<()> {
         const CITY_FLIP_GRACE: i64 = 0x58;
         cx.st.write32(city + CITY_FLIP_GRACE, cx.rng.randrange(1, 11));
         quelled(cx, diffs);
+        // The citizens a finished unit costs taken off the city's size (city_do_production's
+        // city_spawn_unit_if_done), whose end of the upkeep reads it (city_upkeep.cpp:274).
+        cx.st.write32(civ3_gen_stubs::marks::population::POPULATION_MARK, civ3_gen_stubs::marks::population::POPULATION_MAGIC);
         // What its citizens' assimilation weighs (citizen_assimilate): each player's culture total, the same for
         // all (as at a game's start), so that none converts here and the game's random draws stay the turn's
         // (citizen_assimilate's own tests convert them), and the governments' chance (GOVT's 0x1a4, a per
@@ -1473,6 +1477,25 @@ fn upkeep_world(cx: &mut Cx, city: i64) -> R<()> {
         let governments = read32(cx.st, cx.places["scenario_governments"]);
         for g in 0..GOVS {
             cx.st.write32(governments + GOV_SIZE * g + GOV_ASSIMILATION, cx.rng.choice(&[1, 5, 10]));
+        }
+    }
+    Ok(())
+}
+
+/// The city list's cities (the id-slots' objects) each with its citizens' list, as every city has one: a
+/// polluted tile's worker in the city whose area it is stops working it (tile_set_flags,
+/// city_stop_working_tile).
+fn listed_citizens(p: &mut Phase) -> R<()> {
+    let cx = &mut *p.cx;
+    let list = cx.places["city_list"];
+    let slots = read32(cx.st, list + 4);
+    let last = read32(cx.st, list + 0x10).min(objects::ID_SLOTS - 1);
+    for i in 0..=last {
+        let item = read32(cx.st, slots + 8 * i + 4);
+        if item != 0 {
+            let city = item - objects::ID_LIST_ITEM;
+            let bytes = citizens(cx, 4, city)?;
+            cx.st.write(city + CITY_CITIZENS, &bytes);
         }
     }
     Ok(())
@@ -1539,7 +1562,9 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             if cx.ctx.function == "city_start_working_tile" && cx.rng.random() < 0.7 {
                 idle_worker(cx, city);
             }
-            if matches!(cx.ctx.function.as_str(), "city_add_war_happiness" | "city_add_war_weariness" | "city_add_nationality_unhappiness") {
+            // The steps of its happiness read the wars and their weariness, which their caller's tests run too.
+            if matches!(cx.ctx.function.as_str(),
+                "city_add_war_happiness" | "city_add_war_weariness" | "city_add_nationality_unhappiness" | "city_recompute_happiness") {
                 war_world(cx);
             }
             if matches!(cx.ctx.function.as_str(), "city_unit_experience" | "city_produce_units") {
@@ -1672,11 +1697,16 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
                 let drafted = cx.rng.choice(&[0, 0, 1, 2]);
                 cx.st.write32(city + CITY_DRAFT_COUNT, drafted);
             }
+            if cx.ctx.function == "city_update_culture" {
+                // Its cultural level, which the culture's gain recomputes (city_recompute_cultural_level): a
+                // new city's 1 to the last of the six (city_culture.cpp, city_founding.cpp).
+                cx.st.write32(city + 0x5C, cx.rng.choice(&[1, 1, 2, 3, 4, 6]));
+            }
             if cx.ctx.function == "city_quell_resistance" {
                 let diffs = turn(cx.ctx).difficulties;
                 quelled(cx, diffs);
             }
-            if cx.ctx.function == "city_set_base_moods" {
+            if matches!(cx.ctx.function.as_str(), "city_set_base_moods" | "city_recompute_happiness") {
                 // The DIFF records' content citizens, as the install's scenarios have them.
                 let diffs = turn(cx.ctx).difficulties;
                 for d in 0..DIFFS {
@@ -3213,8 +3243,14 @@ fn idle_worker(cx: &mut Cx, city: i64) {
 
 /// Every player's wars, both ways, the barbarians' with all (invariants::wars), its war weariness toward
 /// each (Player's unknown_cb0: below 0, small or past the thresholds of 30, 60 and 120), and its id its index,
-/// at the players and their named globals, for the war's happiness and unhappiness.
+/// at the players and their named globals, for the war's happiness and unhappiness; and the governments' kinds
+/// of war weariness (GOVT's 0x1e4: none, some or a democracy's whole size, the editor's three).
 fn war_world(cx: &mut Cx) {
+    let governments = turn(cx.ctx).governments;
+    for i in 0..GOVS {
+        let v = cx.rng.choice(&[0, 1, 2]);
+        cx.st.write32(governments + GOV_SIZE * i + GOV_WAR_WEARINESS, v);
+    }
     let players = cx.places["players"];
     let wars = invariants::wars(cx.rng, 0.4, invariants::PLAYERS);
     for j in 0..invariants::PLAYERS {
@@ -3520,16 +3556,19 @@ pub fn module() -> Module {
         ],
         looping: Some(Loop::First(FIRST)),
         value: Some(value),
-        hooks: vec![Hook {
-            slot: "settle",
-            when: |_, _| true,
-            run: |p| {
-                if p.cx.ctx.get::<PhasePlayer>().is_some() {
-                    phase::settle_governments(p.cx.st, p.cx.places);
-                }
-                Ok(())
+        hooks: vec![
+            Hook {
+                slot: "settle",
+                when: |_, _| true,
+                run: |p| {
+                    if p.cx.ctx.get::<PhasePlayer>().is_some() {
+                        phase::settle_governments(p.cx.st, p.cx.places);
+                    }
+                    Ok(())
+                },
             },
-        }],
+            Hook { slot: "map_cities", when: |name, _| name == "tile_set_flags", run: listed_citizens },
+        ],
         copies: vec![
             CopyRule { slot: "territory", names: &[], bases: &["phase-map", "phase-map-id"] },
             CopyRule { slot: "civ", names: CIV_NAMES, bases: CIV_COPYING },

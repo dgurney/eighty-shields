@@ -422,7 +422,8 @@ reasons cite these sections by title, so a renamed section means updating them t
   (0x004b8907) and 0x00562a4d, and each clears the slot after its popup (0x004b8a22,
   0x00563013). The rewrite crashes there too. No golden session can play this path (#349).
 - **Known:** `city_production_picker`, the choice's call and the picker's `chosen`, and
-  `city_show_production_done`, the calls after the choice, both only in the states that run
+  `city_show_production_done`, the calls after the choice and what `set_production` changes
+  of the city and of its owner's counts of orders, both only in the states that run
   0x004b77cc.
 
 ## The City View's unnamed culture

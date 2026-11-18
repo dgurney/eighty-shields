@@ -15,7 +15,7 @@ use civ3_gen_core::registry::{CopyRule, Hook, KindDecl, Loop, Module, Phase};
 use civ3_gen_rules::dates;
 use civ3_gen_stubs::marks::city_turn::{NEAREST_CITY, NO_OCCUPIERS, POPUP_FORM, SPAWNED_UNIT};
 use civ3_gen_stubs::marks::hall_of_fame::HOF_LEADER;
-use civ3_gen_stubs::marks::{sea, working};
+use civ3_gen_stubs::marks::sea;
 use civ3_gen_stubs::marks::unit_move::{CITY_MADE, CITY_MADE_MARK, HUT_CITY, TRANSPORT};
 use civ3_gen_units::city_queries::{self as cq, CityQuery};
 use civ3_gen_units::unit_commands;
@@ -246,7 +246,7 @@ const PLAYER_CITY_COUNT: i64 = 0x194;
 const CITY_GRACE: i64 = 0x58;
 const CITY_NAME: i64 = 0x1E0;
 const CITY_TIMERS: i64 = 0x37C;
-const CITY_POPULATION: i64 = 0x134;
+const CITY_SPECIALISTS: i64 = 0x134;
 const BEST_UNIT_SLOT: i64 = 0x1C;
 const DEFENDER_SLOT: i64 = 0x20;
 const LABELS_FIRST: i64 = 0x314;
@@ -939,10 +939,17 @@ fn finds(cx: &mut Cx, popup_room: i64) -> R<()> {
             cx.st.write32(a, cx.rng.choice(&[0, 1, 2, 4, 9]));
         }
     }
-    // What the stubs give: a new city, a new unit, the popup form.
+    // What the stubs give: a new city, a new unit, the popup form. The city of its set-up's status and one
+    // citizen, with the cities' methods where a hut's people join it, which read and call them
+    // (city_add_population).
     let mut city = Sparse::new(0x3C0);
+    if matches!(cx.ctx.function.as_str(), "player_hut_outcome" | "player_take_goody_hut") {
+        city.put_u32(0, city_vtable(cx, &[])?);
+    }
     city.put_u32(0x20, cx.rng.randrange_to(4));
     city.put(0x28, &[cx.rng.randrange_to(PLAYERS) as u8]);
+    city.put_u32(0x30, 0);
+    city.put_u32(CITY_SIZE as usize, 1);
     let a = place_sparse(cx, &city)?;
     cx.st.write32(HUT_CITY, a);
     let mut spawned = Sparse::new(uq::FULL_UNIT_SIZE as usize);
@@ -2092,7 +2099,7 @@ fn found(cx: &mut Cx) -> R<()> {
     }
 
     // The city list with room, its free slots on its free list; the cities' names, grace, timers (the vector of
-    // none, of fewer than the buildings, as many or more) and population; the cities' vtable with the AI's unit
+    // none, of fewer than the buildings, as many or more) and specialists; the cities' vtable with the AI's unit
     // types, which the stub's new city (HUT_CITY) has too.
     // The unit's owner keeps its capital in the list, which the AI's moves look up unchecked
     // (unit_ai_naval_transport).
@@ -2112,7 +2119,7 @@ fn found(cx: &mut Cx) -> R<()> {
         let first = place(cx, &vec![0; (4 * (n + 2)) as usize])?;
         let room = cx.rng.choice(&[0, 2]);
         cx.st.write(a + CITY_TIMERS, &dwords(&[first, first + 4 * n, first + 4 * (n + room)]));
-        cx.st.write32(a + CITY_POPULATION, cx.rng.choice(&[0, 0, 1, 3]));
+        cx.st.write32(a + CITY_SPECIALISTS, cx.rng.choice(&[0, 0, 1, 3]));
     }
     cx.st.write32(cx.places["citizen_list_capacity"], cx.rng.choice(&[8, 8, 1, 3]));
 
@@ -3651,11 +3658,8 @@ fn scenario_city_name(cx: &mut Cx, name: &[u8]) -> R<i64> {
 /// The city as a game holds it for its citizens' assignment. Its default citizen (the scenario's
 /// default_citizen, 0x85c) makes no luxury, research or tax, as the specialists' choice takes the CTZN of
 /// the most and make_specialist refuses the default one. Now and then it has idle citizens (their tile
-/// byte 0) and no tile left to work (every tile of the world's pool another city's area or its own), as a
-/// city has whose area is full, or tiles left that its start of work puts them on (marks::working): the
-/// tester's stubs of city_start_working_tile and city_stop_working_tile change no citizen otherwise, so
-/// that idle citizens with a free tile would never end the assignment's loop of them
-/// (0x0043570b..0x004357f6).
+/// byte 0) and no tile left to work (every tile of the world's pool its area), as a city has whose area
+/// is full, or tiles left (none's) that its start of work puts them on.
 fn assigned_city(cx: &mut Cx, city: i64) {
     if let (Some(&records), Some(&scenario)) = (cx.places.get("scenario_citizens"), cx.places.get("scenario")) {
         let records = read32(cx.st, records);
@@ -3669,12 +3673,9 @@ fn assigned_city(cx: &mut Cx, city: i64) {
     }
     let m = world_map(cx.ctx);
     let id = read32(cx.st, city + 0x20);
-    let working = cx.rng.random() < 0.5;
-    if working {
-        cx.st.write32(working::WORKING_MARK, working::WORKING_MAGIC);
-    }
+    let free = cx.rng.random() < 0.5;
     for t in m.pool.iter().chain([&m.dummy]) {
-        let area = if working && cx.rng.random() < 0.5 { M32 } else { id };
+        let area = if free && cx.rng.random() < 0.5 { M32 } else { id };
         cx.st.write_le(*t + TILE_AREA, area, 2);
     }
     let slots = read32(cx.st, city + 0xE0);

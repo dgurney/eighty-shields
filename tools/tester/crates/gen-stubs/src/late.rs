@@ -148,9 +148,7 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x004bb950, "city_toggle_tile", World, 1, true),
     // The menu of a unit in the city, which the right click opens on the row under the pointer.
     (0x00422440, "city_form_unit_menu", Loop, 3, true),
-    (0x004bace0, "city_make_specialist", World, 2, true),
     (0x004c2740, "city_set_tile_worked", World, 2, true),
-    (0x004bb6f0, "city_start_working_tile", World, 1, true),
     (0x004b05d0, "city_recompute_production", World, 0, true),
     (0x004b07c0, "city_recompute_commerce", World, 0, true),
     (0x00472340, "mp_send_specialist_type", Host, 3, true),
@@ -177,7 +175,6 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x005a3ce0, "spaceship_screen_fill", Output, 0, true),
     (0x005a3470, "spaceship_screen_load", Output, 0, true),
     (0x005a3b20, "spaceship_screen_mark_hot_spots", Output, 0, true),
-    (0x004affe0, "city_queue_set", World, 4, true),
     (0x004b3130, "city_queue_add", World, 4, true),
     (0x0047b490, "mp_message_send", Host, 3, false),
     (0x005f8130, "sprite_draw_scaled", Output, 7, true),
@@ -436,6 +433,10 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x00557e70, "main_gui_reset_group_buttons", Output, 0, true),
     (0x004d7a70, "right_click_menu_destruct", StartUp, 0, true),
     (0x0062ba10, "movie_player_play", Output, 4, true),
+    // It fills the right-click menu with the orders the city can take (civ3/ui/city_production_menu.cpp), whose
+    // count and chosen item's link its one caller reads (main_screen_production_menu): that caller's world holds
+    // the menu as the fill leaves it, links of the Civilopedia's improvements and unit types whose records the
+    // link stubs give back (gen-ui's ui.rs, production_menu and pedia_links).
     (0x004b6050, "city_production_menu", World, 1, true),
     (0x00471fb0, "mp_send_production", Host, 3, true),
     (0x004c1d80, "city_restore_order", World, 0, true),
@@ -516,7 +517,6 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x00421b20, "city_form_close", World, 0, true),
     (0x0041bce0, "city_form_previous_city", World, 0, true),
     (0x0041bae0, "city_form_next_city", World, 0, true),
-    (0x0041c170, "city_form_queue_set", World, 4, true),
     (0x00474e60, "mp_send_clear_queue", Host, 1, true),
     (0x0060bd90, "feedback_on", Host, 0, false),
     (0x0060bd20, "feedback_play", Host, 1, false),
@@ -874,7 +874,6 @@ fn late_0(t: &mut Tables) {
         // It sets the tile's sight mask, which sight reads (map_sight.cpp:136); its callers read none after it.
         (0x005d6500, "map_refresh_tile", World),
         (0x004b0e80, "city_recompute_yields_and_happiness", World), (0x0057def0, "trade_net_road_changed", World),
-        (0x004bbc80, "city_stop_working_tile", World),
         (0x0056d770, "city_owner_at", Answer), (0x0056d7a0, "building_owner_at", Answer), (0x0056d340, "combat_occupier_at", Answer),
         (0x0056d630, "occupier_at", Answer), (0x005a6060, "count_units_at", Answer),
         (0x005b2370, "unit_escorters_reset", World),
@@ -915,11 +914,8 @@ fn late_0(t: &mut Tables) {
         (0x0052c720, "path_finder_find", Answer), (0x004edf20, "unit_owner_on_military_map_of", Answer), (0x005bae60, "unit_animate_move", Output),
         (0x005bd220, "unit_move", World), (0x005d7180, "map_food_yield_at", Answer), (0x005d75f0, "map_shield_yield_at", Answer),
         (0x005d7ad0, "map_commerce_yield_at", Answer), (0x004b0710, "city_tourism", Answer), (0x004b0ac0, "city_wealth_income", Answer),
-        (0x004bdad0, "city_set_base_moods", World), (0x004bdbe0, "city_change_moods", World),
-        (0x004bd6d0, "city_add_war_happiness", World), (0x004bd780, "city_add_war_weariness", World),
-        (0x004bd9b0, "city_add_nationality_unhappiness", World), (0x004bdde0, "city_count_on_continent", Answer),
+        (0x004bdde0, "city_count_on_continent", Answer),
         (0x004f8ce0, "culture_building_points", Answer), (0x004c2420, "city_building_age", Answer), (0x004bb410, "city_count_citizens_of_race", Answer),
-        (0x004b0c60, "city_recompute_cultural_level", World),
         (0x004acd70, "city_order_cost", Answer),
         (0x00569fe0, "player_improvement_cost", Answer),
         (0x0056a210, "player_unit_cost", Answer),
@@ -970,9 +966,8 @@ fn late_0(t: &mut Tables) {
         // callers read no order after it.
         (0x004b8740, "city_show_production_done", Loop),
         (0x00538fe0, "game_wonder_built", Answer),
-        (0x004b9950, "city_do_production", World),
         (0x004c9860, "building_civilopedia_kind", Answer),
-        (0x004cbba0, "civilopedia_link", Output),
+        (0x004cbba0, "civilopedia_link", Answer),
         (0x004cbab0, "civilopedia_find_key", Answer),
         (0x0049e050, "advisor_mouse_move", Output),
         (0x0049dfc0, "advisor_click", Output),
@@ -1078,8 +1073,8 @@ fn late_0(t: &mut Tables) {
         (0x0054caf0, "scroll_bar_defaults_large", Output),
         (0x005a67f0, "tech_picture", Output),
         (0x00614d90, "popup_picture_set", Output),
-        (0x004cbbf0, "civilopedia_link_record", Output),
-        (0x004cbbc0, "civilopedia_link_kind", Output),
+        (0x004cbbf0, "civilopedia_link_record", Answer),
+        (0x004cbbc0, "civilopedia_link_kind", Answer),
         (0x0049d070, "advisors_open", Loop),
         (0x0058a900, "remark", Output),
         (0x0058c490, "replay_screen_construct", StartUp), (0x004e8760, "menu_unit_items_construct", StartUp),
@@ -1149,7 +1144,6 @@ fn late_0(t: &mut Tables) {
         (0x004720b0, "mp_send_city_name", Host),
         (0x00471370, "mp_send_capture", Host),
         (0x004066e0, "map_direction", Answer),
-        (0x004b9f60, "city_add_population", World),
         (0x00405890, "animation_info_has", Answer),
         (0x004068e0, "unit_set_worker_animation", Output),
         (0x004069c0, "unit_clear_worker_animation", Output),
@@ -1300,7 +1294,6 @@ fn late_0(t: &mut Tables) {
         (0x00578e90, "map_view_refresh", Output),
         (0x0057e320, "trade_net_add_city", World),
         (0x004ac590, "city_base_construct", Model),
-        (0x004afab0, "city_set_production", World),
         (0x00535d20, "play_city_sound", Output),
         (0x00437e30, "city_get_order", Model),
         (0x004baaf0, "city_reset_specialists", World),
@@ -1407,6 +1400,11 @@ fn late_1(t: &mut Tables) {
         (0x005676c0, "player_optimal_city_count", Answer), (0x0044d450, "unit_site_unclaimed", Answer),
         (0x005d7180, "map_food_yield_at", Answer), (0x005d75f0, "map_shield_yield_at", Answer),
         (0x005d7ad0, "map_commerce_yield_at", Answer),
+        // A draft changes the city's draft count, unhappiness and size and makes a unit, which no caller reads
+        // back: the menus' and the screen's button return after it (city_citizens.cpp:254,
+        // city_form_production.cpp:196, main_screen.cpp:1066), and city_ai_manage's loop (ai_city_turn.cpp:178)
+        // counts the city's defenders through count_units_at, an answer of the queue that the unit made changes
+        // nothing of.
         (0x004b4dd0, "city_can_draft", Answer), (0x004b4f70, "city_draft", World), (0x004b6010, "city_hurry", World),
         (0x00566140, "player_research_turns", Answer), (0x005b5280, "unit_attack_tile", World), (0x00466a60, "unit_take_order", World),
         (0x0044d610, "unit_ai_seek_city", World), (0x0044dd00, "unit_ai_seek_victory_location", World),
@@ -1623,12 +1621,6 @@ fn late_4(t: &mut Tables) {
     // The local player's slot, as a network game has it (1 to 7, or 0 for none: 0x00495ab0), the only game
     // its one tested caller asks it in (error_message's is_multiplayer).
     t.game("mp_local_player_slot", g(0, rl(&["and eax, 7", "ret"])).game());
-    // A city's start of work on a tile, where a state marks it (marks::working).
-    t.game("city_start_working_tile", g(1, cat(&[&l(&[&format!("cmp dword ptr [{:#x}], {:#x}", working::WORKING_MARK, working::WORKING_MAGIC),
-        "jne 9f", "push esi", "push edi", "push ebx", "mov esi, dword ptr [ecx+0xe0]", "mov edi, dword ptr [ecx+0xec]", "xor ebx, ebx",
-        "1:", "cmp ebx, edi", "jg 8f", "mov eax, dword ptr [esi+ebx*8+4]", "test eax, eax", "jz 2f", "cmp byte ptr [eax+4], 0", "jne 2f",
-        "cmp byte ptr [eax+5], 0", "jne 2f", "mov edx, dword ptr [esp+16]", "mov byte ptr [eax+5], dl", "jmp 8f", "2:", "inc ebx", "jmp 1b",
-        "8:", "pop ebx", "pop edi", "pop esi", "9:"]), &RESULT, &l(&["ret 4"])])).this().game());
     // A window's cursor takes the stack below its call as its original does: the four arguments and the call
     // of window_cursor_update (0x006044c2 to 0x006044dd) and that function's 0x18 bytes and three saves
     // (0x00606b74 to 0x00606b7e), 0x44 bytes, so that a caller's text there is overwritten as in the game.

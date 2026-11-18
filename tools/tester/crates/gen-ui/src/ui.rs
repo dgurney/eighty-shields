@@ -24,6 +24,7 @@ use civ3_gen_stubs::marks::interface_art::{RESOLVE_MAGIC, RESOLVE_MARK, RESOLVE_
 use civ3_gen_stubs::marks::ui::{MEASURED_MAGIC, MEASURED_MARK, TEXT_BUFFER_MAGIC, TEXT_BUFFER_MARK};
 use civ3_gen_stubs::marks::unit_move::HUT_CITY;
 use civ3_gen_stubs::marks::city_turn::NEAREST_CITY;
+use civ3_gen_stubs::marks::civilopedia::{LINKS_MAGIC, LINKS_MARK};
 use civ3_gen_units::city_queries::CityQuery;
 use civ3_gen_units::player_queries as pq;
 use civ3_gen_units::unit_queries::{Query, UnitRules, FULL_UNIT_SIZE, NEIGHBOURS, TYPE_BOMBARD_STRENGTH, UNIT_OWNER, UNIT_TYPE};
@@ -1610,11 +1611,43 @@ fn right_click_menu(cx: &mut Cx, n: i64) -> R<()> {
     Ok(())
 }
 
-/// The production menu's items and what they link to: the Civilopedia's entries (its 0x9070, the last, and
-/// 0x9178, their table), each of a kind (0x10c: 9 for a unit type's) and a record (0x110), and the items' ids,
-/// links of them (city_production_menu adds the improvements' and the unit types' entries).
+/// The Civilopedia's entries of the scenario's improvements and unit types, one each, as its links have them
+/// (civ3/ui/civilopedia.cpp): their entries (its 0x9178, the last at 0x9070), each of a kind (0x10c: 9 for a
+/// unit type's) and a record (0x110), and the tables of their links by kind and record (0x3618), a building's
+/// under each kind its stub of building_civilopedia_kind answers (5, 0xa and 0xb); the Civilopedia's link stubs
+/// read them (marks::civilopedia). The entries' count.
+pub fn pedia_links(cx: &mut Cx) -> R<i64> {
+    let buildings = read32(cx.st, cx.places["scenario_building_count"]).max(0);
+    let types = read32(cx.st, cx.places["scenario_unit_type_count"]).max(0);
+    let records = buildings + types;
+    let mut table = Vec::new();
+    for k in 0..records {
+        let entry = place(cx, 0x114)?;
+        let (kind, record) = if k < buildings { (5, k) } else { (9, k - buildings) };
+        cx.st.write(entry + 0x10C, &words(&[kind, record]));
+        table.push(entry);
+    }
+    let pedia = cx.places["civilopedia"];
+    let at = place(cx, 4 * records.max(1))?;
+    cx.st.write(at, &words(&table));
+    cx.st.write(pedia + 0x9070, &d(records - 1));
+    cx.st.write(pedia + 0x9178, &d(at));
+    let improvements: Vec<i64> = (0..buildings).collect();
+    let units: Vec<i64> = (buildings..records).collect();
+    for (kinds, links) in [(&[5, 0xA, 0xB][..], &improvements), (&[9][..], &units)] {
+        let at = place(cx, 4 * links.len().max(1) as i64)?;
+        cx.st.write(at, &words(links));
+        for kind in kinds {
+            cx.st.write(pedia + 0x3618 + 4 * kind, &d(at));
+        }
+    }
+    cx.st.write(LINKS_MARK, &d(LINKS_MAGIC));
+    Ok(records)
+}
+
+/// The production menu's items: links of the Civilopedia's entries of the improvements and unit types
+/// (pedia_links), as city_production_menu adds them; its stub leaves the menu as the world has it.
 fn production_menu(cx: &mut Cx, screen: i64) -> R<()> {
-    const ENTRIES: i64 = 8;
     // The menu opens at the click's place on the screen (window_to_screen): the main screen is the game's top
     // window over the whole screen, at 0 and scrolled by none (0x1ac to 0x1c0), and without a parent (its flag
     // 0x20 clear).
@@ -1622,24 +1655,12 @@ fn production_menu(cx: &mut Cx, screen: i64) -> R<()> {
     for at in [0x1AC, 0x1B0, 0x1BC, 0x1C0] {
         cx.st.write(screen + at, &d(0));
     }
-    let mut table = Vec::new();
-    for _ in 0..ENTRIES {
-        let entry = place(cx, 0x114)?;
-        let kind = cx.rng.choice(&[9, 9, 0x13, 4]);
-        let record = cx.rng.randrange_to(4);
-        cx.st.write(entry + 0x10C, &words(&[kind, record]));
-        table.push(entry);
-    }
-    let at = place(cx, 4 * ENTRIES)?;
-    cx.st.write(at, &words(&table));
-    let pedia = cx.places["civilopedia"];
-    cx.st.write(pedia + 0x9070, &d(ENTRIES - 1));
-    cx.st.write(pedia + 0x9178, &d(at));
-    let n = cx.rng.choice(&[0, 1, 5, 23, 30]);
+    let entries = pedia_links(cx)?;
+    let n = if entries == 0 { 0 } else { cx.rng.choice(&[0, 1, 5, 23, 30]) };
     right_click_menu(cx, n)?;
     let menu = cx.places["right_click_menu"];
     for k in 0..n {
-        let id = cx.rng.randrange_to(ENTRIES);
+        let id = cx.rng.randrange_to(entries);
         cx.st.write(menu + MENU_ITEMS + MENU_ITEM_SIZE * k + 8, &d(id));
     }
     Ok(())

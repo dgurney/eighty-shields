@@ -153,14 +153,17 @@ pub const ENDS: [&str; 1] = ["_amsg_exit"];
 // and call the original callbacks' copies, whose hand-written functions have their
 // own tests. And the Civilopedia's order of its entries, which its reading gives
 // qsort, and the landmasses' order, which their sort gives it (both recompiled:
-// their copies are the ones both sides call).
-pub const BY_GAME_ENTRY: [&str; 6] = [
+// their copies are the ones both sides call); and the city screen's queue's choice of
+// a row, which its fill gives the queue's list box (city_form_queue_fill), whose
+// select calls it.
+pub const BY_GAME_ENTRY: [&str; 7] = [
     "dcl_read_file",
     "dcl_write_file",
     "civilopedia_compare",
     "check_box_construct",
     "check_box_complete_destruct",
     "map_compare_continents",
+    "city_form_queue_choose",
 ];
 // The stub of a player's name (its formal name, adjective or noun): a text of its
 // own in the tester's slots, its letter and a digit by the result, as the game's
