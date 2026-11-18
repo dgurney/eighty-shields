@@ -213,7 +213,12 @@ results are collected.
   `hle/src/<area>.cpp`. Guest memory goes through `hle::rd32`/`wr32` and `rc::gptr`.
 - Game structures in hand-written code are typed views (`civ3/include/civ3/view.h`): a
   `Layout` struct with offset `static_assert`s and a view with a `CIV3_FIELD` per field,
-  in `civ3/include/civ3/game/`. Never `auto` from a field.
+  in `civ3/include/civ3/game/`. Never `auto` from a field. ctest's `guest_offsets`
+  fails on a new raw access at a constant offset (`rc::rd32(c.mem, city + 0x10)`,
+  also through a file's own wrappers): each file keeps to its count in
+  `tools/tests/guest_offsets.baseline`. Converting code lowers its count, and the
+  same commit lowers the baseline with `build/guest_offsets_test . --write`, which
+  never raises one.
 - Hand-written game code lives in `civ3/`, uses the `CIV3_*` macros from
   `civ3/include/civ3/override.h`, and is listed with its address in
   `civ3/overrides.toml`. A code address it passes is a `recompiled = true` entry's

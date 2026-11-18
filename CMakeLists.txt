@@ -637,6 +637,11 @@ add_test(NAME areas_done_jgl COMMAND "${RECOMP}" report "${CIV3_JGL}" --check)
 # the helpers that tell the audits (#368).
 add_executable(raw_writes_test tools/tests/raw_writes.cpp)
 add_test(NAME raw_writes COMMAND raw_writes_test "${CMAKE_SOURCE_DIR}")
+# Hand-written code adds no raw guest access at a constant offset: each file
+# keeps to its line in tools/tests/guest_offsets.baseline, which only falls (#395).
+add_executable(guest_offsets_test tools/tests/guest_offsets.cpp)
+add_test(NAME guest_offsets COMMAND guest_offsets_test "${CMAKE_SOURCE_DIR}")
+add_test(NAME guest_offsets_self COMMAND guest_offsets_test --self-test)
 add_executable(gl_raster_test hle/test/gl_raster_test.cpp hle/src/gl_raster.cpp)
 target_include_directories(gl_raster_test PRIVATE hle/src)
 target_link_libraries(gl_raster_test PRIVATE Freetype::Freetype)
