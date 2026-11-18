@@ -37,6 +37,7 @@ from (or `$CIV3_REPO`). It needs an x86-64 host ("The reference").
 | `civ3-tester golden check [<build> \| <build with overrides> <build without>...]` | The golden master, on a build and a `-DCIV3_OVERRIDES=OFF` build; `golden`, `stop`, `resume`, `savediff`, `savedebug` and `control` are `crates/golden`'s commands (`USAGE` in its `lib.rs`). |
 | `civ3-tester assumptions [--game DIR] [--limit N]` | Lists game code that breaks the recompiler's design assumptions ("Static checks"). |
 | `civ3-tester stubs [REASON]... [--body] [--recompiled]` | Lists the stubs of hand-written functions with their reasons and where they are declared ("Stubs, callbacks and the call log"). |
+| `civ3-tester draws [--all] [--paths] [--tree] [--why] [--without NAME,...]` | Lists the stubs whose function can draw from a generator of random numbers where a tested function draws from it after a call of the stub, with what each stub does for those draws ("Stubs, callbacks and the call log"). |
 | `civ3-tester waivers [--write]` | The waiver tables' counts beside `data/waivers.txt`'s; `--write` writes them ("The waiver tables"). |
 | `civ3-tester replay <spec> <shared object> [max failures printed per test]` | Runs a kept spec again ("Debugging a failure"). |
 
@@ -1073,7 +1074,21 @@ A stub stands for code that works on other objects or the rest of the game; its 
 does and what it answers. A stub of a function that draws from the game's random numbers or the C runtime's
 rand, which the tests run for real, makes the draws the function makes (`helpers.rs`'s `game_draws` and
 `rand_draw`), where the arguments or the state decide them, or as its answer says where the callers' worlds
-lack what decides them, so that the later draws see the state a game has. The tables stub a function by its entry, for every test but its own (one stub
+lack what decides them, so that the later draws see the state a game has. `crates/gen-stubs/src/draws.rs`
+says for each such stub how, or why its function makes none in its callers' states, and puts the draws into
+the stubs' bodies. `civ3-tester draws` finds the stubs it needs from the recompiler's call graph: those whose
+function's original can draw from the game's generator, rand or jgl.dll's (through every function it calls),
+where a tested function's original can draw from the same generator after a call of the stub (a draw in a
+block that the call's block reaches, or in the callee after its own call of the stub; its copies stop at the
+stubs, and a stub's own draws, whose values nothing reads, do not count). It prints, a line each, the stub's
+reason, entry and name, whether it is hand-written or recompiled, the generator, whether its body draws, its
+entry's kind in draws.rs (`unaccounted` without one) and the tested functions, then the counts; it fails
+where a stub has no entry, or an entry no such draw. `--all` adds the stubs whose function draws with no
+tested function drawing after it, `--why` each entry's reason, `--paths` a shortest chain of calls from the
+stub to a draw, `--tree` each function of its call tree that draws, and `--without NAME,...` leaves functions
+out of the graph (as if nothing called them), to see what is left once a path is accounted for. Conditions
+are not read: a pair says that some path draws after the stub, and the stub's function's code decides its
+entry. The tables stub a function by its entry, for every test but its own (one stub
 an entry, which every test shares), and each entry takes the reason it is stubbed where it is declared
 (`Tables::stub`, a row of `stubs_list` or of a table such as `UI_STUBS`): a `Why` of
 `crates/gen-stubs/src/why.rs`, whose variants say what qualifies and what the stub must still do. A stub of

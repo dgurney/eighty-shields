@@ -3,6 +3,7 @@
 pub mod answers;
 mod callbacks;
 pub mod consts;
+pub mod draws;
 pub mod files_stubs;
 mod game_stubs_0;
 mod game_stubs_1;

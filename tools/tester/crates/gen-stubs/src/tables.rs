@@ -346,6 +346,8 @@ impl Tables {
             stub.body = generic_check(&stub.body, stub.this);
         }
         self.generic_callbacks = generic;
+        // The stubs' draws (draws.rs), into their bodies as all of the above leave them.
+        crate::draws::apply(&mut self);
         for c in &c {
             if !(c.game_stubs.is_empty() && c.callbacks.is_empty() && c.import_stubs.is_empty()
                 && c.test_import_stubs.is_empty()) {

@@ -957,6 +957,32 @@ fn add(tests: &mut Vec<Test>, made: Vec<Test>) {
     }));
 }
 
+/// The functions that a test copies besides its tested function, by name, for the bases
+/// of its arguments' and globals' kinds (`has`), in the order they join its roots: the
+/// functions of printf's and scanf's table of conversions (cfltcvt-table), which the code
+/// reaches only through it; the game's methods that a world's tiles hold in their vtable
+/// (map-world); and each of registry::COPY_SLOTS' slots' methods, with whether the test
+/// has a kind that needs them. `civ3-tester draws` asks it too.
+pub fn copied_methods<'r>(
+    reg: &'r Registry,
+    has: &dyn Fn(&str) -> bool,
+) -> (Vec<&'static str>, Vec<&'static str>, Vec<(&'static str, &'r Vec<&'static str>, bool)>) {
+    let table = if has("cfltcvt-table") { CFLTCVT_TABLE.to_vec() } else { Vec::new() };
+    let tiles = if has("map-world") {
+        world::TILE_WORLD_SLOTS.iter().map(|(_, n)| n.strip_prefix("copy:").unwrap_or(n)).collect()
+    } else {
+        Vec::new()
+    };
+    let slots = COPY_SLOTS
+        .iter()
+        .map(|slot| {
+            let (names, bases) = reg.copies.get(slot).unwrap();
+            (*slot, names, bases.iter().any(|b| has(b)))
+        })
+        .collect();
+    (table, tiles, slots)
+}
+
 fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
     let (reg, tables, prog) = (g.reg, g.tables, g.prog);
     let (named_places, all_names, noreturn) = (g.named_places.clone(), g.all_names.clone(), g.noreturn.clone());
@@ -967,19 +993,10 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
     let args_ = parse_args(reg, tables, ov, &path_text, &g.globals_at);
     let has = |p: &dyn Fn(&Kind) -> bool| args_.iter().any(|(_, k)| p(k));
     let entries = |names: &[&str]| -> Vec<i64> { names.iter().map(|n| *all_names.get(*n).unwrap_or_else(|| panic!("override {}: no function {n}", ov.name))).collect() };
-    // printf's and scanf's table of conversions holds the copies of the functions it
-    // lists (cfltcvt-table), which the code reaches only through it.
-    let table = if has(&|k| k.base == "cfltcvt-table") { entries(&CFLTCVT_TABLE) } else { Vec::new() };
-    // A world's tiles hold copies of the game's methods in their vtable.
-    let tile_slots: Vec<&str> = world::TILE_WORLD_SLOTS.iter().map(|(_, n)| n.strip_prefix("copy:").unwrap_or(n)).collect();
-    let tile_methods = if has(&|k| k.base == "map-world") { entries(&tile_slots) } else { Vec::new() };
-    // And the slots of the modules' objects (in registry::COPY_SLOTS' order).
-    let mut slot_methods: Vec<(&'static str, &Vec<&'static str>, Vec<i64>)> = Vec::new();
-    for slot in COPY_SLOTS {
-        let (names, bases) = reg.copies.get(slot).unwrap();
-        let on = has(&|k| bases.contains(&k.base));
-        slot_methods.push((*slot, names, if on { entries(names) } else { Vec::new() }));
-    }
+    let (table, tile_slots, slots) = copied_methods(reg, &|base| has(&|k| k.base == base));
+    let (table, tile_methods) = (entries(&table), entries(&tile_slots));
+    let slot_methods: Vec<(&'static str, &Vec<&'static str>, Vec<i64>)> =
+        slots.into_iter().map(|(slot, names, on)| (slot, names, if on { entries(names) } else { Vec::new() })).collect();
     let mut roots = vec![va];
     let mut seen: HashSet<i64> = roots.iter().copied().collect();
     for f in table.iter().chain(&tile_methods).chain(slot_methods.iter().flat_map(|s| s.2.iter())) {

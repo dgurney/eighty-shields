@@ -46,12 +46,12 @@ gen-stubs:hand-written:heap 9
 gen-stubs:hand-written:host 122
 gen-stubs:hand-written:loop 71
 gen-stubs:hand-written:model 46
-gen-stubs:hand-written:output 368
+gen-stubs:hand-written:output 372
 gen-stubs:hand-written:paired 24
 gen-stubs:hand-written:start-up 88
 gen-stubs:hand-written:uncopyable 1
 gen-stubs:hand-written:unreached 0
-gen-stubs:hand-written:world 377
+gen-stubs:hand-written:world 373
 golden::save::UNSET 23
 jgl/overrides.toml:frame 0
 jgl/overrides.toml:keeps 0

@@ -15,8 +15,9 @@ pub const STRIKE_STUBS: &[(i64, &str, Why, i64, bool, &[i64])] = &[
     (0x005c1210, "unit_bombard_direction", Output, 2, true, &[]),
     (0x005b3d10, "unit_nuke", World, 2, true, &[]),
     (0x005b4bb0, "unit_cruise_missile", World, 2, true, &[]),
-    // It shows the target's tiles to the owner and updates the strike's sight (strike_animations.cpp), and
-    // draws from rand, whose seed the rules draw from too; cruise_missile calls only stubs after it.
+    // It shows the target's tiles to the owner and updates the strike's sight (strike_animations.cpp);
+    // cruise_missile calls only stubs after it. Its animator's only rand is the screen's shake, which never
+    // runs (draws.rs, SHAKE).
     (0x005c8b30, "unit_animate_cruise_missile", World, 2, true, &[]),
     (0x00474a90, "mp_send_missile_tile", Host, 3, true, &[]),
     (0x00474b60, "mp_send_missile_bombard", Host, 2, true, &[]),
@@ -29,12 +30,17 @@ pub const STRIKE_STUBS: &[(i64, &str, Why, i64, bool, &[i64])] = &[
     (0x005b3bb0, "unit_prepare_nuke", World, 2, true, &[]),
     (0x005b4070, "unit_nuke_blast", World, 3, true, &[]),
     (0x005b4a00, "unit_nuke_intercepted", World, 4, true, &[]),
-    // Its animator draws from rand, whose seed the rules draw from too (screen_shake); nuke does not call
-    // rand itself.
-    (0x005c92f0, "unit_animate_nuke_launch", World, 0, true, &[]),
-    (0x005c9460, "unit_animate_nuke_blast", Output, 2, true, &[]),
+    // The launch's animation and the unit's display byte 0x24e, past its saved record. Its animator's only
+    // rand is the screen's shake, which never runs (draws.rs, SHAKE), and its only draws of the game's
+    // numbers are the network poll's (draws.rs, POLL).
+    (0x005c92f0, "unit_animate_nuke_launch", Output, 0, true, &[]),
+    // It draws from rand, whose seed the rules draw from too: the strike's animation's constructor
+    // (unit_animate_strike, animation_construct, 0x00402270). No tested function draws from rand after it
+    // (civ3-tester draws), so its stub makes none of those draws.
+    (0x005c9460, "unit_animate_nuke_blast", World, 2, true, &[]),
     // It shows the target's tiles to the owner and updates the strike's sight, and draws from rand, whose
-    // seed the rules draw from too; nuke and nuke_intercepted call only stubs and messages after it.
+    // seed the rules draw from too (animation_construct); nuke and nuke_intercepted call only stubs and
+    // messages after it.
     (0x005c98d0, "unit_animate_sdi", World, 2, true, &[]),
     (0x00474990, "mp_send_nuke", Host, 6, true, &[]),
     (0x004b3290, "city_has_unprotected_improvement", Answer, 1, true, &[]),
@@ -512,11 +518,11 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0049d2b0, "advisors_can_close", Output, 0, true),
     (0x004bf660, "city_draw_citizens", Output, 3, true),
     (0x005b18c0, "tutorial_city_screen_lessons", Loop, 0, true),
-    // These three run the animator, which draws from rand, whose seed the rules draw from too (screen_shake);
-    // their callers do not call rand themselves.
-    (0x00421b20, "city_form_close", World, 0, true),
-    (0x0041bce0, "city_form_previous_city", World, 0, true),
-    (0x0041bae0, "city_form_next_city", World, 0, true),
+    // These three run the animator, whose only rand is the screen's shake, which never runs (draws.rs,
+    // SHAKE): the city screen's pictures alone.
+    (0x00421b20, "city_form_close", Output, 0, true),
+    (0x0041bce0, "city_form_previous_city", Output, 0, true),
+    (0x0041bae0, "city_form_next_city", Output, 0, true),
     (0x00474e60, "mp_send_clear_queue", Host, 1, true),
     (0x0060bd90, "feedback_on", Host, 0, false),
     (0x0060bd20, "feedback_play", Host, 1, false),
@@ -893,7 +899,9 @@ fn late_0(t: &mut Tables) {
         (0x005da1a0, "tile_resource_visible_to", Answer), (0x0056cd80, "map_river_defence_bonus", Answer),
         (0x005bcae0, "unit_army_bonus", Answer),
         (0x005392d0, "game_preferences_for", Answer), (0x00474140, "mp_despawn", Host),
-        (0x005631b0, "player_count_aggression", World), (0x005caf80, "unit_bombard_animation", Output),
+        // The bombard's animation draws from rand (0x005caf80's own call), whose seed the rules draw from too;
+        // no tested function draws from rand after it (civ3-tester draws), so its stub makes none.
+        (0x005631b0, "player_count_aggression", World), (0x005caf80, "unit_bombard_animation", World),
         (0x005b3ab0, "unit_can_pillage", Answer), (0x005b4dc0, "unit_destroy_tile_improvements", World),
         (0x005b3040, "unit_set_state", Model), (0x005bef00, "unit_score_kill", World), (0x005bbbc0, "unit_despawn", World),
         (0x005c3510, "unit_check_bombard_target", Answer), (0x005c1410, "unit_bombard_tile", World),
@@ -902,6 +910,10 @@ fn late_0(t: &mut Tables) {
         (0x004c1320, "city_bombard_building", World), (0x004c1470, "city_naval_bombard_building", World),
         (0x004a36c0, "fighter_air_bombard_targets", Answer), (0x004e69f0, "main_screen_tile_on_screen", Answer),
         (0x004ed220, "main_screen_map_message", Output), (0x004df6b0, "main_screen_show_tile", Output),
+        // The animator and the units' animations below (and unit_animate_move's, unit_animate_air_combat's,
+        // player_reset_unit_animations'): their only rand is the screen's shake, which never runs, and their
+        // only draws of the game's numbers the network poll's, while it applies another player's message
+        // (draws.rs, SHAKE and POLL).
         (0x004ef410, "animator_collect_units", Output), (0x004eeb20, "animator_run", Output), (0x004f0010, "animator_wait", Output),
         (0x004f00f0, "animator_play_unit", Output), (0x004697b0, "mp_check_current_combat", Host),
         (0x005540d0, "message_log_add", Output),
@@ -1145,7 +1157,9 @@ fn late_0(t: &mut Tables) {
         (0x00471370, "mp_send_capture", Host),
         (0x004066e0, "map_direction", Answer),
         (0x00405890, "animation_info_has", Answer),
-        (0x004068e0, "unit_set_worker_animation", Output),
+        // A worker's animation draws from rand (0x004068e0's own call), whose seed the rules draw from too; no
+        // tested function draws from rand after it (civ3-tester draws), so its stub makes none.
+        (0x004068e0, "unit_set_worker_animation", World),
         (0x004069c0, "unit_clear_worker_animation", Output),
         (0x005dbec0, "tile_mining_bonus", Answer),
         (0x005dbf10, "tile_road_bonus", Answer),
@@ -1164,11 +1178,14 @@ fn late_0(t: &mut Tables) {
         (0x004c11e0, "city_air_defence", Answer),
         (0x0052c7a0, "path_finder_in_range", Answer),
         (0x004a4520, "fighter_air_combat", World),
-        (0x005cb2a0, "unit_animate_interception", Output),
-        (0x005ca860, "unit_animate_strike", Output),
-        // The drops show the target's tiles to the owner and update the strike's sight, and draw from rand,
-        // whose seed the rules draw from too; land_airdrop reads only the screen player's sight, where the
-        // owner is another.
+        // The two draw from rand, whose seed the rules draw from too: their animation's constructor
+        // (animation_construct, 0x00402270). No tested function draws from rand after them (civ3-tester
+        // draws), so their stubs make none of those draws.
+        (0x005cb2a0, "unit_animate_interception", World),
+        (0x005ca860, "unit_animate_strike", World),
+        // The drops show the target's tiles to the owner and update the strike's sight; land_airdrop reads
+        // only the screen player's sight, where the owner is another. Their animator's only rand is the
+        // screen's shake, which never runs (draws.rs, SHAKE).
         (0x005c8280, "unit_animate_air_drop", World),
         (0x005c8930, "unit_animate_paradrop", World),
         (0x00576cd0, "vector_out_of_range", Exit),
@@ -1271,7 +1288,9 @@ fn late_0(t: &mut Tables) {
         (0x00449b20, "player_run_unit_orders", World),
         (0x006268c0, "pump_messages", Host),
         (0x00441f10, "game_ai_diplomacy", World),
-        (0x0053e900, "history_book_show", Output),
+        // The history book draws from rand (0x0053e900's own call), whose seed the rules draw from too; no
+        // tested function draws from rand after it (civ3-tester draws), so its stub makes none.
+        (0x0053e900, "history_book_show", World),
         (0x00441f80, "game_power_ranking", World),
         (0x0055a510, "player_has_wonder", Answer),
         (0x00538480, "game_update_score_averages", World),
@@ -1329,7 +1348,9 @@ fn late_0(t: &mut Tables) {
         (0x005fa8d0, "sound_is_playing", Host), (0x005fa500, "sound_fade_out", Host), (0x00535fb0, "map_music_stop", Host),
         (0x00536080, "initialize_map_music", Host), (0x004dba70, "main_screen_select_unit", Output),
         (0x004df9e0, "main_screen_center_on", Output), (0x004df700, "main_screen_scroll_to", Output),
-        (0x00558700, "message_log_progress", Output), (0x0058ff50, "units_set_animations", Output),
+        // The units' animations' set-up draws from rand (unit_set_worker_animation's), whose seed the rules
+        // draw from too; no tested function draws from rand after it (civ3-tester draws).
+        (0x00558700, "message_log_progress", Output), (0x0058ff50, "units_set_animations", World),
         (0x00626920, "flush_paint_messages", Host), (0x00592380, "save_file_dialog", Loop), (0x00591bb0, "save_game", Host),
         (0x004a0180, "file_window_create", Output), (0x00629210, "file_browser_save", Loop), (0x00629440, "file_browser_load", Loop),
         (0x005920e0, "load_game", Host), (0x0048fa60, "mp_send_game_setup", Host),

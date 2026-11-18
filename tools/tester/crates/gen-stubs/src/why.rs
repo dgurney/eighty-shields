@@ -16,13 +16,15 @@ pub enum Why {
     /// the caller's check that it is called, with what, and what the caller does with
     /// its result. Only where the caller does not read back what it changes, or the
     /// stub writes that too (unit_set_state's orders): a stub that leaves out what its
-    /// caller reads hides that caller's use of it.
+    /// caller reads hides that caller's use of it. A function that draws from a generator
+    /// that the rules read (the game's random numbers, rand) is one too, and its stub makes
+    /// the draws a test's later draws would see (draws.rs).
     World,
     /// It only reads, and its result is the test's input: the stub answers from the
     /// queue within what the function can return (answers.rs), and the test checks the
     /// caller on each answer. Outputs it writes through pointers the stub writes too, and
     /// the draws it makes from the game's random numbers or the C runtime's rand, which
-    /// the tests run for real (helpers.rs's game_draws and rand_draw).
+    /// the tests run for real (draws.rs).
     Answer,
     /// It draws, plays a sound or an animation, or shows text: nothing that the game's
     /// rules or its saves read. What it gives back that callers read (a width, a

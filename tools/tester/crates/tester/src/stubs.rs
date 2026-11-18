@@ -25,7 +25,7 @@ impl Account {
 
 /// The entries of both modules' hand-written functions (overrides.toml's without
 /// `recompiled = true`).
-fn hand_written() -> Result<HashSet<u32>, String> {
+pub fn hand_written() -> Result<HashSet<u32>, String> {
     let mut out = HashSet::new();
     for module in [&EXE, &JGL] {
         let table = overrides::load(&module.overrides()).map_err(|e| e.0)?;
