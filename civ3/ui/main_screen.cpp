@@ -112,7 +112,7 @@ CIV3_HAND_WRITTEN(popup_form_set_text);
 CIV3_HAND_WRITTEN(popup_checked);
 CIV3_HAND_WRITTEN(popup_set_checked);
 CIV3_HAND_WRITTEN(prefs_write_setup);
-CIV3_HAND_WRITTEN(p_key_toggle);
+CIV3_HAND_WRITTEN(preferences_run);
 CIV3_HAND_WRITTEN(player_change_password);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(popup_form_set_text);
@@ -1698,7 +1698,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		return 1;
 	case 'p':
 		if (ctrl) {
-			method_at(c, depth, civ3_p_key_toggle, globals::p_key_object);
+			method_at(c, depth, civ3_preferences_run, globals::preferences_screen);
 			if (self.main_gui_open()) refresh(self.addr + MainScreen::main_gui_at);
 			return 1;
 		}

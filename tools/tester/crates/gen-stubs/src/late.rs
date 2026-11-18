@@ -74,12 +74,22 @@ pub const VICTORY_STUBS: &[(i64, &str, Why, i64)] = &[
     (0x0046e3c0, "mp_un_election", Host, 0),
     (0x00475ec0, "mp_request_end", Host, 0),
     (0x004015d0, "name_list_clear", Paired, 0),
-    (0x004010a0, "name_list_base_destruct", Paired, 0),
+    // The name list's base's destructor, which deletes its nodes and items
+    // and so sets the object arena: its callers read neither the list nor the
+    // arena after, as each sets the arena to the list's own next
+    // (game_popup.h:99-104, screen_statics.cpp:804-806, main_screen.cpp:2070).
+    (0x004010a0, "name_list_base_destruct", World, 0),
     (0x0060a030, "button_destruct_members", Paired, 0),
     (0x0060aee0, "button_base_destruct", Paired, 0),
-    (0x0061f540, "text_field_form_destruct", Paired, 0),
+    // The text field group's and the check box's form parts' destructors:
+    // their vtables, and text_field_reset's and the list part's and form's
+    // destructors' stubs. Their callers, the popup choices' destructors
+    // (popup_choices_life.cpp:65-67, victory.cpp:342-344,
+    // player_setup_input.cpp:263-265, text_field_thunks.cpp:33, check_box.cpp:132),
+    // take the other members apart after them and read neither.
+    (0x0061f540, "text_field_form_destruct", World, 0),
     (0x00614630, "choice_grid_destruct", Paired, 0),
-    (0x0061df10, "check_box_form_part_destruct", Paired, 0),
+    (0x0061df10, "check_box_form_part_destruct", World, 0),
     (0x0061c8d0, "radio_list_reset", Output, 0),
     (0x00615e20, "list_box_destruct", Paired, 0),
 ];
@@ -109,6 +119,8 @@ pub const NEW_GAME_STUBS: &[(i64, &str, Why, i64, bool, &[i64])] = &[
     (0x00539290, "game_has_setup_kind", Answer, 1, true, &[]),
     (0x005e2380, "game_setup_is_playable", Answer, 1, true, &[]),
     (0x005d8a90, "map_prepare_generation", World, 0, true, &[]),
+    // Its one caller, game_set_up (new_game.cpp:234), passes the screen only
+    // to the stubs of its run and destructor, and reads none of it.
     (0x00581380, "player_setup_screen_construct", Model, 0, true, &[]),
     (0x005816d0, "player_setup_screen_run", Loop, 4, true, &[3]),
     (0x00581510, "player_setup_screen_destruct", Paired, 0, true, &[]),
@@ -160,7 +172,7 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0062c930, "menu_bar_close", Output, 0, true),
     (0x00605290, "window_set_title", Output, 1, true),
     (0x006192a0, "popup_choices_set_kind", Output, 5, true),
-    (0x0061fb80, "popup_choices_value", Answer, 1, true),
+    (0x0061fb80, "text_field_group_text", Answer, 1, true),
     (0x0060b1c0, "button_set_text_style0", Output, 4, true),
     (0x0060b200, "button_set_text_style1", Output, 4, true),
     (0x0060b240, "button_set_text_style2", Output, 4, true),
@@ -337,7 +349,7 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0056c7f0, "game_menu_show", Loop, 0, true),
     (0x004ded80, "main_screen_m_key", World, 0, true),
     (0x004ec5a0, "main_screen_clean_map_popup", Loop, 0, true),
-    (0x00588610, "p_key_toggle", World, 0, true),
+    (0x00588610, "preferences_run", World, 0, true),
     (0x0056b040, "player_change_password", Loop, 0, true),
     (0x004de8b0, "main_screen_upgrade_all_units", World, 1, true),
     (0x006044b0, "window_set_cursor", Output, 1, true),
@@ -602,6 +614,11 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0060ceb0, "scroll_bar_create", Output, 7, true),
     (0x0052fb40, "foreign_advisor_arrange", Output, 0, true),
     (0x0054c600, "unit_icon_index", Host, 3, false),
+    // Its callers read none of the popup it makes: a static's constructor
+    // (screen_statics.cpp:131) registers its destructor next, and the
+    // diplomacy screen's (diplomacy_form.cpp:905, diplomacy_click.cpp:339)
+    // pass it only to stubs (popup_form_set_text, popup_show and the
+    // destructors).
     (0x004a0090, "game_popup_construct", Model, 0, true),
     (0x00427360, "game_popup_destruct", Paired, 0, true),
     (0x004c8220, "leader_art_load", Host, 3, true),
@@ -647,6 +664,8 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x005dcd50, "world_setup_run", Loop, 2, true),
     (0x005dcf70, "world_setup_load_art", Host, 2, true),
     (0x005dd980, "world_setup_release_art", Output, 0, true),
+    // Its one caller, main_menu_new_game (front_end.cpp:675), passes the
+    // screen only to the stubs of its run and destructor.
     (0x005dc910, "world_setup_construct", Model, 0, true),
     (0x005dcac0, "world_setup_destruct", Paired, 0, true),
     (0x0054e140, "game_set_up", Loop, 1, false),
@@ -719,7 +738,7 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0059b200, "scenario_load_default", Host, 1, true),
     (0x0054ea40, "main_menu_new_game", Loop, 1, false),
     (0x004aaa40, "campaign_chosen", Host, 0, true),
-    (0x004e0520, "main_screen_hall_of_fame", Loop, 0, true),
+    (0x004e0520, "main_screen_preferences", Loop, 0, true),
     (0x004f8a00, "credits_run", Loop, 0, true),
     (0x005f9c50, "sound_open_device", Host, 2, false),
     (0x00537540, "sound_set_up", Host, 0, true),
@@ -737,6 +756,17 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x00626ec0, "gamespy_qr_shutdown", Host, 1, false),
     (0x006026e0, "form_blit_rect", Output, 1, true),
     (0x0062c810, "menu_bar_hover", Output, 2, true),
+    // The controls' constructors, whose callers (other controls' and screens'
+    // constructors) write their own vtables and fields after them and read
+    // none of theirs: list_box_construct's (file_browser_setup.cpp:104,
+    // screen_statics.cpp:259, picker.cpp:252, popup_choices_parts.cpp:64,
+    // tagged_list_box.cpp:48, scenario_screen.cpp:532), radio_list_construct's
+    // (era_splash.cpp:390, screen_statics.cpp:712, popup_choices_parts.cpp:65),
+    // check_box_construct's (popup_choices_parts.cpp:66, advisor_foreign.cpp:1448,
+    // audio_policy.cpp:808, governor.cpp:199, screen_statics.cpp:261), and
+    // choice_grid_construct's and text_field_base_construct's one,
+    // popup_choices_construct (popup_choices_parts.cpp:67-68). Of the list
+    // part, radio_list_construct reads the first text colour (below).
     (0x0060bda0, "list_part_construct", Model, 0, true),
     (0x00615ce0, "list_box_construct", Model, 1, true),
     (0x0061c7e0, "radio_list_construct", Model, 1, true),
@@ -845,8 +875,7 @@ fn late_0(t: &mut Tables) {
         (0x1004d9d0, "crt_operator_new", Heap), (0x1004d760, "crt_operator_delete", Heap), (0x1004e0a0, "crt_malloc", Heap),
         (0x1004ebe0, "crt_free", Heap),
         (0x0064caf8, "_amsg_exit", Exit), (0x0064aa07, "cxx_throw_exception", Exit), (0x005cd6b0, "flak_range_error_text", Uncopyable),
-        (0x005b2670, "flak_range_error", Uncopyable), (0x004265f0, "string_grow", Uncopyable), (0x00426580, "string_tidy", Uncopyable),
-        (0x00426380, "string_assign", Uncopyable), (0x0064a918, "exception_construct", Uncopyable),
+        (0x005b2670, "flak_range_error", Uncopyable), (0x0064a918, "exception_construct", Uncopyable),
         (0x0064e3c5, "_heap_init", Heap), (0x0064a10e, "exit", Exit), (0x0064a11f, "_exit", Exit),
         (0x0064f6f0, "_msize", Heap), (0x004ef9f0, "animator_remove_animation", Output),
         (0x005da7d0, "tile_destruct", World),
@@ -966,6 +995,10 @@ fn late_0(t: &mut Tables) {
         (0x0061c620, "text_param_link", Output),
         (0x0060f760, "popup_construct", Model),
         (0x00610dd0, "popup_checked", Answer), (0x00610dc0, "popup_set_checked", Output),
+        // The forms' constructors, its callers, write their own vtables and
+        // fields after it and read none of its (the window's and surface's
+        // fields, the frame's): engine/, game/ and ui/'s 55 calls, which go
+        // on to their members' constructors and their own fields.
         (0x00601e20, "form_construct", Model),
         (0x00601f20, "form_destruct", Paired),
         (0x00425a60, "popup_destruct", Paired),
@@ -975,7 +1008,11 @@ fn late_0(t: &mut Tables) {
         (0x005565b0, "main_gui_show_notice", Output),
         (0x004c2040, "citizen_list_add", Model),
         (0x004abd90, "citizen_init", Model),
-        (0x0060e7f0, "text_reader_base_destruct", Paired),
+        // It closes the reader's file and frees its two buffers, setting both
+        // to none, as the stub does: text_reader_init (text_fields.cpp:93)
+        // sets them anew after it, but not the field where the heap has no
+        // block for the line.
+        (0x0060e7f0, "text_reader_base_destruct", World),
         // It runs until a click or a key closes it (advisor_spaceship.cpp:968).
         (0x005a3910, "spaceship_screen_update", Loop),
         (0x0055cb20, "player_set_capital", World),
@@ -1032,6 +1069,11 @@ fn late_0(t: &mut Tables) {
         (0x00501760, "player_city_for_message", Answer),
         (0x00449530, "player_suggest_research", Answer),
         (0x005995a0, "scenario_researcher_name", Answer),
+        // Its count (0), which the stubs of the items' adds and of the open
+        // read; its callers (player_research.cpp:418,
+        // advisor_military_input.cpp:296,335, advisor_foreign.cpp:1114,1208,
+        // screen_statics.cpp:434) read only the chosen item's id, which those
+        // stubs write.
         (0x00619c10, "context_menu_construct", Model),
         (0x00619db0, "context_menu_make_window", Output),
         (0x00619d30, "context_menu_destruct", Paired),
@@ -1066,13 +1108,27 @@ fn late_0(t: &mut Tables) {
         (0x0060f070, "table_destruct", Paired),
         (0x00425850, "popup_choices_destruct_members", Paired),
         (0x0060bfc0, "list_part_destruct", Paired),
-        (0x00423270, "arena_list_destruct", Paired),
+        // A name list's destructor through its arena part: its nodes and
+        // items deleted, which sets the object arena. Its callers read neither
+        // the list nor the arena after: each sets the object arena to the
+        // list's own next (name_list.cpp:142,284, game_popup.h:102,
+        // screen_statics.cpp:166, scenario_screen.cpp:180, main_screen.cpp:2097).
+        (0x00423270, "arena_list_destruct", World),
         (0x005f7e80, "sprite_release", Paired),
         (0x00416000, "button_destruct", Paired),
-        (0x005f78d0, "arena_destruct", Paired),
+        // Its buffer freed and its fields cleared; its callers end the arena
+        // with it (text_fields.cpp:238,311, arena_lifecycle.cpp:62,
+        // game_popup.cpp:50, screen_statics.cpp:815, picker.cpp:402,
+        // list_part.cpp:146) and read none of it after.
+        (0x005f78d0, "arena_destruct", World),
         (0x005b6820, "unit_choose_stealth_target", Answer),
         (0x005b8b50, "unit_after_win", World),
         (0x005c59b0, "unit_disembark", World),
+        // Its callers read none of the passengers after it: unit_step and
+        // unit_teleport return its result (unit_move.cpp:806,1095), the
+        // command refreshes the interface (main_commands.cpp:177), and the
+        // AI's transports set their own state or return (ai_fleet.cpp:544,
+        // 1755,1827,2027).
         (0x005c5420, "unit_disembark_passengers", World),
         (0x005bcc90, "unit_add_to_army", World),
         (0x004736b0, "mp_send_leave_group", Host),
@@ -1268,6 +1324,10 @@ fn late_0(t: &mut Tables) {
         (0x0055cd00, "city_force_resettlement", World),
         // The city screen, for the person (city_form_show).
         (0x004acd20, "city_zoom_to", Loop),
+        // Its one caller, do_capture_city (city_capture.cpp:535-542), writes
+        // every field of the copy it reads over it (dataio_assign the base's
+        // after the vtable, then the CTPG's own), and dataio_destruct its
+        // vtable.
         (0x004ac310, "city_ctpg_construct", Model),
         (0x004abe90, "citizen_update_resistance", World),
         (0x004484c0, "player_recompute_landmasses", World),
@@ -1535,6 +1595,11 @@ fn late_4(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
     }
+    // The list part's first text colour, which radio_list_construct reads
+    // after it (radio_list.cpp:86-87), from the list parts' defaults as the
+    // constructor's set_defaults takes it (list_part.cpp:77).
+    t.game_mut("list_part_construct").body = rl(&["push edx", "mov edx, dword ptr [{list_part_image_defaults}+0x14]",
+        "mov dword ptr [ecx+0x80], edx", "pop edx", "ret"]);
     // The "really quit?" popup of the main screen (0x004dfe30): a yes sets quit_game (0x00cc37bc), which
     // its callers read next (main_screen_leave, main_screen_key_down): the person's answer, by the queue.
     t.stub(0x004dfe30, "main_screen_cancel", Loop);
@@ -1872,7 +1937,12 @@ fn late_7(t: &mut Tables) {
     offers(t);
     // The FLC's constructor, which the end's Historical Ranking passes to an
     // iterator, calls the FLC player's: the flc test's stub of it (flc::stubs),
-    // which every test shares.
+    // which every test shares. Its callers read none of the player:
+    // flc_construct and leader_art_construct (flc.cpp:216, leader_art.cpp:95,97)
+    // write their own fields after it, and the Historical Ranking
+    // (victory.cpp:523) passes its players only to rank_view_show's stub and
+    // flc_player_destruct, which writes their vtables and calls the release's
+    // stubs.
     t.stub(0x005f7b30, "flc_player_construct", Model);
     t.game("flc_player_construct", g(0, l(&["mov eax, ecx", "ret"])).this().game());
     // A surface's line height is its font's ascent and descent, or its height,
@@ -1919,7 +1989,7 @@ fn late_8(t: &mut Tables) {
         "mov eax, edx", "pop edx", "ret 8"]);
     // A text field group's field's text, or none for a field it lacks: a text of its own, as player_name's.
     let at = PLAYER_NAMES + 8 * 8;
-    t.game_mut("popup_choices_value").body = rl(&["test al, 8", "jnz 4f", "xor eax, eax", "ret 4", "4:", "and eax, 7",
+    t.game_mut("text_field_group_text").body = rl(&["test al, 8", "jnz 4f", "xor eax, eax", "ret 4", "4:", "and eax, 7",
         "add eax, 0x30", &format!("mov byte ptr [{at:#x}], 0x56"), &format!("mov byte ptr [{:#x}], al", at + 1),
         &format!("mov byte ptr [{:#x}], 0", at + 2), &format!("mov eax, {at:#x}"), "ret 4"]);
     t.game_mut("map_message_rect").body = l(&["lea eax, [ecx+0x28]", "ret"]);

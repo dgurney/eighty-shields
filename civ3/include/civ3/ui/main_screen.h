@@ -906,12 +906,12 @@ void main_screen_mode_path(rc::Cpu& c, MainScreen self);
 // The turn's helpers: the turn skipped of each of `player`'s units; whether
 // a person plays `player` and its scenario's leader still sits out this turn
 // (biq::Leader::skip_first_turn); the units' 0x24c and the cycle's list
-// cleared; the Hall of Fame's P key (p_key_toggle) and the interface
+// cleared; the preferences screen run (preferences_run) and the interface
 // refreshed; the input's timer reset; the main screen destroyed.
 void main_screen_skip_units(rc::Cpu& c, MainScreen self, int32_t player);
 uint8_t main_screen_player_sits_out(rc::Cpu& c, MainScreen self, int32_t player);
 void main_screen_reset_units(rc::Cpu& c, MainScreen self);
-void main_screen_hall_of_fame(rc::Cpu& c, MainScreen self);
+void main_screen_preferences(rc::Cpu& c, MainScreen self);
 void input_pause(rc::Cpu& c);
 // The map scrolled at its edges under the pointer (0x004de430), and the
 // input timer's tick (0x004de5c0), which input_resume sets it to call.
@@ -1198,7 +1198,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_tile_size, main_screen_tile_size);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_skip_units, main_screen_skip_units);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_player_sits_out, main_screen_player_sits_out);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_reset_units, main_screen_reset_units);
-CIV3_NATIVE(thiscall, civ3::ui::main_screen_hall_of_fame, main_screen_hall_of_fame);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_preferences, main_screen_preferences);
 CIV3_NATIVE(cdecl, civ3::ui::input_pause, input_pause);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_edge_scroll, main_screen_edge_scroll);
 CIV3_NATIVE(cdecl, civ3::ui::input_tick, input_tick);

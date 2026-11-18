@@ -71,7 +71,7 @@ CIV3_CDECL(text_field_blink) {
 }
 
 // The text of the group's field `index`, or 0 for none.
-CIV3_THISCALL(popup_choices_value, 1) {
+CIV3_THISCALL(text_field_group_text, 1) {
 	const uint32_t part = rc::rd32(c.mem, c.ecx + group_parts + 4 * A(0));
 	return part ? TextField(c, part).text().get() : 0;
 }

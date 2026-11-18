@@ -18,7 +18,7 @@ CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(game_prepare_screens);
 CIV3_HAND_WRITTEN(timer_reset);
 CIV3_HAND_WRITTEN(timer_set);
-CIV3_HAND_WRITTEN(p_key_toggle);
+CIV3_HAND_WRITTEN(preferences_run);
 CIV3_HAND_WRITTEN(window_from_pointer);
 CIV3_HAND_WRITTEN(window_to_screen);
 CIV3_HAND_WRITTEN(sound_stop);
@@ -229,8 +229,8 @@ void main_screen_reset_units(rc::Cpu& c, MainScreen self) {
 	list.count() = 0;
 }
 
-void main_screen_hall_of_fame(rc::Cpu& c, MainScreen self) {
-	call_method(c, civ3_p_key_toggle, globals::p_key_object);
+void main_screen_preferences(rc::Cpu& c, MainScreen self) {
+	call_method(c, civ3_preferences_run, globals::preferences_screen);
 	if (self.main_gui_open()) call_virtual(c, self.addr + MainScreen::main_gui_at, Window::refresh);
 }
 
@@ -338,7 +338,7 @@ CIV3_ADAPTER(main_screen_tile_size, civ3::ui::main_screen_tile_size);
 CIV3_ADAPTER(main_screen_skip_units, civ3::ui::main_screen_skip_units);
 CIV3_ADAPTER(main_screen_player_sits_out, civ3::ui::main_screen_player_sits_out);
 CIV3_ADAPTER(main_screen_reset_units, civ3::ui::main_screen_reset_units);
-CIV3_ADAPTER(main_screen_hall_of_fame, civ3::ui::main_screen_hall_of_fame);
+CIV3_ADAPTER(main_screen_preferences, civ3::ui::main_screen_preferences);
 CIV3_ADAPTER(main_screen_edge_scroll, civ3::ui::main_screen_edge_scroll);
 CIV3_ADAPTER(input_tick, civ3::ui::input_tick);
 CIV3_ADAPTER(input_pause, civ3::ui::input_pause);

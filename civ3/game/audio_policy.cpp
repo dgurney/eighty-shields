@@ -566,7 +566,9 @@ void preference_slider(rc::Cpu& c, const civ3::ScrollBar& slider, const civ3::Au
 	civ3::call_method(c, civ3_scroll_bar_set_range, slider.addr, {0, 127});
 }
 }
-CIV3_THISCALL(p_key_toggle, 0) {
+// The preferences screen made from the game's flags and volumes and run
+// until it closes (slot 0x110).
+CIV3_THISCALL(preferences_run, 0) {
 	const civ3::AudioPreferences prefs(c, c.ecx);
 	const AudioScratch scratch(c, 0x300);
 	const uint32_t temp = scratch.saved - 0x2c4;

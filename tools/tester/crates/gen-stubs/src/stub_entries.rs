@@ -43,7 +43,9 @@ pub const ADVISOR_TREE_TRADE: &[(i64, &str, Why)] = &[
     (0x005a71a0, "tech_tree_sync_rows", Output),
     (0x005a72f0, "tech_tree_count_rows", Output),
     (0x005a91f0, "tech_tree_hit", Answer),
-    (0x005a9ef0, "tech_tree_construct", Model),
+    // The static form's constructor: its one caller is its static's
+    // initializer, which registers the destructor next (advisor_tree.cpp:1211).
+    (0x005a9ef0, "tech_tree_construct", StartUp),
     (0x005aa0e0, "tech_tree_destruct", StartUp),
     (0x0047b490, "mp_message_send", Host),
     (0x005adb20, "trade_explain_received", Output),

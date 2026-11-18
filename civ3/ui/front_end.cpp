@@ -91,7 +91,7 @@ CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(load_game_dialog);
 CIV3_HAND_WRITTEN(input_resume);
 CIV3_HAND_WRITTEN(campaign_screen_show);
-CIV3_HAND_WRITTEN(main_screen_hall_of_fame);
+CIV3_HAND_WRITTEN(main_screen_preferences);
 CIV3_RECOMPILED(credits_run);
 CIV3_HAND_WRITTEN(sound_open_device);
 CIV3_HAND_WRITTEN(sound_set_up);
@@ -902,7 +902,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			break;
 		case 7:
 			rc::wr8(c.mem, globals::main_menu_shown, 1);
-			method_at(c, depth, civ3_main_screen_hall_of_fame, screen);
+			method_at(c, depth, civ3_main_screen_preferences, screen);
 			rc::wr8(c.mem, globals::main_menu_shown, 0);
 			again = true;
 			break;

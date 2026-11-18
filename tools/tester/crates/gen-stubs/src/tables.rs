@@ -304,7 +304,10 @@ impl Tables {
         self.stubs_list(&[
             (0x0062ee60, "sprite_capture8", Output), (0x0062e950, "sprite_capture_scaled8", Output), (0x0062f2d0, "screen_pixel_format", Answer),
             (0x005f7d90, "flc_player_release", Paired), (0x005f7dd0, "flc_player_decode", Output), (0x006015b0, "flc_decode_frame", Output),
-            (0x005f8b70, "sprite_create8", Output), (0x0062f3e0, "palette_list_free_item", Paired),
+            // The palette list's slot 4: the item's palette deleted and none,
+            // which the stub writes; its one caller, the list's clear
+            // (palette_list.cpp:42), deletes the item next.
+            (0x005f8b70, "sprite_create8", Output), (0x0062f3e0, "palette_list_free_item", World),
         ]);
         self.callback("engine_pump", g(0, rl(&["and eax, 1",
             "ret"])).this().returns(answers::boolean("jgl's filtered event pumps return whether they dispatched a message")));
@@ -319,6 +322,7 @@ impl Tables {
         self.stub(0x0054c8c0, "min_install", Host);
         self.game("min_install", g(0, l(&["xor eax,eax", "ret"])).game().returns(answers::one_of(&[0],
             "the GOG install and platform have no minimal-install capability")));
+        // Its callers read none of the box (late.rs, UI_STUBS's controls).
         self.stub(0x0061de30, "check_box_construct", Model);
         self.game("check_box_construct", g(1, l(&["mov eax,ecx",
             "ret 4"])).this().game().returns(answers::pointer("the checkbox constructor returns its receiver",

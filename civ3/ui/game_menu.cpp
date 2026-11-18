@@ -30,7 +30,7 @@ CIV3_HAND_WRITTEN(main_screen_clean_map_popup);
 CIV3_HAND_WRITTEN(main_screen_cities_popup);
 CIV3_HAND_WRITTEN(main_screen_load_game);
 CIV3_HAND_WRITTEN(main_screen_leave);
-CIV3_HAND_WRITTEN(main_screen_hall_of_fame);
+CIV3_HAND_WRITTEN(main_screen_preferences);
 CIV3_HAND_WRITTEN(main_screen_cancel);
 CIV3_RECOMPILED(mp_save_game);
 CIV3_HAND_WRITTEN(main_screen_retire);
@@ -222,7 +222,7 @@ CIV3_THISCALL(game_menu_show, 0) {
 		}
 		return civ3::method_at(c, 0, civ3_main_screen_load_game, civ3::globals::main_screen);
 	case 2: return civ3::method_at(c, 0, civ3_main_screen_leave, civ3::globals::main_screen);
-	case 3: return civ3::method_at(c, 0, civ3_main_screen_hall_of_fame, civ3::globals::main_screen);
+	case 3: return civ3::method_at(c, 0, civ3_main_screen_preferences, civ3::globals::main_screen);
 	case 4: return civ3::method_at(c, 0, civ3_main_screen_retire, civ3::globals::main_screen);
 	case 5:
 		if (multiplayer()) return civ3::method_at(c, 0, civ3_mp_save_game, civ3::globals::mp_object);

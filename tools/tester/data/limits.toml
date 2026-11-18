@@ -4381,7 +4381,7 @@ why = "the key as the window system gives it: its virtual key (a byte) and the m
 
 ["preferences_command:s0"]
 values = [0, -1, 2, 1048576, 1, 524288, -2, 67108864, 262144, 4096, 33554432, 65536, 2097152, 4194304, 134217728, 268435456, 536870912, 1073741824, 256, 512, 8388608, 16777216, 8192, 2048, 1024, 16, 32, 64, 128, 16384, 32768, 131072, 12, 8, 4]
-why = "the preferences window's controls' commands: OK's 0 and Cancel's -1 (p_key_toggle's buttons) and the check boxes' ids, the flags of preference_flags (0x0066e480) that check_box_set_text gives them, -2 the tutorial's"
+why = "the preferences window's controls' commands: OK's 0 and Cancel's -1 (preferences_run's buttons) and the check boxes' ids, the flags of preference_flags (0x0066e480) that check_box_set_text gives them, -2 the tutorial's"
 
 ["initialize_map_music:s0"]
 lo = 1

@@ -54,13 +54,8 @@ fn game_stubs_0_0(t: &mut Tables) {
     // the tester cannot copy: they give back `this`.
     t.game("flak_range_error_text", g(2, l(&["mov eax, ecx", "ret 8"])).this());
     t.game("flak_range_error", g(1, l(&["mov eax, ecx", "ret 4"])).this());
-    // The same for vector_out_of_range's string (civ3/game/int_vector.cpp): its storage for the
-    // text and its NUL, a block of the heap at the string's +4 where the heap has one; and the
-    // exception's construction and the string's tidy and copy, which leave their objects.
-    t.game("string_grow", g(2, cat(&[&l(&["push ecx", "mov ecx, dword ptr [esp+8]", "inc ecx"]), &alloc(false),
-        &l(&["pop ecx", "test eax, eax", "jz 1f", "mov dword ptr [ecx+4], eax", "mov eax, 1", "ret 8", "1:", "ret 8"])])).this().game());
-    t.game("string_tidy", g(1, l(&["ret 4"])).this().game());
-    t.game("string_assign", g(3, l(&["mov eax, ecx", "ret 12"])).this().game());
+    // The same for the exception's construction on vector_out_of_range's path
+    // (civ3/game/int_vector.cpp), which leaves its object.
     t.game("exception_construct", g(1, l(&["mov eax, ecx", "ret 4"])).this().game());
     // The tiles' animated effects' list (civ3/game/tile.cpp): removing one,
     // which the call log has with the list and its arguments; it gives the
@@ -761,7 +756,8 @@ fn game_stubs_0_6(t: &mut Tables) {
         "mov dword ptr [ecx], edx", "and eax, 0x38", "cmp eax, 0x38", "mov eax, 0", "je 5f",
         &format!("mov eax, {CITIZEN:#x}"), "5:", "ret 4"])).this().game());
     t.game("citizen_init", g(3, rl(&["ret 12"])).this().game());
-    t.game("text_reader_base_destruct", g(0, rl(&["ret"])).this().game());
+    t.game("text_reader_base_destruct", g(0, rl(&["mov dword ptr [ecx+0x214], 0", "mov dword ptr [ecx+0x218], 0", "ret"]))
+        .this().game());
     t.game("spaceship_screen_update", g(1, rl(&["ret 4"])).this().game());
 }
 

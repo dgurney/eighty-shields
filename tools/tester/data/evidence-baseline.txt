@@ -2068,7 +2068,6 @@ civ3/overrides.toml	main_screen_go_to_city_popup:g:multiplayer_state	enum:7
 civ3/overrides.toml	main_screen_group_move:g:multiplayer_state	enum:7
 civ3/overrides.toml	main_screen_group_move:g:zoom_city	one-of:0xffffffff,0,1
 civ3/overrides.toml	main_screen_group_move:s1	one-of:0,1
-civ3/overrides.toml	main_screen_hall_of_fame:g:multiplayer_state	enum:7
 civ3/overrides.toml	main_screen_hides_unit:g:game+0x28	one-of:0,1,4,8,0xc,0xf
 civ3/overrides.toml	main_screen_hides_unit:g:multiplayer_state	enum:7
 civ3/overrides.toml	main_screen_hold_timer:g:game+0x28	one-of:0,8,0xc
@@ -2211,6 +2210,7 @@ civ3/overrides.toml	main_screen_player_sits_out:s0	span:0,7
 civ3/overrides.toml	main_screen_precision_strike:g:game+0x28	one-of:0,1,0xc,0xf
 civ3/overrides.toml	main_screen_precision_strike:g:multiplayer_state	enum:7
 civ3/overrides.toml	main_screen_precision_strike:g:tutorial_on	one-of:0,1
+civ3/overrides.toml	main_screen_preferences:g:multiplayer_state	enum:7
 civ3/overrides.toml	main_screen_production_menu:g:multiplayer_state	enum:7
 civ3/overrides.toml	main_screen_production_menu:s1	span:0,1023
 civ3/overrides.toml	main_screen_production_menu:s2	span:0,767
@@ -2742,11 +2742,6 @@ civ3/overrides.toml	opengl_set_opacity:s0	only-of:128,192,255
 civ3/overrides.toml	outpost_item_delete:s0	enum:2
 civ3/overrides.toml	outpost_place:s0	one-of:0,2
 civ3/overrides.toml	outpost_place:s3	one-of:1,2
-civ3/overrides.toml	p_key_toggle:g:multiplayer_state	enum:7
-civ3/overrides.toml	p_key_toggle:g:screen_height	only-of:768
-civ3/overrides.toml	p_key_toggle:g:screen_player	only-of:1
-civ3/overrides.toml	p_key_toggle:g:screen_width	only-of:1024
-civ3/overrides.toml	p_key_toggle:g:scroll_speed	only-of:0,1,2
 civ3/overrides.toml	palace_earn_upgrade:s0	one-of:1,2,4,0x80,0x8000000,0x40000000,0x80000000
 civ3/overrides.toml	palace_view_draw_choices:g:screen_height	one-of:768,1024
 civ3/overrides.toml	palace_view_draw_choices:g:screen_width	one-of:1024,1280
@@ -3221,6 +3216,11 @@ civ3/overrides.toml	preferences_poll:g:screen_height	only-of:768
 civ3/overrides.toml	preferences_poll:g:screen_player	only-of:1
 civ3/overrides.toml	preferences_poll:g:screen_width	only-of:1024
 civ3/overrides.toml	preferences_poll:g:scroll_speed	only-of:0,1,2
+civ3/overrides.toml	preferences_run:g:multiplayer_state	enum:7
+civ3/overrides.toml	preferences_run:g:screen_height	only-of:768
+civ3/overrides.toml	preferences_run:g:screen_player	only-of:1
+civ3/overrides.toml	preferences_run:g:screen_width	only-of:1024
+civ3/overrides.toml	preferences_run:g:scroll_speed	only-of:0,1,2
 civ3/overrides.toml	preferences_scrolled:g:multiplayer_state	enum:7
 civ3/overrides.toml	preferences_scrolled:g:screen_height	only-of:768
 civ3/overrides.toml	preferences_scrolled:g:screen_player	only-of:1

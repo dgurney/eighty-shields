@@ -1406,7 +1406,7 @@ map_zoomed = { address = 0x009c7340, size = 1 }
 # The game menu (GMENU_MAIN), a popup of its own class that the main
 # interface's menu button and Ctrl-M show (game_menu_show).
 game_menu = { address = 0x00b42a30 }
-p_key_object = { address = 0x00c728c8 }
+preferences_screen = { address = 0x00c728c8 }
 # The clean map's preferences (CLEAN_MAP_PREFS: what the map leaves out),
 # the game's, and the bits the map is drawn by, which take the game's as the
 # turns start and as Ctrl-M turns the clean map (debug bit 0) on or off.
@@ -7177,7 +7177,7 @@ globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-
 returns = "none"
 level = "native"
 
-[p_key_toggle]
+[preferences_run]
 address = 0x00588610
 args = ["ecx=audio-preferences"]
 globals = { "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_first" = "image", "sound_last" = "image", "sound_exports" = "image", "sound_module" = "image", "sound_initialized" = "audio-policy-state", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_proxy_vtable" = "image", "sound_wave_vtable" = "image", "sound_base_vtable" = "image", "sound_amb_vtable" = "image", "sound_stream_vtable" = "image", "str_sound_library" = "image", "interface_sounds" = "image", "diplomacy_music" = "image", "map_music_previous" = "image", "map_music_changed" = "image", "map_music_poll_count" = "image", "map_music_track_count" = "image", "map_music_custom_tracks" = "image", "map_music_custom_previous" = "image", "map_music_previous_track" = "image", "map_music_era" = "image", "map_music_culture_order" = "image", "map_music_names" = "image", "map_music_fantasy_names" = "image", "interface_sound_filenames" = "image", "main_volume" = "image", "sound_volume" = "image", "music_volume" = "image", "map_music_scenario" = "image", "game_setup_unknown_1a72" = "image", "str_music_list" = "image", "str_read" = "image", "ok_click_sound" = "image", "button_hover_sound" = "image", "unit_sounds" = "image", "current_unit_sound" = "image", "ok_click_pitch" = "image", "sound_event_defaults" = "image", "engine_after_key_hook" = "image", "ok_click_hook" = "image", "button_hover_hook" = "image", "menu_music_filename" = "image:strings", "credits_music_filename" = "image", "preference_flags" = "image", "mp_preferences_enabled" = "bool", "scroll_speed" = "only-of:0,1,2", "preference_box_x" = "image", "preference_box_y" = "image", "str_preferences_background" = "image", "tutorial_on" = "bool", "unused_playlist_proxy" = "image", "diplomacy_sounds" = "image", "title_music" = "image", "preferences_vtable" = "image", "preferences_surface_vtable" = "image", "preferences_picker_vtable" = "image", "game" = "image", "scenario" = "image", "scenario_title" = "image", "scenario_fantasy" = "image", "map_music" = "image", "menu_music" = "image", "credits_music" = "image", "popup_choices_hook" = "image", "popup_choices_shown" = "image", "window_hook_defaults" = "image", "text_buffer" = "text-buffer", "button_vtable" = "image", "players" = "audio-players", "text_labels" = "label-table", "screen_width" = "only-of:1024", "screen_height" = "only-of:768", "jgl" = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", "main_menu_shown" = "bool", "screen_player" = "only-of:1", "multiplayer_state" = "enum:7", "tutorial" = "image", "mp_object" = "image", "str_main_volume" = "image", "str_music_volume" = "image", "str_sfx_volume" = "image", "check_box_sprites" = "image", "ok_button_sprites" = "image", "close_button_sprites" = "image", "str_none" = "image", "sprite_vtable" = "image", "slider_track_sprite" = "image", "prefs_file" = "image:strings", "prefs_section" = "image:strings", "prefs_value" = "prefs-text", "text_reader+0x214" = "prefs-line", "_pctype" = "image:-2:0x202" }
@@ -21703,7 +21703,7 @@ args = ["ecx=popup-choices-full", "popup-choices-kind", "control-parent-or-null"
 level = "readable"
 
 # The text field group's accessors (civ3/ui/edit_field.cpp).
-[popup_choices_value]
+[text_field_group_text]
 address = 0x0061fb80
 args = ["ecx=text-field-group", "text-field-group-index"]
 level = "readable"
@@ -28161,8 +28161,9 @@ args = ["ecx=screen-object:military_advisor"]
 returns = "none"
 level = "native"
 
-# the main menu's choice 7 [guess: the hall of fame].
-[main_screen_hall_of_fame]
+# The preferences screen run and the interface refreshed: the main menu's
+# choice 7 (front_end.cpp) and the game menu's 3 (game_menu.cpp).
+[main_screen_preferences]
 address = 0x004e0520
 args = ["ecx=main-screen-keys"]
 globals = { map = "map-world", multiplayer_state = "enum:7" }
@@ -34693,7 +34694,7 @@ level = "readable"
 [preferences_destroy]
 address = 0x00587a50
 args = []
-globals = { p_key_object = "image" }
+globals = { preferences_screen = "image" }
 returns = "none"
 level = "readable"
 

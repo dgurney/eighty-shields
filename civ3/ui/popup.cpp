@@ -32,7 +32,7 @@ CIV3_HAND_WRITTEN(window_create);
 CIV3_HAND_WRITTEN(window_set_title);
 CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(popup_choices_set_kind);
-CIV3_HAND_WRITTEN(popup_choices_value);
+CIV3_HAND_WRITTEN(text_field_group_text);
 CIV3_HAND_WRITTEN(button_set_text_style0);
 CIV3_HAND_WRITTEN(button_set_text_style1);
 CIV3_HAND_WRITTEN(button_set_text_style2);
@@ -579,7 +579,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 	if (static_cast<int32_t>(rd32(c, kind_at)) == 4)
 		for (uint32_t k = 0; k < 8; ++k)
 			call_at(c, depth, civ3_text_param_string,
-			        {k, method_at(c, depth, civ3_popup_choices_value, choices + 0x17c, {k}), u32(-1), u32(-1)});
+			        {k, method_at(c, depth, civ3_text_field_group_text, choices + 0x17c, {k}), u32(-1), u32(-1)});
 	if (!ran) return self.result();
 	return (self.flags() & Popup::cancel) ? -1 : static_cast<int32_t>(rd32(c, globals::popup_cancelled));
 }
