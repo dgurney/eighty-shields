@@ -26,7 +26,7 @@ data/areas.toml:output 3
 data/areas.toml:unreachable 356
 data/areas.toml:waivers 260
 data/dead-copies.toml 39
-data/evidence-baseline.txt:civ3/overrides.toml 4603
+data/evidence-baseline.txt:civ3/overrides.toml 4601
 data/evidence-baseline.txt:jgl/overrides.toml 217
 data/evidence-baseline.txt:limits.toml 436
 data/evidence-baseline.txt:unrecorded.toml 736
@@ -40,12 +40,12 @@ data/reached.toml 559
 data/reads.toml 3
 data/stack-reads.toml 6
 data/unrecorded.toml 17
-gen-stubs:hand-written:answer 180
+gen-stubs:hand-written:answer 175
 gen-stubs:hand-written:exit 6
 gen-stubs:hand-written:heap 9
 gen-stubs:hand-written:host 122
 gen-stubs:hand-written:loop 71
-gen-stubs:hand-written:model 47
+gen-stubs:hand-written:model 46
 gen-stubs:hand-written:output 371
 gen-stubs:hand-written:paired 24
 gen-stubs:hand-written:start-up 89

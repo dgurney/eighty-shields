@@ -302,7 +302,7 @@ impl Tables {
             (0x005f7e50, "sprite_construct", Output), (0x005f7e80, "sprite_release", Paired),
         ]);
         self.stubs_list(&[
-            (0x0062ee60, "sprite_capture8", Output), (0x0062e950, "sprite_capture_scaled8", Output), (0x0062f2d0, "screen_pixel_format", Answer),
+            (0x0062ee60, "sprite_capture8", Output), (0x0062e950, "sprite_capture_scaled8", Output),
             (0x005f7d90, "flc_player_release", Paired), (0x005f7dd0, "flc_player_decode", Output), (0x006015b0, "flc_decode_frame", Output),
             // The palette list's slot 4: the item's palette deleted and none,
             // which the stub writes; its one caller, the list's clear

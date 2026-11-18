@@ -379,7 +379,6 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x004e3b10, "main_screen_tile_to_point", Answer, 4, true),
     (0x005fef70, "surface_draw_text", Output, 4, true),
     (0x005ff1a0, "surface_draw_text_in", Output, 6, true),
-    (0x005e8cf0, "terrain_landmark_name", Answer, 0, true),
     (0x004e7e30, "menu_unit_item_write_text", Output, 0, true),
     (0x0061a2e0, "context_menu_disable_item", Output, 1, true),
     (0x004d7af0, "context_menu_split", Output, 3, true),
@@ -620,7 +619,8 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x004a0090, "game_popup_construct", Model, 0, true),
     (0x00427360, "game_popup_destruct", Paired, 0, true),
     (0x004c8220, "leader_art_load", Host, 3, true),
-    // Its sway draws from rand, whose seed the rules draw from too (leader_art_advance).
+    // Its sway draws from rand, whose seed the rules draw from too (leader_art_advance): its stub
+    // draws as the function can (UI_STUBS' loop).
     (0x004c8400, "leader_art_draw", World, 2, true),
     (0x004c8590, "leader_art_reset", Output, 0, true),
     (0x004c8880, "leader_art_set_mood", Output, 1, true),
@@ -883,7 +883,7 @@ fn late_0(t: &mut Tables) {
         (0x004bbc80, "city_stop_working_tile", World),
         (0x0056d770, "city_owner_at", Answer), (0x0056d7a0, "building_owner_at", Answer), (0x0056d340, "combat_occupier_at", Answer),
         (0x0056d630, "occupier_at", Answer), (0x005a6060, "count_units_at", Answer),
-        (0x005b2370, "unit_escorters_reset", World), (0x00402270, "animation_construct", Output),
+        (0x005b2370, "unit_escorters_reset", World),
         (0x004069e0, "effect_animation_load", Host), (0x004058b0, "animation_info_frame_count", Answer),
         (0x005b2cd0, "unit_add_escorter", World),
         (0x004c0ac0, "city_animation_setup", World), (0x005b0380, "deferred_delete", World),
@@ -1005,7 +1005,6 @@ fn late_0(t: &mut Tables) {
         (0x0055a240, "player_civ_noun", Answer),
         (0x005565b0, "main_gui_show_notice", Output),
         (0x004c2040, "citizen_list_add", Model),
-        (0x004abd90, "citizen_init", Model),
         // It closes the reader's file and frees its two buffers, setting both
         // to none, as the stub does: text_reader_init (text_fields.cpp:93)
         // sets them anew after it, but not the field where the heap has no
@@ -1065,7 +1064,6 @@ fn late_0(t: &mut Tables) {
         (0x00523080, "era_splash_show", Loop),
         (0x00406b40, "unit_refresh_art", Output),
         (0x00501760, "player_city_for_message", Answer),
-        (0x00449530, "player_suggest_research", Answer),
         (0x005995a0, "scenario_researcher_name", Answer),
         // Its count (0), which the stubs of the items' adds and of the open
         // read; its callers (player_research.cpp:418,
@@ -1151,7 +1149,6 @@ fn late_0(t: &mut Tables) {
         (0x005f3e80, "map_set_resource_count", World),
         (0x00442480, "game_city_site_value", Answer),
         (0x005663c0, "player_create_city", World),
-        (0x0055f7b0, "player_hut_unit_type", Answer),
         (0x00561620, "player_tech_chain_depth", Answer),
         (0x00470bd0, "mp_send_city", Host),
         (0x00475240, "mp_send_city_owner", Host),
@@ -1199,7 +1196,6 @@ fn late_0(t: &mut Tables) {
         (0x0046be70, "mp_forget_unit", Host),
         (0x0055a020, "player_unit_type_lost", World),
         (0x0055c830, "player_set_science_age", World),
-        (0x0053a860, "player_anarchy_length", Answer),
         (0x0055cd60, "player_set_government", World),
         (0x0055c8c0, "player_start_golden_age", World),
         (0x00425a30, "popup_choices_destruct", Paired),
@@ -1614,6 +1610,11 @@ fn late_4(t: &mut Tables) {
     // never catches: the stub ends the state.
     t.stub(0x005771d0, "unit_rows_out_of_range", Exit);
     t.game("unit_rows_out_of_range", g(0, ends_state()).this().game());
+    // A leader's head's draw advances its frames, which draws from rand at most once, where the time since
+    // its last step is past its pause and the head is at its target (civ3/ui/leader_art.cpp,
+    // leader_art_advance): which the art's state decides, and here bit 3 of the result, the time it
+    // answers. diplomacy_form_do_diplomacy draws from rand after it (diplomacy_form.cpp:1102).
+    t.game_mut("leader_art_draw").body = cat(&[&RESULT, &l(&["test al, 8", "jz 70f"]), &rand_draw(), &l(&["70:", "ret 8"])]);
     // The "really quit?" popup of the main screen (0x004dfe30): a yes sets quit_game (0x00cc37bc), which
     // its callers read next (main_screen_leave, main_screen_key_down): the person's answer, by the queue.
     t.stub(0x004dfe30, "main_screen_cancel", Loop);
@@ -1936,12 +1937,11 @@ fn late_7(t: &mut Tables) {
     t.game("city_form_building_icon", g(2, rl(&[&format!("mov eax, {FONT:#x}"), "ret 8"])).this().game());
     // A tile's place on the screen: the queue's value's ten low bits its x and
     // its next seven its y (near the top, where a form put below the tile can
-    // go off the screen's top or bottom), written where the two pointers say. A landmark's name, as
-    // terrain_name's, its record.
+    // go off the screen's top or bottom), written where the two pointers say. (A landmark's name runs:
+    // its TERR record's, which the worlds' records have.)
     t.game("main_screen_tile_to_point", g(4, rl(&["push edx", "mov edx, dword ptr [esp+16]", "push eax",
         "and eax, 0x3ff", "mov dword ptr [edx], eax", "pop eax", "push eax", "shr eax, 10", "and eax, 0x7f",
         "mov edx, dword ptr [esp+24]", "mov dword ptr [edx], eax", "pop eax", "pop edx", "ret 16"])).this().game());
-    t.game("terrain_landmark_name", g(0, rl(&["mov eax, ecx", "ret"])).this().game());
     // A citizen under the mouse is in this city's list. An arbitrary count as
     // an id almost always misses it, leaving the screen's citizen paths untested.
     t.game("city_citizen_at", g(3, rl(&["push edx", "push ecx", "mov ecx, dword ptr [ecx+0xec]", "add ecx, 2",
@@ -1987,8 +1987,14 @@ fn late_8(t: &mut Tables) {
     // culture's comparison):
     // texts of their own, as player_name's, which the callers pass to the
     // popups' parameters; and a message's rectangle, its member at 0x28.
+    // The title and the name draw from rand once where their record has more
+    // than none to choose from, its title pairs or names (civ3/game/player_names.cpp,
+    // leader_title; civ3/game/biq/era.cpp), which the callers' worlds do not
+    // hold: as bit 3 of the result says.
     for (name, k, letter, pops) in [("government_leader_title", 3, 'T', 8), ("scenario_researcher_name", 5, 'E', 4)] {
-        t.game_mut(name).body = player_name(k, letter, pops);
+        let text = player_name(k, letter, pops);
+        let (result, rest) = text.split_at(RESULT.len());
+        t.game_mut(name).body = cat(&[result, &l(&["test al, 8", "jz 70f"]), &rand_draw(), &l(&["70:"]), rest]);
     }
     // A culture's comparison writes advice_value as the function does (civ3/ui/advisor_culture.cpp, the
     // products wrapping): 0 where theirs * 4 < mine * 3, else 2 where mine * 4 is above theirs * 3, else

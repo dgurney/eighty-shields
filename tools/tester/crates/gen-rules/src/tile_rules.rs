@@ -51,8 +51,9 @@ const ANY: i64 = 14;
 const ALLOW: usize = 0x78;
 const LANDMARK_ENABLED: usize = 0x84;
 const LANDMARK_YIELDS: usize = 0x88;
-// A terrain's name (biq/terrain.h).
+// A terrain's name and its landmark's (biq/terrain.h).
 const TERR_NAME: usize = 0x0C;
+const TERR_LANDMARK_NAME: usize = 0xA8;
 // The resources the terrains' bits are of (GOOD records), and the jobs that change a terrain
 // (planting and clearing a forest, clearing wetlands).
 const GOODS: i64 = 26;
@@ -119,17 +120,18 @@ pub fn rule_map(rng: &mut Random, lay: &mut Layout, st: &mut State, guests: &Gue
     place(rng, lay, st, &data)
 }
 
-/// conquests.biq's terrains' names, from the install's file, once.
-fn names() -> &'static [Vec<u8>] {
-    static NAMES: OnceLock<Vec<Vec<u8>>> = OnceLock::new();
+/// conquests.biq's terrains' names and their landmarks' names, from the install's file, once.
+fn names() -> &'static [(Vec<u8>, Vec<u8>)] {
+    static NAMES: OnceLock<Vec<(Vec<u8>, Vec<u8>)>> = OnceLock::new();
     NAMES.get_or_init(|| {
+        let text = |r: &[u8], at: usize| {
+            let raw = &r[at..at + 32];
+            raw[..raw.iter().position(|b| *b == 0).unwrap_or(32)].to_vec()
+        };
         real_biq::first_file_records("TERR")
             .iter()
             .filter_map(|r| real_biq::terrain(r))
-            .map(|r| {
-                let raw = &r.0[TERR_NAME..TERR_NAME + 32];
-                raw[..raw.iter().position(|b| *b == 0).unwrap_or(32)].to_vec()
-            })
+            .map(|r| (text(&r.0, TERR_NAME), text(&r.0, TERR_LANDMARK_NAME)))
             .collect()
     })
 }
@@ -200,12 +202,17 @@ pub fn terrains(rng: &mut Random, lay: &mut Layout, st: &mut State, places: &Pla
         data.put(at + ALLOW, &allow);
         data.put(at + LANDMARK_ENABLED, &[rng.choice(&[0u8, 0, 1])]);
         data.put_u32(at, 0);
-        // Its name, conquests.biq's k'th terrain's, which the tile's info shows.
-        let mut name = [0u8; 32];
-        let have: &[u8] = names.get(k).map_or(b"Terrain", |n| n.as_slice());
-        let n = have.len().min(32);
-        name[..n].copy_from_slice(&have[..n]);
-        data.put(at + TERR_NAME, &name);
+        // Its name and its landmark's, conquests.biq's k'th terrain's, which the tile's info and the
+        // unit's box show (terrain_name, terrain_landmark_name).
+        for (field, have) in [
+            (TERR_NAME, names.get(k).map_or(&b"Terrain"[..], |n| n.0.as_slice())),
+            (TERR_LANDMARK_NAME, names.get(k).map_or(&b"Landmark"[..], |n| n.1.as_slice())),
+        ] {
+            let mut name = [0u8; 32];
+            let n = have.len().min(32);
+            name[..n].copy_from_slice(&have[..n]);
+            data.put(at + field, &name);
+        }
         // A TERR record's landmark's yields (food, shields, commerce), bonuses (irrigation,
         // mining, road), movement cost and defence, as real rules' landmarks have them (the
         // reader leaves them as the file has them).

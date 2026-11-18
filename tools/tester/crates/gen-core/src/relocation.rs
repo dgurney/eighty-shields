@@ -40,7 +40,12 @@ pub fn check_fits(img: &Image) {
 // runtime's CompareStringA and LCMapStringA arguments; none writes it. No
 // instruction references the seven bytes after it, before advisor_words, which
 // strcpy's dword reads load with it.
-const UNWRITTEN: [(&str, &str); 1] = [("ansi_empty", "advisor_words")];
+//
+// The screen's bits per pixel: its only references are screen_pixel_format's, which
+// gives its address (0x0062f2d0) to its one caller, sprite_create_screen (0x005f8c15),
+// which reads it through it for jgl's sprite (0x005f8c1d), and screen_depth's read
+// (0x0062f2e0). unread_dword follows it.
+const UNWRITTEN: [(&str, &str); 2] = [("ansi_empty", "advisor_words"), ("screen_bits", "unread_dword")];
 
 /// The image's initialised data, as the game's memory holds it from its start and
 /// as the copies see it (README.md, "Reachable states"): the raw data of every

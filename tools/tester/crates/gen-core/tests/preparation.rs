@@ -150,7 +150,8 @@ fn ctype_flags_are_numeric_and_adjacent_pointers_relocate() {
     put(table + b'0' as i64 * 2, pack("<HH", &[0x84, 0x84]));
     let img = image_at(base, 0x900000, mem);
     let mut names = Names::default();
-    for (name, at) in [("_pctype", pointer), ("ansi_empty", base + 0x2000), ("advisor_words", base + 0x2008)] {
+    let unwritten = [("ansi_empty", base + 0x2000), ("advisor_words", base + 0x2008), ("screen_bits", base + 0x2010), ("unread_dword", base + 0x2014)];
+    for (name, at) in [("_pctype", pointer)].into_iter().chain(unwritten) {
         names.globals.insert(name.to_owned(), at);
     }
     let relocated = ImageData::new(&img, &names);

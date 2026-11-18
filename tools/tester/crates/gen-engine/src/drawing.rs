@@ -226,10 +226,6 @@ fn stubs() -> Vec<(String, Guest)> {
         ("sprite_capture8".to_owned(), g(7, with("ret 28")).this().game().returns(status())),
         ("sprite_capture_scaled8".to_owned(), g(10, with("ret 40")).this().game().returns(status())),
         (
-            "screen_pixel_format".to_owned(),
-            g(0, l(&["mov eax, dword ptr [{jgl}]", "mov eax, dword ptr [eax+12]", "ret"])).game().returns(answers::pointer("jgl's selected screen format", false)),
-        ),
-        (
             "flc_player_release".to_owned(),
             g(0, l(&[
                 "mov dword ptr [ecx+4], 0", "mov dword ptr [ecx+0x38], 0", "mov dword ptr [ecx+0x3c], 0", "mov dword ptr [ecx+0x40], -1",

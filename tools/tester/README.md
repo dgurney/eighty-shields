@@ -1068,7 +1068,10 @@ they import (through their relocated IAT slots, whether a copy calls through the
 a register first; `IMPORT_STUBS` by name, and `TEST_IMPORT_STUBS`, which replace some of them for one
 override's tests) and game functions by entry (`GAME_STUBS`, `crates/gen-stubs/src/game_stubs_*.rs`).
 A stub stands for code that works on other objects or the rest of the game; its comment says what it
-does and what it answers. The tables stub a function by its entry, for every test but its own (one stub
+does and what it answers. A stub of a function that draws from the game's random numbers or the C runtime's
+rand, which the tests run for real, makes the draws the function makes (`helpers.rs`'s `game_draws` and
+`rand_draw`), where the arguments or the state decide them, or as its answer says where the callers' worlds
+lack what decides them, so that the later draws see the state a game has. The tables stub a function by its entry, for every test but its own (one stub
 an entry, which every test shares), and each entry takes the reason it is stubbed where it is declared
 (`Tables::stub`, a row of `stubs_list` or of a table such as `UI_STUBS`): a `Why` of
 `crates/gen-stubs/src/why.rs`, whose variants say what qualifies and what the stub must still do. A stub of

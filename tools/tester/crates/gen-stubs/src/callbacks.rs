@@ -186,7 +186,7 @@ fn callbacks_1(t: &mut Tables) {
     // (its RACE record's slot 0x1c).
     t.callback("record_size", g(0, rl(&["ret"])).this());
     t.callback("civ_free_tech", g(1, rl(&["ret 4"])).this());
-    t.callback("player_tech_value", g(3, rl(&["ret 12"])).this());
+    t.callback("player_tech_value", g(3, tech_value()).this());
     t.callback("player_map_value", g(2, rl(&["ret 8"])).this());
     // The answer to a deal, which leaves its outputs where it is given them, as the game's does (it
     // clears all three first): the shortfall and the lasting one, from the queue's value (the lasting

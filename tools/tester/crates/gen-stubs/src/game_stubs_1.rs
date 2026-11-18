@@ -202,13 +202,12 @@ fn game_stubs_1_2(t: &mut Tables) {
     t.game("player_cities_gold", g(0, rl(&["ret"])).this().game());
     t.game("player_cities_corruption", g(0, rl(&["ret"])).this().game());
     t.game("player_gold_paid", g(0, rl(&["ret"])).this().game());
-    // And what its government calls (#195): the turns of anarchy (stdcall),
-    // its government set, a golden age, two of the popup's members'
-    // destructors, the network's revolution, the rest of a unit's military
-    // test, the owner of a military unit at a tile (-16 to 15, which the war
-    // weariness indexes the players' wars by), a city's upkeep and an
-    // airbase's airlift cleared.
-    t.game("player_anarchy_length", g(1, rl(&["ret 4"])).game());
+    // And what its government calls (#195): its government set, a golden
+    // age, two of the popup's members' destructors, the network's
+    // revolution, the rest of a unit's military test, the owner of a military
+    // unit at a tile (-16 to 15, which the war weariness indexes the players'
+    // wars by), a city's upkeep and an airbase's airlift cleared. (The turns
+    // of anarchy run: they draw from the game's random numbers.)
     t.game("player_set_government", g(1, rl(&["ret 4"])).this().game());
     t.game("player_start_golden_age", g(0, rl(&["ret"])).this().game());
     t.game("popup_choices_destruct", g(0, rl(&["ret"])).this().game());
@@ -501,14 +500,11 @@ fn game_stubs_1_6(t: &mut Tables) {
     // and the network's message of it.
     t.game("player_choose_research", g(1, rl(&["ret 4"])).this().game());
     t.game("mp_send_research", g(1, rl(&["ret 4"])).this().game());
-    // And what a person's choice of research calls: the AI's suggestion, the
-    // era's name, the popup's objects on its frame and their texts and
-    // pictures, the civilopedia's tech of a link and the advisors' screens.
-    // The suggestion is a tech of the phase-player's world's five, or their
-    // count for none, as the function gives it (civ3/game/player_ai.cpp), which
-    // the choice reads the record of.
-    t.game("player_suggest_research", g(1, rl(&["and eax, 7", "cmp eax, 7", "jne 5f",
-        "mov eax, dword ptr [{scenario_tech_count}]", "5:", "ret 4"])).this().game());
+    // And what a person's choice of research calls: the era's name, the
+    // popup's objects on its frame and their texts and pictures, the
+    // civilopedia's tech of a link and the advisors' screens. (The AI's
+    // suggestion runs: it asks the player's tech_value, whose callback makes
+    // the noise's draws, helpers.rs's tech_value.)
     t.game("scenario_researcher_name", g(1, rl(&["ret 4"])).this().game());
     // Its constructor empties its list, which the stubs of its items count on.
     t.game("context_menu_construct", g(0, rl(&["mov dword ptr [ecx+0x2184], 0", "ret"])).this().game());

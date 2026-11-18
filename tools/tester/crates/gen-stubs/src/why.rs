@@ -20,7 +20,9 @@ pub enum Why {
     World,
     /// It only reads, and its result is the test's input: the stub answers from the
     /// queue within what the function can return (answers.rs), and the test checks the
-    /// caller on each answer. Outputs it writes through pointers the stub writes too.
+    /// caller on each answer. Outputs it writes through pointers the stub writes too, and
+    /// the draws it makes from the game's random numbers or the C runtime's rand, which
+    /// the tests run for real (helpers.rs's game_draws and rand_draw).
     Answer,
     /// It draws, plays a sound or an animation, or shows text: nothing that the game's
     /// rules or its saves read. What it gives back that callers read (a width, a

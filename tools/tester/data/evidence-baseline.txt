@@ -2018,7 +2018,6 @@ civ3/overrides.toml	main_screen_confirm_disband:g:multiplayer_state	enum:7
 civ3/overrides.toml	main_screen_confirm_disband:g:tutorial_on	one-of:0,1
 civ3/overrides.toml	main_screen_confirm_population_unit:s0	one-of:0,1,2
 civ3/overrides.toml	main_screen_confirm_revolution:g:multiplayer_state	enum:7
-civ3/overrides.toml	main_screen_confirm_revolution:g:screen_player	one-of:1,2,3,7
 civ3/overrides.toml	main_screen_confirm_sacrifice:g:game+0x28	one-of:0,1,0xc,0xf
 civ3/overrides.toml	main_screen_confirm_sacrifice:g:multiplayer_state	enum:7
 civ3/overrides.toml	main_screen_confirm_sacrifice:g:tutorial_on	one-of:0,1
@@ -2185,7 +2184,6 @@ civ3/overrides.toml	main_screen_new_game:g:screen_width	one-of:1024,1280
 civ3/overrides.toml	main_screen_new_game:g:sound_wave_manager+0x14	only-of:0
 civ3/overrides.toml	main_screen_new_government_available:g:diplomacy_form_is_open	one-of:0,0,0,1
 civ3/overrides.toml	main_screen_new_government_available:g:multiplayer_state	enum:7
-civ3/overrides.toml	main_screen_new_government_available:g:screen_player	one-of:1,2,3,7
 civ3/overrides.toml	main_screen_next_unit:g:game+0x28	one-of:0,2,0xc,0xe
 civ3/overrides.toml	main_screen_next_unit:g:multiplayer_state	enum:7
 civ3/overrides.toml	main_screen_open_right_click_menu:g:game+0x24	one-of:0,0,0x400

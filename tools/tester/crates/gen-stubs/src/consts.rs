@@ -94,8 +94,14 @@ pub const ANSWER_SITES_MAGIC: i64 = 0x534E4141;
 // (crates/tester/src/report.rs, `answer_sites`).
 pub const ANSWER_FAULT: i64 = 0x0E100000;
 // The citizen that the stub of a city's list's add gives (citizen_list_add), whose
-// init is a stub too: room in OUT that no slot has.
-pub const CITIZEN: i64 = OUT + 0x780;
+// init runs (civ3/game/city_tiles.cpp): its 0x14c bytes in room of OUT that no slot
+// has, past the thread's block at FS_BASE, of which the game reads fs:0 alone.
+pub const CITIZEN: i64 = OUT + 0xC00;
+// The art's info that the stub of a tile effect's load gives its animation
+// (effect_animation_load), which only the stub of its frame count is given: room
+// for its 0x220 bytes (unit_art_load_animation's operator_new, 0x0040638e) after
+// CITIZEN's.
+pub const ANIMATION_INFO: i64 = OUT + 0xD80;
 // The pixels that the stub of a jgl surface's LockBits gives (surface_lock_bits).
 pub const SURFACE_BITS: i64 = OUT + 0x7C0;
 // The lines of a script's section that the global text reader's stub reads

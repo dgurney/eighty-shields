@@ -2119,9 +2119,14 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
         }
         "phase-main-screen" => {
             // The main screen, the game's (its global, as the game passes it), of which only its player
-            // (+0x4dbc) is read: the world's player or another civilization's on the screen.
+            // (+0x4dbc) is read: the world's player or another civilization's on the screen, the person's,
+            // which is in the game with its RACE record, as the world's first players are (a revolution's
+            // length reads it, player_government.cpp's anarchy_length).
             phase_world(cx, edge)?;
-            let who = if cx.rng.random() < 0.7 { phase_id(cx.ctx, base) } else { cx.rng.choice(&[1, 2, 3, 7]) };
+            let own = phase_id(cx.ctx, base);
+            let bits = read32(cx.st, cx.places["game"] + cq::GAME_PLAYER_BITS);
+            let others: Vec<i64> = (1..cq::PLAYERS).filter(|j| bits >> j & 1 != 0).collect();
+            let who = if cx.rng.random() < 0.7 && own != 0 || others.is_empty() { own } else { cx.rng.choice(&others) };
             cx.st.write32(cx.places["main_screen"] + MAIN_SCREEN_PLAYER, who);
             int(cx.places["main_screen"])
         }

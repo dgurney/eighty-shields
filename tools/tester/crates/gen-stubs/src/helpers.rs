@@ -365,6 +365,53 @@ pub fn alloc(zero: bool) -> Vec<String> {
     out
 }
 
+/// Code that draws `n` numbers of the game's random number generator, as random_int and
+/// random_step do (civ3/game/random.cpp): each a step of its state, whatever the limit. The
+/// draws of a stubbed function that the tests run for real, so that later draws see the state
+/// a game has. It keeps every register but the flags.
+pub fn game_draws(n: usize) -> Vec<String> {
+    let mut out = l(&["push edx", "mov edx, dword ptr [{game}+0x5c]"]);
+    for _ in 0..n {
+        out.extend(l(&["imul edx, edx, 0x41c64e6d", "add edx, 0x3039"]));
+    }
+    out.extend(l(&["mov dword ptr [{game}+0x5c], edx", "pop edx"]));
+    out
+}
+
+/// Code that draws one number of the C runtime's rand (civ3/crt/rand.cpp): a step of its state
+/// in the thread's data block, which the draw first makes where the thread has none, as _getptd
+/// does (0x0064dc93: zeroed, _XcptActTab at 0x50 and a state of 1 from _initptd, the thread's id
+/// and a handle of -1), so that the first rand after it finds the block a game has. A thread
+/// without one has nothing failing (make_args' thread). It keeps every register but the flags.
+pub fn rand_draw() -> Vec<String> {
+    let mut out = l(&["push eax", "push ecx", "push edx", &format!("mov eax, dword ptr [{TLS:#x}]"), "test eax, eax", "jnz 71f",
+        "mov ecx, 0x74"]);
+    out.extend(alloc(true));
+    out.extend(l(&[
+        "test eax, eax", "jz 72f", &format!("mov dword ptr [{TLS:#x}], eax"), "mov dword ptr [eax+0x50], {_XcptActTab}",
+        &format!("mov edx, dword ptr [{THREAD_ID:#x}]"), "mov dword ptr [eax], edx", "mov dword ptr [eax+4], -1",
+        "mov dword ptr [eax+0x14], 1",
+        "71:", "imul edx, dword ptr [eax+0x14], 0x343fd", "add edx, 0x269ec3", "mov dword ptr [eax+0x14], edx",
+        "72:", "pop edx", "pop ecx", "pop eax",
+    ]));
+    out
+}
+
+/// The body of the AI's value of a tech, a player's method (player.h's tech_value, slot 0x54):
+/// the queue's value, and the noise's two draws from the game's random numbers that the AI's
+/// value (`ai`, [esp+8]) with `noise` ([esp+12]) outside a network game adds where the sum
+/// before it is above 0 (civ3/game/player_ai.cpp, tech_value), which the queue's value's bit 0
+/// says, as it answers the value.
+pub fn tech_value() -> Vec<String> {
+    cat(&[
+        &rl(&["cmp byte ptr [esp+8], 0", "je 70f", "cmp byte ptr [esp+12], 0", "je 70f",
+            "cmp dword ptr [{multiplayer_state}], 4", "je 70f", "cmp dword ptr [{multiplayer_state}], 5", "je 70f",
+            "test al, 1", "jz 70f"]),
+        &game_draws(2),
+        &l(&["70:", "ret 12"]),
+    ])
+}
+
 /// Code that puts in eax the copy of the function whose game entry is the dword at [esp+at], from
 /// POINTED_TABLE, or 0 if the table has none.
 pub fn pointed_copy(at: i64) -> Vec<String> {

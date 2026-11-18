@@ -358,7 +358,6 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("city_form_building_icon", pointer("the improvement's icon, a sprite of the city screen's array", false));
     d.insert("font_table_get", pointer("a font of the table", false));
     d.insert("terrain_name", pointer("its TERR record's name", false));
-    d.insert("terrain_landmark_name", pointer("its TERR record's landmark name", false));
     d.insert("player_civ_adjective", pointer("its civilization's adjective, a text of its record", false));
     d.insert("player_civ_formal_name", pointer("its civilization's formal name, a text of its record", false));
     d.insert("player_civ_noun", pointer("its civilization's noun, a text of its record", false));
@@ -383,12 +382,10 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
         "the improvement it needs to grow, or none (cities::requires_improvement_to_grow)", true));
     d.insert("city_upgrade_type", index("scenario_unit_type_count", "the type it upgrades to, or none", true));
     d.insert("player_best_unit", index("scenario_unit_type_count", "the best type, or none", true));
-    d.insert("player_hut_unit_type", index("scenario_unit_type_count", "the type a hut gives", false));
     d.insert("civilopedia_link_record", index("scenario_tech_count", "the record of a link's entry (a tech's here), or none", true));
     d.insert("civilopedia_link_kind", one_of(&[-1, 5, 9, 0xA, 0xB], "the kind of a link's entry (Civilopedia::Kind): an improvement's, a unit's or a wonder's, or none"));
     d.insert("player_best_tech_from", index("scenario_tech_count", "the tech to steal, or none", true));
     d.insert("player_choose_research", index("scenario_tech_count", "its next research, or none", true));
-    d.insert("player_suggest_research", index_through("scenario_tech_count", "the AI's suggestion, or the tech count for none"));
     d.insert("tile_resource_visible_to", index("scenario_good_count", "the resource the player sees, or none", true));
     d.insert("culture_opinion", span(0, 3,
         "an opinion of the CULT records (five in the rules), as the moods' worlds have"));
@@ -448,7 +445,6 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("player_optimal_city_count", span(1, MOST, "at least 1 (players::optimal_city_count)"));
     d.insert("player_research_turns", span(0, 0x270f, "0 for no tech, else at least 1, 9999 without science"));
     d.insert("player_tech_chain_depth", count("a tech's depth"));
-    d.insert("player_anarchy_length", span(1, MOST, "the turns of anarchy"));
     d.insert("trade_net_resource_amount", count("a count of the resource"));
     d.insert("tile_mining_bonus", count("a TERR record's mining bonus"));
     d.insert("tile_road_bonus", count("a TERR record's road bonus"));

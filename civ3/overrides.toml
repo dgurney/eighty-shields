@@ -12004,7 +12004,7 @@ level = "native"
 [main_screen_new_government_available]
 address = 0x004dc8e0
 args = ["ecx=phase-main-screen", "phase-tech-known"]
-globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", diplomacy_form_is_open = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", multiplayer_state = "enum:7", diplomacy_form_is_open = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -13416,7 +13416,8 @@ level = "native"
 [player_consider_trade]
 address = 0x00440ee0
 args = ["ecx=phase-valuer", "trade-list", "trade-list", "phase-rival", "only-of:0", "only-of:1", "bool", "bool", "pointer-or-null:4", "pointer-or-null:4", "pointer-or-null:4"]
-globals = { map = "map-world" }
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 level = "native"
 states = 512
 
@@ -13669,7 +13670,7 @@ level = "native"
 [main_screen_confirm_revolution]
 address = 0x004dc5c0
 args = ["ecx=phase-main-screen"]
-globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -19793,21 +19794,24 @@ level = "native"
 [player_ai_propose_luxury]
 address = 0x0043c700
 args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "only-of:1"]
-globals = { map = "map-world" }
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 level = "native"
 
 [player_ai_propose_tech]
 address = 0x0043c480
 args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "only-of:1"]
-globals = { map = "map-world" }
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 level = "native"
 
 [player_ai_propose_map_0]
 address = 0x0043cb50
 args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "bool", "bool"]
-globals = { map = "map-world" }
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 # Enough states for the AI's draws and moods to reach its paths.
 states = 1024
@@ -19816,7 +19820,8 @@ level = "native"
 [player_ai_propose_map_1]
 address = 0x0043cd00
 args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "bool", "bool"]
-globals = { map = "map-world" }
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 # Enough states for the AI's draws and moods to reach its paths.
 states = 1024
@@ -19825,7 +19830,8 @@ level = "native"
 [player_ai_propose_communications]
 address = 0x0043ceb0
 args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "bool", "buffer:4"]
-globals = { map = "map-world" }
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 # Enough states for the AI's draws and moods to reach its paths.
 states = 1024
@@ -24380,7 +24386,8 @@ level = "native"
 [diplomacy_form_ai_mood]
 address = 0x0051b4f0
 args = ["ecx=diplomacy-form"]
-globals = { map = "map-world", screen_player = "trader-screen" }
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -26607,7 +26614,8 @@ level = "native"
 [science_advisor_advice]
 address = 0x0042a4f0
 args = ["ecx=advisor-words", "buffer:0x100"]
-globals = { map = "map-world", script_file = "image:strings", screen_player = "trader-screen", str_scienceadvicerank_weak = "image", str_scienceadvicerank_average = "image", str_scienceadvicerank_strong = "image", str_scienceadvicerank_weak_funding = "image", str_scienceadvicerank_average_funding = "image", str_scienceadvicerank_strong_funding = "image", str_scienceadvicetechrecommend = "image" }
+globals = { map = "map-world", script_file = "image:strings", screen_player = "trader-screen", str_scienceadvicerank_weak = "image", str_scienceadvicerank_average = "image", str_scienceadvicerank_strong = "image", str_scienceadvicerank_weak_funding = "image", str_scienceadvicerank_average_funding = "image", str_scienceadvicerank_strong_funding = "image", str_scienceadvicetechrecommend = "image", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 level = "native"
 
@@ -26992,14 +27000,16 @@ level = "native"
 [player_ai_propose_loan]
 address = 0x0043c9b0
 args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "only-of:0", "only-of:1"]
-globals = { map = "map-world" }
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 level = "native"
 
 [player_ai_propose_passage]
 address = 0x0043dab0
 args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "only-of:0", "only-of:1"]
-globals = { map = "map-world" }
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 level = "native"
 
@@ -27017,7 +27027,8 @@ level = "native"
 [player_ai_make_up_deal]
 address = 0x0043bcd0
 args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "only-of:0", "only-of:1", "bool"]
-globals = { map = "map-world" }
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 states = 512
 level = "native"
@@ -33441,7 +33452,8 @@ level = "readable"
 [diplomacy_form_handle_left_click]
 address = 0x00507600
 args = ["ecx=diplomacy-click-form", "diplomacy-click-x", "diplomacy-click-y"]
-globals = { map = "map-world", screen_player = "trader-screen", "game+0x24" = "only-of:0,0x400", "popup_vtable+0x170" = "callback:thiscall6", triple_node_vtable = "callback:thiscall1", str_askgold = "image", str_confirm_renegotiate_peace = "image", str_notenoughgold = "image", str_confirm_war = "image", str_cant_confirm_war = "image", str_none = "image", online_rand_noise = "only-of:0" }
+globals = { map = "map-world", screen_player = "trader-screen", "game+0x24" = "only-of:0,0x400", "popup_vtable+0x170" = "callback:thiscall6", triple_node_vtable = "callback:thiscall1", str_askgold = "image", str_confirm_renegotiate_peace = "image", str_notenoughgold = "image", str_confirm_war = "image", str_cant_confirm_war = "image", str_none = "image", online_rand_noise = "only-of:0", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 states = 2048
 returns = "none"
 level = "native"

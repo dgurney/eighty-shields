@@ -98,17 +98,20 @@ fn game_stubs_0_0(t: &mut Tables) {
         &format!("mov dword ptr [{UNITS_COUNTED:#x}], eax"), "ret", "5:", "and eax, 0xffff",
         &format!("mov dword ptr [{UNITS_COUNTED:#x}], eax"), "ret"])).game());
     // What the units' functions call (civ3/game/unit.cpp): the escorters'
-    // reset and the animation's constructor, which allocate, and an
-    // escorter's addition, which works on other units and the map. The call
-    // log has their objects and arguments. (A unit's escortee's change is
+    // reset, which allocates, and an escorter's addition, which works on
+    // other units and the map. The call log has their objects and arguments.
+    // (The animation's constructor runs: it draws from rand, as its callers
+    // do after it, tile_effects.cpp's start_effect. A unit's escortee's change is
     // copied: it works on the unit list, which the tests have.)
     t.game("unit_escorters_reset", g(0, rl(&["ret"])).this().game());
-    t.game("animation_construct", g(0, rl(&["ret"])).this().game());
     // And a tile effect's art (civ3/game/tile_effects.cpp): its load, which reads the art's files and
-    // gives the animation its info (0xe4), and the count of the frames of a kind of its art, asked of that
-    // info, which only the load sets: not logged.
-    t.game("effect_animation_load", g(2, rl(&["ret 8"])).this().game());
-    t.game("animation_info_frame_count", g(1, rl(&["ret 4"])).game());
+    // gives the animation its info (0xe4) for the effects' kinds 1 to 11 (civ3/engine/animation.cpp,
+    // load_effect; unit_art_load_animation sets it, 0x0040650a), here ANIMATION_INFO, and the count of
+    // the frames of a kind of its art, asked of that info.
+    t.game("effect_animation_load", g(2, cat(&[&l(&["mov eax, dword ptr [esp+8]", "dec eax", "cmp eax, 11", "jae 70f",
+        "mov eax, dword ptr [esp+4]", &format!("mov dword ptr [eax+0xe4], {ANIMATION_INFO:#x}"), "70:"]),
+        &rl(&["ret 8"])])).this().game());
+    t.game("animation_info_frame_count", g(1, rl(&["ret 4"])).this().game());
     t.game("unit_add_escorter", g(1, rl(&["ret 4"])).this().game());
     // A city's animation's set-up after a read (civ3/game/city.cpp), which
     // works on the game's animations and draws a random number, and the
@@ -204,9 +207,14 @@ fn game_stubs_0_1(t: &mut Tables) {
     // The AI's value of a deal's callees (#205): its adjustment of a value by
     // a draw and its attitude, its values of maps and of a tech, and the
     // tests of a resource's trade, which reach its whole view of the world.
-    t.game("player_ai_adjust_value", g(4, rl(&["ret 16"])).this().game().bytes(&[2, 3]));
+    // The adjustment draws once from the game's random numbers where it
+    // haggles outside a network game (civ3/game/ai_diplomacy.cpp,
+    // ai_adjust_value), as the stub does.
+    t.game("player_ai_adjust_value", g(4, cat(&[&l(&["cmp byte ptr [esp+12], 0", "je 70f",
+        "cmp dword ptr [{multiplayer_state}], 4", "je 70f", "cmp dword ptr [{multiplayer_state}], 5", "je 70f"]),
+        &game_draws(1), &l(&["70:"]), &rl(&["ret 16"])])).this().game().bytes(&[2, 3]));
     t.game("player_ai_map_value", g(2, rl(&["ret 8"])).this().game());
-    t.game("player_ai_tech_value", g(3, rl(&["ret 12"])).this().game());
+    t.game("player_ai_tech_value", g(3, tech_value()).this().game());
     // Whether a player can import a resource from another: the result, but
     // where the state counts the imports a negotiation finds
     // (marks::city_turn::IMPORTS_LEFT), none past them, as each trade made takes its
@@ -547,7 +555,6 @@ fn game_stubs_0_4(t: &mut Tables) {
     t.game("player_create_city", g(6, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jz 4f",
         &format!("cmp dword ptr [{:#x}], {:#x}", unit_move::CITY_MADE, unit_move::CITY_MADE_MARK), "jne 5f", "4:"]),
         &world_object(unit_move::HUT_CITY), &l(&["5:", "ret 24"])])).this().game());
-    t.game("player_hut_unit_type", g(2, rl(&["ret 8"])).this().game());
     t.game("player_tech_chain_depth", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_send_city", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_send_city_owner", g(2, rl(&["ret 8"])).this().game());
@@ -616,7 +623,9 @@ fn game_stubs_0_5(t: &mut Tables) {
     t.game("mp_forget_unit", g(1, rl(&["ret 4"])).this().game());
     t.game("player_unit_type_lost", g(2, rl(&["ret 8"])).this().game());
     t.game("player_set_science_age", g(1, rl(&["ret 4"])).this().game());
-    t.game("city_requires_improvement_to_grow", g(0, rl(&["ret"])).this().game());
+    // The improvement a city needs to grow is none for every city below the size of its level's
+    // (city_queries.cpp, requires_improvement_to_grow), most of a game's: none for an odd result.
+    t.game("city_requires_improvement_to_grow", g(0, rl(&["test al, 1", "jz 5f", "or eax, -1", "5:", "ret"])).this().game());
     t.game("city_count_improvements_with_flag", g(1, rl(&["ret 4"])).this().game());
     // What the founding of a city calls (city_founding.cpp): a new city's
     // set-up (its flag of the borders a byte), the addition of an
@@ -750,12 +759,11 @@ fn game_stubs_0_6(t: &mut Tables) {
     t.game("player_civ_noun", g(0, player_name(1, 'N', 0)).this().game());
     t.game("main_gui_show_notice", g(2, rl(&["ret 8"])).this().game());
     // A citizen's index into the dword its argument points to, as the list's
-    // add gives it, and the citizen: one of the tester's own (CITIZEN), whose
-    // init is a stub too, or none, now and then, where the list cannot grow.
+    // add gives it, and the citizen: one of the tester's own (CITIZEN), which
+    // its init sets up, or none, now and then, where the list cannot grow.
     t.game("citizen_list_add", g(1, rl(&["mov ecx, dword ptr [esp+4]", "mov edx, eax", "and edx, 7",
         "mov dword ptr [ecx], edx", "and eax, 0x38", "cmp eax, 0x38", "mov eax, 0", "je 5f",
         &format!("mov eax, {CITIZEN:#x}"), "5:", "ret 4"])).this().game());
-    t.game("citizen_init", g(3, rl(&["ret 12"])).this().game());
     t.game("text_reader_base_destruct", g(0, rl(&["mov dword ptr [ecx+0x214], 0", "mov dword ptr [ecx+0x218], 0", "ret"]))
         .this().game());
     t.game("spaceship_screen_update", g(1, rl(&["ret 4"])).this().game());
