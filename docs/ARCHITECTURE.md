@@ -1403,12 +1403,13 @@ functions and sites of the game's exe.
   from it only those pages, of the guest's memory and the screen, so that a
   shadowed call costs a few milliseconds. The game then runs the
   hand-written function once and goes on with its outcome, so a session
-  plays as the overrides build plays it. With `CIV3R_CALL_SCRIBBLE=1` the
-  hand-written run plays with the call guard on and the copy without it; but
-  the copy inherits the stack that the game's earlier calls filled, so
-  originals that read or copy stack nothing set differ there too (the great
-  leader's order, `docs/re/departures.md`; empty classes' allocators), which is
-  why `tools/tests/shadow.sh` leaves the guard off unless asked.
+  plays as the overrides build plays it. With `CIV3R_CALL_SCRIBBLE=1`, which
+  `tools/tests/shadow.sh` sets unless told otherwise, the hand-written run
+  plays with the call guard on and the copy without it; but the copy
+  inherits the stack that the game's earlier calls filled, so originals that
+  read or copy stack nothing set see the fill (the great leader's order,
+  `docs/re/departures.md`; empty classes' allocators): the frame sets and the
+  notes of dead-stack copies take those bytes for known differences.
   The copy reaches nothing outside itself (`rc::in_shadow_copy`): its open
   files get positions of their own and its outputs go nowhere, it presents
   nothing, takes no step from the control socket, writes no screenshot,
@@ -1444,8 +1445,9 @@ functions and sites of the game's exe.
   recompiler's `--shadow` gives a note). Its apart table holds the functions
   whose originals cannot run on what the hand-written functions keep (another
   representation of the same state, the platform's, which nothing still
-  recompiled reads), each with that evidence: `all` leaves them out and the
-  report lists them, and naming one is refused. A shadowed call in another's
+  recompiled reads), each with that evidence, and so are the C runtime's
+  functions on the platform's (`platform = true`, "The C runtime's streams"): `all`
+  leaves them out and the report lists them, and naming one is refused. A shadowed call in another's
   hand-written run is compared too. `CIV3R_SHADOW_LOG=<file>` takes a line
   per call that does not compare the same, with its bytes, registers and
   files, and a summary by function at exit: the calls the same, the same but

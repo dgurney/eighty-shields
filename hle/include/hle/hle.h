@@ -166,9 +166,10 @@ struct HeapStats {
 };
 std::vector<HeapStats> heap_stats();
 #ifdef CIV3_SHADOW
-// The heaps' free blocks, as (guest address, size), in order: what the
-// shadow check takes for freed memory.
-std::vector<std::pair<uint32_t, uint32_t>> heap_free_blocks();
+// The heaps' free blocks, or with `used` their allocations, as (guest
+// address, size), in order: what the shadow check takes for freed memory,
+// and where it says a byte it can't place is.
+std::vector<std::pair<uint32_t, uint32_t>> heap_free_blocks(bool used = false);
 #endif
 
 // ------------------------------------------------------- environment

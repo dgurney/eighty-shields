@@ -965,6 +965,9 @@ struct ShadowDesc {
 	const MemRange* frame;
 	uint32_t frame_count;
 	uint32_t dead_args;
+	// overrides.toml's `platform = true`: a C runtime function on the
+	// platform's, whose original works on state the platform keeps instead.
+	bool platform;
 };
 
 // A shadow build's note of `size` bytes at `at` just copied from stack that

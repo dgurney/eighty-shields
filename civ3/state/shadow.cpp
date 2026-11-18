@@ -163,6 +163,14 @@ namespace {
 namespace fs = std::filesystem;
 
 constexpr uint32_t page = 0x1000;
+
+// Why the C runtime's functions on the platform's are left out.
+const std::string platform_apart =
+	"a C runtime function on the platform's (docs/ARCHITECTURE.md, \"The C runtime's streams\", and jgl/crt.cpp): "
+	"its original works on the runtime's own state, the streams' lowio handles and buffers, its lock table, its "
+	"exit table and its heap, which the platform keeps instead (of a FILE, recompiled code still reads only its "
+	"end-of-file flag, its _file and the lock after it, which the adapter keeps), so it fails or crashes on what the "
+	"hand-written functions leave; the tester runs the original in its place, and the golden master checks it";
 constexpr uint32_t shown_ranges = 8, shown_bytes = 16, shown_files = 8;
 
 // What the copy leaves in the memory it shares with the game: this, then the
@@ -370,6 +378,13 @@ struct Dead {
 	// Whether both runs copied the byte at `a` from dead stack, and it still
 	// holds what they copied.
 	bool copied(uint32_t a, uint8_t o, uint8_t h) const { return both(original_copied, hand_copied, a, o, h); }
+	// Which runs noted the dword at `a` as a place of a pointer into their
+	// frames, for the report of one that both did not: "", "the original's",
+	// "the hand-written run's" or "both runs'" (holding other values).
+	std::string noted_by(uint32_t a) const {
+		const bool o = original_places.count(a), h = hand_places.count(a);
+		return o && h ? "both runs'" : o ? "the original's" : h ? "the hand-written run's" : "";
+	}
 	// Whether both runs left the dword at `a` as a place of a pointer into
 	// their frames, which it still is.
 	bool placed(uint32_t a, const uint8_t* o, const uint8_t* h) const {
@@ -379,24 +394,52 @@ struct Dead {
 	}
 };
 
-// The heaps' free blocks, read once a compare needs them.
+// The heaps' free blocks, or with `used` those in use, read once a compare
+// needs them.
 class FreeBlocks {
 public:
+	explicit FreeBlocks(bool used = false) : used_(used) {}
+
 	bool has(uint32_t a, uint32_t size) {
+		const auto* b = of(a);
+		return b && a + size - b->first <= b->second;
+	}
+
+	// The block that holds `a`, or null.
+	const std::pair<uint32_t, uint32_t>* of(uint32_t a) {
 		if (!read_) {
-			blocks_ = hle::heap_free_blocks();
+			blocks_ = hle::heap_free_blocks(used_);
 			read_ = true;
 		}
 		auto it = std::upper_bound(blocks_.begin(), blocks_.end(), std::pair{a, ~0u});
-		if (it == blocks_.begin()) return false;
+		if (it == blocks_.begin()) return nullptr;
 		--it;
-		return a - it->first < it->second && a + size - it->first <= it->second;
+		return a - it->first < it->second ? &*it : nullptr;
 	}
 
 private:
+	bool used_;
 	bool read_ = false;
 	std::vector<std::pair<uint32_t, uint32_t>> blocks_;
 };
+
+// Where a byte that the report can't place is: the heap allocation that
+// holds it, its offset in it and the allocation's first dword (an object's
+// vtable, where it is one), to find its writer by.
+std::string where_in_heap(uint32_t a, FreeBlocks& used) {
+	const auto* b = used.of(a);
+	if (!b) return "";
+	const auto dwords = [&](uint32_t from, uint32_t n) {
+		std::string out;
+		for (uint32_t i = 0; i < n && from + 4 * i + 4 <= b->first + b->second; ++i)
+			out += (i ? " " : "") + hex(rc::rd32(rc::mem(), from + 4 * i));
+		return out;
+	};
+	const uint32_t around = std::max(b->first, (a & ~3u) - 0x10);
+	return " (in a heap allocation at " + hex(b->first) + " of " + hex(b->second) + " bytes, at +" +
+	       hex(a - b->first) + "; its first dwords " + dwords(b->first, 6) + "; from +" + hex(around - b->first) +
+	       " " + dwords(around, 9) + ")";
+}
 
 // Where a dword at `a` may hold, in both runs, a pointer into the call's
 // dead frames (into_dead_frame): the places of shadow_known.cpp's table,
@@ -412,16 +455,18 @@ const char* frame_place(uint32_t a, const uint8_t* o, const uint8_t* h, const De
 // The runs of bytes in which a page differs, the original's `o` and the
 // hand-written run's `h`, into the report part of known or other bytes.
 void page_diff(const rc::ShadowDesc& d, uint32_t entry_esp, uint32_t top, uint32_t stack_low,
-               const std::vector<rc::MemRange>& known_bytes, const Dead& dead, FreeBlocks& free, uint32_t at,
+               const std::vector<rc::MemRange>& known_bytes, const Dead& dead, FreeBlocks& free, FreeBlocks& used, uint32_t at,
                const uint8_t* o, const uint8_t* h, uint32_t& runs, uint32_t& bytes, Diff& out) {
 	enum Why { other, listed, dead_frame, unplaced_frame, dead_stack };
 	const auto why = [&](uint32_t k) {
 		if (in(known_bytes, at + k) || known_field(d.name, at + k, rc::mem())) return listed;
+		// Before the frame test: what both copied from dead stack may itself
+		// be a stale pointer into it (a date's text past its end).
+		if (dead.copied(at + k, o[k], h[k])) return dead_stack;
 		if (into_dead_frame(o, h, k, stack_low, entry_esp)) {
 			const uint32_t dword = k & ~3u;
 			return frame_place(at + dword, o + dword, h + dword, dead, free) ? dead_frame : unplaced_frame;
 		}
-		if (dead.copied(at + k, o[k], h[k])) return dead_stack;
 		return other;
 	};
 	for (uint32_t k = 0; k < page;) {
@@ -438,8 +483,15 @@ void page_diff(const rc::ShadowDesc& d, uint32_t entry_esp, uint32_t top, uint32
 		if (differs) bytes += n;
 		if (!differs || runs++ < shown_ranges) {
 			to += " [" + hex(a) + "+" + std::to_string(n) + "]";
-			if (w == dead_frame) to += " into the dead frame";
-			if (w == unplaced_frame) to += " into the dead frame, at no place known for it";
+			if (w == dead_frame) {
+				// The place's reason up to its first comma, to tell them apart.
+				const std::string why_known = frame_place(a & ~3u, o + (k & ~3u), h + (k & ~3u), dead, free);
+				to += " into the dead frame, at " + why_known.substr(0, why_known.find(','));
+			}
+			if (w == unplaced_frame) {
+				to += " into the dead frame, at no place known for it" + where_in_heap(a, used);
+				if (const std::string by = dead.noted_by(a & ~3u); !by.empty()) to += ", noted by " + by + " writer only";
+			}
 			if (w == dead_stack) to += " copied from dead stack";
 			to += " original";
 			for (uint32_t j = 0; j < std::min(n, shown_bytes); ++j) to += " " + hex(o[k + j]).substr(6);
@@ -551,7 +603,7 @@ Diff compare_state(const rc::ShadowDesc& d, uint32_t entry_esp, const std::vecto
 	for (const DeadByte& b : hand_dead) noted[1][b.kind][b.at] = b.value;
 	const Dead dead{noted[0][DeadByte::copied], noted[1][DeadByte::copied], noted[0][DeadByte::place],
 	                noted[1][DeadByte::place]};
-	FreeBlocks free;
+	FreeBlocks free, used(true);
 	const auto* at = reinterpret_cast<const uint32_t*>(base + r.at_offset);
 	const rc::Cpu& o = r.cpu;
 	// What the call pops, and the arguments no caller reads after it.
@@ -590,7 +642,7 @@ Diff compare_state(const rc::ShadowDesc& d, uint32_t entry_esp, const std::vecto
 			}
 #endif
 			const uint8_t* y = rc::mem() + mine[j];
-			if (std::memcmp(x, y, page) != 0) page_diff(d, entry_esp, top, stack_low, known_bytes, dead, free, mine[j], x, y, runs, differing, out);
+			if (std::memcmp(x, y, page) != 0) page_diff(d, entry_esp, top, stack_low, known_bytes, dead, free, used, mine[j], x, y, runs, differing, out);
 			++i;
 			++j;
 		}
@@ -1115,8 +1167,10 @@ void reap_dying(bool wait) {
 void report() {
 	State& s = state();
 	reap_dying(true);
-	if (s.all)
+	if (s.all) {
 		for (const Apart& a : apart()) say(std::string("apart ") + a.function + ": " + a.reason);
+		say(std::string("apart the functions of overrides.toml's platform = true: ") + platform_apart);
+	}
 	for (const auto& [name, n] : s.counts) {
 		char longest[32];
 		std::snprintf(longest, sizeof longest, "%.1f", n.longest_ms);
@@ -1178,6 +1232,14 @@ void setup() {
 		if (!s.all && s.descs.count(a.function))
 			refuse((std::string(a.function) + " cannot be compared alone: " + a.reason).c_str());
 		s.descs.erase(a.function);
+	}
+	for (auto it = s.descs.begin(); it != s.descs.end();) {
+		if (!it->second->platform) {
+			++it;
+			continue;
+		}
+		if (!s.all) refuse((it->first + " cannot be compared alone: " + platform_apart).c_str());
+		it = s.descs.erase(it);
 	}
 	s.overlay = platform::vfs::overlay_dir();
 	s.scratch = s.overlay.parent_path() / (s.overlay.filename().string() + ".shadow");

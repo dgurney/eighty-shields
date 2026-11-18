@@ -17,12 +17,14 @@
 # then fewer and fewer (civ3/state/shadow.cpp's header), so that a run over
 # every session takes minutes. It leaves apart those whose originals cannot
 # run on what the hand-written functions leave (civ3/state/shadow_known.cpp's
-# apart table), which the summary lists with why. Needs CIV3_DIR: the
-# install the build was made from. CIV3R_CALL_SCRIBBLE=1 plays the
-# hand-written run with the call guard on (civ3/call_guard.h); the copy
+# apart table, and the C runtime's functions on the platform's), which the
+# summary lists with why. Needs CIV3_DIR: the
+# install the build was made from. The hand-written run plays with the
+# call guard on (civ3/call_guard.h), as golden check's does, unless
+# CIV3R_CALL_SCRIBBLE is set to something else (0 leaves it off). The copy
 # turns it off, but inherits the stack that the game's earlier calls
-# filled, so originals that read or copy stack nothing set (the great
-# leader's order, empty classes' allocators) differ there too.
+# filled: originals that read or copy stack nothing set see the fill there,
+# which the frame sets and the notes of dead-stack copies account for.
 # Bash reads a script as it runs it: as one command, this one is read
 # whole first, so that editing it during a run does not change the run.
 {
@@ -44,7 +46,7 @@ out=$(cd "$out" && pwd)
 rm -f "$out"/*.txt
 # A session that went otherwise still has its report.
 played=0
-CIV3_DIR=$CIV3_DIR CIV3R_SHADOW=$names SHADOW_DIR=$out \
+CIV3_DIR=$CIV3_DIR CIV3R_CALL_SCRIBBLE=${CIV3R_CALL_SCRIBBLE-1} CIV3R_SHADOW=$names SHADOW_DIR=$out \
 	"$repo/tools/tests/tool.sh" golden "${sessions[@]}" "$build" >"$out/golden.out" || played=$?
 mv "$out/golden.out" "$out/golden.hashes"
 grep -h '^apart ' "$out"/*.txt | sort -u || true

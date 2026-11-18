@@ -271,7 +271,7 @@ tools and runs under the heavy lock, with every CPU.
 | `tester [arguments]` | `civ3-tester [arguments]`: `--suites overrides --filter '<group>'`, `selfcheck`, a `golden` command. |
 | `all [arguments]` | `civ3-tester all --scratch <run>/work [arguments]`, whose logs come back in `all/`. |
 | `ranges [--sessions=...]` | A Clang `-DCIV3_SHADOW=ON` build in the sandbox's `build-ranges`, then `ranges.sh` with `--merged=`: each session's record comes back in `ranges/`, and `ranges.bin` holds this run's records alone, not added to the repository's. |
-| `shadow <function>[,...] [--sessions=...]` | The same build, then `shadow.sh` (`docs/ARCHITECTURE.md`, "Testing aids"): the sessions' reports come back in `shadow/`. `--call-scribble` plays it with the call guard on (`CIV3R_CALL_SCRIBBLE=1`). |
+| `shadow <function>[,...] [--sessions=...]` | The same build, then `shadow.sh` (`docs/ARCHITECTURE.md`, "Testing aids"): the sessions' reports come back in `shadow/`. It plays with the call guard on, as `shadow.sh` does; `--no-call-scribble` leaves it off (`CIV3R_CALL_SCRIBBLE=0`). |
 | `kept` | A Clang stack-audit build without the hand-written code (`-DCIV3_STACK_AUDIT=ON -DCIV3_OVERRIDES=OFF`) in the sandbox's `build-audit`, then `kept.sh` on it: the `kept.toml` it writes comes back in the results, to copy into `tools/tester/data/`. |
 | `verified --dependencies <dir> [--fresh] [--max-bytes N]` | A verified checkpoint (above), with `tools/tests/verify.py`; its manifest, receipt and logs come back in `verified/`. |
 

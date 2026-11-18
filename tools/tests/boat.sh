@@ -69,6 +69,7 @@ if [[ ${1:-} == --remote || ${1:-} == --worker ]]; then
 		--state-proof) export CIV3R_STATE_PROOF=$run/results/state-proof ;;
 		--prefix-crosscheck) export CIV3R_PREFIX_REPLAY=1 CIV3R_PREFIX_CROSSCHECK=1 ;;
 		--call-scribble) export CIV3R_CALL_SCRIBBLE=1 ;;
+		--no-call-scribble) export CIV3R_CALL_SCRIBBLE=0 ;;
 		*) forward+=("$arg") ;;
 		esac
 	done

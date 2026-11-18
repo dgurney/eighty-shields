@@ -237,19 +237,27 @@ std::vector<HeapStats> heap_stats() {
 }
 
 #ifdef CIV3_SHADOW
-std::vector<std::pair<uint32_t, uint32_t>> heap_free_blocks() {
-	std::vector<std::pair<uint32_t, uint32_t>> out;
+std::vector<std::pair<uint32_t, uint32_t>> heap_free_blocks(bool used) {
+	struct Walk {
+		bool used;
+		std::vector<std::pair<uint32_t, uint32_t>> blocks;
+	} walk{used, {}};
+	auto& out = walk.blocks;
 	std::lock_guard lk(g_heaps_lock);
 	for (const auto& [handle, h] : g_heaps) {
 		std::lock_guard hk(h->lock);
 		if (!h->tlsf) continue;
 		for (size_t i = 0; i < h->regions.size(); ++i) {
 			void* pool = i == 0 ? tlsf_get_pool(h->tlsf) : rc::mem() + h->regions[i].first;
-			tlsf_walk_pool(pool, [](void* p, size_t size, int used, void* user) {
-				if (used) return;
+			tlsf_walk_pool(pool, [](void* p, size_t size, int in_use, void* user) {
+				auto* w = static_cast<Walk*>(user);
+				if ((in_use != 0) != w->used) return;
 				const auto at = static_cast<uint32_t>(static_cast<uint8_t*>(p) - rc::mem());
-				static_cast<decltype(out)*>(user)->emplace_back(at, static_cast<uint32_t>(size));
-			}, &out);
+				// A block in use is its header and the allocation: the
+				// allocation, of its requested size.
+				if (w->used) w->blocks.emplace_back(at + kHeader, rd32(at));
+				else w->blocks.emplace_back(at, static_cast<uint32_t>(size));
+			}, &walk);
 		}
 	}
 	std::sort(out.begin(), out.end());
