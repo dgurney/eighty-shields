@@ -25,7 +25,6 @@ uint8_t rd8(const rc::Cpu& c, uint32_t a) { return rc::rd8(c.mem, a); }
 uint16_t rd16(const rc::Cpu& c, uint32_t a) { return rc::rd16(c.mem, a); }
 uint32_t rd32(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 void wr8(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr8(c.mem, a, static_cast<uint8_t>(v)); }
-void wr16(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr16(c.mem, a, static_cast<uint16_t>(v)); }
 void wr32(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 
 using civ3::Flc;
@@ -131,6 +130,99 @@ uint32_t low16(uint32_t r, uint32_t v) { return (r & ~0xFFFFu) | (v & 0xFFFF); }
 void fill(rc::Cpu& c, uint32_t dst, uint8_t byte, uint32_t n) {
 	for (uint32_t k = n >> 2; k; --k, dst += 4) wr32(c, dst, byte * 0x01010101u);
 	for (uint32_t k = n & 3; k; --k) wr8(c, dst++, byte);
+}
+
+// The packet loops of byte_run and delta_flc are the largest part of a war
+// turn's drawing (#385), and their packets are short, so each one's copy or
+// fill is done at once, not a dword or a byte at a time, where that writes
+// the same bytes: where neither range wraps past the end of the guest's
+// memory, and for a copy, with the direction flag clear, where the
+// destination does not start inside the source after its start, which a
+// forward copy would read back. Everything else keeps the original's way.
+// The loops keep guest memory's base and the direction flag, which nothing
+// in them changes, in locals: their writes would otherwise make the
+// compiler load them again for each access.
+bool below_end(uint32_t a, uint32_t n) { return uint64_t{a} + n <= uint64_t{1} << 32; }
+
+// Packets of 32 bytes or fewer are copied and filled without a call: as up
+// to four accesses of up to eight bytes that may overlap, a copy's loads all
+// before its stores, so that it writes what memmove does. The stack audit's
+// build copies them with guest_copy all the same, which the heap audit sees
+// as a copy, whose record of the bytes goes with them.
+constexpr uint32_t short_packet = 32;
+
+void short_copy(uint8_t* m, uint32_t dst, uint32_t src, uint32_t n) {
+	constexpr uint32_t q = sizeof(uint64_t), d = sizeof(uint32_t);
+	if (n >= 2 * q) {
+		const uint32_t tail = n - 2 * q;
+		const uint64_t a = rc::rd64(m, src), b = rc::rd64(m, src + q);
+		const uint64_t y = rc::rd64(m, src + tail), z = rc::rd64(m, src + tail + q);
+		rc::wr64(m, dst, a);
+		rc::wr64(m, dst + q, b);
+		rc::wr64(m, dst + tail, y);
+		rc::wr64(m, dst + tail + q, z);
+	} else if (n >= q) {
+		const uint32_t tail = n - q;
+		const uint64_t a = rc::rd64(m, src), z = rc::rd64(m, src + tail);
+		rc::wr64(m, dst, a);
+		rc::wr64(m, dst + tail, z);
+	} else if (n >= d) {
+		const uint32_t tail = n - d;
+		const uint32_t a = rc::rd32(m, src), z = rc::rd32(m, src + tail);
+		rc::wr32(m, dst, a);
+		rc::wr32(m, dst + tail, z);
+	} else if (n) {
+		const uint32_t mid = n >> 1, last = n - 1;
+		const uint8_t a = rc::rd8(m, src), b = rc::rd8(m, src + mid), z = rc::rd8(m, src + last);
+		rc::wr8(m, dst, a);
+		rc::wr8(m, dst + mid, b);
+		rc::wr8(m, dst + last, z);
+	}
+}
+
+void short_fill(uint8_t* m, uint32_t dst, uint8_t byte, uint32_t n) {
+	constexpr uint32_t q = sizeof(uint64_t), d = sizeof(uint32_t);
+	const uint64_t v = byte * 0x0101010101010101ull;
+	if (n >= 2 * q) {
+		const uint32_t tail = n - 2 * q;
+		rc::wr64(m, dst, v);
+		rc::wr64(m, dst + q, v);
+		rc::wr64(m, dst + tail, v);
+		rc::wr64(m, dst + tail + q, v);
+	} else if (n >= q) {
+		const uint32_t tail = n - q;
+		rc::wr64(m, dst, v);
+		rc::wr64(m, dst + tail, v);
+	} else if (n >= d) {
+		const uint32_t tail = n - d;
+		rc::wr32(m, dst, static_cast<uint32_t>(v));
+		rc::wr32(m, dst + tail, static_cast<uint32_t>(v));
+	} else if (n) {
+		const uint32_t mid = n >> 1, last = n - 1;
+		rc::wr8(m, dst, byte);
+		rc::wr8(m, dst + mid, byte);
+		rc::wr8(m, dst + last, byte);
+	}
+}
+
+void copy_packet(rc::Cpu& c, uint8_t* m, bool forward, uint32_t dst, uint32_t src, uint32_t n) {
+	if (forward && below_end(src, n) && below_end(dst, n) && (dst <= src || dst - src >= n)) {
+#ifndef RC_STACK_AUDIT
+		if (n <= short_packet) return short_copy(m, dst, src, n);
+#endif
+		civ3::guest_copy(m, dst, m + src, n);
+	} else {
+		civ3::copy_forward(c, dst, src, n);
+	}
+}
+
+void fill_packet(rc::Cpu& c, uint8_t* m, uint32_t dst, uint8_t byte, uint32_t n) {
+	if (n && below_end(dst, n)) {
+		if (n <= short_packet) short_fill(m, dst, byte, n);
+		else civ3::guest_fill(m, dst, byte, n);
+	} else {
+		fill(c, dst, byte, n);
+	}
 }
 
 // The palette's destructor and operator delete, its deleting destructor
@@ -596,35 +688,37 @@ CIV3_THISCALL(flc_delta_flc, 3) {
 	auto width = [&]() -> uint32_t { return flc.header()->width(); };
 	uint32_t p = chunk + FlcChunk::data;
 	uint32_t line = jgl(c, target, jgl_sprite::pixels);
-	uint16_t lines = rd16(c, p);
+	uint8_t* const m = c.mem;
+	const bool forward = !c.df;
+	uint16_t lines = rc::rd16(m, p);
 	p += 2;
 	while (lines--) {
 		uint16_t op;
 		for (;;) {
-			op = rd16(c, p);
+			op = rc::rd16(m, p);
 			p += 2;
 			if ((op & 0xC000) != 0xC000) break;
 			const auto skip = static_cast<int16_t>(op);
 			line += (static_cast<uint32_t>(skip < 0 ? -skip : skip) & 0xFFFF) * width();
 		}
 		if (op & 0x8000) {
-			wr8(c, line + width() - 1, op);
-			op = rd16(c, p);
+			rc::wr8(m, line + width() - 1, static_cast<uint8_t>(op));
+			op = rc::rd16(m, p);
 			p += 2;
 		}
 		uint32_t dst = line;
 		for (uint16_t packets = op; packets--;) {
-			dst += rd8(c, p);
-			const auto count = static_cast<int8_t>(rd8(c, p + 1));
+			dst += rc::rd8(m, p);
+			const auto count = static_cast<int8_t>(rc::rd8(m, p + 1));
 			p += 2;
 			if (count < 0) {
-				const uint16_t word = rd16(c, p);
+				const uint16_t word = rc::rd16(m, p);
 				p += 2;
 				// -128 stays -128, and fills nothing.
-				for (int32_t k = 0; k < static_cast<int8_t>(-count); ++k, dst += 2) wr16(c, dst, word);
+				for (int32_t k = 0; k < static_cast<int8_t>(-count); ++k, dst += 2) rc::wr16(m, dst, word);
 			} else if (count) {
 				const auto bytes = static_cast<uint32_t>(count) * 2;
-				civ3::copy_forward(c, dst, p, bytes);
+				copy_packet(c, m, forward, dst, p, bytes);
 				dst += bytes;
 				p += bytes;
 			}
@@ -657,21 +751,24 @@ CIV3_THISCALL(flc_byte_run, 3) {
 	const Flc flc(c, c.ecx);
 	uint32_t p = chunk + FlcChunk::data;
 	uint32_t dst = jgl(c, target, jgl_sprite::pixels);
+	uint8_t* const m = c.mem;
+	const bool forward = !c.df;
 	for (uint32_t lines = flc.header()->height(); lines; --lines) {
 		uint32_t left = flc.header()->width();
 		++p;
 		while (left) {
-			const auto n = static_cast<int8_t>(rd8(c, p++));
+			const auto n = static_cast<int8_t>(rc::rd8(m, p++));
 			int32_t count;
 			if (n < 0) {
 				// -128 stays -128: a copy of 0xFFFFFF80 bytes.
 				count = static_cast<int8_t>(-n);
-				civ3::copy_forward(c, dst, p, static_cast<uint32_t>(count));
+				if (count < 0) civ3::copy_forward(c, dst, p, static_cast<uint32_t>(count));
+				else copy_packet(c, m, forward, dst, p, static_cast<uint32_t>(count));
 				p += static_cast<uint32_t>(count);
 			} else {
 				count = n;
-				const uint8_t value = rd8(c, p++);
-				fill(c, dst, value, static_cast<uint32_t>(count));
+				const uint8_t value = rc::rd8(m, p++);
+				fill_packet(c, m, dst, value, static_cast<uint32_t>(count));
 			}
 			dst += static_cast<uint32_t>(count);
 			left -= static_cast<uint32_t>(count);

@@ -59,15 +59,17 @@ bool clipped(rc::Cpu& c, Sprite sprite, Surface surface, Rect r, int32_t x, int3
 // the key colour. The level's table is the pixel's bits OR'd with the
 // level's above bit 15, which a pixel with bit 15 set shares with the
 // level's lowest bit.
-void blend(rc::Cpu& c, uint32_t index, uint32_t table, uint32_t shades, uint32_t under, uint32_t to) {
+// It takes guest memory's base, which the draws keep in a local: their
+// writes would otherwise make the compiler load it again for each access.
+void blend(uint8_t* m, uint32_t index, uint32_t table, uint32_t shades, uint32_t under, uint32_t to) {
 	if (index < 0xe0) {
-		rc::wr16(c.mem, to, rc::rd16(c.mem, table + 2 * index));
+		rc::wr16(m, to, rc::rd16(m, table + 2 * index));
 		return;
 	}
 	const uint32_t level = index < 0xf0 ? index - 0xd1 : index - 0xf0;
-	const uint16_t there = rc::rd16(c.mem, to);
-	const uint32_t pixel = there == magenta ? rc::rd16(c.mem, under) : there;
-	rc::wr16(c.mem, to, rc::rd16(c.mem, shades + 2 * (level << 15 | pixel)));
+	const uint16_t there = rc::rd16(m, to);
+	const uint32_t pixel = there == magenta ? rc::rd16(m, under) : there;
+	rc::wr16(m, to, rc::rd16(m, shades + 2 * (level << 15 | pixel)));
 }
 
 // An 8-bit sprite onto an 8-bit surface: its indices below `transparent`.
@@ -297,10 +299,25 @@ uint32_t draw_blended_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, int32_t 
 	uint32_t to = call_at(c, depth, onto.addr, surface_slot::bits16) + 2 * (onto_pitch * top + left);
 	const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
 	const uint32_t next = from_pitch - width, to_next = 2 * (to_pitch - width);
+	uint8_t* const m = c.mem;
 	for (uint32_t row = rows; row != 0; --row) {
-		for (uint32_t k = width; k != 0; --k, ++from, from_under += 2, to += 2) {
-			const uint32_t index = rc::rd8(c.mem, from);
-			if (index < 0xff) blend(c, index, table, shades, from_under, to);
+		for (uint32_t k = width; k != 0;) {
+			// Index 0xff draws nothing, so eight of it are passed over at
+			// once (#385). Nothing is written between their reads, so this
+			// reads what the pixel loop would.
+			if (k >= 8 && from <= 0xfffffff8u && rc::rd64(m, from) == ~uint64_t{0}) {
+				k -= 8;
+				from += 8;
+				from_under += 16;
+				to += 16;
+				continue;
+			}
+			const uint32_t index = rc::rd8(m, from);
+			if (index < 0xff) blend(m, index, table, shades, from_under, to);
+			--k;
+			++from;
+			from_under += 2;
+			to += 2;
 		}
 		from += next;
 		from_under += to_next;
@@ -374,11 +391,12 @@ uint32_t draw_blended_scaled_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, i
 	// The count of a row's pixels in the upper half, as the original's
 	// register holds it: its loop ends when that goes below 0.
 	const uint32_t count = (width - 1) << 16;
+	uint8_t* const m = c.mem;
 	do {
 		uint32_t counter = count;
 		do {
-			const uint32_t index = rc::rd8(c.mem, from);
-			if (index < 0xff) blend(c, index, table, shades, from_under, to);
+			const uint32_t index = rc::rd8(m, from);
+			if (index < 0xff) blend(m, index, table, shades, from_under, to);
 			from += 2;
 			from_under += 2;
 			to += 2;
