@@ -259,7 +259,6 @@ bool is_water(Cpu& c, Tile t) { return terrain_type_of(c, t) >= Tile::coast && t
 int32_t get_unknown_24(Cpu&, Tile t) { return t.unknown_24(); }
 uint8_t get_rivers(Cpu&, Tile t) { return t.rivers(); }
 uint8_t get_territory(Cpu&, Tile t) { return t.territory(); }
-int32_t get_resource(Cpu&, Tile t) { return t.resource(); }
 int32_t get_art(Cpu&, Tile t) { return t.art(); }
 uint32_t get_features(Cpu&, Tile t) { return t.flags()[Tile::features]; }
 int16_t get_barbarian_tribe(Cpu&, Tile t) { return t.barbarian_tribe(); }
@@ -737,7 +736,6 @@ CIV3_ADAPTER(tile_is_water, civ3::tile::is_water);
 CIV3_ADAPTER(tile_get_unknown_24, civ3::tile::get_unknown_24);
 CIV3_ADAPTER(tile_get_rivers, civ3::tile::get_rivers);
 CIV3_ADAPTER(tile_get_territory, civ3::tile::get_territory);
-CIV3_ADAPTER(tile_get_resource, civ3::tile::get_resource);
 CIV3_ADAPTER(tile_get_art, civ3::tile::get_art);
 CIV3_ADAPTER(tile_get_features, civ3::tile::get_features);
 CIV3_ADAPTER(tile_get_barbarian_tribe, civ3::tile::get_barbarian_tribe);

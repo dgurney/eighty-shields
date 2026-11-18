@@ -4595,10 +4595,12 @@ args = ["ecx=tile"]
 returns = "al"
 level = "native"
 
-[tile_get_resource]
+# A folded method (civ3/game/folded_methods.cpp): the dword at 8 of any object. Tile's slot 0x9c
+# (its resource) is one of its users, and the tester tests it with tiles.
+[method_dword_at_8]
 address = 0x00405d00
 args = ["ecx=tile"]
-level = "native"
+level = "readable"
 
 [tile_get_art]
 address = 0x005eaaa0
@@ -7090,7 +7092,7 @@ recompiled = true
 address = 0x00579f00
 recompiled = true
 
-[navigator_draw]
+[map_view_draw]
 address = 0x0057ad70
 recompiled = true
 
@@ -8045,11 +8047,12 @@ address = 0x00539d60
 args = ["ecx=names-civilization"]
 level = "native"
 
-# The civilizations' name getters (biq::Civilization's slots 8 to 0x18),
+# The civilizations' name getters (biq::Civilization's slots 8 to 0x18; slot 8 is the folded
+# method_address_of_0x74, civ3/game/folded_methods.cpp, the adjective's address for a civilization),
 # which the tester copies into the vtables of its worlds' RACE records
 # (tools/tester/crates/gen-cities/src/city_turn.rs's CIV_COPIED), so that the AI's words and the
 # advisors' name a civilization as the game does.
-[civilization_get_adjective]
+[method_address_of_0x74]
 address = 0x00403630
 args = ["ecx=biq-civilization"]
 level = "readable"
@@ -28011,7 +28014,9 @@ recompiled = true
 address = 0x004858f0
 recompiled = true
 
-[mp_session_close]
+# the network game's 32 player records (0x63c bytes each, from 0x0090f608) cleared;
+# it reads nothing else, not even ecx.
+[mp_player_records_clear]
 address = 0x00485870
 recompiled = true
 
@@ -28033,8 +28038,9 @@ recompiled = true
 address = 0x00486710
 recompiled = true
 
-# the player's and the game's names set [guess].
-[mp_set_names]
+# the session hosted: the peer's SetPeerInfo (vtable +0x50) with the player's name,
+# then Host (+0x24) with the session's name; multiplayer_state 4 on success, else 1.
+[mp_host_session]
 address = 0x0049a920
 recompiled = true
 

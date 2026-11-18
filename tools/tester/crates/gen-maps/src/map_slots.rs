@@ -95,13 +95,13 @@ const MAP_GUESTS: [(i64, &str); 6] = [
 const MAP_COPIED: [(i64, &str); 3] = [(0x30, "map_tile_xy"), (0x34, "map_tile_unchecked"), (0x8C, "map_scenario_record")];
 // The tiles': the deleting destructor and the reset, and get_resource.
 const TILE_GUESTS: [(i64, &str); 2] = [(0x10, "thiscall1"), (0x12C, "thiscall1")];
-const TILE_COPIED: [(i64, &str); 1] = [(0x9C, "tile_get_resource")];
+const TILE_COPIED: [(i64, &str); 1] = [(0x9C, "method_dword_at_8")];
 // MAP_COPIED's names, then TILE_COPIED's.
 const COPIED: [&str; 10] = [
     "map_tile_xy",
     "map_tile_unchecked",
     "map_scenario_record",
-    "tile_get_resource",
+    "method_dword_at_8",
     "map_lake_within",
     "map_has_fresh_water",
     "map_colony_block",

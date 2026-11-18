@@ -774,7 +774,7 @@ addresses = [0x0059a760, 0x0059fc70]
 [subsystems.map]
 title = "the map and its tiles"
 issue = 108
-done = true
+rest = [322]
 entries = ["map_*", "tile_*", "neighbor_offset", "city_owner_at", "building_owner_at", "combat_occupier_at",
            "occupier_at", "holder_at", "count_units_at", "count_units_at_unit", "find_nearest_city",
            "path_finder_*"]

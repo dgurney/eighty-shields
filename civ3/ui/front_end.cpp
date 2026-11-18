@@ -97,13 +97,13 @@ CIV3_HAND_WRITTEN(sound_open_device);
 CIV3_HAND_WRITTEN(sound_set_up);
 CIV3_RECOMPILED(mp_game_type_reset);
 CIV3_RECOMPILED(mp_session_reset);
-CIV3_RECOMPILED(mp_session_close);
+CIV3_RECOMPILED(mp_player_records_clear);
 CIV3_RECOMPILED(mp_session_run);
 CIV3_RECOMPILED(mp_reset_players);
 CIV3_RECOMPILED(mp_reset);
 CIV3_RECOMPILED(mp_host_begin);
 CIV3_RECOMPILED(mp_host_end);
-CIV3_RECOMPILED(mp_set_names);
+CIV3_RECOMPILED(mp_host_session);
 CIV3_RECOMPILED(mp_lobby_run);
 CIV3_RECOMPILED(mp_setup_screen);
 CIV3_RECOMPILED(gamespy_connect);
@@ -838,7 +838,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			return method_at(c, depth, civ3_scenario_load, globals::scenario, {path, 0, choices, flag}) != 0;
 		};
 		const auto mp_end = [&] { method_at(c, depth, civ3_mp_host_end, globals::mp_host); };
-		const auto close_session = [&] { method_at(c, depth, civ3_mp_session_close, globals::mp_session); };
+		const auto clear_player_records = [&] { method_at(c, depth, civ3_mp_player_records_clear, globals::mp_session); };
 		const auto leave = [&] { import_at(c, depth, imports::DeleteCriticalSection, {globals::mp_lock}); };
 		// One of the network's messages (kicked, cancelled, full, a bad
 		// version) in the game's popup.
@@ -920,7 +920,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			rc::wr32(c.mem, globals::unknown_00b64a00, 0);
 			method_at(c, depth, civ3_mp_game_type_reset, globals::mp_game_type, {1});
 			method_at(c, depth, civ3_mp_session_reset, globals::mp_session);
-			close_session();
+			clear_player_records();
 			method_at(c, depth, civ3_mp_reset_players, globals::mp_players_state);
 			method_at(c, depth, civ3_mp_reset, globals::mp_object);
 			load_default(0);
@@ -954,8 +954,8 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 				// names or the session's.
 				copy_str(c, globals::mp_session_address, globals::mp_join_address);
 				if (rc::rd8(c.mem, globals::mp_join_direct)) {
-					close_session();
-					call_at(c, depth, civ3_mp_set_names, {globals::mp_join_name, globals::mp_join_address});
+					clear_player_records();
+					call_at(c, depth, civ3_mp_host_session, {globals::mp_join_name, globals::mp_join_address});
 					rc::wr32(c.mem, globals::mp_game_type, rc::rd32(c.mem, globals::mp_join_type));
 				} else {
 					copy_str(c, globals::mp_session_name, globals::mp_join_name);
@@ -965,13 +965,13 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 				const auto r = static_cast<int32_t>(method_at(c, depth, civ3_mp_session_run, globals::mp_session));
 				if (r == 0) {
 					mp_end();
-					close_session();
+					clear_player_records();
 				} else if (r == 1) {
 					bl = false;
 					call_at(c, depth, civ3_mp_setup_screen, {0, u32(prefs_int(globals::str_mp_quick, 0))});
 				} else if (r >= 2 && r <= 5) {
 					mp_end();
-					close_session();
+					clear_player_records();
 					message(r);
 				}
 				leave();
@@ -997,8 +997,8 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 					copy_str(c, globals::temp_str, label(0x94));
 					copy_str(c, game_name + u32(std::strlen(ptr(c, game_name))), globals::temp_str);
 					copy_str(c, globals::mp_session_address, game_name);
-					close_session();
-					call_at(c, depth, civ3_mp_set_names, {player_name, game_name});
+					clear_player_records();
+					call_at(c, depth, civ3_mp_host_session, {player_name, game_name});
 					lobby = 2;
 				}
 				bl = lobby != 0;

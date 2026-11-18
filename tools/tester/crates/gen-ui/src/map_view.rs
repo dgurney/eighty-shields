@@ -1248,7 +1248,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "map-view-world" => int(map_view_world(cx)?),
         "map-view-unlaid" => int(map_view_of(cx, true)?),
         // One of the view's tile records: its callers pass a record of the view (map_view_redraw_tiles'
-        // and map_view_refresh's present, navigator_draw at 0x0057aecd), never none.
+        // and map_view_refresh's present, map_view_draw at 0x0057aecd), never none.
         "map-view-record" => {
             let ViewRecords(at, n) = cx.ctx.get::<ViewRecords>().copied().expect("a map-view-record needs a map-view-world");
             int(at + 0x18 * cx.rng.randrange_to(n))

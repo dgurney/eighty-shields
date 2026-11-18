@@ -63,7 +63,7 @@ CIV3_RECOMPILED(mp_send_build_city);
 CIV3_RECOMPILED(mp_unit_wait);
 CIV3_RECOMPILED(mp_send_end_turn);
 CIV3_RECOMPILED(navigator_toggle);
-CIV3_RECOMPILED(navigator_draw);
+CIV3_RECOMPILED(map_view_draw);
 CIV3_HAND_WRITTEN(window_redraw_rect);
 CIV3_HAND_WRITTEN(button_set_text);
 CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
@@ -140,7 +140,7 @@ CIV3_HAND_WRITTEN(terrain_landmark_name);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(date_append_text);
 CIV3_HAND_WRITTEN(main_gui_draw_navigator);
-CIV3_RECOMPILED(navigator_draw);
+CIV3_RECOMPILED(map_view_draw);
 CIV3_HAND_WRITTEN(surface_draw_line);
 CIV3_HAND_WRITTEN(request_redraw);
 CIV3_HAND_WRITTEN(main_gui_show_notice);
@@ -245,7 +245,7 @@ void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button) {
 		// physical], redrawn, and its button's text and tooltip.
 		const uint32_t navigator = self.navigator().addr, rect = self.navigator_rect().addr;
 		call_method(c, civ3_navigator_toggle, navigator);
-		call_method(c, civ3_navigator_draw, navigator, {self.addr + Form::surface_at, rect, 1});
+		call_method(c, civ3_map_view_draw, navigator, {self.addr + Form::surface_at, rect, 1});
 		call_method(c, civ3_window_redraw_rect, self.addr, {rect, 0});
 		const bool first = rc::rd32(c.mem, navigator + 4) == navigator + 0x2d0;
 		const Button b = self.map_button();
@@ -2058,7 +2058,7 @@ CIV3_THISCALL(main_gui_mouse_move, 2) {
 // map's less 0x1a at the sides and 0xc above and below (and a pixel lower),
 // a frame of its size at (x + 0x1a, y + 0xc) filled black, the lines that
 // end the map's shape (above and below a map wider than high, at the sides
-// of one higher than wide) in yellow, the navigator (navigator_draw, with
+// of one higher than wide) in yellow, the navigator (map_view_draw, with
 // `a`) in it and its border's sprites over it, the map's button opened and
 // the players' panel drawn; the sight drawn again where the navigator asks.
 CIV3_THISCALL(main_gui_draw_navigator, 5) {
@@ -2101,7 +2101,7 @@ CIV3_THISCALL(main_gui_draw_navigator, 5) {
 		line(left + dx - 1, top, left + dx - 1, bottom);
 		line(right - dx, top, right - dx, bottom);
 	}
-	const bool asks = static_cast<uint8_t>(civ3::method_at(c, depth, civ3_navigator_draw, view.addr, {surface, frame, A(3)})) != 0;
+	const bool asks = static_cast<uint8_t>(civ3::method_at(c, depth, civ3_map_view_draw, view.addr, {surface, frame, A(3)})) != 0;
 	civ3::method_at(c, depth, civ3_sprite_draw_for_hud, gui.image(56),
 	                {gui.image(57), civ3::globals::main_screen + civ3::Form::surface_at, own, u32(x), u32(y), 0});
 	civ3::virtual_at(c, depth, gui.map_button().addr, civ3::Window::open, {0});

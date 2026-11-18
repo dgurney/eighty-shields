@@ -277,7 +277,7 @@ pub const SPY_EDGES: i64 = 2;
 // A trader-screen's RACE records' name getters, the game's methods (biq::Civilization's slots), which the
 // tests that have one copy, and the texts they give.
 pub const CIV_COPIED: [(i64, &str); 5] = [
-    (0x08, "civilization_get_adjective"),
+    (0x08, "method_address_of_0x74"),
     (0x0C, "civilization_get_name"),
     (0x10, "civilization_get_leader_name"),
     (0x14, "civilization_get_leader_title"),

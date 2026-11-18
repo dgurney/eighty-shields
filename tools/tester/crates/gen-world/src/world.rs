@@ -417,7 +417,7 @@ pub const TILE_WORLD_SLOTS: [(i64, &str); 38] = [
     (0x5C, "copy:tile_base_has_railroad"), (0x94, "copy:tile_get_rivers"), (0x78, "copy:tile_is_landmark"),
     (0xAC, "copy:tile_get_features"), (0x3C, "copy:tile_has_goody_hut"), (0x84, "copy:tile_has_radar"),
     (0x18, "copy:tile_has_airfield"), (0x4C, "copy:tile_has_outpost"), (0xBC, "copy:tile_get_building"),
-    (0x9C, "copy:tile_get_resource"), (0x88, "copy:tile_has_victory_location"), (0xC0, "copy:tile_get_victory_location"),
+    (0x9C, "copy:method_dword_at_8"), (0x88, "copy:tile_has_victory_location"), (0xC0, "copy:tile_get_victory_location"),
     (0xB0, "copy:tile_get_barbarian_tribe"), (0xC4, "copy:tile_base_terrain"),
     (0x50, "copy:tile_has_pollution"), (0x54, "copy:tile_has_craters"),
     (0x58, "copy:tile_has_pollution_or_craters"), (0x00, "copy:tile_terrain_flags"),

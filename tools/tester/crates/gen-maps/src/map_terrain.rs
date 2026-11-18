@@ -46,7 +46,7 @@ const TILE_COPIED: [(i64, &str); 6] = [
     (0x40, "tile_is_hills_or_mountains"),
     (0x74, "tile_is_snowcapped"),
     (0x8C, "tile_is_water"),
-    (0x9C, "tile_get_resource"),
+    (0x9C, "method_dword_at_8"),
     (0xAC, "tile_get_features"),
     (0xB8, "tile_get_landmass"),
 ];
@@ -66,7 +66,7 @@ const COPIED: [&str; 8] = [
     "tile_is_hills_or_mountains",
     "tile_is_snowcapped",
     "tile_is_water",
-    "tile_get_resource",
+    "method_dword_at_8",
     "tile_get_features",
     "tile_get_landmass",
 ];

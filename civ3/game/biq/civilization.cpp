@@ -393,7 +393,6 @@ uint32_t grammar(rc::Cpu& c, int32_t gender, int32_t plural, uint32_t text) {
 
 } // namespace
 
-CIV3_THISCALL(civilization_get_adjective, 0) { return civ3::biq::Civilization(c, c.ecx).adjective().addr; }
 CIV3_THISCALL(civilization_get_name, 0) {
 	const civ3::biq::Civilization r(c, c.ecx);
 	return grammar(c, r.gender(), r.plurality(), r.name().addr);

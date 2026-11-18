@@ -84,7 +84,7 @@ const MAP_COPIED: [(i64, &str); 2] = [(0x30, "map_tile_xy"), (0x34, "map_tile_un
 const TILE_COPIED: [(i64, &str); 15] = [
     (0x8C, "tile_is_water"),
     (0xB8, "tile_get_landmass"),
-    (0x9C, "tile_get_resource"),
+    (0x9C, "method_dword_at_8"),
     (0x3C, "tile_has_goody_hut"),
     (0x1C, "tile_has_camp"),
     (0x80, "tile_has_feature_19"),
@@ -112,7 +112,7 @@ const COPIED: [&str; 17] = [
     "map_tile_unchecked",
     "tile_is_water",
     "tile_get_landmass",
-    "tile_get_resource",
+    "method_dword_at_8",
     "tile_has_goody_hut",
     "tile_has_camp",
     "tile_has_feature_19",

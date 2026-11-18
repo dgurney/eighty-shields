@@ -114,9 +114,6 @@ bool is_water(rc::Cpu& c, Tile t);
 int32_t get_unknown_24(rc::Cpu& c, Tile t);
 uint8_t get_rivers(rc::Cpu& c, Tile t);
 uint8_t get_territory(rc::Cpu& c, Tile t);
-// The linker folded it with the same method of another class: the dword at
-// 8.
-int32_t get_resource(rc::Cpu& c, Tile t);
 // get_unit (slot 0xa0) is DataIO's size(), which the linker
 // folded with it (civ3/engine/dataio.cpp): the dword at 0x0c, the tile's
 // `unit`.
@@ -400,7 +397,6 @@ CIV3_NATIVE(thiscall, civ3::tile::is_water, tile_is_water);
 CIV3_NATIVE(thiscall, civ3::tile::get_unknown_24, tile_get_unknown_24);
 CIV3_NATIVE(thiscall, civ3::tile::get_rivers, tile_get_rivers);
 CIV3_NATIVE(thiscall, civ3::tile::get_territory, tile_get_territory);
-CIV3_NATIVE(thiscall, civ3::tile::get_resource, tile_get_resource);
 CIV3_NATIVE(thiscall, civ3::tile::get_art, tile_get_art);
 CIV3_NATIVE(thiscall, civ3::tile::get_features, tile_get_features);
 CIV3_NATIVE(thiscall, civ3::tile::get_barbarian_tribe, tile_get_barbarian_tribe);

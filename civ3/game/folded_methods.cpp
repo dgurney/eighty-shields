@@ -26,6 +26,10 @@ CIV3_STDCALL(method_first_argument, 1) { return A(0); }
 CIV3_THISCALL(method_this, 0) { return c.ecx; }
 // The same from a form's surface part (0x274 into it): the form.
 CIV3_THISCALL(method_this_from_surface, 0) { return c.ecx - 0x274; }
+// The dword at 8 (a tile's resource, its slot 0x9c, among its users), and
+// the address 0x74 into the object (a civilization's adjective, its slot 8).
+CIV3_THISCALL(method_dword_at_8, 0) { return rc::rd32(c.mem, c.ecx + 8); }
+CIV3_THISCALL(method_address_of_0x74, 0) { return c.ecx + 0x74; }
 
 // The surface's slots 0 to 2, which the surface parts of the forms keep:
 // its making from a size with no flags, its making through jgl, and its

@@ -740,7 +740,7 @@ civilization_civ_color = { frame = [], registers = [] }
 civilization_color = { frame = [], registers = [] }
 civilization_dark_color = { frame = [], registers = [] }
 civilization_effective_aggression = { frame = [], registers = [] }
-civilization_get_adjective = { frame = [], registers = [] }
+method_address_of_0x74 = { frame = [], registers = [] }
 civilization_get_free_tech = { frame = [], registers = [] }
 civilization_get_leader_name = { frame = [], registers = [] }
 civilization_get_leader_title = { frame = [], registers = [] }
@@ -4219,7 +4219,7 @@ tile_get_city = { frame = [], registers = [] }
 tile_get_features = { frame = [], registers = [] }
 tile_get_landmass = { frame = [], registers = [] }
 tile_get_overlays = { frame = [], registers = [] }
-tile_get_resource = { frame = [], registers = [] }
+method_dword_at_8 = { frame = [], registers = [] }
 tile_get_rivers = { frame = [], registers = [] }
 tile_get_territory = { frame = [], registers = [] }
 tile_get_unknown_24 = { frame = [], registers = [] }
