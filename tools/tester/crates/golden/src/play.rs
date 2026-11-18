@@ -712,6 +712,13 @@ done
         let path = dir.join(if ignores { "ignores" } else { "forks" });
         std::fs::write(&path, script).unwrap();
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // A process that another test's thread forked while the file was open for
+        // writing holds it until its exec, and the system refuses to run the file
+        // meanwhile: wait for that.
+        while let Err(e) = std::process::Command::new(&path).env_remove("CIV3R_PREFIX_PLAN").env_remove("CIV3R_SCRIPT").status() {
+            assert_eq!(e.kind(), std::io::ErrorKind::ExecutableFileBusy, "{}: {e}", path.display());
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
         path
     }
 
