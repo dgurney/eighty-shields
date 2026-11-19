@@ -11,6 +11,10 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+// The signals a trap ends a program with: SIGILL, SIGTRAP, SIGBUS, SIGFPE and SIGSEGV (sys_signal, 48, in i386's
+// numbering).
+const TRAPS: [i64; 5] = [4, 5, 7, 8, 11];
+
 const RESULTS: [i64; 13] = [0, 1, 2, 3, 7, 8, 12, 0x100, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFE, 0xFFFFFFFF, 0x12345678];
 
 fn tool(name: &str, args: &[&str], dir: &Path) {
@@ -25,9 +29,13 @@ fn run_code(lines: &[String], eax: i64, count: i64) -> Option<i64> {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("answers-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
     std::fs::create_dir_all(&dir).unwrap();
     let body = lines.join("\n").replace("{count}", "the_count");
-    // Writes eax to stdout, then exits: no C runtime in a 32-bit process.
+    // Writes eax to stdout, then exits: no C runtime in a 32-bit process. A trap (ud2's SIGILL, or a fault) ends it
+    // through its own handler with 128 and the signal's number, as a shell reports a signal, rather than through the
+    // kernel's default action, which dumps its core.
+    let handlers: String = TRAPS.iter().map(|s| format!("mov eax, 48\nmov ebx, {s}\nlea ecx, trapped\nint 0x80\n")).collect();
     let source = format!(
-        ".intel_syntax noprefix\n.data\nthe_count: .long {count}\n.text\n.globl _start\n_start:\nmov eax, {eax:#x}\n{body}\n\
+        ".intel_syntax noprefix\n.data\nthe_count: .long {count}\n.text\ntrapped:\nmov ebx, dword ptr [esp+4]\nadd ebx, 128\n\
+         mov eax, 1\nint 0x80\n.globl _start\n_start:\n{handlers}mov eax, {eax:#x}\n{body}\n\
          push eax\nmov ecx, esp\nmov edx, 4\nmov ebx, 1\nmov eax, 4\nint 0x80\nmov eax, 1\nxor ebx, ebx\nint 0x80\n"
     );
     std::fs::write(dir.join("a.s"), source).unwrap();
@@ -35,7 +43,7 @@ fn run_code(lines: &[String], eax: i64, count: i64) -> Option<i64> {
     tool("ld", &["-m", "elf_i386", "-o", "a", "a.o"], &dir);
     let out = Command::new(dir.join("a")).output().unwrap_or_else(|e| panic!("a 32-bit program: {e}"));
     std::fs::remove_dir_all(&dir).unwrap();
-    if out.status.signal().is_some() {
+    if out.status.signal().is_some() || out.status.code().is_some_and(|c| c > 128) {
         return None;
     }
     assert!(out.status.success(), "{:?}", out.status);
