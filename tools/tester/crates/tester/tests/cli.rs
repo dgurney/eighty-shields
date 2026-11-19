@@ -64,6 +64,8 @@ fn tracing_needs_long_before_the_lock() {
     let _held = hold_lock();
     const TRACE: &str = "instruction tracing (DIFFTEST_TRACE) requires --long";
     const FILL: &str = "fill tracing (DIFFTEST_FILL_TRACES > 0) requires --long";
+    refused(&["--long"], &[("DIFFTEST_TRACE", "6d7,zz")], "DIFFTEST_TRACE expects");
+    refused(&[], &[("DIFFTEST_TRACE", "auto")], TRACE);
     refused(&[], &[("DIFFTEST_TRACE", "1")], TRACE);
     refused(&[], &[("DIFFTEST_TRACE", "0")], TRACE);
     refused(&[], &[("DIFFTEST_FILL_TRACES", "1")], FILL);

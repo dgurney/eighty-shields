@@ -87,8 +87,8 @@ are relinked against the current host libraries on every run. Nothing else is ke
 an earlier run's results, and nothing estimates a run from earlier ones.
 
 Every run, filtered or not, takes the machine's lock for heavy work before it
-does anything (`docs/testing.md`, "The heavy lock"). Explicit instruction tracing
-(`DIFFTEST_TRACE`) or fill tracing (`--fill-traces N` or `DIFFTEST_FILL_TRACES=N`,
+does anything (`docs/testing.md`, "The heavy lock"). Suite instruction tracing
+(any `DIFFTEST_TRACE` mode, including `auto`) or fill tracing (`--fill-traces N` or `DIFFTEST_FILL_TRACES=N`,
 with N above zero) needs `--long`, which the program checks before it waits for
 the lock.
 
@@ -1358,7 +1358,25 @@ text (lines, but the bytes of the `W` lines raw after their line; it checks that
 the lines say what the driver's typed test holds), and `civ3-tester replay <spec>
 <build dir>/under-test.so` runs one again, where `DIFFTEST_TRACE=1` prints each
 instruction the reference runs with the registers, after a line that names each
-state; `--keep-specs <regex>` keeps only the specs that hold a test the pattern
+state. With `DIFFTEST_TRACE=auto`, a state that counts as a comparison or fill
+failure gets a second reference run with instruction output. Each test traces
+up to the replay's print limit (default four). Known differences, matching
+traps and inconclusive states leave the budget available for later failures.
+For specific states use hexadecimal numbers, e.g. `DIFFTEST_TRACE=6d7,6e2`.
+Use `0x0` or `0x1` to select state zero or one individually. A bare `0` or
+`1` retains its historical meaning of all states. Every mode runs the usual
+comparisons. A handled fatal host signal or panic dumps pending records from
+the traced thread. Other termination paths, including Ctrl-C, `SIGTERM`,
+`SIGKILL`, and a direct `abort()`, can discard the final partial batch. Full text can exceed disk throughput even with batched writes.
+To retain every instruction in a smaller file, stream stderr through
+zstd while keeping the replay report in its own file:
+
+```sh
+set -o pipefail
+DIFFTEST_TRACE=1 civ3-tester replay spec_0.bin ./under-test.so 3 2>&1 >report.txt | zstd -T4 --fast=1 -o trace.zst
+```
+
+`--keep-specs <regex>` keeps only the specs that hold a test the pattern
 matches. A filtered run lays the tester's code out otherwise, so where the original
 reads what earlier code left (a known difference's stale local, which can hold the
 code's addresses) its states can go another way than the full run's: to see the

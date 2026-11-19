@@ -222,10 +222,11 @@ fn die(msg: &str) -> ! {
 
 /// Rejects expensive tracing before waiting for the lock or compiling.
 fn check_tracing(a: &Args) {
+    let instructions = civ3_engine::driver::instruction_trace_requested();
     if a.long {
         return;
     }
-    if std::env::var_os("DIFFTEST_TRACE").is_some() {
+    if instructions {
         die("instruction tracing (DIFFTEST_TRACE) requires --long");
     }
     let traces = std::env::var("DIFFTEST_FILL_TRACES").unwrap_or_default();

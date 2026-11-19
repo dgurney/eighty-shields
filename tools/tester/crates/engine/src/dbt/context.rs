@@ -133,6 +133,9 @@ pub struct Context {
     pub arg: u32,        // 0x88: a helper's address
     pub guest_mxcsr: u32, // 0x8c
     pub limit_end: u64,  // 0x90: where the block limit's probe faults
+    pub record_instruction: u64,
+    pub trace_next: usize,
+    pub trace_end: usize,
 }
 
 pub const OFF_VIRTUAL_FLAGS: i64 = 0x28;
