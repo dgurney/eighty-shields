@@ -578,7 +578,9 @@ fn game_stubs_0_3(t: &mut Tables) {
     t.game("radar_tower_remove", g(0, rl(&["ret"])).this().game());
     t.game("outpost_remove", g(0, rl(&["ret"])).this().game());
     t.game("trade_net_recompute_player_connections", g(4, rl(&["ret 16"])).this().game());
-    t.game("trade_net_recompute_resources", g(1, rl(&["ret 4"])).this().game());
+    // Its quiet flag is read as a byte (trade_net.cpp's recompute_resources): a tech's unlock passes on its own,
+    // which the Great Library pushes from a register whose upper bytes are whatever the code left there.
+    t.game("trade_net_recompute_resources", g(1, rl(&["ret 4"])).this().game().bytes(&[0]));
     // The path's direction, and its length into the pointer where there is
     // one (the game's always writes it), the next result. None to its own
     // place, length 0, as the game's search answers at once
@@ -638,15 +640,6 @@ fn game_stubs_0_4(t: &mut Tables) {
     t.game("main_screen_unit_on_screen", g(3, rl(&["ret 12"])).this().game());
     t.game("player_declare_war", g(2, rl(&["ret 8"])).this().game());
     t.game("player_leader_gender", g(0, rl(&["ret"])).this().game());
-    // A capture of a city (civ3/game/city_capture.cpp's capture_city), whose taker the flip and the
-    // propaganda read after it (city_flip.cpp, espionage_outcomes.cpp): the barbarians' raid answers
-    // true and leaves the city as it was; another's capture answers false, and as the queue's bit 0
-    // says gives the city to the taker (player_do_capture_city's owner, which every capture that
-    // goes through reaches) or leaves it, where the city is refused or razed. The queue is read first
-    // for the raid's draws too (draws.rs).
-    t.game("player_capture_city", g(4, cat(&[&RESULT, &l(&["cmp dword ptr [ecx+0x1c], 0", "jne 1f", "mov eax, 1",
-        "ret 16", "1:", "test al, 1", "jz 2f", "mov eax, dword ptr [esp+4]", "mov dl, byte ptr [ecx+0x1c]",
-        "mov byte ptr [eax+0x28], dl", "2:", "xor eax, eax", "ret 16"])])).this().game());
     t.game("government_leader_title", g(2, rl(&["ret 8"])).this().game());
     // The player whose race the civilization is, by the result: one of the
     // 32, or -1 for none, as the game's search of the players gives; in the

@@ -1161,6 +1161,9 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
     if full {
         world::unit_init(&mut unit);
         unit.put(0x38D, &[0]);
+        // Its place, its city's, as a unit has one, which its despawn asks (unit_life.cpp's despawn).
+        unit.put_u32(uq::UNIT_X as usize, q.x);
+        unit.put_u32(uq::UNIT_Y as usize, q.y);
     }
     let mut words: Vec<i64> = (0..UNIT_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
     words[(UNIT_TAKE_TURN / 4) as usize] = cx.guests["thiscall0"].entry();

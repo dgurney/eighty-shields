@@ -13546,7 +13546,9 @@ level = "native"
 [espionage_screen_on_left]
 address = 0x0052b570
 args = ["ecx=espionage-form", "espionage-x", "espionage-y"]
-globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", mp_diplomacy_busy = "bool", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer" }
+# The popup vtable's text slot is a callback, as in the other espionage
+# tests: a mission's outcome tells of it through it (espionage_establish_embassy).
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", mp_diplomacy_busy = "bool", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 

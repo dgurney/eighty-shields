@@ -37,16 +37,6 @@ fn game_stubs_1_0(t: &mut Tables) {
     // Great Library pushes its flag of the research from a register whose
     // upper bytes are whatever the code left there (edx).
     t.game("mp_unlock_technology", g(5, rl(&["ret 20"])).this().game().bytes(&[2, 3, 4]));
-    // A new tech: in the negotiations' world (marks::city_turn::IMPORTS_MARK_AT), the
-    // player knows it then (the game's mask of who knows each tech,
-    // Game+0x4f4, of a tech of the scenario's), as the game's gives it, which
-    // the AI's trades of techs end by.
-    t.game("player_unlock_technology", g(4, rl(&[&format!("cmp dword ptr [{:#x}], {:#x}", city_turn::IMPORTS_MARK_AT,
-        city_turn::IMPORTS_MARK), "jne 6f", "push eax", "push edx", "mov eax, dword ptr [esp+0xc]",
-        "cmp eax, dword ptr [{scenario_tech_count}]", "jae 5f", "mov edx, dword ptr [{game}+0x4f4]", "push ecx",
-        "mov ecx, dword ptr [ecx+0x1c]", "and ecx, 31", "push ebx", "mov ebx, 1", "shl ebx, cl",
-        "or dword ptr [edx+eax*4], ebx", "pop ebx", "pop ecx", "5:", "pop edx", "pop eax", "6:",
-        "ret 16"])).this().game().bytes(&[1, 2, 3]));
     t.game("trade_net_recompute_city_connections", g(1, rl(&["ret 4"])).this().game());
     t.game("player_recompute_auto_improvements", g(0, rl(&["ret"])).this().game());
     t.game("player_recompute_gains", g(0, rl(&["ret"])).this().game());

@@ -192,13 +192,19 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override city_set_up \\| civ3_city_set_up against ",
         reason: "a new city's teleports this turn (0x36c), which neither the original's constructors nor its set-up set, so that until the first upkeep clears it (0x004be999) city_can_teleport (0x004c0f00) compares what the heap held there: the rewrite's set-up sets none, 0 (docs/re/departures.md, \"A new city's teleports\"); those four bytes only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x36c, size: 0x4 }], ..NONE },
-        states: Count::Recorded(2111),
+        states: Count::Recorded(2112),
     },
     Known {
         pattern: "^override player_unlock_technology \\| civ3_player_unlock_technology against ",
         reason: "the game popup's picture (0x13d8 of the popup that get_popup_form gives, which the tests keep at 0x2000007c), where the original set it to its own sprite on its stack (0x00561a23) and leaves it as it returns, the sprite gone: the rewrite drops it (docs/re/departures.md, \"The game popup's picture after its caller\"); those four bytes only",
         allow: Allow { ranges: &[Range { base: Base::At(0x2000007c), offset: 0x13d8, size: 0x4 }], when: &[Ran { all: &[0x561a23], none: &[], starts: &[] }], ..NONE },
-        states: Count::Recorded(34),
+        states: Count::Recorded(39),
+    },
+    Known {
+        pattern: "^override player_do_production_phase \\| civ3_player_do_production_phase against ",
+        reason: "the game popup's picture (0x13d8 of the popup that get_popup_form gives, which the tests keep at 0x2000007c), where player_unlock_technology, which it reaches through a free tech, set it to its own sprite on its stack (0x00561a23) and leaves it as it returns, the sprite gone: the rewrite drops it (docs/re/departures.md, \"The game popup's picture after its caller\"); those four bytes only",
+        allow: Allow { ranges: &[Range { base: Base::At(0x2000007c), offset: 0x13d8, size: 0x4 }], when: &[Ran { all: &[0x561a23], none: &[], starts: &[] }], ..NONE },
+        states: Count::Unset { recorded: 0, why: "the filtered run's states reach the free tech's popup (3) where the full run's reach none: the count is the run's layout's, as a filtered run lays the tester's code out otherwise (README.md, \"Debugging a failure\")" },
     },
     Known {
         pattern: "^override player_choose_research \\| civ3_player_choose_research against ",
@@ -288,7 +294,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override unit_ai_captive_home \\| civ3_unit_ai_captive_home against ",
         reason: "the game's bug: where no path to a victory location of the unit's landmass was searched, the original's second pass compares the length a search that never ran left in its local; the hand-written one finds none then and asks nothing more (a departure the user chose, docs/re/departures.md, \"The captive's victory location\"), which changes its result and the calls of count_units_at's stub that the second pass makes",
         allow: Allow { regs: &["eax"], stub_traces: true, when: &[Ran { all: &[0x44f637], none: &[0x44f5b5], starts: &[] }], ..NONE },
-        states: Count::Recorded(42),
+        states: Count::Recorded(50),
     },
     Known {
         pattern: "^override unit_ai_(take_captive_home|army|defence|offence) \\| civ3_unit_ai_(take_captive_home|army|defence|offence) against ",
@@ -396,13 +402,13 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override fighter_fight \\| civ3_fighter_fight against ",
         reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
         allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], known_fill: true, fill_stores: &[0x403cc4, 0x4a6f34, 0x4a6f69, 0x4a7078, 0x4a70ad], ..NONE },
-        states: Count::Recorded(175),
+        states: Count::Recorded(186),
     },
     Known {
         pattern: "^override unit_attack \\| civ3_unit_attack against ",
         reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
         allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], known_fill: true, fill_stores: &[0x403cc4, 0x4a6f34, 0x4a6f69, 0x4a7078, 0x4a70ad], ..NONE },
-        states: Count::Recorded(21),
+        states: Count::Recorded(26),
     },
     Known {
         pattern: "^override unit_step \\| civ3_unit_step against ",
@@ -414,7 +420,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override unit_escorted_step \\| civ3_unit_escorted_step against ",
         reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
         allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], known_fill: true, fill_stores: &[0x403cc4, 0x4a6f34, 0x4a6f69, 0x4a7078, 0x4a70ad], ..NONE },
-        states: Count::Recorded(2),
+        states: Count::Recorded(6),
     },
     Known {
         pattern: "^override main_screen_move_unit \\| civ3_main_screen_move_unit against ",

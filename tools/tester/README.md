@@ -389,8 +389,10 @@ scenario's governments and the game's popup form (`default_governments` in
 `crates/gen-moves/src/unit_move.rs`); where a move or a despawn runs, the units'
 fields as their constructor leaves them and, for a despawn, the players' counts of
 units and armies (`default_units`); the cities' citizens where a city stops a citizen
-working a tile (`move_citizens`); the players' cities by landmass where the AI moves
-a worker (`landmass_cities`); and what a goody hut, a move and a flag's unit at its
+working a tile (`move_citizens`); the players' arrays by landmass and counts of
+orders where the AI moves a worker, a city is taken or a tech unlocked (`player_arrays`);
+what a city's taking and a tech's unlock read (`take_answers`, `take_world` and
+`unlock_world` in `crates/gen-moves/src/unit_move.rs`); and what a goody hut, a move and a flag's unit at its
 capital read, where a hut's taking or that spawn runs: the civilizations, the players'
 races and their capitals (`crates/gen-units/src/finds.rs`).
 

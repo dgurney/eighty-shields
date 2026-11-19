@@ -1035,6 +1035,14 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
     if all_names.get("unit_move").is_some_and(|f| p.copied.contains(f)) {
         wanted.extend(civ3_gen_stubs::marks::unit_move::MOVE_GUESTS);
     }
+    // A player's answers to a city's taking, where its copies take one (gen-moves' finds).
+    if all_names.get("player_capture_city").is_some_and(|f| p.copied.contains(f)) {
+        wanted.extend(civ3_gen_stubs::marks::unit_move::TAKE_GUESTS);
+    }
+    // A civilization's free techs, where its copies unlock a tech (gen-moves' unlock_world).
+    if all_names.get("player_unlock_technology").is_some_and(|f| p.copied.contains(f)) {
+        wanted.extend(civ3_gen_stubs::marks::unit_move::UNLOCK_GUESTS);
+    }
     wanted.sort_unstable();
     wanted.dedup();
     let mut callbacks: Vec<(&'static str, Snip)> = Vec::with_capacity(wanted.len());

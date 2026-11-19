@@ -51,8 +51,8 @@ gen-stubs:hand-written:paired 24
 gen-stubs:hand-written:start-up 88
 gen-stubs:hand-written:uncopyable 1
 gen-stubs:hand-written:unreached 0
-gen-stubs:hand-written:world 335
+gen-stubs:hand-written:world 333
 golden::save::UNSET 23
 jgl/overrides.toml:frame 0
 jgl/overrides.toml:keeps 0
-known::KNOWN 108
+known::KNOWN 109

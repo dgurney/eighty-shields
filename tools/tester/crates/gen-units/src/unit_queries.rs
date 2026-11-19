@@ -1607,6 +1607,13 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         let abilities = few(cx.rng, &[RADAR, INVISIBLE, DETECTS, PATH[0], PATH[1], PATH[2]], 0.4);
         cx.st.write32(a, abilities & !(1 << ARMY) | if *army { 1 << ARMY } else { 0 });
     }
+    // An army without units has no attack of its own: its type's would let it step into a battle, where the original
+    // divides the damage among its units (unit_army_fighter, 0x005bcee8), a state the game crashes in rather than goes
+    // on from, which the tester cannot compare.
+    if is_army && members == 0 {
+        let t = types + TYPE_SIZE * type_of(&units, uid) + TYPE_ATTACK;
+        cx.st.write32(t, 0);
+    }
     // An army the AI moves at a road rate of 1 is of no flag's units: one of flags frees itself (ai_units.cpp's
     // bring_captive, unit_commands.cpp's rescue_captive asks no other unit than the rescuer) and goes, off the map, where
     // it has the rate less one move points (max_move_points), by which the AI then divides (unit_ai_offence,
@@ -2327,37 +2334,85 @@ pub fn experience_levels(cx: &mut Cx) -> Result<(), GenError> {
 /// levels and the scenario's experience levels, which it asks its unit's hit points of (units::max_hit_points; a game always has
 /// its EXPR records), and the players' armies and units by type. After the worlds (slot map_cities), so that their own draws
 /// stay as they were.
-/// Each player's count of its cities by landmass (player.h's cities_on_landmass, 0x1610) where no world made it, where a
-/// test copies the AI's move of a worker, which reads its owner's at the landmass of its home tile (ai_workers.cpp's
-/// move_terraformer): as the game keeps them, of the city list's cities by their tiles' landmasses, for each landmass of
-/// the map's tiles.
-fn landmass_cities(ph: &mut Phase) -> civ3_gen::harness::GenResult {
+/// Each player's arrays where no world made them, where a test copies the AI's move of a worker, which reads its
+/// owner's cities at the landmass of its home tile (ai_workers.cpp's move_terraformer), a city's capture, which clears
+/// every player's targets that are the city and moves the city's count from its loser to its taker
+/// (city_capture.cpp's do_capture_city), or a tech's unlock, which upgrades its cities' orders: for each landmass of the
+/// map's tiles, the count of its cities (player.h's cities_on_landmass, 0x1610) as the game keeps it, of the city
+/// list's cities by their tiles' landmasses; its two targets (0x1608, 0x160c), a city's id or none, here now and then
+/// a city of another player's there; and its counts of what its cities order (below).
+fn player_arrays(ph: &mut Phase) -> civ3_gen::harness::GenResult {
+    const PLAYER_TARGETS: [i64; 2] = [0x1608, 0x160C];
+    const PLAYER_IMPROVEMENTS_ORDERED: i64 = 0x15E0;
+    const PLAYER_UNITS_ORDERED: i64 = 0x15F4;
+    const CITY_ORDER: i64 = 0x4C;
     const PLAYER_CITIES_ON_LANDMASS: i64 = 0x1610;
     const TILE_LANDMASS: i64 = 0x1E;
     let cx = &mut *ph.cx;
-    if !cx.guests.contains_key(marks::unit_move::TERRAFORMER_COPY) {
+    let capture = cx.guests.contains_key(marks::unit_move::CAPTURE_COPY);
+    // A tech's unlock upgrades its cities' orders too (player_techs.cpp's after_new_tech, city_set_production).
+    let orders_move = capture || cx.guests.contains_key(marks::unit_move::UNLOCK_COPY);
+    if !orders_move && !cx.guests.contains_key(marks::unit_move::TERRAFORMER_COPY) {
         return Ok(());
     }
     let (Some(m), Some(&players)) = (cx.ctx.world_map.clone(), cx.places.get("players")) else { return Ok(()) };
     let landmass = |st: &mut State, t: i64| st.read_written(t + TILE_LANDMASS, 2).map(|b| i64::from(i16::from_le_bytes([b[0], b[1]])));
     let count = m.pool.iter().chain([&m.dummy]).filter_map(|t| landmass(cx.st, *t)).max().unwrap_or(0).max(0) + 1;
-    let cities: Vec<(i64, i64)> = crate::finds::list_items(cx, "city_list")
+    // (owner, landmass, id) of each city of the list.
+    let cities: Vec<(i64, i64, i64)> = crate::finds::list_items(cx, "city_list")
         .into_iter()
         .filter_map(|c| {
             let owner = cx.st.read_written(c + cq::CITY_OWNER, 1)?[0] as i64;
+            let id = cx.st.read_word32(c + 0x20)?;
             let place = cx.st.read_written(c + cq::CITY_X, 4)?;
             let (x, y) = (i64::from(i16::from_le_bytes([place[0], place[1]])), i64::from(i16::from_le_bytes([place[2], place[3]])));
-            Some((owner, landmass(cx.st, tile_of(&m, x, y)).unwrap_or(-1)))
+            Some((owner, landmass(cx.st, tile_of(&m, x, y)).unwrap_or(-1), id))
         })
         .collect();
+    // (owner, order type, record) of each city of the list, and the records' counts.
+    let orders: Vec<(i64, i64, i64)> = crate::finds::list_items(cx, "city_list")
+        .into_iter()
+        .filter_map(|c| {
+            let owner = cx.st.read_written(c + cq::CITY_OWNER, 1)?[0] as i64;
+            let (record, kind) = (cx.st.read_word32(c + CITY_ORDER)?, cx.st.read_word32(c + CITY_ORDER + 4)?);
+            Some((owner, kind, record))
+        })
+        .collect();
+    let count_of = |cx: &mut Cx, name: &str| cx.places.get(name).and_then(|a| cx.st.read_word32(*a)).map_or(0, |v| v as i32 as i64);
+    let (buildings, unit_types) = (count_of(cx, "scenario_building_count"), count_of(cx, "scenario_unit_type_count"));
     for k in 0..32 {
-        let at = players + PLAYER_SIZE * k + PLAYER_CITIES_ON_LANDMASS;
-        if cx.st.contains_write(at) {
-            continue;
+        let base = players + PLAYER_SIZE * k;
+        let at = base + PLAYER_CITIES_ON_LANDMASS;
+        if !cx.st.contains_write(at) {
+            let counts: Vec<i64> = (0..count).map(|l| cities.iter().filter(|c| c.0 == k && c.1 == l).count() as i64).collect();
+            let a = place(cx, &le_words(counts))?;
+            cx.st.write32(at, a);
         }
-        let counts: Vec<i64> = (0..count).map(|l| cities.iter().filter(|c| **c == (k, l)).count() as i64).collect();
-        let a = place(cx, &le_words(counts))?;
-        cx.st.write32(at, a);
+        // Its counts of the improvements and unit types its cities order (improvements_ordered, units_ordered), which a
+        // capture's or an unlock's change of a city's order moves (city_production.cpp's set_production): as the game keeps them,
+        // of the list's cities' orders, for each BLDG and PRTO record.
+        for (off, kind, records) in [(PLAYER_IMPROVEMENTS_ORDERED, 1, buildings), (PLAYER_UNITS_ORDERED, 2, unit_types)] {
+            if !orders_move || records <= 0 || cx.st.contains_write(base + off) {
+                continue;
+            }
+            let counts: Vec<u8> = (0..records)
+                .flat_map(|r| (orders.iter().filter(|o| **o == (k, kind, r)).count() as i16).to_le_bytes())
+                .collect();
+            let a = place(cx, &counts)?;
+            cx.st.write32(base + off, a);
+        }
+        for off in PLAYER_TARGETS.into_iter().filter(|_| capture) {
+            if cx.st.contains_write(base + off) {
+                continue;
+            }
+            let mut targets = Vec::new();
+            for l in 0..count {
+                let theirs: Vec<i64> = cities.iter().filter(|c| c.0 != k && c.1 == l).map(|c| c.2).collect();
+                targets.push(if theirs.is_empty() || cx.rng.random() < 0.5 { M32 } else { cx.rng.choice(&theirs) });
+            }
+            let a = place(cx, &le_words(targets))?;
+            cx.st.write32(base + off, a);
+        }
     }
     Ok(())
 }
@@ -2550,7 +2605,7 @@ pub fn module() -> Module {
         hooks: vec![
             Hook { slot: "map_cities", when: |_, _| true, run: default_governments },
             Hook { slot: "map_cities", when: |_, _| true, run: default_units },
-            Hook { slot: "map_cities", when: |_, _| true, run: landmass_cities },
+            Hook { slot: "map_cities", when: |_, _| true, run: player_arrays },
             Hook { slot: "map_cities", when: |_, _| true, run: crate::finds::hut_defaults },
         ],
         ..Module::default()

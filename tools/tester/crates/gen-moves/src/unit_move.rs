@@ -244,6 +244,17 @@ const PLAYER_RACE: i64 = 0x20;
 const PLAYER_NEXT_NAME: i64 = 0x1308;
 const PLAYER_CITY_COUNT: i64 = 0x194;
 const CITY_GRACE: i64 = 0x58;
+const GAME_KNOWN_TECHS: i64 = 0x4F4;
+// A civilization's free techs (its vtable's get_free_tech) and a player's count of the techs it knows.
+const CIV_FREE_TECH_SLOT: i64 = 0x1C;
+const PLAYER_TECH_COUNT: i64 = 0x1A0;
+// A TFRM record's size and tech (biq/worker_job.h), and a GOOD record's tech (biq/resource.h).
+const WORKER_JOB_SIZE: i64 = 0x74;
+const WORKER_JOB_TECH: i64 = 0x48;
+const GOOD_TECH: i64 = 0x4C;
+// A government's relations toward each government (GOVT's, 3 dwords each) and their count.
+const GOV_RELATIONS: i64 = 0x19C;
+const GOV_RELATION_COUNT: i64 = 0x1B0;
 const CITY_NAME: i64 = 0x1E0;
 const CITY_TIMERS: i64 = 0x37C;
 const CITY_SPECIALISTS: i64 = 0x134;
@@ -312,6 +323,9 @@ const PLAYER_SPACESHIP: i64 = 0x15FC;
 const PLAYER_1608: i64 = 0x1608;
 const PLAYER_160C: i64 = 0x160C;
 const KEEP_SLOT: i64 = 0x18;
+// The city's AI methods that a city's capture calls (city.h's assign_citizens, ai_set_production).
+const CITY_ASSIGN_SLOT: i64 = 0x38;
+const CITY_AI_PRODUCTION_SLOT: i64 = 0x58;
 const CONVERT_SLOT: i64 = 0x14;
 const ALL_PLAYERS: usize = 32;
 const CIV_VTABLE_SLOTS: i64 = 8;
@@ -821,7 +835,15 @@ fn settle_capitals(cx: &mut Cx) {
 /// player's race then (none): the state is one the game crashes in rather than goes on from, which the tester cannot
 /// compare.
 fn flags_of_takers_without_cities(cx: &mut Cx) {
-    let Some(taker) = cx.ctx.get::<Capture>().map(|c| c.taker) else { return };
+    // The capture's taker, or where a test copies a taking a moving unit's owner, who takes a city it moves into.
+    let taker = match cx.ctx.get::<Capture>() {
+        Some(c) => c.taker,
+        None if cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::TAKE_COPY) => match cx.ctx.get::<Query>() {
+            Some(q) => q.owner,
+            None => return,
+        },
+        None => return,
+    };
     let players = cx.places["players"];
     let count_at = cx.places.get("players_city_count").map_or(players + PLAYER_SIZE * taker + PLAYER_CITY_COUNT, |g| g + PLAYER_SIZE * taker);
     let Some(race_at) = cx.places.get("players_race").copied() else { return };
@@ -829,11 +851,7 @@ fn flags_of_takers_without_cities(cx: &mut Cx) {
         return;
     }
     let Some(race) = cx.st.read_word32(race_at + PLAYER_SIZE * taker) else { return };
-    let list = cx.places["unit_list"];
-    let (Some(slots), Some(last)) = (cx.st.read_word32(list + 4), cx.st.read_word32(list + 0x10)) else { return };
-    for i in 0..=last.min(0x2000) {
-        let Some(item) = cx.st.read_word32(slots + 8 * i + 4).filter(|v| *v != 0) else { continue };
-        let u = item - ITEM;
+    for u in civ3_gen_units::finds::list_items(cx, "unit_list") {
         let flag = cx.st.read_written(u + UNIT_CAPTIVE_RACE, 1).map(|b| i64::from(b[0] as i8));
         if flag == Some(race) {
             cx.st.write(u + UNIT_CAPTIVE_TYPE, &[0xFF, 0xFF, 0xFF]);
@@ -919,7 +937,440 @@ fn explore_port(ph: &mut Phase) -> GenResult {
     Ok(())
 }
 
+/// A player's answers to the taking of a city, where a test copies one (TAKE_COPY): whether it keeps a city that comes
+/// over to it and whether it razes one it takes (its vtable's accepts_converted_city and razes_captured_city,
+/// city_capture.cpp's capture_city), the queue's (marks::unit_move::TAKE_GUESTS), as the capture's world has them, in
+/// each vtable the world's players have; and the civilizations' adjective and noun, which the taking's texts name
+/// (lose_spaceship, the capture's popups), texts of their records as a name getter gives one; and the AI's methods of
+/// the cities that it calls (city_capture.cpp's do_capture_city: the city's best defender, a unit type or none, its
+/// citizens put to work and its production chosen), answers of the queue. A slot that holds a guest of the test's
+/// keeps it.
+/// Each vtable of the objects at `objects`, its `slots` the guests named where a world left no guest there; one that a
+/// world placed shorter than the slots (a has_trait's alone) anew, with what it held, its objects pointing to it.
+fn answer_slots(cx: &mut Cx, objects: Vec<i64>, slots: &[(i64, &str)]) -> R<()> {
+    let guests: std::collections::HashSet<i64> = cx.guests.values().map(|g| g.entry()).collect();
+    let pointers: Vec<(i64, i64)> = objects.into_iter().filter_map(|o| cx.st.read_word32(o).map(|v| (o, v))).collect();
+    let mut vtables: Vec<i64> = pointers.iter().map(|p| p.1).collect();
+    vtables.sort_unstable();
+    vtables.dedup();
+    let words = (slots.iter().map(|s| s.0).max().unwrap_or(0) + 4) / 4;
+    for v in vtables {
+        let Some(&(lo, hi)) = cx.lay.used().iter().find(|(lo, hi)| *lo <= v && v < *hi) else { continue };
+        let table = if v + 4 * words <= hi {
+            v
+        } else {
+            // Only the words its own placement holds: past it are other objects'.
+            let kept: Vec<i64> =
+                (0..words).map(|w| if v + 4 * w + 4 <= hi && lo <= v { cx.st.read_word32(v + 4 * w) } else { None }.unwrap_or_else(|| cx.rng.getrandbits(32))).collect();
+            let a = place(cx, &le_words(kept))?;
+            for (o, _) in pointers.iter().filter(|p| p.1 == v) {
+                cx.st.write32(*o, a);
+            }
+            a
+        };
+        for (slot, name) in slots {
+            if cx.st.read_word32(table + slot).is_none_or(|w| !guests.contains(&w)) {
+                let e = entry(cx, name);
+                cx.st.write32(table + slot, e);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The civilizations' records: as many as the scenario's count and the players' races, which name them, that the
+/// array's placement holds (past it are other objects').
+fn civ_records(cx: &mut Cx) -> Vec<i64> {
+    let Some(civs) = cx.places.get("scenario_civilizations").and_then(|a| cx.st.read_word32(*a)) else { return Vec::new() };
+    let players = cx.places["players"];
+    let count = cx.places.get("scenario_civilization_count").and_then(|a| cx.st.read_word32(*a)).map_or(0, |v| v as i32 as i64);
+    let races = (0..32).filter_map(|k| cx.st.read_word32(players + PLAYER_SIZE * k + CAPTURE_RACE.0)).map(|r| r as i32 as i64 + 1).max();
+    let n = count.max(races.unwrap_or(0)).max(uq::CIVS).min(0x40);
+    let end = cx.lay.used().iter().find(|(lo, hi)| *lo <= civs && civs < *hi).map_or(civs, |s| s.1);
+    (0..n).map(|k| civs + CIV_SIZE * k).filter(|r| r + CIV_SIZE <= end).collect()
+}
+
+/// What a tech's unlock reads that no world made, where a test copies one (UNLOCK_COPY), as a game has it: the
+/// civilizations' free techs that a new era asks (player_techs.cpp's enter_new_era, their vtable's get_free_tech,
+/// the queue's); the worker jobs, whose road's tech the unlock asks of each city's tile (after_new_tech), the stock
+/// rules' TFRM records, and the resources a world counted, its GOOD records, their techs the world's; the techs'
+/// prerequisites the world's records and without a cycle, as the editor keeps them, which the era's test of each
+/// tech's reach walks (player_tech_reachable, which a cycle would never end); each player's count of the techs
+/// it knows (tech_count), which the unlock counts on; and its count of flag units, which a flag's spawn at its capital
+/// counts on (unit_finds.cpp's spawn_at_capital), the list's of its; who knows each tech, the players' custom leaders'
+/// texts, contacts and eras, and the cities' places.
+fn unlock_world(ph: &mut Phase) -> GenResult {
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::UNLOCK_COPY) {
+        return Ok(());
+    }
+    let records = civ_records(cx);
+    answer_slots(cx, records, &[(CIV_FREE_TECH_SLOT, "civ_free_tech")])?;
+    let techs = cx.places.get("scenario_tech_count").and_then(|a| cx.st.read_word32(*a)).map_or(0, |v| v as i32 as i64);
+    // A record's tech, one of the scenario's TECH records or none, as the editor offers them: the stock rules' records
+    // name the stock rules' techs, of which a world has fewer.
+    let of_world = |t: i64| if t < 0 || techs <= 0 { M32 } else { t % techs };
+    let count_of = |cx: &mut Cx, name: &str| cx.places.get(name).and_then(|a| cx.st.read_word32(*a)).map_or(0, |v| v as i32 as i64);
+    if cx.places.get("scenario_worker_jobs").and_then(|a| cx.st.read_word32(*a)).is_none_or(|v| v == 0) {
+        let records: Vec<Vec<u8>> = real_biq::first_file_records("TFRM").iter().map(|body| real_biq::memory("TFRM", body)).collect();
+        let mut bytes: Vec<u8> = records.iter().flatten().copied().collect();
+        for k in 0..records.len() {
+            let at = WORKER_JOB_SIZE as usize * k + WORKER_JOB_TECH as usize;
+            let t = i32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]) as i64;
+            bytes[at..at + 4].copy_from_slice(&(of_world(t) as i32).to_le_bytes());
+        }
+        let a = place(cx, &bytes)?;
+        uq::scenario_array(cx, "worker_jobs", a, records.len() as i64);
+    }
+    // A world's own worker jobs' techs too, where they name techs past its records.
+    if let Some(jobs) = cx.places.get("scenario_worker_jobs").and_then(|a| cx.st.read_word32(*a)).filter(|v| *v != 0) {
+        let end = cx.lay.used().iter().find(|(lo, hi)| *lo <= jobs && jobs < *hi).map_or(jobs, |s| s.1);
+        for k in 0..count_of(cx, "scenario_worker_job_count").min(0x40) {
+            let at = jobs + WORKER_JOB_SIZE * k + WORKER_JOB_TECH;
+            if at + 4 > end {
+                break;
+            }
+            if let Some(t) = cx.st.read_word32(at).map(|v| v as i32 as i64).filter(|t| *t >= techs) {
+                cx.st.write32(at, of_world(t));
+            }
+        }
+    }
+    // The resources' records where a world counted them but placed none, which the unlock walks for those of the tech
+    // (player_techs.cpp's unlock: the trade network's resources recomputed), the stock rules' first.
+    let goods = count_of(cx, "scenario_good_count");
+    if goods > 0 && cx.places.get("scenario_goods").and_then(|a| cx.st.read_word32(*a)).is_none_or(|v| v == 0) {
+        let records: Vec<Vec<u8>> = real_biq::first_file_records("GOOD").iter().map(|body| real_biq::memory("GOOD", body)).collect();
+        if !records.is_empty() {
+            let mut bytes = Vec::new();
+            for k in 0..goods as usize {
+                let mut r = records[k % records.len()].clone();
+                let t = i32::from_le_bytes([r[GOOD_TECH as usize], r[GOOD_TECH as usize + 1], r[GOOD_TECH as usize + 2], r[GOOD_TECH as usize + 3]]) as i64;
+                r[GOOD_TECH as usize..GOOD_TECH as usize + 4].copy_from_slice(&(of_world(t) as i32).to_le_bytes());
+                bytes.extend(r);
+            }
+            let a = place(cx, &bytes)?;
+            cx.st.write32(cx.places["scenario_goods"], a);
+        }
+    }
+    let at_techs = cx.places.get("scenario_techs").and_then(|a| cx.st.read_word32(*a)).filter(|a| *a != 0);
+    if let Some(base) = at_techs.filter(|_| techs > 0) {
+        // Each record's era, one of the scenario's, which the test of a new era asks of each tech (player_advance_era),
+        // where a world placed the record without one, and its prerequisites, which the test's reach walks.
+        let eras = count_of(cx, "scenario_era_count").max(1);
+        let end = cx.lay.used().iter().find(|(lo, hi)| *lo <= base && base < *hi).map_or(base, |s| s.1);
+        for t in 0..techs {
+            let at = base + TECH_SIZE * t + TECH_ERA;
+            if at + 4 <= end && !cx.st.contains_write(at) {
+                let era = cx.rng.randrange_to(eras.min(4));
+                cx.st.write32(at, era);
+            }
+            // And its prerequisites where a world gave none: none mostly, now and then an earlier tech.
+            for k in 0..4 {
+                let at = base + TECH_SIZE * t + TECH_PREREQS + 4 * k;
+                if at + 4 <= end && !cx.st.contains_write(at) {
+                    let p = if t > 0 && cx.rng.random() < 0.3 { cx.rng.randrange_to(t) } else { M32 };
+                    cx.st.write32(at, p);
+                }
+            }
+        }
+        // Each prerequisite one of the records or none, as the editor offers them.
+        for t in 0..techs {
+            for k in 0..4 {
+                let at = base + TECH_SIZE * t + TECH_PREREQS + 4 * k;
+                if cx.st.read_word32(at).is_some_and(|p| (p as i32 as i64) >= techs) {
+                    cx.st.write32(at, M32);
+                }
+            }
+        }
+        // Each prerequisite that closes a cycle (an edge back to a tech its walk is in) none.
+        let prereq = |cx: &mut Cx, t: i64, k: i64| cx.st.read_word32(base + TECH_SIZE * t + TECH_PREREQS + 4 * k).map(|v| v as i32 as i64);
+        let mut state = vec![0u8; techs as usize];
+        for root in 0..techs {
+            if state[root as usize] != 0 {
+                continue;
+            }
+            let mut stack = vec![(root, 0i64)];
+            state[root as usize] = 1;
+            while let Some(&(t, k)) = stack.last() {
+                if k == 4 {
+                    state[t as usize] = 2;
+                    stack.pop();
+                    continue;
+                }
+                stack.last_mut().unwrap().1 += 1;
+                let Some(p) = prereq(cx, t, k).filter(|p| (0..techs).contains(p)) else { continue };
+                match state[p as usize] {
+                    0 => {
+                        state[p as usize] = 1;
+                        stack.push((p, 0));
+                    }
+                    1 => cx.st.write32(base + TECH_SIZE * t + TECH_PREREQS + 4 * k, M32),
+                    _ => {}
+                }
+            }
+        }
+    }
+    known_techs(cx)?;
+    leader_texts(cx);
+    let players = cx.places["players"];
+    // The players' contacts with each other (player.h's contact, its bit 1 both ways), which the free tech of
+    // Philosophy's kind and the eras' counts of contacts ask (diplomacy.cpp's contact_count), where no world made them,
+    // as a game's players meet: the other side's bit where one side has it.
+    let contacts = invariants::contacts(cx.rng, &mut |_| 0, 0.75, 32);
+    for p in 0..32usize {
+        for q in 0..32usize {
+            let at = players + PLAYER_SIZE * p as i64 + invariants::PLAYER_CONTACT + 4 * q as i64;
+            if cx.st.contains_write(at) {
+                continue;
+            }
+            let back = cx.st.read_word32(players + PLAYER_SIZE * q as i64 + invariants::PLAYER_CONTACT + 4 * p as i64);
+            let v = back.map_or(contacts[p][q], |b| b & invariants::CONTACT);
+            cx.st.write32(at, if p == q { 0 } else { v });
+        }
+    }
+    // The cities' places where a world gave a listed city none: a tile of the map, as every city has one, which the
+    // unlock's upgrade of each city's tile asks (after_new_tech's set_flags at the city).
+    if let Some(m) = cx.ctx.world_map.clone() {
+        for city in civ3_gen_units::finds::list_items(cx, "city_list") {
+            let own = cx.lay.used().iter().any(|(lo, hi)| *lo <= city && city + CITY_X + 4 <= *hi);
+            if own && !cx.st.contains_write(city + CITY_X) && !cx.st.contains_write(city + CITY_X + 2) {
+                let y = cx.rng.randrange_to(m.height);
+                let x = (cx.rng.randrange_to(m.width) & !1) | (y & 1);
+                cx.st.write(city + CITY_X, &shorts(x, y));
+            }
+        }
+    }
+    let game = cx.places["game"];
+    let known = cx.st.read_word32(game + GAME_KNOWN_TECHS).filter(|a| *a != 0);
+    // Its era, one of the scenario's, which the unlock's test of a new era compares (player_advance_era).
+    let eras = count_of(cx, "scenario_era_count").max(1);
+    for k in 0..32 {
+        let at = players + PLAYER_SIZE * k + PLAYER_ERA;
+        if !cx.st.contains_write(at) {
+            let era = cx.rng.randrange_to(eras.min(4));
+            cx.st.write32(at, era);
+        }
+    }
+    let units = civ3_gen_units::finds::list_items(cx, "unit_list");
+    let r = cx.ctx.get::<UnitRules>().copied();
+    for k in 0..32 {
+        let at = players + PLAYER_SIZE * k;
+        if let (Some(known), false) = (known, cx.st.contains_write(at + PLAYER_TECH_COUNT)) {
+            let n = (0..techs).filter(|t| cx.st.read_word32(known + 4 * t).is_some_and(|m| m >> (k & 31) & 1 != 0)).count() as i64;
+            cx.st.write32(at + PLAYER_TECH_COUNT, n);
+        }
+        if !cx.st.contains_write(at + PLAYER_FLAG_UNITS) {
+            let mut flags = 0;
+            for u in &units {
+                if cx.st.read_word32(u + uq::UNIT_OWNER) != Some(k) {
+                    continue;
+                }
+                let Some(r) = r else { continue };
+                let t = cx.st.read_word32(u + uq::UNIT_TYPE).unwrap_or(0);
+                if cx.st.read_word32(r.types + uq::TYPE_SIZE * t + uq::TYPE_ABILITIES).is_some_and(|a| a >> uq::FLAG_UNIT & 1 != 0) {
+                    flags += 1;
+                }
+            }
+            cx.st.write32(at + PLAYER_FLAG_UNITS, flags);
+        }
+    }
+    Ok(())
+}
+
+fn take_answers(ph: &mut Phase) -> GenResult {
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::TAKE_COPY) {
+        return Ok(());
+    }
+    let players = cx.places["players"];
+    answer_slots(cx, (0..32).map(|k| players + PLAYER_SIZE * k).collect(), &[(CONVERT_SLOT, "thiscall1"), (KEEP_SLOT, "thiscall1")])?;
+    let records = civ_records(cx);
+    answer_slots(cx, records, &[(CIV_ADJECTIVE_SLOT as i64, "getter"), (CIV_NOUN_SLOT as i64, "getter")])?;
+    let cities = civ3_gen_units::finds::list_items(cx, "city_list");
+    answer_slots(cx, cities, &[(DEFENDER_SLOT, "thiscall2_type"), (CITY_ASSIGN_SLOT, "thiscall1"), (CITY_AI_PRODUCTION_SLOT, "thiscall1")])?;
+    Ok(())
+}
+
+/// What a city's taking or change of owner reads that no world made, where a test copies one (TAKE_COPY, CAPTURE_COPY),
+/// as the capture's world (capture) has it: the buildings' names and civilopedia entries, which its texts name, and
+/// their culture, which the taker's culture takes (city_capture.cpp's capture_city, do_capture_city); the players'
+/// custom leader's name, noun and adjective, none mostly as a game's are, and gender, which its texts choose by
+/// (ruler_title), and the cities others took from them, which the capture counts; the civilizations' leaders' genders
+/// (ruler_title); and the cities' grace before their people may go over (city_set_flip_grace, which the taking sets on
+/// the cities around), as founding and a flip leave it, their culture levels and animations; and who knows each tech.
+fn take_world(ph: &mut Phase) -> GenResult {
+    use civ3_gen_stubs::marks::unit_move::{CAPTURE_COPY, TAKE_COPY};
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(TAKE_COPY) && !cx.guests.contains_key(CAPTURE_COPY) {
+        return Ok(());
+    }
+    // A field of the object at `base` that its own placement holds and no world wrote.
+    let unset_in = |cx: &mut Cx, base: i64, at: i64, bytes: &[u8]| {
+        let own = cx.lay.used().iter().any(|(lo, hi)| *lo <= base && at + bytes.len() as i64 <= *hi);
+        if own && !cx.st.contains_write(at) {
+            cx.st.write(at, bytes);
+        }
+    };
+    let unset = |cx: &mut Cx, at: i64, bytes: &[u8]| {
+        if !cx.st.contains_write(at) {
+            cx.st.write(at, bytes);
+        }
+    };
+    let count = cx.places.get("scenario_building_count").and_then(|a| cx.st.read_word32(*a)).map_or(0, |v| v as i32 as i64);
+    if let Some(buildings) = cx.places.get("scenario_buildings").and_then(|a| cx.st.read_word32(*a)).filter(|_| count > 0) {
+        for b in 0..count.min(0x100) {
+            let at = buildings + cq::BUILDING_SIZE * b;
+            unset_in(cx, at, at + BUILDING_NAME, &name_field(format!("Building {b}").as_bytes()));
+            unset_in(cx, at, at + BUILDING_CIVILOPEDIA, &name_field(format!("BLDG_{b}").as_bytes()));
+            let culture = cx.rng.choice(&[0, 0, 1, 3]);
+            unset_in(cx, at, at + BUILDING_CULTURE, &dwords(&[culture]));
+        }
+    }
+    let players = cx.places["players"];
+    leader_texts(cx);
+    for k in 0..PLAYERS {
+        let lost = cx.rng.choice(&[0, 0, 1, 2, 4]);
+        unset(cx, players + PLAYER_SIZE * k + PLAYER_LOST, &dwords(&[lost]));
+    }
+    if let Some(civs) = cx.places.get("scenario_civilizations").and_then(|a| cx.st.read_word32(*a)) {
+        for k in 0..uq::CIVS {
+            let gender = cx.rng.choice(&[0, 0, 1]);
+            unset_in(cx, civs + CIV_SIZE * k, civs + CIV_SIZE * k + CIV_LEADER_GENDER, &dwords(&[gender]));
+        }
+    }
+    for city in civ3_gen_units::finds::list_items(cx, "city_list") {
+        let grace = cx.rng.choice(&[0, 0, 1, 5, 10, -1]);
+        unset_in(cx, city, city + CITY_GRACE, &dwords(&[grace]));
+        // Its culture level (1 to 6, its borders' radius), which the taking recomputes (city_recompute_cultural_level).
+        let level = cx.rng.choice(&[1, 2, 4, 6]);
+        unset_in(cx, city, city + CITY_LEVEL, &dwords(&[level]));
+        // Its animation (none, or a kind as the capture's world gives), which the taking releases
+        // (city_capture.cpp's release_animation).
+        let animation = cx.rng.choice(&[0, 0, 1, 2]);
+        unset_in(cx, city, city + CITY_ANIMATION, &dwords(&[animation]));
+    }
+    // The CULT records (conquests.biq's, as a game of the default rules has them) and the players' culture, which the
+    // taken city's citizens' resistance weighs (citizens.cpp's update_resistance, culture_opinion's record), where no
+    // world made them.
+    if cx.places.get("scenario_cultures").and_then(|a| cx.st.read_word32(*a)).is_none_or(|v| v == 0) {
+        let records: Vec<Vec<u8>> = real_biq::first_file_records("CULT").iter().map(|body| real_biq::memory("CULT", body)).collect();
+        let bytes: Vec<u8> = records.iter().flatten().copied().collect();
+        let a = place(cx, &bytes)?;
+        uq::scenario_array(cx, "cultures", a, records.len() as i64);
+        let ratio = |r: &Vec<u8>| i32::from_le_bytes([r[0x48], r[0x49], r[0x4A], r[0x4B]]) as i64;
+        let lowest = (0..records.len()).min_by_key(|k| ratio(&records[*k])).map_or(-1, |k| k as i64);
+        if let Some(&sc) = cx.places.get("scenario") {
+            let low = if lowest >= 0 { ratio(&records[lowest as usize]) } else { 0 };
+            unset_in(cx, sc, sc + SCENARIO_LOWEST_CULTURE_RATIO, &dwords(&[low, lowest]));
+        }
+    }
+    let culture_global = cx.places.get("players_culture").copied();
+    for k in 0..32 {
+        let total = cx.rng.choice(&[0, 0, 5, 40, 100, 1000, 30000]);
+        unset(cx, players + PLAYER_SIZE * k + PLAYER_CULTURE_TOTAL, &dwords(&[total]));
+        if let Some(g) = culture_global {
+            unset(cx, g + PLAYER_SIZE * k + 0x20, &dwords(&[total]));
+        }
+    }
+    // The governments' relations toward each other (GOVT's, as many as the records, biq's reader), of small
+    // modifiers as the moves' world's (the editor's range), which the resistance adds (update_resistance), where a
+    // record has none; and every player's government one of the records.
+    let gov_count = cx.places.get("scenario_government_count").and_then(|a| cx.st.read_word32(*a)).map_or(GOVERNMENTS, |v| v as i32 as i64);
+    if let Some(govs) = cx.places.get("scenario_governments").and_then(|a| cx.st.read_word32(*a)).filter(|g| *g != 0 && gov_count > 0) {
+        for g in 0..gov_count {
+            let at = govs + GOVERNMENT_SIZE * g;
+            // Whether it resettles a taken city's people (the taking asks of the taker's, do_capture_city), now and then.
+            let resettles = cx.rng.choice(&[0, 0, 0, 1]);
+            unset_in(cx, at, at + GOVERNMENT_RESETTLES, &dwords(&[resettles]));
+            let rows = cx.st.read_word32(at + GOV_RELATIONS);
+            let placed = rows.is_some_and(|r| cx.lay.used().iter().any(|(lo, hi)| *lo <= r && r + 12 * gov_count <= *hi));
+            if placed {
+                continue;
+            }
+            let words: Vec<i64> = (0..gov_count).flat_map(|_| [0, 0, cx.rng.choice(&[-10, -5, 0, 0, 5])]).collect();
+            let a = place(cx, &le_words(words))?;
+            cx.st.write32(at + GOV_RELATIONS, a);
+            cx.st.write32(at + GOV_RELATION_COUNT, gov_count);
+        }
+        let government_global = cx.places.get(CAPTURE_GOVERNMENT.1).copied();
+        for k in 0..32 {
+            for at in [Some(players + PLAYER_SIZE * k + CAPTURE_GOVERNMENT.0), government_global.map(|g| g + PLAYER_SIZE * k)].into_iter().flatten() {
+                let g = match cx.st.read_word32(at) {
+                    Some(g) if (0..gov_count).contains(&(g as i32 as i64)) => continue,
+                    Some(g) => (g as i32 as i64).rem_euclid(gov_count),
+                    None => cx.rng.randrange_to(gov_count),
+                };
+                cx.st.write32(at, g);
+            }
+        }
+    }
+    // Who knows each tech, which the culture of the taken city's buildings asks of their obsolescence
+    // (city_culture.cpp's earns).
+    known_techs(cx)?;
+    Ok(())
+}
+
+/// The players' custom leader's name, noun and adjective, none mostly as a game's are, and gender, which a tech's or a
+/// city's texts choose by (ruler_title), where no world wrote them.
+fn leader_texts(cx: &mut Cx) {
+    let players = cx.places["players"];
+    for k in 0..PLAYERS {
+        let at = players + PLAYER_SIZE * k;
+        for off in [PLAYER_CUSTOM_NAME, PLAYER_CUSTOM_NOUN, PLAYER_CUSTOM_ADJECTIVE] {
+            let text: &[u8] = if cx.rng.random() < 0.2 { b"Custom\0" } else { b"\0" };
+            if !cx.st.contains_write(at + off) {
+                cx.st.write(at + off, text);
+            }
+        }
+        let gender = cx.rng.randrange_to(2);
+        if !cx.st.contains_write(at + PLAYER_CUSTOM_GENDER) {
+            cx.st.write32(at + PLAYER_CUSTOM_GENDER, gender);
+        }
+    }
+}
+
+/// Who knows each tech (game.h's per_tech_1, a bit a player, one per TECH record): every record's, those a world left
+/// unwritten some players' as a game's are.
+fn known_techs(cx: &mut Cx) -> R<()> {
+    let techs = cx.places.get("scenario_tech_count").and_then(|a| cx.st.read_word32(*a)).map_or(0, |v| v as i32 as i64);
+    let game = cx.places["game"];
+    if let Some(known) = cx.st.read_word32(game + GAME_KNOWN_TECHS).filter(|a| *a != 0 && techs > 0) {
+        if (0..techs).any(|t| !cx.st.contains_write(known + 4 * t)) {
+            let words: Vec<i64> = (0..techs)
+                .map(|t| cx.st.read_word32(known + 4 * t).unwrap_or_else(|| cx.rng.getrandbits(PLAYERS as u32)))
+                .collect();
+            let a = place(cx, &dwords(&words))?;
+            cx.st.write32(game + GAME_KNOWN_TECHS, a);
+        }
+    }
+    Ok(())
+}
+
+
+/// A capture's players' counts of cities, the list's of theirs, as the game keeps them (city_capture.cpp's
+/// do_capture_city moves one from the loser to the taker): a count above the list's would leave the loser of its last
+/// listed city with cities and no capital, where a flag of its race going home asks its capital's place
+/// (unit_finds.cpp's spawn_at_capital) and the original reads a city that is not there.
+fn capture_counts(cx: &mut Cx) {
+    if cx.ctx.get::<Capture>().is_none() {
+        return;
+    }
+    let players = cx.places["players"];
+    let count_global = cx.places.get(CAPTURE_CITY_COUNT.1).copied();
+    let owners: Vec<i64> = civ3_gen_units::finds::list_items(cx, "city_list")
+        .into_iter()
+        .filter_map(|c| cx.st.read_written(c + CITY_OWNER, 1).map(|b| b[0] as i64))
+        .collect();
+    for k in 0..PLAYERS {
+        let n = owners.iter().filter(|o| **o == k).count() as i64;
+        for at in [Some(players + PLAYER_SIZE * k + CAPTURE_CITY_COUNT.0), count_global.map(|g| g + PLAYER_SIZE * k)].into_iter().flatten() {
+            cx.st.write32(at, n);
+        }
+    }
+}
+
 fn settle_capitals_hook(ph: &mut Phase) -> GenResult {
+    capture_counts(ph.cx);
     settle_capitals(ph.cx);
     flags_of_takers_without_cities(ph.cx);
     Ok(())
@@ -1074,7 +1525,12 @@ fn finds(cx: &mut Cx, popup_room: i64) -> R<()> {
     let mut spawned = Sparse::new(uq::FULL_UNIT_SIZE as usize);
     world::unit_init(&mut spawned);
     spawned.put(0x38D, &[0]);
-    spawned.put_u32(uq::UNIT_TYPE as usize, cx.rng.randrange_to(r.n));
+    // Of a type that is no army: the game spawns an army only to load a leader into it (unit_life.cpp's form_army),
+    // and an empty one in a battle divides by its units (unit_army_fighter, 0x005bcee8).
+    let armies = query(cx.ctx).armies;
+    let kinds: Vec<i64> = (0..r.n).filter(|t| !armies.contains(t)).collect();
+    let kind = if kinds.is_empty() { cx.rng.randrange_to(r.n) } else { cx.rng.choice(&kinds) };
+    spawned.put_u32(uq::UNIT_TYPE as usize, kind);
     spawned.put_u32(uq::UNIT_OWNER as usize, cx.rng.randrange_to(PLAYERS));
     let a = place_sparse(cx, &spawned)?;
     cx.st.write32(SPAWNED_UNIT, a);
@@ -1170,7 +1626,11 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     }
     let uid = ids.iter().find(|e| e.1 == u).expect("the unit among its world's").0;
     let mut escortee: Vec<(i64, i64)> = ids.iter().map(|e| (e.0, -1)).collect();
-    let others: Vec<i64> = ids.iter().map(|e| e.0).filter(|i| *i != uid).collect();
+    // None of an army's units, which go where the army goes (unit_move.cpp's move of its passengers) and fight in it
+    // (unit_army_fighter): an escort's step would take one from it.
+    let army_ids: Vec<i64> = ids.iter().filter(|(_, v)| q.armies.contains(&read32(cx.st, v + uq::UNIT_TYPE))).map(|e| e.0).collect();
+    let in_army: Vec<i64> = ids.iter().filter(|(_, v)| army_ids.contains(&(read32(cx.st, v + uq::UNIT_CONTAINER) as i32 as i64))).map(|e| e.0).collect();
+    let others: Vec<i64> = ids.iter().map(|e| e.0).filter(|i| *i != uid && !in_army.contains(i)).collect();
     let mut chain = Vec::new();
     if !others.is_empty() && cx.rng.random() < 0.3 {
         let k = (others.len() as i64).min(cx.rng.choice(&[1, 1, 2])) as usize;
@@ -2468,9 +2928,10 @@ fn found(cx: &mut Cx) -> R<()> {
         // eval_tile_vulnerability) by the battle's odds, which divide by the attack and the defender's defence
         // (fighter_odds, 0x004a11c1), so a game whose rules gave such a unit none crashes as it meets a unit of no
         // defence: a state the game crashes in rather than goes on from, which the tester cannot compare.
+        // An army's are its units' (and an empty one has none: unit_queries' world).
         let q = query(cx.ctx);
         let at = unit_rules(cx.ctx).types + uq::TYPE_SIZE * q.unit_type + uq::TYPE_ATTACK;
-        if read32(cx.st, at) == 0 {
+        if !q.army && read32(cx.st, at) == 0 {
             cx.st.write32(at, 1);
         }
     }
@@ -4764,6 +5225,9 @@ pub fn module() -> Module {
             Hook { slot: "map_cities", when: |_, _| true, run: move_citizens },
             Hook { slot: "map_cities", when: |_, _| true, run: move_popup },
             Hook { slot: "map_cities", when: |_, _| true, run: explore_port },
+            Hook { slot: "map_cities", when: |_, _| true, run: take_answers },
+            Hook { slot: "map_cities", when: |_, _| true, run: take_world },
+            Hook { slot: "map_cities", when: |_, _| true, run: unlock_world },
         ],
         // The moves' terrain changes ask the territory's map's lookups.
         copies: vec![CopyRule { slot: "territory", names: &[], bases: FIRST }],

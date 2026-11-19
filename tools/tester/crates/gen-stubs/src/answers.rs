@@ -622,7 +622,7 @@ const BOOLS: &[&str] = &[
     "player_ai_offer_embargo", "player_ai_propose_trade", "player_ai_would_meet_with", "player_ai_make_up_deal",
     "player_ai_propose_loan", "player_ai_propose_passage", "player_ai_peace_terms", "player_ai_crowded_by",
     "player_capitals_share_landmass", "player_can_build_improvement",
-    "player_can_build_unit", "player_can_do_worker_job", "player_can_import_from", "player_capture_city",
+    "player_can_build_unit", "player_can_do_worker_job", "player_can_import_from",
     "player_exchanges_resource_with", "player_has_resources_for_job", "player_has_wonder", "player_imports_resource",
     "player_in_game", "player_is_enemy_unit", "player_roll_to_declare_war", "player_trade_route_to",
     "player_uses_received_resource", "player_would_trade_tech", "science_advisor_advice", "screens_busy",

@@ -40,6 +40,9 @@ const PLAYER_IN_PRODUCTION: i64 = 0x148;
 const PLAYER_MILITARY_UNITS: i64 = 0x190;
 const PLAYER_CITY_COUNT: i64 = 0x194;
 const PLAYER_CAPITAL: i64 = 0x2C;
+// A civilization's vtable's slots (biq/civilization.h), and its adjective's and noun's.
+const CIV_VTABLE_SLOTS: i64 = 8;
+const CIV_TEXT_SLOTS: [usize; 2] = [0x08, 0x18];
 const PLAYER_TYPE_COUNTS: i64 = 0x15F0;
 // A city's owner (city.h, a byte); a unit's flag's race (unit.h, a byte), and the game's flags of the flag games.
 const CITY_OWNER: i64 = 0x28;
@@ -258,8 +261,20 @@ pub fn hut_defaults(ph: &mut Phase) -> GenResult {
             uq::scenario_array(cx, "civilizations", a, n);
             a
         };
-        let has_trait = match cx.guests.get("thiscall1") {
-            Some(g) => Some(place(cx, &le_words([g.entry()]))?),
+        // Its vtable whole (biq/civilization.h's slots): has_trait the queue's, its adjective's and noun's getters
+        // the record's texts where the test has them (a taking's texts name them: gen-moves' take_answers), the
+        // others as the world's.
+        let has_trait = match cx.guests.get("thiscall1").map(|g| g.entry()) {
+            Some(entry) => {
+                let mut words: Vec<i64> = (0..CIV_VTABLE_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+                words[0] = entry;
+                if let Some(getter) = cx.guests.get("getter").map(|g| g.entry()) {
+                    for slot in CIV_TEXT_SLOTS {
+                        words[slot / 4] = getter;
+                    }
+                }
+                Some(place(cx, &le_words(words))?)
+            }
             None => None,
         };
         for k in 0..n {
@@ -287,6 +302,22 @@ pub fn hut_defaults(ph: &mut Phase) -> GenResult {
         for k in 0..32 {
             unset32(cx, g + PLAYER_SIZE * k, |_| if k == 0 { 0 } else { 1 + (k - 1) % (civs - 1) });
         }
+    }
+    // The players in the game: the barbarians and a civilization at least, as every game has them (the phase world's
+    // rule), which a hut's mercenaries divide the game's cities among (player_hut_outcome, 0x0055ba17: by the others).
+    if let Some(bits) = written32(cx, game + GAME_PLAYERS).map(|b| b & M32).filter(|b| b.count_ones() < 2 || b & 1 == 0) {
+        // A civilization of a player that has a race: one with none plays in no game (player_start's slot no one plays),
+        // nor the phase's player, whose slot a start may leave out (city_turn's start-race).
+        let mut civs = Vec::new();
+        let phase = cx.ctx.phase_id;
+        for k in (1..uq::PLAYERS).filter(|k| phase != Some(*k)) {
+            let at = race_at.map_or(players + PLAYER_SIZE * k + 0x20, |g| g + PLAYER_SIZE * k);
+            if written32(cx, at).is_some_and(|r| (r as i32) >= 0) {
+                civs.push(k);
+            }
+        }
+        let civ = if bits & !1 != 0 || civs.is_empty() { None } else { Some(cx.rng.choice(&civs)) };
+        cx.st.write32(game + GAME_PLAYERS, bits | 1 | civ.map_or(0, |k| 1 << k));
     }
     race_search(cx, game, race_at);
     capitals(cx, players);

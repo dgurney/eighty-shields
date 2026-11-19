@@ -2315,6 +2315,48 @@ fn gui_point(cx: &mut Cx, axis: usize, edge: Option<usize>) -> i64 {
 }
 
 /// Put a listed city on an on-map lookup's tile, as founding does.
+/// The main screen's city of its city modes (main_screen.h's mode_city) one the city list holds after the worlds, as a
+/// game's is, where a world gave none or chose it of its query's cities, of which a later world's list may hold fewer (unit_move's
+/// found), and a network game's action looks it up unchecked (main_screen_perform_action, 0x004e738c).
+fn mode_city(p: &mut Phase) -> Result<(), GenError> {
+    let Some(j) = p.args.iter().position(|(_, k)| k.base == "main-screen-keys") else { return Ok(()) };
+    let screen = p.vals[j].int();
+    let cx = &mut *p.cx;
+    let list = cx.places["city_list"];
+    let (Some(slots), Some(last)) = (cx.st.read_word32(list + 4), cx.st.read_word32(list + 0x10)) else { return Ok(()) };
+    let room = civ3_gen_units::finds::slot_room(cx, slots);
+    let ids: Vec<i64> = (0..=(last as i32 as i64).min(room - 1)).filter(|i| cx.st.read_word32(slots + 8 * i + 4).is_some_and(|v| v != 0)).collect();
+    let at = screen + 0x4EAC;
+    let city = cx.st.read_word32(at).map(|v| v as i32 as i64);
+    if !ids.is_empty() && city.is_none_or(|c| !ids.contains(&c)) {
+        let k = city.map_or(0, |c| c.unsigned_abs() as usize) % ids.len();
+        cx.st.write(at, &d(ids[k]));
+    }
+    Ok(())
+}
+
+/// With no city, the screen is in neither rally point's mode (20, 21), which only a city's menu enters, of the city
+/// (main_screen.cpp's city commands 14 and 15): a click on a tile carries out another of the test's modes. Before the
+/// arguments are written (the slot of jgl, the last of the worlds').
+fn mode_without_city(p: &mut Phase) -> Result<(), GenError> {
+    if p.name != "main_screen_perform_action" {
+        return Ok(());
+    }
+    let Some(Val::Int(mode)) = p.vals.get(1).cloned() else { return Ok(()) };
+    if mode != 20 && mode != 21 {
+        return Ok(());
+    }
+    let cx = &mut *p.cx;
+    let list = cx.places["city_list"];
+    let (Some(slots), Some(last)) = (cx.st.read_word32(list + 4), cx.st.read_word32(list + 0x10)) else { return Ok(()) };
+    let room = civ3_gen_units::finds::slot_room(cx, slots);
+    let any = (0..=(last as i32 as i64).min(room - 1)).any(|i| cx.st.read_word32(slots + 8 * i + 4).is_some_and(|v| v != 0));
+    if !any {
+        p.vals[1] = Val::Int(1 + p.index.rem_euclid(19));
+    }
+    Ok(())
+}
+
 fn map_cities(p: &mut Phase) -> Result<(), GenError> {
     let coordinate = |base: &str| p.args.iter().zip(p.vals.iter()).filter(|((_, k), _)| k.base == base).last().unwrap().1.int();
     let (x, y) = (coordinate("map-x"), coordinate("map-y"));
@@ -3399,6 +3441,10 @@ pub fn module() -> Module {
     });
     // The kinds whose lists the name lists' copies are in.
     m.copies = vec![CopyRule { slot: "scenario_list", names: &[], bases: &["popup-texts", "name-list", "name-list-arena", "list-box", "list-box-base"] }];
-    m.hooks = vec![Hook { slot: "map_cities", when: |name, _| matches!(name, "city_at" | "main_screen_right_click_tile"), run: map_cities }];
+    m.hooks = vec![
+        Hook { slot: "map_cities", when: |name, _| matches!(name, "city_at" | "main_screen_right_click_tile"), run: map_cities },
+        Hook { slot: "map_cities", when: |_, _| true, run: mode_city },
+        Hook { slot: "jgl", when: |name, _| name == "main_screen_perform_action", run: mode_without_city },
+    ];
     m
 }

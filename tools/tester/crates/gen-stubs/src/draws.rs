@@ -206,10 +206,6 @@ pub const DRAWS: &[Draw] = &[
     d("player_create_city", "rand", Custom(founded),
         "where it answers a city: the city's animation (city_base_construct, animation_construct's draw at \
          0x00402270), then its set-up's (city_set_up: its units' animations, its buildings' popups)"),
-    d("player_unlock_technology", "rand", Several(8),
-        "a new era's leader title (government_leader_title's draw where the record has titles to choose from) and \
-         the free tech's and the governments' popups: as the eras, governments and techs the world does not hold \
-         decide"),
     d("player_roll_to_declare_war", "game", Custom(outside_network),
         "one draw outside a network game, of its rank's (attitude.cpp:301, players::roll_to_declare_war); none in \
          one, which adds half the rank instead"),
@@ -266,6 +262,15 @@ pub const DRAWS: &[Draw] = &[
     d("city_show_production_done", "rand", Bit(RAND_BIT, 1),
         "its popup's leader title in every call (city_wonders.cpp:188): one draw where the owner's government's record \
          has titles to choose from (government_leader_title's), which the callers' worlds do not hold"),
+    d("city_zoom_to", "rand", Several(8),
+        "the city screen it opens (city_orders.cpp's zoom_to, city_form.cpp's city_form_show): the main screen's \
+         centring on the city and the animator's run, whose map and effects draw (tile_start_effect, screen_shake \
+         behind the animator's shaking byte), and the screen's run until the person closes it: as many as the \
+         person's time on the screen"),
+    d("player_choose_research", "rand", Custom(person_research),
+        "only a person's choice outside the diplomacy screen and a network game (player_research.cpp:427): its \
+         popup's leader title and the era's researcher's name, a draw each where their records have several to \
+         choose from (government_leader_title's, scenario_researcher_name's), then the popup the person chooses on"),
     d("main_screen_disorder_report", "rand", Bit(RAND_BIT, 1),
         "its report's leader title (main_screen_reports.cpp:57) for a city in disorder of the screen's player outside \
          a network game: one draw where the government's record has titles to choose from (government_leader_title's)"),
@@ -274,22 +279,6 @@ pub const DRAWS: &[Draw] = &[
          its culture's flip, pollution, disease, meltdown, production and the units it makes, its disorder (the \
          draws of citizen_assimilate, city_grow, city_culture_flip, city_spawn_pollution, city_disease, city_meltdown, \
          city_do_production, city_disorder, city_produce_units): as many as the city's state gives"),
-    // Players.
-    d("player_unlock_technology", "game", Custom(unlock),
-        "one draw for a scientific leader, exactly where its arguments and the game decide it: a tech below the count \
-         that it lacks and no other player knows, researched, after the first turn, in a game of science leaders \
-         (player_techs.cpp:278-290); then, as the bit says, what follows: the leader's unit spawned \
-         (player_spawn_unit's), the eras entered (era_free_tech's draw, player_techs.cpp:508; the barbarians' \
-         uprising's camps), a government chosen and its resettlement (player_techs.cpp:334-344: city_remove_population \
-         a citizen), the free tech given (player_techs.cpp:371, its own unlock)"),
-    d("player_capture_city", "game", Several(8),
-        "the barbarians' raid takes a citizen (city_capture.cpp:322, city_remove_population's draw) and its raider \
-         goes (unit_despawn's); another's capture can raze the city (city_raze: a draw a citizen), take a citizen and \
-         its buildings on the way (player_do_capture_city), and end its owner (player_check_elimination, \
-         city_capture.cpp:278: its razes and units): as many as the city and the players give"),
-    d("player_capture_city", "rand", Several(8),
-        "its popups' leader titles (government_leader_title's draw, city_capture.cpp's ruler_title) and, where it \
-         ends the owner, the notice or the game's end (main_screen_civ_destroyed, game_end): one a popup"),
     d("player_create_city", "game", Custom(founded),
         "the city it founds (where the stub answers one: bit 0 of the answer clear, or a world that always makes \
          one) has one citizen, whose init draws once (city_founding.cpp:547, \
@@ -465,20 +454,6 @@ fn embargo(generator: &str) -> Vec<String> {
 // argument's low byte), after the first turn in a game of science leaders (Game+0x54, +0x24's 0x40000;
 // the mask of who knows each tech at Game+0x4f4, the players' ids at players_id); then the rest by
 // the bit.
-fn unlock(generator: &str) -> Vec<String> {
-    let mut out = l_owned(&["push eax", "push edx", "push esi", "push ebx", "mov eax, dword ptr [esp+20]",
-        "cmp eax, dword ptr [{scenario_tech_count}]", "jae 79f", "cmp byte ptr [esp+24], 0", "je 79f",
-        "cmp dword ptr [{game}+0x54], 0", "jle 79f", "test dword ptr [{game}+0x24], 0x40000", "jz 79f",
-        "mov edx, dword ptr [{game}+0x4f4]", "mov edx, dword ptr [edx+eax*4]", "mov ebx, dword ptr [ecx+0x1c]",
-        "bt edx, ebx", "jc 79f", "mov esi, {players_id}", "push ecx", "mov ecx, 31", "78:",
-        &format!("add esi, {:#x}", crate::marks::map_scenario::PLAYER_SIZE), "mov eax, dword ptr [esi]",
-        "cmp eax, ebx", "je 77f", "bt edx, eax", "jc 76f", "77:", "dec ecx", "jnz 78b", "pop ecx"]);
-    out.extend(game_draws(1));
-    out.extend(l_owned(&["jmp 79f", "76:", "pop ecx", "79:", "pop ebx", "pop esi", "pop edx", "pop eax"]));
-    out.extend(some(generator, 8));
-    out
-}
-
 // The founded city's citizen and its set-up's by the bit, where the stub answers a city, as its
 // body decides: the world's (HUT_CITY, where it is an object of the state) where bit 0 of the
 // queue's value is clear or the world always makes one (CITY_MADE).
@@ -513,6 +488,18 @@ fn spawned_hut(generator: &str) -> Vec<String> {
         "mov eax, {dummy_tile}", "76:", "pop ecx", "test dword ptr [eax+0x28], 0x20", "pop eax", "pop edx", "jz 79f"]);
     out.extend(some(generator, MANY));
     out.extend(l_owned(&["jmp 79f", "78:", "pop eax", "pop edx", "79:"]));
+    out
+}
+
+// One or two draws by the count bits where the player is a person (the game's human players, Game+0x64, by its id at
+// [ecx+0x1c]) outside the diplomacy screen (diplomacy_form_is_open) and a network game (multiplayer_state 4 or 5).
+fn person_research(generator: &str) -> Vec<String> {
+    let mut out = l_owned(&["cmp byte ptr [{diplomacy_form_is_open}], 0", "jne 79f", "cmp dword ptr [{multiplayer_state}], 4",
+        "je 79f", "cmp dword ptr [{multiplayer_state}], 5", "je 79f", "push eax", "push ecx", "push edx",
+        "mov ecx, dword ptr [ecx+0x1c]", "and ecx, 31", "mov edx, 1", "shl edx, cl", "test dword ptr [{game}+0x64], edx",
+        "pop edx", "pop ecx", "pop eax", "jz 79f"]);
+    out.extend(some(generator, 2));
+    out.push("79:".to_owned());
     out
 }
 

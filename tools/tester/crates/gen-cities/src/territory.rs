@@ -433,6 +433,10 @@ fn extras(cx: &mut Cx, m: &WorldMap) -> R<()> {
     }
     let at = place_sparse(cx, &goods)?;
     cx.st.write32(cx.places["scenario_goods"], at);
+    // Their count, of which the tiles' resources are (the tiles above).
+    if let Some(&count) = cx.places.get("scenario_good_count") {
+        cx.st.write32(count, GOODS);
+    }
     cx.st.write32(cx.places["scenario_tech_count"], TECHS);
     // Who knows each tech: a few of the players, as a game's of up to 10 civilizations has them.
     let known: Vec<i64> = (0..TECHS).map(|_| (1..11).filter(|_| cx.rng.random() < 0.3).map(|p| 1i64 << p).sum::<i64>()).collect();

@@ -365,7 +365,8 @@ reasons cite these sections by title, so a renamed section means updating them t
   (`civ3::ui::popup_drop_picture`), so the show has none.
 - **Differs:** that show's layout (the picture's height and the text beside it) and drawing;
   and that dword of the form between the call and the next reset.
-- **Known:** `player_unlock_technology` and `player_choose_research`
+- **Known:** `player_unlock_technology` and `player_choose_research`, and
+  `player_do_production_phase`, whose tests reach the unlock's free tech
   (`tools/tester/crates/gen/src/known/table.rs`, and the shadow check's,
   `civ3/state/shadow_known.cpp`): those four bytes, where the original set the picture.
 

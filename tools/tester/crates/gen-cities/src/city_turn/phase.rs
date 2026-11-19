@@ -1102,6 +1102,21 @@ pub fn money(cx: &mut Cx, q: &CityQuery, k: i64, player: i64) -> R<()> {
     }
     cx.st.write32(cx.places["scenario_techs"], records_at);
     cx.st.write32(cx.places["scenario_tech_count"], techs);
+    // The buildings' techs are of these records, as a scenario's are (the editor offers its TECH records), which the
+    // world's buildings were made for more of: the one each needs and the one that makes it obsolete, which a city's
+    // culture asks of its owner (city_culture.cpp's earns), each its own or none.
+    let buildings = cx.places.get("scenario_buildings").and_then(|a| cx.st.read_word32(*a));
+    let count = cx.places.get("scenario_building_count").and_then(|a| cx.st.read_word32(*a)).map_or(0, |v| v as i32 as i64);
+    if let Some(buildings) = buildings.filter(|_| count > 0) {
+        for b in 0..count {
+            for field in [cq::BUILDING_REQUIRED_TECH, cq::BUILDING_OBSOLETE_BY] {
+                let at = buildings + cq::BUILDING_SIZE * b + field;
+                if let Some(t) = cx.st.read_word32(at).map(|v| v as i32 as i64).filter(|t| *t >= techs) {
+                    cx.st.write32(at, t % techs);
+                }
+            }
+        }
+    }
     let world_sizes = turn(cx.ctx).world_sizes;
     for i in 0..WSIZES {
         let v = cx.rng.choice(&[160, 200, 240, 320, 400]);

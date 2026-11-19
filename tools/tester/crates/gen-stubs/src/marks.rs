@@ -335,17 +335,29 @@ pub mod unit_move {
     // The callback of the game's popup form's text slot (its vtable's 0x170), which a test whose copies move a unit has
     // (gen-moves' move_popup: a move onto a colony of the screen player's tells of it, unit_move.cpp's move).
     pub const MOVE_GUESTS: [&str; 1] = ["thiscall6"];
+    // The callbacks of a player's answers to the taking of a city (its vtable's accepts_converted_city and
+    // razes_captured_city, player.h), of the AI's methods of the city that it calls (city.h's best_defender,
+    // assign_citizens, ai_set_production) and of a civilization's adjective and noun that its texts name, which a test
+    // whose copies take one has (gen-moves' take_answers).
+    pub const TAKE_GUESTS: [&str; 3] = ["thiscall1", "thiscall2_type", "getter"];
+    // The callback of a civilization's free techs (its vtable's get_free_tech, biq/civilization.h), which a new era asks,
+    // where a test's copies unlock a tech (gen-moves' unlock_world).
+    pub const UNLOCK_GUESTS: [&str; 1] = ["civ_free_tech"];
     // The functions whose copies a test has as guests of their own (copy:<name>) where it copies them: a unit's move,
-    // a goody hut's taking, a flag's unit at a capital, a unit's despawn, a city's stop of a citizen working a tile and
-    // the AI's move of a worker, which the hooks that make what they read look for (MOVE_COPY, HUT_COPY, CAPITAL_COPY,
-    // DESPAWN_COPY, STOP_WORKING_COPY, TERRAFORMER_COPY).
-    pub const KNOWN_COPIES: [&str; 6] = [
+    // a goody hut's taking, a flag's unit at a capital, a unit's despawn, a city's stop of a citizen working a tile, the
+    // AI's move of a worker, a city's change of owner and its taking, and a tech's unlock, which the hooks that make what
+    // they read look for (MOVE_COPY, HUT_COPY, CAPITAL_COPY, DESPAWN_COPY, STOP_WORKING_COPY, TERRAFORMER_COPY,
+    // CAPTURE_COPY, TAKE_COPY, UNLOCK_COPY).
+    pub const KNOWN_COPIES: [&str; 9] = [
         "unit_move",
         "player_take_goody_hut",
         "player_spawn_at_capital",
         "unit_despawn",
         "city_stop_working_tile",
         "unit_ai_move_terraformer",
+        "player_do_capture_city",
+        "player_capture_city",
+        "player_unlock_technology",
     ];
     pub const MOVE_COPY: &str = "copy:unit_move";
     pub const HUT_COPY: &str = "copy:player_take_goody_hut";
@@ -353,6 +365,9 @@ pub mod unit_move {
     pub const DESPAWN_COPY: &str = "copy:unit_despawn";
     pub const STOP_WORKING_COPY: &str = "copy:city_stop_working_tile";
     pub const TERRAFORMER_COPY: &str = "copy:unit_ai_move_terraformer";
+    pub const CAPTURE_COPY: &str = "copy:player_do_capture_city";
+    pub const TAKE_COPY: &str = "copy:player_capture_city";
+    pub const UNLOCK_COPY: &str = "copy:player_unlock_technology";
 }
 
 pub mod map_view {
