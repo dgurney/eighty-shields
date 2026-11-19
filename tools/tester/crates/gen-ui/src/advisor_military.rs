@@ -122,7 +122,8 @@ fn world(cx: &mut Cx) -> R<()> {
     cx.st.write(players - invariants::PLAYER_SIZE + 0x10F8, &d(0));
     let me = cx.ctx.screen_player.unwrap_or(1);
     if let Some(&governments) = cx.places.get("scenario_governments") {
-        if let Some(base) = cx.st.read_word32(governments) {
+        // Where a world made them (none of a world that left the pointer null, as the loader does before the rules).
+        if let Some(base) = cx.st.read_word32(governments).filter(|b| *b != 0) {
             for p in 0..invariants::PLAYERS as i64 {
                 if let Some(g) = cx.st.read_word32(players + invariants::PLAYER_SIZE * p + PLAYER_GOVERNMENT) {
                     cx.st.write(base + 0x1E8 * g + 0x2C, b"Monarchy\0");

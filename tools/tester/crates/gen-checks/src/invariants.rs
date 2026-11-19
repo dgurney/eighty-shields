@@ -679,8 +679,8 @@ fn written32(st: &mut State, mem: &Memory, a: i64) -> Option<i64> {
 // over it count and choose capitals among: a player's count is at least the
 // cities the list holds of it, and a capital that is no city of its own in the
 // list becomes its first one there, or none; a player whose count the list
-// raises from none has that first city as its capital. A count or a capital
-// that keeps the invariant stays the world's.
+// raises from none, or whose capital the worlds left unset, has that first city
+// as its capital. A count or a capital that keeps the invariant stays the world's.
 fn settle_cities(st: &mut State, players: i64, a: i64, mem: &mut Memory) {
     const NO_OWNER: i16 = -1;
     let slots = mem.all.word(st, a + LIST_SLOTS, 4).map(|v| v as i64);
@@ -736,6 +736,11 @@ fn settle_cities(st: &mut State, players: i64, a: i64, mem: &mut Memory) {
         // the palace where a player loses its capital (a unit's spawn at its
         // capital reads it whenever the player has cities).
         if whole && capital == Some(-1) && n.is_none_or(|n| n <= 0) && first[p] != -1 {
+            st.write_le(base + PLAYER_CAPITAL, first[p], 4);
+            continue;
+        }
+        // Nor does a player of cities in the list go without one where the world left its capital unset.
+        if whole && capital.is_none() && first[p] != -1 {
             st.write_le(base + PLAYER_CAPITAL, first[p], 4);
             continue;
         }

@@ -332,11 +332,27 @@ pub mod unit_move {
     // city's methods (city_add_population's), a civilization's has_trait, a player's AI's liking of a tech and its
     // attitude.
     pub const HUT_GUESTS: [&str; 4] = ["thiscall0", "thiscall1", "player_tech_value", "player_attitude"];
-    // The functions whose copies a test has as guests of their own (copy:<name>) where it copies them: a unit's move
-    // and a goody hut's taking, which the hooks that make what they read look for (HUT_COPY, MOVE_COPY).
-    pub const KNOWN_COPIES: [&str; 2] = ["unit_move", "player_take_goody_hut"];
+    // The callback of the game's popup form's text slot (its vtable's 0x170), which a test whose copies move a unit has
+    // (gen-moves' move_popup: a move onto a colony of the screen player's tells of it, unit_move.cpp's move).
+    pub const MOVE_GUESTS: [&str; 1] = ["thiscall6"];
+    // The functions whose copies a test has as guests of their own (copy:<name>) where it copies them: a unit's move,
+    // a goody hut's taking, a flag's unit at a capital, a unit's despawn, a city's stop of a citizen working a tile and
+    // the AI's move of a worker, which the hooks that make what they read look for (MOVE_COPY, HUT_COPY, CAPITAL_COPY,
+    // DESPAWN_COPY, STOP_WORKING_COPY, TERRAFORMER_COPY).
+    pub const KNOWN_COPIES: [&str; 6] = [
+        "unit_move",
+        "player_take_goody_hut",
+        "player_spawn_at_capital",
+        "unit_despawn",
+        "city_stop_working_tile",
+        "unit_ai_move_terraformer",
+    ];
     pub const MOVE_COPY: &str = "copy:unit_move";
     pub const HUT_COPY: &str = "copy:player_take_goody_hut";
+    pub const CAPITAL_COPY: &str = "copy:player_spawn_at_capital";
+    pub const DESPAWN_COPY: &str = "copy:unit_despawn";
+    pub const STOP_WORKING_COPY: &str = "copy:city_stop_working_tile";
+    pub const TERRAFORMER_COPY: &str = "copy:unit_ai_move_terraformer";
 }
 
 pub mod map_view {

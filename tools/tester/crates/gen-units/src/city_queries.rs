@@ -538,7 +538,9 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
         let (ux, uy) = cx.ctx.get::<Query>().map(|q| (q.x, q.y)).expect("the world just made");
         let x = ux + cx.rng.randrange(-2, 3);
         let y = uy + cx.rng.randrange(-2, 3);
-        on_map(&m, x, y)
+        // A city's flags count the units on its tile (ai_city_slots.cpp's ai_flags): now and then the unit's own,
+        // its stack the city's garrison.
+        if cx.ctx.function == "city_ai_flags" && cx.rng.random() < 0.5 { on_map(&m, ux, uy) } else { on_map(&m, x, y) }
     } else {
         let x = cx.rng.randrange_to(w);
         let y = cx.rng.randrange_to(h);

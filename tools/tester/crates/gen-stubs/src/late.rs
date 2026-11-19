@@ -902,7 +902,7 @@ fn late_0(t: &mut Tables) {
         // no tested function draws from rand after it (civ3-tester draws), so its stub makes none.
         (0x005631b0, "player_count_aggression", World), (0x005caf80, "unit_bombard_animation", World),
         (0x005b3ab0, "unit_can_pillage", Answer),
-        (0x005b3040, "unit_set_state", Model), (0x005bbbc0, "unit_despawn", World),
+        (0x005b3040, "unit_set_state", Model),
         (0x005c3510, "unit_check_bombard_target", Answer), (0x005c1410, "unit_bombard_tile", World),
         (0x004c1590, "city_destroy_building", World), (0x004ba230, "city_remove_population", World),
         (0x004c0c70, "city_bombard_defence", Answer), (0x004c1000, "city_naval_bombard_defence", Answer),
@@ -1128,7 +1128,6 @@ fn late_0(t: &mut Tables) {
         (0x00501f20, "player_declare_war", World),
         (0x0055a370, "player_leader_gender", Answer),
         (0x00563410, "player_capture_city", World),
-        (0x0056afb0, "player_spawn_at_capital", World),
         (0x0053aa50, "government_leader_title", Answer),
         (0x00539d60, "race_player", Answer),
         (0x0057ccd0, "palace_earn_upgrade", World),
@@ -1146,6 +1145,7 @@ fn late_0(t: &mut Tables) {
         (0x00475240, "mp_send_city_owner", Host),
         (0x004720b0, "mp_send_city_name", Host),
         (0x00471370, "mp_send_capture", Host),
+        (0x00475750, "mp_send_pillage", Host),
         (0x004066e0, "map_direction", Answer),
         (0x00405890, "animation_info_has", Answer),
         // A worker's animation draws from rand (0x004068e0's own call), whose seed the rules draw from too; no
@@ -1404,7 +1404,7 @@ fn late_1(t: &mut Tables) {
         // counts the city's defenders through count_units_at, an answer of the queue that the unit made changes
         // nothing of.
         (0x004b4dd0, "city_can_draft", Answer), (0x004b4f70, "city_draft", World), (0x004b6010, "city_hurry", World),
-        (0x00566140, "player_research_turns", Answer), (0x005b5280, "unit_attack_tile", World), (0x00466a60, "unit_take_order", World),
+        (0x00566140, "player_research_turns", Answer), (0x00466a60, "unit_take_order", World),
         (0x0044d610, "unit_ai_seek_city", World), (0x0044dd00, "unit_ai_seek_victory_location", World),
         (0x0044fae0, "unit_ai_barbarian", World), (0x004507b0, "unit_ai_offence", World), (0x00452510, "unit_ai_defence", World),
         (0x00455140, "unit_ai_move_artillery", World), (0x00455690, "unit_ai_explore", World), (0x004557d0, "unit_ai_army", World),

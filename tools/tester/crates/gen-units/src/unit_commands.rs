@@ -281,7 +281,8 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         cx.st.write32(leader_type, v);
     }
     // (A rescue's callers ask can_rescue_captive first, which wants none: 0x005c0960.)
-    let captive = if cx.rng.random() < 0.8 || cx.ctx.function == "unit_rescue_captive" { 0xFF } else { cx.rng.randrange_to(32) };
+    // A captive's race is a civilization's, one of the world's RACE records (unit_queries' CIVS).
+    let captive = if cx.rng.random() < 0.8 || cx.ctx.function == "unit_rescue_captive" { 0xFF } else { cx.rng.randrange_to(uq::CIVS) };
     cx.st.write(u + UNIT_CAPTIVE_RACE, &[captive as u8]);
     // The units on its tile mostly its owner's, so that its telepads and captives are there; those around it now
     // and then of another player.
@@ -691,6 +692,15 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             if matches!(cx.ctx.function.as_str(), "main_screen_fortify" | "main_screen_irrigate") {
                 let shown = cx.rng.choice(&[0, 1, 1]) as u8;
                 cx.st.write(chosen + 0x38D, &[shown]);
+            }
+            // A disbanding's confirmation asks first whether the unit fights (main_screen_confirm.cpp's confirm_disband:
+            // its attack and defence strengths): now and then it is of a type with neither, as a game's workers and
+            // settlers are.
+            if cx.ctx.function == "main_screen_confirm_disband" && cx.rng.random() < 0.3 {
+                let r = *cx.ctx.get::<UnitRules>().expect("a command's world");
+                let at = r.types + TYPE_SIZE * read32(cx.st, chosen + uq::UNIT_TYPE);
+                cx.st.write32(at + uq::TYPE_ATTACK, 0);
+                cx.st.write32(at + uq::TYPE_DEFENCE, 0);
             }
             chosen
         }

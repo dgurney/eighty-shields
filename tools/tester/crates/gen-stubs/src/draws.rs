@@ -84,6 +84,13 @@ const POLL: &str = "the game's numbers only through mp_poll (0x00495a70), which 
                     applies a message of another player's from the session (0x00468b70's loop on 0x0047b470): the \
                     platform's, and none arriving is a state a game reaches";
 
+/// The draws of an AI's move of a unit by its strategy (ai_units.cpp): its moves (unit_move's goody huts), battles
+/// (fighter_fight's rounds and kill credit), bombards, pillages and strikes, the cities it founds or joins and its
+/// disbanding (unit_despawn), as its world's units, cities and map decide.
+const AI: &str = "a unit's AI's move by its strategy (ai_units.cpp): its moves (unit_move's goody huts), battles (a draw a \
+                  round and the kill credit's), bombards, pillages and strikes, the cities it founds or joins, its \
+                  disbanding (unit_despawn), as its world's units, cities and map decide";
+
 /// The draws that the animator's shake would make: screen_shake (0x004f0660) runs only where
 /// the animator's `shaking` byte (0x1919) is set (animator_update, 0x004ef370 and 0x004ef388),
 /// which nothing sets: its only writes store 0 (0x004ee88a, the constructor's, and 0x004eeaf1,
@@ -145,48 +152,70 @@ pub const DRAWS: &[Draw] = &[
          +0x2169 set (0x00469bb3) or holds no attack (its queue at +0x2198 empty, which only other players' \
          messages fill), else each queued attack's battle (fighter_fight: a draw a round until a side falls, and the kill \
          credit's): the session's queue, which no world holds"),
-    // A tile's attack outside a city or colony (unit_finds.cpp:658): an aircraft's flight over it
-    // (unit_finds.cpp:674), and a bombard's pillage (unit_finds.cpp:708, fighter_bombard_roll).
-    d("unit_attack_tile", "game", Custom(attack_tile),
-        "an aircraft (its type's class 2) flies over the tile first (unit_try_flying_over_tile, unit_air.cpp:546): \
-         a city's SAMs' chance and roll, a draw for each of up to four enemy guns until one hits, one for each \
-         enemy interceptor in range until one goes up, then its air combat's rounds and kill credit, as many as \
-         the tile's and the map's units and the draws themselves give; a bombard (its third argument) with a \
-         bombard strength rolls once a shot up to its rate of fire until one hits (bombard.cpp:168, wins_one), \
-         none where the tile has nothing to pillage. None on a city's or colony's tile (unit_finds.cpp:658), which \
-         the bit stands for with the rest. Its tested callers that draw after it (unit_ai_wait_for_escorts' \
-         pillage, ai_units.cpp:2617) pass no bombard"),
-    d("unit_despawn", "game", Several(MANY),
-        "only through what it calls: its owner's elimination check unless told to keep the landmass or be quiet \
-         (unit_life.cpp:735, player_check_elimination: the cities razed, a draw a citizen, a city given, the game's \
-         end), and the same for each passenger that goes down with it (unit_life.cpp:693) or the move of one set \
-         down (unit_life.cpp:695), and its flags' new units' moves onto their tiles (unit_life.cpp:651, 658, 666), \
-         which take a goody hut there (unit_move.cpp:719, player_take_goody_hut: its kind's draw, then its outcome's). \
-         The other units, cities and players decide it"),
-    d("unit_despawn", "rand", Several(MANY),
-        "a flag going home or staying makes a unit (unit_life.cpp:651, 658, 666; player_spawn_unit), whose \
-         animation draws once (animation_construct, 0x00402270), and an elimination's notices their titles \
-         (player_check_elimination), for it and each passenger that goes down with it"),
     d("player_check_elimination", "game", Several(MANY),
         "only where it ends a player still in the game, forced or of no city or in a regicide game \
          (player_end.cpp:136-139, which the stub answers at once where they keep it): each of its cities razed \
          (cities::raze, a draw a citizen and its own), its units despawned (units::despawn, as unit_despawn's entry \
          says), an AI's new start's city and units (create_city, player_spawn_unit) and the person's end of the \
          game (victory::end's screen): the other players, cities and units decide it"),
-    d("player_spawn_unit", "game", Several(MANY),
-        "the unit's move onto its tile (unit_spawn.cpp:342, unit_move) takes a goody hut there (unit_move.cpp:719, \
-         player_take_goody_hut: its kind's draw, then its outcome's, which the map and the player decide)"),
+    d("player_spawn_unit", "game", Custom(spawned_hut),
+        "only where it makes a unit (the stub's: of a type, the world's unit) of a player but the barbarians on a tile \
+         in the map with a goody hut: the unit's move onto its tile (unit_spawn.cpp:342, unit_move) takes the hut there \
+         (unit_move.cpp:633, 718-719, player_take_goody_hut: its kind's draw, then its outcome's, which the map and the \
+         player decide)"),
     d("player_spawn_unit", "rand", IfAnswer(1),
         "the unit it makes constructs its animation, which draws once (unit_base_construct, animation_construct, \
          0x00402270). Its tested callers that draw after it make units in cities (city_do_upkeep, city_set_up), \
          where a goody hut's outcome would draw more: none is left on a tile a unit founded a city on, and the \
          stub leaves out one that a scenario's file puts on a city's tile"),
-    // A flag's unit made at its player's capital (unit_finds.cpp:514) in a flag game (the game's flags 0x24000)
-    // by a player in the game with a city.
-    d("player_spawn_at_capital", "game", Custom(at_capital),
-        "only where it makes the unit (unit_finds.cpp:516-522: a player in the game, the game's flags 0x24000, a \
-         city): the unit's move onto the capital's tile (player_spawn_unit, unit_move), which takes a goody hut \
-         there (player_take_goody_hut), and a scenario's file may put one on a city's tile"),
+    // The AI's moves of a unit by its strategy, which unit_take_turn's dispatch calls (ai_units.cpp's ai_dispatch) and
+    // which take it on again after each: each is its own test's, and their worlds hold what they read.
+    d("unit_ai_barbarian", "game", Several(MANY), AI),
+    d("unit_ai_offence", "game", Several(MANY), AI),
+    d("unit_ai_defence", "game", Several(MANY), AI),
+    d("unit_ai_move_artillery", "game", Several(MANY), AI),
+    d("unit_ai_explore", "game", Several(MANY), AI),
+    d("unit_ai_army", "game", Several(MANY), AI),
+    d("unit_ai_cruise_missile", "game", Several(MANY), AI),
+    d("unit_ai_air_bombard", "game", Several(MANY), AI),
+    d("unit_ai_air_defence", "game", Several(MANY), AI),
+    d("unit_ai_naval_power", "game", Several(MANY), AI),
+    d("unit_ai_air_transport", "game", Several(MANY), AI),
+    d("unit_ai_naval_transport", "game", Several(MANY), AI),
+    d("unit_ai_carrier", "game", Several(MANY), AI),
+    d("unit_ai_move_leader", "game", Several(MANY), AI),
+    d("unit_ai_nuke", "game", Several(MANY), AI),
+    d("unit_ai_icbm", "game", Several(MANY), AI),
+    d("unit_ai_naval_missile", "game", Several(MANY), AI),
+    d("unit_ai_king", "game", Several(MANY), AI),
+    d("unit_sacrifice", "game", Several(MANY),
+        "its sacrifice's despawn (unit_life.cpp's despawn: its owner's elimination check, its flags' units' moves) and \
+         its city's people (city_add_population, a citizen's draw each): the unit's, its city's and its owner's"),
+    d("unit_found_city", "game", Several(MANY),
+        "the city it founds (player_create_city: its citizen's draw, its set-up's borders, buildings and units) and its \
+         despawn (unit_life.cpp's despawn), as the site, the map and the players decide"),
+    d("unit_join_city", "game", Several(MANY),
+        "a citizen's draw for each of its population cost that the city takes (unit_life.cpp's join_city, \
+         city_add_population while city_requires_improvement_to_grow answers -1), then its despawn's \
+         (unit_life.cpp's despawn)"),
+    d("unit_animate_cruise_missile", "game", Never, POLL),
+    d("player_check_elimination", "rand", Several(MANY),
+        "only where it ends a player still in the game, as its game entry says: its razed cities' and despawned \
+         units' rand (their flags' new units' animations, animation_construct, 0x00402270), an AI's new start's \
+         units', and the person's end of the game (victory::end's screen, game_end)"),
+    d("player_create_city", "rand", Custom(founded),
+        "where it answers a city: the city's animation (city_base_construct, animation_construct's draw at \
+         0x00402270), then its set-up's (city_set_up: its units' animations, its buildings' popups)"),
+    d("player_unlock_technology", "rand", Several(8),
+        "a new era's leader title (government_leader_title's draw where the record has titles to choose from) and \
+         the free tech's and the governments' popups: as the eras, governments and techs the world does not hold \
+         decide"),
+    d("player_roll_to_declare_war", "game", Custom(outside_network),
+        "one draw outside a network game, of its rank's (attitude.cpp:301, players::roll_to_declare_war); none in \
+         one, which adds half the rank instead"),
+    d("unit_animate_sdi", "game", Never, POLL),
+    d("unit_disembark", "rand", Never, SHAKE),
+    d("unit_leave_group", "rand", Never, SHAKE),
     d("unit_animate_air_combat", "game", Never, POLL),
     d("unit_set_escortee", "rand", Never, SHAKE),
     d("unit_set_state", "rand", Never, SHAKE),
@@ -350,36 +379,6 @@ fn some(generator: &str, most: u32) -> Vec<String> {
     out
 }
 
-// A tile's attack (unit_attack_tile, ecx the unit, its third argument the bombard): for an
-// aircraft (its type's class at 0x9c, 2), its flight's draws as `Several` gives them; else for a
-// bombard of a type with a bombard strength (0x48), as many shots as the count bits say, up to
-// its rate of fire (0x6c), where the bit is set; none for another unit.
-fn attack_tile(_: &str) -> Vec<String> {
-    let mut out = l_owned(&["push edx", "mov edx, dword ptr [ecx+0x40]", "imul edx, edx, 0x138",
-        "add edx, dword ptr [{scenario_unit_types}]", "cmp dword ptr [edx+0x9c], 2", "pop edx", "jne 44f"]);
-    out.extend(some("game", MANY));
-    out.extend(l_owned(&["jmp 45f", "44:", "cmp dword ptr [esp+12], 0", "je 45f",
-        &format!("test eax, {:#x}", 1u32 << GAME_BIT), "jz 45f", "push ecx", "push edx", "mov edx, dword ptr [ecx+0x40]",
-        "imul edx, edx, 0x138", "add edx, dword ptr [{scenario_unit_types}]", "cmp dword ptr [edx+0x48], 0", "je 39f",
-        "mov ecx, eax", &format!("shr ecx, {GAME_COUNT}"), "and ecx, 0xff", "inc ecx", "cmp ecx, dword ptr [edx+0x6c]",
-        "jle 38f", "mov ecx, dword ptr [edx+0x6c]", "38:", "test ecx, ecx", "jle 39f", "37:"]));
-    out.extend(game_draws(1));
-    out.extend(l_owned(&["dec ecx", "jnz 37b", "39:", "pop edx", "pop ecx", "45:"]));
-    out
-}
-
-// A flag's unit at a capital (player_spawn_at_capital, ecx the player): only for a player in
-// the game's players (its id, 0x1c, in the game's bits at 0x68) in a flag game (the game's
-// flags at 0x24, 0x24000) with a city (its count at 0x194): the spawn's move's draws as
-// `Several` gives them.
-fn at_capital(generator: &str) -> Vec<String> {
-    let mut out = l_owned(&["push edx", "mov edx, dword ptr [ecx+0x1c]", "and edx, 31", "bt dword ptr [{game}+0x68], edx",
-        "pop edx", "jnc 44f", "test dword ptr [{game}+0x24], 0x24000", "jz 44f", "cmp dword ptr [ecx+0x194], 0", "jle 44f"]);
-    out.extend(some(generator, MANY));
-    out.push("44:".to_owned());
-    out
-}
-
 fn on_bit(generator: &str, n: usize) -> Vec<String> {
     let bit = bit_of(generator);
     let label = 60 + bit;
@@ -445,6 +444,14 @@ fn splash(generator: &str) -> Vec<String> {
     out
 }
 
+// One draw outside a network game (multiplayer_state 4 or 5, is_multiplayer's).
+fn outside_network(generator: &str) -> Vec<String> {
+    let mut out = l_owned(&["cmp dword ptr [{multiplayer_state}], 4", "je 73f", "cmp dword ptr [{multiplayer_state}], 5", "je 73f"]);
+    out.extend(draws(generator, 1));
+    out.push("73:".to_owned());
+    out
+}
+
 // The embargo's haggles: only where its fourth argument's low byte is set.
 fn embargo(generator: &str) -> Vec<String> {
     let mut out = l_owned(&["cmp byte ptr [esp+16], 0", "je 72f"]);
@@ -478,12 +485,34 @@ fn unlock(generator: &str) -> Vec<String> {
 fn founded(generator: &str) -> Vec<String> {
     use crate::answers::{STATE_HI, STATE_LO};
     use crate::marks::unit_move::{CITY_MADE, CITY_MADE_MARK, HUT_CITY};
-    let mut out = l_owned(&["test al, 1", "jz 70f", &format!("cmp dword ptr [{CITY_MADE:#x}], {CITY_MADE_MARK:#x}"), "jne 72f",
-        "70:", &format!("cmp dword ptr [{HUT_CITY:#x}], {STATE_LO:#x}"), "jb 72f",
-        &format!("cmp dword ptr [{HUT_CITY:#x}], {STATE_HI:#x}"), "jae 72f"]);
+    // Labels of the generator's own, as both generators' entries take this.
+    let (made, done) = if generator == "game" { (70, 72) } else { (74, 75) };
+    let mut out = l_owned(&["test al, 1", &format!("jz {made}f"), &format!("cmp dword ptr [{CITY_MADE:#x}], {CITY_MADE_MARK:#x}"),
+        &format!("jne {done}f"), &format!("{made}:"), &format!("cmp dword ptr [{HUT_CITY:#x}], {STATE_LO:#x}"), &format!("jb {done}f"),
+        &format!("cmp dword ptr [{HUT_CITY:#x}], {STATE_HI:#x}"), &format!("jae {done}f")]);
     out.extend(draws(generator, 1));
     out.extend(some(generator, 8));
-    out.push("72:".to_owned());
+    out.push(format!("{done}:"));
+    out
+}
+
+// A goody hut's draws (Several of MANY by the count bits) where the spawn's stub makes its unit: of a type ([esp+4] not
+// -1) and the world's (marks::city_turn::SPAWNED_UNIT, an object of the state, as world_object takes it), of a player
+// but the barbarians (the player's id, [ecx+0x1c]), at a place (x and y, [esp+8] and [esp+12]) in the map whose tile
+// (map::tile_at: its tiles' by index, the dummy past their count) has a goody hut (its overlays, +0x28, bit 5).
+fn spawned_hut(generator: &str) -> Vec<String> {
+    use crate::answers::{STATE_HI, STATE_LO};
+    use crate::marks::city_turn::SPAWNED_UNIT;
+    let mut out = l_owned(&["cmp dword ptr [esp+4], -1", "je 79f", &format!("cmp dword ptr [{SPAWNED_UNIT:#x}], {STATE_LO:#x}"),
+        "jb 79f", &format!("cmp dword ptr [{SPAWNED_UNIT:#x}], {STATE_HI:#x}"), "jae 79f", "cmp dword ptr [ecx+0x1c], 0", "je 79f",
+        "push edx", "push eax", "mov eax, dword ptr [esp+16]", "test eax, eax", "jl 78f", "cmp eax, dword ptr [{map}+0x168]",
+        "jge 78f", "mov edx, dword ptr [esp+20]", "test edx, edx", "jl 78f", "cmp edx, dword ptr [{map}+0x154]", "jge 78f",
+        "push ecx", "mov ecx, dword ptr [{map}+0x168]", "sar ecx, 1", "imul ecx, edx", "and eax, 0xffff", "shr eax, 1",
+        "add eax, ecx", "and eax, 0xffff", "movzx ecx, word ptr [{map}+0x40]", "cmp eax, ecx", "jge 77f",
+        "mov ecx, dword ptr [{map}+0x148]", "test ecx, ecx", "jz 77f", "mov eax, dword ptr [ecx+eax*4]", "jmp 76f", "77:",
+        "mov eax, {dummy_tile}", "76:", "pop ecx", "test dword ptr [eax+0x28], 0x20", "pop eax", "pop edx", "jz 79f"]);
+    out.extend(some(generator, MANY));
+    out.extend(l_owned(&["jmp 79f", "78:", "pop eax", "pop edx", "79:"]));
     out
 }
 

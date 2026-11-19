@@ -413,17 +413,6 @@ fn game_stubs_0_1(t: &mut Tables) {
         "mov dword ptr [ecx+0xb0], -1", "mov dword ptr [ecx+0xb4], -1", "mov dword ptr [ecx+0x1c0], 0",
         "mov dword ptr [ecx+0x54], 0", "mov dword ptr [ecx+0x58], -1", "mov dword ptr [ecx+0x64], 0", "1:", "ret 4"]))
         .this().game());
-    // A unit's despawn lowers its owner's count of each of the first twenty strategies of its type,
-    // not below 0 (player_unit_type_lost, which it always reaches: civ3/game/unit_life.cpp), which
-    // the review of a player's units reads after each disband (player_turn.cpp's above_quarter).
-    t.game("unit_despawn", g(7, rl(&[
-        "push ebx", "push edx", "push esi", "mov ebx, dword ptr [ecx+0x40]", "imul ebx, ebx, 0x138",
-        "add ebx, dword ptr [{scenario_unit_types}]", "mov ebx, dword ptr [ebx+0x8c]", "mov esi, dword ptr [ecx+0x34]",
-        "imul esi, esi, 0x20e4", "add esi, {players}", "xor edx, edx",
-        "1:", "bt ebx, edx", "jnc 2f", "push eax", "movsx eax, word ptr [esi+edx*2+0x108]", "dec eax", "jns 3f",
-        "xor eax, eax", "3:", "mov word ptr [esi+edx*2+0x108], ax", "pop eax",
-        "2:", "inc edx", "cmp edx, 20", "jb 1b", "pop esi", "pop edx", "pop ebx", "ret 28",
-    ])).this().game());
     t.game("unit_check_bombard_target", g(2, rl(&["ret 8"])).this().game());
     t.game("unit_bombard_tile", g(2, rl(&["ret 8"])).this().game());
     t.game("city_destroy_building", g(1, rl(&["ret 4"])).this().game());
@@ -658,7 +647,6 @@ fn game_stubs_0_4(t: &mut Tables) {
     t.game("player_capture_city", g(4, cat(&[&RESULT, &l(&["cmp dword ptr [ecx+0x1c], 0", "jne 1f", "mov eax, 1",
         "ret 16", "1:", "test al, 1", "jz 2f", "mov eax, dword ptr [esp+4]", "mov dl, byte ptr [ecx+0x1c]",
         "mov byte ptr [eax+0x28], dl", "2:", "xor eax, eax", "ret 16"])])).this().game());
-    t.game("player_spawn_at_capital", g(1, rl(&["ret 4"])).this().game());
     t.game("government_leader_title", g(2, rl(&["ret 8"])).this().game());
     // The player whose race the civilization is, by the result: one of the
     // 32, or -1 for none, as the game's search of the players gives; in the
@@ -706,6 +694,8 @@ fn game_stubs_0_4(t: &mut Tables) {
     t.game("mp_send_city_owner", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_send_city_name", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_send_capture", g(2, rl(&["ret 8"])).this().game());
+    // A pillage's message to the network game's others (unit_finds.cpp's destroy_tile_improvements), the session's.
+    t.game("mp_send_pillage", g(5, rl(&["ret 20"])).this().game());
     t.game("map_direction", g(2, rl(&["ret 8"])).this().game());
     t.game("animation_info_has", g(1, rl(&["ret 4"])).this().game());
     // What the workers' jobs call (worker_jobs.cpp): the worker's animations,

@@ -977,11 +977,17 @@ pub fn money(cx: &mut Cx, q: &CityQuery, k: i64, player: i64) -> R<()> {
     let m = cx.ctx.world_map.clone().expect("a world's map");
     let mut items = Vec::new();
     let units = if cx.rng.random() < 0.9 { cx.rng.randrange_to(5) } else { 0 };
+    // Whole where a test copies a unit's move or despawn, which read them to their animation (unit_move.cpp's move, its
+    // byte at 0x38D, idle until its art is loaded) and their flags (unit_life.cpp's despawn).
+    let whole = [civ3_gen_stubs::marks::unit_move::MOVE_COPY, civ3_gen_stubs::marks::unit_move::DESPAWN_COPY].iter().any(|k| cx.guests.contains_key(*k));
     for _ in 0..units {
         // As far as the units' queries read them: to unknown_1ed, which a unit's turn clears and the military
         // test reads.
-        let mut u = Sparse::new(UNIT_1ED as usize + 1);
+        let mut u = Sparse::new(if whole { uq::FULL_UNIT_SIZE } else { UNIT_1ED + 1 } as usize);
         world::unit_init(&mut u);
+        if whole {
+            u.put(uq::UNIT_ANIMATION_111 as usize, &[0]);
+        }
         // Its owner, its race (the owner's, as a player's units are; in a spy's world every player's is the first
         // civilization's, which espionage_world gives them after this) and 0.
         let owner = if cx.rng.random() < 0.6 { k } else { cx.rng.randrange_to(cq::PLAYERS) };

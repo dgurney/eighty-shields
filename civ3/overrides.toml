@@ -8100,7 +8100,9 @@ args = ["ecx=found-unit"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
-states = 1024
+# Enough states for a raid that finds no enemy's tile around it to take near
+# and goes on to the resources of the enemies' land (unit_orders.cpp's raid).
+states = 4096
 
 # What the moves call: the escorters' walk (index, first), a stealth
 # attack's choice of its target (C3X's Unit_select_stealth_attack_target),
@@ -10552,6 +10554,9 @@ args = ["ecx=move-city", "pointer:4", "pointer:1", "pointer:1"]
 globals = { map = "map-world", "game+0x24" = "one-of:0,0x4000,0x20000,0x24000" }
 returns = "al"
 level = "native"
+# Enough states for a flag game's city off its capital's landmass whose units
+# with captives outnumber the room on the ships around it (ai_flags).
+states = 512
 
 # Its callers' counts are 1 or a count of idle workers that they asked to be
 # more than 0 (the AI's loop, ai_city_slots.cpp), their kinds -1 or a CTZN
@@ -14480,7 +14485,11 @@ level = "native"
 [city_plague_turn]
 address = 0x004b3c30
 args = ["ecx=phase-city"]
-globals = { map = "map-world", zoom_to_city = "bool", screen_player = "only-of:1,2,3,7" }
+# The popup vtable's text slot is a callback, as in city_do_production's
+# tests: a unit the plague kills is told through it where its despawn tells
+# (the game's slot is game_popup_read_script, 0x0049f090, which the tests do
+# not copy).
+globals = { map = "map-world", zoom_to_city = "bool", screen_player = "only-of:1,2,3,7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 states = 512
@@ -14617,7 +14626,7 @@ globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_sta
 returns = "none"
 # Enough states for a person's disbanding for want of gold, which takes a
 # player short of its units' upkeep with a unit to disband on the screen.
-states = 1024
+states = 2048
 level = "native"
 
 [player_improvements_maintenance]

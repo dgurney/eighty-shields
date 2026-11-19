@@ -374,19 +374,25 @@ What fails nothing:
 Where the game's own outcome depends on what the heap or the stack held before
 (implode's reads past its input, a record cut short whose flavours the reader ORs
 into a field nothing set, a tally of players[-1] that a race no player plays adds to,
-its culture total that an assimilation compares, or its id and cities that a flag's
-unit at its capital asks, which are another global's), the state writes those stale
-bytes itself, so that they are part of the state and no fill (`STALE_HEAP`,
+its culture total that an assimilation compares, or its id, cities and capital that
+a flag's unit at its capital asks, which are another global's), the state writes
+those stale bytes itself, so that they are part of the state and no fill (`STALE_HEAP`,
 `STALE_STACK`, `STALE_BELOW_PLAYERS`, `STALE_CULTURE_BELOW_PLAYERS` and
 `stale_below_players` in `crates/gen-core/src/make_args.rs`, and the DCL test's work
 buffer).
 
 What the game always has and a test's code reads where no world made it is made after
 the worlds, from what they wrote, so that their own draws stay as they were: the slots
-of the stubs' world objects, none (`stub_objects`); the scenario's governments, where a
-unit's move runs (`crates/gen-units/src/unit_queries.rs`, `default_governments`); and
-what a goody hut and a move read, where a hut's taking runs
-(`crates/gen-units/src/finds.rs`).
+of the stubs' world objects, none (`stub_objects`); where a unit's move runs, the
+scenario's governments and the game's popup form (`default_governments` in
+`crates/gen-units/src/unit_queries.rs`, `move_popup` in
+`crates/gen-moves/src/unit_move.rs`); where a move or a despawn runs, the units'
+fields as their constructor leaves them and, for a despawn, the players' counts of
+units and armies (`default_units`); the cities' citizens where a city stops a citizen
+working a tile (`move_citizens`); the players' cities by landmass where the AI moves
+a worker (`landmass_cities`); and what a goody hut, a move and a flag's unit at its
+capital read, where a hut's taking or that spawn runs: the civilizations, the players'
+races and their capitals (`crates/gen-units/src/finds.rs`).
 
 There are no fill exceptions. A failure needs a reachable state with its constructor
 fields and the bytes legitimately left stale supplied by the generator; an impossible

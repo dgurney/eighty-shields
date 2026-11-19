@@ -360,7 +360,8 @@ fn game_stubs_1_4(t: &mut Tables) {
     // says.
     t.game("unit_found_city", g(2, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jnz 5f"]),
         &world_object(unit_move::HUT_CITY), &l(&["5:", "ret 8"])])).this().game());
-    t.game("unit_join_city", g(1, rl(&["ret 4"])).this().game());
+    // The queue's value, read, says the draws of its join (draws.rs).
+    t.game("unit_join_city", g(1, cat(&[&RESULT, &l(&["ret 4"])])).this().game());
 }
 
 fn game_stubs_1_5(t: &mut Tables) {
@@ -381,7 +382,6 @@ fn game_stubs_1_5(t: &mut Tables) {
     // A unit's attack on a tile, which reaches the battle and the network
     // (the AI's units, #217), its wait in a state, and the move functions
     // of the AI's strategies that the dispatcher calls (each its own test's).
-    t.game("unit_attack_tile", g(3, rl(&["ret 12"])).this().game());
     t.game("unit_take_order", g(1, rl(&["ret 4"])).this().game());
     // The escort's searches for a city and a victory location, whose paths
     // the moves' world drives where the copies and the hand-written moves

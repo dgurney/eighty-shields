@@ -1031,6 +1031,10 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
     if all_names.get("player_take_goody_hut").is_some_and(|hut| p.copied.contains(hut)) {
         wanted.extend(civ3_gen_stubs::marks::unit_move::HUT_GUESTS);
     }
+    // The popup form's, where its copies move a unit (gen-moves' move_popup).
+    if all_names.get("unit_move").is_some_and(|f| p.copied.contains(f)) {
+        wanted.extend(civ3_gen_stubs::marks::unit_move::MOVE_GUESTS);
+    }
     wanted.sort_unstable();
     wanted.dedup();
     let mut callbacks: Vec<(&'static str, Snip)> = Vec::with_capacity(wanted.len());

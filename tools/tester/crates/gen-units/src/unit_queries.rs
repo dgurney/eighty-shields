@@ -48,9 +48,9 @@
 //! - query-here-x, query-here-y: as query-at-x and query-at-y, of a query-unit's world;
 //! - query-near: another unit of a query-unit's world for the battle's odds, mostly one around it,
 //!   else one on its tile or the unit itself;
-//! - battle-rival: another unit of a battle-unit's world, mostly out of any army or transport and
-//!   now and then of a faster type than the unit's (so that it may retreat), for a battle's
-//!   candidate defender, else none or the unit itself;
+//! - battle-rival: another unit of a battle-unit's world off its tile, mostly out of any army or
+//!   transport and now and then of a faster type than the unit's (so that it may retreat), for a
+//!   battle's candidate defender, else none;
 //! - query-rival, query-strength: another unit of a query-unit's world for the choice of defender
 //!   (civ3/game/combat.cpp), mostly one on its tile, else none or the unit itself, and a strength,
 //!   mostly small so that two are often equal, now and then 0, 1 or any up to real games' 112.
@@ -133,6 +133,8 @@ pub const TYPE_ATTACK: i64 = 0x60;
 pub const TYPE_RATE_OF_FIRE: i64 = 0x6C;
 pub const TYPE_MOVEMENT: i64 = 0x70;
 pub const TYPE_ABILITIES: i64 = 0x88;
+/// The flag ability (biq/unit_type.h's flag_unit).
+pub const FLAG_UNIT: i64 = 0xD;
 pub const TYPE_UNIT_CLASS: i64 = 0x9C;
 pub const TYPE_HIT_POINT_BONUS: i64 = 0xA4;
 pub const TYPE_REQUIRES_SUPPORT: i64 = 0xD0;
@@ -236,6 +238,9 @@ const MILITARY_MAP: i64 = 0x40;
 const CONTACT_OTHERS: [i64; 10] = [0, 0, 2, 4, 8, 12, 14, 24, 28, 32];
 pub const PLAYER_HASH: i64 = 0x20D0;
 pub const PLAYERS: i64 = 4;
+// A player's units by type (player.h's unit_type_counts, a pointer to an int16 per PRTO record) and its armies.
+const PLAYER_TYPE_COUNTS: i64 = 0x15F0;
+const PLAYER_ARMY_COUNT: i64 = 0x188;
 pub const CIVS: i64 = 3;
 pub const CIV_SIZE: i64 = 0x974;
 pub const CITIES: i64 = 4;
@@ -976,18 +981,7 @@ pub fn rules(cx: &mut Cx, rate: Option<i64>) -> Result<UnitRules, GenError> {
     cx.st.write32(cx.places["scenario_unit_types"], types);
     // Their count, which the units' types index (invariants::unit_record).
     cx.st.write32(cx.places["scenario_unit_type_count"], n);
-    let mut levels = Sparse::new((EXPR_SIZE * LEVELS) as usize);
-    for i in 0..LEVELS {
-        // Its name, the stock rules', which a unit's description shows; its hit points, as real games'
-        // levels have them, 2 to 5, and its retreat bonus.
-        levels.put((EXPR_SIZE * i + EXPR_NAME) as usize, &ljust(EXPR_NAMES[i as usize], 32));
-        let hp = cx.rng.randrange(2, 6);
-        let retreat = cx.rng.choice(&[34, 50, 66]);
-        put32(&mut levels, EXPR_SIZE * i + EXPR_HP, hp);
-        put32(&mut levels, EXPR_SIZE * i + EXPR_HP + 4, retreat);
-    }
-    let at = place_sparse(cx, &levels)?;
-    scenario_array(cx, "experience", at, LEVELS);
+    experience_levels(cx)?;
     if cx.places.contains_key("scenario_difficulties") {
         let mut diffs = Sparse::new((DIFF_SIZE * DIFFS) as usize);
         for i in 0..DIFFS {
@@ -1223,7 +1217,7 @@ fn holders(units: &Units) -> HashSet<(i64, i64, i64)> {
 
 /// A unit's world (the module's doc), and the unit.
 pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
-    let m = cx.ctx.world_map.clone().expect("a query-unit needs a map-world for its map");
+    let mut m = cx.ctx.world_map.clone().expect("a query-unit needs a map-world for its map");
     let (is_army, mut on_map, mut members, same, mut nested, rate) = match edge {
         Some(e) => {
             let (a, b, c, d, e, f) = UNIT_WORLDS[e];
@@ -1252,8 +1246,10 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     let rate_at = cx.places["scenario_road_movement_rate"];
     let is_full = full(cx.ctx);
     // A move's army without units (on its tile) has the road rate less one move points (max_move_points),
-    // none at a rate of 1, by which the moves and the AI divide: such an army has a unit, on the map.
-    if is_full && is_army && read32(cx.st, rate_at) == 1 {
+    // none at a rate of 1, by which the moves and the AI divide (unit_ai_offence, 0x004513a2): such an army has a
+    // unit, on the map.
+    let ai = cx.ctx.function.starts_with("unit_ai_");
+    if (is_full || ai) && is_army && read32(cx.st, rate_at) == 1 {
         members = members.max(1);
         on_map = true;
     }
@@ -1281,14 +1277,34 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         // Off the map, as init leaves a unit.
         (-1, -1)
     };
+    // The unit's tile is its place's alone, as a game's tiles are: the world's map has few tiles that its places
+    // share, and a unit of another place whose tile were the unit's would be on its tile's units (tile_units), where
+    // a battle's choice of defender (combat.cpp's walk_defenders) and the stacks' walks find them.
+    if on_map && m.pool.len() > 1 {
+        let own = ((m.width >> 1) * uy + ((ux & 0xFFFF) >> 1)) & 0xFFFF;
+        if let Some(&tile) = m.tiles.get(own as usize) {
+            let others: Vec<i64> = m.pool.iter().copied().filter(|t| *t != tile).collect();
+            for i in 0..m.tiles.len() {
+                if i as i64 != own && m.tiles[i] == tile {
+                    // By the place's index, so that no draw moves the world's after it.
+                    let t = others[i % others.len()];
+                    m.tiles[i] = t;
+                    cx.st.write32(m.array + 4 * i as i64, t);
+                }
+            }
+            cx.ctx.world_map = Some(m.clone());
+        }
+    }
     // The ids of the unit list's slots: the unit, its army's units, units whose container is no army or
     // none, and units around it.
     let ids = cx.rng.sample_indices(UNIT_IDS as usize, UNIT_IDS as usize);
     let uid = ids[0] as i64;
     let mut rest: Vec<i64> = ids[1..].iter().map(|i| *i as i64).collect();
     let animated = zoc(cx.ctx);
-    // The animator's draw of its units reads their animations whole (map_view.rs's units-animator).
-    let size = if is_full || cx.ctx.unit_kinds.contains("command-unit") || cx.ctx.unit_kinds.contains("units-animator") {
+    // The animator's draw of its units reads their animations whole (map_view.rs's units-animator), and so does a unit's
+    // move, wherever a test copies one (MOVE_COPY: unit_move.cpp's move, Animation+0x111).
+    let moves = cx.guests.contains_key(marks::unit_move::MOVE_COPY);
+    let size = if is_full || moves || cx.ctx.unit_kinds.contains("command-unit") || cx.ctx.unit_kinds.contains("units-animator") {
         FULL_UNIT_SIZE
     } else if animated {
         ZOC_UNIT_SIZE
@@ -1365,6 +1381,21 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
             let other = rest.remove(0);
             units.insert(other, new(cx.rng, other, ux, uy, uid));
             put32(unit_mut(&mut units, other), UNIT_OWNER, own);
+            stack.push(other);
+        }
+    }
+    // The upgrade of all of a type's units walks the unit list for the screen player's of the type that may upgrade
+    // (main_commands.cpp's upgrade_all_units), units in a city: some more of the unit's owner and type on its tile, as a
+    // city's garrison has them.
+    if cx.ctx.function == "main_screen_upgrade_all_units" {
+        let own = get_u32(unit(&units, uid), UNIT_OWNER);
+        let own_type = type_of(&units, uid);
+        for _ in 0..cx.rng.randrange_to(rest.len().min(3) as i64 + 1) {
+            let other = rest.remove(0);
+            units.insert(other, new(cx.rng, other, ux, uy, -1));
+            let d = unit_mut(&mut units, other);
+            put32(d, UNIT_OWNER, own);
+            put32(d, UNIT_TYPE, own_type);
             stack.push(other);
         }
     }
@@ -1575,6 +1606,17 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         let a = types + TYPE_SIZE * t + TYPE_ABILITIES;
         let abilities = few(cx.rng, &[RADAR, INVISIBLE, DETECTS, PATH[0], PATH[1], PATH[2]], 0.4);
         cx.st.write32(a, abilities & !(1 << ARMY) | if *army { 1 << ARMY } else { 0 });
+    }
+    // An army the AI moves at a road rate of 1 is of no flag's units: one of flags frees itself (ai_units.cpp's
+    // bring_captive, unit_commands.cpp's rescue_captive asks no other unit than the rescuer) and goes, off the map, where
+    // it has the rate less one move points (max_move_points), by which the AI then divides (unit_ai_offence,
+    // 0x004513a2): a state the game crashes in rather than goes on from, which the tester cannot compare.
+    if ai && is_army && read32(cx.st, rate_at) == 1 {
+        for (_, d) in units.iter().filter(|(_, d)| get_i32(d, UNIT_CONTAINER) == uid) {
+            let a = types + TYPE_SIZE * get_u32(d, UNIT_TYPE) + TYPE_ABILITIES;
+            let v = read32(cx.st, a) & !(1 << FLAG_UNIT);
+            cx.st.write32(a, v);
+        }
     }
     if cx.ctx.function == "unit_can_load" {
         // Loading asks about the carrier first. The general move world's transport setup instead makes the
@@ -2137,12 +2179,14 @@ fn filter_arg(cx: &mut Cx, edge: Option<usize>) -> i64 {
 }
 
 fn battle_rival(cx: &mut Cx, edge: Option<usize>) -> i64 {
-    // A candidate for a battle's defender: mostly another unit of the world, out of any army or transport so
-    // that it may defend, else none or the unit itself.
+    // A candidate for a battle's defender, as its one caller passes it (unit_move.cpp's attack: the stealth target that
+    // unit_choose_stealth_target chooses among the attacked tile's units, or none): none, or mostly another unit of the
+    // world, off the attacker's tile and out of any army or transport so that it may defend; never the attacker itself
+    // or a unit of its own tile, which no attack of a neighbour's tile names.
     let q = cx.ctx.get::<Query>().expect("a battle-rival needs a battle-unit before it").clone();
-    let e = weighted_edge(cx.rng, edge, &[1., 1., 10.]);
-    if e < 2 {
-        return [0, q.unit][e];
+    let e = weighted_edge(cx.rng, edge, &[2., 10.]);
+    if e == 0 {
+        return 0;
     }
     // None of an army's units, which taking out could leave it empty.
     let everyone: Vec<i64> = q.near.iter().chain(&q.stack).chain([&q.unit]).copied().collect();
@@ -2154,8 +2198,17 @@ fn battle_rival(cx: &mut Cx, edge: Option<usize>) -> i64 {
         })
         .map(|a| q.ids.iter().find(|(at, _)| at == a).expect("a unit of the world").1)
         .collect();
-    let rivals: Vec<i64> = q.near.iter().chain(&q.stack).copied().filter(|a| !in_army.contains(&read32(cx.st, a + UNIT_CONTAINER))).collect();
-    let u = if rivals.is_empty() { cx.rng.choice(&[q.unit]) } else { cx.rng.choice(&rivals) };
+    let here = (read32(cx.st, q.unit + UNIT_X), read32(cx.st, q.unit + UNIT_Y));
+    let rivals: Vec<i64> = q
+        .near
+        .iter()
+        .copied()
+        .filter(|a| !in_army.contains(&read32(cx.st, a + UNIT_CONTAINER)) && (read32(cx.st, a + UNIT_X), read32(cx.st, a + UNIT_Y)) != here)
+        .collect();
+    if rivals.is_empty() {
+        return 0;
+    }
+    let u = cx.rng.choice(&rivals);
     if cx.rng.random() < 0.9 {
         cx.st.write32(u + UNIT_CONTAINER, M32);
     }
@@ -2254,6 +2307,146 @@ fn place_value(cx: &mut Cx, is_x: bool, edge: Option<usize>, at: bool) -> i64 {
     v
 }
 
+/// The scenario's experience levels (EXPR records): each its name, the stock rules', which a unit's description shows;
+/// its hit points, as real games' levels have them, 2 to 5, and its retreat bonus.
+pub fn experience_levels(cx: &mut Cx) -> Result<(), GenError> {
+    let mut levels = Sparse::new((EXPR_SIZE * LEVELS) as usize);
+    for i in 0..LEVELS {
+        levels.put((EXPR_SIZE * i + EXPR_NAME) as usize, &ljust(EXPR_NAMES[i as usize], 32));
+        let hp = cx.rng.randrange(2, 6);
+        let retreat = cx.rng.choice(&[34, 50, 66]);
+        put32(&mut levels, EXPR_SIZE * i + EXPR_HP, hp);
+        put32(&mut levels, EXPR_SIZE * i + EXPR_HP + 4, retreat);
+    }
+    let at = place_sparse(cx, &levels)?;
+    scenario_array(cx, "experience", at, LEVELS);
+    Ok(())
+}
+
+/// What a unit's despawn reads where the test copies one (DESPAWN_COPY) and no world made it: the units' fields, their
+/// levels and the scenario's experience levels, which it asks its unit's hit points of (units::max_hit_points; a game always has
+/// its EXPR records), and the players' armies and units by type. After the worlds (slot map_cities), so that their own draws
+/// stay as they were.
+/// Each player's count of its cities by landmass (player.h's cities_on_landmass, 0x1610) where no world made it, where a
+/// test copies the AI's move of a worker, which reads its owner's at the landmass of its home tile (ai_workers.cpp's
+/// move_terraformer): as the game keeps them, of the city list's cities by their tiles' landmasses, for each landmass of
+/// the map's tiles.
+fn landmass_cities(ph: &mut Phase) -> civ3_gen::harness::GenResult {
+    const PLAYER_CITIES_ON_LANDMASS: i64 = 0x1610;
+    const TILE_LANDMASS: i64 = 0x1E;
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(marks::unit_move::TERRAFORMER_COPY) {
+        return Ok(());
+    }
+    let (Some(m), Some(&players)) = (cx.ctx.world_map.clone(), cx.places.get("players")) else { return Ok(()) };
+    let landmass = |st: &mut State, t: i64| st.read_written(t + TILE_LANDMASS, 2).map(|b| i64::from(i16::from_le_bytes([b[0], b[1]])));
+    let count = m.pool.iter().chain([&m.dummy]).filter_map(|t| landmass(cx.st, *t)).max().unwrap_or(0).max(0) + 1;
+    let cities: Vec<(i64, i64)> = crate::finds::list_items(cx, "city_list")
+        .into_iter()
+        .filter_map(|c| {
+            let owner = cx.st.read_written(c + cq::CITY_OWNER, 1)?[0] as i64;
+            let place = cx.st.read_written(c + cq::CITY_X, 4)?;
+            let (x, y) = (i64::from(i16::from_le_bytes([place[0], place[1]])), i64::from(i16::from_le_bytes([place[2], place[3]])));
+            Some((owner, landmass(cx.st, tile_of(&m, x, y)).unwrap_or(-1)))
+        })
+        .collect();
+    for k in 0..32 {
+        let at = players + PLAYER_SIZE * k + PLAYER_CITIES_ON_LANDMASS;
+        if cx.st.contains_write(at) {
+            continue;
+        }
+        let counts: Vec<i64> = (0..count).map(|l| cities.iter().filter(|c| **c == (k, l)).count() as i64).collect();
+        let a = place(cx, &le_words(counts))?;
+        cx.st.write32(at, a);
+    }
+    Ok(())
+}
+
+fn default_units(ph: &mut Phase) -> civ3_gen::harness::GenResult {
+    let cx = &mut *ph.cx;
+    let despawn = cx.guests.contains_key(marks::unit_move::DESPAWN_COPY);
+    if !despawn && !cx.guests.contains_key(marks::unit_move::MOVE_COPY) {
+        return Ok(());
+    }
+    // Each unit's fields that no world set, within its own room (up to the next unit's), as its constructor leaves them
+    // (world::unit_init: the despawn reads its moving byte, group move, flags and the rest) and its animation idle until
+    // its art is loaded (unit_object; a move reads its byte at 0x38D, unit_move.cpp's move), and where a test has the
+    // despawn its level one of the records (units::max_hit_points indexes them by it unchecked).
+    let mut units = crate::finds::list_items(cx, "unit_list");
+    units.extend(cx.st.read_word32(marks::city_turn::SPAWNED_UNIT).filter(|u| *u != 0));
+    let mut sorted = units.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    for u in units {
+        let Some(&(_, hi)) = cx.lay.used().iter().find(|(lo, hi)| *lo <= u && u < *hi) else { continue };
+        let next = sorted.iter().copied().find(|v| *v > u).unwrap_or(i64::MAX);
+        let room = (hi.min(next) - u).min(FULL_UNIT_SIZE);
+        let mut init = Sparse::new(room as usize);
+        world::unit_init_sized(&mut init, room);
+        if room > UNIT_ANIMATION_111 {
+            init.put(UNIT_ANIMATION_111 as usize, &[0]);
+        }
+        crate::finds::fill_unwritten(cx, u, &init);
+        let at = u + UNIT_EXPERIENCE;
+        if despawn && room >= UNIT_EXPERIENCE + 4 && cx.st.read_word32(at).is_none_or(|v| !(0..LEVELS).contains(&v)) {
+            let v = cx.rng.randrange_to(LEVELS);
+            cx.st.write32(at, v);
+        }
+    }
+    if !despawn {
+        return Ok(());
+    }
+    // The players' armies (player.h's army_count, a word), which a despawn of an army takes one off, few, and their
+    // units and military units, which it takes its unit off, at least the list's of theirs, where a world left them.
+    let players = cx.places["players"];
+    let owners: Vec<i64> = crate::finds::list_items(cx, "unit_list").into_iter().filter_map(|u| cx.st.read_word32(u + UNIT_OWNER)).collect();
+    let unit_count = cx.places.get("players_unit_count").copied();
+    for k in 0..32 {
+        let base = players + PLAYER_SIZE * k;
+        if !cx.st.contains_write(base + PLAYER_ARMY_COUNT) {
+            let v = cx.rng.choice(&[0, 0, 1, 2]);
+            cx.st.write_le(base + PLAYER_ARMY_COUNT, v, 2);
+        }
+        let mine = owners.iter().filter(|o| **o == k).count() as i64;
+        for at in [Some(base + PLAYER_UNIT_COUNT), unit_count.map(|g| g + PLAYER_SIZE * k)].into_iter().flatten() {
+            if !cx.st.contains_write(at) {
+                let v = mine + cx.rng.choice(&[0, 0, 1, 5]);
+                cx.st.write32(at, v);
+            }
+        }
+        if !cx.st.contains_write(base + PLAYER_UNIT_COUNT + 4) {
+            let v = cx.rng.randrange_to(mine + 1);
+            cx.st.write32(base + PLAYER_UNIT_COUNT + 4, v);
+        }
+    }
+    // Each player's units by type (player.h's unit_type_counts, by PRTO record), which a despawn lowers its owner's of,
+    // where a world left them: as many as the list holds of its of each, as the game keeps them.
+    let count = cx.places.get("scenario_unit_type_count").and_then(|g| cx.st.read_word32(*g)).unwrap_or(0).clamp(0, 0x400);
+    if count > 0 {
+        let players = cx.places["players"];
+        let units: Vec<(i64, i64)> = crate::finds::list_items(cx, "unit_list")
+            .into_iter()
+            .filter_map(|u| Some((cx.st.read_word32(u + UNIT_OWNER)?, cx.st.read_word32(u + UNIT_TYPE)?)))
+            .collect();
+        for k in 0..32 {
+            let at = players + PLAYER_SIZE * k + PLAYER_TYPE_COUNTS;
+            if cx.st.read_word32(at).is_some_and(|a| a != 0) {
+                continue;
+            }
+            let counts: Vec<u8> = (0..count)
+                .flat_map(|t| (units.iter().filter(|(o, ty)| *o == k && *ty == t).count() as i16).to_le_bytes())
+                .collect();
+            let a = place(cx, &counts)?;
+            cx.st.write32(at, a);
+        }
+    }
+    let Some(&global) = cx.places.get("scenario_experience") else { return Ok(()) };
+    if cx.st.read_written(global, 4).is_some_and(|b| b != [0; 4]) {
+        return Ok(());
+    }
+    experience_levels(cx)
+}
+
 /// The scenario's governments where the test copies a unit's move (MOVE_COPY), which reads them, and no world made
 /// them (the pointer unwritten or null): a game always has its GOVT records, and every player one of them
 /// (player_set_government, biq's GOVT reader). A unit's move asks its owner's government's military police
@@ -2349,13 +2542,15 @@ pub fn module() -> Module {
             KindDecl::new("query-pass-x", 1).wide(),
             KindDecl::new("query-pass-y", 1).wide(),
             KindDecl::new("battle-unit", worlds).guests(CIV_GUEST).wide(),
-            KindDecl::new("battle-rival", 3).wide(),
+            KindDecl::new("battle-rival", 2).wide(),
         ],
         // The kinds that make a unit's world first, which the zone of control's kinds make otherwise.
         looping: Some(Loop::First(FIRST)),
         value: Some(value),
         hooks: vec![
             Hook { slot: "map_cities", when: |_, _| true, run: default_governments },
+            Hook { slot: "map_cities", when: |_, _| true, run: default_units },
+            Hook { slot: "map_cities", when: |_, _| true, run: landmass_cities },
             Hook { slot: "map_cities", when: |_, _| true, run: crate::finds::hut_defaults },
         ],
         ..Module::default()

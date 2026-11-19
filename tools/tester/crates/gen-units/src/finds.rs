@@ -17,7 +17,8 @@ use civ3_gen::pack::choice_bytes;
 use civ3_gen::state::Sparse;
 use civ3_gen_core::registry::Phase;
 use civ3_gen_stubs::marks::city_turn::SPAWNED_UNIT;
-use civ3_gen_stubs::marks::unit_move::{CITY_MADE, CITY_MADE_MARK, HUT_CITY, HUT_COPY};
+use civ3_gen_stubs::marks::map_scenario::{RACE_ID, RACE_SEARCH_AT, RACE_SEARCH_MARK};
+use civ3_gen_stubs::marks::unit_move::{CAPITAL_COPY, CITY_MADE, CITY_MADE_MARK, HUT_CITY, HUT_COPY};
 use civ3_gen_world::cx::Cx;
 use civ3_gen_world::world;
 
@@ -38,7 +39,12 @@ const PLAYER_BY_STRATEGY: i64 = 0x108;
 const PLAYER_IN_PRODUCTION: i64 = 0x148;
 const PLAYER_MILITARY_UNITS: i64 = 0x190;
 const PLAYER_CITY_COUNT: i64 = 0x194;
+const PLAYER_CAPITAL: i64 = 0x2C;
 const PLAYER_TYPE_COUNTS: i64 = 0x15F0;
+// A city's owner (city.h, a byte); a unit's flag's race (unit.h, a byte), and the game's flags of the flag games.
+const CITY_OWNER: i64 = 0x28;
+const UNIT_CAPTIVE_RACE: i64 = 0x1EC;
+const FLAG_GAMES: i64 = 0x24000;
 // The game's (game.h): its flags, cities, turn, unknown_060, players played by a person and in the game, races in it,
 // tribes in use and the techs' masks of who knows each.
 const GAME_FLAGS: i64 = 0x24;
@@ -50,6 +56,7 @@ const GAME_PLAYERS: i64 = 0x68;
 const GAME_RACES: i64 = 0x6C;
 const GAME_TRIBES: i64 = 0x70;
 const TRIBES: usize = 0x4C;
+const GAME_LAST_PLAYER: i64 = 0x144;
 const GAME_KNOWN: i64 = 0x4F4;
 // A TECH record (biq/tech.h): its era, prerequisites and flags.
 const TECH_SIZE: i64 = 0x74;
@@ -73,7 +80,7 @@ const MOVE_UNITS: i64 = 0x44268;
 static MOVE_ZEROS: std::sync::LazyLock<std::sync::Arc<[u8]>> = std::sync::LazyLock::new(|| vec![0u8; 4 * 0x2000].into());
 
 /// The bytes of `data` at `base` that no write holds yet, each run of them one write.
-fn fill_unwritten(cx: &mut Cx, base: i64, data: &Sparse) {
+pub fn fill_unwritten(cx: &mut Cx, base: i64, data: &Sparse) {
     for (off, bytes) in data.runs() {
         let mut k = 0;
         while k < bytes.len() {
@@ -108,8 +115,31 @@ fn unset32(cx: &mut Cx, at: i64, v: impl FnOnce(&mut Cx) -> i64) {
     }
 }
 
+/// The slots of an id list's slots array at `slots` that its own placed room holds.
+pub fn slot_room(cx: &Cx, slots: i64) -> i64 {
+    cx.lay.used().iter().find(|(lo, hi)| *lo <= slots && slots < *hi).map_or(0, |(_, hi)| (hi - slots) / 8)
+}
+
 fn named(cx: &Cx, name: &str) -> Option<i64> {
     cx.places.get(name).copied()
+}
+
+/// The objects of the list by id at the global `name` (id_list.h: its slots at +4, its last at +0x10, each slot's
+/// item 0x1c into its object), as far as the state wrote them, within its slots' own room: a world's last past it
+/// (an edge's) has other objects' bytes there, which are no items of the list's.
+pub fn list_items(cx: &mut Cx, name: &str) -> Vec<i64> {
+    let mut out = Vec::new();
+    if let Some(list) = named(cx, name)
+        && let (Some(slots), Some(last)) = (written32(cx, list + 4), written32(cx, list + 0x10))
+    {
+        let room = slot_room(cx, slots);
+        for k in 0..=last.max(-1).min(room - 1) {
+            if let Some(item) = written32(cx, slots + 8 * k + 4).filter(|i| *i != 0) {
+                out.push(item - 0x1C);
+            }
+        }
+    }
+    out
 }
 
 /// A written dword, or none.
@@ -117,14 +147,90 @@ fn written32(cx: &mut Cx, at: i64) -> Option<i64> {
     cx.st.read_written(at, 4).map(|b| i32::from_le_bytes(b.try_into().unwrap()) as i64)
 }
 
+/// Every player of cities has a capital, a city of its own in the list (the game moves the palace where it loses its
+/// capital, and a player's first city is its capital: city_capture.cpp's choose_capital), which a flag's unit at its
+/// capital looks up unchecked (unit_finds.cpp's spawn_at_capital): where a world gave a player of cities none, or a
+/// city not its own, its first city in the list; where the list holds none of its, none and no cities. A city whose
+/// owner no write holds counts as anyone's, as a world that leaves it so does not decide it.
+fn capitals(cx: &mut Cx, players: i64) {
+    let cities: Vec<(i64, Option<i64>)> = list_items(cx, "city_list")
+        .into_iter()
+        .filter_map(|c| written32(cx, c + 0x20).map(|id| (id, cx.st.read_written(c + CITY_OWNER, 1).map(|b| b[0] as i64))))
+        .collect();
+    if named(cx, "city_list").is_none() {
+        return;
+    }
+    let (count_global, capital_global) = (named(cx, "players_city_count"), named(cx, "players_capital"));
+    for k in 0..32 {
+        let off = PLAYER_SIZE * k;
+        let count_at = count_global.map_or(players + off + PLAYER_CITY_COUNT, |g| g + off);
+        if written32(cx, count_at).is_none_or(|n| n <= 0) {
+            continue;
+        }
+        let own: Vec<i64> = cities.iter().filter(|(_, o)| o.is_none_or(|o| o == k)).map(|(id, _)| *id).collect();
+        let capital_at = capital_global.map_or(players + off + PLAYER_CAPITAL, |g| g + off);
+        if written32(cx, capital_at).is_some_and(|c| own.contains(&c)) {
+            continue;
+        }
+        let new = own.first().copied().unwrap_or(M32);
+        for at in [Some(players + off + PLAYER_CAPITAL), capital_global.map(|g| g + off)].into_iter().flatten() {
+            cx.st.write32(at, new);
+        }
+        if own.is_empty() {
+            for at in [Some(players + off + PLAYER_CITY_COUNT), count_global.map(|g| g + off)].into_iter().flatten() {
+                cx.st.write32(at, 0);
+            }
+        }
+    }
+}
+
+/// A civilization's player (race_player's stub): the game's search of the players up to its last (Game+0x144, the
+/// highest of those in the game where no world gave one) for the civilization's id, rather than an answer of the
+/// queue's, which would make a flag's race one no player plays where a player plays it (unit_move.cpp's flag_home,
+/// unit_life.cpp's despawn of a flag, unit_finds.cpp's capture_units). A flag of a race no player plays makes its unit
+/// at the capital of players[-1] (race_player's -1), which is city 0 in every game (the interface sounds' fields
+/// there, make_args.rs's STALE_PLAYER_FIELDS); a flag game without it crashes there (unit_finds.cpp's
+/// spawn_at_capital reads its place), so in one whose list has no city 0, the units' flags and their units' races are
+/// of races the players play, the first player's of the game's.
+fn race_search(cx: &mut Cx, game: i64, race_at: Option<i64>) {
+    let bits = written32(cx, game + GAME_PLAYERS).unwrap_or(0) & M32;
+    unset32(cx, game + GAME_LAST_PLAYER, |_| 63 - (bits as u64 | 1).leading_zeros() as i64);
+    cx.st.write32(RACE_SEARCH_AT, RACE_SEARCH_MARK);
+    let flag_game = written32(cx, game + GAME_FLAGS).is_some_and(|f| f & FLAG_GAMES != 0);
+    let cities = list_items(cx, "city_list");
+    let city_0 = cities.iter().any(|c| written32(cx, c + 0x20) == Some(0));
+    let Some(g) = race_at.filter(|_| flag_game && !city_0) else { return };
+    let last = written32(cx, game + GAME_LAST_PLAYER).unwrap_or(31).clamp(0, 31);
+    let played: Vec<i64> = (0..=last).filter_map(|k| written32(cx, g + PLAYER_SIZE * k)).collect();
+    let Some(&first) = played.iter().find(|r| **r > 0).or(played.first()) else { return };
+    for u in list_items(cx, "unit_list") {
+        if let Some(b) = cx.st.read_written(u + UNIT_CAPTIVE_RACE, 1).map(|b| b[0] as i8 as i64)
+            && b != -1
+            && !played.contains(&b)
+        {
+            cx.st.write(u + UNIT_CAPTIVE_RACE, &[first as u8]);
+        }
+        if let Some(r) = written32(cx, u + uq::UNIT_RACE)
+            && !played.contains(&r)
+        {
+            cx.st.write32(u + uq::UNIT_RACE, first);
+        }
+    }
+}
+
 /// The hook (unit_queries' module's).
 pub fn hut_defaults(ph: &mut Phase) -> GenResult {
     let cx = &mut *ph.cx;
-    if !cx.guests.contains_key(HUT_COPY) {
+
+    // A test that copies a flag's spawn at its player's capital, without a hut, gets the civilizations and the players'
+    // races that the search of a civilization's player reads (below), and the rule of the flag games without city 0.
+    let hut = cx.guests.contains_key(HUT_COPY);
+    if !hut && !cx.guests.contains_key(CAPITAL_COPY) {
         return Ok(());
     }
     let players = cx.places["players"];
     let game = cx.places["game"];
+    let race_at = named(cx, "players_race");
 
     // The civilizations: whole records where a world placed none or only their vtables (unit_queries' rules), each
     // with has_trait and a culture group, mostly one of the stock rules' five (-1 now and then, which reads the
@@ -152,10 +258,17 @@ pub fn hut_defaults(ph: &mut Phase) -> GenResult {
             uq::scenario_array(cx, "civilizations", a, n);
             a
         };
-        let has_trait = place(cx, &le_words([cx.guests["thiscall1"].entry()]))?;
+        let has_trait = match cx.guests.get("thiscall1") {
+            Some(g) => Some(place(cx, &le_words([g.entry()]))?),
+            None => None,
+        };
         for k in 0..n {
-            unset32(cx, base + CIV_SIZE * k, |_| has_trait);
+            if let Some(v) = has_trait {
+                unset32(cx, base + CIV_SIZE * k, |_| v);
+            }
             unset32(cx, base + CIV_SIZE * k + CIV_GROUP, |cx| if cx.rng.random() < 0.95 { cx.rng.randrange_to(5) } else { -1 });
+            // Its id, its index (biq's RACE reader), which the search of its player compares (RACE_SEARCH below).
+            unset32(cx, base + CIV_SIZE * k + RACE_ID, |_| k);
         }
         // The barbarians' tribes' names (the first record's, 0x18 bytes each), which a move that takes a colony from the
         // screen player names its taker's tribe by (unit_move.cpp's move, tribe_name).
@@ -165,6 +278,20 @@ pub fn hut_defaults(ph: &mut Phase) -> GenResult {
             cx.st.write32(base + CIV_NAMES, a);
         }
         unset32(cx, game + GAME_60, |_| 0);
+    }
+
+    // The players' races (their RACE records'; the barbarians' race 0 is player 0's alone, as unit_queries' worlds have
+    // them), where a world left them.
+    if let Some(g) = race_at {
+        let civs = named(cx, "scenario_civilization_count").and_then(|g| written32(cx, g)).unwrap_or(CIVS).max(CIVS);
+        for k in 0..32 {
+            unset32(cx, g + PLAYER_SIZE * k, |_| if k == 0 { 0 } else { 1 + (k - 1) % (civs - 1) });
+        }
+    }
+    race_search(cx, game, race_at);
+    capitals(cx, players);
+    if !hut {
+        return Ok(());
     }
 
     // The techs, whole, where a world made none or only the fields it reads (unit_commands' flags): a hut's tech asks
@@ -225,34 +352,33 @@ pub fn hut_defaults(ph: &mut Phase) -> GenResult {
         words[(PLAYER_ATTITUDE / 4) as usize] = cx.guests["player_attitude"].entry();
         place(cx, &le_words(words))?
     };
-    let (race_at, difficulty_at, key_at, rest_at, cities_at) = (
-        named(cx, "players_race"),
+    let (difficulty_at, key_at, rest_at, cities_at) = (
         named(cx, "players_difficulty"),
         named(cx, "players_gold_key"),
         named(cx, "players_gold_rest"),
         named(cx, "players_city_count"),
     );
+    let owners: Vec<i64> = list_items(cx, "city_list").iter().filter_map(|c| cx.st.read_written(c + CITY_OWNER, 1).map(|b| b[0] as i64)).collect();
     for k in 0..32 {
         let off = PLAYER_SIZE * k;
         let at = players + off;
         unset32(cx, at, |_| vtable);
-        let civs = named(cx, "scenario_civilization_count").and_then(|g| written32(cx, g)).unwrap_or(CIVS).max(CIVS);
-        for (global, v) in [
-            (race_at, if k == 0 { 0 } else { 1 + (k - 1) % (civs - 1) }),
-            (difficulty_at, k % DIFFS),
-        ] {
-            if let Some(g) = global {
-                unset32(cx, g + off, |_| v);
-            }
+        if let Some(g) = difficulty_at {
+            unset32(cx, g + off, |_| k % DIFFS);
         }
         unset32(cx, at + PLAYER_ERA, |cx| cx.rng.choice(&[0, 0, 0, 1]));
         unset32(cx, at + PLAYER_RESEARCH, |cx| if techs > 0 && cx.rng.random() < 0.5 { cx.rng.randrange_to(techs) } else { -1 });
-        for (global, choices) in [(key_at, &[0i64, 0, 10, 100][..]), (rest_at, &[0, 25, 100, 1000][..]), (cities_at, &[0, 1, 2, 5][..])] {
+        for (global, choices) in [(key_at, &[0i64, 0, 10, 100][..]), (rest_at, &[0, 25, 100, 1000][..])] {
             if let Some(g) = global {
                 unset32(cx, g + off, |cx| cx.rng.choice(choices));
             }
         }
-        unset32(cx, at + PLAYER_CITY_COUNT, |cx| cx.rng.choice(&[0, 1, 2, 5]));
+        // Its cities, those of its own in the list (a player's count is its cities': invariants::cities).
+        let own = owners.iter().filter(|o| **o == k).count() as i64;
+        if let Some(g) = cities_at {
+            unset32(cx, g + off, |_| own);
+        }
+        unset32(cx, at + PLAYER_CITY_COUNT, |_| own);
         unset32(cx, at + PLAYER_MILITARY_UNITS, |cx| cx.rng.choice(&[0, 1, 3, 10]));
         for array in [PLAYER_BY_STRATEGY, PLAYER_IN_PRODUCTION] {
             if !cx.st.contains_write(at + array) {
@@ -332,16 +458,10 @@ pub fn hut_defaults(ph: &mut Phase) -> GenResult {
         && let Some(m) = cx.ctx.world_map.clone()
     {
         let mut on: Vec<(i64, i64)> = Vec::new();
-        if let Some(units) = named(cx, "unit_list")
-            && let (Some(slots), Some(last)) = (written32(cx, units + 4), written32(cx, units + 0x10))
-        {
-            for k in 0..=last.max(-1) {
-                let Some(item) = written32(cx, slots + 8 * k + 4).filter(|i| *i != 0) else { continue };
-                let u = item - 0x1C;
-                let place = (written32(cx, u + uq::UNIT_ID), written32(cx, u + uq::UNIT_X), written32(cx, u + uq::UNIT_Y));
-                if let (Some(id), Some(x), Some(y)) = place {
-                    on.push((uq::tile_of(&m, x, y), id));
-                }
+        for u in list_items(cx, "unit_list") {
+            let place = (written32(cx, u + uq::UNIT_ID), written32(cx, u + uq::UNIT_X), written32(cx, u + uq::UNIT_Y));
+            if let (Some(id), Some(x), Some(y)) = place {
+                on.push((uq::tile_of(&m, x, y), id));
             }
         }
         let mut entries: Vec<(i64, i64)> = Vec::new();
@@ -374,16 +494,11 @@ pub fn hut_defaults(ph: &mut Phase) -> GenResult {
     // The units' animations' byte that a move reads (unit_move.cpp's move: Animation+0x111, the unit's 0x38d) where a
     // world left it: clear as the constructor leaves it (animation_construct, 0x004022c7), or set, as it is once
     // the unit is drawn.
-    if let Some(list) = named(cx, "unit_list")
-        && let (Some(slots), Some(last)) = (written32(cx, list + 4), written32(cx, list + 0x10))
-    {
-        for k in 0..=last.max(-1) {
-            let Some(item) = written32(cx, slots + 8 * k + 4).filter(|i| *i != 0) else { continue };
-            let at = item - 0x1C + 0x38D;
-            if same_span(cx, item - 0x1C, at + 1) && !cx.st.contains_write(at) {
-                let v = cx.rng.choice(&[0, 1, 1]) as u8;
-                cx.st.write(at, &[v]);
-            }
+    for u in list_items(cx, "unit_list") {
+        let at = u + 0x38D;
+        if same_span(cx, u, at + 1) && !cx.st.contains_write(at) {
+            let v = cx.rng.choice(&[0, 1, 1]) as u8;
+            cx.st.write(at, &[v]);
         }
     }
 
@@ -433,16 +548,7 @@ pub fn hut_defaults(ph: &mut Phase) -> GenResult {
     unset32(cx, CITY_MADE, |_| CITY_MADE_MARK);
     // The cities' methods, which a unit's move calls of a city on the tiles it leaves and enters (unit_move.cpp's
     // police and move: City's slot 0x38), where a world gave its cities none; the hut's city's too.
-    let mut cities = Vec::new();
-    if let Some(list) = named(cx, "city_list")
-        && let (Some(slots), Some(last)) = (written32(cx, list + 4), written32(cx, list + 0x10))
-    {
-        for k in 0..=last.max(-1) {
-            if let Some(item) = written32(cx, slots + 8 * k + 4).filter(|i| *i != 0) {
-                cities.push(item - 0x1C);
-            }
-        }
-    }
+    let mut cities = list_items(cx, "city_list");
     if let Some(hut) = written32(cx, HUT_CITY) {
         cities.push(hut);
     }

@@ -50,16 +50,19 @@ const STALE_STACK_SIZE: i64 = 0x4000;
 // Functions that add 1 to a tally of players[-1], before the players' array,
 // where a unit's or citizen's race is one no player plays (0x00539d60 gives
 // -1): the 32 dwords there, one per owner, are another global's, which the
-// state holds (the tally's offset in a player, and a row's size).
+// state holds (the tally's offset in a player, and a row's size); and every test that copies a unit's despawn
+// (DESPAWN_COPY), which counts the loss of a unit of a race no player plays there.
 const STALE_BELOW_PLAYERS: [&str; 2] = ["city_remove_population", "unit_despawn"];
 const PLAYER_TALLY: i64 = 0x1F4;
 const TALLY_ROW: i64 = 0x4C;
 // A flag's unit is made at the capital of players[-1], before the players' array, where the flag's race is one no
-// player plays (race_player gives -1: unit_life.cpp's despawn of a flag taken home, unit_move.cpp's flag_home): its id
-// and its count of cities, which decide whether it makes one (unit_finds.cpp's spawn_at_capital), are another
-// global's (interface_sounds'), which every state holds where nothing else wrote them (stale_below_players).
-const PLAYER_ID: i64 = 0x1C;
-const PLAYER_CITY_COUNT: i64 = 0x194;
+// player plays (race_player gives -1: unit_life.cpp's despawn of a flag taken home, unit_move.cpp's flag_home): its id,
+// count of cities and capital, which decide whether and where it makes one (unit_finds.cpp's spawn_at_capital), are
+// interface sounds' fields (the 27th's properties[5] and loop, the 30th's type: engine/audio.h's SoundProxy), which
+// every game holds as their constructor leaves them and their loads keep (sound_wave_construct, audio.cpp:373: 0, 0
+// and a wave's 1; audio_policy.cpp's interface_sound_load opens each with no flags, so none loops). Every state holds
+// them where nothing else wrote them (stale_below_players).
+const STALE_PLAYER_FIELDS: [(i64, i64); 3] = [(0x1C, 0), (0x194, 1), (0x2C, 0)];
 // Functions that compare a culture total of players[-1] (its culture's at 0x183c), where a citizen's race
 // is one no player plays (0x00539d60 gives -1): the dword there is another global's (cursor_sprites'), which
 // the state holds.
@@ -703,7 +706,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
         let bytes = rng.randbytes(STALE_STACK_SIZE as usize);
         st.write(ESP0 - t::ESP_SHIFT - STALE_STACK_SIZE, &bytes);
     }
-    if STALE_BELOW_PLAYERS.contains(&name) {
+    if STALE_BELOW_PLAYERS.contains(&name) || s.guests.contains_key(civ3_gen_stubs::marks::unit_move::DESPAWN_COPY) {
         if let Some(players_at) = places.get("players") {
             for k in 0..32 {
                 let bytes = rng.randbytes(4);
@@ -1605,15 +1608,14 @@ fn stub_objects(st: &mut State) {
     }
 }
 
-/// players[-1]'s id and count of cities (PLAYER_ID's comment), another global's bytes, by the state's seed where
-/// nothing wrote them: no random number drawn, which would move every later draw.
+/// players[-1]'s id, count of cities and capital (STALE_PLAYER_FIELDS), another global's fields, where nothing wrote
+/// them.
 fn stale_below_players(st: &mut State, places: &Places) {
     if let Some(players) = places.get("players") {
-        for (k, off) in [PLAYER_ID, PLAYER_CITY_COUNT].into_iter().enumerate() {
+        for (off, v) in STALE_PLAYER_FIELDS {
             let at = players - invariants::PLAYER_SIZE + off;
             if !st.contains_write(at) {
-                let v = ((st.seed as u128 + k as u128 + 1) * 0x9E3779B97F4A7C15u128 >> 32) as i64 & M32;
-                st.write_le(at, v, 4);
+                st.write32(at, v);
             }
         }
     }

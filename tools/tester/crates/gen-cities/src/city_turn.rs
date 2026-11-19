@@ -1151,10 +1151,14 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
     // The unit that the stub of a player's new unit gives (SPAWNED_UNIT), of a type of the world, and the
     // game's popup (POPUP_FORM): their vtables' slots that the production calls are callbacks. A new unit that goes
     // to its city's rally point is rebased there (city_production.cpp's spawn_unit_if_done, unit_rebase's move),
-    // which reads it as far as the game's units reach, as a spawn makes them (world::unit_init).
+    // which reads it as far as the game's units reach, as a spawn makes them (world::unit_init); so do its despawn and
+    // move where a test has them (a disbanding's, unit_life.cpp's despawn: its flag's captive race and type; a unit
+    // added to an army moves, unit_life.cpp's load_into_army, unit_move.cpp's move: its byte at 0x38D).
     let rebases = SPAWNERS.contains(&cx.ctx.function.as_str());
-    let mut unit = Sparse::new(if rebases { uq::FULL_UNIT_SIZE } else { UNIT_SIZE } as usize);
-    if rebases {
+    let full = rebases
+        || [civ3_gen_stubs::marks::unit_move::DESPAWN_COPY, civ3_gen_stubs::marks::unit_move::MOVE_COPY].iter().any(|k| cx.guests.contains_key(*k));
+    let mut unit = Sparse::new(if full { uq::FULL_UNIT_SIZE } else { UNIT_SIZE } as usize);
+    if full {
         world::unit_init(&mut unit);
         unit.put(0x38D, &[0]);
     }
@@ -2594,6 +2598,19 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             // The start allocates the player's arrays unchecked, as the game's code does where only running
             // out of memory fails one.
             cx.ctx.allocations_hold = true;
+            // No unit of the player's is in the list yet: a game starts every player before it places a unit
+            // (game_start.cpp's start_players), and a start frees the player's arrays before its units' removal,
+            // whose despawn lowers the player's count of the type (player_start.cpp, unit_life.cpp's despawn).
+            if let Some(&list) = cx.places.get("unit_list")
+                && let (Some(slots), Some(last)) = (cx.st.read_word32(list + LIST_SLOTS), cx.st.read_word32(list + LIST_LAST))
+            {
+                for i in 0..=last.min(0x2000) {
+                    let Some(item) = cx.st.read_word32(slots + 8 * i + 4).filter(|v| *v != 0) else { continue };
+                    if cx.st.read_word32(item - UNIT_ITEM + 0x34) == Some(id) {
+                        cx.st.write32(slots + 8 * i + 4, 0);
+                    }
+                }
+            }
             let has = match edge {
                 Some(e) => e == 0,
                 None => cx.rng.random() < 0.75,

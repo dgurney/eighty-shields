@@ -154,7 +154,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override city_production_picker \\| civ3_city_production_picker against ",
         reason: "a city without an order (0x004b74fd to 0x004b77cc, which the AI's choice leaves where the city can build none of what it looks at): the original passes picker_select (0x004b77d8) the local its items' links are kept in, which nothing set yet, so the picker's choice is what the stack held; the rewrite chooses none, -1 (docs/re/departures.md, \"The production picker's choice without an order\"); only the choice's call and the picker's chosen (0x1c) can change",
         allow: Allow { ranges: &[Range { base: Base::Field("esp", -0x5ffc), offset: 0x1c, size: 0x4 }], stub_traces: true, when: &[Ran { all: &[0x4b77cc], none: &[], starts: &[] }], known_fill: true, ..NONE },
-        states: Count::Recorded(32),
+        states: Count::Recorded(37),
     },
     Known {
         pattern: "^override city_show_production_done \\| civ3_city_show_production_done against ",
@@ -288,7 +288,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override unit_ai_captive_home \\| civ3_unit_ai_captive_home against ",
         reason: "the game's bug: where no path to a victory location of the unit's landmass was searched, the original's second pass compares the length a search that never ran left in its local; the hand-written one finds none then and asks nothing more (a departure the user chose, docs/re/departures.md, \"The captive's victory location\"), which changes its result and the calls of count_units_at's stub that the second pass makes",
         allow: Allow { regs: &["eax"], stub_traces: true, when: &[Ran { all: &[0x44f637], none: &[0x44f5b5], starts: &[] }], ..NONE },
-        states: Count::Recorded(38),
+        states: Count::Recorded(42),
     },
     Known {
         pattern: "^override unit_ai_(take_captive_home|army|defence|offence) \\| civ3_unit_ai_(take_captive_home|army|defence|offence) against ",
@@ -414,7 +414,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override unit_escorted_step \\| civ3_unit_escorted_step against ",
         reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
         allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], known_fill: true, fill_stores: &[0x403cc4, 0x4a6f34, 0x4a6f69, 0x4a7078, 0x4a70ad], ..NONE },
-        states: Count::Recorded(1),
+        states: Count::Recorded(2),
     },
     Known {
         pattern: "^override main_screen_move_unit \\| civ3_main_screen_move_unit against ",
@@ -444,7 +444,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override main_screen_open_right_click_menu \\| civ3_main_screen_open_right_click_menu against ",
         reason: "an item's padding (0xb), which the original copies with the item's dword at 8 from the item it copies, and so from the blank items its constructor and main_screen_open_right_click_menu make on their stacks (0x004e8760, 0x004e8ac0) over bytes nothing set (dead-copies.toml's stores), and which nothing reads: the items' readers (menu_unit_item_construct, _assign, _before and _write_text, main_screen_open_right_click_menu) read 0 to 0xa only; the hand-written ones copy the item's fields, through the list's resize (0x004ed3b0): that byte of menu_unit_items' items only",
         allow: Allow { ranges: &[Range { base: Base::Elements("menu_unit_items", 0xc), offset: 0xb, size: 0x1 }], ..NONE },
-        states: Count::Recorded(1644),
+        states: Count::Recorded(1653),
     },
     Known {
         pattern: "^override serialize_game_data \\| civ3_serialize_game_data against ",
