@@ -328,6 +328,15 @@ pub mod unit_move {
     pub const CITY_MADE_MARK: i64 = 0x4D414445;
     // The transport that unit_find_transport's stub gives: a unit of the world.
     pub const TRANSPORT: i64 = DATA + 0x140;
+    // The callbacks a goody hut's objects call, which a test whose copies take one has (gen-units' finds): its
+    // city's methods (city_add_population's), a civilization's has_trait, a player's AI's liking of a tech and its
+    // attitude.
+    pub const HUT_GUESTS: [&str; 4] = ["thiscall0", "thiscall1", "player_tech_value", "player_attitude"];
+    // The functions whose copies a test has as guests of their own (copy:<name>) where it copies them: a unit's move
+    // and a goody hut's taking, which the hooks that make what they read look for (HUT_COPY, MOVE_COPY).
+    pub const KNOWN_COPIES: [&str; 2] = ["unit_move", "player_take_goody_hut"];
+    pub const MOVE_COPY: &str = "copy:unit_move";
+    pub const HUT_COPY: &str = "copy:player_take_goody_hut";
 }
 
 pub mod map_view {

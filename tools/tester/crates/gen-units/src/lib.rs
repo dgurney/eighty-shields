@@ -7,6 +7,7 @@
 pub mod build_kinds;
 pub mod city_queries;
 pub mod escorters;
+pub mod finds;
 pub mod path_search;
 pub mod player_queries;
 pub mod strings;

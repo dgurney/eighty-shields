@@ -370,7 +370,7 @@ fn extras(cx: &mut Cx, m: &WorldMap) -> R<()> {
         types.put_u32((TYPE_SIZE * k + TYPE_STRATEGIES) as usize, [1, 2, 1, 2][k as usize]);
     }
     let at = place_sparse(cx, &types)?;
-    cx.st.write32(cx.places["scenario_unit_types"], at);
+    uq::scenario_array(cx, "unit_types", at, TYPES);
     let mut units = Vec::new();
     for uid in 0..cx.rng.randrange(1, UNITS + 1) {
         let mut data = Sparse::new(UNIT_SIZE as usize);
@@ -380,9 +380,38 @@ fn extras(cx: &mut Cx, m: &WorldMap) -> R<()> {
         data.put_u32(UNIT_Y as usize, y);
         data.put_u32(UNIT_OWNER as usize, cx.rng.randrange_to(PLAYERS));
         data.put_u32(UNIT_TYPE as usize, cx.rng.randrange_to(TYPES));
+        // In no army or transport, which a tile's holder asks of each unit on it (holder_at, army_type).
+        data.put_u32(uq::UNIT_CONTAINER as usize, M32);
         units.push(place_sparse(cx, &data)?);
     }
     id_slots(cx, "unit_list", &units)?;
+    // The tiles' stacks, each a chain of the tile list's slots of its units, as the game keeps them, which a tile's
+    // holder walks (holder_at: a goody hut's barbarians ask it of the tiles around).
+    if let Some(&tile_units) = cx.places.get("tile_units") {
+        let mut entries: Vec<(i64, i64)> = Vec::new();
+        for t in m.pool.iter().chain([&m.dummy]) {
+            let on: Vec<i64> = (0..units.len() as i64)
+                .filter(|k| {
+                    let u = units[*k as usize];
+                    uq::tile_of(m, read32(cx.st, u + UNIT_X), read32(cx.st, u + UNIT_Y)) == *t
+                })
+                .collect();
+            let mut head = -1;
+            for k in on.iter().rev() {
+                entries.push((head, *k));
+                head = entries.len() as i64 - 1;
+            }
+            cx.st.write32(t + uq::TILE_UNIT, head);
+        }
+        let count = entries.len() as i64;
+        let mut bytes = civ3_gen_units::slots(entries);
+        bytes.extend_from_slice(&uq::spare_slots(count));
+        let at = place(cx, &bytes)?;
+        cx.st.write32(tile_units + uq::LIST_SLOTS, at);
+        cx.st.write32(tile_units + uq::LIST_LAST, count - 1);
+        cx.st.write32(tile_units + uq::NO_UNIT, M32);
+        uq::list_room(cx.st, tile_units, count.max(1));
+    }
     // The rules: the worker jobs, the resources and the techs. The jobs are the real scenarios' records (their turns and
     // names), of the world's techs and resources: a few or none.
     let real = real_biq::records(cx.rng, "TFRM", JOBS as usize).unwrap_or_else(|| vec![vec![0; JOB_SIZE as usize]; JOBS as usize]);
@@ -587,14 +616,18 @@ pub fn module() -> Module {
     Module {
         name: "territory",
         kinds: vec![
-            plain("claim-map", TIES.len() as i64),
+            // Wide: with what a goody hut that a tile's new owner takes reads (gen-units' finds), its world outgrows
+            // the data region.
+            plain("claim-map", TIES.len() as i64).wide(),
             plain("claim-city", 3),
             plain("claim-x", PLACE_EDGES),
             plain("claim-y", 2),
             plain("claim-tile-index", TILE_INDEX_EDGES),
             plain("claim-neighbor", NEIGHBOR_EDGES),
             plain("claim-owner", OWNER_EDGES),
-            plain("bounce-player", 4).guests(&[("thiscall1", None)]),
+            // Wide: with the scenario's governments, which a trespasser's move reads (unit_move.cpp's police), its
+            // world outgrows the data region.
+            plain("bounce-player", 4).guests(&[("thiscall1", None)]).wide(),
             plain("bounce-other", 3),
         ],
         looping: Some(Loop::First(FIRST)),

@@ -73,7 +73,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override player_spawn_unit \\| civ3_player_spawn_unit against ",
         reason: "the unit that the spawn makes: its escorters' vector's allocator (the unit's 0x21c), which its base constructor copies from [esp+13h] (0x005b289a, stored at 0x005b28a1), a byte of its frame that nothing set, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml); the IDLS record is the vector's count and ids, and the escorters' code takes only the pointers: that byte of each unit only",
         allow: Allow { ranges: &[Range { base: Base::Vtable("unit_vtable"), offset: 0x21c, size: 0x1 }], ..NONE },
-        states: Count::Recorded(1745),
+        states: Count::Recorded(1769),
     },
     Known {
         pattern: "^override unit_type_construct \\| civ3_unit_type_construct against ",
@@ -148,7 +148,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override city_do_production \\| civ3_city_do_production against ",
         reason: "a city's order of a kind other than none, an improvement or a unit, which a save's city record gives (the tests' 3, its exact bytes at 0x50): the original's switch takes as its cost the local at its entry esp-4 (0x004b9a6e), which only the other kinds' cases write, so the stack's leftover decides whether the city keeps its shields or gets city_order_cost's (0x004b9a72 to 0x004b9a81); the rewrite takes a cost of 0 (docs/re/departures.md, \"A city's order of no kind\"); only the city's shields (0x44) and the city_order_cost call can change",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x44, size: 0x4 }], stub_traces: true, when: &[Ran { all: &[0x4b9a6e], none: &[], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Reg("ecx"), data: b"\x03\0\0\0", offset: 0x50 }], known_fill: true, ..NONE },
-        states: Count::Recorded(5),
+        states: Count::Recorded(13),
     },
     Known {
         pattern: "^override city_production_picker \\| civ3_city_production_picker against ",
@@ -402,7 +402,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override unit_attack \\| civ3_unit_attack against ",
         reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
         allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], known_fill: true, fill_stores: &[0x403cc4, 0x4a6f34, 0x4a6f69, 0x4a7078, 0x4a70ad], ..NONE },
-        states: Count::Recorded(17),
+        states: Count::Recorded(21),
     },
     Known {
         pattern: "^override unit_step \\| civ3_unit_step against ",
@@ -414,7 +414,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override unit_escorted_step \\| civ3_unit_escorted_step against ",
         reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
         allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], known_fill: true, fill_stores: &[0x403cc4, 0x4a6f34, 0x4a6f69, 0x4a7078, 0x4a70ad], ..NONE },
-        states: Count::Recorded(0),
+        states: Count::Recorded(1),
     },
     Known {
         pattern: "^override main_screen_move_unit \\| civ3_main_screen_move_unit against ",

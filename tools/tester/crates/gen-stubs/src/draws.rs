@@ -161,27 +161,21 @@ pub const DRAWS: &[Draw] = &[
          (unit_life.cpp:735, player_check_elimination: the cities razed, a draw a citizen, a city given, the game's \
          end), and the same for each passenger that goes down with it (unit_life.cpp:693) or the move of one set \
          down (unit_life.cpp:695), and its flags' new units' moves onto their tiles (unit_life.cpp:651, 658, 666), \
-         as unit_move's entry says. The other units, cities and players decide it"),
+         which take a goody hut there (unit_move.cpp:719, player_take_goody_hut: its kind's draw, then its outcome's). \
+         The other units, cities and players decide it"),
     d("unit_despawn", "rand", Several(MANY),
         "a flag going home or staying makes a unit (unit_life.cpp:651, 658, 666; player_spawn_unit), whose \
          animation draws once (animation_construct, 0x00402270), and an elimination's notices their titles \
          (player_check_elimination), for it and each passenger that goes down with it"),
-    d("unit_move", "game", Several(MANY),
-        "a goody hut on its new tile, taken by its passengers' moves first (unit_move.cpp:625) or by it \
-         (unit_move.cpp:719; none for the barbarians): player_hut_kind's draw, then its outcome's (unit_finds.cpp: \
-         a map's reveal draws once a tile around, a city's people, a tech's chance, a unit's type), which the map \
-         and the player decide"),
-    d("unit_move", "rand", Several(MANY),
-        "a flag brought to its capital or a victory location makes its unit there (unit_move.cpp:740, 769, \
-         flag_home: player_spawn_at_capital's new unit's animation), and a goody hut's outcome its units' \
-         animations and its popups' titles"),
-    d("unit_rebase", "game", Several(MANY),
-        "only through its move onto (x, y) (unit_air.cpp:446, unit_move): unit_move's draws, as its entry says"),
-    d("unit_rebase", "rand", Several(MANY),
-        "only through its move onto (x, y) (unit_air.cpp:446, unit_move): unit_move's draws, as its entry says"),
+    d("player_check_elimination", "game", Several(MANY),
+        "only where it ends a player still in the game, forced or of no city or in a regicide game \
+         (player_end.cpp:136-139, which the stub answers at once where they keep it): each of its cities razed \
+         (cities::raze, a draw a citizen and its own), its units despawned (units::despawn, as unit_despawn's entry \
+         says), an AI's new start's city and units (create_city, player_spawn_unit) and the person's end of the \
+         game (victory::end's screen): the other players, cities and units decide it"),
     d("player_spawn_unit", "game", Several(MANY),
-        "the unit's move onto its tile (unit_spawn.cpp:342, unit_move) takes a goody hut there: unit_move's \
-         draws, as its entry says"),
+        "the unit's move onto its tile (unit_spawn.cpp:342, unit_move) takes a goody hut there (unit_move.cpp:719, \
+         player_take_goody_hut: its kind's draw, then its outcome's, which the map and the player decide)"),
     d("player_spawn_unit", "rand", IfAnswer(1),
         "the unit it makes constructs its animation, which draws once (unit_base_construct, animation_construct, \
          0x00402270). Its tested callers that draw after it make units in cities (city_do_upkeep, city_set_up), \
@@ -192,7 +186,7 @@ pub const DRAWS: &[Draw] = &[
     d("player_spawn_at_capital", "game", Custom(at_capital),
         "only where it makes the unit (unit_finds.cpp:516-522: a player in the game, the game's flags 0x24000, a \
          city): the unit's move onto the capital's tile (player_spawn_unit, unit_move), which takes a goody hut \
-         there as unit_move's entry says, and a scenario's file may put one on a city's tile"),
+         there (player_take_goody_hut), and a scenario's file may put one on a city's tile"),
     d("unit_animate_air_combat", "game", Never, POLL),
     d("unit_set_escortee", "rand", Never, SHAKE),
     d("unit_set_state", "rand", Never, SHAKE),

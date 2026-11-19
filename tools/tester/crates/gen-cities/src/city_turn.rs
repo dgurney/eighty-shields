@@ -49,6 +49,7 @@ use civ3_gen_units::unit_queries::{self as uq, UnitRules};
 use civ3_gen_units::{le_words, pick, place, place_sparse, read32};
 use civ3_gen_world::cx::{Ctx, Cx};
 use civ3_gen_world::objects;
+use civ3_gen_world::world;
 use std::collections::HashMap;
 
 pub type R<T> = Result<T, GenError>;
@@ -182,6 +183,9 @@ const QUEUE_READERS: [&str; 8] = [
     "city_queue_set", "city_next_in_queue", "city_queue_add", "city_queue_has", "main_screen_needs_improvement", "city_do_production",
     "city_grow", "city_do_upkeep",
 ];
+// The functions whose tests complete a city's unit (city_production.cpp's spawn_unit_if_done), whose new unit can go to
+// its city's rally point (a rebase or its orders) and whose population cost can empty the city.
+const SPAWNERS: [&str; 4] = ["city_add_building_if_done", "city_do_production", "city_do_upkeep", "city_spawn_unit_if_done"];
 // The upkeep's functions (civ3/game/city_upkeep.cpp and the files of its parts), whose world has what they
 // read beyond the turn's (upkeep_world).
 const UPKEEP_FUNCTIONS: [&str; 12] = [
@@ -1083,6 +1087,17 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
             cx.st.write32(cx.places[named] + cq::PLAYER_SIZE * k, v);
         }
     }
+    // Each player's counts by other player of the 19 kinds (player.h's relations), small as a game's are: a city that
+    // its new unit's population empties counts every other player's loss of it (spawn_unit_if_done, kind 16 toward
+    // its owner).
+    if SPAWNERS.contains(&cx.ctx.function.as_str())
+        && let Some(&g) = cx.places.get("players_relations")
+    {
+        for k in 0..32 {
+            let counts = choice_bytes(cx.rng, 4, &[0, 0, 0, 1, 3], 19 * 32);
+            cx.st.write(g + cq::PLAYER_SIZE * k, &counts);
+        }
+    }
     let game = cx.places["game"];
     let humans = cx.rng.getrandbits(32) & cx.rng.getrandbits(32) & !1;
     cx.st.write32(game + GAME_HUMANS, humans);
@@ -1134,8 +1149,15 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
         city_turn(cx, *a, edge.is_some(), if i as i64 == q.own { most } else { 1 }, n, q.types)?;
     }
     // The unit that the stub of a player's new unit gives (SPAWNED_UNIT), of a type of the world, and the
-    // game's popup (POPUP_FORM): their vtables' slots that the production calls are callbacks.
-    let mut unit = Sparse::new(UNIT_SIZE as usize);
+    // game's popup (POPUP_FORM): their vtables' slots that the production calls are callbacks. A new unit that goes
+    // to its city's rally point is rebased there (city_production.cpp's spawn_unit_if_done, unit_rebase's move),
+    // which reads it as far as the game's units reach, as a spawn makes them (world::unit_init).
+    let rebases = SPAWNERS.contains(&cx.ctx.function.as_str());
+    let mut unit = Sparse::new(if rebases { uq::FULL_UNIT_SIZE } else { UNIT_SIZE } as usize);
+    if rebases {
+        world::unit_init(&mut unit);
+        unit.put(0x38D, &[0]);
+    }
     let mut words: Vec<i64> = (0..UNIT_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
     words[(UNIT_TAKE_TURN / 4) as usize] = cx.guests["thiscall0"].entry();
     let at = place(cx, &le_words(words))?;
@@ -1143,8 +1165,14 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
     unit.put_u32(4, 0);
     let unit_type = cx.rng.randrange_to(q.types);
     unit.put_u32(UNIT_TYPE as usize, unit_type);
-    // Its id and its name, empty as init leaves it, which a disbanding's message tells.
+    // Its id and its name, empty as init leaves it, which a disbanding's message tells. A new unit that moves takes
+    // the unit list's next id (id_list::insert), none of the world's units': the units it carries are those whose
+    // container it is (unit_move.cpp's move).
     let id = cx.rng.randrange_to(0x200);
+    let id = match cx.places.get("unit_list").and_then(|l| cx.st.read_word32(l + LIST_LAST)) {
+        Some(last) if rebases => last + 1,
+        _ => id,
+    };
     unit.put_u32(UNIT_ID as usize, id);
     unit.put(UNIT_NAME as usize, &[0]);
     let at = place_sparse(cx, &unit)?;

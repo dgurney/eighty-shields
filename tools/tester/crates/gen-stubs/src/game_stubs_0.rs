@@ -498,14 +498,6 @@ fn game_stubs_0_2(t: &mut Tables) {
     t.game("path_finder_find", g(9, rl(&["ret 36"])).this().game());
     t.game("unit_owner_on_military_map_of", g(1, rl(&["ret 4"])).this().game());
     t.game("unit_animate_move", g(5, rl(&["ret 20"])).this().game().bytes(&[3, 4]));
-    // The move puts the unit on (x, y) and keeps where it was, whenever that is another tile
-    // (civ3/game/unit_move.cpp, move): its position (+0x24, +0x28) and previous one (+0x2c,
-    // +0x30), which a captured city's units read right after to leave or go (do_capture_city).
-    t.game("unit_move", g(2, rl(&["push edx", "mov edx, dword ptr [esp+8]", "cmp edx, dword ptr [ecx+0x24]", "jne 1f",
-        "mov edx, dword ptr [esp+12]", "cmp edx, dword ptr [ecx+0x28]", "je 2f", "1:",
-        "mov edx, dword ptr [ecx+0x24]", "mov dword ptr [ecx+0x2c], edx", "mov edx, dword ptr [esp+8]",
-        "mov dword ptr [ecx+0x24], edx", "mov edx, dword ptr [ecx+0x28]", "mov dword ptr [ecx+0x30], edx",
-        "mov edx, dword ptr [esp+12]", "mov dword ptr [ecx+0x28], edx", "2:", "pop edx", "ret 8"])).this().game());
     // What the city's turn calls (civ3/game/city_yields.cpp) that works on the
     // rest of the game: the map's yields of a tile, a building's tourism, the
     // income of building wealth and the buildings of a continent. The call
@@ -574,20 +566,24 @@ fn game_stubs_0_3(t: &mut Tables) {
     // sets al alone). A player's elimination (civ3/game/player_end.cpp),
     // whose game's players a razed or taken city's landmasses are recomputed
     // over next (city_raze.cpp, city_capture.cpp), the one thing of it its
-    // callers read: never the barbarians'; as the queue's bit 0 says, the
-    // player out of the game's players (true), which it is after every
-    // elimination, or staying (false).
-    t.game("player_check_elimination", g(3, cat(&[&l(&["cmp dword ptr [ecx+0x1c], 0", "jne 1f", "xor eax, eax", "ret 12", "1:"]),
+    // callers read: never the barbarians'; a player already out of the
+    // game's players is out (true) at once; one of a city stays (false) at
+    // once where not forced (its third argument) outside a regicide game (the
+    // game's flags 0x1800, player_end.cpp:136-139); else as the queue's bit 0
+    // says, the player out of the game's players (true), which it is after
+    // every elimination, or staying (false).
+    t.game("player_check_elimination", g(3, cat(&[&l(&["cmp dword ptr [ecx+0x1c], 0", "jne 1f", "xor eax, eax", "ret 12", "1:",
+        "push edx", "mov edx, dword ptr [ecx+0x1c]", "and edx, 31", "bt dword ptr [{game}+0x68], edx", "pop edx", "jc 3f",
+        "mov eax, 1", "ret 12", "3:", "cmp byte ptr [esp+12], 0", "jne 4f", "test dword ptr [{game}+0x24], 0x1800", "jnz 4f",
+        "cmp dword ptr [ecx+0x194], 0", "jle 4f", "xor eax, eax", "ret 12", "4:"]),
         &RESULT, &l(&["and eax, 1", "jz 2f", "push edx", "mov edx, dword ptr [ecx+0x1c]", "and edx, 31",
         "btr dword ptr [{game}+0x68], edx", "pop edx", "2:", "ret 12"])])).this().game().bytes(&[2]));
     t.game("unit_check_rebase_target", g(2, rl(&["ret 8"])).this().game());
-    t.game("unit_rebase", g(2, rl(&["ret 8"])).this().game());
     // What a tile that changes hands calls of what is on it, the trade
     // network's recomputations after the borders change, and the path search
     // that the bounce of trespassers asks a cost of (which it leaves alone).
     t.game("colony_remove", g(1, rl(&["ret 4"])).this().game());
     t.game("player_capture_camp", g(2, rl(&["ret 8"])).this().game());
-    t.game("player_take_goody_hut", g(3, rl(&["ret 12"])).this().game());
     t.game("airfield_transfer", g(1, rl(&["ret 4"])).this().game());
     t.game("airfield_remove", g(1, rl(&["ret 4"])).this().game());
     t.game("radar_tower_remove", g(0, rl(&["ret"])).this().game());
@@ -698,9 +694,13 @@ fn game_stubs_0_4(t: &mut Tables) {
         &format!("mov esi, dword ptr [{:#x}]", tutorial::SITE_COUNTS), "test esi, esi", "jz 9f",
         "mov edi, dword ptr [esp+32]", "test edi, edi", "jz 9f", "mov ecx, 11", "cld", "rep movsd", "9:", "pop ecx",
         "pop edi", "pop esi", "ret 20"])])).this().game());
+    // A new city: none, or the world's (HUT_CITY) where it gives one, as bit 0 of the queue's value says, or always
+    // where the world says the game makes it (CITY_MADE); placed at (x, y), as the game's (city_founding.cpp).
     t.game("player_create_city", g(6, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jz 4f",
         &format!("cmp dword ptr [{:#x}], {:#x}", unit_move::CITY_MADE, unit_move::CITY_MADE_MARK), "jne 5f", "4:"]),
-        &world_object(unit_move::HUT_CITY), &l(&["5:", "ret 24"])])).this().game());
+        &world_object(unit_move::HUT_CITY), &l(&["test eax, eax", "jz 5f", "push edx", "mov edx, dword ptr [esp+8]",
+        "mov word ptr [eax+0x24], dx", "mov edx, dword ptr [esp+12]", "mov word ptr [eax+0x26], dx", "pop edx", "5:",
+        "ret 24"])])).this().game());
     t.game("player_tech_chain_depth", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_send_city", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_send_city_owner", g(2, rl(&["ret 8"])).this().game());

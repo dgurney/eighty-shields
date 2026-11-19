@@ -729,6 +729,11 @@ pub fn queue(cx: &mut Cx, edge: Option<usize>, moves: bool) -> i64 {
     // moves the entries after it down).
     let path = ZEROS_PATH.get().expect("generate() names the queue's zeros first");
     cx.st.write_file_shared(base + time, path, ZEROS.clone());
+    // Nor any unit's id past them, which a move looks for in all of them (animation_queue.cpp's move_queued): the
+    // cleared object's.
+    if moves {
+        cx.st.write_file_shared(base + MOVE_DWORDS[0], path, ZEROS.clone());
+    }
     // The entries' other fields, which nothing here decides by: what earlier entries left.
     let (dwords, small): (&[i64], &[i64]) = if moves { (&MOVE_DWORDS, &MOVE_BYTES) } else { (&QUEUE_DWORDS, &QUEUE_BYTES) };
     for off in dwords {

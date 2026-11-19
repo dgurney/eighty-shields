@@ -361,6 +361,7 @@ const SCENARIO_DEFAULT_CITIZEN: i64 = 0x85C;
 const GOVERNMENT_RESETTLES: i64 = 0x28;
 // A GOVT record's relations toward each government (biq/government.h) and assimilation.
 const GOVERNMENT_RELATIONS: i64 = 0x19C;
+const GOVERNMENT_RELATION_COUNT: i64 = 0x1B0;
 const GOVERNMENT_ASSIMILATION: i64 = 0x1A4;
 // The scenario's lowest CULT ratio and its record's index (scenario.h).
 const SCENARIO_LOWEST_CULTURE_RATIO: i64 = 0x860;
@@ -3262,6 +3263,8 @@ fn resistance_world(cx: &mut Cx) -> R<()> {
             let relations: Vec<i64> = (0..GOVERNMENTS).flat_map(|_| [0, 0, cx.rng.choice(&[-10, -5, 0, 0, 5])]).collect();
             let rows = place(cx, &le_words(relations))?;
             cx.st.write32(base + GOVERNMENT_RELATIONS, rows);
+            // Their count, which the reader sets with the array (biq's GOVT reader), one per government.
+            cx.st.write32(base + GOVERNMENT_RELATION_COUNT, GOVERNMENTS);
         }
     }
     Ok(())

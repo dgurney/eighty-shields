@@ -1027,6 +1027,10 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
             wanted.extend(gs.callbacks.iter().map(|c| crate::kinds::intern(c)));
         }
     }
+    // A goody hut's, where its copies take one (gen-units' finds, which makes what it reads that no world made).
+    if all_names.get("player_take_goody_hut").is_some_and(|hut| p.copied.contains(hut)) {
+        wanted.extend(civ3_gen_stubs::marks::unit_move::HUT_GUESTS);
+    }
     wanted.sort_unstable();
     wanted.dedup();
     let mut callbacks: Vec<(&'static str, Snip)> = Vec::with_capacity(wanted.len());
@@ -1150,6 +1154,15 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
     };
     let files_process = p.stub_of.iter().any(|(n, _)| process.contains(&n.as_str())) || args_.iter().any(|(_, k)| needs_world(k.base));
     let mut guests: civ3_gen_world::cx::Guests = callbacks.iter().map(|(n, s)| ((*n).to_owned(), s.clone())).collect();
+    // The copies of a unit's move and of a goody hut's taking, where the test has them, by which gen-units' hooks know
+    // to make what they read (finds, unit_queries' governments).
+    for name in civ3_gen_stubs::marks::unit_move::KNOWN_COPIES {
+        if let Some(f) = all_names.get(name).filter(|f| p.copied.contains(f))
+            && let Some(c) = g.copies.get(f)
+        {
+            guests.insert(format!("copy:{name}"), c.clone());
+        }
+    }
     for (n, f) in CFLTCVT_TABLE.iter().zip(&table) {
         guests.insert(format!("copy:{n}"), g.copies[f].clone());
     }

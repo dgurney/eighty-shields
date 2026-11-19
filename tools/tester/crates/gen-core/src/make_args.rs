@@ -54,6 +54,12 @@ const STALE_STACK_SIZE: i64 = 0x4000;
 const STALE_BELOW_PLAYERS: [&str; 2] = ["city_remove_population", "unit_despawn"];
 const PLAYER_TALLY: i64 = 0x1F4;
 const TALLY_ROW: i64 = 0x4C;
+// A flag's unit is made at the capital of players[-1], before the players' array, where the flag's race is one no
+// player plays (race_player gives -1: unit_life.cpp's despawn of a flag taken home, unit_move.cpp's flag_home): its id
+// and its count of cities, which decide whether it makes one (unit_finds.cpp's spawn_at_capital), are another
+// global's (interface_sounds'), which every state holds where nothing else wrote them (stale_below_players).
+const PLAYER_ID: i64 = 0x1C;
+const PLAYER_CITY_COUNT: i64 = 0x194;
 // Functions that compare a culture total of players[-1] (its culture's at 0x183c), where a citizen's race
 // is one no player plays (0x00539d60 gives -1): the dword there is another global's (cursor_sprites'), which
 // the state holds.
@@ -1490,6 +1496,8 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
     slot!("map_cities");
     search_folders(st, places);
     game_random(st, places);
+    stale_below_players(st, places);
+    stub_objects(st);
     // The game's version (version_text, 0x20 bytes), which its start reads from
     // Text\version.txt: a text where nothing else set it.
     if let Some(a) = places.get("version_text") {
@@ -1579,6 +1587,33 @@ fn map_words(args: &[(Where, Kind)], vals: &mut [Val], ctx: &Ctx) {
                 for (w, v) in &ctx.map_words {
                     b.put_u32(4 * *w as usize, v & M32);
                 }
+            }
+        }
+    }
+}
+
+/// The slots of the objects that the stubs give (helpers.rs's world_object: a new unit, the nearest city, the popup
+/// form, a new city, a transport, a leader's name): none where no world wrote one, as else the fill's word there would
+/// be the answer wherever it fell among the state's objects.
+fn stub_objects(st: &mut State) {
+    use civ3_gen_stubs::marks::{city_turn, hall_of_fame, unit_move};
+    let slots = [city_turn::SPAWNED_UNIT, city_turn::NEAREST_CITY, city_turn::POPUP_FORM, unit_move::HUT_CITY, unit_move::TRANSPORT, hall_of_fame::HOF_LEADER];
+    for at in slots {
+        if !st.contains_write(at) {
+            st.write32(at, 0);
+        }
+    }
+}
+
+/// players[-1]'s id and count of cities (PLAYER_ID's comment), another global's bytes, by the state's seed where
+/// nothing wrote them: no random number drawn, which would move every later draw.
+fn stale_below_players(st: &mut State, places: &Places) {
+    if let Some(players) = places.get("players") {
+        for (k, off) in [PLAYER_ID, PLAYER_CITY_COUNT].into_iter().enumerate() {
+            let at = players - invariants::PLAYER_SIZE + off;
+            if !st.contains_write(at) {
+                let v = ((st.seed as u128 + k as u128 + 1) * 0x9E3779B97F4A7C15u128 >> 32) as i64 & M32;
+                st.write_le(at, v, 4);
             }
         }
     }

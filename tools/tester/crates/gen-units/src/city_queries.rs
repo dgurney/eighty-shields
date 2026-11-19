@@ -681,8 +681,10 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
     let at = place(cx, &ids)?;
     cx.st.write32(game + GAME_WONDER_CITIES, at);
     // The players in the game: of the first, which the world sets up, as the game's are; the city's owner
-    // mostly among them.
+    // mostly among them, and the barbarians always, whom a game's start puts in (game_start.cpp's
+    // game.player_bits() |= 1) and no elimination takes out (players::check_elimination).
     let in_game = if cx.rng.random() < 0.7 { cx.rng.getrandbits(PLAYERS as u32) | 1 << city_owner } else { cx.rng.getrandbits(PLAYERS as u32) };
+    let in_game = in_game | 1;
     cx.st.write32(game + GAME_PLAYER_BITS, in_game);
     let turn = cx.rng.randrange_to(100);
     cx.st.write32(game + GAME_TURN, turn);

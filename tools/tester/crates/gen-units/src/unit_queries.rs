@@ -67,8 +67,8 @@ use civ3_gen::harness::{GenError, BIG, DATA, DATA_SIZE, FIXED_SLOTS_END, M32};
 use civ3_gen::random::Random;
 use civ3_gen::state::{Placed, Sparse, State, Where};
 use civ3_gen::util::OrdMap;
-use civ3_gen_checks::{invariants, ranges};
-use civ3_gen_core::registry::{KindDecl, Loop, Module};
+use civ3_gen_checks::{invariants, ranges, real_biq};
+use civ3_gen_core::registry::{Hook, KindDecl, Loop, Module, Phase};
 use civ3_gen_stubs::marks;
 use civ3_gen_world::cx::{Ctx, Cx};
 use civ3_gen_world::objects::WorldMap;
@@ -293,11 +293,13 @@ pub const CIV_GUEST: &[(&str, Option<i64>)] = &[("thiscall1", None)];
 // The kinds that make a world, before those that take from it.
 const FIRST: &[&str] = &["query-unit", "query-bombarder", "query-unit-or-null", "query-opponent-ref", "battle-unit", "query-unit-type", "query-game-setup", "query-at-x"];
 // The kinds of unit_move whose worlds are a move's.
-pub const MOVE_WORLDS: [&str; 28] = [
+pub const MOVE_WORLDS: [&str; 29] = [
     "move-game", "move-unit", "move-unit-item", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map",
     "move-tile", "move-city", "finder", "move-colony", "move-airbase", "move-radar-tower", "move-outpost", "found-unit", "found-owner",
     "found-city", "found-tile", "found-game", "found-map", "capture-owner", "capture-loser", "capture-city", "capture-citizen",
     "flip-city", "leader-unit", "production-city",
+    // A trespasser's bounce moves it (territory.cpp, unit_move), which reads its animation.
+    "bounce-player",
 ];
 // The kinds of unit_move whose worlds are the founding's and the AI's.
 pub const FOUND_WORLDS: [&str; 9] = [
@@ -2252,6 +2254,64 @@ fn place_value(cx: &mut Cx, is_x: bool, edge: Option<usize>, at: bool) -> i64 {
     v
 }
 
+/// The scenario's governments where the test copies a unit's move (MOVE_COPY), which reads them, and no world made
+/// them (the pointer unwritten or null): a game always has its GOVT records, and every player one of them
+/// (player_set_government, biq's GOVT reader). A unit's move asks its owner's government's military police
+/// (unit_move.cpp's police, Government+0x1ac) wherever it moves, so every world whose units move holds them. The
+/// records are the install's (zeros without them), each with its relations toward every record, which the reader
+/// gives each; the players' governments are those the worlds wrote at their records (player.h's +0xa0), else one of
+/// the records. After the worlds (slot map_cities), so that the worlds' own draws stay as they were.
+pub const GOVERNMENT_SIZE: i64 = 0x1E8;
+const GOVERNMENT_RELATIONS: i64 = 0x19C;
+const GOVERNMENT_RELATION_COUNT: i64 = 0x1B0;
+const GOVERNMENTS: i64 = 4;
+
+fn default_governments(ph: &mut Phase) -> civ3_gen::harness::GenResult {
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(marks::unit_move::MOVE_COPY) {
+        return Ok(());
+    }
+    let Some(&global) = cx.places.get("scenario_governments") else { return Ok(()) };
+    // Null where a world left the scenario's pointers as the loader leaves them before a game's rules are read.
+    if cx.st.read_written(global, 4).is_some_and(|b| b != [0; 4]) {
+        return Ok(());
+    }
+    let n = GOVERNMENTS;
+    let files: Vec<Vec<u8>> = real_biq::file_records("GOVT").iter().filter_map(|b| real_biq::government(b).map(|g| g.0)).collect();
+    let vtable = cx.places.get("government_vtable").copied();
+    let mut records = Sparse::new((GOVERNMENT_SIZE * n) as usize);
+    for g in 0..n {
+        let mut record = if files.is_empty() { vec![0; GOVERNMENT_SIZE as usize] } else { cx.rng.choice_ref(&files).clone() };
+        // Its relations toward each government, as many as the records (biq's reader), of small modifiers as the
+        // moves' world's (the editor's range).
+        let rows: Vec<i64> = (0..n).flat_map(|_| [0, 0, cx.rng.choice(&[-10, -5, 0, 0, 5])]).collect();
+        let rows = place(cx, &le_words(rows))?;
+        record[GOVERNMENT_RELATIONS as usize..][..4].copy_from_slice(&(rows as i32).to_le_bytes());
+        record[GOVERNMENT_RELATION_COUNT as usize..][..4].copy_from_slice(&(n as i32).to_le_bytes());
+        if let Some(v) = vtable {
+            record[..4].copy_from_slice(&(v as i32).to_le_bytes());
+        }
+        records.put((GOVERNMENT_SIZE * g) as usize, &record);
+    }
+    let at = place_sparse(cx, &records)?;
+    scenario_array(cx, "governments", at, n);
+    if let Some(&each) = cx.places.get("players_government") {
+        let players = cx.places["players"];
+        for k in 0..32 {
+            let off = PLAYER_SIZE * k;
+            if cx.st.contains_write(each + off) {
+                continue;
+            }
+            let v = match cx.st.read_written(players + off + PLAYER_GOVERNMENT, 4) {
+                Some(b) => i32::from_le_bytes(b.try_into().unwrap()) as i64,
+                None => cx.rng.randrange_to(n),
+            };
+            cx.st.write32(each + off, v);
+        }
+    }
+    Ok(())
+}
+
 pub fn module() -> Module {
     let worlds = UNIT_WORLDS.len() as i64;
     let setups = SETUP_COUNTS.len() as i64;
@@ -2294,6 +2354,10 @@ pub fn module() -> Module {
         // The kinds that make a unit's world first, which the zone of control's kinds make otherwise.
         looping: Some(Loop::First(FIRST)),
         value: Some(value),
+        hooks: vec![
+            Hook { slot: "map_cities", when: |_, _| true, run: default_governments },
+            Hook { slot: "map_cities", when: |_, _| true, run: crate::finds::hut_defaults },
+        ],
         ..Module::default()
     }
 }
