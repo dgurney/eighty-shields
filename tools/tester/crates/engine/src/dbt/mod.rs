@@ -20,6 +20,7 @@
 //! Nothing here depends on a state, so translations last for the process.
 
 pub mod context;
+pub(crate) mod instruction_trace;
 pub mod run;
 pub mod translate;
 

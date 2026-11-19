@@ -505,6 +505,7 @@ fn worker(plan: &Plan, patches: &mut Patches, shared: &Shared, index: usize, sta
         },
         unsafe { Box::from_raw(sink) },
     );
+    driver::g().engine.share_trace_output();
     let mut wire = Vec::new();
     let mut make_micros = 0u64;
     loop {

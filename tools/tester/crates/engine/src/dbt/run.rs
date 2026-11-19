@@ -5,9 +5,10 @@ use std::collections::HashMap;
 
 use iced_x86::{Decoder, DecoderOptions, InstructionInfoFactory, OpAccess, OpKind, Register};
 
+use super::instruction_trace::{Instructions, dbt_record};
 use super::context::{Context, Mode, Stop, Watch, Zone};
 use super::translate::{
-    COVER_PAGES, HELP_CPUID, HELP_FLDENV, HELP_FRSTOR, HELP_KIND, HELP_LDMXCSR, HELP_PRINT, HELP_STRING, HELP_TRAP,
+    COVER_PAGES, HELP_CPUID, HELP_FLDENV, HELP_FRSTOR, HELP_KIND, HELP_LDMXCSR, HELP_STRING, HELP_TRAP,
     HELP_UNSUPPORTED, HELP_WATCH, StringKind, StringOp, Translations, Translator,
 };
 use crate::folds::Folds;
@@ -160,6 +161,7 @@ pub struct X87 {
 
 pub struct Engine {
     ctx: Box<Context>,
+    instructions: Instructions,
     code: &'static [u8],
     code_base: u32,
     fs_base: u32,
@@ -192,6 +194,11 @@ fn engine() -> &'static mut Engine {
     unsafe { &mut *ENGINE }
 }
 
+pub(super) extern "C" fn flush_instructions() {
+    let e = engine();
+    e.instructions.flush(&mut e.ctx);
+}
+
 impl Engine {
     /// `code` is the guest's code at `code_base`, in whole pages; `side` is
     /// its memory, whose base GS will hold from here on.
@@ -204,6 +211,7 @@ impl Engine {
         let base = unsafe { (*side).mem } as u64;
         let ctx = Box::new(Context {
             helper_rsp: helper as u64 + HELPER_STACK as u64 - 64,
+            record_instruction: dbt_record as *const () as u64,
             exit: dbt_exit as *const () as u64,
             helper: dbt_helper as *const () as u64,
             base,
@@ -213,6 +221,7 @@ impl Engine {
         });
         let mut e = Box::new(Self {
             ctx,
+            instructions: Instructions::default(),
             code,
             code_base,
             fs_base,
@@ -238,6 +247,12 @@ impl Engine {
             asm!("wrgsbase {}", in(reg) base);
         }
         e
+    }
+
+    /// Forked suite workers share stderr. Keep each write of complete lines
+    /// within the atomic write size of a pipe.
+    pub fn share_trace_output(&mut self) {
+        self.instructions.shared_output = true;
     }
 
     fn translations(&mut self, mode: Mode) -> &mut Translations {
@@ -282,6 +297,10 @@ impl Engine {
     /// `folds` takes the events of the log as they come. Not
     /// a method: signals change the engine while this waits for the code.
     pub fn run(mode: Mode, entry: u32, regs: [u32; 8], x87: &X87, mxcsr: u32, max_blocks: u64, folds: *mut Folds) -> ([u32; 8], X87) {
+        if mode.print {
+            let e = engine();
+            e.instructions.prepare(&mut e.ctx);
+        }
         engine().translations(mode);
         engine().folds = folds;
         engine().stop = Stop::Returned;
@@ -323,6 +342,9 @@ impl Engine {
         let mut image = [0u8; 108];
         let real = X87 { cw: x87.cw | 0x3F, ..*x87 };
         write_fsave(&mut image, &real);
+        if mode.print {
+            super::instruction_trace::begin(c);
+        }
         unsafe {
             asm!("frstor [{}]", in(reg) image.as_ptr(), options(nostack));
             engine().running = true;
@@ -331,6 +353,10 @@ impl Engine {
             asm!("fnsave [{}]", in(reg) image.as_mut_ptr(), options(nostack));
             let host_mxcsr: u32 = 0x1F80;
             asm!("ldmxcsr [{}]", in(reg) &host_mxcsr, options(nostack, readonly));
+        }
+        if mode.print {
+            flush_instructions();
+            super::instruction_trace::end();
         }
         engine().flush_log();
         engine().blocks = unsafe { (*c).saved_r11 }.wrapping_sub(start_r11) + 1;
@@ -778,15 +804,6 @@ impl Engine {
         }
     }
 
-    fn print_instruction(&self, eip: u32, size: u32) {
-        let r = &self.ctx.regs;
-        let flags = self.ctx.flags as u32 | self.ctx.virtual_flags;
-        eprintln!(
-            "  uc {eip:08x} ({size}) eax={:08x} ecx={:08x} edx={:08x} ebx={:08x} esp={:08x} ebp={:08x} esi={:08x} edi={:08x} efl={flags:08x}",
-            r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]
-        );
-    }
-
     /// `frstor` or `fldenv` with the guest's control word kept aside.
     fn restore_env(&mut self, size: usize, eip: u32) -> u32 {
         let addr = self.ctx.arg;
@@ -921,10 +938,6 @@ unsafe extern "C" fn dbt_helper_rs(ctx: *mut Context, what: u32, eip: u32) -> u3
         },
         HELP_FRSTOR => e.restore_env(108, eip),
         HELP_FLDENV => e.restore_env(28, eip),
-        HELP_PRINT => {
-            e.print_instruction(eip, arg);
-            0
-        }
         HELP_WATCH => {
             // The guest's xmm registers are the host's, which Rust may use.
             #[repr(align(16))]

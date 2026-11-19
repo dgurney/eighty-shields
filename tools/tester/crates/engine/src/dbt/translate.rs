@@ -43,7 +43,6 @@ pub const HELP_CPUID: u32 = 0x0400_0000;
 pub const HELP_LDMXCSR: u32 = 0x0500_0000;
 pub const HELP_FRSTOR: u32 = 0x0600_0000;
 pub const HELP_FLDENV: u32 = 0x0700_0000;
-pub const HELP_PRINT: u32 = 0x0800_0000;
 pub const HELP_WATCH: u32 = 0x0900_0000;
 
 /// Bytes of the coverage map before its per-byte half: a byte per page of the
@@ -904,7 +903,16 @@ impl<'a> Translator<'a> {
             let ip = i.ip32();
             map.push((if k == 0 { 0 } else { self.pos() - start }, ip));
             if self.mode.print {
-                self.helper(HELP_PRINT | i.len() as u32, ip);
+                self.mov_r32_imm(SCRATCH, i.len() as u32);
+                self.mov_r32_imm(SCRATCH2, ip);
+                // A real call on the host stack lets the CPU predict the return
+                // to each instruction, though every site calls the same recorder.
+                let guest_esp = Self::m(Register::R15, 0x10);
+                self.mov_m_r32(guest_esp, Register::ESP);
+                self.must(&Instruction::with2(Code::Mov_r64_rm64, Register::RSP, Self::m(Register::R15, 0x30)).unwrap());
+                let slot = Self::m(Register::R15, std::mem::offset_of!(super::Context, record_instruction) as i64);
+                self.must(&Instruction::with1(Code::Call_rm64, slot).unwrap());
+                self.mov_r32_m(Register::ESP, guest_esp);
             }
             if self.watch.sites.contains(&ip) {
                 self.helper(HELP_WATCH, ip);

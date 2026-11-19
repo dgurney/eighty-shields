@@ -28,7 +28,7 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::os::raw::{c_char, c_int};
 use std::time::{Duration, Instant};
 
@@ -59,10 +59,47 @@ pub const SEL_SS0: u32 = 0x18;
 const HOST_STACK: usize = 16 * (0x18000 + 0xF8000);
 const SIGNAL_STACK: usize = 1 << 20;
 
+enum InstructionTrace {
+    Off,
+    All,
+    Auto,
+    States(Vec<usize>),
+}
+
+impl InstructionTrace {
+    fn configured() -> &'static Self {
+        static TRACE: std::sync::OnceLock<InstructionTrace> = std::sync::OnceLock::new();
+        TRACE.get_or_init(Self::from_env)
+    }
+
+    fn from_env() -> Self {
+        let Some(value) = std::env::var_os("DIFFTEST_TRACE") else { return Self::Off };
+        match value.to_str() {
+            Some("0" | "1" | "all" | "") => Self::All,
+            Some("auto") => Self::Auto,
+            Some(list) => Self::States(list.split(',').map(|word| {
+                usize::from_str_radix(word.strip_prefix("0x").unwrap_or(word), 16)
+                    .unwrap_or_else(|_| die("DIFFTEST_TRACE expects all, auto, or comma-separated hexadecimal states"))
+            }).collect()),
+            None => die("invalid DIFFTEST_TRACE"),
+        }
+    }
+
+    fn includes(&self, state: usize) -> bool {
+        matches!(self, Self::All) || matches!(self, Self::States(states) if states.contains(&state))
+    }
+}
+
+/// Parse the selector before a suite builds or waits for the heavy lock.
+pub fn instruction_trace_requested() -> bool {
+    !matches!(InstructionTrace::configured(), InstructionTrace::Off)
+}
+
 pub struct Config {
     pub show: i32,
     pub dump: Option<(u32, u32)>,
-    pub print: bool,
+    instruction_trace: &'static InstructionTrace,
+    print: bool,
     pub fill_traces: Option<i32>,
 }
 
@@ -109,6 +146,7 @@ pub fn globals_ready() -> bool {
 }
 
 fn die(msg: &str) -> ! {
+    crate::dbt::instruction_trace::flush_on_crash();
     eprintln!("driver: {msg}");
     std::process::exit(2)
 }
@@ -152,6 +190,7 @@ unsafe extern "C" fn on_signal(sig: c_int, si: *mut libc::siginfo_t, uctx: *mut 
     }
     if !in_lifted {
         let rip = unsafe { (*uctx.cast::<libc::ucontext_t>()).uc_mcontext.gregs[libc::REG_RIP as usize] };
+        crate::dbt::instruction_trace::flush_on_crash();
         eprintln!("driver: signal {sig} at {rip:#x}, address {at:#x}");
         unsafe {
             libc::signal(sig, libc::SIG_DFL);
@@ -468,6 +507,7 @@ pub struct TestRun {
     fn_: *mut libc::c_void,
     limit_micros: i64,
     max_print: u32,
+    auto_traced: u32,
     counts: Vec<Counts>,
     fills: FillCounts,
     next: usize,
@@ -500,6 +540,7 @@ impl TestRun {
             fn_,
             limit_micros: 0,
             max_print,
+            auto_traced: 0,
             counts: vec![Counts::default(); t.variants.len()],
             fills: FillCounts::default(),
             next: 0,
@@ -545,8 +586,9 @@ impl TestRun {
         let initial_matches: Vec<bool> = t.variants.iter().map(|v| v.allow.initial.iter().all(|c| initial_matches(gl, s, c))).collect();
 
         // The reference's run, which all the variants are compared against.
+        gl.cfg.print = gl.cfg.instruction_trace.includes(number);
         if gl.cfg.print {
-            eprintln!("  state {:x} {:x}", t.variants[0].id, number);
+            std::io::stderr().write_all(format!("  state {:x} {number:x}\n", t.variants[0].id).as_bytes()).expect("write trace header");
         }
         let reference_start = Instant::now();
         let mut rf = {
@@ -575,6 +617,7 @@ impl TestRun {
         // Whether the first variant's lifted run, the original's, called
         // through a pointer to no function: a state whose garbage the
         // original calls, which the others are not compared on either.
+        let mut failed_state = false;
         let mut garbage_call = false;
         gl.first_fill.clear();
         let mut fill_allowances: Vec<usize> = Vec::new();
@@ -599,6 +642,7 @@ impl TestRun {
                     if n.fail < self.max_print {
                         g().sink.differs(false, var.id, number as u32, &format!(" status=-/timeout eip={:x}", rf.eip), None);
                     }
+                    failed_state = true;
                     n.fail += 1;
                 }
                 continue;
@@ -750,15 +794,25 @@ impl TestRun {
                 if n.fail < self.max_print {
                     g().sink.differs(false, var.id, number as u32, &d, faults);
                 }
+                failed_state = true;
                 n.fail += 1;
             }
         }
         // The first variant already ran the lifted original on this fill.
         if t.fill_check && self.counts[0].pass + self.counts[0].known > compared_before {
+            let failed = self.fills.failed;
             self.check_fill(t, s, number, &fill_allowances);
+            failed_state |= self.fills.failed != failed;
         }
         if gl.first_fill.finished() {
             gl.aside.release();
+        }
+        if failed_state && matches!(gl.cfg.instruction_trace, InstructionTrace::Auto) && self.auto_traced < self.max_print {
+            self.auto_traced += 1;
+            fill_regions(t, s, s.seed, true);
+            gl.cfg.print = true;
+            std::io::stderr().write_all(format!("  state {:x} {number:x}\n", t.variants[0].id).as_bytes()).expect("write trace header");
+            run_reference(t, s, std::ptr::null_mut());
         }
     }
 
@@ -778,7 +832,8 @@ impl TestRun {
         if t.opts & OPT_COVER != 0 {
             let mut blocks: Vec<(u32, u32)> = self.covered.drain().collect();
             let mode = mode_of(t, gl, false);
-            gl.engine.take_cover(mode, &mut blocks);
+            gl.engine.take_cover(Mode { print: false, ..mode }, &mut blocks);
+            gl.engine.take_cover(Mode { print: true, ..mode }, &mut blocks);
             blocks.sort_unstable();
             blocks.dedup_by_key(|b| b.0);
             gl.sink.cover(t.variants[0].id, &blocks);
@@ -1003,7 +1058,8 @@ pub fn setup(layout: Layout, sink: Box<dyn Sink>) {
             let (a, b) = v.split_once(':')?;
             Some((hx(a) as u32, hx(b) as u32))
         }),
-        print: std::env::var_os("DIFFTEST_TRACE").is_some(),
+        print: false,
+        instruction_trace: InstructionTrace::configured(),
         fill_traces: std::env::var("DIFFTEST_FILL_TRACES").ok().and_then(|v| v.parse().ok()),
     };
     let reaches = std::env::var("DIFFTEST_REACHES")
