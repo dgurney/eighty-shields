@@ -136,6 +136,8 @@ pub const PLAYER_C30: i64 = 0xC30;
 pub const CIV_CULTURE_GROUP: i64 = 0x90C;
 pub const CIV_SHUNNED: i64 = 0x920;
 pub const CIV_FLAVOURS: i64 = 0x960;
+/// A TECH record's flavours, a bit per flavour (biq::Tech).
+pub const TECH_FLAVOURS: i64 = 0x6C;
 /// A read record's format: the file's, any but 0, which the reader makes 3 (biq_civilization_read,
 /// civ3/game/biq/civilization.cpp).
 pub const CIV_FORMAT: i64 = 0x964;
@@ -398,6 +400,32 @@ pub fn game_flavors(cx: &mut Cx) -> R<i64> {
     let end = first + FLAVOR_SIZE * n;
     let word = cx.rng.getrandbits(32);
     place(cx, &le_words([word, 1, n, 0, first, end, end]))
+}
+
+/// What the AI's tech proposals weigh (ai_diplomacy.cpp's propose_tech): the scenario's flavours (game_flavors), and
+/// the flavours of the TECH records and the civilizations that the world leaves unset, a bit per flavour of the
+/// seven (the reader's old formats keep seven: biq::Tech's and biq::Civilization's old_flavours), any of which the
+/// editor gives a record. The affinity reads only the bits below the flavours' count.
+pub fn proposal_flavours(cx: &mut Cx) -> R<()> {
+    if let Some(&s) = cx.places.get("scenario") {
+        let flavors = game_flavors(cx)?;
+        cx.st.write32(s + SCENARIO_FLAVORS, flavors);
+    }
+    let (records, count, civs, civ_count) = {
+        let t = turn(cx.ctx);
+        (t.tech_records, t.tech_records_count, t.civ, t.civ_count)
+    };
+    let records = (0..count).map(|t| records + TECH_SIZE * t + TECH_FLAVOURS);
+    let civs = (0..civ_count).map(|i| civs + CIV_SIZE * i + CIV_FLAVOURS);
+    for at in records.chain(civs).collect::<Vec<_>>() {
+        if at != 0 && cx.st.read_written(at, 4).is_none() {
+            let one = 1 << cx.rng.randrange_to(7);
+            let some = cx.rng.getrandbits(7);
+            let v = cx.rng.choice(&[0, one, some]);
+            cx.st.write32(at, v);
+        }
+    }
+    Ok(())
 }
 
 /// What the AI's attitude and war plans read of a phase-negotiator's world beyond a reviewer's (the module's doc): the

@@ -815,12 +815,8 @@ fn game_stubs_0_6(t: &mut Tables) {
         "pop esi", "pop ebx", "ret 8"])])).this().game());
     t.game("mp_send_diplomacy", g(4, rl(&["ret 16"])).this().game());
     // What contact, war and peace call (diplomacy_war.cpp): an AI's cities'
-    // rush_unit and its end of its deals (the slots 0x48 and 0x70, called
-    // directly). The end of the deals stays a stub: the deal lists of the
-    // diplomacy screen's world are not a game's two sides' records, which it
-    // walks together (ai_diplomacy.cpp:938), and the original goes astray in them.
+    // rush_unit (the slot 0x48, called directly).
     t.game("player_cities_rush_unit", g(0, rl(&["ret"])).this().game());
-    t.game("player_expire_deals", g(0, rl(&["ret"])).this().game());
     t.game("game_end", g(2, rl(&["ret"])).game());
     t.game("mp_close", g(0, rl(&["ret"])).game());
     t.game("main_screen_civ_destroyed", g(2, rl(&["ret 8"])).this().game());

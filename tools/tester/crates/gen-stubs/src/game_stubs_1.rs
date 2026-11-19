@@ -264,16 +264,9 @@ fn game_stubs_1_3(t: &mut Tables) {
     t.game("mp_unit_set_state", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_unit_wake", g(1, rl(&["ret 4"])).this().game());
     t.game("city_reaches_capital", g(0, rl(&["ret"])).this().game());
-    // What the start of an AI's turn calls: its proposal, whether it would
-    // meet, the embargo that fills a meeting's deals (its warning, threat, war,
-    // peace, tribute, pact and alliance run), and the hotseat queue's contact and
-    // deal. The proposal stays a stub: its offers need the negotiators' goods, techs'
-    // flavours and civilizations, which the turn's world does not hold
-    // (flavors_affinity, ai_diplomacy.cpp:460). The embargo's flags are bytes (its
-    // callees' chars), which the original pushes from sete over is_multiplayer's eax.
-    t.game("player_ai_propose_trade", g(2, rl(&["ret 8"])).this().game());
+    // What the start of an AI's turn calls: whether it would meet, and the
+    // hotseat queue's contact and deal.
     t.game("player_ai_would_meet_with", g(1, rl(&["ret 4"])).this().game());
-    t.game("player_ai_offer_embargo", g(6, rl(&["ret 24"])).this().game().bytes(&[3, 4]));
     t.game("player_queue_ai_contact", g(2, rl(&["ret 8"])).this().game());
     t.game("player_queue_ai_deal", g(8, rl(&["ret 32"])).this().game());
     t.game("main_screen_player_sits_out", g(1, rl(&["ret 4"])).this().game());

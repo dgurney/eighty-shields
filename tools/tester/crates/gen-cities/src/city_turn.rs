@@ -2455,9 +2455,11 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             // the states the player has embassies with every player and knows every tech of the world, as
             // a phase-embargoer, so that a pact's and an alliance's own conditions (players::can_sign_pact,
             // can_sign_alliance: their tech, an embassy) hold now and then; and in half the states a war of
-            // the AI's that it asks a person it meets to join (alliance_war).
+            // the AI's that it asks a person it meets to join (alliance_war). Its tech proposals weigh the
+            // techs' flavours by its civilization's (proposal_flavours).
             if cx.ctx.function == "player_begin_turn" {
                 value_world(cx)?;
+                proposal_flavours(cx)?;
                 let id = phase_id(cx.ctx, base);
                 if cx.rng.random() < 0.5 {
                     cx.st.write(player + PLAYER_EMBASSY_AT, &[1u8; 32]);

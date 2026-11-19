@@ -1258,9 +1258,7 @@ fn late_0(t: &mut Tables) {
         (0x00472190, "mp_unit_set_state", Host),
         (0x00471a20, "mp_unit_wake", Host),
         (0x004addc0, "city_reaches_capital", Answer),
-        (0x00439a10, "player_ai_propose_trade", World),
         (0x00440e10, "player_ai_would_meet_with", Answer),
-        (0x0043de10, "player_ai_offer_embargo", World),
         (0x0056b450, "player_queue_ai_contact", World),
         (0x0056b4a0, "player_queue_ai_deal", World),
         // It only reads: the leader's skip_first_turn against the turn.
@@ -1317,7 +1315,6 @@ fn late_0(t: &mut Tables) {
         (0x004dce90, "main_screen_civ_destroyed", World),
         (0x0046f880, "mp_drop_player", Host),
         (0x00448790, "player_cities_rush_unit", World),
-        (0x0043a790, "player_expire_deals", World),
         (0x00473b50, "mp_send_relation", Host), (0x00475d00, "mp_send_end_deal_item", Host),
         (0x0055e940, "player_exchanges_resource_with", Answer), (0x00443a40, "game_ai_trade_margin", Answer),
         (0x005e2420, "game_setup_has_alliances", Answer),
@@ -1939,7 +1936,6 @@ fn late_7(t: &mut Tables) {
         "pop edx", "ret 12"])).this().game());
     // A successful embargo names the third player in its last out-parameter
     // (0043de10); begin_turn passes that on to the UI.
-    offers(t);
     // The FLC's constructor, which the end's Historical Ranking passes to an
     // iterator, calls the FLC player's: the flc test's stub of it (flc::stubs),
     // which every test shares. Its callers read none of the player:
@@ -2147,39 +2143,3 @@ fn civilopedia_constructors(t: &mut Tables) {
     }
 }
 
-// A successful embargo names the third player in its last out-parameter (0043de10), which begin_turn
-// passes on to the UI, and puts the embargo (item 2) against it on both lists.
-fn offers(t: &mut Tables) {
-    {
-        let (name, item) = ("player_ai_offer_embargo", 2);
-        let mut nodes = Vec::new();
-        for (off, arg) in [(0, "esi"), (24, "edi")] {
-            nodes.extend(l(&[
-                &format!("lea ecx, [eax+{off}]"), "mov dword ptr [ecx], {triple_node_vtable}",
-                &format!("mov dword ptr [ecx+4], {item}"), "mov dword ptr [ecx+8], ebx",
-                "mov dword ptr [ecx+12], 0", "mov dword ptr [ecx+16], 0", "mov dword ptr [ecx+20], 0",
-                &format!("mov dword ptr [{arg}+4], 1"), &format!("mov dword ptr [{arg}+8], ecx"),
-                &format!("mov dword ptr [{arg}+12], ecx"),
-            ]));
-        }
-        t.game_mut(name).body = cat(&[
-            &rl(&[
-                "test al, al", "jz 107f", "push ecx", "push edx", "mov edx, dword ptr [ecx+0x1c]", "mov eax, 1",
-                "103:", &format!("cmp eax, {}", city_queries::PLAYERS), "jge 105f", "cmp eax, edx", "je 104f",
-                "cmp eax, dword ptr [esp+20]", "je 104f", "bt dword ptr [{game}+0x68], eax", "jc 106f",
-                "104:", "inc eax", "jmp 103b", "105:", "xor eax, eax", "jmp 108f",
-                "106:", "mov ecx, dword ptr [esp+32]", "test ecx, ecx", "jz 109f",
-                "cmp dword ptr [esp+12], 0", "je 109f", "cmp dword ptr [esp+16], 0", "je 109f",
-                "mov dword ptr [ecx], eax", "push ebx", "push esi", "push edi", "mov ebx, eax",
-                "mov esi, dword ptr [esp+24]", "mov edi, dword ptr [esp+28]", "mov ecx, 48",
-            ]),
-            &alloc(false),
-            &l(&["test eax, eax", "jz 110f"]),
-            &nodes,
-            &l(&[
-                "110:", "pop edi", "pop esi", "pop ebx", "109:", "mov eax, 1", "108:", "pop edx", "pop ecx",
-                "107:", "ret 24",
-            ]),
-        ]);
-    }
-}

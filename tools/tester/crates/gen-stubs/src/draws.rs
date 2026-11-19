@@ -69,8 +69,8 @@ use How::*;
 const GAME_BIT: u32 = 5;
 const RAND_BIT: u32 = 6;
 // The eight bits that count a `Several`'s draws: 8 to 15 for the game's generator, 16 to 23
-// for rand's. The stubs with an entry by an answer test no more of it than bit 0 and al's
-// being 0 (player_ai_offer_embargo's), and those that answer a C++ bool answer its bit 0.
+// for rand's. The stubs with an entry by an answer test no more of it than bit 0, and those
+// that answer a C++ bool answer its bit 0.
 const GAME_COUNT: u32 = 8;
 const RAND_COUNT: u32 = 16;
 // The most draws a `Several` can make: as many as its count's eight bits.
@@ -101,35 +101,19 @@ const SHAKE: &str = "rand only through screen_shake (0x004f0660), behind the ani
 
 pub const DRAWS: &[Draw] = &[
     // The diplomacy screen and the AI's meetings, which open it.
-    d("diplomacy_form_do_diplomacy", "game", Several(8),
+    // Its draws can't be exact: the screen's run waits for the person (late.rs's Loop), and it draws as often as they
+    // act and as long as they stay, which no state holds.
+    d("diplomacy_form_do_diplomacy", "game", Several(MANY),
         "the screen open before closes, which rolls for war once where the AI was offended (diplomacy_form_close, \
          diplomacy_form.cpp:190, roll_to_declare_war's draw outside a network game, attitude.cpp:301); a meeting of an \
-         AI's flag (diplomacy_form.cpp:983, player_hold_meeting); the message choices ask the AI's answer and mood \
+         AI's flag (diplomacy_form.cpp:999, player_hold_meeting); the message choices ask the AI's answer and mood \
          (diplomacy_form_reset_our_message_choices: player_consider_trade's haggle and tech values); then the \
-         screen's run (its slot 0x110, diplomacy_form.cpp:1184), where what the person does draws: deals accepted \
+         screen's run (its slot 0x110, diplomacy_form.cpp:1185), where what the person does draws: deals accepted \
          (techs unlocked, cities given), offers weighed, leaving with the AI offended. The person decides how many"),
-    d("diplomacy_form_do_diplomacy", "rand", Several(8),
-        "its words without a message draw once where not at war (diplomacy_form.cpp:1105), the leader's art sways \
+    d("diplomacy_form_do_diplomacy", "rand", Several(MANY),
+        "its words without a message draw once where not at war (diplomacy_form.cpp:1102), the leader's art sways \
          (leader_art_draw, at the start and in each frame of the screen's run), and the advisor speaks: as many as the \
          person's time on the screen"),
-    d("player_expire_deals", "game", Several(8),
-        "only through the diplomacy screen, which it opens for the screen's person outside a network game where a \
-         deal's turn has passed and the AI weighs it again (ai_diplomacy.cpp:1057): the screen's draws, as \
-         diplomacy_form_do_diplomacy's entry says"),
-    d("player_ai_propose_trade", "game", Several(8),
-        "each of its five proposals that gets as far haggles once (propose_luxury, _tech, _map_1, _map_0, \
-         _communications: player_ai_adjust_value's draw, ai_diplomacy.cpp:1594, where not forced), the tech \
-         proposal values each tech it could give (player_ai_tech_value's two draws, ai_diplomacy.cpp:465), and the \
-         proposal made goes to the diplomacy screen (ai_diplomacy.cpp:587): the goods, techs and maps of the \
-         players, which begin_turn's world does not hold (no flavours: flavors_affinity, ai_diplomacy.cpp:460)"),
-    d("player_ai_propose_trade", "rand", Several(8),
-        "one draw for each proposal found but not forced (one_in, ai_diplomacy.cpp:599-605, up to four), one for \
-         communications (ai_diplomacy.cpp:609), and the diplomacy screen's for the screen's person"),
-    d("player_ai_offer_embargo", "game", Custom(embargo),
-        "where its haggle flag is set (its fourth argument's low byte, ai_offers.cpp:74) and outside a network game, \
-         one haggle (player_ai_adjust_value's draw, ai_diplomacy.cpp:1594) for each third player that p is at war \
-         with, q is not, q has met and an embargo may be signed against (third_player, ai_offers.cpp:81-95; \
-         can_sign_embargo's trade with it, diplomacy.cpp:109): as many as the players' records allow"),
     d("player_ai_adjust_value", "game", Own, "its stub draws once where it haggles outside a network game"),
     d("player_ai_tech_value", "game", Own, "its stub draws the noise's two draws (helpers.rs's tech_value)"),
     d("player_ai_tech_value", "rand", Never,
@@ -442,18 +426,6 @@ fn outside_network(generator: &str) -> Vec<String> {
 }
 
 // The embargo's haggles: only where its fourth argument's low byte is set.
-fn embargo(generator: &str) -> Vec<String> {
-    let mut out = l_owned(&["cmp byte ptr [esp+16], 0", "je 72f"]);
-    out.extend(some(generator, 8));
-    out.push("72:".to_owned());
-    out
-}
-
-// A scientific leader's draw (player_techs.cpp:278-290) where the tech t (its first argument) is one
-// below the count that the player ecx lacks and no other player knows, researched (its second
-// argument's low byte), after the first turn in a game of science leaders (Game+0x54, +0x24's 0x40000;
-// the mask of who knows each tech at Game+0x4f4, the players' ids at players_id); then the rest by
-// the bit.
 // The founded city's citizen and its set-up's by the bit, where the stub answers a city, as its
 // body decides: the world's (HUT_CITY, where it is an object of the state) where bit 0 of the
 // queue's value is clear or the world always makes one (CITY_MADE).
