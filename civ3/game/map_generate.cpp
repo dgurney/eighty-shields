@@ -12,6 +12,7 @@
 // original's does: its explode work buffer, which the heap keeps after it,
 // holds addresses of that frame.
 
+#include "platform/input.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map_generation.h"
@@ -286,7 +287,7 @@ void generate(Cpu& c, Map map, int32_t seed, bool several_people, int32_t seafar
 // A game of several people is a multiplayer game or a hotseat one.
 void generate_world(Cpu& c, Map map, int32_t seed, int32_t seafaring) {
 	constexpr uint32_t depth = 0x18;
-	const uint32_t saved = import_at(c, depth, imports::GetCursor);
+	const uint32_t saved = platform::input::cursor(c);
 	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
 	const bool started = Field<uint8_t>(c.mem, globals::cursor_busy_flag) == 0;
 	if (started) method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {generation_steps, 1, 0});

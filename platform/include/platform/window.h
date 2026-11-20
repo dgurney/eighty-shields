@@ -92,6 +92,7 @@ bool invalidate(rc::Cpu& c, uint32_t window, uint32_t area, bool erase);
 // The pointer's place in the window's client coordinates (in the screen's
 // where there is no window), after the host's events are taken in, as
 // GetCursorPos takes them.
+bool to_client(rc::Cpu& c, uint32_t window, Point& p);
 Point pointer(rc::Cpu& c, uint32_t window);
 
 // The next message of the calling thread's queue for the window (0: any)
@@ -129,4 +130,8 @@ void realize_palette(rc::Cpu& c, uint32_t window, uint32_t palette);
 // not a drawing context.
 bool present(rc::Cpu& c, uint32_t dc, const Rect& area, uint32_t source, int32_t source_x, int32_t source_y);
 
+uint32_t focus(rc::Cpu& c);
+uint32_t instance(rc::Cpu& c, uint32_t window);
+uint32_t drawing_context(rc::Cpu& c, uint32_t window);
+uint32_t icon(rc::Cpu& c, uint32_t module, uint32_t name);
 } // namespace platform::window

@@ -10,6 +10,7 @@
 // player's address where it has one; the hand-written code does the same,
 // as the tester keeps the two apart.
 
+#include "platform/input.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/resource.h"
@@ -226,7 +227,7 @@ void interturn(rc::Cpu& c) {
 	constexpr uint32_t depth = 0xc;
 	const Game game = the_game(c);
 	method_at(c, depth, civ3_window_refresh, globals::main_gui);
-	const uint32_t cursor = import_at(c, depth, imports::GetCursor);
+	const uint32_t cursor = platform::input::cursor(c);
 	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
 	const auto done = [&] {
 		import_at(c, depth, imports::SetCursor, {cursor});

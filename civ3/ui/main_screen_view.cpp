@@ -2,6 +2,7 @@
 // which tiles it shows, the tile under a point, the size of a tile at the
 // zoom, its centring on a tile; and its small helpers of the turn.
 
+#include "platform/window.h"
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
@@ -242,8 +243,8 @@ void main_screen_preferences(rc::Cpu& c, MainScreen self) {
 // as the original's.
 void main_screen_edge_scroll(rc::Cpu& c, MainScreen self) {
 	constexpr uint32_t depth = 0x28;
-	const uint32_t window = import_at(c, depth, imports::GetFocus, {});
-	const uint32_t instance = import_at(c, depth, imports::GetWindowLongA, {window, u32(-6)});
+	const uint32_t window = platform::window::focus(c);
+	const uint32_t instance = platform::window::instance(c, window);
 	if (instance != virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::instance)) return;
 	int32_t x = self.scroll_x(), y = self.scroll_y();
 	const gaddr<int32_t> px(c.esp - 0x1c), py(c.esp - 0x18), width(c.esp - 0x14), height(c.esp - 0x10);

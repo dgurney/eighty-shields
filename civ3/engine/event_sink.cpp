@@ -3,6 +3,7 @@
 // presses and releases, moves (with the drag of a window's frame they
 // continue), activation, timer messages and the old network layer's message.
 
+#include "platform/input.h"
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
 
@@ -357,9 +358,9 @@ CIV3_THISCALL(engine_sink_size, 2) {
 CIV3_THISCALL(engine_sink_key, 2) {
 	uint32_t key = A(0);
 	const uint32_t down = A(1);
-	if (civ3::call_import(c, civ3::imports::GetKeyState, {shift_key}) & 0x8000) key |= shift_bit;
-	if (civ3::call_import(c, civ3::imports::GetKeyState, {control_key}) & 0x8000) key |= control_bit;
-	if (civ3::call_import(c, civ3::imports::GetKeyState, {alt_key}) & 0x8000) key |= alt_bit;
+	if (platform::input::key_state(c, shift_key) & 0x8000) key |= shift_bit;
+	if (platform::input::key_state(c, control_key) & 0x8000) key |= control_bit;
+	if (platform::input::key_state(c, alt_key) & 0x8000) key |= alt_bit;
 	if (const uint32_t window = civ3::call(c, civ3_engine_input_target)) civ3::call_virtual(c, window, key_slot, {key, down});
 	if (const uint32_t hook = rd(c, civ3::globals::engine_key_hook); hook && down) civ3::call_indirect(c, hook, {key});
 	const uint32_t after = rd(c, civ3::globals::engine_after_key_hook);

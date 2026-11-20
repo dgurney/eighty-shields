@@ -10,6 +10,7 @@
 // is not called. A local whose address is passed on (the new SLOC record,
 // a city's name) stays at the original's place below the entry esp.
 
+#include "platform/input.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/ai.h"
 #include "civ3/game/city.h"
@@ -165,7 +166,7 @@ struct BusyCursor {
 	bool started = false;
 
 	BusyCursor(Cpu& c, uint32_t depth, uint32_t steps) : c(c), depth(depth) {
-		saved = civ3::import_at(c, depth, civ3::imports::GetCursor);
+		saved = platform::input::cursor(c);
 		civ3::import_at(c, depth, civ3::imports::SetCursor,
 		                {civ3::import_at(c, depth, civ3::imports::LoadCursorA, {0, idc_wait})});
 		started = Field<uint8_t>(c.mem, globals::cursor_busy_flag) == 0;

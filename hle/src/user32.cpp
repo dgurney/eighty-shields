@@ -893,14 +893,13 @@ HLE_API("user32", GetWindowLongA, 2) {
 	// The game only asks for GWL_HINSTANCE (of the focus window).
 	const int32_t index = static_cast<int32_t>(A(1));
 	if (index != -6) rc::fatal("GetWindowLongA(%d) not implemented", index);
-	auto w = win(A(0));
-	return w ? w->instance : 0;
+	return platform::window::instance(c, A(0));
 }
 
-HLE_API("user32", GetFocus, 0) { return g_focus ? g_main : 0; }
+HLE_API("user32", GetFocus, 0) { return platform::window::focus(c); }
 uint32_t foreground_window() { return g_focus ? g_main : 0; }
 HLE_API("user32", GetForegroundWindow, 0) { return platform::input::foreground_window(c); }
-HLE_API("user32", GetActiveWindow, 0) { return g_focus ? g_main : 0; }
+HLE_API("user32", GetActiveWindow, 0) { return platform::window::focus(c); }
 HLE_API("user32", GetLastActivePopup, 1) { return A(0); }
 
 namespace {
@@ -946,7 +945,7 @@ HLE_API("user32", DefWindowProcA, 4) { return platform::window::default_procedur
 
 // ------------------------------------------------------------ painting
 
-HLE_API("user32", GetDC, 1) { return win(A(0)) ? gdi::window_dc(A(0)) : 0; }
+HLE_API("user32", GetDC, 1) { return platform::window::drawing_context(c, A(0)); }
 
 HLE_API("user32", ReleaseDC, 2) { return 1; }
 
@@ -1040,10 +1039,7 @@ HLE_API("user32", KillTimer, 2) { return platform::timer::cancel_message(c, A(0)
 
 // ---------------------------------------------------------------- input
 
-HLE_API("user32", GetKeyState, 1) {
-	const uint8_t s = g_keys[A(0) & 0xFF];
-	return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>((s & 0x80 ? 0xFF80 : 0) | (s & 1))));
-}
+HLE_API("user32", GetKeyState, 1) { return platform::input::key_state(c, A(0)); }
 
 uint32_t asynchronous_key_state(uint32_t key) {
 	pump_host_events();
@@ -1081,17 +1077,17 @@ uint32_t virtual_key(uint32_t code, uint32_t type) {
 HLE_API("user32", MapVirtualKeyA, 2) { return platform::input::virtual_key(c, A(0), A(1)); }
 
 HLE_API("user32", GetCursorPos, 1) {
-	pump_host_events();
-	wr32(A(0), static_cast<uint32_t>(g_mouse_x));
-	wr32(A(0) + 4, static_cast<uint32_t>(g_mouse_y));
+	const auto p = platform::window::pointer(c, 0);
+	wr32(A(0), static_cast<uint32_t>(p.x));
+	wr32(A(0) + 4, static_cast<uint32_t>(p.y));
 	return 1;
 }
 
 HLE_API("user32", ScreenToClient, 2) {
-	auto w = win(A(0));
-	if (!w) return 0;
-	wr32(A(1), rd32(A(1)) - static_cast<uint32_t>(w->x));
-	wr32(A(1) + 4, rd32(A(1) + 4) - static_cast<uint32_t>(w->y));
+	platform::window::Point p{static_cast<int32_t>(rd32(A(1))), static_cast<int32_t>(rd32(A(1) + 4))};
+	if (!platform::window::to_client(c, A(0), p)) return 0;
+	wr32(A(1), static_cast<uint32_t>(p.x));
+	wr32(A(1) + 4, static_cast<uint32_t>(p.y));
 	return 1;
 }
 
@@ -1147,7 +1143,7 @@ uint32_t set_cursor(uint32_t cursor) {
 }
 HLE_API("user32", SetCursor, 1) { return platform::input::set_cursor(c, A(0)); }
 
-HLE_API("user32", GetCursor, 0) { return g_cursor; }
+HLE_API("user32", GetCursor, 0) { return platform::input::cursor(c); }
 
 int32_t show_cursor(bool visible) {
 	g_cursor_count += visible ? 1 : -1;
@@ -1156,7 +1152,7 @@ int32_t show_cursor(bool visible) {
 }
 HLE_API("user32", ShowCursor, 1) { return static_cast<uint32_t>(platform::input::show_cursor(c, A(0) != 0)); }
 
-HLE_API("user32", LoadIconA, 2) { return load_icon(A(1)); }
+HLE_API("user32", LoadIconA, 2) { return platform::window::icon(c, A(0), A(1)); }
 
 // ------------------------------------------------------------- metrics
 
@@ -1446,6 +1442,15 @@ bool post(rc::Cpu&, uint32_t window, uint32_t message, uint32_t wparam, uint32_t
 } // namespace platform::timer
 
 namespace platform::input {
+uint32_t cursor(rc::Cpu&) {
+	return hle::user::g_cursor;
+}
+
+uint32_t key_state(rc::Cpu&, uint32_t key) {
+	const uint8_t s = hle::user::g_keys[key & 0xff];
+	return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>((s & 0x80 ? 0xff80 : 0) | (s & 1))));
+}
+
 uint32_t asynchronous_key_state(rc::Cpu&, uint32_t key) { return hle::user::asynchronous_key_state(key); }
 uint32_t virtual_key(rc::Cpu&, uint32_t code, uint32_t type) { return hle::user::virtual_key(code, type); }
 uint32_t metric(rc::Cpu&, uint32_t index) { return hle::user::metric(index); }
@@ -1468,6 +1473,23 @@ uint32_t message(rc::Cpu&, uint32_t owner, uint32_t text, uint32_t caption, uint
 // as the function it stands for did it.
 
 namespace platform::window {
+uint32_t icon(rc::Cpu&, uint32_t, uint32_t name) {
+	return hle::user::load_icon(name);
+}
+
+uint32_t drawing_context(rc::Cpu&, uint32_t window) {
+	return hle::user::win(window) ? hle::gdi::window_dc(window) : 0;
+}
+
+uint32_t instance(rc::Cpu&, uint32_t window) {
+	const auto w = hle::user::win(window);
+	return w ? w->instance : 0;
+}
+
+uint32_t focus(rc::Cpu&) {
+	return hle::user::foreground_window();
+}
+
 
 using hle::user::Msg;
 using hle::user::Window;
@@ -1567,14 +1589,19 @@ bool invalidate(rc::Cpu&, uint32_t window, uint32_t area, bool erase) {
 	return true;
 }
 
-Point pointer(rc::Cpu&, uint32_t window) {
+bool to_client(rc::Cpu&, uint32_t window, Point& p) {
+	const auto w = hle::user::win(window);
+	if (!w) return false;
+	p.x = static_cast<int32_t>(static_cast<uint32_t>(p.x) - static_cast<uint32_t>(w->x));
+	p.y = static_cast<int32_t>(static_cast<uint32_t>(p.y) - static_cast<uint32_t>(w->y));
+	return true;
+}
+
+Point pointer(rc::Cpu& c, uint32_t window) {
 	using namespace hle::user;
 	pump_host_events();
 	Point p{g_mouse_x, g_mouse_y};
-	if (auto w = win(window)) {
-		p.x = static_cast<int32_t>(static_cast<uint32_t>(p.x) - static_cast<uint32_t>(w->x));
-		p.y = static_cast<int32_t>(static_cast<uint32_t>(p.y) - static_cast<uint32_t>(w->y));
-	}
+	if (window) to_client(c, window, p);
 	return p;
 }
 

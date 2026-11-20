@@ -7,6 +7,7 @@
 // each, even for black, which answers 0 (jgl/include/jgl/surface.h,
 // SurfaceFormat).
 
+#include "platform/input.h"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -1326,7 +1327,7 @@ void main_gui_place_boxes(rc::Cpu& c, MainGui self) {
 void main_gui_open_progress(rc::Cpu& c, MainGui self, int32_t steps, uint32_t rect, uint32_t font) {
 	constexpr uint32_t depth = 0xc;
 	constexpr uint32_t text_color = 0x60c, bar_color = 0x604, fill = 0x610, frame = 0x574;
-	self.saved_cursor() = import_at(c, depth, imports::GetCursor, {});
+	self.saved_cursor() = platform::input::cursor(c);
 	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, 0x7f02})});
 	if (!self.boxes_placed()) direct_at<main_gui_place_boxes>(c, depth, self);
 	if (!font) font = call_at(c, depth, civ3_font_get, {0xc, 1, 0});

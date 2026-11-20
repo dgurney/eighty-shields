@@ -5,6 +5,7 @@
 // stack, which the call log takes for a constant), so that the hand-written
 // function and its original get the same answers and leave the same call log,
 // as the HLE's definitions stand on the same work as its Win32 functions.
+#include "civ3/override.h"
 #include "jgl/override.h"
 #include "platform/window.h"
 
@@ -107,6 +108,15 @@ bool invalidate(rc::Cpu& c, uint32_t window, uint32_t area, bool erase) {
 
 // Slot 0x2c's (0x1003bbd0): a POINT of the frame, the pointer's, then in the
 // window's coordinates.
+bool to_client(rc::Cpu& c, uint32_t window, Point& p) {
+	const Local pt(c, 8);
+	put(c, pt.at, static_cast<uint32_t>(p.x));
+	put(c, pt.at + 4, static_cast<uint32_t>(p.y));
+	if (!imp(c, jgl::imports::ScreenToClient, {window, pt.at})) return false;
+	p = {static_cast<int32_t>(get(c, pt.at)), static_cast<int32_t>(get(c, pt.at + 4))};
+	return true;
+}
+
 Point pointer(rc::Cpu& c, uint32_t window) {
 	const Local pt(c, 8);
 	imp(c, jgl::imports::GetCursorPos, {pt.at});
@@ -174,4 +184,16 @@ bool present(rc::Cpu& c, uint32_t dc, const Rect& area, uint32_t source, int32_t
 	            static_cast<uint32_t>(source_y), copy}) != 0;
 }
 
+uint32_t focus(rc::Cpu& c) {
+	return civ3::platform_import(c, civ3::imports::GetFocus);
+}
+uint32_t instance(rc::Cpu& c, uint32_t window) {
+	return civ3::platform_import(c, civ3::imports::GetWindowLongA, {window, static_cast<uint32_t>(-6)});
+}
+uint32_t drawing_context(rc::Cpu& c, uint32_t window) {
+	return civ3::platform_import(c, jgl::imports::GetDC, {window});
+}
+uint32_t icon(rc::Cpu& c, uint32_t module, uint32_t name) {
+	return civ3::platform_import(c, jgl::imports::LoadIconA, {module, name});
+}
 } // namespace platform::window

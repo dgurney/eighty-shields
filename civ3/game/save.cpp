@@ -40,6 +40,7 @@
 // memory where the original's frames have them, as their addresses go to the
 // callees.
 
+#include "platform/input.h"
 #include "civ3/crt/format.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/game/labels.h"
@@ -133,7 +134,7 @@ constexpr uint32_t header_size = sizeof(civ3::SaveHeaderLayout);
 
 // The cursor's while a save or a load works, which it gives back.
 uint32_t wait_cursor(rc::Cpu& c, uint32_t depth) {
-	const uint32_t old = civ3::import_at(c, depth, civ3::imports::GetCursor);
+	const uint32_t old = platform::input::cursor(c);
 	const uint32_t wait = civ3::import_at(c, depth, civ3::imports::LoadCursorA, {0, idc_wait});
 	civ3::import_at(c, depth, civ3::imports::SetCursor, {wait});
 	return old;
