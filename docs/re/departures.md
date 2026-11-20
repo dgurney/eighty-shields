@@ -40,6 +40,7 @@ differs from the original and isn't listed here is a bug.
 | [The clipboard's copy past its selection](#the-clipboards-copy-past-its-selection) | A copy or cut of an edit field's selection, where the clipboard's block's last byte is not 0 | The selection alone | The clipboard's text, and what a paste of it puts in a field |
 | [jgl.dll's new blocks](#jgldlls-new-blocks) | A read of a jgl object's or buffer's bytes before anything writes them: a 0×0 surface's bits, an 8-bit surface's first colours, a palette's colours before they are set, a sprite's pixels that its make does not copy | Zeros | The surface's bits and clip as the exe sees them, the 0×0 create's early return, the colours and pixels drawn |
 | [The replay's new slots for founded cities](#the-replays-new-slots-for-founded-cities) | The replay draws a turn in which a city is founded and its tiles' vector grows | Free slots | Which slot keeps each founded city's tile, and where a later territory change in the turn draws a city's mark again |
+| [An INI's number that is no number](#an-inis-number-that-is-no-number) | A unit's INI whose number key (its speeds, VERSION, the Show... flags) has no number after it | The key's default | The art's speeds, version and flags |
 
 ## Adding a case
 
@@ -764,3 +765,23 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** the tester's replay worlds give the original's frame the rewrite's pairs
   (tools/tester/crates/gen-files/src/replay.rs, `DRAW_FILLS`), and so do the shadow check's
   frame sets for the original's run of the draw (civ3/state/shadow_known.cpp).
+
+## An INI's number that is no number
+
+- **Where:** `ini_file_profile_int`, 0x00427b00, which `ini_file_read_int` (0x004276a0) calls for
+  a unit type's art's INI reader (0x00404ab0): its speeds, VERSION, ShowLaunch, ShowDrop and
+  ShowAttackAnimOnce.
+- **When:** the key's line is found, but what follows the key is no ` = ` and a number (a line
+  `Normal Speed`, `Normal Speed=fast`): `sscanf(line + key's length, " = %d", &value)`
+  (0x00427cbc) converts nothing. A unit's INI is a file of the install or of a scenario, which
+  nothing checks; the install's have numbers.
+- **Original:** returns its local at the entry esp-0x10c (`[esp+14h]` under a frame of 0x120
+  bytes), which only that sscanf writes: what the stack held there. `ini_file_read_int` takes
+  it for the key's value unless it is -1.
+- **Rewrite:** sets the local to the default the call gives (-1, `ini_file_read_int`'s) before
+  the sscanf, so the key reads as one it does not find, and the reader takes the key's default.
+- **Differs:** the art's Normal and Fast Speed, VERSION and the Show... flags, which decide its
+  moves' pace, whether it owns its second FLCs, and how its launches, drops and attacks play.
+- **Known:** none needed: the tester's INIs (animations.rs's `ini_text`) give their number keys
+  numbers, so no state reaches the unset read.
+

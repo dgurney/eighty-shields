@@ -459,6 +459,114 @@ fn step_animation(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(a)
 }
 
+/// A unit's INI as the art's reader reads it (Art\Units\<unit>\<unit>.INI), in the stdio world's
+/// files: its sections and keys as the install's INIs have them, each line of a key and its value now
+/// and then missing, spaced around its '=', without its '=' or its value, or after a key that its own
+/// name starts (ATTACK before ATTACK1), with comments and empty lines; its numbers within an int's.
+fn ini_text(cx: &mut Cx) -> Vec<u8> {
+    let mut text = Vec::new();
+    // A key without its value only where the reader reads a string (a number's malformed line is
+    // docs/re/departures.md's "An INI's number that is no number").
+    let numbers = ["Normal Speed", "Fast Speed", "VERSION", "ShowLaunch"];
+    let line = |cx: &mut Cx, text: &mut Vec<u8>, key: &str, value: &str| {
+        if cx.rng.random() < 0.1 {
+            return;
+        }
+        let sep = *cx.rng.choice_ref(&["=", " = ", "= ", "=", "="]);
+        text.extend_from_slice(key.as_bytes());
+        if !numbers.contains(&key) && cx.rng.random() < 0.05 {
+            text.extend_from_slice(b"\r\n");
+            return;
+        }
+        text.extend_from_slice(sep.as_bytes());
+        text.extend_from_slice(value.as_bytes());
+        text.extend_from_slice(b"\r\n");
+    };
+    text.extend_from_slice(b"; a unit's animations\r\n\r\n[Speed]\r\n");
+    let normal = cx.rng.choice(&[100, 225, 50, 0, -3]).to_string();
+    line(cx, &mut text, "Normal Speed", &normal);
+    let fast = cx.rng.choice(&[150, 200, 1]).to_string();
+    line(cx, &mut text, "Fast Speed", &fast);
+    if cx.rng.random() < 0.5 {
+        text.extend_from_slice(b"\r\n[Version]\r\n");
+        let v = cx.rng.choice(&[0, 1, 2]).to_string();
+        line(cx, &mut text, "VERSION", &v);
+    }
+    text.extend_from_slice(b"\r\n[Palette]\r\n");
+    let pal = *cx.rng.choice_ref(&["", "Palette.pcx", "..\\Palettes\\ntp00.pcx"]);
+    line(cx, &mut text, "PALETTE", pal);
+    text.extend_from_slice(b"\r\n[Animations]\r\n");
+    let names = ["BLANK", "DEFAULT", "RUN", "ATTACK1", "ATTACK2", "ATTACK3", "DEATH", "FORTIFY", "FIDGET", "VICTORY"];
+    for (k, name) in names.iter().enumerate() {
+        if *name == "ATTACK1" && cx.rng.random() < 0.2 {
+            line(cx, &mut text, "ATTACK", "Prefix.flc");
+        }
+        let value = if k == 0 { String::new() } else { format!("Unit{}.flc", cx.rng.randrange_to(3)) };
+        line(cx, &mut text, name, &value);
+    }
+    let show = cx.rng.choice(&[0, 1]).to_string();
+    line(cx, &mut text, "ShowLaunch", &show);
+    text.extend_from_slice(b"\r\n[Timing]\r\n");
+    for name in &names[1..] {
+        let v = *cx.rng.choice_ref(&["0.5", "1.25", "0", "-2.5", "1e3", "abc"]);
+        line(cx, &mut text, name, v);
+    }
+    text.extend_from_slice(b"\r\n[Sound Effects]\r\n");
+    for name in &names[1..] {
+        let v = *cx.rng.choice_ref(&["", "UnitAttack.wav", "UnitRun.amb", "CINIError"]);
+        line(cx, &mut text, name, v);
+    }
+    text
+}
+
+const INI_FILE: &[u8] = b"u\\a.ini";
+const INI_SIZE: i64 = 0x468;
+
+/// The INI file of a unit type's art's read (civ3/engine/ini_file.cpp's reads): its folder and name of a
+/// unit's INI of the stdio world's files, its section one of the INI's or another, its path as path()
+/// leaves it, and its text reader as its constructor and init leave it (a line and a field of 0x104, no
+/// stream), now and then with the INI's name from an earlier read.
+fn ini_reading(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let text = ini_text(cx);
+    crate::interface_art::text_files(cx, &[(INI_FILE, &text)])?;
+    let at = place(cx, INI_SIZE)?;
+    let bytes = cx.rng.randbytes(INI_SIZE as usize);
+    cx.st.write(at, &bytes);
+    let folder = string(cx, b"u")?;
+    let name = string(cx, b"a.ini")?;
+    cx.st.write(at, &words(&[cx.places["ini_file_vtable"], folder, name]));
+    let mut path = INI_FILE.to_vec();
+    path.push(0);
+    cx.st.write(at + 0xC, &path);
+    let sections = ["Speed", "Version", "Palette", "Animations", "Timing", "Sound Effects", "Missing", "Anim"];
+    let section = match edge {
+        Some(e) => sections[e % sections.len()],
+        None => *cx.rng.choice_ref(&sections),
+    };
+    let mut sec = section.as_bytes().to_vec();
+    sec.push(0);
+    cx.st.write(at + 0x20C, &sec);
+    let reader = at + 0x24C;
+    cx.st.write(reader, &d(cx.places["text_reader_vtable"]));
+    let mut own = if cx.rng.random() < 0.3 { INI_FILE.to_vec() } else { Vec::new() };
+    own.push(0);
+    cx.st.write(reader + 4, &own);
+    // Each a heap block, with its header before it, which the trim of an empty line reads.
+    let block = |cx: &mut Cx| -> R<i64> {
+        let at = place(cx, 0x108)? + 4;
+        cx.st.write(at - 4, &[0x11, 0x01, 0x00, 0x00]);
+        Ok(at)
+    };
+    let line = block(cx)?;
+    let field = block(cx)?;
+    cx.st.write(reader + 0x20C, &words(&[0, 0, line, field]));
+    cx.ctx.set(IniWorld(at));
+    Ok(at)
+}
+
+#[derive(Clone, Copy)]
+struct IniWorld(i64);
+
 #[derive(Clone)]
 struct ListNodes(Vec<i64>);
 
@@ -587,6 +695,39 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         "animation-direction" => cx.rng.randrange(1, 9),
         // An update's seconds, a float: the animator's step (animations_step's, at most half a second).
         "animation-seconds" => fbits(*cx.rng.choice_ref(&[0.0f32, 0.016, 0.033, 0.1, 0.25, 0.5])),
+        "ini-reading" => ini_reading(cx, edge)?,
+        // The reads' arguments: the INI's section and path, which its callers pass (its own fields), a key
+        // of its sections or another, an output of the reads' room and the string reads' default
+        // (the units' art's str_none).
+        "ini-section" => cx.ctx.get::<IniWorld>().expect("an ini-section needs an ini-reading").0 + 0x20C,
+        "ini-path" => cx.ctx.get::<IniWorld>().expect("an ini-path needs an ini-reading").0 + 0xC,
+        // A key the reader reads a number of (its Speed's, VERSION and the Show... flags), whose values the
+        // INIs give as numbers.
+        "ini-int-key" => {
+            let keys: [&[u8]; 6] = [b"Normal Speed", b"Fast Speed", b"VERSION", b"ShowLaunch", b"ShowDrop", b"Missing"];
+            let k = match edge {
+                Some(e) => keys[e % keys.len()],
+                None => *cx.rng.choice_ref(&keys),
+            };
+            string(cx, k)?
+        }
+        "ini-key" => {
+            let keys: [&[u8]; 12] = [b"Normal Speed", b"Fast Speed", b"VERSION", b"PALETTE", b"DEFAULT", b"RUN", b"ATTACK1",
+                b"ATTACK", b"DEATH", b"FIDGET", b"ShowLaunch", b"Missing"];
+            let k = match edge {
+                Some(e) => keys[e % keys.len()],
+                None => *cx.rng.choice_ref(&keys),
+            };
+            string(cx, k)?
+        }
+        // The output's bytes before it are no white space (a caller's buffer follows a local of its
+        // frame, "NULL" in read_string's), which the trim of an empty value reads.
+        "ini-out" => {
+            let at = place(cx, 0x204)? + 4;
+            cx.st.write(at - 4, &[0x4E, 0x55, 0x4C, 0x4C]);
+            at
+        }
+        "ini-default-string" => cx.places["str_none"],
         "animation-kind" => edge_or_randrange(cx, edge, KINDS) as i64,
         _ => unreachable!("animations: {}", k.base),
     };
@@ -612,6 +753,13 @@ pub fn module() -> Module {
         kind("step-animation", 4, &["thiscall0", "thiscall1", "sound_playing"]).wide(),
         KindDecl::new("animation-direction", 1),
         KindDecl::new("animation-seconds", 1),
+        KindDecl::new("ini-reading", 8).files().wide(),
+        KindDecl::new("ini-section", 1),
+        KindDecl::new("ini-path", 1),
+        KindDecl::new("ini-int-key", 6),
+        KindDecl::new("ini-key", 12),
+        KindDecl::new("ini-out", 1),
+        KindDecl::new("ini-default-string", 1),
         KindDecl::new("animation-kind", KINDS),
     ];
     common::module("animations", kinds, value)

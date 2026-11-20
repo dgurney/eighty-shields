@@ -2583,6 +2583,9 @@ text_reader_vtable = { address = 0x00666218 }
 # The engine's INI file's (civ3/engine/ini_file.cpp), which its destructor
 # sets.
 ini_file_vtable = { address = 0x00666a9c, size = 4 }
+str_cini_error = { address = 0x00684208, size = 10 }
+str_ini_null = { address = 0x00684214, size = 5 }
+str_ini_int_format = { address = 0x0068421c, size = 6 }
 text_index_vtable = { address = 0x006716e8 }
 string_pool_vtable = { address = 0x006716fc }
 text_label_count = { address = 0x00cadc10 }
@@ -19773,6 +19776,59 @@ address = 0x00427590
 args = ["ecx=ini-file", "ini-file-path"]
 returns = "none"
 level = "native"
+
+# Its reads (civ3/engine/ini_file.cpp), which only a unit type's art's INI
+# reader calls (0x00404ab0): the INI file of a unit's INI of the stdio
+# world's files (animations.rs), keys of its sections or others, and its
+# own section and path, which the reads pass on to the profile's; the
+# string reads' default is str_none, as the reader passes (0x00404bf1).
+[ini_file_set_section]
+address = 0x00427660
+args = ["ecx=ini-reading", "ini-key"]
+returns = "none"
+level = "readable"
+
+[ini_file_construct]
+address = 0x00427a00
+args = ["ecx=pointer:0x468", "ini-file-path"]
+globals = { __pioinfo = "stdio-world" }
+level = "readable"
+
+[ini_file_profile_int]
+address = 0x00427b00
+args = ["ecx=ini-reading", "ini-section", "ini-int-key", "only-of:-1", "ini-path"]
+evidence = { s2 = [0x004276c4] }
+level = "readable"
+
+[ini_file_profile_string]
+address = 0x00427cf0
+args = ["ecx=ini-reading", "ini-section", "ini-key", "ini-default-string", "ini-out", "only-of:0x200", "ini-path"]
+evidence = { s4 = [0x00427726, 0x00427803] }
+level = "readable"
+
+[ini_file_read_int]
+address = 0x004276a0
+args = ["ecx=ini-reading", "ini-int-key", "pointer:4", "int32"]
+returns = "al"
+level = "readable"
+
+[ini_file_read_float]
+address = 0x00427700
+args = ["ecx=ini-reading", "ini-key", "pointer:4", "animation-seconds"]
+returns = "al"
+level = "readable"
+
+[ini_file_read_string]
+address = 0x004277c0
+args = ["ecx=ini-reading", "ini-key", "ini-out", "ini-default-string"]
+returns = "al"
+level = "readable"
+
+# The C runtime's atof, which hand-written code calls only where a read's
+# quirks are the original's (ini_file_read_float).
+[atof]
+address = 0x0064ad85
+recompiled = true
 
 # The engine's Windows file box (civ3/engine/file_dialog.cpp): the Save and
 # Load screens' dialogs where conquests.ini has WindowsFileBox, on the host's

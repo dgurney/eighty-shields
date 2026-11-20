@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "e8f7fdd637115d11abc3bc9a95c9d6d4076f53c9ac59217c6b2d34b18472b74b" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "e356547afe630cab558be61e5843d77beabe2ecf3142096554fd23eb504fd765" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -1876,10 +1876,17 @@ improvements_list_click = { frame = [], registers = [] }
 improvements_list_slot_74 = { frame = [], registers = [] }
 improvements_list_slot_80 = { frame = [], registers = [] }
 improvements_list_slot_84 = { frame = [], registers = [] }
+ini_file_construct = { frame = [], registers = [] }
 ini_file_delete = { frame = [], registers = [] }
 ini_file_destruct = { frame = [], registers = [] }
 ini_file_path = { frame = [], registers = [] }
+ini_file_profile_int = { frame = [], registers = [] }
+ini_file_profile_string = { frame = [], registers = [] }
+ini_file_read_float = { frame = [], registers = [] }
+ini_file_read_int = { frame = [], registers = [] }
+ini_file_read_string = { frame = [], registers = [] }
 ini_file_set_path = { frame = [], registers = [] }
+ini_file_set_section = { frame = [], registers = [] }
 initialize_map_music = { frame = [], registers = [] }
 input_pause = { frame = [], registers = [] }
 input_resume = { frame = [], registers = [] }
