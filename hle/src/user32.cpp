@@ -10,6 +10,7 @@
 // calls in is the winmm timer thread, which only posts messages; the message
 // queues are guarded by g_lock.
 
+#include "platform/clipboard.h"
 #include "hle/user.h"
 
 #include "hle/autotest.h"
@@ -1319,7 +1320,7 @@ HLE_API("user32", EmptyClipboard, 0) { return 1; }
 
 HLE_API("user32", SetClipboardData, 2) {
 	const uint32_t h = A(1);
-	if (!SDL_SetClipboardText(platform::cp1252::to_utf8(rc::read_cstr(h, gsize(h))).c_str())) {
+	if (!platform::clipboard::set(c, rc::read_cstr(h, gsize(h)))) {
 		RC_WARN("SetClipboardData: %s", SDL_GetError());
 		return 0;
 	}
@@ -1331,10 +1332,7 @@ HLE_API("user32", GetClipboardData, 1) {
 	// The previous text is the system's to free: the game copies it at once.
 	gfree(g_clipboard);
 	g_clipboard = 0;
-	if (!SDL_HasClipboardText()) return 0;
-	char* t = SDL_GetClipboardText();
-	g_clipboard = gstrdup(platform::cp1252::from_utf8(t));
-	SDL_free(t);
+	platform::clipboard::read(c, [](std::string_view text) { g_clipboard = gstrdup(text); });
 	return g_clipboard;
 }
 
