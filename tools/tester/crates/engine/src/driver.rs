@@ -45,6 +45,8 @@ use civ3_gen::profile;
 
 /// Where the stubs of exit read: unmapped.
 pub const EXIT: u32 = 0x0E0E_0000;
+/// Where alloc() reads when a state runs out of the tester's heap: unmapped.
+pub const HEAP_OVERFLOW: u32 = 0x0E0F_0000;
 /// Windows' selectors (as the lifter's `segreg` reads them): user-mode code and
 /// flat data, the TEB in FS, and ring-0 data, for the descriptors' page.
 pub const SEL_CS: u32 = 0x23;
@@ -650,8 +652,8 @@ impl TestRun {
             // A whole function whose original cannot read its input has no
             // outcome to compare. A compiler may drop that load and run a huge
             // garbage loop instead (#355); neither run would compare values.
-            // EXIT is an intentional stub read: compare its memory below.
-            if t.opts & OPT_FUNC != 0 && rf.status == "fault" && rf.fault_read && rf.fault != EXIT as u64 {
+            // EXIT and HEAP_OVERFLOW are intentional stub reads: handle them below.
+            if t.opts & OPT_FUNC != 0 && rf.status == "fault" && rf.fault_read && rf.fault != EXIT as u64 && rf.fault != HEAP_OVERFLOW as u64 {
                 self.counts[v].inconclusive += 1;
                 skip("inconclusive", "-", 0, &rf);
                 continue;
@@ -683,6 +685,8 @@ impl TestRun {
             // original leaves at a handler's frame that it registered and
             // never takes back (error_message's, 0x005cdad3; a throw's).
             let exits = l.status == "fault" && rf.status == "fault" && l.fault == EXIT as u64 && rf.fault == EXIT as u64;
+            let l_oom = l.status == "fault" && l.fault == HEAP_OVERFLOW as u64;
+            let rf_oom = rf.status == "fault" && rf.fault == HEAP_OVERFLOW as u64;
             if exits {
                 l.status = Cow::Borrowed("ok");
                 l.regs = rf.regs;
@@ -690,6 +694,13 @@ impl TestRun {
             let saved_status = rf.status.clone();
             if exits {
                 rf.status = Cow::Borrowed("ok");
+            } else {
+                if l_oom {
+                    l.status = Cow::Borrowed("out-of-heap");
+                }
+                if rf_oom {
+                    rf.status = Cow::Borrowed("out-of-heap");
+                }
             }
             lifted::set_redirects(&[]);
             // Where the original's run shows no precondition of a c line, the
@@ -717,7 +728,7 @@ impl TestRun {
             if v == 0 && no_function {
                 garbage_call = true;
             }
-            if t.opts & OPT_FUNC != 0
+            if !l_oom && !rf_oom && t.opts & OPT_FUNC != 0
                 && (rf.status == "wild"
                     || rf.bad_return
                     || (no_function && rf.status != "ok")
@@ -736,7 +747,7 @@ impl TestRun {
                 // arguments; tags are not modelled).
                 self.counts[v].inconclusive += 1;
                 skip("inconclusive", &l.status, l.fault, &rf);
-                if exits {
+                if exits || rf_oom {
                     rf.status = saved_status;
                 }
                 continue;
@@ -749,7 +760,10 @@ impl TestRun {
                     d.push_str(&format!(" fault={:x}/{:x}", l.fault, rf.fault));
                     faults = Some((l.fault, rf.fault));
                 }
-                bad = allow.kinds & KIND_STATUS == 0;
+                bad = l_oom || rf_oom || allow.kinds & KIND_STATUS == 0;
+            } else if l_oom {
+                d = " out-of-heap".to_owned();
+                bad = true;
             } else if l.status == "ok" {
                 let mut sides = Sides {
                     lifted: &mut gl.lifted,
@@ -766,12 +780,12 @@ impl TestRun {
                 // the compiled code may reorder independent loads.
                 self.counts[v].trapped += 1;
                 skip("trapped", &l.status, l.fault, &rf);
-                if exits {
+                if exits || rf_oom {
                     rf.status = saved_status;
                 }
                 continue;
             }
-            if exits {
+            if exits || rf_oom {
                 rf.status = saved_status;
             }
             if let Some((lo, hi)) = gl.cfg.dump {

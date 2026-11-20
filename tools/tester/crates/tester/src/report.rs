@@ -30,6 +30,7 @@ pub const TESTER_SLOTS: &[(i64, &str)] = &[
     (0x20000044, "tester.TLS_FAILS"),
     (0x20000058, "tester.FS_PTR"),
     (0x2000005c, "tester.HEAP_START"),
+    (0x200000e4, "tester.LAST_BLOCK"),
     (0x20000074, "tester.POINTED_TABLE"),
     (0x20000078, "tester.SPAWNED_UNIT"),
     (0x2000007c, "tester.POPUP_FORM"),

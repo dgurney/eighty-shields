@@ -374,3 +374,40 @@ fn map_world_object_counts_its_tiles() {
     st.encode(&mut wire);
     assert!(wire.starts_with(b"S "));
 }
+
+fn first_fit_post_wide(cx: &mut Cx, _: &Kind, _: Option<usize>) -> Result<Val, civ3_gen::harness::GenError> {
+    let n = 0x100038;
+    let from = BIG + 2 * civ3_gen::layout::WIDE_ROOM;
+    let a = cx
+        .lay
+        .first_fit(from, BIG + BIG_SIZE, n, 0)
+        .ok_or_else(|| civ3_gen::harness::GenError::NoRoom("no room after wide heap".into()))?;
+    cx.lay.push_span((a, a + n));
+    Ok(Val::Int(a))
+}
+
+#[test]
+fn wide_heap_is_disjoint_from_post_wide_room_placements() {
+    let reg: &'static Registry = Box::leak(Box::new(Registry::new(vec![Module {
+        name: "ui",
+        kinds: vec![KindDecl::new("post-wide", 1).wide()],
+        value: Some(first_fit_post_wide),
+        ..Module::default()
+    }])));
+    let mut s = spec(vec![(Where::Reg("ecx"), Kind::new("post-wide", "post-wide"))]);
+    s.thread = true;
+    s.wide = true;
+    s.heap_size = 0x40000;
+    let (fill, _) = make_args(reg, s);
+    let st = state(&fill, &mut Random::from_int(1), 0);
+    let all = writes(&st);
+    let heap_start = at_write(&all, civ3_gen_stubs::consts::HEAP_START);
+    let heap_end = at_write(&all, civ3_gen_stubs::consts::HEAP_END);
+    let ecx = st.regs[ECX];
+    assert!(
+        ecx + 0x100038 <= heap_start - 8 || ecx >= heap_end,
+        "post-wide placement [{ecx:#x}..{:#x}) overlaps heap [{:#x}..{heap_end:#x})",
+        ecx + 0x100038,
+        heap_start - 8,
+    );
+}

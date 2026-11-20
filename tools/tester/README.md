@@ -991,8 +991,7 @@ a row that its fill gives the queue's list box (`BY_GAME_ENTRY` in
 its address takes it into the test (`generate::pointed`), the copies of the originals
 take its copy's entry instead of the game's (`gen_funcs::function_info`'s `pointers`), and
 the tester's `civ3::entries` has it too (`generate::copy_entries`), so that both sides keep
-the same pointers (which a heap whose blocks overlap can write over) and call the
-original's copy, whose hand-written function has tests of its own.
+the same pointers and call the original's copy, whose hand-written function has tests of its own.
 
 An entry's `heap` sets the stubs' heap's bytes, for a function that allocates more than
 the suite's 0x2000 (the DCL's work buffers). Where the code uses the x87, the states start
@@ -1178,8 +1177,11 @@ that lists them once by reason, then, by overrides group, those that the tested 
 (the recompiler's direct calls and tail jumps of it), which are the ones that matter, and those that only
 its copies reach.
 
-The stubs keep one thread's TLS slot, last error and id, and a small heap, which starts again at its
-start when it is full (so that a function can allocate more than it holds). The national language
+The stubs keep one thread's TLS slot, last error and id, and a small bump heap, which fails
+the state as `out-of-heap` (`HEAP_OVERFLOW`) if sequential allocations pass its end rather than
+wrapping to `HEAP_START` and overwriting live blocks (while a single request larger than its
+capacity or past `ALLOC_LEFT` returns `0`, and `realloc` on the most recent block reuses its
+tail unless called with size `0`, which frees it and returns `0`). The national language
 functions' stubs (`crates/gen-stubs/src/import_stubs.rs`) work on the strings as Windows' do where the C runtime
 sees it, and fail when the queue's next result is 0. `lstrcpynA` copies as Windows' does, and the registry's stubs, for the tests that read
 the folders, answer Install_Path as the HLE does; neither is logged, as hand-written code copies the string

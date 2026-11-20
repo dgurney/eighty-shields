@@ -1244,7 +1244,7 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, crash: bool) -> Vec<T
     pointed_at.dedup();
     let pointed: Vec<(i64, Snip)> = pointed_at.iter().map(|t| (*t as i64, g.copies[&(*t as i64)].clone())).collect();
     let wide_kind = |b: &str| b == "map" || reg.kinds.get(b).is_some_and(|(_, d)| d.wide);
-    let wide = args_.iter().any(|(_, k)| wide_kind(k.base)) || COMMAND_WORLDS.contains(&ov.name.as_str());
+    let wide = ov.heap > DATA_SIZE / 2 || args_.iter().any(|(_, k)| wide_kind(k.base)) || COMMAND_WORLDS.contains(&ov.name.as_str());
     let is_game = *path == g.toml_path;
     let rec = ranges::record();
     let arg_texts: Vec<&str> = ov.args.iter().map(String::as_str).collect();

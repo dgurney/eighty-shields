@@ -342,22 +342,54 @@ pub fn registry_close(_places: &Places) -> Guest {
 }
 
 /// Code that allocates ecx bytes from the heap at HEAP into eax, zeroed if `zero`; 0 once ALLOC_LEFT
-/// allocations have been made. Each block is a new one until the heap is full; then the heap starts
-/// again at its start, and the blocks overlap, alike on both sides, so that a function that allocates
-/// more than the heap holds (_ioinit's 64 blocks of handles) gets as far as in the game. The byte
-/// before each block is 0, as a heap header's last byte is (the slack after the block before, or the
-/// heap's HEAP_HEADER). It keeps every register but eax, ecx, edx and the flags.
+/// allocations have been made or for a single request larger than the heap. When a request fits in
+/// the heap's size but passes HEAP_END, it reads HEAP_OVERFLOW so the driver fails the state instead
+/// of wrapping to HEAP_START and reusing live memory. The byte before each block is 0, as a heap
+/// header's last byte is (the slack after the block before, or the heap's HEAP_HEADER). It keeps
+/// every register but eax, ecx, edx and the flags.
 pub fn alloc(zero: bool) -> Vec<String> {
+    alloc_inner(zero, false)
+}
+
+/// Like `alloc(false)` for `realloc`: `realloc(non_null, 0)` frees the block (clearing
+/// `LAST_BLOCK` when it was top) and returns `0`; `realloc(top, size)` rewinds `HEAP` to
+/// `top` so sequential growths reuse the block's space instead of exhausting the bump heap
+/// quadratically while still observing `HEAP_END`.
+pub fn realloc_alloc() -> Vec<String> {
+    alloc_inner(false, true)
+}
+
+fn alloc_inner(zero: bool, reuse_last: bool) -> Vec<String> {
+    let mut out = Vec::new();
+    if reuse_last {
+        out.extend(l(&[
+            "test ecx, ecx", "jnz 7f",
+            "mov eax, dword ptr [esp+4]", "test eax, eax", "jz 7f",
+            &format!("cmp eax, dword ptr [{LAST_BLOCK:#x}]"), "jne 3f",
+            &format!("mov dword ptr [{LAST_BLOCK:#x}], 0"), "jmp 3f",
+            "7:",
+        ]));
+    }
     // A size above the heap's would wrap around the end.
-    let mut out = l(&[
+    out.extend(l(&[
         &format!("cmp dword ptr [{ALLOC_LEFT:#x}], 0"), "je 3f", &format!("dec dword ptr [{ALLOC_LEFT:#x}]"),
         &format!("mov eax, dword ptr [{HEAP_END:#x}]"), &format!("sub eax, dword ptr [{HEAP_START:#x}]"), "sub eax, 8",
         "cmp ecx, eax",
-        "ja 3f", &format!("mov eax, dword ptr [{HEAP:#x}]"), "lea edx, [eax+ecx+8]", "and edx, -8",
-        &format!("cmp edx, dword ptr [{HEAP_END:#x}]"), "jbe 5f", &format!("mov eax, dword ptr [{HEAP_START:#x}]"),
-        "lea edx, [eax+ecx+8]", "and edx, -8", "5:",
+        "ja 3f",
+    ]));
+    if reuse_last {
+        out.extend(l(&[
+            "mov eax, dword ptr [esp+4]", "test eax, eax", "jz 6f",
+            &format!("cmp eax, dword ptr [{LAST_BLOCK:#x}]"), "jne 6f",
+            &format!("mov dword ptr [{HEAP:#x}], eax"), "6:",
+        ]));
+    }
+    out.extend(l(&[
+        &format!("mov eax, dword ptr [{HEAP:#x}]"), "lea edx, [eax+ecx+8]", "and edx, -8",
+        &format!("cmp edx, dword ptr [{HEAP_END:#x}]"), "jbe 5f", &format!("mov eax, dword ptr [{HEAP_OVERFLOW:#x}]"), "5:",
         &format!("mov dword ptr [{HEAP:#x}], edx"), "mov byte ptr [eax-1], 0",
-    ]);
+        &format!("mov dword ptr [{LAST_BLOCK:#x}], eax"),
+    ]));
     if zero {
         out.extend(l(&["push edi", "push eax", "mov edi, eax", "xor eax, eax", "rep stosb", "pop eax", "pop edi"]));
     }

@@ -252,6 +252,94 @@ fn initial_byte_cases() -> Vec<Case> {
     out
 }
 
+/// The generated allocator's boundary, overflow (`out-of-heap`) and `realloc` top-block rules.
+fn alloc_cases() -> Vec<Case> {
+    use civ3_gen_stubs::{consts as g, helpers as gs};
+    let heap = DATA + 0x200;
+    let init = |left: i64| {
+        h::con(move |_, st| {
+            st.write(heap - 8, &[0; 8]);
+            st.write32(g::HEAP, heap);
+            st.write32(g::HEAP_START, heap);
+            st.write32(g::HEAP_END, heap + 0x30);
+            st.write32(g::LAST_BLOCK, 0);
+            st.write32(g::ALLOC_LEFT, left);
+        })
+    };
+    let mut alloc_code = lines(&["alloc_stub:"]);
+    alloc_code.extend(gs::alloc(false));
+    alloc_code.push("ret".to_owned());
+    let alloc_fn = Snippet::named(alloc_code, "alloc_stub").share();
+
+    let mut realloc_code = lines(&["realloc_stub:", "mov ecx, dword ptr [esp+8]"]);
+    realloc_code.extend(gs::realloc_alloc());
+    realloc_code.push("ret".to_owned());
+    let realloc_fn = Snippet::named(realloc_code, "realloc_stub").share();
+
+    let with_dep = |body: Vec<String>, dep: Snip| {
+        let mut s = t::t_plain(&body, false);
+        s.deps = vec![dep];
+        s
+    };
+    let exact = with_dep(lines(&["mov ecx, 0x10", "call alloc_stub", "mov ecx, 0x10", "call alloc_stub"]), alloc_fn.clone());
+    let over = with_dep(
+        lines(&["mov ecx, 0x10", "call alloc_stub", "mov ecx, 0x10", "call alloc_stub", "mov ecx, 0x10", "call alloc_stub"]),
+        alloc_fn,
+    );
+    let realloc_checks = |want_left: i64| {
+        with_dep(
+            lines(&[
+                "push 0x10",
+                "push 0",
+                "call realloc_stub",
+                "add esp, 8",
+                "push eax",
+                "push 0x28",
+                "push eax",
+                "call realloc_stub",
+                "add esp, 8",
+                "pop edx",
+                "cmp eax, edx",
+                "je 1f",
+                "ud2",
+                "1:",
+                &format!("cmp dword ptr [{:#x}], {:#x}", g::HEAP, heap + 0x30),
+                "je 2f",
+                "ud2",
+                "2:",
+                "push 0",
+                "push eax",
+                "call realloc_stub",
+                "add esp, 8",
+                "test eax, eax",
+                "jz 3f",
+                "ud2",
+                "3:",
+                &format!("cmp dword ptr [{:#x}], 0", g::LAST_BLOCK),
+                "je 4f",
+                "ud2",
+                "4:",
+                &format!("cmp dword ptr [{:#x}], {want_left}", g::ALLOC_LEFT),
+                "je 5f",
+                "ud2",
+                "5:",
+            ]),
+            realloc_fn.clone(),
+        )
+    };
+    vec![
+        case(test(exact, "heap", "allocator fills the heap to HEAP_END without failing", StateGen::new(vec![init(16)]), OPT_FUNC | h::OPT_NO_DEMAND, 4), PASS4, false),
+        Case {
+            test: test(over, "heap", "allocator past HEAP_END fails as out of heap", StateGen::new(vec![init(16)]), OPT_FUNC | h::OPT_NO_DEMAND, 4),
+            want: (0, 4, 0, 0, 0),
+            nothing: false,
+            text: " out-of-heap",
+        },
+        case(test(realloc_checks(0), "heap", "realloc grows top block in place and size 0 frees at exhausted budget", StateGen::new(vec![init(2)]), OPT_FUNC | h::OPT_NO_DEMAND, 4), PASS4, false),
+        case(test(realloc_checks(1), "heap", "realloc size 0 frees without consuming positive ALLOC_LEFT", StateGen::new(vec![init(3)]), OPT_FUNC | h::OPT_NO_DEMAND, 4), PASS4, false),
+    ]
+}
+
 fn known_cases() -> Vec<Case> {
     let fst = format!("fst dword ptr [{}]", h::hb(M1));
     let fst = fst.as_str();
@@ -306,6 +394,7 @@ fn known_cases() -> Vec<Case> {
         case(test(plain(&["mov eax, dword ptr [0x12345000]"]), "trap", "retained data read faults", StateGen::new(Vec::new()), OPT_FUNC | h::OPT_NO_DEMAND, 4), (0, 0, 0, 4, 0), true),
         case(test(plain(&["mov eax, dword ptr [0x12345000]", "xor eax, eax"]), "trap", "dead data read may be dropped", StateGen::new(Vec::new()), OPT_FUNC | h::OPT_NO_DEMAND, 4), (0, 0, 0, 4, 0), true),
         case(test(plain(&["mov eax, dword ptr [0x0e0e0000]"]), "trap", "intentional EXIT read still compares memory", StateGen::new(Vec::new()), OPT_FUNC | h::OPT_NO_DEMAND, 4), PASS4, false),
+        Case { test: test(plain(&["mov eax, dword ptr [0x0e0f0000]"]), "trap", "HEAP_OVERFLOW read fails the state as out of heap", StateGen::new(Vec::new()), OPT_FUNC | h::OPT_NO_DEMAND, 4), want: (0, 4, 0, 0, 0), nothing: false, text: " out-of-heap" },
         case(test(plain(&[&code_store]), "trap", "store into the code, a trap is expected", StateGen::new(Vec::new()), 0, 4).traps(true), (0, 0, 4, 0, 0), false),
         case(bad_return_test(), (0, 0, 0, 4, 0), true),
         case(test(plain(&["2:", "jmp 2b"]), "loop", "endless loop in a function: the reference's limit", StateGen::new(Vec::new()), OPT_FUNC, 3), (0, 0, 0, 3, 0), true),
@@ -337,6 +426,7 @@ fn known_cases() -> Vec<Case> {
         case(test(plain(&["mov dword ptr [0x3fffe020], eax"]), "system pages", "store into the descriptors the reference enters the snippets with", StateGen::new(Vec::new()), 0, 4), PASS4, false),
     ];
     out.extend(initial_byte_cases());
+    out.extend(alloc_cases());
     out
 }
 

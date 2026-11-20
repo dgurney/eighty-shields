@@ -48,11 +48,12 @@ use civ3_gen::util::OrdMap;
 use civ3_gen_core::generate::import_slots;
 use civ3_gen_core::make_args::{make_args, Spec};
 use civ3_gen_core::registry::{Dedicated, Gen, Module};
-use civ3_gen_stubs::consts::{ALLOC_LEFT, TLS_FAILS};
+use civ3_gen_stubs::consts::{ALLOC_LEFT, HEAP, HEAP_END, HEAP_START, LAST_BLOCK, TLS_FAILS};
 use civ3_gen_stubs::files_stubs as f_;
 use civ3_gen_stubs::guest::{g, l};
 use civ3_gen_world::cx::Places;
 use civ3_gen_world::files as w_;
+use civ3_gen_world::objects::HEAP_HEADER;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -583,6 +584,14 @@ fn setup(rng: &mut Random, st: &mut State, case: &Case, p: &Pl) {
     st.write(STRINGS, &case.strings);
     st.write(SCRIPT, &case.script);
     // Allocations work (but where the case says), and so does the thread's data block.
+    // Place the heap in BIG right after FILES so large text cases have plenty of room.
+    let heap = (at + HEAP_HEADER + 7) & !7;
+    let heap_size = 0x40000;
+    assert!(heap + heap_size <= BIG + BIG_SIZE, "text heap overflows BIG");
+    w32(st, HEAP, &[heap]);
+    w32(st, HEAP_START, &[heap]);
+    w32(st, HEAP_END, &[heap + heap_size]);
+    w32(st, LAST_BLOCK, &[0]);
     w32(st, ALLOC_LEFT, &[case.allocations]);
     w32(st, TLS_FAILS, &[0]);
 }

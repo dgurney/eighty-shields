@@ -196,6 +196,7 @@ pub fn generic_stubs(st: &mut State, heap: (i64, i64), news_left: i64, log: (i64
         (g::HEAP, heap.0),
         (g::HEAP_START, heap.0),
         (g::HEAP_END, heap.1),
+        (g::LAST_BLOCK, 0),
         (g::ALLOC_LEFT, news_left),
         (g::TLS_FAILS, 0),
         (g::POPUP_ANCHOR, 0),

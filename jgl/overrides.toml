@@ -820,6 +820,7 @@ level = "readable"
 address = 0x1003b900
 args = ["ecx=jgl-graphsy:initialised", "jgl-mode-width", "jgl-mode-height", "only-of:16", "only-of:0", "jgl-refresh"]
 globals = { display_modes = "jgl-display-modes", display_mode_records = "jgl-display-records" }
+heap = 0x4000
 level = "readable"
 
 [graphsy_keep_mode]

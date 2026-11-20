@@ -686,7 +686,11 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
     // placements' two rooms; others keep theirs in the data region, as they were
     // made for.
     let heap = if s.thread && s.wide && s.heap_size > DATA_SIZE / 2 {
-        BIG + 2 * WIDE_ROOM + HEAP_HEADER
+        let size = HEAP_HEADER + s.heap_size;
+        let at = BIG + 2 * WIDE_ROOM;
+        assert!(at + size <= BIG + BIG_SIZE, "wide heap {size:#x} overflows BIG");
+        lay.push_span((at, at + size));
+        at + HEAP_HEADER
     } else if s.thread {
         lay.place(rng, HEAP_HEADER + s.heap_size, 0)? + HEAP_HEADER
     } else {
@@ -1449,7 +1453,13 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
         st.write32(HEAP, heap);
         st.write32(HEAP_START, heap);
         st.write32(HEAP_END, heap + s.heap_size);
+        st.write32(LAST_BLOCK, 0);
         st.write32(ALLOC_LEFT, left);
+        if s.wide && s.heap_size > DATA_SIZE / 2 {
+            let (lo, hi) = (heap - HEAP_HEADER, heap + s.heap_size);
+            let overlap = lay.used().iter().find(|s| **s != (lo, hi) && s.0 < hi && lo < s.1);
+            assert!(overlap.is_none(), "wide heap [{lo:#x}..{hi:#x}) overlaps {overlap:?}");
+        }
         st.write32(TLS_FAILS, (fails == 2) as i64);
     }
     let mut table = 0;
@@ -1544,9 +1554,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
             st.write(places["text_param_lists"], &[0; 0x50]);
         }
     }
-    if ctx.pcx_reads_hold {
-        st.write32(PCX_HOLD, PCX_HOLD_MAGIC);
-    }
+    st.write32(PCX_HOLD, if ctx.pcx_reads_hold { PCX_HOLD_MAGIC } else { 0 });
     // No text buffer's mark where no kind set one (marks::ui::TEXT_BUFFER_MARK):
     // text_buffer_check_ptr's stub then takes labels as they are.
     if !st.contains_write(marks::ui::TEXT_BUFFER_MARK) {

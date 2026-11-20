@@ -267,7 +267,7 @@ pub const HEAP_END: i64 = DATA + 0x3C;
 pub const ALLOC_LEFT: i64 = DATA + 0x40;
 pub const TLS_FAILS: i64 = DATA + 0x44;
 pub const HEAP_SIZE: i64 = 0x2000;
-/// Where the heap starts again when it is full (alloc()).
+/// The start of the heap (alloc()).
 pub const HEAP_START: i64 = DATA + 0x5C;
 /// The bytes before the heap's first block, a block header's (alloc()).
 pub const HEAP_HEADER: i64 = 8;

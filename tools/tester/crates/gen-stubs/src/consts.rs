@@ -15,8 +15,11 @@ pub const HEAP_END: i64 = DATA + 0x3C;
 pub const ALLOC_LEFT: i64 = DATA + 0x40;
 pub const TLS_FAILS: i64 = DATA + 0x44;
 pub const HEAP_SIZE: i64 = 0x2000;
-// Where the heap starts again when it is full (alloc()).
+// The start of the heap (alloc()).
 pub const HEAP_START: i64 = DATA + 0x5C;
+// The address of the last block handed out by alloc(), or 0 before the first allocation:
+// realloc reuses it when called on the top block.
+pub const LAST_BLOCK: i64 = DATA + 0xE4;
 // The lead-byte ranges GetCPInfo gives a double-byte code page, as Windows does,
 // and those of the code pages it gives no lead bytes.
 pub const LEAD_BYTES: [(i64, &[u8]); 7] = [
@@ -29,6 +32,10 @@ pub const INT32_EDGES: [i64; 5] = [0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF];
 // sides: the driver compares the states of a run that faults there as those of
 // one that returned (crates/engine/src/driver.rs, `EXIT`).
 pub const EXIT: i64 = 0x0E0E0000;
+// Where alloc() reads when a state runs out of the tester's heap, unmapped on both
+// sides: the driver fails the state as out of heap instead of wrapping and reusing
+// live memory (crates/engine/src/driver.rs, `HEAP_OVERFLOW`).
+pub const HEAP_OVERFLOW: i64 = 0x0E0F0000;
 // The call log of the Guest functions (record()), next to it: the number of
 // calls, an FNV-1a hash of every dword recorded, and the next free dword and the
 // end of the log, which keeps the first LOG_SIZE bytes; then where the next result

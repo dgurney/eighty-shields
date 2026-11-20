@@ -11417,6 +11417,7 @@ address = 0x005cf640
 args = ["ecx=wonder-splash", "splash-wonder", "turn-city"]
 globals = { map = "map-world", scenario_buildings = "biq-records:BLDG", game_setup_unknown_1a72 = "one-of:0,0,1", str_wonder_background = "image", str_won_splash = "image", str_wondersplash = "image", str_wonders_eye = "image", str_pedia_icons = "image", str_pedia_icons_missing_entry = "image", wonder_splash_eye_sprite = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
 returns = "none"
+heap = 0x200000
 level = "native"
 
 # The wonders screen and the splash of a wonder (civ3/ui/advisor_wonders.cpp).
@@ -13639,6 +13640,7 @@ address = 0x00523080
 args = ["ecx=era-splash", "span:1,3"]
 globals = { map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", str_pedia_icons = "image", str_pedia_icons_missing_entry = "image", str_era_splash_prefix = "image", str_tech_new_era = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
 returns = "none"
+heap = 0x200000
 level = "native"
 
 [era_splash_draw]
@@ -14541,6 +14543,7 @@ address = 0x004f4cb0
 args = []
 globals = { map = "map-world", screen_player = "phase-map-id" }
 returns = "none"
+heap = 0x40000
 level = "native"
 states = 512
 
@@ -15629,6 +15632,7 @@ level = "readable"
 address = 0x005e78e0
 args = ["ecx=section-object:rules", "section-file:rules"]
 thread = { 8 = "int32", 0xc = "int32" }
+heap = 0x8000
 level = "readable"
 
 [biq_game_setup_read]
@@ -16398,6 +16402,7 @@ level = "readable"
 [text_reader_init]
 address = 0x0060e7a0
 args = ["ecx=text-reader-buffers", "text-reader-size"]
+heap = 0x4000
 level = "readable"
 
 [text_reader_base_destruct]
@@ -16825,6 +16830,7 @@ globals.str_rb = "image"
 globals.str_backslash = "image"
 globals.str_scenarios = "image"
 returns = "none"
+heap = 0x10000
 level = "native"
 
 [scenario_resolve]
@@ -16861,7 +16867,7 @@ level = "native"
 address = 0x005f7540
 args = ["ecx=saves-temp", "saves-path", "saves-out"]
 globals = { str_rb = "image", str_wb = "image", str_temp_format = "image", temp_name_prefix = "image:strings", temp_name_suffix = "image:strings", dcl_crc_table = "image", implode_dist_bits = "image", implode_dist_codes = "image", implode_ex_len_bits = "image", implode_len_bits = "image", implode_len_codes = "image", implode_ascii_bits = "image", implode_ascii_codes = "image" }
-heap = 0x9f00
+heap = 0x20000
 level = "native"
 
 [decompress_file]
@@ -17360,6 +17366,7 @@ level = "native"
 address = 0x0059a980
 args = ["path"]
 globals = { str_rb = "image" }
+heap = 0x40000
 level = "native"
 
 [biq_version_reset]
@@ -20299,6 +20306,7 @@ level = "native"
 address = 0x005eeee0
 args = ["ecx=site-map", "only-of:0,1", "site-seed", "site-slot", "only-of:1", "site-coastal"]
 returns = "none"
+heap = 0x40000
 level = "native"
 
 # What the start locations call: the sort of the tiles' indices by their
@@ -20463,6 +20471,7 @@ address = 0x005d1980
 args = ["ecx=scen-map", "scen-count", "scen-civs"]
 globals = { map = "map-world" }
 returns = "none"
+heap = 0x40000
 level = "native"
 
 [scenario_start_locations_from_tiles]
@@ -20470,6 +20479,7 @@ address = 0x0059a020
 args = ["ecx=scen-scenario"]
 globals = { map = "map-world" }
 returns = "none"
+heap = 0x40000
 level = "native"
 
 [map_place_scenario_things]
@@ -20583,6 +20593,7 @@ address = 0x0057f210
 args = ["ecx=trade-net-whole"]
 globals = { map = "map-world" }
 returns = "none"
+heap = 0x40000
 level = "native"
 
 [map_view_redraw_tiles]
@@ -27215,6 +27226,7 @@ address = 0x004d1700
 args = ["ecx=pedia-tech"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", _pctype = "image:-256:0x202" }
 returns = "none"
+heap = 0x100000
 level = "native"
 
 [civilopedia_tech_draw_link]
@@ -27274,6 +27286,7 @@ address = 0x004d2db0
 args = ["ecx=pedia-terrain"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", _pctype = "image:-256:0x202" }
 returns = "none"
+heap = 0x100000
 level = "native"
 
 [civilopedia_terrain_picture]
@@ -27314,6 +27327,7 @@ address = 0x004d3e70
 args = ["ecx=pedia-job"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", _pctype = "image:-256:0x202" }
 returns = "none"
+heap = 0x100000
 level = "native"
 
 [civilopedia_worker_job_link]
@@ -27396,6 +27410,7 @@ address = 0x004ce140
 args = ["ecx=pedia-page-entry"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image", str_civilopedia_file = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
 returns = "none"
+heap = 0x100000
 level = "native"
 
 [civilopedia_concept_picture]
@@ -27431,6 +27446,7 @@ address = 0x004d6e50
 args = ["ecx=pedia-page-entry"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image", str_civilopedia_file = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
 returns = "none"
+heap = 0x100000
 level = "native"
 
 [civilopedia_invalid_picture]
@@ -27673,6 +27689,7 @@ address = 0x004ce910
 args = ["ecx=pedia-good"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", str_civilopedia_file = "image", __lc_handle = "image", text_reader_vtable = "image", sprite_vtable = "image", str_links_limit = "image", str_warning = "image", str_label_number = "image", str_label_link = "image", str_label_per_number = "image", str_plus_number = "image", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
 returns = "none"
+heap = 0x100000
 level = "native"
 
 [civilopedia_good_link]
@@ -27720,6 +27737,7 @@ address = 0x004cf8d0
 args = ["ecx=pedia-government"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", str_civilopedia_file = "image", __lc_handle = "image", text_reader_vtable = "image", sprite_vtable = "image", str_links_limit = "image", str_warning = "image", str_label_number = "image", str_label_link = "image", str_label_per_number = "image", str_plus_number = "image", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
 returns = "none"
+heap = 0x100000
 level = "native"
 
 [civilopedia_government_link]
@@ -27765,6 +27783,7 @@ address = 0x004d06b0
 args = ["ecx=pedia-building"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", str_civilopedia_file = "image", __lc_handle = "image", text_reader_vtable = "image", sprite_vtable = "image", str_links_limit = "image", str_warning = "image", str_label_number = "image", str_label_link = "image", str_label_per_number = "image", str_plus_number = "image", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
 returns = "none"
+heap = 0x100000
 level = "native"
 
 [civilopedia_building_link]
@@ -27804,6 +27823,7 @@ address = 0x004d4b10
 args = ["ecx=pedia-unit"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", str_civilopedia_file = "image", __lc_handle = "image", text_reader_vtable = "image", sprite_vtable = "image", str_links_limit = "image", str_warning = "image", str_label_number = "image", str_label_link = "image", str_label_per_number = "image", str_plus_number = "image", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
 returns = "none"
+heap = 0x100000
 level = "native"
 
 [civilopedia_unit_link]
@@ -33945,6 +33965,7 @@ address = 0x00407800
 args = ["ecx=aerial-view", "aerial-city-or-null"]
 globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
 returns = "none"
+heap = 0x200000
 level = "native"
 
 [aerial_view_load_terrain]
@@ -33973,6 +33994,7 @@ address = 0x00408ee0
 args = ["ecx=aerial-view"]
 globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
 returns = "none"
+heap = 0x200000
 level = "native"
 
 [aerial_view_load_cultures]
@@ -34148,6 +34170,7 @@ address = 0x00415b80
 args = ["ecx=aerial-view", "aerial-city"]
 globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
 returns = "none"
+heap = 0x200000
 level = "native"
 
 [aerial_view_lot_drawn]
@@ -37089,12 +37112,14 @@ address = 0x005d8ab0
 args = ["ecx=slot-map", "slot-tiles"]
 globals = { tile_base_vtable = "vtable:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", tile_map = "object:thiscall2@0x3c" }
 returns = "al"
+heap = 0x40000
 level = "native"
 
 [map_base_make_tiles]
 address = 0x005f3d70
 args = ["ecx=slot-map", "slot-tiles"]
 globals = { tile_base_vtable = "vtable:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", tile_map = "object:thiscall2@0x3c" }
+heap = 0x40000
 level = "native"
 
 [map_continent_count]
@@ -37683,6 +37708,7 @@ address = 0x004abb40
 args = ["ecx=citizen-art"]
 globals = { citizen_labels_file = "art-labels:citizen", str_citizen_descriptions = "image", str_citizen_unhappy_reasons = "image" }
 returns = "none"
+heap = 0x100000
 level = "native"
 
 [citizen_art_load]
@@ -37690,6 +37716,7 @@ address = 0x004abc80
 args = ["ecx=citizen-art"]
 globals = { citizen_heads_file = "image:strings", citizen_labels_file = "art-labels:citizen", str_citizen_descriptions = "image", str_citizen_unhappy_reasons = "image", scenario_citizen_count = "span:0,6" }
 returns = "none"
+heap = 0x100000
 level = "native"
 
 [main_screen_load_leaders]
