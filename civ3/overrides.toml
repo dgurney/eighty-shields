@@ -13871,7 +13871,8 @@ recompiled = true
 [player_begin_turn]
 address = 0x00446840
 args = ["ecx=phase-reviewer"]
-globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "only-of:0,4,5", triple_node_vtable = "callback:thiscall1", nearest_city_distance = "int32" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "only-of:0,4,5", triple_node_vtable = "callback:thiscall1", nearest_city_distance = "one-of:1,2,3,7,64,0x7fffffff" }
+evidence = { "g:nearest_city_distance" = [0x0056d040, 0x0056d04e] }
 # Meetings and the offers within them each have their own rare draws, and the
 # offers' own conditions (their techs, embassies, third players) hold seldom.
 states = 16384
@@ -18453,10 +18454,13 @@ level = "native"
 # screens' start-ups and the start-up's folders and fonts are stubs in the
 # scenario's, whose only caller it is, and the windows', surfaces' and
 # sprites' engine calls stubs in the screens'.
+# The label table and its pool are empty before startup_init (0x00550760)
+# calls labels_load (0x005506a0).
 [scenario_start_up]
 address = 0x004c8da0
 args = ["ecx=start-scenario"]
-globals = { text_labels = "label-table", text_buffer = "text-buffer", "text_buffer+0x18" = "bool", screen_width = "one-of:1024,1025,1280,1600", screen_height = "one-of:768,769,1024,1200", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_map_zoom = "image", str_no_sound = "image" }
+globals = { text_labels = "only-of:0", "text_buffer+0x18" = "only-of:0", screen_width = "one-of:1024,1025,1280,1600", screen_height = "one-of:768,769,1024,1200", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_map_zoom = "image", str_no_sound = "image" }
+evidence = { "g:text_labels" = [0x004c9170, 0x00550760, 0x005506a0, 0x0060f6c0], "g:text_buffer+0x18" = [0x0060f5b0, 0x0060f5f0, 0x005506a0] }
 returns = "al"
 level = "native"
 

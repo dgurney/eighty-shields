@@ -187,6 +187,16 @@ values = [0x7fffffff]
 evidence = [0x0056d040]
 why = "what find_nearest_city (0x0056d040) leaves where it found no city, which it sets first"
 
+["player_begin_turn:g:nearest_city_distance"]
+values = [0x7fffffff]
+evidence = [0x0056d04e]
+why = "the prior find_nearest_city can have found no city and left its initial distance (0x0056d04e)"
+
+["game_reset:g:game+0x500"]
+values = [0]
+evidence = [0x0048672a, 0x00537f90, 0x00539200]
+why = "game_base_construct clears building_kinds, and game_allocate_kind_arrays only allocates it for a nonzero building count; the multiplayer setup also calls game_reset before loading its game (0x0048672a)"
+
 ["game_turn_score:s1"]
 values = [0x0]
 evidence = [0x005475a4, 0x005475f4, 0x005476dd]
