@@ -2,8 +2,8 @@
 // paste; its keys, which move the caret and delete; the mouse's press,
 // release and moves; and the two helpers they share, whether the caret fits
 // a field of one line and the offset under a point. The clipboard and the
-// keyboard's state are the imports the original calls, which the platform
-// layer answers (hle/src/user32.cpp).
+// keyboard's state come from the platform.
+#include "platform/clipboard.h"
 #include "civ3/override.h"
 #include "civ3/ui/edit_field.h"
 #include "civ3/ui/scroll_bar.h"
@@ -73,9 +73,6 @@ int32_t keypad(uint32_t key) {
 	}
 }
 
-// The clipboard's format of text (CF_TEXT) and its blocks' flags
-// (GMEM_DDESHARE).
-constexpr uint32_t cf_text = 1, gmem_ddeshare = 0x2000;
 // The keys' flags in the key's word above its virtual key.
 constexpr uint32_t shift_flag = 0x10000, control_flag = 0x20000;
 
@@ -177,41 +174,12 @@ CIV3_THISCALL(edit_field_character, 2) {
 	uint32_t key = A(1);
 	if (rows <= 1 && (key & control_flag)) {
 		key &= ~control_flag;
-		const auto import = [&](uint32_t slot, std::initializer_list<uint32_t> args = {}) {
-			return civ3::import_at(c, depth, slot, args);
-		};
 		if (key == 'C' || key == 'X') {
 			if (f.caret() == f.selection()) return 1;
-			if (!import(civ3::imports::OpenClipboard, {0})) return 1;
-			import(civ3::imports::EmptyClipboard);
-			const int32_t span = f.caret() > f.selection() ? f.caret() - f.selection() : f.selection() - f.caret();
-			const uint32_t block = import(civ3::imports::GlobalAlloc, {gmem_ddeshare, u(span + 1)});
-			uint32_t set = block;
-			if (block) {
-				const uint32_t to = import(civ3::imports::GlobalLock, {block});
-				if (!to) {
-					set = 0;
-				} else {
-					// The runtime's strncpy of the selection (0x00624c89), then
-					// its NUL, which the original leaves as GlobalAlloc gave it
-					// and the clipboard takes as a character where it is not 0
-					// (docs/re/departures.md, "The clipboard's copy past its
-					// selection").
-					const int32_t from = f.caret() < f.selection() ? f.caret() : f.selection();
-					const uint32_t source = f.text().get() + u(from);
-					bool ended = false;
-					for (int32_t k = 0; k < span; ++k) {
-						const uint8_t ch = ended ? 0 : rc::rd8(c.mem, source + u(k));
-						if (!ch) ended = true;
-						rc::wr8(c.mem, to + u(k), ch);
-					}
-					rc::wr8(c.mem, to + u(span), 0);
-					import(civ3::imports::GlobalUnlock, {block});
-					set = import(civ3::imports::SetClipboardData, {cf_text, block});
-				}
-			}
-			import(civ3::imports::CloseClipboard);
-			if (!set || key != 'X') return 1;
+			const int32_t first = std::min(f.caret().get(), f.selection().get());
+			const int32_t last = std::max(f.caret().get(), f.selection().get());
+			const std::string_view selection(civ3::ptr(c, text + u(first)), static_cast<size_t>(last - first));
+			if (!platform::clipboard::set(c, selection) || key != 'X') return 1;
 			const int32_t anchor = f.selection(), caret = f.caret();
 			if (anchor < caret) {
 				move_string(c, text + u(anchor), text + u(caret));
@@ -225,10 +193,7 @@ CIV3_THISCALL(edit_field_character, 2) {
 			return 1;
 		}
 		if (key == 'V') {
-			if (!import(civ3::imports::OpenClipboard, {0})) return 1;
-			const uint32_t block = import(civ3::imports::GetClipboardData, {cf_text});
-			const uint32_t pasted = block ? import(civ3::imports::GlobalLock, {block}) : 0;
-			if (pasted) {
+			const bool opened = platform::clipboard::read(c, [&](std::string_view pasted) {
 				// What follows the selection (or the caret), which the paste
 				// goes before.
 				std::string tail;
@@ -253,15 +218,14 @@ CIV3_THISCALL(edit_field_character, 2) {
 						civ3::guest_copy(c.mem, end, from, n);
 						rc::wr8(c.mem, end + static_cast<uint32_t>(n), 0);
 					};
-					append(std::string(civ3::ptr(c, pasted)).c_str());
+					append(std::string(pasted).c_str());
 					append(tail.c_str());
 					f.changed() = 1;
 					f.caret() = length_at(c, text) - static_cast<int32_t>(tail.size());
 					f.selection() = f.caret();
 				}
-				import(civ3::imports::GlobalUnlock, {block});
-			}
-			import(civ3::imports::CloseClipboard);
+			});
+			if (!opened) return 1;
 			if (f.changed()) redraw(c, f);
 			return 1;
 		}
