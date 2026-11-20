@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-namespace hle::profile {
+namespace platform::host::profile {
 enum class Phase { Startup, Wait, Input, MemoryHash, ValueHash, ScreenHash, Present, Audio, Count };
 uint64_t stamp();
 void interval(Phase phase, uint64_t start);

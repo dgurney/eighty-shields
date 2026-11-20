@@ -24,7 +24,7 @@ struct SDL_GPUCommandBuffer;
 struct SDL_GPURenderPass;
 union SDL_Event;
 
-namespace hle::overlay {
+namespace platform::host::overlay {
 
 // What the game's side (civ3/state/debug_probe.cpp, which knows the typed
 // views) tells the overlay.
@@ -94,4 +94,4 @@ inline bool handle_event(const SDL_Event&) { return false; }
 
 #endif
 
-} // namespace hle::overlay
+} // namespace platform::host::overlay

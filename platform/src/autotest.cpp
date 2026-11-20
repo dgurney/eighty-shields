@@ -48,14 +48,14 @@
 // depends on its steps alone: CIV3R_CONTROL_LOG=<file> records each step that
 // ran with the time it started, a script that replays the session exactly.
 
-#include "hle/autotest.h"
+#include "platform/host/autotest.h"
 #include "prefix.h"
 #include "profile.h"
 
 #include "platform/clock.h"
-#include "hle/display.h"
-#include "hle/hle.h"
-#include "hle/user.h"
+#include "platform/host/display.h"
+#include "platform/host/guest.h"
+#include "platform/host/user.h"
 #include "platform/dialog.h"
 
 #include <SDL3/SDL.h>
@@ -86,7 +86,7 @@
 #include <unistd.h>
 #endif
 
-namespace hle::autotest {
+namespace platform::host::autotest {
 
 namespace {
 
@@ -1052,4 +1052,4 @@ bool save_screenshot(const std::string& path) {
 	return true;
 }
 
-} // namespace hle::autotest
+} // namespace platform::host::autotest

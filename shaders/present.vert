@@ -1,6 +1,6 @@
 #version 450
 
-// Presentation of the game screen (hle/src/display.cpp): one triangle that
+// Presentation of the game screen (platform/src/display.cpp): one triangle that
 // covers the viewport, which is set to the screen's destination rectangle in
 // the target. The fragment shader works from pixel positions, so there are no
 // texture coordinates to pass on. SDL_GPU's NDC has +Y up (SDL flips Vulkan's

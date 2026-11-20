@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace hle::gl {
+namespace platform::host::gl {
 
 namespace {
 
@@ -109,4 +109,4 @@ void blend_span(uint8_t* row, int32_t y, int32_t x, int32_t len, const std::arra
 	}
 }
 
-} // namespace hle::gl
+} // namespace platform::host::gl

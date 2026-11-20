@@ -1,4 +1,4 @@
-# Presentation shaders (shaders/, used by hle/src/display.cpp).
+# Presentation shaders (shaders/, used by platform/src/display.cpp).
 #
 # The GLSL sources are compiled to SPIR-V (for SDL_GPU's Vulkan backend) at
 # build time with glslang, and embedded together with the hand-written MSL
@@ -94,5 +94,5 @@ add_custom_command(OUTPUT "${SHADER_OUT}/present_shaders.h"
 	VERBATIM)
 
 # Listing the header as a source of hle orders it before display.cpp.
-target_sources(hle PRIVATE "${SHADER_OUT}/present_shaders.h")
-target_include_directories(hle PRIVATE "${SHADER_OUT}")
+target_sources(platform PRIVATE "${SHADER_OUT}/present_shaders.h")
+target_include_directories(platform PRIVATE "${SHADER_OUT}")

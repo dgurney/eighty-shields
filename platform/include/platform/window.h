@@ -6,7 +6,7 @@
 // of its own, jgl.dll's popup over the whole screen, whose window procedure
 // (guest code) receives Windows' messages, numbered as Windows numbers them.
 //
-// The HLE implements it (hle/src/user32.cpp, gdi32.cpp), and its Win32
+// The platform owns the queue and drawing contexts. The Win32
 // functions are adapters on it, so that the exe's recompiled code, the build
 // without hand-written code and jgl.dll's hand-written code share one window,
 // one queue and one display, and give the same results whichever path calls.

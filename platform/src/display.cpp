@@ -17,11 +17,11 @@
 // the compositor asking for it), which waits for our GPU work to finish.
 // SDL_Renderer cannot vsync without blocking, so it is only paced.
 
-#include "hle/display.h"
+#include "platform/host/display.h"
 #include "profile.h"
 
-#include "hle/config.h"
-#include "hle/overlay.h"
+#include "platform/host/config.h"
+#include "platform/host/overlay.h"
 #include "rc/runtime.h"
 
 #include "present_shaders.h"
@@ -40,7 +40,7 @@
 #include <string>
 #include <utility>
 
-namespace hle::display {
+namespace platform::host::display {
 
 namespace {
 
@@ -965,4 +965,4 @@ bool save_presented(const std::string& path, int width, int height) {
 	return true;
 }
 
-} // namespace hle::display
+} // namespace platform::host::display

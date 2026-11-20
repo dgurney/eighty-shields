@@ -13,9 +13,9 @@ the original. The output path is new: miniaudio decodes, the mixer renders
 
 | File | What |
 |---|---|
-| `hle/include/hle/sound.h` | Internal interface: `WaveSound` (the type-1 engine), `Playlist`, `Engine` (output, command queues, mixer), and the guest-object plumbing (vtables, stubs, `this` lookup). |
-| `hle/src/sound_engine.cpp` | WAV/MP3 reading and caches, `WaveSound`, the mixer, the Wave_Device command queue, the SDL output and the WAV dump. |
-| `hle/src/sound_amb.cpp` | `.amb` parsing, instruments, the MIDI sequencer (`AmbSound`) and the type-5 guest object. |
+| `platform/include/platform/host/sound.h` | Internal interface: `WaveSound` (the type-1 engine), `Playlist`, `Engine` (output, command queues, mixer), and the guest-object plumbing (vtables, stubs, `this` lookup). |
+| `platform/src/sound_engine.cpp` | WAV/MP3 reading and caches, `WaveSound`, the mixer, the Wave_Device command queue, the SDL output and the WAV dump. |
+| `platform/src/sound_amb.cpp` | `.amb` parsing, instruments, the MIDI sequencer (`AmbSound`) and the type-5 guest object. |
 | `hle/src/sound_dll.cpp` | Exports, the Wave and Midi devices, the type-1 and type-8 guest objects. |
 
 One hook lives outside these files: in deterministic mode the message pump

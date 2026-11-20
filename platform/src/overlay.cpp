@@ -6,13 +6,13 @@
 // reads what it shows as it is drawn, the expensive ones (the heaps' walk,
 // the value walk, the coverage counters) at most once a second or when asked.
 
-#include "hle/overlay.h"
+#include "platform/host/overlay.h"
 
-#include "hle/autotest.h"
+#include "platform/host/autotest.h"
 #include "platform/clock.h"
-#include "hle/config.h"
-#include "hle/display.h"
-#include "hle/hle.h"
+#include "platform/host/config.h"
+#include "platform/host/display.h"
+#include "platform/host/guest.h"
 #include "rc/coverage.h"
 #include "rc/runtime.h"
 
@@ -39,7 +39,7 @@
 #include <utility>
 #include <vector>
 
-namespace hle::overlay {
+namespace platform::host::overlay {
 
 namespace {
 
@@ -1090,4 +1090,4 @@ bool handle_event(const SDL_Event& ev) {
 	return false;
 }
 
-} // namespace hle::overlay
+} // namespace platform::host::overlay

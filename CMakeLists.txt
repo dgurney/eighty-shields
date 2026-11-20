@@ -468,8 +468,11 @@ target_compile_options(rcruntime PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 
 # The platform under the HLE and the hand-written code: the file system on
 # the host's files and the INI files on it (platform/include/platform/).
-add_library(platform STATIC platform/src/clock.cpp platform/src/clipboard.cpp platform/src/codepage_strings.cpp platform/src/cp1252.cpp platform/src/dialog.cpp platform/src/file.cpp platform/src/gesture.cpp
-	platform/src/host_win32.cpp platform/src/objects.cpp platform/src/guest_rect.cpp platform/src/ini.cpp platform/src/keyboard.cpp platform/src/lifetime.cpp platform/src/stream.cpp platform/src/touch.cpp platform/src/vfs.cpp)
+file(GLOB PLATFORM_SOURCES CONFIGURE_DEPENDS platform/src/*.cpp)
+if(NOT CIV3_DEBUG_OVERLAY)
+	list(REMOVE_ITEM PLATFORM_SOURCES ${CMAKE_SOURCE_DIR}/platform/src/overlay.cpp)
+endif()
+add_library(platform STATIC ${PLATFORM_SOURCES})
 # The long press's haptic tap.
 if(IOS)
 	target_sources(platform PRIVATE platform/src/haptic_ios.mm)
@@ -477,22 +480,19 @@ if(IOS)
 	target_link_libraries(platform PRIVATE "-framework UIKit")
 endif()
 target_include_directories(platform PUBLIC platform/include)
-target_link_libraries(platform PUBLIC rcruntime SDL3::SDL3)
+target_link_libraries(platform PUBLIC rcruntime SDL3::SDL3 PRIVATE tlsf miniaudio ffmpeg Freetype::Freetype Threads::Threads)
 target_compile_options(platform PRIVATE ${CIV3_WARNINGS})
 
 file(GLOB HLE_SOURCES CONFIGURE_DEPENDS hle/src/*.cpp)
-if(NOT CIV3_DEBUG_OVERLAY)
-	list(REMOVE_ITEM HLE_SOURCES ${CMAKE_SOURCE_DIR}/hle/src/overlay.cpp)
-endif()
 # An OBJECT library so the self-registering API implementations are never
 # dropped by the linker.
 add_library(hle OBJECT ${HLE_SOURCES})
 target_include_directories(hle PUBLIC hle/include)
-target_link_libraries(hle PUBLIC platform rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype Threads::Threads)
+target_link_libraries(hle PUBLIC platform)
 target_compile_options(hle PRIVATE ${CIV3_WARNINGS} -Wno-unused-parameter)
 if(CIV3_DEBUG_OVERLAY)
-	target_link_libraries(hle PUBLIC imgui)
-	target_compile_definitions(hle PUBLIC CIV3R_DEBUG_OVERLAY)
+	target_link_libraries(platform PRIVATE imgui)
+	target_compile_definitions(platform PUBLIC CIV3R_DEBUG_OVERLAY)
 endif()
 include(cmake/Shaders.cmake)
 
@@ -568,7 +568,7 @@ target_include_directories(valuehash PRIVATE civ3/include hle/include ${RECOMP_O
 if(CIV3_DEBUG_OVERLAY)
 	target_compile_definitions(valuehash PRIVATE CIV3R_DEBUG_OVERLAY)
 endif()
-target_link_libraries(valuehash PRIVATE rcruntime)
+target_link_libraries(valuehash PRIVATE platform)
 target_compile_options(valuehash PRIVATE ${CIV3_WARNINGS})
 target_link_libraries(Civ3Remaster PRIVATE valuehash)
 if(TARGET Civ3RemasterWithout)
@@ -674,8 +674,8 @@ add_test(NAME guest_offsets_self COMMAND guest_offsets_test --self-test)
 add_executable(json_ban_test tools/tests/json_ban.cpp)
 add_test(NAME json_ban COMMAND json_ban_test "${CMAKE_SOURCE_DIR}")
 add_test(NAME json_ban_self COMMAND json_ban_test --self-test)
-add_executable(gl_raster_test hle/test/gl_raster_test.cpp hle/src/gl_raster.cpp)
-target_include_directories(gl_raster_test PRIVATE hle/src)
+add_executable(gl_raster_test hle/test/gl_raster_test.cpp platform/src/gl_raster.cpp)
+target_include_directories(gl_raster_test PRIVATE platform/src)
 target_link_libraries(gl_raster_test PRIVATE Freetype::Freetype)
 add_test(NAME gl_raster COMMAND gl_raster_test)
 # guest.h's host-dependent paths, for this host and with ARM64's paths forced.
@@ -732,7 +732,9 @@ target_include_directories(ini_test PRIVATE hle/test)
 target_link_libraries(ini_test PRIVATE platform)
 add_test(NAME ini COMMAND ini_test)
 add_executable(gesture_test platform/test/gesture_test.cpp)
-target_link_libraries(gesture_test PRIVATE platform)
+# Linking every platform object without the HLE catches dependencies back
+# into an import adapter, including ones hidden by static archive selection.
+target_link_libraries(gesture_test PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,platform>")
 target_compile_options(gesture_test PRIVATE ${CIV3_WARNINGS})
 add_test(NAME gesture COMMAND gesture_test)
 # Link all of the HLE: the kernel32 APIs need its kernel objects, threads and clock.

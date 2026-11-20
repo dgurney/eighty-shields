@@ -36,7 +36,7 @@ recompiler metadata (`tools/tester/data/`), which is made from these files.
 
 - The game-state hash of `CIV3R_SCRIPT`'s `hash` covers the exe's `.data` section
   (`0x680000`, `0x651000` bytes), which it reads from the mapped PE headers
-  (`hle/src/autotest.cpp`).
+  (`platform/src/autotest.cpp`).
 - Ghidra lists the pointer of the exe's `jmp [0xcaad34]` (a function the game looks up
   with `GetProcAddress`) as a computed-jump target, as it does for import thunks; the
   recompiler ignores the jump's own pointer (`Program._jumps_through`).

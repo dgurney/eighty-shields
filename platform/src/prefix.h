@@ -5,7 +5,7 @@
 #include <string>
 #include <cstddef>
 
-namespace hle::autotest {
+namespace platform::host::autotest {
 // At a completed step boundary. A child returns its suffix script; the root
 // waits for its branches and exits without running game exit callbacks.
 bool fork_prefix(size_t completed, std::string& suffix);

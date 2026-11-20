@@ -235,18 +235,3 @@ HLE_API("kernel32", DebugBreak, 0) {
 }
 
 } // namespace hle
-
-namespace platform::feedback {
-
-// The platform exposes no IFC force-feedback device, as a system without
-// an Immersion driver does. Both entry points share this capability query.
-uint32_t create_device(rc::Cpu&, uint32_t, uint32_t) { return 0; }
-
-} // namespace platform::feedback
-
-namespace platform::process {
-void make_guid(rc::Cpu& c, uint32_t destination) {
-	static std::mt19937 rng{platform::clock::deterministic() ? 0x43495633u : std::random_device{}()};
-	for (int i = 0; i < 4; ++i) rc::wr32(c.mem, destination + 4 * static_cast<uint32_t>(i), rng());
-}
-}

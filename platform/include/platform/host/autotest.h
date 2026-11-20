@@ -10,7 +10,7 @@ namespace rc {
 struct Cpu;
 }
 
-namespace hle::autotest {
+namespace platform::host::autotest {
 
 void init(); // parses CIV3R_SCRIPT, opens CIV3R_CONTROL; exits with an error if either fails
 void tick(); // runs due steps; main thread. Blocks for the controller's next step in deterministic mode.
@@ -52,4 +52,4 @@ Allocation allocation_at(uint32_t address);
 bool allocation_alive(Allocation allocation, uint32_t address, uint32_t size);
 uint64_t allocation_revision();
 
-} // namespace hle::autotest
+} // namespace platform::host::autotest

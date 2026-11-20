@@ -323,7 +323,7 @@ HLE_API("kernel32", UnmapViewOfFile, 1) {
 // ------------------------------------------------------------- INI files
 //
 // The platform's (platform/ini.h); the remaster's display settings, which it
-// answers for, are hle/src/config.cpp's.
+// answers for, are platform/src/config.cpp's.
 
 namespace {
 

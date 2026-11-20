@@ -174,7 +174,7 @@ int main() {
 	const pid_t branch = fork();
 	if (branch == 0) {
 		platform::vfs::move_overlay(root / "branch");
-		hle::move_names();
+		platform::sync::move_names();
 		CHECK(lock_files() == 2);
 		CHECK(lock_elsewhere(parent_name) < 0);
 		api("CloseHandle", {inherited});

@@ -8,7 +8,7 @@
 //!   which nothing sets. The exe's loader (0x00620310) then gives it Init (slot 0x04,
 //!   0x1003b400), which sets its module (GetModuleHandleA(NULL), the exe's 0x400000) and the
 //!   exe's screen surface first, then the window, the HLE's first (win32::WINDOW), the screen's
-//!   size (GetSystemMetrics, at least 1024 by 768: hle/src/display.cpp, init), 8 bits and the
+//!   size (GetSystemMetrics, at least 1024 by 768: platform/src/display.cpp, init), 8 bits and the
 //!   window's DC, or none of those where the window is not made. WinMain (0x0056bf90) then sets
 //!   the mode once: slot 0x58 or 0x5c, which change it (slot 0x64) to 16 bits of the size asked,
 //!   saving the desktop's at +0x04 as EnumDisplaySettingsA(ENUM_CURRENT_SETTINGS) writes a
@@ -215,7 +215,7 @@ fn stages(text: &str) -> &'static [Stage] {
     }
 }
 
-/// The display's sizes of the HLE's modes (hle/src/display.cpp, init) at least WinMain's 1024 by
+/// The display's sizes of the HLE's modes (platform/src/display.cpp, init) at least WinMain's 1024 by
 /// 768, which the stub of EnumDisplaySettingsA lists (win32::SIZES).
 const SIZES: [(i64, i64); 6] = [(1024, 768), (1152, 864), (1280, 1024), (1600, 1200), (1920, 1080), (2560, 1440)];
 /// WinMain's "Video Mode" sizes.
@@ -357,7 +357,7 @@ fn array(vtable: i64) -> Sparse {
     data
 }
 
-/// The display's modes as the HLE lists them (hle/src/display.cpp, init): the classic sizes and
+/// The display's modes as the HLE lists them (platform/src/display.cpp, init): the classic sizes and
 /// the desktop's, each in 16 and 32 bits, at 60 Hz, the desktop's but where it is a classic size.
 fn hle_modes(desktop: (i64, i64)) -> Vec<(i64, i64, i64)> {
     let mut out: Vec<(i64, i64, i64)> = Vec::new();

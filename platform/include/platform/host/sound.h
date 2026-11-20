@@ -10,18 +10,19 @@
 // never calls guest code.
 #pragma once
 
-#include "hle/hle.h"
+#include "platform/host/guest.h"
 
 #include <cstdint>
 #include <deque>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 struct ma_decoder;
 
-namespace hle::snd {
+namespace platform::host::snd {
 
 // SNDERR values.
 enum : uint32_t {
@@ -237,6 +238,10 @@ public:
 	std::deque<MidiCmd> midi_cmds;
 	double midi_elapsed = 0;          // Midi_Device +0x34
 
+	// The guest handles that identify a wave or playlist to sound.dll.
+	std::unordered_map<uint32_t, WaveSound*> guest_waves;
+	std::unordered_map<uint32_t, std::unique_ptr<Playlist>> guest_playlists;
+
 	// Destruction requested on the audio thread; finished on the main thread.
 	std::vector<std::unique_ptr<WaveSound>> wave_graveyard;
 	std::vector<uint32_t> guest_graveyard;
@@ -250,6 +255,7 @@ public:
 	void add_active(WaveSound* w);
 	void remove_active(WaveSound* w);
 	bool is_active(WaveSound* w) const;
+	void destroy_playlist(Playlist* p);
 	void destroy_wave(WaveSound* w); // a type-1 object of the guest or an internal one
 	void collect();                  // main thread: free what the audio thread released
 
@@ -272,10 +278,6 @@ std::string describe();
 // thread's message pump calls this to render the elapsed virtual time.
 void advance_virtual_time();
 
-// Hooks into the DLL layer (sound_dll.cpp).
-void release_guest_wave(WaveSound* w); // frees the guest header of a destroyed wave
-void destroy_playlist(Playlist* p);
-
 // AMB layer (sound_amb.cpp).
 void amb_command(AmbSound* s, int type); // Midi_Device commands 1 start, 2 stop, 3 release, 4 delete
 void amb_tick(AmbSound* s, double dt);   // a started sequence advances
@@ -287,7 +289,7 @@ void amb_shutdown_all();                 // Midi_Device Shutdown
 // ------------------------------------------------- guest object plumbing
 
 // A vtable slot: a __thiscall host method popping N stack arguments.
-template <uint32_t (*F)(rc::Cpu&), int N> inline constexpr rc::HostFn slot = hle::thiscall<F, N>;
+template <uint32_t (*F)(rc::Cpu&), int N> inline constexpr rc::HostFn slot = platform::host::thiscall<F, N>;
 
 // A slot whose original just returns a constant.
 template <uint32_t Ret> uint32_t constant(rc::Cpu&) { return Ret; }
@@ -302,7 +304,7 @@ template <const char* Class, int Index, uint32_t Ret> uint32_t unreached(rc::Cpu
 	return Ret;
 }
 template <const char* Class, int Index, int N, uint32_t Ret = SND_UNSUPPORTED>
-inline constexpr rc::HostFn stub = hle::thiscall<unreached<Class, Index, Ret>, N>;
+inline constexpr rc::HostFn stub = platform::host::thiscall<unreached<Class, Index, Ret>, N>;
 
 // A guest vtable with the original's slot count, checked at compile time.
 template <size_t Count, class... Slots> uint32_t vtable(const char* name, Slots... slots) {
@@ -322,9 +324,9 @@ template <class Map> auto find_self(Map& objects, rc::Cpu& c, const char* what) 
 
 // Opens a guest method: the engine lock, deferred frees, then `var` = this.
 #define SND_SELF(var, objects, what, err)                \
-	std::lock_guard snd_lock_(::hle::snd::engine().mx);  \
-	::hle::snd::engine().collect();                      \
-	auto* var = ::hle::snd::find_self(objects, c, what); \
+	std::lock_guard snd_lock_(::platform::host::snd::engine().mx);  \
+	::platform::host::snd::engine().collect();                      \
+	auto* var = ::platform::host::snd::find_self(objects, c, what); \
 	if (!var) return err
 
-} // namespace hle::snd
+} // namespace platform::host::snd

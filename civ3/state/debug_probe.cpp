@@ -1,16 +1,16 @@
-// What the debug overlay (hle/include/hle/overlay.h) reads of the game, which
+// What the debug overlay (platform/include/platform/host/overlay.h) reads of the game, which
 // takes the typed views and the game's globals: it builds with the value
 // hash, without overrides too.
 
 #include "civ3/game/game.h"
-#include "hle/overlay.h"
+#include "platform/host/overlay.h"
 #include "rc/runtime.h"
 
 namespace civ3::state {
 
 namespace {
 
-void read(hle::overlay::GameInfo& out) {
+void read(platform::host::overlay::GameInfo& out) {
 	uint8_t* mem = rc::mem();
 	const Game game(mem, globals::game);
 	out.turn = game.turn();
@@ -36,7 +36,7 @@ void set_debug_mode(bool on) {
 	game.debug_bits() = on ? bits | 0xCu : bits & ~0xCu;
 }
 
-[[maybe_unused]] const bool registered = (hle::overlay::set_game_probe({read, set_debug_mode}), true);
+[[maybe_unused]] const bool registered = (platform::host::overlay::set_game_probe({read, set_debug_mode}), true);
 
 } // namespace
 

@@ -16,7 +16,7 @@ CIV3_CDECL(text_change_case) {
 		rc::wr8(c.mem, s, static_cast<uint8_t>(civ3::crt::to_upper(first)));
 		break;
 	}
-	case 2: platform::cp1252::uppercase(c, s); break;
+	case 2: civ3::platform_at<platform::cp1252::uppercase>(c, 4, s); break;
 	default: break;
 	}
 	return s;

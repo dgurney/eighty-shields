@@ -11,22 +11,18 @@
 // object (always NULL), +0x44 type flags, +0x50 name (NULL), +0x54 type, and
 // for the playlist the exe-owned `char* tracks[40]` at +0x58.
 
-#include "hle/sound.h"
+#include "hle/hle.h"
+#include "platform/host/sound.h"
 
 #include <algorithm>
-#include <unordered_map>
 
-namespace hle::snd {
+namespace platform::host::snd {
 
 namespace {
 
 constexpr char kWave[] = "wave", kPlaylist[] = "playlist", kWaveDevice[] = "Wave_Device", kMidiDevice[] = "Midi_Device";
 
-// Waves are owned here until destroyed, then by Engine::wave_graveyard.
-std::unordered_map<uint32_t, WaveSound*> g_waves;
-std::unordered_map<uint32_t, std::unique_ptr<Playlist>> g_playlists;
 uint32_t g_wave_dev = 0, g_midi_dev = 0; // device singletons (guest)
-
 
 // +0x44 type bits of the base class (FUN_1002bd80).
 uint32_t type_flags(uint32_t t) {
@@ -43,11 +39,11 @@ uint32_t type_flags(uint32_t t) {
 
 // ================================================================== waves
 
-#define WAVE_SELF SND_SELF(w, g_waves, kWave, SND_NOT_PLAYING)
+#define WAVE_SELF SND_SELF(w, engine().guest_waves, kWave, SND_NOT_PLAYING)
 
 uint32_t w_dtor(Cpu& c) {
 	const uint32_t self = c.ecx;
-	SND_SELF(w, g_waves, kWave, self);
+	SND_SELF(w, engine().guest_waves, kWave, self);
 	engine().destroy_wave(w);
 	engine().collect();
 	return self;
@@ -240,20 +236,20 @@ uint32_t wave_create(uint32_t path) {
 	auto* w = new WaveSound;
 	w->guest = g;
 	if (path) w->name = cstr(path);
-	g_waves[g] = w;
+	engine().guest_waves[g] = w;
 	return g;
 }
 
 // =============================================================== playlist
 
-#define LIST_SELF SND_SELF(p, g_playlists, kPlaylist, SND_NOT_PLAYING)
+#define LIST_SELF SND_SELF(p, engine().guest_playlists, kPlaylist, SND_NOT_PLAYING)
 
 uint32_t p_dtor(Cpu& c) {
 	const uint32_t self = c.ecx;
-	SND_SELF(p, g_playlists, kPlaylist, self);
+	SND_SELF(p, engine().guest_playlists, kPlaylist, self);
 	if (p->current) engine().destroy_wave(p->current);
 	if (p->pending) engine().destroy_wave(p->pending);
-	destroy_playlist(p);
+	engine().destroy_playlist(p);
 	engine().collect();
 	return self;
 }
@@ -419,7 +415,7 @@ uint32_t playlist_create() {
 	wr32(g + 0x54, 8);
 	auto p = std::make_unique<Playlist>();
 	p->guest = g;
-	g_playlists[g] = std::move(p);
+	engine().guest_playlists[g] = std::move(p);
 	return g;
 }
 
@@ -564,7 +560,7 @@ uint32_t e_delete_sound(Cpu& c) {
 	Engine& en = engine();
 	std::lock_guard lk(en.mx);
 	en.collect();
-	if (auto it = g_waves.find(g); it != g_waves.end()) {
+	if (auto it = en.guest_waves.find(g); it != en.guest_waves.end()) {
 		WaveSound* w = it->second;
 		if (w->del_pending) return SND_DELETE_PENDING;
 		if (en.wave_dev && en.running()) {
@@ -577,14 +573,14 @@ uint32_t e_delete_sound(Cpu& c) {
 		return SND_OK;
 	}
 	if (amb_delete(g)) return SND_OK;
-	if (auto it = g_playlists.find(g); it != g_playlists.end()) {
+	if (auto it = en.guest_playlists.find(g); it != en.guest_playlists.end()) {
 		Playlist* p = it->second.get();
 		if (en.wave_dev && en.running()) {
 			en.post(WaveCmd{0x11, nullptr, p});
 		} else {
 			if (p->current) en.destroy_wave(p->current);
 			if (p->pending) en.destroy_wave(p->pending);
-			destroy_playlist(p);
+			en.destroy_playlist(p);
 			en.collect();
 		}
 		return SND_OK;
@@ -677,22 +673,4 @@ const struct Registrar {
 
 } // namespace
 
-// The guest header of a destroyed wave goes back to the heap (on the main
-// thread, by Engine::collect).
-void release_guest_wave(WaveSound* w) {
-	g_waves.erase(w->guest);
-	engine().guest_graveyard.push_back(w->guest);
-	w->guest = 0;
-}
-
-void destroy_playlist(Playlist* p) {
-	Engine& en = engine();
-	for (WaveSound* a : en.active)
-		if (a->owner == p) a->owner = nullptr;
-	for (auto& cmd : en.wave_cmds)
-		if (cmd.list == p) cmd.list = nullptr;
-	en.guest_graveyard.push_back(p->guest);
-	g_playlists.erase(p->guest); // frees p
-}
-
-} // namespace hle::snd
+} // namespace platform::host::snd

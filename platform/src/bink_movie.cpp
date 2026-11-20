@@ -1,8 +1,8 @@
-// Bink movie decoding and audio output (hle/bink.h).
+// Bink movie decoding and audio output (platform/host/bink.h).
 
-#include "hle/bink.h"
+#include "platform/host/bink.h"
 
-#include "hle/config.h"
+#include "platform/host/config.h"
 #include "rc/runtime.h"
 
 #include <SDL3/SDL.h>
@@ -20,7 +20,7 @@ extern "C" {
 #include <cstring>
 #include <mutex>
 
-namespace hle::bink {
+namespace platform::host::bink {
 
 namespace {
 
@@ -383,4 +383,4 @@ double Movie::clock() {
 	return last_;
 }
 
-} // namespace hle::bink
+} // namespace platform::host::bink

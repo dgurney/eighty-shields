@@ -24,8 +24,8 @@ the original. That includes the bugs: warts and all.
  jgl.dll ───────────┘  (Rust, iced-x86) └─> build/gen/jgl/*.cpp ──┤
                                                                    ├─> Civ3Remaster
  runtime/  guest memory, loader, dispatch, threads (rc::) ─────────┤
- hle/      Win32 API on SDL3, FreeType, miniaudio, FFmpeg (hle::) ─┤
- platform/ the file system on the host's files (platform::) ───────┘
+ hle/      Win32 import adapters and replacement DLLs (hle::) ─────┤
+ platform/ host services on SDL3, FreeType, miniaudio and FFmpeg ──┘
 ```
 
 The generated code is derived from the user's own game files at build time
@@ -37,7 +37,7 @@ The install is GOG's (`docs/re/install.md`): configuring checks the MD5 of
 its `Civ3Conquests.exe` against the recompiler metadata in `tools/tester/data/`,
 which was made from it. Platform code doesn't hard-code addresses of the exe
 or jgl.dll where it can read them from the mapped images (the PE headers, for
-example), as `hle/src/autotest.cpp` does for the `.data` section.
+example), as `platform/src/autotest.cpp` does for the `.data` section.
 
 ## Repository layout
 
@@ -50,8 +50,8 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
 | `tools/gdb/` | gdb pretty-printers for the typed views. |
 | `tools/extract-gog.sh` | Extracts GOG's offline installer (innoextract) into `game_gog/`. |
 | `runtime/` | `rc::` runtime. `include/rc/guest.h` is included by the generated code: the CPU context, memory accessors, flag helpers, string ops, x87. |
-| `hle/` | `hle::` Win32 reimplementation, one file per DLL area, plus the platform layer (`display.cpp`, `config.cpp`). |
-| `platform/` | `platform::`, what the HLE and the hand-written code both stand on: the guest's paths on the host's (`vfs.h`), code page 1252 (`cp1252.h`), the file system (`file.h`), and jgl.dll's window with its messages and presentation (`window.h`), the display's modes (`display.h`) and fonts with their measures (`text.h`). |
+| `hle/` | Win32 import adapters and the replacement DLL entry points. |
+| `platform/` | Host implementations shared by the HLE and hand-written game code. The platform owns the windows, drawing contexts, input queue, timers, heaps, locks and files. The differential tester supplies its own platform implementations in `tools/tester/platform/`. |
 | `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
 | `jgl/` | Hand-written code of jgl.dll, the same way (`overrides.toml`, "jgl.dll's hand-written functions"). |
 | `src/main.cpp` | Launcher. |
@@ -144,7 +144,7 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
   `main` starts UIKit and calls ours on the main thread, where UIKit wants
   the window and its events; that thread's stack is 1 MiB, which no setting
   enlarges, so the game runs there on a stack of its own (the size
-  `hle::host_stack_for` gives other guest threads); and what the game writes
+  `platform::sync::host_stack_for` gives other guest threads); and what the game writes
   goes to the app's Documents. The 4 GiB reservation needs no entitlement:
   an iPad Pro (M1, iPadOS 27) and an iPhone 18 Pro (iOS 27.3) give it at
   0x7000000000 to a development-signed app, though Xcode refuses the
@@ -163,7 +163,7 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
   guest memory, an unhandled-exception filter for fault reports
   (`runtime/src/thread.cpp`), the UCRT's file calls
   (`hle/src/k32_file.cpp`), named mutexes for named objects and
-  `_beginthreadex` for thread stacks (`hle/src/host_win32.cpp`, apart
+  `_beginthreadex` for thread stacks (`platform/src/host_win32.cpp`, apart
   because `<windows.h>` clashes with the HLE's names), and a manifest that
   makes narrow strings UTF-8 (`src/win32/civ3remaster.manifest`).
 - **Calls.** Direct calls are C++ calls. Indirect calls go through
@@ -1090,9 +1090,9 @@ functions and sites of the game's exe.
   RGB555) in guest memory. jgl presents by copying the primary surface
   (`platform::window::present`, `BitBlt`'s for recompiled callers)
   to its window DC.
-- `hle/src/gdi32.cpp`: a window DC draws into the virtual display's screen
+- `platform/src/surface.cpp`: a window DC draws into the virtual display's screen
   buffer (`display::screen()`, XRGB8888, current display mode sized).
-- `hle/src/display.cpp`: the virtual monitor the game sees (modes,
+- `platform/src/display.cpp`: the virtual monitor the game sees (modes,
   `ChangeDisplaySettings`), the SDL window, and presentation scaled to the
   window. By default the game resolution is the window's pixel size divided
   by the desktop scale factor, and `force_keep_res` makes the game use it.
@@ -1119,7 +1119,7 @@ functions and sites of the game's exe.
 - `CIV3_DIR=<install> ./build/Civ3Remaster`, or put the binary in `Conquests/`.
   `./run.sh` builds and runs against the checkout's `game_gog/` (in `build/`).
 - `CIV3R_LOG=debug|trace` for more logging.
-- The debug overlay (`hle/include/hle/overlay.h`, Dear ImGui; the build option
+- The debug overlay (`platform/include/platform/host/overlay.h`, Dear ImGui; the build option
   `CIV3_DEBUG_OVERLAY`, on by default) opens with the key left of 1 (` or §):
   presentation and runtime figures, the guest heaps, the random generators'
   draws, the state hashes, the game's own debug mode, the value walk as a tree
@@ -1130,7 +1130,7 @@ functions and sites of the game's exe.
 - `CIV3R_SCRIPT="5000 shot /tmp/a.png; 6000 click 300 400; 7000 key RETURN; 9000 quit"`
   for scripted input and screenshots (game-screen coordinates, ms since
   start), or `CIV3R_SCRIPT=@<file>` with one step per line. The commands are
-  listed at the top of `hle/src/autotest.cpp`. Steps run one after another;
+  listed at the top of `platform/src/autotest.cpp`. Steps run one after another;
   a time is optional and makes the step also wait until then. Input steps
   only queue input; waits let the game run: `wait <ms>`, `wait idle
   [timeout]`, `wait change [timeout]` (until the screen differs from the

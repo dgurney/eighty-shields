@@ -1,4 +1,4 @@
-// Standalone checks of the GL line drawing (hle/src/gl_raster.cpp): coverage
+// Standalone checks of the GL line drawing (platform/src/gl_raster.cpp): coverage
 // against a supersampled reference, clipping, and RGB555 blending. Run with
 // `ctest --test-dir build`.
 
@@ -12,7 +12,7 @@
 #include <random>
 #include <utility>
 
-using namespace hle::gl;
+using namespace platform::host::gl;
 
 static int g_fail = 0;
 #define CHECK(cond, ...)                                     \

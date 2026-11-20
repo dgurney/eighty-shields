@@ -33,7 +33,7 @@ std::vector<std::string> keys(std::string_view file, std::string_view section);
 // written.
 bool remove(std::string_view file, std::string_view section, std::optional<std::string_view> key);
 // A value that get gives for the key of every file, whatever the file holds:
-// the remaster's own settings of the game's (hle/src/config.cpp).
+// the remaster's own settings of the game's (platform/src/config.cpp).
 void answer(std::string_view section, std::string_view key, std::string value);
 
 } // namespace platform::ini

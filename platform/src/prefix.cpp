@@ -1,7 +1,8 @@
 #include "prefix.h"
 
 #include "platform/clock.h"
-#include "hle/objects.h"
+#include "platform/objects.h"
+#include "platform/host/guest.h"
 #include "platform/file.h"
 #include "platform/vfs.h"
 #include "rc/runtime.h"
@@ -25,7 +26,7 @@
 #include <unistd.h>
 #endif
 
-namespace hle::autotest {
+namespace platform::host::autotest {
 
 #ifdef __linux__
 namespace {
@@ -37,7 +38,7 @@ struct Plan { size_t cut = 0; std::vector<Branch> branches; };
 [[noreturn]] void decline(const std::string& why) {
 	std::fprintf(stderr, "prefix snapshot unavailable: %s\n", why.c_str());
 	std::fflush(nullptr);
-	hle::release_names_for_exit();
+	platform::sync::release_names_for_exit();
 	std::_Exit(77);
 }
 
@@ -115,7 +116,7 @@ void reopen(int fd, const fs::path& path) {
 
 void private_files(const fs::path& from, const fs::path& to) {
 	const auto guests = platform::file::descriptors();
-	const auto names = hle::name_descriptors();
+	const auto names = platform::sync::name_descriptors();
 	const std::string overlay = from.string() + "/";
 	for (const int fd : descriptors()) {
 		struct stat st;
@@ -143,7 +144,7 @@ void private_files(const fs::path& from, const fs::path& to) {
 		else reopen(fd, path);
 	}
 	platform::vfs::move_overlay(to);
-	hle::move_names();
+	platform::sync::move_names();
 	setenv("CIV3R_OVERLAY", to.c_str(), 1);
 }
 
@@ -154,7 +155,7 @@ void supported() {
 	if (!headless || std::string(headless) != "1") decline("requires headless playback");
 	if (std::distance(fs::directory_iterator("/proc/self/task"), fs::directory_iterator{}) != 1) decline("host threads are active");
 	const auto guests = platform::file::descriptors();
-	const auto names = hle::name_descriptors();
+	const auto names = platform::sync::name_descriptors();
 	const std::string overlay = platform::vfs::overlay_dir().string() + "/";
 	for (const int fd : descriptors()) {
 		struct stat st;
@@ -210,7 +211,7 @@ bool fork_prefix(size_t completed, std::string& suffix) {
 		    << usage.ru_stime.tv_sec * 1000000LL + usage.ru_stime.tv_usec << ' ' << usage.ru_maxrss << '\n';
 		if (!out) rc::fatal("prefix: cannot write suffix status");
 	}
-	hle::release_names_for_exit();
+	platform::sync::release_names_for_exit();
 	std::_Exit(failed ? 1 : 0);
 #else
 	(void)completed; (void)suffix;
@@ -218,4 +219,4 @@ bool fork_prefix(size_t completed, std::string& suffix) {
 	return false;
 #endif
 }
-} // namespace hle::autotest
+} // namespace platform::host::autotest
