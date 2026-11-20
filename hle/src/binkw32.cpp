@@ -27,7 +27,7 @@
 
 #include "hle/bink.h"
 #include "platform/movie.h"
-#include "hle/clock.h"
+#include "platform/clock.h"
 #include "hle/config.h"
 #include "hle/display.h"
 #include "hle/hle.h"
@@ -235,7 +235,7 @@ uint32_t open([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t path, [[may
 		RC_INFO("BinkOpen(%s): skipped ([Debug] SkipIntro)", guest.c_str());
 		return 0;
 	}
-	if (clock::deterministic()) {
+	if (platform::clock::deterministic()) {
 		// Movie pacing follows the audio device, which no virtual clock controls.
 		RC_INFO("BinkOpen(%s): skipped in deterministic mode", guest.c_str());
 		return 0;

@@ -1,5 +1,6 @@
 // The advisors' screens (civ3/include/civ3/ui/advisors.h).
 
+#include "platform/timer.h"
 #include "civ3/ui/advisors.h"
 
 #include "civ3/crt/runtime.h"
@@ -436,7 +437,7 @@ bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor) {
 	for (;;) {
 		switch (quip) {
 		case 1: { // asleep: between 23 and 6 o'clock
-			import_at(c, depth, imports::GetLocalTime, {time_at});
+			platform::timer::local_time(c, time_at);
 			const uint16_t hour = rc::rd16(c.mem, time_at + 8);
 			if (hour >= 0x17 || hour <= 6) {
 				advisor_say_skipping(c, depth, self.addr, globals::str_quip_timesleep, words(advisor));

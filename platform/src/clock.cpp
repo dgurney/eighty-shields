@@ -1,4 +1,5 @@
-#include "hle/clock.h"
+#include "platform/timer.h"
+#include "platform/clock.h"
 
 #include "rc/runtime.h"
 
@@ -8,7 +9,7 @@
 #include <cstring>
 #include <thread>
 
-namespace hle::clock {
+namespace platform::clock {
 
 namespace {
 
@@ -96,4 +97,47 @@ int64_t unix_now_us() {
 	return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 }
 
-} // namespace hle::clock
+int64_t utc_offset_seconds() {
+	if (deterministic()) return 0;
+	const std::time_t t = std::time(nullptr);
+	std::tm lt;
+#ifdef _WIN32
+	// No tm_gmtoff: the local time read as UTC is ahead of UTC by the offset.
+	localtime_s(&lt, &t);
+	return static_cast<int64_t>(_mkgmtime(&lt) - t);
+#else
+	localtime_r(&t, &lt);
+	return lt.tm_gmtoff;
+#endif
+}
+
+Calendar calendar_fields(int64_t seconds, uint16_t milliseconds) {
+	const auto t = static_cast<std::time_t>(seconds);
+	Calendar out{};
+#ifdef _WIN32
+	gmtime_s(&out.fields, &t);
+#else
+	gmtime_r(&t, &out.fields);
+#endif
+	out.milliseconds = milliseconds;
+	return out;
+}
+
+Calendar calendar(bool local) {
+	const int64_t us = unix_now_us();
+	return calendar_fields(us / 1000000 + (local ? utc_offset_seconds() : 0), static_cast<uint16_t>((us / 1000) % 1000));
+}
+
+} // namespace platform::clock
+
+namespace platform::timer {
+void sleep(rc::Cpu&, uint32_t ms) {
+	if (platform::clock::deterministic()) {
+		platform::clock::advance_us(ms ? ms * 1000ull : 100);
+		return;
+	}
+	if (ms == 0) std::this_thread::yield();
+	else std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+}
+
+} // namespace platform::timer

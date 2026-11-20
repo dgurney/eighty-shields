@@ -4,7 +4,7 @@
 // None of these matter for single-player play; they answer the way a machine
 // without the corresponding feature would.
 
-#include "hle/clock.h"
+#include "platform/clock.h"
 #include "hle/hle.h"
 #include "platform/dialog.h"
 #include "platform/vfs.h"
@@ -94,7 +94,7 @@ HLE_API("ole32", CoCreateInstance, 5) {
 }
 
 HLE_API("ole32", CoCreateGuid, 1) {
-	static std::mt19937 rng{clock::deterministic() ? 0x43495633u : std::random_device{}()};
+	static std::mt19937 rng{platform::clock::deterministic() ? 0x43495633u : std::random_device{}()};
 	for (int i = 0; i < 4; ++i) wr32(A(0) + 4 * static_cast<uint32_t>(i), rng());
 	return 0;
 }

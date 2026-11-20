@@ -9,9 +9,17 @@
 #pragma once
 
 #include <cstdint>
+#include <ctime>
 
-namespace hle::clock {
+namespace platform::clock {
 
+struct Calendar {
+	std::tm fields;
+	uint16_t milliseconds;
+};
+Calendar calendar_fields(int64_t seconds, uint16_t milliseconds);
+Calendar calendar(bool local);
+int64_t utc_offset_seconds();
 bool deterministic();
 // CIV3R_WATCH=1 with deterministic mode: for watching a scripted session. The
 // virtual clock runs no faster than the host's and the sound it renders is
@@ -26,4 +34,4 @@ void advance_us(uint64_t us);
 // Calendar time (UTC, microseconds since the Unix epoch).
 int64_t unix_now_us();
 
-} // namespace hle::clock
+} // namespace platform::clock

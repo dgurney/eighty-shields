@@ -2,6 +2,7 @@
 // which tiles it shows, the tile under a point, the size of a tile at the
 // zoom, its centring on a tile; and its small helpers of the turn.
 
+#include "platform/timer.h"
 #include "platform/window.h"
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/game.h"
@@ -276,8 +277,8 @@ void input_tick(rc::Cpu& c) {
 	if (rc::rd32(c.mem, globals::no_game_running) || rc::rd32(c.mem, globals::quit_game)) return;
 	if (static_cast<uint8_t>(call_at(c, depth - 4, civ3_is_multiplayer))) return;
 	const uint32_t frequency = c.esp - 8;
-	import_at(c, depth, imports::QueryPerformanceFrequency, {frequency});
-	import_at(c, depth, imports::QueryPerformanceCounter, {globals::input_tick_now});
+	platform::timer::frequency(c, frequency);
+	platform::timer::counter(c, globals::input_tick_now);
 	const auto waiting = [&] {
 		return rc::rd8(c.mem, globals::turn_waiting) &&
 		       !rc::rd32(c.mem, globals::ui_defaults + window_state::modal_count);
@@ -297,7 +298,7 @@ void input_tick(rc::Cpu& c) {
 			virtual_at(c, depth, globals::main_gui, Window::refresh);
 			const MainScreen screen = the_main_screen(c);
 			screen.blink() = screen.blink() == 0;
-			import_at(c, depth, imports::QueryPerformanceCounter, {globals::input_blink_since});
+			platform::timer::counter(c, globals::input_blink_since);
 		}
 	}
 	call_at(c, depth, civ3_sound_stop);

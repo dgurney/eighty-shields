@@ -12,7 +12,7 @@
 #endif
 
 #include "hle/autotest.h"
-#include "hle/clock.h"
+#include "platform/clock.h"
 #include "hle/config.h"
 #include "hle/display.h"
 #include "hle/objects.h"
@@ -531,10 +531,10 @@ void charge_window_blit(const Surface& ds, const Rect& r) {
 	const uint64_t area = static_cast<uint64_t>(c.width()) * static_cast<uint64_t>(c.height());
 	const uint64_t cost_us = std::min<uint64_t>(area, uint64_t{m.width} * m.height) * 1000000 /
 	                         (uint64_t{m.width} * m.height * static_cast<uint64_t>(config().update_rate));
-	const uint64_t now = clock::now_us();
+	const uint64_t now = platform::clock::now_us();
 	deadline_us = std::max(deadline_us + cost_us, now);
-	if (clock::deterministic()) {
-		clock::advance_us(deadline_us - now);
+	if (platform::clock::deterministic()) {
+		platform::clock::advance_us(deadline_us - now);
 		autotest::charged(deadline_us - now);
 		return;
 	}
@@ -542,7 +542,7 @@ void charge_window_blit(const Surface& ds, const Rect& r) {
 	// sleep, which on some hosts takes a millisecond however short it is.
 	if (deadline_us - now < 1000) return;
 	std::this_thread::sleep_for(std::chrono::microseconds(deadline_us - now));
-	autotest::charged(clock::now_us() - now);
+	autotest::charged(platform::clock::now_us() - now);
 }
 
 // A copy without stretching: BitBlt's, and the platform's presentation in

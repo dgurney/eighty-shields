@@ -13,6 +13,7 @@
 // its value (the position, or the reverse for bounds given descending), and
 // the bar's callbacks (+0x13b8, +0x13bc) the same; its event hooks 28 and
 // 29 through their slot 0x1c.
+#include "platform/timer.h"
 #include "civ3/override.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/screen_lifetimes.h"
@@ -545,7 +546,7 @@ CIV3_THISCALL(scroll_bar_arrow_repeat, 1) {
 	const uint32_t rate = self.thumb_image();
 	if (!rate) civ3::divide_error(c, "scroll_bar_arrow_repeat");
 	const uint32_t wait = 1000 / rate;
-	if (elapsed < wait) civ3::call_import(c, civ3::imports::Sleep, {wait - elapsed});
+	if (elapsed < wait) platform::timer::sleep(c, wait - elapsed);
 	return 1;
 }
 

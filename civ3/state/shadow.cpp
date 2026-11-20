@@ -88,7 +88,7 @@
 
 #include "civ3/call_guard.h"
 #include "civ3/shadow_run.h"
-#include "hle/clock.h"
+#include "platform/clock.h"
 #include "hle/display.h"
 #include "hle/gdi.h"
 #include "hle/hle.h"
@@ -1205,7 +1205,7 @@ void setup() {
 		std::exit(1);
 	};
 	if (!platform::vfs::overlay_active()) refuse("needs CIV3R_OVERLAY, so that the original's copy has files to copy");
-	if (!hle::clock::deterministic())
+	if (!platform::clock::deterministic())
 		refuse("needs CIV3R_DETERMINISTIC=1, so that both runs see the same time and no other thread");
 	const char* video = SDL_GetCurrentVideoDriver();
 	if (!video || std::string_view(video) != "offscreen")

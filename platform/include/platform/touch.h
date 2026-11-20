@@ -3,7 +3,7 @@
 // what a contact means is decided here (platform/gesture.h), before the game
 // sees a button, so that a right click never starts as a left one.
 //
-// Times are microseconds of the caller's clock (hle::clock, so that a
+// Times are microseconds of the caller's clock (platform::clock, so that a
 // scripted session's long press comes out the same in deterministic mode).
 #pragma once
 

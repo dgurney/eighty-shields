@@ -40,6 +40,7 @@
 // memory where the original's frames have them, as their addresses go to the
 // callees.
 
+#include "platform/timer.h"
 #include "platform/input.h"
 #include "civ3/crt/format.h"
 #include "civ3/ui/main_screen.h"
@@ -140,7 +141,6 @@ uint32_t wait_cursor(rc::Cpu& c, uint32_t depth) {
 	return old;
 }
 
-uint32_t ticks(rc::Cpu& c, uint32_t depth) { return civ3::import_at(c, depth, civ3::imports::GetTickCount); }
 
 } // namespace
 
@@ -366,9 +366,9 @@ uint32_t civ3::save::save_game(rc::Cpu& c, gaddr<const char> path, bool compress
 	// The play time adds the ticks since the last save or load, one less
 	// where the clock has not moved past them.
 	const Game game = the_game(c);
-	const uint32_t now = ticks(c, frame), last = game.ticks_at_save();
+	const uint32_t now = platform::timer::ticks(c), last = game.ticks_at_save();
 	game.play_time() += now > last ? now - last : now - last - 1;
-	game.ticks_at_save() = ticks(c, frame);
+	game.ticks_at_save() = platform::timer::ticks(c);
 	save_major(c) = SaveHeader::current_major;
 	save_minor(c) = SaveHeader::current_minor;
 	const uint32_t size = direct_at<save_size>(c, frame);
@@ -460,7 +460,7 @@ int32_t civ3::save::load_game(rc::Cpu& c, gaddr<const char> path) {
 			if (!direct_at<serialize_game_data>(c, frame, gaddr<uint8_t>(records), false)) {
 				r = bad_records;
 			} else {
-				the_game(c).ticks_at_save() = ticks(c, frame);
+				the_game(c).ticks_at_save() = platform::timer::ticks(c);
 				Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 				if (const Unit unit{c.mem, rd32(c, globals::current_unit)})
 					method_at(c, frame, civ3_main_screen_center_on, globals::main_screen,

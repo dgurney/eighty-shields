@@ -13,6 +13,7 @@
 // with, the victory screen and the Historical Ranking, which its screens
 // run on, and the campaign's name; retirement its popup.
 
+#include "platform/timer.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/game/biq/building.h"
@@ -440,10 +441,10 @@ void add_bonus(Cpu& c, uint32_t depth, const Game& game, const civ3::Date& date,
 void time_taken(Cpu& c, uint32_t depth, const Game& game) {
 	if (multiplayer(c, depth) || game.is_offline_mp() || Field<int32_t>(c.mem, globals::save_minor) < 5) return;
 	append(c, globals::str_time_taken_suffix);
-	const uint32_t now = civ3::import_at(c, depth, civ3::imports::GetTickCount);
+	const uint32_t now = platform::timer::ticks(c);
 	const uint32_t last = game.ticks_at_save();
 	game.play_time() += now > last ? now - last : now - last - 1;
-	game.ticks_at_save() = civ3::import_at(c, depth, civ3::imports::GetTickCount);
+	game.ticks_at_save() = platform::timer::ticks(c);
 	const int32_t seconds = static_cast<int32_t>(game.play_time().get()) / ms_per_second;
 	civ3::call_at(c, depth, civ3_text_param_int, {0, u32(seconds / sixty / sixty)});
 	civ3::call_at(c, depth, civ3_text_param_int, {1, u32(seconds / sixty % sixty)});

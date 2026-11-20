@@ -1,6 +1,7 @@
 // The animator (civ3/include/civ3/ui/animator.h): its frame, and its reset
 // at a load.
 
+#include "platform/timer.h"
 #include "civ3/game/map.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
@@ -108,7 +109,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 	const uint32_t map_form = screen.addr + map_form_at, map_surface = map_form + Form::surface_at;
 	const uint32_t screen_surface = screen.addr + Form::surface_at;
 	const uint32_t gui = screen.addr + MainScreen::main_gui_at;
-	import_at(c, depth, imports::QueryPerformanceCounter, {self.now().addr});
+	platform::timer::counter(c, self.now().addr);
 	// The time since the last frame, in seconds, as a float, through the
 	// x87 as the original divides.
 	const int64_t delta = static_cast<int64_t>(static_cast<uint64_t>(self.now()) - static_cast<uint64_t>(self.last()));

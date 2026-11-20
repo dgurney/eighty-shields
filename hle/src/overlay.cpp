@@ -9,7 +9,7 @@
 #include "hle/overlay.h"
 
 #include "hle/autotest.h"
-#include "hle/clock.h"
+#include "platform/clock.h"
 #include "hle/config.h"
 #include "hle/display.h"
 #include "hle/hle.h"
@@ -518,8 +518,8 @@ void performance_section() {
 
 void runtime_section() {
 	const double wall = seconds_since(g_start);
-	const double game = clock::now_us() / 1e6;
-	ImGui::Text("Clock: %s", clock::watching() ? "virtual, watched" : clock::deterministic() ? "virtual" : "host");
+	const double game = platform::clock::now_us() / 1e6;
+	ImGui::Text("Clock: %s", platform::clock::watching() ? "virtual, watched" : platform::clock::deterministic() ? "virtual" : "host");
 	ImGui::Text("Game time %.1f s, wall time %.1f s (x%.2f)", game, wall, wall > 0 ? game / wall : 0.0);
 	help_marker("The time the game sees since startup against the host's. In deterministic mode the game's clock is "
 	            "virtual: time queries, sleeps and waits for input move it, so it can run ahead of the host's.");
@@ -588,7 +588,7 @@ void game_section() {
 	help_marker("Only bits 4 and 8 are debug mode. Bit 1 is Clean Map (Ctrl+Shift+M) and bit 2 is set when every unit "
 	            "has moved and the main screen waits for the turn's end; they share the word.");
 	bool debug = (info.debug_bits & 0xC) == 0xC;
-	ImGui::BeginDisabled(clock::deterministic() || !g_probe.set_debug_mode);
+	ImGui::BeginDisabled(platform::clock::deterministic() || !g_probe.set_debug_mode);
 	if (ImGui::Checkbox("Debug mode (changes the game)", &debug)) g_probe.set_debug_mode(debug);
 	ImGui::EndDisabled();
 	help_marker("The game's own debug mode, bits 4 and 8 of debug_bits, as its toggle sets them: "
@@ -824,9 +824,9 @@ void main_window() {
 	}
 	// Not "fps": the game draws only what changes, so a still screen is 0.
 	ImGui::Text("%u screen updates/s", g_perf.last.game_frames);
-	if (clock::deterministic()) {
+	if (platform::clock::deterministic()) {
 		ImGui::SameLine();
-		ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), clock::watching() ? "watching: input stays here" : "deterministic: input stays here");
+		ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), platform::clock::watching() ? "watching: input stays here" : "deterministic: input stays here");
 	}
 	ImGui::Checkbox("Inspector", &g_open.inspector);
 	ImGui::SameLine();
@@ -1079,7 +1079,7 @@ bool handle_event(const SDL_Event& ev) {
 	if (g_visible) {
 		ImGui_ImplSDL3_ProcessEvent(&ev);
 		const ImGuiIO& io = ImGui::GetIO();
-		if (clock::deterministic()) take = keyboard || mouse; // the session's input is its script's
+		if (platform::clock::deterministic()) take = keyboard || mouse; // the session's input is its script's
 		else if (touch) take = touch_takes(ev);
 		else if (mouse) take = io.WantCaptureMouse && !(ev.type == SDL_EVENT_MOUSE_MOTION && g_game_buttons);
 		else if (keyboard) take = io.WantCaptureKeyboard || io.WantTextInput;
