@@ -25,9 +25,9 @@ CIV3_HAND_WRITTEN(operator_new);
 CIV3_HAND_WRITTEN(unit_base_construct);
 CIV3_HAND_WRITTEN(unit_construct);
 CIV3_RECOMPILED(unit_animation_path);
-CIV3_RECOMPILED(unit_art_load_animation);
-CIV3_RECOMPILED(animation_set_position);
-CIV3_RECOMPILED(animation_hold_position);
+CIV3_HAND_WRITTEN(unit_art_load_animation);
+CIV3_HAND_WRITTEN(animation_set_position);
+CIV3_HAND_WRITTEN(animation_hold_position);
 CIV3_RECOMPILED(mp_forget_unit);
 CIV3_HAND_WRITTEN(is_multiplayer);
 

@@ -74,7 +74,7 @@ CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(city_worker_of_tile);
 CIV3_HAND_WRITTEN(map_draw_tile_yields);
 CIV3_HAND_WRITTEN(scroll_bar_defaults_small);
-CIV3_RECOMPILED(improvement_art_row);
+CIV3_RECOMPILED(method_dword_at_4);
 CIV3_HAND_WRITTEN(window_set_font);
 CIV3_HAND_WRITTEN(window_set_text_color);
 CIV3_HAND_WRITTEN(list_set_selected_text_style);
@@ -787,14 +787,14 @@ void city_form_load_improvement_art(rc::Cpu& c, CityForm self) {
 	if (const int32_t n = count()) self.improvement_icons_small() = sprites(n);
 	read(globals::str_art_city_buildings_small);
 	for (int32_t b = 0; b < count(); ++b) {
-		const auto row = static_cast<int32_t>(method_at(c, depth, civ3_improvement_art_row, art(b)));
+		const auto row = static_cast<int32_t>(method_at(c, depth, civ3_method_dword_at_4, art(b)));
 		const int32_t col = column(art(b));
 		cut(self.improvement_icons_small() + Sprite::size * u32(b), (col + 1) * 0x21, (row + 1) * 0x21, 0x20, 0x20);
 	}
 	self.improvement_icons_large() = sprites(count());
 	if (count()) read(globals::str_art_city_buildings_large);
 	for (int32_t b = 0; b < count(); ++b) {
-		const auto row = static_cast<int32_t>(method_at(c, depth, civ3_improvement_art_row, art(b)));
+		const auto row = static_cast<int32_t>(method_at(c, depth, civ3_method_dword_at_4, art(b)));
 		const int32_t col = column(art(b));
 		cut(self.improvement_icons_large() + Sprite::size * u32(b), col * 0x33 + 0x21, row * 0x29 + 0x21, 0x32, 0x28);
 	}

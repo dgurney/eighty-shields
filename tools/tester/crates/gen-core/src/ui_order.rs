@@ -64,6 +64,8 @@ pub const UI_ORDER: &[&str] = &[
     "art-memory",
     "units-art",
     "units-art-memory",
+    "held-animation",
+    "art-path",
     "ptr-list",
     "ptr-list-element",
     "ptr-list-iterator",

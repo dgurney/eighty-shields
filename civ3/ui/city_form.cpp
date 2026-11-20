@@ -32,7 +32,7 @@
 #include "civ3/ui/main_screen.h"
 
 CIV3_HAND_WRITTEN(scenario_unit_art_path);
-CIV3_RECOMPILED(unit_art_load_animation);
+CIV3_HAND_WRITTEN(unit_art_load_animation);
 CIV3_HAND_WRITTEN(map_draw_tile_yields);
 CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(map_neighbor_index);

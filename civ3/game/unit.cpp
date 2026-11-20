@@ -13,7 +13,7 @@ CIV3_HAND_WRITTEN(dataio_size);
 CIV3_HAND_WRITTEN(unit_escorters_reset);
 CIV3_HAND_WRITTEN(unit_set_escortee);
 CIV3_HAND_WRITTEN(unit_add_escorter);
-CIV3_RECOMPILED(animation_construct);
+CIV3_HAND_WRITTEN(animation_construct);
 CIV3_HAND_WRITTEN(id_list_grow);
 
 namespace {

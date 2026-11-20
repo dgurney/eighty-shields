@@ -4,6 +4,11 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "unit_type_art_has",
+        blocks: &[0x004058A8],
+        reason: "the return for an art without its FLCs' table: its callers ask it of an animation's art (Animation::info), which only unit_art_load_animation gives (animation_set_info, 0x0040650a), an art whose INI's reader ran (its slot 8, 0x00406466) or one loaded before; the reader adds an entry, an FLC or null, to the table for each of its 19 kinds (the loop from 0x00404cf9 to 0x0040533a), so the table is never null",
+    },
+    Unreachable {
         name: "graphsy_delete_object",
         blocks: &[0x1003C0D4],
         reason: "the return for no object: graphsy slots 0x88 to 0x94's callers, the exe's releases of its fonts, palettes, surfaces and sprites (0x0062b710 and the others: civ3/engine/fonts.cpp's font_release, drawing.cpp), call them only where their jgl object is not null, and jgl's own code never calls them",

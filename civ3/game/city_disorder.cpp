@@ -23,7 +23,7 @@ CIV3_HAND_WRITTEN(play_city_sound);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_HAND_WRITTEN(main_screen_disorder_report);
 CIV3_HAND_WRITTEN(main_screen_redraw_explored_tile);
-CIV3_RECOMPILED(unit_animation_release);
+CIV3_HAND_WRITTEN(unit_animation_release);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_refresh);

@@ -29,11 +29,11 @@ CIV3_HAND_WRITTEN(map_wrap_y);
 CIV3_HAND_WRITTEN(main_screen_unit_at);
 CIV3_HAND_WRITTEN(player_sees_tile);
 CIV3_HAND_WRITTEN(animator_queue_animations);
-CIV3_RECOMPILED(animation_construct);
+CIV3_HAND_WRITTEN(animation_construct);
 CIV3_HAND_WRITTEN(int_vector_erase);
 CIV3_HAND_WRITTEN(city_at);
-CIV3_RECOMPILED(animation_complete);
-CIV3_RECOMPILED(animations_step);
+CIV3_HAND_WRITTEN(animation_complete);
+CIV3_HAND_WRITTEN(animations_step);
 CIV3_RECOMPILED(rect_set);
 CIV3_HAND_WRITTEN(int_vector_size);
 CIV3_RECOMPILED(animation_advance);
@@ -51,12 +51,12 @@ CIV3_HAND_WRITTEN(unit_has_ability);
 CIV3_HAND_WRITTEN(map_in_bounds);
 CIV3_HAND_WRITTEN(tile_at);
 CIV3_HAND_WRITTEN(tile_units_get);
-CIV3_HAND_WRITTEN(tile_base_set_resource);
+CIV3_HAND_WRITTEN(method_set_dword_at_8);
 CIV3_HAND_WRITTEN(unit_frame_rect);
 CIV3_HAND_WRITTEN(unit_draw);
 CIV3_HAND_WRITTEN(animator_draw_deaths);
 CIV3_HAND_WRITTEN(int_vector_insert);
-CIV3_RECOMPILED(unit_animation_release);
+CIV3_HAND_WRITTEN(unit_animation_release);
 CIV3_HAND_WRITTEN(tile_effect_destruct);
 CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(map_tile);
@@ -544,7 +544,7 @@ void animator_draw_units(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x_
 	// The idle kind queued through the animation's folded 4-byte setter
 	// (its +4's +8, queued_kind).
 	const auto queue_idle = [&](const Unit& u) {
-		method_at(c, depth, civ3_tile_base_set_resource, u.animation().addr + uint32_t{offsetof(Animation::Layout, summary_vtable)}, {1});
+		method_at(c, depth, civ3_method_set_dword_at_8, u.animation().addr + uint32_t{offsetof(Animation::Layout, summary_vtable)}, {1});
 	};
 	for (int32_t k = 0; k < self.timer_count(); ++k) {
 		const Unit u(c, self.timers()[u32(k)]);

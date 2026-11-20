@@ -4098,7 +4098,7 @@ civ3/overrides.toml	tile_base_set_flags:s0	enum:3
 civ3/overrides.toml	tile_base_set_flags:s1	span:-2147483648,1073741824
 civ3/overrides.toml	tile_base_set_flags:s2	span:-1,134
 civ3/overrides.toml	tile_base_set_flags:s3	span:-1,149
-civ3/overrides.toml	tile_base_set_resource:s0	span:-1,25
+civ3/overrides.toml	method_set_dword_at_8:s0	span:-1,25
 civ3/overrides.toml	tile_base_set_terrain_at:s0	enum:14
 civ3/overrides.toml	tile_base_set_terrain_at:s1	one-of:0xffffffff,0,5
 civ3/overrides.toml	tile_base_set_terrain_at:s2	one-of:0xffffffff,0,7

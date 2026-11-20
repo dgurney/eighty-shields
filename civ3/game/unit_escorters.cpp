@@ -22,8 +22,8 @@ CIV3_HAND_WRITTEN(int_vector_insert);
 CIV3_HAND_WRITTEN(method_noop_2);
 CIV3_HAND_WRITTEN(int_copy);
 CIV3_HAND_WRITTEN(animator_forget_unit);
-CIV3_RECOMPILED(unit_animation_release);
-CIV3_RECOMPILED(animation_destruct);
+CIV3_HAND_WRITTEN(unit_animation_release);
+CIV3_HAND_WRITTEN(animation_destruct);
 
 namespace {
 

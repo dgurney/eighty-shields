@@ -35,7 +35,7 @@ CIV3_HAND_WRITTEN(main_gui_destruct);
 CIV3_HAND_WRITTEN(animator_destruct);
 CIV3_HAND_WRITTEN(map_list_destroy_range);
 CIV3_HAND_WRITTEN(map_message_destruct);
-CIV3_RECOMPILED(animation_destruct);
+CIV3_HAND_WRITTEN(animation_destruct);
 CIV3_RECOMPILED(main_gui_reset_commands);
 
 namespace {

@@ -34,7 +34,7 @@ CIV3_HAND_WRITTEN(city_bombard_defence);
 CIV3_HAND_WRITTEN(city_catch_plague);
 CIV3_HAND_WRITTEN(city_form_show);
 CIV3_HAND_WRITTEN(city_animation_setup);
-CIV3_RECOMPILED(unit_animation_release);
+CIV3_HAND_WRITTEN(unit_animation_release);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_HAND_WRITTEN(colony_remove);

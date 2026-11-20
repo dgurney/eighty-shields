@@ -1188,7 +1188,7 @@ vtables = [[0x0066a508, 73], [0x0066b3b0, 5], [0x0066b3c4, 5], [0x0066b3d8, 92],
            # linker folded with civilization_vtable's (0x00403620, 0x00403630);
            # the animation's base's, its three lists' and its summary's; the
            # animations' info's base's and a unit type's art (0x00404433)
-           # without improvement_art_row and method_dword_at_8, which other
+           # without method_dword_at_4 and method_dword_at_8, which other
            # classes' tables hold; the four art parts' (0x0040436a to
            # 0x0040440e), the art's FLC list's (0x00404cc8), the info's own
            # without _purecall (0x0064a3e7), and the units' art's (0x00405e14).

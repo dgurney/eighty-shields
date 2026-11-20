@@ -1,12 +1,13 @@
 // The animations' small methods (civ3/include/civ3/engine/animation.h), and
 // those of a unit type's art that they ask.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/flc.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(unit_art_load_animation);
+CIV3_HAND_WRITTEN(unit_art_load_animation);
 CIV3_HAND_WRITTEN(sound_mixer_remove);
 
 namespace civ3::animations {
@@ -141,6 +142,60 @@ uint32_t centre(rc::Cpu& c, uint32_t axis) {
 } // namespace
 CIV3_THISCALL(unit_type_art_centre_x, 1) { return centre(c, 0); }
 CIV3_THISCALL(unit_type_art_centre_y, 1) { return centre(c, 1); }
+
+// Its kinds' sounds made from its art's sounds' paths (0x00402480): for each
+// kind with a path, a sound made (an AMB's, sound_amb_construct) and loaded
+// (its slot 0xc4), then, if it loaded, added to the sound mixer; where the
+// art has the kind's FLC its position set to a frame's milliseconds of the
+// FLC (the header's direction_ms / frames_per_direction, 0 without its data;
+// a header of no frames divides by 0, as the original's `div`), else the
+// sound taken out again and deleted. The kind's old sound, if any, is taken
+// out and deleted, and the new one (or none) takes its place; a sound that
+// did not load is deleted and the old one kept. The count of those set.
+CIV3_HAND_WRITTEN(sound_amb_construct);
+CIV3_HAND_WRITTEN(sound_mixer_add);
+CIV3_HAND_WRITTEN(sound_set_stream_position);
+CIV3_HAND_WRITTEN(unit_type_art_has);
+CIV3_THISCALL(animation_load_sounds, 0) {
+	const civ3::Animation a(c, c.ecx);
+	if (!a.info().get()) return 0;
+	const auto art = [&] { return civ3::UnitTypeArt(c, a.info().get()); };
+	uint32_t set = 0;
+	for (uint32_t k = 0; k < 19; ++k) {
+		const uint32_t path = art().sound_paths()[k].get();
+		if (!path) continue;
+		const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, 0x60).addr;
+		uint32_t sound = block ? civ3::call_method(c, civ3_sound_amb_construct, block) : 0;
+		if (civ3::call_virtual(c, sound, 0xc4, {art().sound_paths()[k].get(), 1})) {
+			civ3::call_virtual(c, sound, 0, {1});
+			continue;
+		}
+		civ3::call_method(c, civ3_sound_mixer_add, civ3::globals::sound_wave_manager, {1, sound});
+		if (static_cast<uint8_t>(civ3::call_method(c, civ3_unit_type_art_has, art().addr, {k}))) {
+			const civ3::Flc flc(c, art().flcs().array()[k].get());
+			uint32_t position = 0;
+			if (flc.data().get()) {
+				const civ3::FlcHeader header = *flc.header();
+				const uint32_t frames = header.frames_per_direction();
+				if (!frames) civ3::divide_error(c, "animation_load_sounds");
+				position = header.direction_ms() / frames;
+			}
+			civ3::call_method(c, civ3_sound_set_stream_position, sound, {position});
+			++set;
+		} else {
+			civ3::call_method(c, civ3_sound_mixer_remove, civ3::globals::sound_wave_manager, {sound});
+			civ3::call_virtual(c, sound, 0, {1});
+			sound = 0;
+		}
+		if (const uint32_t old = a.sounds()[k]) {
+			civ3::call_method(c, civ3_sound_mixer_remove, civ3::globals::sound_wave_manager, {old});
+			if (const uint32_t again = a.sounds()[k]) civ3::call_virtual(c, again, 0, {1});
+			a.sounds()[k] = 0;
+		}
+		a.sounds()[k] = sound;
+	}
+	return set;
+}
 
 CIV3_ADAPTER(animation_set_target, civ3::animations::set_target);
 CIV3_ADAPTER(unit_type_art_frame_count, civ3::animations::art_frame_count);

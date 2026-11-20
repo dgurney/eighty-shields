@@ -10,13 +10,13 @@
 CIV3_HAND_WRITTEN(operator_new);
 
 CIV3_HAND_WRITTEN(animator_remove_animation);
-CIV3_RECOMPILED(animation_construct);
-CIV3_RECOMPILED(animation_set_position);
+CIV3_HAND_WRITTEN(animation_construct);
+CIV3_HAND_WRITTEN(animation_set_position);
 CIV3_HAND_WRITTEN(animation_set_target);
 CIV3_HAND_WRITTEN(unit_type_art_frame_count);
 CIV3_HAND_WRITTEN(effect_animation_load);
 CIV3_HAND_WRITTEN(lava_out_of_range);
-CIV3_HAND_WRITTEN(tile_base_set_resource);
+CIV3_HAND_WRITTEN(method_set_dword_at_8);
 CIV3_HAND_WRITTEN(rand);
 
 namespace {
@@ -77,7 +77,7 @@ void start_effect(rc::Cpu& c, Tile t, int32_t kind, int32_t x, int32_t y, uint8_
 		const auto r = static_cast<int32_t>(call_at(c, depth, civ3_rand));
 		if (frames == 0) divide_error(c, "tile_start_effect");
 		a.frame() = r % frames;
-		method_at(c, depth, civ3_tile_base_set_resource, a.addr + uint32_t{offsetof(Animation::Layout, summary_vtable)}, {0});
+		method_at(c, depth, civ3_method_set_dword_at_8, a.addr + uint32_t{offsetof(Animation::Layout, summary_vtable)}, {0});
 	}
 	// Linked at the end of the effects' list.
 	uint32_t last = rc::rd32(c.mem, globals::tile_effects);

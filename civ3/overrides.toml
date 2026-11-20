@@ -4877,7 +4877,10 @@ args = ["ecx=tile", "span:-1,42"]
 returns = "none"
 level = "native"
 
-[tile_base_set_resource]
+# A folded method: the dword at 8 set. The tile base's set_resource is one
+# of its users (and the tester tests it with tiles), an animation's
+# summary's queued kind another.
+[method_set_dword_at_8]
 address = 0x00403cc0
 args = ["ecx=tile", "span:-1,25"]
 returns = "none"
@@ -8666,14 +8669,6 @@ level = "native"
 # Trade_Net_is_tile_connected_to_city), and the airbase's, radar tower's and
 # outpost's constructors and placements: the fields, the overlay bit, the
 # owner's sight and, for an airbase that asks, the trade net's resources.
-[unit_set_worker_animation]
-address = 0x004068e0
-recompiled = true
-
-[unit_clear_worker_animation]
-address = 0x004069c0
-recompiled = true
-
 [tile_mining_bonus]
 address = 0x005dbec0
 args = ["ecx=tile:tile_bool0@0x78,tile_terrain_index@0xc8"]
@@ -9062,10 +9057,6 @@ address = 0x004ef740
 args = ["ecx=battle-animator", "animated-unit"]
 returns = "none"
 level = "native"
-
-[unit_animation_release]
-address = 0x00406200
-recompiled = true
 
 [mp_holds_unit]
 address = 0x0046be30
@@ -13708,10 +13699,6 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
-[unit_refresh_art]
-address = 0x00406b40
-recompiled = true
-
 [player_city_for_message]
 address = 0x00501760
 args = ["ecx=phase-player", "one-of:0xffffffff,0,1,2", "pointer-or-null:4"]
@@ -13893,14 +13880,6 @@ level = "native"
 # game's wonder cities), the scores'
 # averages, the turn kept for the history [guess], the units' art and the
 # interface refreshed [guess].
-[player_reset_unit_animations]
-address = 0x004f4f70
-recompiled = true
-
-[player_fortify_unit_animations]
-address = 0x004f4ea0
-recompiled = true
-
 [player_begin_turn]
 address = 0x00446840
 args = ["ecx=phase-reviewer"]
@@ -14142,10 +14121,6 @@ level = "native"
 address = 0x00542670
 args = ["ecx=history-record"]
 level = "native"
-
-[unit_art_refresh]
-address = 0x00406120
-recompiled = true
 
 # The objects handed to the deferred deletion deleted (the turns' and the
 # saves' loads' steps call it).
@@ -17363,10 +17338,6 @@ args = ["ecx=main-gui", "only-of:0,1", "string-or-null"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
-
-[units_set_animations]
-address = 0x0058ff50
-recompiled = true
 
 [flush_paint_messages]
 address = 0x00626920
@@ -23118,10 +23089,6 @@ heap = 0x4000
 returns = "none"
 level = "native"
 
-[animations_step]
-address = 0x00405fc0
-recompiled = true
-
 [rect_set]
 address = 0x0048bdc0
 recompiled = true
@@ -23352,10 +23319,6 @@ args = ["ecx=unit-art-scenario", "unit-art-type", "only-of:0,1,2,3", "unit-art-p
 globals = { text_reader = "text-reader-global", str_pedia_icons = "image", str_pedia_separator = "image", str_pedia_icons_missing_entry = "image", str_anim_name = "image", str_ini_extension = "image", str_art_units = "image", str_backslash = "image", holiday_unit_folders = "image:strings" }
 returns = "al"
 level = "readable"
-
-[unit_art_load_animation]
-address = 0x004062a0
-recompiled = true
 
 [city_form_load_improvement_art]
 address = 0x00425300
@@ -23657,11 +23620,12 @@ globals = { map = "map-world", city_form = "city-form-at-global-lists", improvem
 heap = 0x10000
 level = "native"
 
-# The records of the buildings' art (improvement_art's, 0x40 bytes): a
-# record's kind (0 the first column, 1 by era, 2 by culture group) and its
-# row, which the linker also folded into two vtables' slots (0x006654c4,
-# 0x00665500) that answer a dword at 4.
-[improvement_art_row]
+# A folded method: the dword at 4. The buildings' art's records
+# (improvement_art's, 0x40 bytes) give their row so (a record's kind, 0 the
+# first column, 1 by era, 2 by culture group, is at 0), and a unit type's
+# art and the animations' info their INI's path (slot 0x18, 0x006654c4 and
+# 0x00665500).
+[method_dword_at_4]
 address = 0x0054bcb0
 recompiled = true
 
@@ -30107,6 +30071,14 @@ evidence = { s0 = [0x004c0b5a, 0x0046cc27, 0x004a4b60, 0x005bacef, 0x0054e140], 
 returns = "none"
 level = "readable"
 
+# Its kinds' sounds made from its art's (civ3/engine/animation.cpp): an AMB
+# sound each, whose load (its vtable's 0xc4) succeeds or fails.
+[animation_load_sounds]
+address = 0x00402480
+args = ["ecx=animation-with-art"]
+globals = { sound_amb_vtable = "vtable:thiscall1@0x0,thiscall1@0x40,sound_amb_type@0x78,thiscall1@0x8c,sound_amb_load@0xc4", sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
 [animation_hold_position]
 address = 0x00403a90
 args = ["ecx=animation-object"]
@@ -30261,6 +30233,85 @@ level = "readable"
 [unit_art_free_shades]
 address = 0x00404330
 args = ["units-art"]
+level = "readable"
+
+# The units' art's loads, refreshes and releases of a unit's or an
+# effect's animation's art, a worker's and a fortified unit's animations,
+# and the step of every animation (civ3/engine/unit_art.cpp): the units'
+# art at its global (animations.rs) and a move's world of units (the
+# move-world kinds of unit_move.rs, whose units are the game's whole). The
+# callers' players are a unit's owner or an effect's 0; their flags -1
+# (0x00406c75, effect_animation_load, the city screen's 0x0041bae0 and
+# their other calls); a city screen's animation loads with or without its
+# sounds.
+[unit_animation_release]
+address = 0x00406200
+args = ["ecx=units-art", "held-animation"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[unit_art_refresh]
+address = 0x00406120
+args = ["ecx=units-art"]
+returns = "none"
+level = "readable"
+
+[unit_art_load_animation]
+address = 0x004062a0
+args = ["ecx=units-art", "art-path", "held-animation", "span:0,31", "only-of:-1", "int32", "bool"]
+globals = { unit_type_art_vtable = "vtable:thiscall1@0x0,unit_art_read_ini@0x8,sprite_palette_part@0x18", sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", str_sound_library = "image" }
+evidence = { s2 = [0x004064f4, 0x00406c77], s3 = [0x004064e4, 0x00406c75] }
+returns = "none"
+level = "readable"
+
+[unit_set_worker_animation]
+address = 0x004068e0
+args = ["ecx=pointer", "move-unit", "move-job"]
+globals = { map = "map-world" }
+level = "readable"
+
+[unit_clear_worker_animation]
+address = 0x004069c0
+args = ["ecx=pointer", "move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "readable"
+
+[unit_refresh_art]
+address = 0x00406b40
+args = ["ecx=units-art", "refresh-unit"]
+globals = { map = "map-world", sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[animations_step]
+address = 0x00405fc0
+args = ["ecx=units-art", "step-seconds", "step-units", "step-count", "step-vector"]
+globals = { map = "map-world" }
+returns = "none"
+level = "readable"
+
+[player_fortify_unit_animations]
+address = 0x004f4ea0
+args = ["art-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "readable"
+
+[player_reset_unit_animations]
+address = 0x004f4f70
+args = ["art-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "readable"
+
+# Its world is a move's (art-player's), whose player it reads not.
+[units_set_animations]
+address = 0x0058ff50
+args = ["art-player"]
+globals = { map = "map-world" }
+returns = "none"
 level = "readable"
 
 # The std::list's erase and its iterator's postfix ++ (civ3/game/replay.cpp).

@@ -494,7 +494,7 @@ CIV3_CDECL(citizen_art_destroy) { return call_method(c, civ3_citizen_art_destruc
 // DataIOs, its population's, its citizens' list ended (each citizen
 // deleted), its buildings' entries freed and their DataIO's, then its own,
 // its item's vtable the list item's.
-CIV3_RECOMPILED(animation_destruct);
+CIV3_HAND_WRITTEN(animation_destruct);
 CIV3_THISCALL(city_base_destruct, 0) {
 	const civ3::City city(c, c.ecx);
 	city.io().vtable() = globals::city_base_vtable;

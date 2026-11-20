@@ -781,7 +781,7 @@ CIV3_ADAPTER(tile_base_has_road, civ3::tile::base::has_road);
 CIV3_ADAPTER(tile_base_get_overlays, civ3::tile::base::get_overlays);
 CIV3_ADAPTER(tile_base_clear_flags, civ3::tile::base::clear_flags);
 CIV3_ADAPTER(tile_base_set_flags, civ3::tile::base::set_flags);
-CIV3_ADAPTER(tile_base_set_resource, civ3::tile::base::set_resource);
+CIV3_ADAPTER(method_set_dword_at_8, civ3::tile::base::set_resource);
 CIV3_ADAPTER(tile_base_destruct, civ3::tile::base::destruct);
 CIV3_ADAPTER(tile_base_city_owner, civ3::tile::base::city_owner);
 CIV3_ADAPTER(tile_base_building_owner, civ3::tile::base::building_owner);

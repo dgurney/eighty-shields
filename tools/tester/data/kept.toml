@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "88ff0ac574e325dd449cede87ad29a442243ad3fcb41d27675739b9397f9fece" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "10fff1f98cdb97038b86411f1a7d1eabe325dd4cc6f1d693a22bdaca150e2594" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -145,6 +145,7 @@ animation_info_construct = { frame = [], registers = [] }
 animation_info_delete = { frame = [], registers = [] }
 animation_info_destruct = { frame = [], registers = [] }
 animation_list_delete = { frame = [], registers = [] }
+animation_load_sounds = { frame = [], registers = [] }
 animation_player_palette = { frame = [], registers = [] }
 animation_set_info = { frame = [], registers = [] }
 animation_set_position = { frame = [], registers = [] }
@@ -155,6 +156,7 @@ animation_sounds_release = { frame = [], registers = [] }
 animation_summary_construct = { frame = [], registers = [] }
 animation_summary_delete = { frame = [], registers = [] }
 animation_summary_destruct = { frame = [], registers = [] }
+animations_step = { frame = [], registers = [] }
 animator_add_message = { frame = [], registers = [] }
 animator_add_moving = { frame = [], registers = [] }
 animator_collect_units = { frame = [], registers = [] }
@@ -2531,6 +2533,7 @@ method_noop_2 = { frame = [], registers = [] }
 method_noop_3 = { frame = [], registers = [] }
 method_one = { frame = [], registers = [] }
 method_one_2 = { frame = [], registers = [] }
+method_set_dword_at_8 = { frame = [], registers = [] }
 method_this = { frame = [], registers = [] }
 method_this_from_surface = { frame = [], registers = [] }
 method_zero_1 = { frame = [], registers = [] }
@@ -2932,6 +2935,7 @@ player_find_enemy_near = { frame = [], registers = [] }
 player_first_deal_node = { frame = [], registers = [] }
 player_food_cost_factor = { frame = [], registers = [] }
 player_foreign_cities_on = { frame = [], registers = [] }
+player_fortify_unit_animations = { frame = [], registers = [] }
 player_free_arrays = { frame = [], registers = [] }
 player_free_landmass_arrays = { frame = [], registers = [] }
 player_free_unit_count = { frame = [], registers = [] }
@@ -3022,6 +3026,7 @@ player_research_income = { frame = [], registers = [] }
 player_research_name = { frame = [], registers = [] }
 player_research_turns = { frame = [], registers = [] }
 player_research_turns_text = { frame = [], registers = [] }
+player_reset_unit_animations = { frame = [], registers = [] }
 player_reveal_map = { frame = [], registers = [] }
 player_review_units = { frame = [], registers = [] }
 player_ring_of = { frame = [], registers = [] }
@@ -4239,7 +4244,6 @@ tile_base_has_road = { frame = [], registers = [] }
 tile_base_reset = { frame = [], registers = [] }
 tile_base_scalar_deleting_destructor = { frame = [], registers = [] }
 tile_base_set_flags = { frame = [], registers = [] }
-tile_base_set_resource = { frame = [], registers = [] }
 tile_base_set_terrain_at = { frame = [], registers = [] }
 tile_base_shields = { frame = [], registers = [] }
 tile_base_terrain = { frame = [], registers = [] }
@@ -4552,6 +4556,7 @@ unit_animate_cruise_missile = { frame = [], registers = [] }
 unit_animate_nuke_launch = { frame = [], registers = [] }
 unit_animate_paradrop = { frame = [], registers = [] }
 unit_animate_sdi = { frame = [], registers = [] }
+unit_animation_release = { frame = [], registers = [] }
 unit_army_bonus = { frame = [], registers = [] }
 unit_army_fighter = { frame = [], registers = [] }
 unit_army_type = { frame = [], registers = [] }
@@ -4567,9 +4572,11 @@ unit_art_init_lists = { frame = [], registers = [] }
 unit_art_init_tables = { frame = [], registers = [] }
 unit_art_initialize = { frame = [], registers = [] }
 unit_art_lengths_delete = { frame = [], registers = [] }
+unit_art_load_animation = { frame = [], registers = [] }
 unit_art_load_palettes = { frame = [], registers = [] }
 unit_art_names_delete = { frame = [], registers = [] }
 unit_art_palettes_delete = { frame = [], registers = [] }
+unit_art_refresh = { frame = [], registers = [] }
 unit_art_release_lists = { frame = [], registers = [] }
 unit_art_set_up = { frame = [], registers = [] }
 unit_art_sheets_delete = { frame = [], registers = [] }
@@ -4628,6 +4635,7 @@ unit_check_teleport_target = { frame = [], registers = [] }
 unit_choose_stealth_target = { frame = [], registers = [] }
 unit_clear_air_recon = { frame = [], registers = [] }
 unit_clear_orders = { frame = [], registers = [] }
+unit_clear_worker_animation = { frame = [], registers = [] }
 unit_colony_turn = { frame = [], registers = [] }
 unit_confirm_war = { frame = [], registers = [] }
 unit_construct = { frame = [], registers = [] }
@@ -4734,6 +4742,7 @@ unit_raid = { frame = [], registers = [] }
 unit_read = { frame = [], registers = [] }
 unit_rebase = { frame = [], registers = [] }
 unit_record_size = { frame = [], registers = [] }
+unit_refresh_art = { frame = [], registers = [] }
 unit_release_escorters = { frame = [], registers = [] }
 unit_rescue_captive = { frame = [], registers = [] }
 unit_retreat = { frame = [], registers = [] }
@@ -4767,6 +4776,7 @@ unit_set_leader_kind = { frame = [], registers = [] }
 unit_set_moving = { frame = [], registers = [] }
 unit_set_state = { frame = [], registers = [] }
 unit_set_target = { frame = [], registers = [] }
+unit_set_worker_animation = { frame = [], registers = [] }
 unit_shield_cost = { frame = [], registers = [] }
 unit_site_unclaimed = { frame = [], registers = [] }
 unit_skip_turn = { frame = [], registers = [] }
@@ -4813,6 +4823,7 @@ unit_wake_passengers = { frame = [], registers = [] }
 unit_work_simple_job = { frame = [], registers = [] }
 unit_write = { frame = [], registers = [] }
 units_load_art = { frame = [], registers = [] }
+units_set_animations = { frame = [], registers = [] }
 unread_dword_initialize = { frame = [], registers = [] }
 unread_spaceship_colors_initialize = { frame = [], registers = [] }
 unread_spaceship_ready_colors_initialize = { frame = [], registers = [] }

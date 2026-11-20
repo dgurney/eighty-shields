@@ -83,7 +83,7 @@ CIV3_HAND_WRITTEN(main_screen_select_unit);
 CIV3_HAND_WRITTEN(main_screen_center_on);
 CIV3_HAND_WRITTEN(main_screen_scroll_to);
 CIV3_HAND_WRITTEN(message_log_progress);
-CIV3_RECOMPILED(units_set_animations);
+CIV3_HAND_WRITTEN(units_set_animations);
 CIV3_HAND_WRITTEN(flush_paint_messages);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(popup_show);

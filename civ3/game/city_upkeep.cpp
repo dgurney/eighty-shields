@@ -22,8 +22,8 @@ CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(text_param_string);
-CIV3_RECOMPILED(unit_animation_release);
-CIV3_RECOMPILED(animation_set_position);
+CIV3_HAND_WRITTEN(unit_animation_release);
+CIV3_HAND_WRITTEN(animation_set_position);
 CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(main_gui_show_notice);
@@ -197,7 +197,7 @@ void animation_setup(rc::Cpu& c, City city, int32_t kind, bool random_start, uin
 	if (frames == 0) civ3::divide_error(c, "city_animation_setup");
 	a.frame() = drawn % frames;
 	// The original clears it through a 4-byte setter that the linker folded
-	// with tile_base_set_resource (0x00403cc0), of the object at its 4.
+	// with method_set_dword_at_8 (0x00403cc0), of the object at its 4.
 	a.queued_kind() = 0;
 }
 

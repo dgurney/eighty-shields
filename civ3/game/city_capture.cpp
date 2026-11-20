@@ -57,7 +57,7 @@ CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_HAND_WRITTEN(city_ctpg_construct);
 CIV3_HAND_WRITTEN(dataio_assign);
 CIV3_HAND_WRITTEN(citizen_update_resistance);
-CIV3_RECOMPILED(unit_animation_release);
+CIV3_HAND_WRITTEN(unit_animation_release);
 CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_HAND_WRITTEN(player_set_capital);
 CIV3_RECOMPILED(player_set_relation);

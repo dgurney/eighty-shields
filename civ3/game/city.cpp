@@ -21,7 +21,7 @@ CIV3_HAND_WRITTEN(bitmap_init);
 CIV3_HAND_WRITTEN(date_construct);
 CIV3_HAND_WRITTEN(year_to_turn);
 CIV3_HAND_WRITTEN(city_ctpg_init);
-CIV3_RECOMPILED(animation_construct);
+CIV3_HAND_WRITTEN(animation_construct);
 CIV3_HAND_WRITTEN(int_vector_resize);
 CIV3_HAND_WRITTEN(int_vector_insert);
 CIV3_HAND_WRITTEN(int_vector_size);

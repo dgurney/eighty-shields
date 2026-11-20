@@ -298,13 +298,15 @@ pub const CIV_GUEST: &[(&str, Option<i64>)] = &[("thiscall1", None)];
 // The kinds that make a world, before those that take from it.
 const FIRST: &[&str] = &["query-unit", "query-bombarder", "query-unit-or-null", "query-opponent-ref", "battle-unit", "query-unit-type", "query-game-setup", "query-at-x"];
 // The kinds of unit_move whose worlds are a move's.
-pub const MOVE_WORLDS: [&str; 29] = [
+pub const MOVE_WORLDS: [&str; 32] = [
     "move-game", "move-unit", "move-unit-item", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map",
     "move-tile", "move-city", "finder", "move-colony", "move-airbase", "move-radar-tower", "move-outpost", "found-unit", "found-owner",
     "found-city", "found-tile", "found-game", "found-map", "capture-owner", "capture-loser", "capture-city", "capture-citizen",
     "flip-city", "leader-unit", "production-city",
     // A trespasser's bounce moves it (territory.cpp, unit_move), which reads its animation.
     "bounce-player",
+    // The units' animations' resets and steps (civ3/engine/unit_art.cpp), which read them.
+    "art-player", "refresh-unit", "step-units",
 ];
 // The kinds of unit_move whose worlds are the founding's and the AI's.
 pub const FOUND_WORLDS: [&str; 9] = [

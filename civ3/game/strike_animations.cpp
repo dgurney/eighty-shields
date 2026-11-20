@@ -23,15 +23,15 @@ CIV3_RECOMPILED(unit_update_strike_sight);
 CIV3_RECOMPILED(unit_animate_move);
 CIV3_HAND_WRITTEN(map_direction);
 CIV3_HAND_WRITTEN(int_vector_insert);
-CIV3_RECOMPILED(animation_construct);
-CIV3_RECOMPILED(animation_destruct);
-CIV3_RECOMPILED(animation_has_launch);
-CIV3_RECOMPILED(animation_show_attack_once);
-CIV3_RECOMPILED(animation_complete);
-CIV3_RECOMPILED(unit_art_load_animation);
+CIV3_HAND_WRITTEN(animation_construct);
+CIV3_HAND_WRITTEN(animation_destruct);
+CIV3_HAND_WRITTEN(animation_has_launch);
+CIV3_HAND_WRITTEN(animation_show_attack_once);
+CIV3_HAND_WRITTEN(animation_complete);
+CIV3_HAND_WRITTEN(unit_art_load_animation);
 CIV3_RECOMPILED(animation_play_sound);
-CIV3_RECOMPILED(unit_animation_release);
-CIV3_RECOMPILED(animation_set_position);
+CIV3_HAND_WRITTEN(unit_animation_release);
+CIV3_HAND_WRITTEN(animation_set_position);
 
 namespace {
 

@@ -452,8 +452,23 @@ const FIRST: &[&str] = &[
     "move-unit", "move-game", "move-unit-item", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile",
     "move-city", "production-city", "move-colony", "move-airbase", "move-radar-tower", "move-outpost", "found-unit", "found-owner",
     "found-city", "found-tile", "found-game", "found-map", "capture-owner", "capture-loser", "capture-city", "capture-citizen",
-    "flip-city", "leader-unit", "finder",
+    "flip-city", "leader-unit", "finder", "art-player", "refresh-unit", "step-units",
 ];
+
+/// refresh-unit's: a move's, and the art's slots, its delete and the INI's path at its 4.
+static REFRESH_GUESTS: LazyLock<Vec<(&'static str, Option<i64>)>> = LazyLock::new(|| {
+    let mut out = MOVE_GUESTS.clone();
+    for g in ["thiscall1", "sprite_palette_part"] {
+        if !out.iter().any(|(n, _)| *n == g) {
+            out.push((g, None));
+        }
+    }
+    out
+});
+
+/// The count of animations_step's units (step-units').
+#[derive(Clone, Copy)]
+struct StepUnits(i64);
 
 /// GUESTS' move-unit: the commands' and what the moves add, the player's slots that answer and the
 /// civilizations' name getters.
@@ -4897,6 +4912,72 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
         return capture_value(cx, base, edge);
     }
     match base {
+        // The units' animations' worlds (civ3/engine/unit_art.cpp): a move's world, its units as large as the
+        // game's (MOVE_WORLDS).
+        "art-player" => {
+            // The player whose units' animations a turn's start and end reset: the world's unit's owner mostly.
+            let u = make_world(cx, edge)?;
+            return Ok(if cx.rng.random() < 0.7 { read32(cx.st, u + 0x34) } else { cx.rng.randrange_to(PLAYERS) });
+        }
+        "refresh-unit" => {
+            // A unit whose art the turn's era change may refresh (unit_refresh_art): its animation's art a unit
+            // type's art that gives its INI's path (slot 0x18, at its 4) and that it holds (one of its users) now and
+            // then; the path that the scenario's unit_animation_path writes to temp_str, its art's or another.
+            let u = make_world(cx, edge)?;
+            let art = place(cx, &vec![0u8; 0x220])?;
+            let vtable = place(cx, &le_words([entry(cx, "thiscall1"), 0, 0, 0, 0, 0, entry(cx, "sprite_palette_part")]))?;
+            let name: &[u8] = b"Art\\Units\\Warrior\\Warrior.INI\0";
+            let path = place(cx, name)?;
+            cx.st.write32(art, vtable);
+            cx.st.write32(art + 4, path);
+            let holds = cx.rng.random() < 0.6;
+            cx.st.write32(art + 0x20C, if holds { cx.rng.randrange(1, 4) } else { 0 });
+            cx.st.write32(u + 0x27C + 0xE4, art);
+            cx.st.write(u + 0x27C + 0x111, &[u8::from(holds)]);
+            // Its kinds' sounds none, as an animation whose art loaded without them (animation_load_sounds).
+            cx.st.write(u + 0x27C + 0x138, &[0u8; 4 * 19]);
+            let other: &[u8] = b"Art\\Units\\Warrior\\Warrior2.INI\0";
+            let text = if cx.rng.random() < 0.4 { name } else { other };
+            cx.st.write(cx.places["temp_str"], text);
+            return Ok(u);
+        }
+        "step-units" => {
+            // The units the animator steps (animations_step's array): the world's units of the unit list, each
+            // animation's slot 4 its step; and the animator's marker, which it steps first.
+            make_world(cx, edge)?;
+            let units = civ3_gen_units::finds::list_items(cx, "unit_list");
+            for u in &units {
+                let vtable = place(cx, &le_words([0, entry(cx, "thiscall1")]))?;
+                cx.st.write32(u + 0x27C, vtable);
+            }
+            let vtable = place(cx, &le_words([0, entry(cx, "thiscall1")]))?;
+            cx.st.write32(cx.places["animator"] + 0x193C, vtable);
+            cx.ctx.set(StepUnits(units.len() as i64));
+            return place(cx, &le_words(units.iter().copied()));
+        }
+        "step-count" => return Ok(cx.ctx.get::<StepUnits>().map_or(0, |s| s.0)),
+        "step-vector" => {
+            // The animator's vector of animations (its 0x18dc): none, or a few that hold their art or not, each
+            // animation's slot 4 its step.
+            let n = cx.rng.randrange_to(4);
+            let mut anims = Vec::new();
+            for _ in 0..n {
+                let a = place(cx, &vec![0u8; 0x188])?;
+                let vtable = place(cx, &le_words([0, entry(cx, "thiscall1")]))?;
+                cx.st.write32(a, vtable);
+                cx.st.write(a + 0x111, &[cx.rng.choice(&[0u8, 1])]);
+                anims.push(a);
+            }
+            let first = if n == 0 && cx.rng.random() < 0.5 { 0 } else { place(cx, &le_words(anims.iter().copied()).iter().copied().chain([0u8; 4]).collect::<Vec<u8>>())? };
+            let last = if first == 0 { 0 } else { first + 4 * n };
+            return place(cx, &le_words([0, first, last, last]));
+        }
+        "step-seconds" => {
+            // The seconds since the last step, a float: a frame's, a slow one's, and those past the half second
+            // that takes the default step.
+            let v: f32 = *cx.rng.choice_ref(&[0.0f32, 0.016, 0.033, 0.1, 0.5, 0.51, 1.0, 3.0]);
+            return Ok(i64::from(v.to_bits()));
+        }
         "flip-city" => return flip(cx, edge),
         "move-unit" | "move-game" | "move-unit-item" => {
             let u = make_world(cx, edge)?;
@@ -5614,6 +5695,12 @@ pub fn module() -> Module {
         name: "unit_move",
         kinds: vec![
             world("move-unit", 4),
+            world("art-player", 1),
+            KindDecl::new("refresh-unit", 1).guests(&REFRESH_GUESTS).wide(),
+            KindDecl::new("step-units", 1).guests(&REFRESH_GUESTS).wide(),
+            KindDecl::new("step-count", 1).wide(),
+            KindDecl::new("step-vector", 1).wide(),
+            KindDecl::new("step-seconds", 1).wide(),
             world("move-unit-item", 4),
             world("move-game", 4),
             world("strike-unit", 4),

@@ -449,7 +449,7 @@ CIV3_NATIVE(thiscall, civ3::tile::base::has_road, tile_base_has_road);
 CIV3_NATIVE(thiscall, civ3::tile::base::get_overlays, tile_base_get_overlays);
 CIV3_NATIVE(thiscall, civ3::tile::base::clear_flags, tile_base_clear_flags);
 CIV3_NATIVE(thiscall, civ3::tile::base::set_flags, tile_base_set_flags);
-CIV3_NATIVE(thiscall, civ3::tile::base::set_resource, tile_base_set_resource);
+CIV3_NATIVE(thiscall, civ3::tile::base::set_resource, method_set_dword_at_8);
 CIV3_NATIVE(thiscall, civ3::tile::base::city_owner, tile_base_city_owner);
 CIV3_NATIVE(thiscall, civ3::tile::base::building_owner, tile_base_building_owner);
 CIV3_NATIVE(thiscall, civ3::tile::base::set_terrain_at, tile_base_set_terrain_at);

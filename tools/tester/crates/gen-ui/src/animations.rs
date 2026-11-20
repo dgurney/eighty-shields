@@ -96,7 +96,9 @@ pub fn unit_type_art(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let mut counts = Vec::with_capacity(KINDS as usize);
     for k in 0..KINDS {
         // The idle kind (1) always has its FLC, as every unit's INI names one; the others mostly.
-        let has = k == 1 || match edge {
+        // The sounds' load asks unit_type_art_has, whose stub answers either way: there every kind has its
+        // FLC, so that each answer is one of a real art's.
+        let has = k == 1 || cx.ctx.function == "animation_load_sounds" || match edge {
             Some(0) => false,
             Some(1) => true,
             _ => cx.rng.random() < 0.6,
@@ -107,6 +109,21 @@ pub fn unit_type_art(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             player_at(cx, flc, p)?;
             // Deleted through its slot 0 by the art's end.
             write_table(cx, flc, &[(0, "thiscall1")])?;
+            // Its data and header, as its open leaves them (a frame's milliseconds a direction, its frames
+            // in each, at least one), or none, as its close leaves them.
+            if cx.rng.random() < 0.8 {
+                let mut header = vec![0u8; 0x80];
+                let frames = cx.rng.randrange(1, 21) as u16;
+                header[0x62..0x64].copy_from_slice(&frames.to_le_bytes());
+                let ms = (cx.rng.choice(&[33, 50, 100]) * i64::from(frames)) as u32;
+                header[0x6C..0x70].copy_from_slice(&ms.to_le_bytes());
+                let h = place_bytes(cx, &header)?;
+                cx.st.write(flc + 0x44, &d(h));
+                cx.st.write(flc + 0x58, &d(h));
+            } else {
+                cx.st.write(flc + 0x44, &d(0));
+                cx.st.write(flc + 0x58, &d(0));
+            }
             flcs.push(flc);
             let ms = cx.rng.choice(&[33, 50, 66, 100, 125, 200]);
             lengths.push(ms as f32 * 0.001f32);
@@ -174,6 +191,11 @@ pub fn unit_type_art(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 }
 
 pub fn animation_object(cx: &mut Cx, edge: Option<usize>, with_art: bool) -> R<i64> {
+    animation_with(cx, edge, with_art, None)
+}
+
+/// An animation (animation-object's), its art `art` where given.
+fn animation_with(cx: &mut Cx, edge: Option<usize>, with_art: bool, art: Option<i64>) -> R<i64> {
     let a = place(cx, ANIMATION_SIZE)?;
     let bytes = cx.rng.randbytes(ANIMATION_SIZE as usize);
     cx.st.write(a, &bytes);
@@ -202,7 +224,11 @@ pub fn animation_object(cx: &mut Cx, edge: Option<usize>, with_art: bool) -> R<i
     let attached = !matches!(edge, Some(0)) && cx.rng.random() < 0.7;
     player_at(cx, a + 0x58, attached)?;
     player_at(cx, a + 0x9C, false)?;
-    let art = if with_art || cx.rng.random() < 0.7 { unit_type_art(cx, edge)? } else { 0 };
+    let art = match art {
+        Some(a) => a,
+        None if with_art || cx.rng.random() < 0.7 => unit_type_art(cx, edge)?,
+        None => 0,
+    };
     cx.st.write(a + 0xE4, &d(art));
     for k in 0..KINDS {
         let s = if edge == Some(0) || cx.rng.random() < 0.6 { 0 } else { sound(cx)? };
@@ -278,14 +304,36 @@ fn units_art(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let p = if edge == Some(0) || cx.rng.random() < 0.4 { 0 } else { palette(cx)? };
         cx.st.write(at + 4 + 4 * k, &d(p));
     }
+    // The arts it loaded (a unit type's art each: its slot 0 deletes it, its slot 0x18 gives the INI's
+    // path at its 4, as method_dword_at_4 does), each with its users; one that no animation holds is
+    // also in the released list, with the refreshes left before it is freed.
     let n = if edge == Some(0) { 0 } else { cx.rng.randrange_to(4) };
     let mut arts = Vec::with_capacity(n as usize);
-    for _ in 0..n {
-        arts.push(object(cx, &[(0, "thiscall1")])?);
+    let mut names = Vec::with_capacity(n as usize);
+    let mut released = Vec::new();
+    for k in 0..n {
+        let art = place(cx, ART_SIZE)?;
+        let bytes = cx.rng.randbytes(ART_SIZE as usize);
+        cx.st.write(art, &bytes);
+        write_table(cx, art, &[(0, "thiscall1"), (0x18, "sprite_palette_part")])?;
+        let name = format!("Art\\Units\\Unit{k}\\Unit{k}.INI").into_bytes();
+        let path = string(cx, &name)?;
+        cx.st.write(art + 4, &d(path));
+        // Its FLCs by kind none (a table of nulls, its sounds' paths none).
+        cx.st.write(art + 0x188, &vec![0u8; 4 * KINDS as usize]);
+        cx.st.write(art + 0x138, &words(&[cx.places["unit_art_flcs_vtable"], art + 0x188, KINDS, KINDS]));
+        let held = cx.rng.random() < 0.6;
+        let (users, countdown) = if held { (cx.rng.randrange(1, 4), 0) } else { (0, cx.rng.randrange(1, 11)) };
+        cx.st.write(art + 0x20C, &words(&[users, countdown]));
+        if !held {
+            released.push(art);
+        }
+        arts.push(art);
+        names.push(name);
     }
-    let released: Vec<i64> = arts.iter().copied().filter(|_| cx.rng.random() < 0.5).collect();
     list_at(cx, at + 0x90, &released)?;
     list_at(cx, at + 0x9C, &arts)?;
+    cx.ctx.set(UnitsArtWorld { arts, names });
     let palettes = art_list(cx, true)?;
     cx.st.write(cx.places["unit_art_palettes"], &d(palettes));
     let sheets = art_list(cx, false)?;
@@ -297,6 +345,36 @@ fn units_art(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 
 #[derive(Clone)]
 struct ListNodes(Vec<i64>);
+
+/// The arts the units' art loaded, and their INIs' paths.
+#[derive(Clone)]
+struct UnitsArtWorld {
+    arts: Vec<i64>,
+    names: Vec<Vec<u8>>,
+}
+
+/// An animation that holds one of the units' art's arts (one whose users are not 0), or that holds
+/// none, its art one of those or a unit type's art of its own.
+fn held_animation(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let world = cx.ctx.get::<UnitsArtWorld>().cloned().expect("a held-animation needs a units-art before it");
+    let mut held = Vec::new();
+    for art in &world.arts {
+        if word(cx, art + 0x20C) > 0 {
+            held.push(*art);
+        }
+    }
+    let holds = !held.is_empty() && edge != Some(0) && cx.rng.random() < 0.8;
+    let art = if holds {
+        *cx.rng.choice_ref(&held)
+    } else if !world.arts.is_empty() && cx.rng.random() < 0.5 {
+        *cx.rng.choice_ref(&world.arts)
+    } else {
+        unit_type_art(cx, None)?
+    };
+    let a = animation_with(cx, edge, false, Some(art))?;
+    cx.st.write(a + 0x111, &[u8::from(holds)]);
+    Ok(a)
+}
 
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
     hold_allocations(cx);
@@ -377,6 +455,18 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             cx.st.write(it, &d(node));
             it
         }
+        "held-animation" => held_animation(cx, edge)?,
+        // An art's INI's path as the callers of unit_art_load_animation give it: one the units' art has
+        // loaded, in a buffer of its own, or another.
+        "art-path" => {
+            let world = cx.ctx.get::<UnitsArtWorld>().cloned().expect("an art-path needs a units-art before it");
+            let name = if !world.names.is_empty() && edge != Some(0) && cx.rng.random() < 0.6 {
+                cx.rng.choice_ref(&world.names).clone()
+            } else {
+                b"Art\\Units\\Other\\Other.INI".to_vec()
+            };
+            string(cx, &name)?
+        }
         "animation-kind" => edge_or_randrange(cx, edge, KINDS) as i64,
         _ => unreachable!("animations: {}", k.base),
     };
@@ -387,13 +477,15 @@ pub fn module() -> Module {
     let kinds = vec![
         KindDecl::new("animation-memory", 1),
         kind("animation-object", 2, &["thiscall1"]),
-        kind("animation-with-art", 2, &["thiscall1"]),
+        kind("animation-with-art", 2, &["thiscall1", "sound_amb_load", "sound_amb_type"]),
         kind("unit-type-art", 2, &["thiscall1"]),
         KindDecl::new("flc-player", 1),
         kind("move-summary", 5, &["thiscall1"]),
         KindDecl::new("art-memory", 1),
-        kind("units-art", 1, &["thiscall0", "thiscall1"]),
+        kind("units-art", 1, &["thiscall0", "thiscall1", "sprite_palette_part"]).wide(),
         KindDecl::new("units-art-memory", 1),
+        kind("held-animation", 2, &["thiscall1"]).wide(),
+        KindDecl::new("art-path", 2),
         KindDecl::new("ptr-list", 1),
         KindDecl::new("ptr-list-element", 3),
         KindDecl::new("ptr-list-iterator", 3),

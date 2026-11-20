@@ -22,7 +22,7 @@ CIV3_HAND_WRITTEN(surface_draw_text_in_rect);
 CIV3_HAND_WRITTEN(sprite_construct);
 CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_RECOMPILED(unit_art_load_animation);
+CIV3_HAND_WRITTEN(unit_art_load_animation);
 
 namespace civ3::ui {
 

@@ -65,7 +65,7 @@ CIV3_HAND_WRITTEN(palace_earn_upgrade);
 CIV3_HAND_WRITTEN(initialize_map_music);
 CIV3_HAND_WRITTEN(advisor_close);
 CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_RECOMPILED(unit_refresh_art);
+CIV3_HAND_WRITTEN(unit_refresh_art);
 CIV3_HAND_WRITTEN(map_sea_direction);
 CIV3_HAND_WRITTEN(player_city_for_message);
 CIV3_HAND_WRITTEN(is_multiplayer);

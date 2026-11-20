@@ -47,7 +47,7 @@ struct FlcHeaderLayout {
 	uint16_t top;                      // 0x66
 	uint16_t sprite_width;             // 0x68, the frame's width and height in a made-up header
 	uint16_t sprite_height;            // 0x6a
-	uint32_t civ3_6c;                  // 0x6c
+	uint32_t direction_ms;             // 0x6c, the milliseconds a direction's frames take: a unit's art's frame lasts this / frames_per_direction
 	uint32_t direction_mask;           // 0x70, the directions the file has, by bit; 0 for all
 	uint8_t reserved2[0x80 - 0x74];    // 0x74
 };
@@ -73,7 +73,7 @@ static_assert(sizeof(FlcHeaderLayout) == 0x80);
 struct FlcHeader : View<FlcHeader, FlcHeaderLayout> {
 	using View::View;
 	CIV3_FIELDS(size, magic, frames, width, height, depth, creator, oframe1, civ3_58, civ3_5c, directions,
-	            frames_per_direction, left, top, sprite_width, sprite_height, direction_mask)
+	            frames_per_direction, left, top, sprite_width, sprite_height, direction_ms, direction_mask)
 
 	static constexpr uint16_t flc_magic = 0xaf12;
 	static constexpr uint32_t civ3_creator = 0xf1f1f2f2;
