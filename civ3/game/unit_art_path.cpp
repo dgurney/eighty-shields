@@ -3,6 +3,7 @@
 // Text\PediaIcons.txt, ANIMNAME_<the type's Civilopedia entry>_<the era's>,
 // else without the era. A king's or a flag unit's on a holiday is the
 // holiday's folder where its INI is there.
+#include "platform/timer.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/era.h"
 #include "civ3/game/biq/unit_type.h"
@@ -63,7 +64,7 @@ CIV3_THISCALL(scenario_unit_art_path, 4) {
 	uint32_t folder = 0;
 	if (unit_type::has_ability(c, t, UnitType::king) || unit_type::has_ability(c, t, UnitType::flag_unit)) {
 		const uint32_t time = c.esp - 0x10;
-		civ3::import_at(c, depth, civ3::imports::GetLocalTime, {time});
+		platform::timer::local_time(c, time);
 		folder = holiday_folder(c, rc::rd16(c.mem, time + 2), rc::rd16(c.mem, time + 6));
 		if (folder) {
 			ini_path(c, out_at, folder);

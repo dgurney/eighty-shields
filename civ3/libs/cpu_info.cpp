@@ -13,10 +13,11 @@
 // keeps: in deterministic mode each one advances the virtual clock, which
 // the play time in every saved game is read from.
 
+#include "platform/timer.h"
 #include "civ3/override.h"
 
 CIV3_CDECL(cpu_info) {
 	if (!A(1)) return 0;
-	for (int k = 0; k < 2; ++k) civ3::call_import(c, civ3::imports::Sleep, {0});
+	for (int k = 0; k < 2; ++k) platform::timer::sleep(c, 0);
 	return 1;
 }

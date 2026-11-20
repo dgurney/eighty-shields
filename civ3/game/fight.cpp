@@ -6,6 +6,7 @@
 // abilities and the network state
 // again and again; those read only and are asked where it asks them.
 
+#include "platform/timer.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/experience.h"
@@ -121,7 +122,7 @@ struct Battle {
 		civ3::method_at(c, depth, civ3_animator_play_unit, civ3::globals::animator,
 		                {u.addr, static_cast<uint32_t>(kind), 0});
 	}
-	void sleep(uint32_t ms) { civ3::import_at(c, depth, civ3::imports::Sleep, {ms}); }
+	void sleep(uint32_t ms) { platform::timer::sleep(c, ms); }
 	// The animation's next kind (set through a function that the tile's
 	// set_resource shares, which writes the field).
 	static void set_kind(const Unit& u, int32_t kind) { u.animation().queued_kind() = kind; }

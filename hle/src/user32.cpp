@@ -14,7 +14,7 @@
 #include "hle/user.h"
 
 #include "hle/autotest.h"
-#include "hle/clock.h"
+#include "platform/clock.h"
 #include "platform/cp1252.h"
 #include "platform/keyboard.h"
 #include "platform/touch.h"
@@ -498,13 +498,13 @@ void touch_mouse(const std::vector<SDL_Event>& evs) {
 	}
 }
 
-// When a touch event happened, on hle::clock: a stall in the game's pumping
+// When a touch event happened, on platform::clock: a stall in the game's pumping
 // must not make a quick tap a long press, nor a long press a tap. In
 // deterministic mode the virtual clock's now, so that host timing stays out of
 // the session (scripted touches are handled as they are pushed).
 uint64_t touch_event_us(const SDL_Event& ev) {
-	const uint64_t now = clock::now_us();
-	if (clock::deterministic() || !ev.common.timestamp) return now;
+	const uint64_t now = platform::clock::now_us();
+	if (platform::clock::deterministic() || !ev.common.timestamp) return now;
 	const uint64_t host = SDL_GetTicksNS();
 	const uint64_t age = host > ev.common.timestamp ? (host - ev.common.timestamp) / 1000 : 0;
 	return now > age ? now - age : 0;
@@ -516,7 +516,7 @@ void touch_tick() {
 	// deadline (a lift that makes this a tap): it decides at its own time first.
 	if (SDL_HasEvents(SDL_EVENT_FINGER_DOWN, SDL_EVENT_FINGER_CANCELED)) return;
 	std::vector<SDL_Event> out;
-	platform::touch::tick(clock::now_us(), out);
+	platform::touch::tick(platform::clock::now_us(), out);
 	touch_mouse(out);
 }
 
@@ -550,7 +550,7 @@ void save_screenshot() {
 	if (autotest::save_screenshot(host.string())) platform::vfs::written(guest); // it reports failures itself
 }
 
-// A watched session (clock::watching) takes its input from its script alone,
+// A watched session (platform::clock::watching) takes its input from its script alone,
 // so it stays the session it replays.
 bool host_input(const SDL_Event& ev) {
 	switch (ev.type) {
@@ -575,7 +575,7 @@ void handle_event(const SDL_Event& in) {
 	if (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_KEY_UP) platform::keyboard::translate(ev.key);
 	if (display::handle_event(ev)) return; // Alt+Enter
 	if (overlay::handle_event(ev)) return;
-	if (clock::watching() && host_input(ev)) return;
+	if (platform::clock::watching() && host_input(ev)) return;
 	switch (ev.type) {
 	case SDL_EVENT_KEY_DOWN:
 		if (ev.key.key == SDLK_F12) { // the screenshot key never reaches the game
@@ -694,14 +694,14 @@ void write_msg(uint32_t p, const Msg& m) {
 // Blocks the main thread until a message may be available.
 void wait_for_input(const rc::Cpu& c, uint32_t tid) {
 	autotest::wait_begin(c);
-	if (clock::deterministic()) {
+	if (platform::clock::deterministic()) {
 		// Nothing to do until the next timer or scripted input: jump there.
-		const uint64_t now = clock::now_us();
+		const uint64_t now = platform::clock::now_us();
 		uint64_t next = now + 16000;
 		const uint64_t user_due = next_timer_due(tid);
 		if (user_due != UINT64_MAX) next = std::min(next, user_due * 1000);
 		next = std::min({next, timers::next_due_us(), autotest::next_due_us(), platform::touch::deadline_us()});
-		clock::advance_us(next > now ? next - now : 1000);
+		platform::clock::advance_us(next > now ? next - now : 1000);
 		pump_host_events();
 		display::present();
 		autotest::wait_end();
@@ -712,7 +712,7 @@ void wait_for_input(const rc::Cpu& c, uint32_t tid) {
 	int32_t wait = due <= t ? 0 : static_cast<int32_t>(std::min<uint64_t>(due - t, 16));
 	// A long press comes due with the finger still, so with no event to wake for.
 	if (const uint64_t touch_due = platform::touch::deadline_us(); touch_due != UINT64_MAX) {
-		const uint64_t now = clock::now_us();
+		const uint64_t now = platform::clock::now_us();
 		wait = std::min<int32_t>(wait, touch_due <= now ? 0 : static_cast<int32_t>((touch_due - now + 999) / 1000));
 	}
 	SDL_Event ev;
@@ -738,7 +738,7 @@ constexpr uint64_t kSpinUs = 100;
 thread_local uint64_t g_last_empty_poll_us = 0;
 
 bool pace_empty_poll() {
-	if (clock::deterministic() || clock::now_us() - g_last_empty_poll_us >= kSpinUs) return false;
+	if (platform::clock::deterministic() || platform::clock::now_us() - g_last_empty_poll_us >= kSpinUs) return false;
 	SDL_Event ev;
 	if (!SDL_WaitEventTimeout(&ev, 1)) return false;
 	handle_event(ev);
@@ -834,7 +834,7 @@ uint32_t create_window(uint32_t exstyle, uint32_t cls_p, uint32_t title_p, uint3
 		display::init();
 		display::set_title(title.c_str());
 		// Not the watcher's Num Lock: a headless run has none on.
-		if (!clock::watching()) sync_lock_keys();
+		if (!platform::clock::watching()) sync_lock_keys();
 	}
 	// CREATESTRUCTA for WM_NCCREATE/WM_CREATE.
 	const uint32_t cs = galloc(48);
@@ -1618,10 +1618,10 @@ bool peek(rc::Cpu& c, Message& out, uint32_t window, uint32_t first, uint32_t la
 		// animated end-of-game screens poll keys and mouse separately.
 		if (input) {
 			hle::autotest::polled(c);
-			g_last_empty_poll_us = hle::clock::now_us();
+			g_last_empty_poll_us = platform::clock::now_us();
 		}
 		// Polling loops must see time pass for their timers to ever fire.
-		hle::clock::advance_us(100);
+		platform::clock::advance_us(100);
 		return false;
 	}
 	if (remove && (m.message == WM_KEYDOWN || m.message == WM_SYSKEYDOWN)) g_last_keydown = m;

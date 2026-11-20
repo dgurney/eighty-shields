@@ -8,6 +8,7 @@
 // id), 0xd0 (pressed: id), 0xd4 (clicked: id) and 0xd8 (state: id, state).
 // Its event hooks 14 and 24 to 27 are told, through their slot 0x1c, of the
 // pointer entering, of a press repeated, of a release, a press and a click.
+#include "platform/timer.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
@@ -370,7 +371,7 @@ CIV3_THISCALL(button_release, 2) {
 	if (!parent_of(self)) return c.eax;
 	civ3::call_method(c, civ3_timer_stop, self.repeat_timer().addr);
 	const uint32_t held = civ3::call_import(c, civ3::imports::timeGetTime) - self.pressed_at();
-	if (held < self.min_press()) civ3::call_import(c, civ3::imports::Sleep, {self.min_press() - held});
+	if (held < self.min_press()) platform::timer::sleep(c, self.min_press() - held);
 	if (self.pressed() != 1) return c.eax;
 	self.pressed() = 0;
 	tell_hook(c, self, hook_release);

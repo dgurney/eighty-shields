@@ -1,5 +1,6 @@
 // The screens' start-up (civ3/include/civ3/ui/screens_start_up.h).
 
+#include "platform/timer.h"
 #include "civ3/ui/screens_start_up.h"
 
 #include <cstring>
@@ -86,7 +87,7 @@ void main_screen_init(rc::Cpu& c, MainScreen self) {
 }
 
 void animator_init(rc::Cpu& c, Animator self) {
-	call_import(c, imports::QueryPerformanceFrequency, {self.frequency().addr});
+	platform::timer::frequency(c, self.frequency().addr);
 }
 
 void advisors_init(rc::Cpu& c, AdvisorsForm self) {

@@ -1,6 +1,6 @@
 // KERNEL32: process, environment, modules, errors and diagnostics.
 
-#include "hle/clock.h"
+#include "platform/clock.h"
 #include "hle/hle.h"
 #include "hle/objects.h"
 #include "platform/vfs.h"
@@ -85,7 +85,7 @@ uint32_t make_vtable(std::initializer_list<rc::HostFn> slots, const char* name) 
 
 const Paths& paths() { return g_paths; }
 void set_paths(Paths p) { g_paths = std::move(p); }
-uint64_t ticks_ms() { return clock::now_us() / 1000; }
+uint64_t ticks_ms() { return platform::clock::now_us() / 1000; }
 
 uint32_t copy_out(uint32_t buf, uint32_t size, std::string_view s) {
 	if (!buf || !size) return 0;

@@ -52,7 +52,7 @@
 #include "prefix.h"
 #include "profile.h"
 
-#include "hle/clock.h"
+#include "platform/clock.h"
 #include "hle/display.h"
 #include "hle/hle.h"
 #include "hle/user.h"
@@ -441,7 +441,7 @@ const char* cursor_name(uint32_t idc) {
 // frame pointers, so they name the screen's modal loop and what opened it),
 // and the cursor.
 std::string report() {
-	const uint64_t now = clock::now_us();
+	const uint64_t now = platform::clock::now_us();
 	char buf[160];
 	std::string s = "t=" + std::to_string(now / 1000);
 	if (const uint64_t idle = idle_us(now); idle || (g_idle.waiting && g_idle.since_us != UINT64_MAX)) {
@@ -468,7 +468,7 @@ std::string report() {
 // Scripted input ends an idle stretch: the game is busy until it looks for input again.
 void input_queued() {
 	g_idle.since_us = UINT64_MAX;
-	g_idle.last_us = clock::now_us();
+	g_idle.last_us = platform::clock::now_us();
 }
 
 void push_mouse(int sx, int sy, int button, bool down, bool move_only) {
@@ -594,7 +594,7 @@ void set_nonblocking(int fd) {
 // session's log can replay it as a plain wait that ends at the same moment.
 void cancel() {
 	if (!g_active || g_active->cancel_ms) return control_answer("ok nothing to cancel");
-	g_active->cancel_ms = (clock::now_us() - g_active->start_us) / 1000 + 1;
+	g_active->cancel_ms = (platform::clock::now_us() - g_active->start_us) / 1000 + 1;
 	control_answer("ok");
 }
 
@@ -707,7 +707,7 @@ void finish(const Step& st, uint64_t start_us, bool ok, const std::string& resul
 
 void start(Step st) {
 	st.profile_start = profile::stamp();
-	const uint64_t now = clock::now_us();
+	const uint64_t now = platform::clock::now_us();
 	RC_INFO("autotest: %s (%s)", st.line.c_str(), report().c_str());
 	if (st.wait != Wait::None) {
 		Active a{std::move(st), now, {}, now, now};
@@ -845,7 +845,7 @@ void start(Step st) {
 
 // Whether the running wait is over (and finished).
 bool wait_over(Active& a) {
-	const uint64_t now = clock::now_us();
+	const uint64_t now = platform::clock::now_us();
 	const Step& st = a.st;
 	bool done = false;
 	switch (st.wait) {
@@ -968,7 +968,7 @@ void tick() {
 			continue;
 		}
 		if (g_steps.empty()) {
-			if (!control || !clock::deterministic()) return;
+			if (!control || !platform::clock::deterministic()) return;
 			control_block();
 		}
 		std::string suffix;
@@ -992,13 +992,13 @@ uint64_t next_due_us() {
 		return g_active->start_us + ms * 1000;
 	}
 	if (g_steps.empty()) return UINT64_MAX;
-	return g_steps.front().timed ? g_steps.front().at * 1000 : clock::now_us();
+	return g_steps.front().timed ? g_steps.front().at * 1000 : platform::clock::now_us();
 }
 
 namespace {
 
 void looked(const rc::Cpu& c) {
-	const uint64_t now = clock::now_us();
+	const uint64_t now = platform::clock::now_us();
 	if (g_idle.since_us == UINT64_MAX || now - g_idle.last_us > kBusyGapUs || user::cursor_id() == kIdcWait)
 		g_idle.since_us = now;
 	g_idle.last_us = now;
@@ -1025,7 +1025,7 @@ void wait_begin(const rc::Cpu& c) {
 
 void wait_end() {
 	g_idle.waiting = false;
-	g_idle.last_us = clock::now_us();
+	g_idle.last_us = platform::clock::now_us();
 }
 
 void polled(const rc::Cpu& c) { looked(c); }

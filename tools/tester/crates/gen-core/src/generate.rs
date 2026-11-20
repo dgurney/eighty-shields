@@ -146,6 +146,7 @@ pub struct Gen<'a> {
     pub image: ImageData,
     pub infos: HashMap<i64, Arc<FunctionInfo>>,
     pub exposure: Exposure<'a>,
+    other_import_slots: HashMap<i64, i64>,
     depths: Depths<'a>,
     by_game_entry: HashSet<u32>,
     world_stubbed: HashSet<u32>,
@@ -439,7 +440,15 @@ impl<'a> Gen<'a> {
 
     /// Each import's slot, at its place in the tester, with its stub.
     pub fn slots_of(&self, p: &Prepared) -> Vec<(i64, Snip)> {
-        p.imports.iter().map(|(a, n)| (image_place(*a), p.stub_of.iter().find(|(m, _)| m == n).unwrap().1.clone())).collect()
+        let mut slots = Vec::new();
+        for (addr, name) in p.imports.iter() {
+            let stub = &p.stub_of.iter().find(|(n, _)| n == name).unwrap().1;
+            slots.push((image_place(*addr), stub.clone()));
+            if let Some(other) = self.other_import_slots.get(addr) {
+                slots.push((image_place(*other), stub.clone()));
+            }
+        }
+        slots
     }
 
     /// `root_copy`: the copy of a dedicated test's root `va` that its driver calls: at
@@ -711,6 +720,16 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, programs: &[Pro
     };
     let mut g = module_gen(reg, tables, &module::EXE, program(EXE), &source, reads, root, data_dir, corpus.clone());
     let mut j = module_gen(reg, tables, &module::JGL, program(module::JGL.file), &jgl_source, jgl_reads, root, data_dir, corpus);
+    // A platform service shared by the exe and jgl uses the same stub in either
+    // module's test, whichever module's import table its tester definition uses.
+    for (name, (dll, addr)) in g.names.imports.iter() {
+        if let Some((other_dll, other)) = j.names.imports.get(name)
+            && dll.eq_ignore_ascii_case(other_dll)
+        {
+            g.other_import_slots.insert(*addr, *other);
+            j.other_import_slots.insert(*other, *addr);
+        }
+    }
     // A name is one function's in both modules (the recompiler's overrides::check_unique,
     // for overrides.toml): the test-only ones' too, which data files name.
     for ov in &j.test_only.items {
@@ -885,6 +904,7 @@ fn module_gen<'a>(
         ov_toml::header_in(&h, "the tester's addresses", module.prefix)
     };
     Gen {
+        other_import_slots: HashMap::new(),
         reg,
         tables,
         module,

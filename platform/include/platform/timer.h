@@ -7,6 +7,11 @@
 
 namespace platform::timer {
 
+uint32_t ticks(rc::Cpu& c);
+uint32_t frequency(rc::Cpu& c, uint32_t dest);
+uint32_t counter(rc::Cpu& c, uint32_t dest);
+void local_time(rc::Cpu& c, uint32_t dest);
+void sleep(rc::Cpu& c, uint32_t ms);
 uint32_t milliseconds(rc::Cpu& c);
 
 uint32_t start_message(rc::Cpu& c, uint32_t window, uint32_t id, uint32_t interval, uint32_t callback);

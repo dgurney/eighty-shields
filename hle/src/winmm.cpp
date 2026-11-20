@@ -1,6 +1,6 @@
 // WINMM: multimedia timers and the mmio RIFF helpers.
 
-#include "hle/clock.h"
+#include "platform/clock.h"
 #include "hle/hle.h"
 #include "hle/objects.h"
 #include "hle/timers.h"
@@ -50,13 +50,13 @@ uint32_t start_callback_timer(uint32_t interval, uint32_t proc, uint32_t user, u
 		id = g_next_mm++;
 		g_mm_timers[id] = t;
 	}
-	if (clock::deterministic()) {
+	if (platform::clock::deterministic()) {
 		t->id = id;
 		t->delay = delay;
 		t->proc = proc;
 		t->user = user;
 		t->flags = flags;
-		t->due_us = clock::now_us() + uint64_t{delay} * 1000;
+		t->due_us = platform::clock::now_us() + uint64_t{delay} * 1000;
 		return id;
 	}
 	start_host_thread(host_stack_for(0x10000), [t, id, delay, proc, user, flags] {
@@ -83,13 +83,13 @@ HLE_API("winmm", timeSetEvent, 5) { return start_callback_timer(A(0), A(2), A(3)
 namespace timers {
 
 void run_due() {
-	if (!clock::deterministic()) return;
+	if (!platform::clock::deterministic()) return;
 	for (;;) {
 		std::shared_ptr<MmTimer> due;
 		{
 			std::lock_guard lk(g_mm_lock);
 			for (auto& [id, t] : g_mm_timers)
-				if (t->due_us <= clock::now_us() && (!due || t->due_us < due->due_us)) due = t;
+				if (t->due_us <= platform::clock::now_us() && (!due || t->due_us < due->due_us)) due = t;
 			if (!due) return;
 			if (due->flags & 1) due->due_us += uint64_t{due->delay} * 1000; // TIME_PERIODIC
 			else g_mm_timers.erase(due->id);

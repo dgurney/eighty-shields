@@ -1,6 +1,7 @@
 // KERNEL32: critical sections, events, mutexes and waits.
 
-#include "hle/clock.h"
+#include "platform/timer.h"
+#include "platform/clock.h"
 #include "hle/hle.h"
 #include "hle/objects.h"
 #include "platform/file.h"
@@ -101,16 +102,7 @@ HLE_API("kernel32", InterlockedIncrement, 1) { return rc::atomic_fetch_add32(rc:
 HLE_API("kernel32", InterlockedDecrement, 1) { return rc::atomic_fetch_sub32(rc::mem(), A(0), 1) - 1; }
 // ------------------------------------------------------------------ sleep
 
-HLE_API("kernel32", Sleep, 1) {
-	const uint32_t ms = A(0);
-	if (clock::deterministic()) {
-		clock::advance_us(ms ? ms * 1000ull : 100);
-		return 0;
-	}
-	if (ms == 0) std::this_thread::yield();
-	else std::this_thread::sleep_for(std::chrono::milliseconds(ms));
-	return 0;
-}
+HLE_API("kernel32", Sleep, 1) { platform::timer::sleep(c, A(0)); return 0; }
 
 // ---------------------------------------------------------- sync objects
 

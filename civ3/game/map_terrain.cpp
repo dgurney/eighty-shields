@@ -9,6 +9,7 @@
 // stay in the frame, where their addresses are passed on, and the calls go
 // below them.
 
+#include "platform/timer.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map_generation.h"
 #include "civ3/game/save.h"
@@ -637,7 +638,7 @@ void unpack_jaimo(Cpu& c) {
 	constexpr uint32_t depth = 0x41c;
 	const uint32_t time = c.esp - 0x41c;
 	const civ3::TempFile temp(c, c.esp - 0x40c);
-	civ3::import_at(c, depth, civ3::imports::GetLocalTime, {time});
+	platform::timer::local_time(c, time);
 	if (rc::rd16(c.mem, time) < 2003) return;
 	if (civ3::direct_at<civ3::crt::_access>(c, depth, civ3::globals::str_jaimo_zip, 4) != -1) return;
 	rc::wr8(c.mem, temp.addr, 0);

@@ -5,6 +5,26 @@
 
 namespace platform::timer {
 
+uint32_t ticks(rc::Cpu& c) {
+	return civ3::platform_import(c, civ3::imports::GetTickCount);
+}
+
+uint32_t frequency(rc::Cpu& c, uint32_t dest) {
+	return civ3::platform_import(c, civ3::imports::QueryPerformanceFrequency, {dest});
+}
+
+uint32_t counter(rc::Cpu& c, uint32_t dest) {
+	return civ3::platform_import(c, civ3::imports::QueryPerformanceCounter, {dest});
+}
+
+void local_time(rc::Cpu& c, uint32_t dest) {
+	civ3::platform_import(c, civ3::imports::GetLocalTime, {dest});
+}
+
+void sleep(rc::Cpu& c, uint32_t ms) {
+	civ3::platform_import(c, civ3::imports::Sleep, {ms});
+}
+
 uint32_t milliseconds(rc::Cpu& c) { return civ3::platform_import(c, civ3::imports::timeGetTime); }
 
 uint32_t start_message(rc::Cpu& c, uint32_t window, uint32_t id, uint32_t interval, uint32_t callback) {

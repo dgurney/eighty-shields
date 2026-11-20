@@ -6,6 +6,7 @@
 // The setup draws the random civilizations on the C runtime's rand, whose
 // state is the game's, in the original's order.
 
+#include "platform/timer.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
@@ -357,7 +358,7 @@ void reset(Cpu& c) {
 	for (uint32_t k = 0; k < 4; ++k) the_main_screen(c).dirty_area()[k] = -1;
 	const Game g = the_game(c);
 	g.play_time() = 0;
-	g.ticks_at_save() = call_import(c, imports::GetTickCount);
+	g.ticks_at_save() = platform::timer::ticks(c);
 	g.debug_bits() = 0;
 	g.human_players() = 0;
 	g.player_bits() = 0;

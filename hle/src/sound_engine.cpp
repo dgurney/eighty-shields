@@ -13,7 +13,7 @@
 #include "hle/sound.h"
 #include "profile.h"
 
-#include "hle/clock.h"
+#include "platform/clock.h"
 #include "hle/config.h"
 #include "hle/hle.h"
 #include "platform/vfs.h"
@@ -826,7 +826,7 @@ std::string describe() {
 
 void advance_virtual_time() {
 	if (!g_out.virtual_time) return;
-	const uint64_t due = (clock::now_us() - g_out.virtual_start_us) * g_engine.out_rate / 1000000;
+	const uint64_t due = (platform::clock::now_us() - g_out.virtual_start_us) * g_engine.out_rate / 1000000;
 	float buf[2 * kBlock];
 	while (g_out.virtual_frames < due) {
 		const uint32_t n = static_cast<uint32_t>(std::min<uint64_t>(kBlock, due - g_out.virtual_frames));
@@ -842,12 +842,12 @@ void advance_virtual_time() {
 bool Engine::open_output() {
 	if (g_out.stream || g_out.virtual_time) return true;
 	if (const char* dump = std::getenv("CIV3R_AUDIO_DUMP"); dump && *dump) g_out.dump.open(dump, out_rate);
-	if (clock::deterministic()) {
+	if (platform::clock::deterministic()) {
 		g_out.virtual_time = true;
-		g_out.virtual_start_us = clock::now_us();
+		g_out.virtual_start_us = platform::clock::now_us();
 		RC_INFO("sound: driven by the virtual clock");
 		// What the device plays is fed from the pump, not pulled by it.
-		if (!clock::watching() || !open_device(nullptr)) return true;
+		if (!platform::clock::watching() || !open_device(nullptr)) return true;
 	} else if (!open_device(on_pull)) {
 		return false;
 	}

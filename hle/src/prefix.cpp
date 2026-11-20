@@ -1,6 +1,6 @@
 #include "prefix.h"
 
-#include "hle/clock.h"
+#include "platform/clock.h"
 #include "hle/objects.h"
 #include "platform/file.h"
 #include "platform/vfs.h"
@@ -149,7 +149,7 @@ void private_files(const fs::path& from, const fs::path& to) {
 
 void supported() {
 	if (std::getenv("CIV3R_NATIVE_PROFILE")) decline("native profiling requires fresh playback");
-	if (!clock::deterministic() || !platform::vfs::overlay_active()) decline("requires deterministic playback and overlay");
+	if (!platform::clock::deterministic() || !platform::vfs::overlay_active()) decline("requires deterministic playback and overlay");
 	const char* headless = std::getenv("CIV3R_HEADLESS");
 	if (!headless || std::string(headless) != "1") decline("requires headless playback");
 	if (std::distance(fs::directory_iterator("/proc/self/task"), fs::directory_iterator{}) != 1) decline("host threads are active");
