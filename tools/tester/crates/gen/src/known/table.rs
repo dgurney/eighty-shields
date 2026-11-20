@@ -304,7 +304,7 @@ pub static KNOWN: &[Known] = &[
     },
     Known {
         pattern: "^override unit_ai_(take_captive_home|army|defence|offence) \\| civ3_unit_ai_(take_captive_home|army|defence|offence) against ",
-        reason: "the same bug, through the captive's way home (take_captive_home, which the attackers, the defenders and the armies take with a captive in Reverse Capture the Flag): its choice decides the move that follows, the go-to's or the rest of the move function's, which can end in the original's own divide error where the rest divides by an army's move points of none (an army its members left this turn, at a road movement rate of 1: the defenders' attack search, 0x00452f57)",
+        reason: "the same bug, through the captive's way home (take_captive_home, which the attackers, the defenders and the armies take with a captive in Reverse Capture the Flag): its choice decides the move that follows, the go-to's or the rest of the move function's, which can end in the original's own divide error where the rest divides by an army's move points of none (an army without units, as form_army makes one before any unit joins it, of a type whose first strategy is defence, at a road movement rate of 1: the defenders' attack search, 0x00452f57)",
         allow: Allow { kinds: 0x7, when: &[Ran { all: &[0x44f637], none: &[0x44f5b5], starts: &[] }], ..NONE },
         states: Count::Recorded(359),
     },

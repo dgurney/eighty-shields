@@ -69,10 +69,14 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Differs:** the move that follows.
   - `take_captive_home` (0x0044f760) returns 0 instead of going home, so the attackers, the
     defenders and the armies that take it with a captive go on with the rest of their move.
-    That rest can end in the original's own divide error: an army whose members left it this
-    turn has no move points at a road movement rate of 1 (`max_move_points`: its members'
-    fewest plus the rate, -1 + 1 for none), and the defenders' attack search divides by them
-    (0x00452f57).
+    That rest can end in the original's own divide error: an army without units has no move
+    points at a road movement rate of 1 (`max_move_points`: its units' fewest plus the rate,
+    -1 + 1 for none), and the defenders' attack search divides by them (0x00452f57). Units
+    never leave an army (unload refuses an army's, `unit_commands.cpp:284-296`), so an army
+    is empty only from its forming (`form_army`, `unit_life.cpp:425`) until a unit joins it.
+    The divide also takes rules the stock game lacks: an army type whose first AI strategy is
+    defence (the 17 army records of the install's rules and scenarios have the army strategy
+    alone), and a road movement rate of 1 (theirs are 3 and 4).
   - A naval transport asks with itself as the unit. It is always at sea, so it never
     searches, and it heads for its owner's capital instead.
 - **Reached by:** real games: `4 MP Middle Ages.biq`, and the golden master's aiflag session
