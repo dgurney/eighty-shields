@@ -83,10 +83,10 @@ at = [0x0064226a, 0x006422e2]
 why = "held only by the SSE probes' scope tables (0x00672b5c, 0x00672b6c), which only exception dispatch reads (above)"
 
 # The GameSpy SDK: its code, its entries that
-# game code reaches, by name, and those that it reaches only behind a test
-# that never passes (a peer object that the game never connects), which
-# trap. It was compiled with the game's objects, in seven runs between
-# them.
+# game code reaches, by name, and those that nothing reaches in the
+# hand-written build (behind gamespy_peer_is_connected, gamespy_connecting_run,
+# or SDK callbacks that civ3/libs/gamespy.cpp ignores), which trap. It was
+# compiled with the game's objects, in seven runs between them.
 [libraries.gamespy]
 title = "GameSpy SDK"
 issue = 87
@@ -116,11 +116,22 @@ at = [0x00634ec0, 0x00634ed0, 0x00634f20, 0x00634f80, 0x00634fe0, 0x00634ff0, 0x
 why = "held only by the SDK's own tables (0x0067292c to 0x0073951c), which its code reads, all of it dropped but the entries above"
 
 [[libraries.gamespy.waivers]]
-at = [0x006225e0, 0x006229a0, 0x006229c0, 0x006229e0, 0x00622a70, 0x00622d50, 0x00622d80, 0x00622ee0,
-      0x00622f40, 0x00622fb0, 0x00623030, 0x00623080, 0x006231a0, 0x00623210, 0x00623240, 0x00623250,
-      0x00623320, 0x00623370, 0x006233b0, 0x00623480, 0x006234d0, 0x00623540, 0x00623620, 0x00625fc0,
-      0x006266a0, 0x006266d0, 0x00626760, 0x006285e0]
-why = "called only behind the SDK's test of a connected peer (gamespy_peer_is_connected), which never passes: the game never connects a peer object (above)"
+at = [0x006229a0, 0x00622d50, 0x00622d80, 0x00622ee0, 0x00622f40, 0x00622fb0, 0x00623030, 0x00623080,
+      0x006231a0, 0x00623210, 0x00623250, 0x00623320, 0x00623370, 0x006233b0, 0x00623480, 0x006234d0,
+      0x00623540, 0x00623620, 0x006266a0, 0x006266d0, 0x00626760, 0x006285e0]
+why = "called only behind gamespy_peer_is_connected (0x00622620) returning true (directly in 0x00481b30, 0x00481e30, 0x00482110, 0x00482920; via 0x00481e30's callback 0x00482020 in 0x00482c90 and 0x004830a0; or in the gamespy staging screen, opened only when mp_lobby_run returns 1 or 3 from behind gamespy_peer_is_connected in 0x00481b30 and 0x00482110), which never passes (#399)"
+
+[[libraries.gamespy.waivers]]
+at = [0x00622a70, 0x00625fc0]
+why = "called only in 0x0047ede0 (0x0047f116, 0x0047f17a) behind gamespy_connecting_run (0x0047f093, 0x0047f0a3) returning true, which never happens because gamespy_peer_think delivers success = 0 on the first poll and gamespy_peer_is_connected returns 0 (civ3/libs/gamespy.cpp; #399)"
+
+[[libraries.gamespy.waivers]]
+at = [0x006225e0, 0x00623240]
+why = "called only from callbacks ignored by civ3/libs/gamespy.cpp: 0x006225e0 via gamespy_connecting_nick_error (0x0053a580 -> 0x00483310 at 0x0048345f), ignored by gamespy_peer_connect; 0x00623240 in 0x0047f1a0 (0x0047f233, 0x0047f262), passed in PEERCallbacks (0x0047ee04) and ignored by gamespy_peer_initialize (#399)"
+
+[[libraries.gamespy.waivers]]
+at = [0x006229c0, 0x006229e0]
+why = "called only behind gamespy_peer_is_connected (0x006229c0 in the gamespy staging screen; 0x006229e0 in 0x00483310 at 0x0048340e behind 0x004833ee and via its callback 0x00483490) or from callbacks ignored by civ3/libs/gamespy.cpp (0x006229c0 in PEERCallbacks entry 0x0047f300 at 0x0047f336; 0x006229e0 in 0x00483310 at 0x0048344f via gamespy_connecting_nick_error; #399)"
 
 # The scan of the drives for the game's CD, which the
 # victory movies and the era music ask for only where the registry's
