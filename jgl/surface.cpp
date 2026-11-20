@@ -11,6 +11,7 @@
 // differences). Where the originals set a vtable that the next store replaces
 // (the destructors') or that is the object's already, they are left out.
 
+#include "platform/guest_rect.h"
 #include "jgl/object.h"
 #include "jgl/surface.h"
 
@@ -244,13 +245,13 @@ uint32_t set_clip(rc::Cpu& c, Surface self, Rect rect) {
 	copy.right() = rect.right();
 	copy.bottom() = rect.bottom();
 	const Rect clip = self.clip(), bounds = self.bounds();
-	if (!civ3::import_at(c, 0x10, imports::IntersectRect, {clip.addr, bounds.addr, copy.addr})) return failed;
+	if (!civ3::platform_at<platform::rect::intersect>(c, 0x10, clip.addr, bounds.addr, copy.addr)) return failed;
 	if (const uint32_t dc = virtual_call(c, self.addr, surface_slot::hold_dc)) {
 		if (const uint32_t old = self.clip_region()) {
 			civ3::call_import(c, imports::DeleteObject, {old});
 			self.clip_region() = 0;
 		}
-		if (civ3::call_import(c, imports::EqualRect, {clip.addr, bounds.addr})) {
+		if (platform::rect::equal(c, clip.addr, bounds.addr)) {
 			civ3::call_import(c, imports::SelectClipRgn, {dc, 0});
 		} else {
 			const uint32_t region = civ3::call_import(c, imports::CreateRectRgnIndirect, {clip.addr});
@@ -306,7 +307,7 @@ bool place(rc::Cpu& c, Surface self, Surface onto, int32_t x, int32_t y, int32_t
 	r.top() = to_y;
 	r.right() = add(to_x, width);
 	r.bottom() = add(to_y, height);
-	if (!civ3::import_at(c, at, imports::IntersectRect, {r.addr, r.addr, clip})) return false;
+	if (!civ3::platform_at<platform::rect::intersect>(c, at, r.addr, r.addr, clip)) return false;
 	p.left = r.left();
 	p.top = r.top();
 	p.right = r.right();

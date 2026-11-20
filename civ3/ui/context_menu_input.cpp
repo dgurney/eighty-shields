@@ -5,6 +5,7 @@
 // address they pass on stays where the original's frame has it, 0x10 bytes
 // below the entry esp.
 
+#include "platform/guest_rect.h"
 #include "civ3/override.h"
 #include "civ3/ui/context_menu.h"
 
@@ -305,7 +306,7 @@ CIV3_THISCALL(context_menu_mouse_down, 2) {
 	const int32_t x = s32(A(0)), y = s32(A(1));
 	const civ3::UiRect rect = frame_rect(c);
 	surface_rect(c, self, rect);
-	uint32_t result = civ3::import_at(c, rect_depth, civ3::imports::PtInRect, {rect.addr, u32(x), u32(y)});
+	uint32_t result = civ3::platform_at<platform::rect::contains>(c, rect_depth, rect.addr, u32(x), u32(y));
 	if (result) return result;
 	civ3::virtual_at(c, rect_depth, self.addr, civ3::Window::close);
 	result = civ3::call_at(c, rect_depth, civ3_game_prepare_screens);
@@ -328,7 +329,7 @@ CIV3_THISCALL(context_menu_mouse_up, 2) {
 	int32_t y = s32(A(1));
 	const civ3::UiRect rect = frame_rect(c);
 	surface_rect(c, self, rect);
-	const uint32_t inside = civ3::import_at(c, rect_depth, civ3::imports::PtInRect, {rect.addr, A(0), u32(y)});
+	const uint32_t inside = civ3::platform_at<platform::rect::contains>(c, rect_depth, rect.addr, A(0), u32(y));
 	if (!inside) return inside;
 	y -= rd(c, civ3::globals::menu_border);
 	const int32_t row = y / row_height_after(c, self);

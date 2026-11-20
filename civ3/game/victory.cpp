@@ -13,6 +13,7 @@
 // with, the victory screen and the Historical Ranking, which its screens
 // run on, and the campaign's name; retirement its popup.
 
+#include "platform/guest_rect.h"
 #include "platform/timer.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
@@ -1456,7 +1457,7 @@ bool in_close_box(Cpu& c, uint32_t depth, civ3::VictoryScreen self, uint32_t rec
 	const int32_t left = (Field<int32_t>(c.mem, globals::screen_width) - self.picture().width()) / 2 + 0x3cc;
 	const int32_t box[] = {left, top, left + 0x2a, top + 0x2a};
 	for (uint32_t k = 0; k < 4; ++k) rc::wr32(c.mem, rect + 4 * k, u32(box[k]));
-	return civ3::import_at(c, depth, civ3::imports::PtInRect, {rect, u32(x), u32(y)}) != 0;
+	return civ3::platform_at<platform::rect::contains>(c, depth, rect, u32(x), u32(y)) != 0;
 }
 
 } // namespace

@@ -4,6 +4,7 @@
 // upgrade), an improvement's popup and its sale, the production button's
 // right click, and the network's messages they send.
 
+#include "platform/guest_rect.h"
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/building.h"
@@ -81,10 +82,10 @@ void open_pedia(rc::Cpu& c, uint32_t depth, uint32_t key) {
 
 template <size_t N> bool in_rect(rc::Cpu& c, uint32_t depth, Array<Field<int32_t>, N> rect, int32_t x, int32_t y) {
 	static_assert(N == 4);
-	return import_at(c, depth, imports::PtInRect, {rect.addr, u32(x), u32(y)}) != 0;
+	return civ3::platform_at<platform::rect::contains>(c, depth, rect.addr, u32(x), u32(y)) != 0;
 }
 bool in_rect(rc::Cpu& c, uint32_t depth, UiRect rect, int32_t x, int32_t y) {
-	return import_at(c, depth, imports::PtInRect, {rect.addr, u32(x), u32(y)}) != 0;
+	return civ3::platform_at<platform::rect::contains>(c, depth, rect.addr, u32(x), u32(y)) != 0;
 }
 
 // The network message `M` made in the original's frame and sent, with the

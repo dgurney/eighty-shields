@@ -3,6 +3,7 @@
 // frame's transparent pixels excluded), and the cursor that window shows: a
 // sprite of its own drawn by the engine over the hidden system cursor, a
 // system cursor, or a resize cursor over its frame's edges.
+#include "platform/guest_rect.h"
 #include "civ3/ui/controls.h"
 #include "platform/input.h"
 #include "platform/rect.h"
@@ -325,7 +326,7 @@ CIV3_CDECL(window_cursor_update) {
 			r.right() = s(cw + u(cx));
 			r.bottom() = s(ch + u(cy));
 			const uint32_t dirty = civ3::globals::window_cursor_dirty;
-			civ3::import_at(c, depth, civ3::imports::UnionRect, {dirty, r.addr, dirty});
+			civ3::platform_at<platform::rect::unite>(c, depth, dirty, r.addr, dirty);
 			if (!present) return c.eax;
 			const uint32_t was = state(c, presenting);
 			set_state(c, presenting, 1);

@@ -10,6 +10,7 @@
 // for each, even black, which answers 0 (jgl/include/jgl/surface.h,
 // SurfaceFormat).
 
+#include "platform/guest_rect.h"
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
@@ -474,7 +475,7 @@ void city_form_citizen_tip(rc::Cpu& c, CityForm self, int32_t x, int32_t y, bool
 	const uint32_t causes = c.esp - 0x148, shares = c.esp - 0x124, line = c.esp - 0x100;
 	const uint32_t box = self.citizens_box().addr;
 	bool hide = false;
-	if (import_at(c, depth, imports::PtInRect, {box, u32(x), u32(y)})) {
+	if (civ3::platform_at<platform::rect::contains>(c, depth, box, u32(x), u32(y))) {
 		const auto at = [&] { return direct_at<city_citizen_at>(c, depth, City(c, self.city()), x, y, UiRect(c, box)); };
 		const int32_t n = at();
 		if (n == self.hover_citizen() && !again) return;
@@ -680,8 +681,8 @@ int32_t city_form_unit_row_at(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	};
 	for (int32_t id = get(static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_unit))); id != -1; id = get(next)) {
 		if (!the_unit_list(c).object(id)) continue;
-		if (import_at(c, depth, imports::PtInRect, {rect.addr, u32(x), u32(y)})) return row;
-		import_at(c, depth, imports::OffsetRect, {rect.addr, 0x20, 0});
+		if (civ3::platform_at<platform::rect::contains>(c, depth, rect.addr, u32(x), u32(y))) return row;
+		civ3::platform_at<platform::rect::offset>(c, depth, rect.addr, 0x20, 0);
 		++row;
 	}
 	return -1;

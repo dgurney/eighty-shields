@@ -2,6 +2,7 @@
 // drawn into the screen's surface over the windows, the software cursor
 // drawn over everything, then jgl's present. A tooltip's text breaks its
 // lines at '^', and "^^" is a '^' of the text.
+#include "platform/guest_rect.h"
 #include <algorithm>
 #include <cstring>
 
@@ -122,7 +123,7 @@ CIV3_CDECL(window_cursor_erase) {
 	r.right() = static_cast<int32_t>(u(x) + u(w));
 	r.bottom() = static_cast<int32_t>(u(y) + u(h));
 	const uint32_t dirty = civ3::globals::window_cursor_dirty;
-	civ3::import_at(c, 16, civ3::imports::UnionRect, {dirty, dirty, r.addr});
+	civ3::platform_at<platform::rect::unite>(c, 16, dirty, dirty, r.addr);
 	if (!A(0)) return c.eax;
 	const uint32_t cursor = rd(c, civ3::globals::window_cursor_sprite);
 	rc::wr32(c.mem, civ3::globals::window_cursor_sprite, 0);

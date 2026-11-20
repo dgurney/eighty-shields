@@ -2,6 +2,7 @@
 // steps, which the map's generation shows: its making, opening, stepping,
 // painting and deletion.
 
+#include "platform/guest_rect.h"
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
@@ -91,7 +92,7 @@ CIV3_THISCALL(progress_window_open, 4) {
 	const uint32_t surface_rect = jgl_call(c, self, jgl_rect);
 	const uint32_t area = self + area_at;
 	for (uint32_t k = 0; k < 16; k += 4) rc::wr32(c.mem, area + k, rd(c, surface_rect + k));
-	civ3::call_import(c, civ3::imports::InflateRect, {area, ~1u, ~1u});
+	platform::rect::inflate(c, area, ~1u, ~1u);
 	const int32_t width = rdi(c, area + 8) - rdi(c, area);
 	rc::wr32(c.mem, self + steps_at, steps);
 	// fild and fidiv: the width over the steps, at the x87's precision.

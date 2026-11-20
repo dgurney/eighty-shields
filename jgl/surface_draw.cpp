@@ -17,6 +17,7 @@
 // differences. Slot 0x84's exception registration, whose handler only
 // unwinds, is left out.
 
+#include "platform/guest_rect.h"
 #include "jgl/blit.h"
 #include "jgl/override.h"
 #include "jgl/palette.h"
@@ -285,7 +286,7 @@ uint32_t fill_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
 	copy(r, rect);
 	const uint32_t pixel = u32(colour) & 0xffff;
 	const uint32_t clip = call_at(c, depth, s, surface_slot::clip);
-	if (!civ3::import_at(c, depth, imports::IntersectRect, {r.addr, r.addr, clip})) return 0;
+	if (!civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, r.addr, clip)) return 0;
 	uint32_t to = call_at(c, depth, s, surface_slot::pixel16, {u32(r.left()), u32(r.top())});
 	if (!to) return 0;
 	const int32_t width = sub(r.right(), r.left());
@@ -309,7 +310,7 @@ uint32_t fill_all_16(rc::Cpu& c, Surface s, int32_t colour) {
 	to_pixel(c, s, colour);
 	const uint32_t bounds = call(c, s, surface_slot::bounds);
 	const uint32_t clip = call(c, s, surface_slot::clip);
-	if (!civ3::call_import(c, imports::EqualRect, {clip, bounds}))
+	if (!platform::rect::equal(c, clip, bounds))
 		return call(c, s, surface_slot::fill, {call(c, s, surface_slot::clip), u32(colour)});
 	const uint32_t to = call(c, s, surface_slot::bits16);
 	const uint32_t bottom = u32(Rect(c, call(c, s, surface_slot::bounds)).bottom());
@@ -345,7 +346,7 @@ uint32_t fill_8(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
 	const Rect r(c, c.esp - depth);
 	copy(r, rect);
 	const uint32_t clip = call_at(c, depth, s, surface_slot::clip);
-	if (!civ3::import_at(c, depth, imports::IntersectRect, {r.addr, r.addr, clip})) return 0;
+	if (!civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, r.addr, clip)) return 0;
 	uint32_t to = call_at(c, depth, s, surface_slot::pixel8, {u32(r.left()), u32(r.top())});
 	if (!to) return 0;
 	const uint32_t rows = u32(r.bottom()) - u32(r.top());
@@ -368,7 +369,7 @@ uint32_t fill_8(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
 uint32_t fill_all_8(rc::Cpu& c, Surface s, int32_t colour) {
 	const uint32_t bounds = call(c, s, surface_slot::bounds);
 	const uint32_t clip = call(c, s, surface_slot::clip);
-	if (!civ3::call_import(c, imports::EqualRect, {clip, bounds}))
+	if (!platform::rect::equal(c, clip, bounds))
 		return call(c, s, surface_slot::fill, {call(c, s, surface_slot::clip), u32(colour)});
 	const uint32_t to = call(c, s, surface_slot::bits8);
 	const uint32_t bottom = u32(Rect(c, call(c, s, surface_slot::bounds)).bottom());
@@ -748,7 +749,7 @@ uint32_t clipped_16(rc::Cpu& c, Surface s, Rect& rect, Rect r, uint32_t depth) {
 	if (!rect) rect = Rect(c, call(c, s, surface_slot::bounds));
 	copy(r, rect);
 	const uint32_t clip = call_at(c, depth, s, surface_slot::clip);
-	if (!civ3::import_at(c, depth, imports::IntersectRect, {r.addr, r.addr, clip})) return 0;
+	if (!civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, r.addr, clip)) return 0;
 	return call_at(c, depth, s, surface_slot::pixel16, {u32(r.left()), u32(r.top())});
 }
 
@@ -795,7 +796,7 @@ uint32_t shade_16(rc::Cpu& c, Surface s, Rect rect, Surface from, int32_t level,
 	constexpr uint32_t depth = 0x20;
 	const Rect r(c, c.esp - depth);
 	const uint32_t bounds = call_at(c, depth, s, surface_slot::bounds);
-	if (!civ3::import_at(c, depth, imports::IntersectRect, {r.addr, rect.addr, bounds})) return no_pixels;
+	if (!civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, rect.addr, bounds)) return no_pixels;
 	uint32_t to = call_at(c, depth, s, surface_slot::pixel16, {u32(r.left()), u32(r.top())});
 	uint32_t at = call_at(c, depth, from, surface_slot::pixel16, {u32(r.left()), u32(r.top())});
 	const uint32_t width = u32(r.right()) - u32(r.left());
@@ -840,7 +841,7 @@ uint32_t replace_16(rc::Cpu& c, Surface s, int32_t x, int32_t y, int32_t width, 
 	r.right() = add(x, width);
 	r.bottom() = add(y, height);
 	const uint32_t clip = call_at(c, depth, s, surface_slot::clip);
-	if (!civ3::import_at(c, depth, imports::IntersectRect, {r.addr, clip, r.addr})) return 0;
+	if (!civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, clip, r.addr)) return 0;
 	uint32_t at = call_at(c, depth, s, surface_slot::pixel16, {u32(r.left()), u32(r.top())});
 	if (!at) return not_locked;
 	const uint32_t w = u32(r.right()) - u32(r.left()), rows = u32(r.bottom()) - u32(r.top());
@@ -868,7 +869,7 @@ uint32_t replace_8(rc::Cpu& c, Surface s, int32_t x, int32_t y, int32_t width, i
 	r.right() = add(x, width);
 	r.bottom() = add(y, height);
 	const uint32_t clip = call_at(c, depth, s, surface_slot::clip);
-	if (!civ3::import_at(c, depth, imports::IntersectRect, {r.addr, clip, r.addr})) return 0;
+	if (!civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, clip, r.addr)) return 0;
 	uint32_t at = call_at(c, depth, s, surface_slot::pixel8, {u32(r.left()), u32(r.top())});
 	if (!at) return not_locked;
 	const uint32_t w = u32(r.right()) - u32(r.left()), rows = u32(r.bottom()) - u32(r.top());
@@ -904,7 +905,7 @@ uint32_t remap_8(rc::Cpu& c, Surface s, int32_t left, int32_t top, int32_t right
 	r.right() = right;
 	r.bottom() = bottom;
 	const uint32_t clip = call_at(c, depth, s, surface_slot::clip);
-	if (!civ3::import_at(c, depth, imports::IntersectRect, {r.addr, r.addr, clip})) return 0;
+	if (!civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, r.addr, clip)) return 0;
 	const uint32_t width = u32(r.right()) - u32(r.left()), rows = u32(r.bottom()) - u32(r.top());
 	const uint32_t skip = call_at(c, depth, s, surface_slot::pitch) - width;
 	uint32_t at = call_at(c, depth, s, surface_slot::pixel, {u32(r.left()), u32(r.top())});

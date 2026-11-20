@@ -1,6 +1,7 @@
 // A unit's drawing on the map: its picture, its marks and its rectangle on
 // the screen.
 
+#include "platform/guest_rect.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/flc.h"
 #include "civ3/game/biq/unit_type.h"
@@ -130,7 +131,7 @@ uint32_t unit_frame_rect(rc::Cpu& c, Unit self, int32_t dx, int32_t dy, int32_t 
 		rc::wr32(c.mem, tile_rect + 4, u32(y - h2));
 		rc::wr32(c.mem, tile_rect + 8, u32(x - w2 + w));
 		rc::wr32(c.mem, tile_rect + 0xc, u32(y - h2 + h));
-		import_at(c, depth, imports::UnionRect, {r, r, tile_rect});
+		civ3::platform_at<platform::rect::unite>(c, depth, r, r, tile_rect);
 	}
 	{
 		const int32_t left = x - tile_size(true) / 4 + 4, top = y - tile_size(false) / 2 - 0x17;
@@ -138,20 +139,19 @@ uint32_t unit_frame_rect(rc::Cpu& c, Unit self, int32_t dx, int32_t dy, int32_t 
 		rc::wr32(c.mem, marker_rect + 4, u32(top));
 		rc::wr32(c.mem, marker_rect + 8, u32(left + 2));
 		rc::wr32(c.mem, marker_rect + 0xc, u32(top + 0x28));
-		import_at(c, depth, imports::UnionRect, {r, r, marker_rect});
+		civ3::platform_at<platform::rect::unite>(c, depth, r, r, marker_rect);
 	}
 	if (a.unknown_12c() & 1) {
 		a.unknown_12c() = a.unknown_12c() & ~1;
 		if (const uint32_t other = method_at(c, depth, civ3_main_screen_unit_at, globals::main_screen,
 		                                     {u32(self.x()), u32(self.y()), self.addr}))
-			import_at(c, depth, imports::UnionRect, {r, r, method_at(c, depth, civ3_unit_frame_rect, other, {u32(dx), u32(dy), 0})});
+			civ3::platform_at<platform::rect::unite>(c, depth, r, r, method_at(c, depth, civ3_unit_frame_rect, other, {u32(dx), u32(dy), 0}));
 	}
 	const uint32_t type = rc::rd32(c.mem, globals::scenario_unit_types) + u32(self.type()) * 0x138;
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_type_has_ability, type, {civ3::biq::UnitType::army})) &&
 	    self.army_top_defender() != -1) {
 		if (const uint32_t top = the_unit_list(c).object(self.army_top_defender()))
-			import_at(c, depth, imports::UnionRect,
-			          {r, r, method_at(c, depth, civ3_unit_frame_rect, top, {u32(dx), u32(dy), u32(rest)})});
+			civ3::platform_at<platform::rect::unite>(c, depth, r, r, method_at(c, depth, civ3_unit_frame_rect, top, {u32(dx), u32(dy), u32(rest)}));
 	}
 	return r;
 }

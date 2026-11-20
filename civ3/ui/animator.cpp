@@ -1,6 +1,7 @@
 // The animator (civ3/include/civ3/ui/animator.h): its frame, and its reset
 // at a load.
 
+#include "platform/guest_rect.h"
 #include "platform/timer.h"
 #include "civ3/game/map.h"
 #include "civ3/game/unit.h"
@@ -249,7 +250,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 		method_at(c, depth, civ3_animator_draw_animation, self.addr, {a, one, rc::rd32(c.mem, at_x), rc::rd32(c.mem, at_y)});
 		if (rc::rd32(c.mem, a + 0x24) != 1 && rc::rd8(c.mem, a + 0x184))
 			method_at(c, depth, civ3_animation_draw_extra, a, {map_surface, rc::rd32(c.mem, at_x), rc::rd32(c.mem, at_y), 1});
-		import_at(c, depth, imports::UnionRect, {changed, changed, one});
+		civ3::platform_at<platform::rect::unite>(c, depth, changed, changed, one);
 	}
 	method_at(c, depth, civ3_animator_draw_units, self.addr, {changed, x_flag, y_flag});
 	method_at(c, depth, civ3_animator_draw_deaths, self.addr, {changed, x_flag, y_flag, 1});
@@ -257,7 +258,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 		const uint32_t at = self.messages().addr + 4 * u32(k);
 		const uint32_t rect = method_at(c, depth, civ3_map_message_rect, rc::rd32(c.mem, at));
 		if (rc::rd8(c.mem, rc::rd32(c.mem, at) + 0x25)) {
-			import_at(c, depth, imports::UnionRect, {changed, changed, rect});
+			civ3::platform_at<platform::rect::unite>(c, depth, changed, changed, rect);
 			method_at(c, depth, civ3_map_message_draw, rc::rd32(c.mem, at), {map_surface, screen_surface});
 		}
 		const uint32_t m = rc::rd32(c.mem, at);
@@ -266,7 +267,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 			method_at(c, depth, civ3_animator_end_message, self.addr, {m});
 	}
 	const uint32_t dirty = self.dirty().addr;
-	import_at(c, depth, imports::UnionRect, {dirty, dirty, changed});
+	civ3::platform_at<platform::rect::unite>(c, depth, dirty, dirty, changed);
 	if (drawn || self.present_all()) {
 		if (self.shaking()) direct_at<screen_shake>(c, depth);
 		method_at(c, depth, civ3_window_present, screen.addr, {0});
@@ -337,7 +338,7 @@ uint32_t animator_message_over(rc::Cpu& c, Animator self, gaddr<const int32_t> r
 		const MapMessage m(c, self.messages()[u32(k)]);
 		if (!m.shown()) continue;
 		const uint32_t place = method_at(c, depth, civ3_map_message_rect, m.addr);
-		if (import_at(c, depth, imports::IntersectRect, {meet, rect.addr, place})) return self.messages()[u32(k)];
+		if (civ3::platform_at<platform::rect::intersect>(c, depth, meet, rect.addr, place)) return self.messages()[u32(k)];
 	}
 	return 0;
 }
@@ -446,7 +447,7 @@ void animator_draw_deaths(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x
 		if (a.kind() != Animation::idle && a.unknown_184())
 			method_at(c, depth, civ3_animation_draw_extra, a.addr,
 			          {the_main_screen(c).turn_window().addr + Form::surface_at, rc::rd32(c.mem, at_x), rc::rd32(c.mem, at_y), 1});
-		import_at(c, depth, imports::UnionRect, {changed, changed, drawn});
+		civ3::platform_at<platform::rect::unite>(c, depth, changed, changed, drawn);
 	}
 }
 
@@ -585,7 +586,7 @@ void animator_draw_units(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x_
 		if (u.animation().unknown_184())
 			method_at(c, depth, civ3_unit_draw, u.addr,
 			          {the_main_screen(c).turn_window().addr + Form::surface_at, rc::rd32(c.mem, view_x), rc::rd32(c.mem, view_y), 1});
-		import_at(c, depth, imports::UnionRect, {changed, changed, rect});
+		civ3::platform_at<platform::rect::unite>(c, depth, changed, changed, rect);
 	}
 }
 

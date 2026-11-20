@@ -1,5 +1,6 @@
 // The city screen (civ3/include/civ3/ui/city_form.h).
 
+#include "platform/guest_rect.h"
 #include "civ3/crt/format.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/building.h"
@@ -642,7 +643,7 @@ void city_form_mouse_move(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	default:
 		break;
 	}
-	const auto in = [&](uint32_t r) { return import_at(c, depth, imports::PtInRect, {r, u32(x), u32(y)}) != 0; };
+	const auto in = [&](uint32_t r) { return civ3::platform_at<platform::rect::contains>(c, depth, r, u32(x), u32(y)) != 0; };
 	const UiRect tested(c, rect);
 	const auto set_rect = [&](int32_t l, int32_t t, int32_t r, int32_t b) {
 		tested.left() = l;

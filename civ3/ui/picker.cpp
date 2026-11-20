@@ -2,6 +2,7 @@
 // its field's and button's show and hide, the id of its current choice, its
 // close, the default sprites of every picker's field and button, and its
 // field's constructor and destructors.
+#include "platform/guest_rect.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 #include "civ3/ui/name_list.h"
@@ -726,7 +727,7 @@ CIV3_THISCALL(picker_field_press, 2) {
 	const Picker p(c, owner);
 	if (!(p.flags() & Picker::draws_background)) return civ3::call_virtual(c, f.addr, 0xd4, {1});
 	const uint32_t area = f.addr + field_area_at;
-	if (!civ3::call_import(c, civ3::imports::PtInRect, {area, A(0), A(1)})) return 0;
+	if (!platform::rect::contains(c, area, A(0), A(1))) return 0;
 	return civ3::call_virtual(c, p.addr, 4, {static_cast<uint32_t>(p.chosen())});
 }
 

@@ -4,6 +4,7 @@
 // beside it and its rows, Shift's other texts of the list's rows, and the
 // mouse's wheel over the units in the city.
 
+#include "platform/guest_rect.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/building.h"
@@ -283,9 +284,9 @@ uint32_t city_form_draw_production_text(rc::Cpu& c, uint32_t form, int32_t, int3
 	const uint32_t surface = Form(c, form).surface().addr;
 	const int32_t width = s32(method_at(c, depth, civ3_surface_text_width, surface, {line}));
 	if (width < half - rect.left())
-		import_at(c, depth, imports::InflateRect, {rect.addr, 0, u32(-12)});
+		civ3::platform_at<platform::rect::inflate>(c, depth, rect.addr, 0, u32(-12));
 	else
-		import_at(c, depth, imports::OffsetRect, {rect.addr, 0, 6});
+		civ3::platform_at<platform::rect::offset>(c, depth, rect.addr, 0, 6);
 	rect.left() = rect.left() + 0x26;
 	rect.right() = rect.right() + 0x26;
 	method_at(c, depth, civ3_surface_draw_wrapped_text, surface, {line, rect.addr, 0, 0});

@@ -10,6 +10,7 @@
 // calls in is the winmm timer thread, which only posts messages; the message
 // queues are guarded by g_lock.
 
+#include "platform/guest_rect.h"
 #include "platform/clipboard.h"
 #include "hle/user.h"
 
@@ -1338,49 +1339,14 @@ HLE_API("user32", GetClipboardData, 1) {
 
 // ---------------------------------------------------------------- rects
 
-HLE_API("user32", SetRectEmpty, 1) {
-	gdi::write_rect(A(0), {});
-	return 1;
-}
+HLE_API("user32", SetRectEmpty, 1) { return platform::rect::clear(c, A(0)); }
 HLE_API("user32", IsRectEmpty, 1) { return gdi::read_rect(A(0)).empty() ? 1 : 0; }
-HLE_API("user32", EqualRect, 2) {
-	const Rect a = gdi::read_rect(A(0)), b = gdi::read_rect(A(1));
-	return a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom;
-}
-HLE_API("user32", IntersectRect, 3) {
-	const Rect a = gdi::read_rect(A(1)), b = gdi::read_rect(A(2));
-	const Rect r = a.intersect(b);
-	gdi::write_rect(A(0), r);
-	return r.empty() ? 0 : 1;
-}
-HLE_API("user32", UnionRect, 3) {
-	const Rect a = gdi::read_rect(A(1)), b = gdi::read_rect(A(2));
-	Rect r;
-	if (a.empty()) r = b.empty() ? Rect{} : b;
-	else if (b.empty()) r = a;
-	else r = {std::min(a.left, b.left), std::min(a.top, b.top), std::max(a.right, b.right), std::max(a.bottom, b.bottom)};
-	gdi::write_rect(A(0), r);
-	return r.empty() ? 0 : 1;
-}
-HLE_API("user32", OffsetRect, 3) {
-	Rect r = gdi::read_rect(A(0));
-	const int32_t dx = static_cast<int32_t>(A(1)), dy = static_cast<int32_t>(A(2));
-	r = {r.left + dx, r.top + dy, r.right + dx, r.bottom + dy};
-	gdi::write_rect(A(0), r);
-	return 1;
-}
-HLE_API("user32", InflateRect, 3) {
-	Rect r = gdi::read_rect(A(0));
-	const int32_t dx = static_cast<int32_t>(A(1)), dy = static_cast<int32_t>(A(2));
-	r = {r.left - dx, r.top - dy, r.right + dx, r.bottom + dy};
-	gdi::write_rect(A(0), r);
-	return 1;
-}
-HLE_API("user32", PtInRect, 3) {
-	const Rect r = gdi::read_rect(A(0));
-	const int32_t x = static_cast<int32_t>(A(1)), y = static_cast<int32_t>(A(2));
-	return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
-}
+HLE_API("user32", EqualRect, 2) { return platform::rect::equal(c, A(0), A(1)); }
+HLE_API("user32", IntersectRect, 3) { return platform::rect::intersect(c, A(0), A(1), A(2)); }
+HLE_API("user32", UnionRect, 3) { return platform::rect::unite(c, A(0), A(1), A(2)); }
+HLE_API("user32", OffsetRect, 3) { return platform::rect::offset(c, A(0), A(1), A(2)); }
+HLE_API("user32", InflateRect, 3) { return platform::rect::inflate(c, A(0), A(1), A(2)); }
+HLE_API("user32", PtInRect, 3) { return platform::rect::contains(c, A(0), A(1), A(2)); }
 
 #ifdef CIV3_SHADOW
 std::string describe() {
