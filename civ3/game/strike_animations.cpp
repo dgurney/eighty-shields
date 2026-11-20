@@ -29,7 +29,7 @@ CIV3_HAND_WRITTEN(animation_has_launch);
 CIV3_HAND_WRITTEN(animation_show_attack_once);
 CIV3_HAND_WRITTEN(animation_complete);
 CIV3_HAND_WRITTEN(unit_art_load_animation);
-CIV3_RECOMPILED(animation_play_sound);
+CIV3_RECOMPILED(unit_type_art_stop_sound);
 CIV3_HAND_WRITTEN(unit_animation_release);
 CIV3_HAND_WRITTEN(animation_set_position);
 
@@ -259,7 +259,7 @@ void animate_sdi(Cpu& c, Unit u, int32_t x, int32_t y) {
 		effect.queued_kind() = 6;
 		destination(a, x, approach_y(c, from_y, plus(y, -2)));
 		finish_motion(c, depth, u);
-		method_at(c, depth, civ3_animation_play_sound, a.info().get(), {2, a.addr});
+		method_at(c, depth, civ3_unit_type_art_stop_sound, a.info().get(), {2, a.addr});
 		a.queued_kind() = 9;
 		destination(a, x, approach_y(c, from_y, y));
 		a.direction() = 5;

@@ -599,7 +599,7 @@ pub fn returns() -> OrdMap<&'static str, Returns> {
 // The functions that give a C++ bool, 0 or 1 in al, of which their callers read al alone
 // (gen-config's registers.rs): their tests, flags and searches.
 const BOOLS: &[&str] = &[
-    "advisor_quip", "advisors_can_close", "advisors_hover_tabs", "unit_type_art_has", "campaign_chosen", "campaign_record_add",
+    "advisor_quip", "advisors_can_close", "advisors_hover_tabs", "campaign_chosen", "campaign_record_add",
     "campaign_record_all_won", "city_can_add_specialist", "city_can_conduct_espionage", "city_can_draft",
     "city_can_take_outside_shields", "city_can_teleport", "city_confirm_production_switch",
     "city_draft", "city_draw_units", "city_form_draw_highlighted_yields", "city_form_hover_tile",
@@ -631,6 +631,7 @@ const BOOLS: &[&str] = &[
 // read their results; the generic ones (thiscall1, ...) answer none (generic_check).
 fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("sound_amb_type", span(5, 5, "an AMB sound's type, 5, which sound_amb_construct gives it (civ3/engine/audio.cpp)"));
+    d.insert("sound_playing", span(0, 1, "whether a sound plays (its slot 0x5c, sound.dll's): 0 or 1"));
     d.insert("sound_amb_load", span(0, 1, "an AMB sound's load (its slot 0xc4, sound.dll's): 0 where it loads, else its failure [guess: 1]"));
     d.insert("unit_art_read_ini", span(0, 0, "a unit type's art's INI's reader (its slot 8, 0x00404ab0): 0 at its one return (0x0040580f)"));
     d.insert("menu_scroll_hook", span(0, 1, "the right-click menu's scroll: 0 for no menu, else 1 (0x004d7ce0)"));

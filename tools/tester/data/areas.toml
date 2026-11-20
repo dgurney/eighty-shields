@@ -1110,9 +1110,9 @@ entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button
            # the animation's construction, end, step and placing, the units'
            # art's loads, refreshes and releases, and the players' and the
            # units' resets of their animations, which hand-written rules call.
-           "animation_construct", "animation_destruct", "animation_advance", "animation_draw_extra",
+           "animation_construct", "animation_destruct", "animation_decode_frame", "animation_draw_extra",
            "animation_has_launch", "animation_show_attack_once", "animation_set_position",
-           "animation_hold_position", "animation_complete", "unit_type_art_has", "animation_play_sound",
+           "animation_hold_position", "animation_complete", "unit_type_art_has", "unit_type_art_stop_sound",
            "animations_step", "unit_art_load_animation", "unit_art_refresh", "unit_animation_release",
            "unit_set_worker_animation", "unit_clear_worker_animation", "unit_refresh_art",
            "player_fortify_unit_animations", "player_reset_unit_animations", "units_set_animations"]

@@ -731,7 +731,6 @@ fn game_stubs_0_4(t: &mut Tables) {
     // A pillage's message to the network game's others (unit_finds.cpp's destroy_tile_improvements), the session's.
     t.game("mp_send_pillage", g(5, rl(&["ret 20"])).this().game());
     t.game("map_direction", g(2, rl(&["ret 8"])).this().game());
-    t.game("unit_type_art_has", g(1, rl(&["ret 4"])).this().game());
     // What the workers' jobs call (worker_jobs.cpp): the worker's animations,
     // the tile's bonuses of a mine and a road, the trade net's link of a tile
     // to a city, the makers of an airbase (its trade

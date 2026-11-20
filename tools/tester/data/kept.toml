@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "10fff1f98cdb97038b86411f1a7d1eabe325dd4cc6f1d693a22bdaca150e2594" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "e8f7fdd637115d11abc3bc9a95c9d6d4076f53c9ac59217c6b2d34b18472b74b" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -133,8 +133,10 @@ animation_base_delete = { frame = [], registers = [] }
 animation_base_destruct = { frame = [], registers = [] }
 animation_complete = { frame = [], registers = [] }
 animation_construct = { frame = [], registers = [] }
+animation_decode_frame = { frame = [], registers = [] }
 animation_delete = { frame = [], registers = [] }
 animation_destruct = { frame = [], registers = [] }
+animation_draw_extra = { frame = [], registers = [] }
 animation_has_drop = { frame = [], registers = [] }
 animation_has_launch = { frame = [], registers = [] }
 animation_hold_position = { frame = [], registers = [] }
@@ -146,16 +148,22 @@ animation_info_delete = { frame = [], registers = [] }
 animation_info_destruct = { frame = [], registers = [] }
 animation_list_delete = { frame = [], registers = [] }
 animation_load_sounds = { frame = [], registers = [] }
+animation_play = { frame = [], registers = [] }
 animation_player_palette = { frame = [], registers = [] }
+animation_run = { frame = [], registers = [] }
 animation_set_info = { frame = [], registers = [] }
 animation_set_position = { frame = [], registers = [] }
 animation_set_race = { frame = [], registers = [] }
 animation_set_target = { frame = [], registers = [] }
 animation_show_attack_once = { frame = [], registers = [] }
 animation_sounds_release = { frame = [], registers = [] }
+animation_step_move = { frame = [], registers = [] }
+animation_step_still = { frame = [], registers = [] }
+animation_step_turn = { frame = [], registers = [] }
 animation_summary_construct = { frame = [], registers = [] }
 animation_summary_delete = { frame = [], registers = [] }
 animation_summary_destruct = { frame = [], registers = [] }
+animation_update = { frame = [], registers = [] }
 animations_step = { frame = [], registers = [] }
 animator_add_message = { frame = [], registers = [] }
 animator_add_moving = { frame = [], registers = [] }
@@ -4802,7 +4810,9 @@ unit_type_art_destruct = { frame = [], registers = [] }
 unit_type_art_frame_count = { frame = [], registers = [] }
 unit_type_art_frame_length = { frame = [], registers = [] }
 unit_type_art_has = { frame = [], registers = [] }
+unit_type_art_play_sound = { frame = [], registers = [] }
 unit_type_art_reset = { frame = [], registers = [] }
+unit_type_art_stop_sound = { frame = [], registers = [] }
 unit_type_construct = { frame = [], registers = [] }
 unit_type_destruct = { frame = [], registers = [] }
 unit_type_has_ability = { frame = [], registers = [] }

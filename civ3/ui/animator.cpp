@@ -36,7 +36,7 @@ CIV3_HAND_WRITTEN(animation_complete);
 CIV3_HAND_WRITTEN(animations_step);
 CIV3_RECOMPILED(rect_set);
 CIV3_HAND_WRITTEN(int_vector_size);
-CIV3_RECOMPILED(animation_advance);
+CIV3_RECOMPILED(animation_decode_frame);
 CIV3_HAND_WRITTEN(animator_place);
 CIV3_HAND_WRITTEN(animation_player_palette);
 CIV3_HAND_WRITTEN(sprite_draw_blended);
@@ -238,7 +238,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 		if (!rc::rd32(c.mem, a + 0xe4) || rc::rd32(c.mem, a + 0x24) == 6) continue;
 		const int32_t x = static_cast<int32_t>(rc::rd32(c.mem, a + 0x10)), y = static_cast<int32_t>(rc::rd32(c.mem, a + 0x14));
 		const Tile t = direct_at<map::tile_at>(c, depth, x, y);
-		method_at(c, depth, civ3_animation_advance, a, {0, 0xffffffff});
+		method_at(c, depth, civ3_animation_decode_frame, a, {0, 0xffffffff});
 		method_at(c, depth, civ3_animator_place, self.addr,
 		          {place_x, place_y, rc::rd32(c.mem, a + 0x10), rc::rd32(c.mem, a + 0x14), x_flag, y_flag});
 		rc::wr32(c.mem, at_x, rc::rd32(c.mem, place_x));
@@ -408,7 +408,7 @@ void animator_draw_marker(rc::Cpu& c, Animator self, int32_t x, int32_t y) {
 	if (self.battle_shown() & 1) return;
 	const uint32_t animation = self.marker().addr, flc = animation + Animation::flc_at;
 	const uint32_t palette = method_at(c, depth, civ3_animation_player_palette, animation, {rc::rd32(c.mem, globals::screen_player)});
-	method_at(c, depth, civ3_animation_advance, animation, {5, 0xffffffff});
+	method_at(c, depth, civ3_animation_decode_frame, animation, {5, 0xffffffff});
 	const MainScreen screen = the_main_screen(c);
 	const uint32_t under = screen.addr + Form::surface_at, onto = screen.turn_window().addr + Form::surface_at;
 	const uint32_t shades = rc::rd32(c.mem, globals::explosion_shade_tables);
@@ -437,7 +437,7 @@ void animator_draw_deaths(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x
 		// Its tile by its x and y's words, as the original indexes it.
 		const uint32_t index = (u32(static_cast<int32_t>(map.width()) >> 1) * u32(a.tile_y()) + (static_cast<uint16_t>(a.tile_x()) >> 1)) & 0xffff;
 		const uint32_t tile = method_at(c, depth, civ3_map_tile, globals::map, {index});
-		method_at(c, depth, civ3_animation_advance, a.addr, {0, 0xffffffff});
+		method_at(c, depth, civ3_animation_decode_frame, a.addr, {0, 0xffffffff});
 		method_at(c, depth, civ3_animator_place, self.addr, {view_x, view_y, u32(a.tile_x()), u32(a.tile_y()), x_wrap, y_wrap});
 		rc::wr32(c.mem, at_x, rc::rd32(c.mem, view_x));
 		rc::wr32(c.mem, at_y, rc::rd32(c.mem, view_y));
@@ -573,11 +573,11 @@ void animator_draw_units(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x_
 			}
 		}
 		if (multiplayer() && attacking(u)) queue_idle(u);
-		method_at(c, depth, civ3_animation_advance, u.animation().addr, {0, 0xffffffff});
+		method_at(c, depth, civ3_animation_decode_frame, u.animation().addr, {0, 0xffffffff});
 		if (has(u, biq::UnitType::army)) {
 			const int32_t top = u.army_top_defender();
 			if (top != -1 && top >= 0 && top <= units.last()) {
-				if (const Unit defender{c, units.object(top)}) method_at(c, depth, civ3_animation_advance, defender.animation().addr, {0, 0xffffffff});
+				if (const Unit defender{c, units.object(top)}) method_at(c, depth, civ3_animation_decode_frame, defender.animation().addr, {0, 0xffffffff});
 				else u.army_top_defender() = -1;
 			}
 		}

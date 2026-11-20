@@ -48,13 +48,10 @@ fn f32w(v: f32) -> [u8; 4] {
     v.to_le_bytes()
 }
 
-/// A sound of a kind: its slot 0 deletes it; of no mixer's channel (16), as one not playing, which
-/// the mixer's removal leaves.
+/// A sound of a kind (step_sound's): its slot 0 deletes it; of no mixer's channel (16), which the
+/// mixer's removal leaves.
 fn sound(cx: &mut Cx) -> R<i64> {
-    let s = place(cx, 0x60)?;
-    write_table(cx, s, &[(0, "thiscall1")])?;
-    cx.st.write(s + 0x3C, &d(16));
-    Ok(s)
+    step_sound(cx)
 }
 
 /// An FLC player at `at`, as its constructor leaves it (no FLC, its sprite empty, no frame, direction
@@ -343,6 +340,125 @@ fn units_art(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(at)
 }
 
+/// A kind's sound as the step plays it: deleted (slot 0), played (0x1c), stopped (0x20), asked
+/// whether it plays (0x5c) and moved to a frame (0x130) where its flags (0x44) ask (0x20); of no
+/// mixer's channel.
+fn step_sound(cx: &mut Cx) -> R<i64> {
+    let s = place(cx, 0x60)?;
+    write_table(cx, s, &[(0, "thiscall1"), (0x1C, "thiscall0"), (0x20, "thiscall0"), (0x5C, "sound_playing"), (0x130, "thiscall1")])?;
+    cx.st.write(s + 0x3C, &d(16));
+    cx.st.write(s + 0x44, &d(cx.rng.choice(&[0, 0x20, 0x28])));
+    Ok(s)
+}
+
+/// A float's bits.
+fn fbits(v: f32) -> i64 {
+    i64::from(v.to_bits())
+}
+
+/// An animation as the animator steps it (animation_update's `this`, and its step's parts'): its art a
+/// unit type's art whose frames' counts and seconds its kinds' FLCs give, with its sounds; its kind and
+/// direction, those it faces and where it goes (where it is, or a few tiles off), the seconds left of its
+/// frame, of its step and of its move on each axis, its speed, its idle wait (run out now and then), the
+/// kinds noted by its last step, and its unit: a unit of one of the scenario's types or none (an effect's).
+/// The kinds' tables (unit_art_actions, unit_art_directions) give a kind (or none) and a direction each.
+fn step_animation(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let a = animation_with(cx, edge, true, None)?;
+    let art = word(cx, a + 0xE4);
+    // The art's sounds by kind, none or one each.
+    let mut sounds = Vec::with_capacity(KINDS as usize);
+    for _ in 0..KINDS {
+        sounds.push(if cx.rng.random() < 0.5 { 0 } else { step_sound(cx)? });
+    }
+    let table = place_bytes(cx, &words(&sounds))?;
+    cx.st.write(art + 0x178, &words(&[cx.places["unit_art_sounds_vtable"], table, 0x14, KINDS]));
+    for k in 0..KINDS {
+        let s = if cx.rng.random() < 0.5 { 0 } else { step_sound(cx)? };
+        cx.st.write(a + 0x138 + 4 * k, &d(s));
+    }
+    // A kind its art has (one it lacks never plays: animation_update plays the idle kind instead, and
+    // animation_play falls back to it, 0x0040288f).
+    let flcs = word(cx, art + 0x13C);
+    let mut kinds = Vec::new();
+    for k in 0..KINDS {
+        if word(cx, flcs + 4 * k) != 0 {
+            kinds.push(k);
+        }
+    }
+    // Now and then, for its update, a kind it lacks, which a worker's job sets unasked
+    // (unit_set_worker_animation, 0x00406955).
+    let lacking: Vec<i64> = (0..KINDS).filter(|k| !kinds.contains(k)).collect();
+    let kind = if cx.ctx.function == "animation_update" && !lacking.is_empty() && cx.rng.random() < 0.3 {
+        *cx.rng.choice_ref(&lacking)
+    } else {
+        *cx.rng.choice_ref(&kinds)
+    };
+    let direction = cx.rng.randrange(1, 9);
+    // Its second player attached where it draws it (animation_draw_extra's art of version 0), as the
+    // first.
+    if cx.ctx.function == "animation_draw_extra" {
+        player_at(cx, a + 0x58, true)?;
+        player_at(cx, a + 0x9C, true)?;
+    }
+    let facing = if cx.rng.random() < 0.7 { direction } else { cx.rng.randrange(1, 9) };
+    let (x, y) = (cx.rng.randrange(0, 360) * 64 + 64, cx.rng.randrange(0, 360) * 32 + 32);
+    let (to_x, to_y) = match edge_or_randrange(cx, edge, 4) {
+        0 | 1 => (x, y),
+        2 => (x + cx.rng.choice(&[-64, 64, 0]), y + cx.rng.choice(&[-32, 32, 0])),
+        _ => (x + cx.rng.randrange(-200, 201), y + cx.rng.randrange(-100, 101)),
+    };
+    let queued = if cx.rng.random() < 0.6 { 0 } else { cx.rng.randrange_to(KINDS) };
+    cx.st.write(a + 0x8, &words(&[direction, queued]));
+    cx.st.write(a + 0x18, &words(&[x, y, facing, kind, to_x, to_y]));
+    let counts = word(cx, art + 0x1E8);
+    let count = word(cx, counts + 4 * kind);
+    let frame = cx.rng.randrange(0, count.max(1) + 1);
+    let lengths = word(cx, art + 0x1D8);
+    let length = f32::from_bits(word(cx, lengths + 4 * kind) as u32);
+    let speed = *cx.rng.choice_ref(&[1.0f32, 1.0, 0.5, 2.0]);
+    let floats = [
+        fbits(*cx.rng.choice_ref(&[0.0f32, 0.016, 0.033, 0.1, 0.25, 0.5])),
+        fbits(length * *cx.rng.choice_ref(&[0.0f32, 0.3, 0.9, 1.0])),
+        fbits(*cx.rng.choice_ref(&[0.0f32, 0.1, 0.5, 2.0])),
+        fbits(*cx.rng.choice_ref(&[0.0f32, 0.1, 0.5, 2.0])),
+    ];
+    cx.st.write(a + 0xEC, &words(&floats));
+    cx.st.write(a + 0xFC, &words(&[frame, fbits(length / speed), fbits(speed), 2]));
+    let flags = [cx.rng.choice(&[0u8, 0, 1]), 1];
+    cx.st.write(a + 0x110, &flags);
+    let noted = [cx.rng.randrange_to(KINDS), if cx.rng.random() < 0.5 { 0 } else { cx.rng.randrange_to(KINDS) },
+        cx.rng.randrange(1, 9), cx.rng.randrange(1, 9)];
+    cx.st.write(a + 0x114, &words(&noted));
+    cx.st.write(a + 0x124, &[0u8, cx.rng.choice(&[0u8, 1]), 1]);
+    let wait = *cx.rng.choice_ref(&[-1.0f32, -0.01, 0.0, 5.0, 120.0]);
+    cx.st.write(a + 0x130, &d(fbits(wait)));
+    cx.st.write(a + 0x185, &[cx.rng.choice(&[0u8, 1]), cx.rng.choice(&[0u8, 0, 1])]);
+    // Its unit: of one of the scenario's types, whose class the step asks (an aircraft's flight), or none.
+    let unit = if cx.rng.random() < 0.3 {
+        0
+    } else {
+        // The scenario's unit types as the rules' worlds make them (unit_queries::rules), of each class.
+        let rules = civ3_gen_units::unit_queries::rules(cx, None)?;
+        let u = place(cx, 0x404)?;
+        cx.st.write(u + 0x40, &d(cx.rng.randrange_to(rules.n)));
+        u
+    };
+    cx.st.write(a + 0x134, &d(unit));
+    let current = if unit != 0 && cx.rng.random() < 0.5 { unit } else { 0 };
+    cx.st.write(cx.places["current_unit"], &d(current));
+    // The kinds' tables, by kind and direction (unit_art_init_tables's): a kind of the 19 or none, a direction.
+    let n = (KINDS * 9) as usize;
+    let mut actions = Vec::with_capacity(n);
+    let mut directions = Vec::with_capacity(n);
+    for _ in 0..n {
+        actions.push(if cx.rng.random() < 0.5 { 0 } else { cx.rng.randrange_to(KINDS) });
+        directions.push(cx.rng.randrange(1, 9));
+    }
+    cx.st.write(cx.places["unit_art_actions"], &words(&actions));
+    cx.st.write(cx.places["unit_art_directions"], &words(&directions));
+    Ok(a)
+}
+
 #[derive(Clone)]
 struct ListNodes(Vec<i64>);
 
@@ -467,6 +583,10 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             };
             string(cx, &name)?
         }
+        "step-animation" => step_animation(cx, edge)?,
+        "animation-direction" => cx.rng.randrange(1, 9),
+        // An update's seconds, a float: the animator's step (animations_step's, at most half a second).
+        "animation-seconds" => fbits(*cx.rng.choice_ref(&[0.0f32, 0.016, 0.033, 0.1, 0.25, 0.5])),
         "animation-kind" => edge_or_randrange(cx, edge, KINDS) as i64,
         _ => unreachable!("animations: {}", k.base),
     };
@@ -476,19 +596,22 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
 pub fn module() -> Module {
     let kinds = vec![
         KindDecl::new("animation-memory", 1),
-        kind("animation-object", 2, &["thiscall1"]),
-        kind("animation-with-art", 2, &["thiscall1", "sound_amb_load", "sound_amb_type"]),
-        kind("unit-type-art", 2, &["thiscall1"]),
+        kind("animation-object", 2, &["thiscall0", "thiscall1", "sound_playing"]),
+        kind("animation-with-art", 2, &["thiscall0", "thiscall1", "sound_playing", "sound_amb_load", "sound_amb_type"]),
+        kind("unit-type-art", 2, &["thiscall0", "thiscall1", "sound_playing"]),
         KindDecl::new("flc-player", 1),
-        kind("move-summary", 5, &["thiscall1"]),
+        kind("move-summary", 5, &["thiscall0", "thiscall1", "sound_playing"]),
         KindDecl::new("art-memory", 1),
         kind("units-art", 1, &["thiscall0", "thiscall1", "sprite_palette_part"]).wide(),
         KindDecl::new("units-art-memory", 1),
-        kind("held-animation", 2, &["thiscall1"]).wide(),
+        kind("held-animation", 2, &["thiscall0", "thiscall1", "sound_playing"]).wide(),
         KindDecl::new("art-path", 2),
         KindDecl::new("ptr-list", 1),
         KindDecl::new("ptr-list-element", 3),
         KindDecl::new("ptr-list-iterator", 3),
+        kind("step-animation", 4, &["thiscall0", "thiscall1", "sound_playing"]).wide(),
+        KindDecl::new("animation-direction", 1),
+        KindDecl::new("animation-seconds", 1),
         KindDecl::new("animation-kind", KINDS),
     ];
     common::module("animations", kinds, value)

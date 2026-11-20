@@ -813,7 +813,7 @@ pub fn module() -> Module {
     let kinds = vec![
         // cdecl1 and cdecl2: the engine timers' callbacks (engine_windows::timer_at).
         KindDecl::new("main-screen-memory", 1),
-        KindDecl::new("end-object", 2).guests(&[("thiscall1", None), ("thiscall0", None), ("thiscall6", None), ("game_menu_script", None), ("cdecl1", None), ("cdecl2", None)]),
+        KindDecl::new("end-object", 2).guests(&[("thiscall1", None), ("thiscall0", None), ("thiscall6", None), ("game_menu_script", None), ("cdecl1", None), ("cdecl2", None), ("sound_playing", None)]),
         KindDecl::new("end-flags", 2),
         KindDecl::new("end-records", 1),
         KindDecl::new("end-list", 2).guests(&[("thiscall1", None)]),

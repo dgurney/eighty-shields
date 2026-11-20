@@ -881,6 +881,15 @@ unit_art_lengths_vtable = { address = 0x006654d0, size = 4 }
 unit_art_sounds_vtable = { address = 0x006654d4, size = 4 }
 unit_art_flcs_vtable = { address = 0x006654d8, size = 4 }
 unit_art_names_vtable = { address = 0x006654e0, size = 4 }
+# The animations' kinds' names (the INI's keys, and what animation_update
+# tells the debugger of a kind its art lacks), its messages, and the sound's
+# flip, pan and pitch [guess] that a kind's play steps.
+animation_kind_names = { address = 0x00680758, size = 0x4c }
+str_animation_missing = { address = 0x00680454, size = 25 }
+str_draw_init_failed = { address = 0x00680430, size = 34 }
+unit_art_sound_flip = { address = 0x0073da34, size = 1 }
+unit_art_sound_pan = { address = 0x006804d8, size = 4 }
+unit_art_sound_pitch = { address = 0x006804dc, size = 4 }
 animation_base_vtable = { address = 0x0066547c, size = 4 }
 animation_list_vtable = { address = 0x00665484, size = 4 }
 animation_summary_vtable = { address = 0x00665494, size = 4 }
@@ -23093,10 +23102,6 @@ level = "native"
 address = 0x0048bdc0
 recompiled = true
 
-[animation_advance]
-address = 0x00402620
-recompiled = true
-
 [animator_place]
 address = 0x004f0b90
 args = ["ecx=view-animator", "buffer:4", "buffer:4", "map-x", "map-y", "one-of:0,1", "one-of:0,1"]
@@ -23156,10 +23161,6 @@ address = 0x004f0320
 args = ["ecx=animator", "frame-animation", "buffer:16", "span:-2000,2000", "span:-2000,2000"]
 globals = { map_zoomed = "one-of:0,1", screen_width = "one-of:1024,1600", screen_height = "one-of:768,1200", map = "map-world" }
 level = "native"
-
-[animation_draw_extra]
-address = 0x00403120
-recompiled = true
 
 [animator_draw_units]
 address = 0x004f08f0
@@ -28607,10 +28608,6 @@ globals = { map = "map-world", multiplayer_state = "enum:7", "popup_vtable+0x170
 returns = "none"
 level = "native"
 
-[animation_play_sound]
-address = 0x004059b0
-recompiled = true
-
 [unit_update_strike_sight]
 address = 0x005c7e90
 recompiled = true
@@ -30143,6 +30140,79 @@ level = "readable"
 [unit_type_art_centre_y]
 address = 0x00405900
 args = ["ecx=unit-type-art", "animation-kind"]
+level = "readable"
+
+# The animation's step (civ3/engine/animation_step.cpp): an animation as the
+# animator steps one (animations.rs), its kinds the 19 of its art's lists
+# and its directions neighbor_offset's 1 to 8, as its callers pass them (the
+# kinds' tables, unit_art_init_tables, and the units' and effects' code); a
+# step's seconds the animator's, half a second at most (animations_step).
+# The floats are the x87's, under Windows' precision control and the 24
+# bits of Direct3D's, which the game may run under.
+[animation_play]
+address = 0x004026a0
+args = ["ecx=step-animation", "animation-kind", "animation-direction"]
+precision = [24, 53]
+level = "readable"
+
+[animation_step_move]
+address = 0x00402990
+args = ["ecx=step-animation"]
+precision = [24, 53]
+level = "readable"
+
+[animation_step_still]
+address = 0x00402c80
+args = ["ecx=step-animation"]
+precision = [24, 53]
+level = "readable"
+
+[animation_step_turn]
+address = 0x00403330
+args = ["ecx=step-animation"]
+precision = [24, 53]
+returns = "none"
+level = "readable"
+
+[animation_run]
+address = 0x00402e40
+args = ["ecx=step-animation"]
+precision = [24, 53]
+level = "readable"
+
+[animation_update]
+address = 0x00402f70
+args = ["ecx=step-animation", "animation-seconds"]
+precision = [24, 53]
+level = "readable"
+
+[animation_decode_frame]
+address = 0x00402620
+args = ["ecx=step-animation", "animation-direction", "only-of:-1,0,1"]
+evidence = { s1 = [0x0040268e, 0x004e45fd] }
+level = "readable"
+
+[animation_draw_extra]
+address = 0x00403120
+args = ["ecx=step-animation", "drawing-surface", "span:0,23104", "span:0,11552", "bool"]
+globals = { map_zoomed = "bool" }
+evidence = { s1 = [0x0040315e, 0x0054e140], s2 = [0x0040315e, 0x0054e140] }
+returns = "none"
+level = "readable"
+
+# Its pan and pitch [guess] are its own: their image's 500 and 120 (0x006804d8,
+# 0x006804dc), each step's (0x00405971, 0x0040599b) and their resets'
+# (0x00405969, 0x00405982).
+[unit_type_art_play_sound]
+address = 0x00405930
+args = ["ecx=unit-type-art", "animation-kind", "int32"]
+globals = { unit_art_sound_flip = "bool", unit_art_sound_pan = "one-of:0,500,1100,1101,-1101,-375", unit_art_sound_pitch = "one-of:0x4d,120,121" }
+evidence = { "g:unit_art_sound_pan" = [0x00405969, 0x00405971], "g:unit_art_sound_pitch" = [0x00405982, 0x0040599b] }
+level = "readable"
+
+[unit_type_art_stop_sound]
+address = 0x004059b0
+args = ["ecx=unit-type-art", "animation-kind", "int32"]
 level = "readable"
 
 # A unit type's art's making and end and its lists' deleting destructors,

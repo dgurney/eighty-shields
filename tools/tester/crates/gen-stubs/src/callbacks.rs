@@ -39,6 +39,8 @@ fn callbacks_0(t: &mut Tables) {
     t.callback("sound_amb_load", g(2, rl(&["ret 8"])).this());
     // An AMB sound's type (its slot 0x78): 5, which sound_amb_construct gives it.
     t.callback("sound_amb_type", g(0, l(&["mov eax, 5", "ret"])).this());
+    // Whether a sound plays (its slot 0x5c), which the animations' steps test whole.
+    t.callback("sound_playing", g(0, rl(&["ret"])).this());
     // A unit's is_enemy_of_player (0x00466bb0), its flag by its low byte: the
     // method reads it as al, and the attacks pass what get_city left above it.
     // At war with every other player, or any answer.

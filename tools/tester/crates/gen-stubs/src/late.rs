@@ -48,7 +48,7 @@ pub const STRIKE_STUBS: &[(i64, &str, Why, i64, bool, &[i64])] = &[
     (0x004da770, "main_screen_name_unit", Loop, 2, true, &[1]),
     (0x004023a0, "animation_destruct", Paired, 0, true, &[]),
     (0x00403c70, "animation_complete", Output, 0, true, &[]),
-    (0x004059b0, "animation_play_sound", Output, 2, true, &[]),
+    (0x004059b0, "unit_type_art_stop_sound", Output, 2, true, &[]),
     (0x005c7e90, "unit_update_strike_sight", World, 2, true, &[]),
     (0x00440b60, "player_roll_to_declare_war", World, 1, true, &[]),
 ];
@@ -493,7 +493,7 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x004e46c0, "main_screen_goto_path", Output, 0, true),
     (0x004efb70, "animator_queue_animations", Output, 1, true),
     (0x00405fc0, "animations_step", Output, 4, true),
-    (0x00402620, "animation_advance", Output, 2, true),
+    (0x00402620, "animation_decode_frame", Output, 2, true),
     (0x004f0b90, "animator_place", Output, 6, true),
     (0x005da590, "volcano_offset", Output, 2, true),
     (0x004f0320, "animator_draw_animation", Output, 4, true),
@@ -1136,7 +1136,6 @@ fn late_0(t: &mut Tables) {
         (0x00471370, "mp_send_capture", Host),
         (0x00475750, "mp_send_pillage", Host),
         (0x004066e0, "map_direction", Answer),
-        (0x00405890, "unit_type_art_has", Answer),
         // A worker's animation draws from rand (0x004068e0's own call), whose seed the rules draw from too; no
         // tested function draws from rand after it (civ3-tester draws), so its stub makes none.
         (0x004068e0, "unit_set_worker_animation", World),

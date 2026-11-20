@@ -100,7 +100,7 @@ CIV3_HAND_WRITTEN(lava_size);
 CIV3_HAND_WRITTEN(luxury_list_construct);
 CIV3_HAND_WRITTEN(luxury_list_destruct);
 CIV3_HAND_WRITTEN(atexit);
-CIV3_RECOMPILED(animation_advance);
+CIV3_RECOMPILED(animation_decode_frame);
 CIV3_HAND_WRITTEN(game_has_setup_kind);
 CIV3_HAND_WRITTEN(animation_player_palette);
 CIV3_HAND_WRITTEN(flc_player_sprite);
@@ -1147,7 +1147,7 @@ void city_form_draw_unit_art(rc::Cpu& c, CityForm self, uint32_t, uint32_t, uint
 	const uint32_t colours = c.esp - 0x304;
 	const Animation animation = self.unit_animation();
 	if (!animation.holds_art()) return;
-	method_at(c, depth, civ3_animation_advance, animation.addr, {3, 0});
+	method_at(c, depth, civ3_animation_decode_frame, animation.addr, {3, 0});
 	// Its art's dword at 0x134 (an Animation_Info's, a structure no view
 	// declares yet), without which nothing is drawn.
 	if (!rc::rd32(c.mem, animation.info().get() + 0x134)) return;

@@ -20,7 +20,7 @@ CIV3_HAND_WRITTEN(unit_can_perform_command);
 CIV3_HAND_WRITTEN(unit_max_move_points);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(animation_player_palette);
-CIV3_RECOMPILED(animation_advance);
+CIV3_RECOMPILED(animation_decode_frame);
 CIV3_HAND_WRITTEN(flc_player_sprite);
 CIV3_HAND_WRITTEN(sprite_draw_blended);
 CIV3_HAND_WRITTEN(sprite_draw_blended_scaled);
@@ -133,7 +133,7 @@ void main_screen_draw_goto_marker(rc::Cpu& c, MainScreen, int32_t x, int32_t y) 
 	constexpr uint32_t depth = 8;
 	const uint32_t animation = the_animator(c).marker().addr, flc = animation + Animation::flc_at;
 	const uint32_t palette = method_at(c, depth, civ3_animation_player_palette, animation, {rc::rd32(c.mem, globals::screen_player)});
-	method_at(c, depth, civ3_animation_advance, animation, {5, 1});
+	method_at(c, depth, civ3_animation_decode_frame, animation, {5, 1});
 	const MainScreen self = the_main_screen(c);
 	const uint32_t screen = self.addr + Form::surface_at, turn = self.turn_window().addr + Form::surface_at;
 	const uint32_t shades = rc::rd32(c.mem, globals::explosion_shade_tables);

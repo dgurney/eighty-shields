@@ -41,13 +41,13 @@ data/reached.toml 561
 data/reads.toml 3
 data/stack-reads.toml 8
 data/unrecorded.toml 17
-gen-stubs:hand-written:answer 176
+gen-stubs:hand-written:answer 175
 gen-stubs:hand-written:exit 6
 gen-stubs:hand-written:heap 9
 gen-stubs:hand-written:host 123
 gen-stubs:hand-written:loop 71
 gen-stubs:hand-written:model 44
-gen-stubs:hand-written:output 381
+gen-stubs:hand-written:output 384
 gen-stubs:hand-written:paired 25
 gen-stubs:hand-written:start-up 89
 gen-stubs:hand-written:uncopyable 1
