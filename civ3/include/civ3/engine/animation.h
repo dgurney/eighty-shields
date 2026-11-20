@@ -133,10 +133,10 @@ struct AnimationInfoLayout {
 	gaddr<int8_t> path;                // 0x04, the INI's path, or null; the destructor frees it
 	uint32_t palette;                  // 0x08, the palette of the art's last FLC loaded (its own_palette)
 	int32_t unknown_0c;                // 0x0c, -1 from the constructor
-	uint32_t unknown_10;               // 0x10
-	uint32_t unknown_14;               // 0x14
-	uint32_t unknown_18;               // 0x18
-	uint32_t unknown_1c;               // 0x1c
+	int32_t width;                     // 0x10, a unit type's art's: the largest of its FLCs' frames (unit_type_art_finish)
+	int32_t height;                    // 0x14
+	int32_t trimmed_width;             // 0x18, the largest of their frames trimmed
+	int32_t trimmed_height;            // 0x1c
 	uint32_t unknown_20;               // 0x20, which slot 0x4c gives
 	uint32_t unknown_24;               // 0x24, which slot 0x50 gives
 };
@@ -148,7 +148,7 @@ static_assert(sizeof(AnimationInfoLayout) == 0x28);
 
 struct AnimationInfo : View<AnimationInfo, AnimationInfoLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, path, palette, unknown_0c, unknown_10, unknown_14, unknown_18, unknown_1c, unknown_20, unknown_24)
+	CIV3_FIELDS(vtable, path, palette, unknown_0c, width, height, trimmed_width, trimmed_height, unknown_20, unknown_24)
 };
 
 // A unit type's art (0x006654ac, the rest of C3X's Animation_Info), which
@@ -161,7 +161,12 @@ struct UnitTypeArtLayout {
 	gaddr<int8_t> path;                // 0x004, AnimationInfoLayout's
 	uint32_t palette;                  // 0x008
 	int32_t unknown_0c;                // 0x00c
-	uint32_t unknown_10[6];            // 0x010
+	int32_t width;                     // 0x010, AnimationInfoLayout's
+	int32_t height;                    // 0x014
+	int32_t trimmed_width;             // 0x018
+	int32_t trimmed_height;            // 0x01c
+	uint32_t unknown_20;               // 0x020
+	uint32_t unknown_24;               // 0x024
 	char palette_path[0x104];          // 0x028, the INI's PALETTE, a file of the art's folder
 	int32_t normal_speed;              // 0x12c, the INI's Normal Speed (100 if it has none)
 	int32_t fast_speed;                // 0x130, Fast Speed (150), which a move's pace is divided by
@@ -203,7 +208,7 @@ static_assert(sizeof(UnitTypeArtLayout) == 0x220);
 
 struct UnitTypeArt : View<UnitTypeArt, UnitTypeArtLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, path, palette, unknown_0c, unknown_10, palette_path, normal_speed, fast_speed, version, flcs,
+	CIV3_FIELDS(vtable, path, palette, unknown_0c, width, height, trimmed_width, trimmed_height, unknown_20, unknown_24, palette_path, normal_speed, fast_speed, version, flcs,
 	            flcs2, loaded, loaded2, sounds, sound_paths, frame_lengths, frame_counts, unknown_1f4, users, release_countdown, show_launch,
 	            show_drop, show_attack_once)
 };

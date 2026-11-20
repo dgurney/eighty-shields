@@ -35,8 +35,13 @@ fn callbacks_0(t: &mut Tables) {
     // AMB sound's load (its slot 0xc4), which succeeds or fails (civ3/engine/unit_art.cpp, animation.cpp).
     // The reader's FLCs by kind are its own sounds' paths here (0x188 on), which its constructor leaves
     // null: an art whose kinds have no FLC each, as the reader adds a null one for a kind without its file.
-    t.callback("unit_art_read_ini", g(2, l(&["lea eax, [ecx+0x188]", "mov dword ptr [ecx+0x13c], eax", "xor eax, eax", "ret 8"])).this());
+    t.callback("art_read_ini", g(2, l(&["lea eax, [ecx+0x188]", "mov dword ptr [ecx+0x13c], eax", "xor eax, eax", "ret 8"])).this());
     t.callback("sound_amb_load", g(2, rl(&["ret 8"])).this());
+    // A WAV sound's open (its slot 0x90, sound_wave_open), which the art's INI's reader tests for 0 only.
+    t.callback("sound_wave_open", g(2, rl(&["ret 8"])).this());
+    // A WAV sound's type (its slot 0x78): 1, which sound_wave_construct gives it, and which the mixer's
+    // add reads before it sets the sound's volume (its slot 0x40, a thiscall1).
+    t.callback("sound_wave_type", g(0, l(&["mov eax, 1", "ret"])).this());
     // An AMB sound's type (its slot 0x78): 5, which sound_amb_construct gives it.
     t.callback("sound_amb_type", g(0, l(&["mov eax, 5", "ret"])).this());
     // Whether a sound plays (its slot 0x5c), which the animations' steps test whole.

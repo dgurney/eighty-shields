@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "e356547afe630cab558be61e5843d77beabe2ecf3142096554fd23eb504fd765" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "c2236161cc106eed68d1992c115340856dc1f24e7caef3b95d44761af1532d32" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -4814,10 +4814,13 @@ unit_type_art_centre_y = { frame = [], registers = [] }
 unit_type_art_construct = { frame = [], registers = [] }
 unit_type_art_delete = { frame = [], registers = [] }
 unit_type_art_destruct = { frame = [], registers = [] }
+unit_type_art_finish = { frame = [], registers = [] }
 unit_type_art_frame_count = { frame = [], registers = [] }
 unit_type_art_frame_length = { frame = [], registers = [] }
 unit_type_art_has = { frame = [], registers = [] }
+unit_type_art_load_flc = { frame = [], registers = [] }
 unit_type_art_play_sound = { frame = [], registers = [] }
+unit_type_art_read_ini = { frame = [], registers = [] }
 unit_type_art_reset = { frame = [], registers = [] }
 unit_type_art_stop_sound = { frame = [], registers = [] }
 unit_type_construct = { frame = [], registers = [] }

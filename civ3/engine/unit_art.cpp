@@ -67,10 +67,10 @@ CIV3_THISCALL(animation_info_construct, 0) {
 	const civ3::AnimationInfo info(c, c.ecx);
 	civ3::call_method(c, civ3_animation_info_base_construct, info.addr);
 	info.vtable() = g::animation_info_vtable;
-	info.unknown_10() = 0;
-	info.unknown_14() = 0;
-	info.unknown_18() = 0;
-	info.unknown_1c() = 0;
+	info.width() = 0;
+	info.height() = 0;
+	info.trimmed_width() = 0;
+	info.trimmed_height() = 0;
 	info.unknown_20() = 0;
 	info.unknown_24() = 0;
 	info.path() = nullptr;
@@ -624,4 +624,228 @@ CIV3_CDECL(units_set_animations) {
 		civ3::call_method(c, civ3_unit_set_worker_animation, civ3::globals::unit_art, {u.addr, static_cast<uint32_t>(u.job().get())});
 	}
 	return c.eax;
+}
+
+// ------------------------------------------------------------------ a unit type's art's INI
+
+CIV3_HAND_WRITTEN(flc_construct);
+CIV3_HAND_WRITTEN(flc_open);
+CIV3_HAND_WRITTEN(dword_list_push);
+CIV3_HAND_WRITTEN(sound_wave_construct);
+CIV3_HAND_WRITTEN(sound_mixer_add);
+CIV3_HAND_WRITTEN(ini_file_construct);
+CIV3_HAND_WRITTEN(ini_file_destruct);
+CIV3_HAND_WRITTEN(ini_file_set_section);
+CIV3_HAND_WRITTEN(ini_file_read_int);
+CIV3_HAND_WRITTEN(ini_file_read_float);
+CIV3_HAND_WRITTEN(ini_file_read_string);
+CIV3_HAND_WRITTEN(unit_type_art_load_flc);
+CIV3_HAND_WRITTEN(unit_type_art_finish);
+
+namespace {
+
+void push(rc::Cpu& c, const DwordList& list, uint32_t value, uint32_t depth = 0) {
+	civ3::method_at(c, depth, civ3_dword_list_push, list.addr, {value});
+}
+
+uint32_t resolve(rc::Cpu& c, uint32_t name, uint32_t depth) {
+	return civ3::direct_at<civ3::paths::scenario_resolve>(c, depth, civ3::the_scenario(c), civ3::gaddr<const char>(name), true)
+	    .addr;
+}
+
+// operator delete's of `block`, from `depth` below c.esp: under a frame the
+// caller keeps.
+void free_at(rc::Cpu& c, uint32_t block, uint32_t depth) {
+	civ3::direct_at<civ3::crt::operator_delete>(c, depth, civ3::gaddr<void>(block));
+}
+
+// A copy of the string on the heap (operator new's of its length).
+uint32_t copy_of(rc::Cpu& c, uint32_t text, uint32_t depth) {
+	const uint32_t n = static_cast<uint32_t>(std::strlen(civ3::ptr(c, text))) + 1;
+	const uint32_t copy = civ3::direct_at<civ3::crt::operator_new>(c, depth, n).addr;
+	civ3::guest_strcpy(c, copy, text);
+	return copy;
+}
+
+} // namespace
+
+// load_flc(path, flags) (0x00404710): an FLC made and opened (its player's
+// cache where `flags` is -1), then the art's FLC of the next kind, its loaded
+// FLC and the kind's frames (its header's frames_per_direction), and its
+// palette the FLC's own; 0. Where the open fails, the FLC deleted, the kind
+// without an FLC (none, and no second one), the debugger told, and 0x16.
+CIV3_THISCALL(unit_type_art_load_flc, 2) {
+	const UnitTypeArt art(c, c.ecx);
+	const uint32_t path = A(0), flags = A(1);
+	const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, sizeof(civ3::FlcLayout)).addr;
+	const civ3::Flc flc(c, block ? civ3::call_method(c, civ3_flc_construct, block) : 0);
+	if (civ3::call_method(c, civ3_flc_open, flc.addr, {path, flc.load_flags(), 0, flags == 0xffffffffu ? 1u : 0u})) {
+		civ3::call_virtual(c, flc.addr, 0, {1});
+		push(c, art.flcs(), 0);
+		push(c, art.flcs2(), 0);
+		civ3::call_import(c, civ3::imports::OutputDebugStringA, {path});
+		civ3::call_import(c, civ3::imports::OutputDebugStringA, {civ3::globals::str_animation_not_found});
+		return 0x16;
+	}
+	push(c, art.flcs(), flc.addr);
+	push(c, art.loaded(), flc.addr);
+	push(c, art.frame_counts(), flc.header()->frames_per_direction());
+	art.palette() = flc.own_palette().get();
+	return 0;
+}
+
+// The art's extent (0x00405830): the largest trimmed width and height and
+// width and height of its kinds' FLCs' frames, kept where they are larger
+// (its 0x18, 0x1c, 0x10 and 0x14). 0.
+CIV3_THISCALL(unit_type_art_finish, 0) {
+	const UnitTypeArt art(c, c.ecx);
+	const uint32_t table = art.flcs().array().get();
+	const auto most = [](civ3::Field<int32_t> to, int32_t v) {
+		if (v > to) to = v;
+	};
+	for (uint32_t k = 0; k < 19; ++k) {
+		const uint32_t flc = rc::rd32(c.mem, table + 4 * k);
+		if (!flc) continue;
+		const civ3::Sprite sprite = civ3::Flc(c, flc).player().sprite();
+		most(art.trimmed_width(), sprite.trimmed_width());
+		most(art.trimmed_height(), sprite.trimmed_height());
+		most(art.width(), sprite.width());
+		most(art.height(), sprite.height());
+	}
+	return 0;
+}
+
+// read_ini(path, flags) (0x00404ab0, its vtable's slot 8): the art of a
+// unit type's INI, read through an INI file of the original's frame: its
+// path (as the scenario resolves it), its Speed's speeds, its VERSION, its
+// PALETTE (a file of the INI's folder), its ShowLaunch, ShowDrop and
+// ShowAttackAnimOnce; then each kind's FLC (a file of the INI's folder): none
+// for a kind that names none, the one loaded for an earlier kind of the same
+// name (with its second one where the version is 0), or one loaded now; each
+// kind's frame's seconds (the FLC's milliseconds a frame, by 0.001, or 0
+// without its FLC); and each kind's sound: none, an AMB's path kept for the
+// animation's load (animation_load_sounds), or a WAV loaded and added to the
+// sound mixer. Then its extent. 0.
+CIV3_THISCALL(unit_type_art_read_ini, 2) {
+	constexpr uint32_t depth = 0x614;
+	const UnitTypeArt art(c, c.ecx);
+	const uint32_t path = A(0), flags = A(1), entry = c.esp;
+	const uint32_t file = entry - 0x474, folder = entry - 0x574, value = entry - 0x5d8, seconds = entry - 0x5dc;
+	const DwordList names(c, entry - 0x5f4);
+	const uint32_t resolved = resolve(c, path, depth);
+	civ3::guest_strcpy(c, folder, path);
+	uint32_t end = folder;
+	if (const char* slash = std::strrchr(civ3::ptr(c, folder), '\\')) {
+		end = folder + static_cast<uint32_t>(slash - civ3::ptr(c, folder)) + 1;
+		rc::wr8(c.mem, end, 0);
+	}
+	civ3::method_at(c, depth, civ3_ini_file_construct, file, {resolved});
+	art.path().set(copy_of(c, resolved, depth));
+	const auto section = [&](uint32_t name) { civ3::method_at(c, depth, civ3_ini_file_set_section, file, {name}); };
+	const auto number = [&](uint32_t key, uint32_t out, uint32_t fallback) {
+		civ3::method_at(c, depth, civ3_ini_file_read_int, file, {key, out, fallback});
+	};
+	const auto text = [&](uint32_t key) {
+		civ3::method_at(c, depth, civ3_ini_file_read_string, file, {key, value, civ3::globals::str_none});
+	};
+	const auto field = [&](size_t offset) { return art.addr + static_cast<uint32_t>(offset); };
+	section(civ3::globals::str_ini_speed);
+	number(civ3::globals::str_ini_normal_speed, field(offsetof(civ3::UnitTypeArtLayout, normal_speed)), 100);
+	number(civ3::globals::str_ini_fast_speed, field(offsetof(civ3::UnitTypeArtLayout, fast_speed)), 150);
+	section(civ3::globals::str_ini_version_section);
+	number(civ3::globals::str_ini_version, field(offsetof(civ3::UnitTypeArtLayout, version)), 0);
+	section(civ3::globals::str_ini_palette_section);
+	text(civ3::globals::str_ini_palette);
+	if (!rc::rd8(c.mem, value)) {
+		civ3::guest_strcpy(c, art.palette_path().addr, value);
+	} else {
+		civ3::guest_strcpy(c, end, value);
+		civ3::guest_strcpy(c, art.palette_path().addr, resolve(c, folder, depth));
+	}
+	section(civ3::globals::str_ini_animations);
+	number(civ3::globals::str_ini_show_launch, field(offsetof(civ3::UnitTypeArtLayout, show_launch)), 1);
+	number(civ3::globals::str_ini_show_drop, field(offsetof(civ3::UnitTypeArtLayout, show_drop)), 1);
+	number(civ3::globals::str_ini_show_attack_once, field(offsetof(civ3::UnitTypeArtLayout, show_attack_once)), 0);
+	empty_list(names, g::unit_art_names_vtable);
+	const auto kind_name = [&](uint32_t k) { return rc::rd32(c.mem, civ3::globals::animation_kind_names + 4 * k); };
+	for (uint32_t k = 0; k < 19; ++k) {
+		text(kind_name(k));
+		civ3::guest_strcpy(c, end, value);
+		if (!rc::rd8(c.mem, value)) {
+			push(c, art.flcs(), 0, depth);
+			push(c, art.flcs2(), 0, depth);
+			push(c, art.frame_counts(), 1, depth);
+			continue;
+		}
+		uint32_t i = 0;
+		while (i < names.count() && std::strcmp(civ3::ptr(c, names.array()[i].get()), civ3::ptr(c, folder)) != 0) ++i;
+		if (i < names.count()) {
+			const uint32_t flc = art.loaded().array()[i].get();
+			push(c, art.flcs(), flc, depth);
+			push(c, art.flcs2(), art.version() == 0 ? art.loaded2().array()[i].get() : 0u, depth);
+			push(c, art.frame_counts(), civ3::Flc(c, art.loaded().array()[i].get()).header()->frames_per_direction(), depth);
+			continue;
+		}
+		if (civ3::method_at(c, depth, civ3_unit_type_art_load_flc, art.addr, {resolve(c, folder, depth), flags}) == 0)
+			push(c, names, copy_of(c, folder, depth), depth);
+		else
+			push(c, art.frame_counts(), 1, depth);
+	}
+	for (uint32_t i = 0; i < names.count(); ++i)
+		if (const uint32_t name = names.array()[i].get()) free_at(c, name, depth);
+	section(civ3::globals::str_ini_timing);
+	for (uint32_t k = 0; k < 19; ++k) {
+		civ3::method_at(c, depth, civ3_ini_file_read_float, file, {kind_name(k), seconds, 0x3f000000});
+		const uint32_t table = art.flcs().array().get();
+		const uint32_t flc = table ? rc::rd32(c.mem, table + 4 * k) : 0;
+		if (!flc) {
+			push(c, art.frame_lengths(), 0, depth);
+			continue;
+		}
+		uint32_t ms = 0;
+		if (civ3::Flc(c, flc).data().get()) {
+			const civ3::FlcHeader header = *civ3::Flc(c, flc).header();
+			const uint32_t frames = header.frames_per_direction();
+			if (!frames) civ3::divide_error(c, "unit_type_art_read_ini");
+			ms = header.direction_ms() / frames;
+		}
+		rc::fpush(c, static_cast<double>(ms));
+		rc::farith(c, 0, rc::ldf32(c.mem, civ3::globals::float_0_001), '*', false);
+		const float length = static_cast<float>(FST(0));
+		rc::fpop(c);
+		push(c, art.frame_lengths(), std::bit_cast<uint32_t>(length), depth);
+	}
+	section(civ3::globals::str_ini_sound_effects);
+	for (uint32_t k = 0; k < 19; ++k) {
+		text(kind_name(k));
+		civ3::guest_strcpy(c, end, value);
+		if (!rc::rd8(c.mem, value)) {
+			push(c, art.sounds(), 0, depth);
+			continue;
+		}
+		if (std::strstr(civ3::ptr(c, value), civ3::ptr(c, civ3::globals::str_amb))) {
+			if (art.sound_paths()[k].get()) {
+				free_at(c, art.sound_paths()[k].get(), depth);
+				art.sound_paths()[k] = nullptr;
+			}
+			art.sound_paths()[k].set(copy_of(c, resolve(c, folder, depth), depth));
+			push(c, art.sounds(), 0, depth);
+			continue;
+		}
+		const uint32_t block = civ3::direct_at<civ3::crt::operator_new>(c, depth, 0x6c).addr;
+		const uint32_t sound = block ? civ3::method_at(c, depth, civ3_sound_wave_construct, block) : 0;
+		if (sound) {
+			if (civ3::virtual_at(c, depth, sound, 0x90, {resolve(c, folder, depth), 0}) == 0) {
+				civ3::method_at(c, depth, civ3_sound_mixer_add, g::sound_wave_manager, {1, sound});
+				push(c, art.sounds(), sound, depth);
+				continue;
+			}
+			civ3::virtual_at(c, depth, sound, 0, {1});
+		}
+		push(c, art.sounds(), 0, depth);
+	}
+	civ3::method_at(c, depth, civ3_unit_type_art_finish, art.addr);
+	if (const uint32_t array = names.array().get()) civ3::direct_at<civ3::crt::operator_delete>(c, depth, civ3::gaddr<void>(array));
+	civ3::method_at(c, depth, civ3_ini_file_destruct, file);
+	return 0;
 }

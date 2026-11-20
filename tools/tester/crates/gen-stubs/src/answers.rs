@@ -633,7 +633,9 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("sound_amb_type", span(5, 5, "an AMB sound's type, 5, which sound_amb_construct gives it (civ3/engine/audio.cpp)"));
     d.insert("sound_playing", span(0, 1, "whether a sound plays (its slot 0x5c, sound.dll's): 0 or 1"));
     d.insert("sound_amb_load", span(0, 1, "an AMB sound's load (its slot 0xc4, sound.dll's): 0 where it loads, else its failure [guess: 1]"));
-    d.insert("unit_art_read_ini", span(0, 0, "a unit type's art's INI's reader (its slot 8, 0x00404ab0): 0 at its one return (0x0040580f)"));
+    d.insert("sound_wave_open", span(0, 1, "a WAV sound's open (its slot 0x90, sound_wave_open, civ3/engine/audio.cpp): 0 where it loads, else its failure, which its one caller only tests for 0 (0x0040567b) [guess: 1]"));
+    d.insert("sound_wave_type", span(1, 1, "a WAV sound's type, 1, which sound_wave_construct gives it (civ3/engine/audio.cpp)"));
+    d.insert("art_read_ini", span(0, 0, "a unit type's art's INI's reader (its slot 8, 0x00404ab0): 0 at its one return (0x0040580f)"));
     d.insert("menu_scroll_hook", span(0, 1, "the right-click menu's scroll: 0 for no menu, else 1 (0x004d7ce0)"));
     d.insert("jgl_hwnd", span(-(1 << 0x1f), MOST, "the window's handle, which only Windows reads"));
     d.insert("jgl_width", span(1, 0x7fff, "the window's width (jgl's GetWidth)"));

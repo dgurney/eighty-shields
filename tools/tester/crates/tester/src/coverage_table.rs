@@ -4,6 +4,19 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "unit_type_art_read_ini",
+        blocks: &[0x00404E08, 0x00404E0C, 0x00404E17, 0x00404E21, 0x00404E3F, 0x00404E58, 0x00404F60, 0x00404F93, 0x00405020,
+            0x00405024, 0x0040502F, 0x00405039, 0x00405057, 0x00405070, 0x004050DF, 0x0040510E, 0x0040516B, 0x0040519E,
+            0x00405216, 0x00405248, 0x004052C0, 0x004052F2, 0x004053D9, 0x00405421, 0x00405453, 0x004054B1, 0x004054E3,
+            0x004055CB, 0x00405644, 0x004056B0, 0x004056DA, 0x00405746, 0x00405771],
+        reason: "the growth of the FLCs' and the frames' lists where a kind reuses an FLC: the kind of the same name that loaded it pushed to both before (unit_type_art_load_flc, 0x004047a9 or 0x00404815, and 0x0040490c or 0x00404982), so they have room, and the art's lists' growth past their first room, which their inlined pushes give 20 entries (0x14): the doubling of a full list and the copy of its array need 20 entries before a push, but the reader runs once on an art unit_art_load_animation has just constructed, its lists empty (0x004063af, unit_type_art_construct at 0x00404360, then its slot 8 at 0x00406466), and pushes at most one entry to each list for each of its 19 kinds (the loops from 0x00404cf9 to 0x0040534a, 0x0040538a to 0x00405539 and 0x00405568 to 0x004057cf); the growth of its other lists past their first room, for the same reason; the names' list, the reader's own, starts empty too (0x00404cc4) and takes one name a kind; a kind's FLC without its data: each FLC of the table is one whose open answered 0 (unit_type_art_load_flc pushes it only then, 0x0040478d), and the open answers 0 only with its data (flc_open, 0x006014e2); the free of a kind's earlier AMB path: the art's constructor clears the 19 paths (0x00404437), the reader runs once on a new art (0x004063af, 0x00406466), and it sets each kind's path at most once, in its kind's turn of the loop (0x00405568 to 0x004057cf); operator new's null for a WAV's sound (0x00405621): out of memory",
+    },
+    Unreachable {
+        name: "unit_type_art_load_flc",
+        blocks: &[0x00404758, 0x004047C2, 0x004047F6, 0x0040486D, 0x004048A1, 0x0040492D, 0x0040495F, 0x004049F2, 0x00404A24],
+        reason: "the growth of the FLCs', the loaded FLCs' and the frames' lists past their first room: its one caller is the art's INI's reader (0x00404da9), where the art's lists' growth past their first room, which their inlined pushes give 20 entries (0x14): the doubling of a full list and the copy of its array need 20 entries before a push, but the reader runs once on an art unit_art_load_animation has just constructed, its lists empty (0x004063af, unit_type_art_construct at 0x00404360, then its slot 8 at 0x00406466), and pushes at most one entry to each list for each of its 19 kinds (the loops from 0x00404cf9 to 0x0040534a, 0x0040538a to 0x00405539 and 0x00405568 to 0x004057cf); operator new's null for the FLC (0x00404731): out of memory",
+    },
+    Unreachable {
         name: "ini_file_read_string",
         blocks: &[0x00427853],
         reason: "the copy of \"NULL\" to address 0 for a null default: its only caller, a unit type's art's INI reader, passes str_none at each of its calls (0x00404bf1, 0x00404cff, 0x00405570)",

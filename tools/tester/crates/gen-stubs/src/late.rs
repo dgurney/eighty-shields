@@ -1578,6 +1578,35 @@ fn late_4(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
     }
+    {
+        use crate::marks::unit_art::{FLC_OPEN_HEADER, FLC_OPEN_MAGIC, FLC_OPEN_MARK};
+        // Only an open that succeeds: a failed one's caller closes the FLC, which would free its data.
+        // The answer fitted here as before the return (answers::fit, which keeps a fitted one), its
+        // labels renamed from fit's own.
+        let fitted: Vec<String> = answers::fit(answers::returns().get(&"flc_open").expect("flc_open's answer"))
+            .into_iter()
+            .map(|line| line.replace("94", "84").replace("95", "85").replace("93", "83"))
+            .collect();
+        // In the art's world three of four opens succeed (the install's FLCs all open), so that its
+        // states reach the kinds that reuse one.
+        t.game_mut("flc_open").body = cat(&[&RESULT, &l(&[
+            &format!("cmp dword ptr [{FLC_OPEN_MARK:#x}], {FLC_OPEN_MAGIC:#x}"), "jne 2f", "test al, 3", "jz 2f",
+            "xor eax, eax", "2:"]), &fitted, &l(&[
+            "test eax, eax", "jnz 1f",
+            &format!("cmp dword ptr [{FLC_OPEN_MARK:#x}], {FLC_OPEN_MAGIC:#x}"), "jne 1f", "push edx",
+            &format!("mov edx, dword ptr [{FLC_OPEN_HEADER:#x}]"), "mov dword ptr [ecx+0x44], edx",
+            "mov dword ptr [ecx+0x58], edx", "push eax",
+            // The player's sprite as the open's attach leaves it (flc_player_attach): its sizes and origin,
+            // which the world gives after the header.
+            "mov eax, dword ptr [edx+0x80]", "mov dword ptr [ecx+0x18], eax",
+            "mov eax, dword ptr [edx+0x84]", "mov dword ptr [ecx+0x1c], eax",
+            "mov eax, dword ptr [edx+0x88]", "mov dword ptr [ecx+0x20], eax",
+            "mov eax, dword ptr [edx+0x8c]", "mov dword ptr [ecx+0x24], eax",
+            "mov eax, dword ptr [edx+0x90]", "mov dword ptr [ecx+0x28], eax",
+            "mov eax, dword ptr [edx+0x94]", "mov dword ptr [ecx+0x2c], eax",
+            "pop eax", "pop edx", "1:", "ret 16",
+        ])]);
+    }
     // The list part's first text colour, which radio_list_construct reads
     // after it (radio_list.cpp:86-87), from the list parts' defaults as the
     // constructor's set_defaults takes it (list_part.cpp:77).

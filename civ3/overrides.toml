@@ -886,6 +886,25 @@ unit_art_names_vtable = { address = 0x006654e0, size = 4 }
 # flip, pan and pitch [guess] that a kind's play steps.
 animation_kind_names = { address = 0x00680758, size = 0x4c }
 str_animation_missing = { address = 0x00680454, size = 25 }
+# A unit type's art's INI's sections and keys, the extension of a sound
+# file kept for the animation's load, its message for an FLC not found, and
+# the frames' milliseconds' factor.
+str_ini_speed = { address = 0x0068058c, size = 6 }
+str_ini_normal_speed = { address = 0x0068057c, size = 13 }
+str_ini_fast_speed = { address = 0x00680570, size = 11 }
+str_ini_version_section = { address = 0x00680568, size = 8 }
+str_ini_version = { address = 0x00680560, size = 8 }
+str_ini_palette_section = { address = 0x00680558, size = 8 }
+str_ini_palette = { address = 0x00680550, size = 8 }
+str_ini_animations = { address = 0x00680544, size = 11 }
+str_ini_show_launch = { address = 0x00680538, size = 11 }
+str_ini_show_drop = { address = 0x0068052c, size = 9 }
+str_ini_show_attack_once = { address = 0x00680518, size = 19 }
+str_ini_timing = { address = 0x00680510, size = 7 }
+str_ini_sound_effects = { address = 0x00680500, size = 14 }
+str_amb = { address = 0x006804fc, size = 4 }
+str_animation_not_found = { address = 0x006804e0, size = 27 }
+float_0_001 = { address = 0x006654dc, size = 4 }
 str_draw_init_failed = { address = 0x00680430, size = 34 }
 unit_art_sound_flip = { address = 0x0073da34, size = 1 }
 unit_art_sound_pan = { address = 0x006804d8, size = 4 }
@@ -2567,7 +2586,7 @@ explode_ascii_codes = { address = 0x0073a620, size = 0x200 }
 # (which nothing reads); and the vtables that the open, which inlined the
 # list's add, gives the list's nodes (the node's vbtable, its virtual base's
 # vtable as the base's constructor sets it and as the node's does).
-flc_vtable = { address = 0x0066a634 }
+flc_vtable = { address = 0x0066a634, size = 4 }
 palette_list = { address = 0x00caade8, size = 0x28 }
 flc_list_palette = { address = 0x00cab2d0 }
 palette_node_vbtable = { address = 0x006653e4, size = 8, alias = { of = "name_node_vbtable", why = "the linker folded the name lists' and the palette lists' nodes' identical tables into one (both nodes' constructors store it, name_list.cpp and palette_list.cpp)" } }
@@ -30386,9 +30405,41 @@ level = "readable"
 [unit_art_load_animation]
 address = 0x004062a0
 args = ["ecx=units-art", "art-path", "held-animation", "span:0,31", "only-of:-1", "int32", "bool"]
-globals = { unit_type_art_vtable = "vtable:thiscall1@0x0,unit_art_read_ini@0x8,sprite_palette_part@0x18", sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", str_sound_library = "image" }
+globals = { unit_type_art_vtable = "vtable:thiscall1@0x0,art_read_ini@0x8,sprite_palette_part@0x18", sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", str_sound_library = "image" }
 evidence = { s2 = [0x004064f4, 0x00406c77], s3 = [0x004064e4, 0x00406c75] }
 returns = "none"
+level = "readable"
+
+# A unit type's art's INI's read (civ3/engine/unit_art.cpp), its vtable's
+# slot 8, which only unit_art_load_animation calls (0x00406466) on an art
+# its constructor just made, passing its own flags (0x00406456), which its
+# callers give as -1 (0x004064e4, 0x00406c75): the art as the constructor
+# leaves it, a unit's INI of the stdio world's files, and its FLCs' opens
+# answered by flc_open's stub (marks::unit_art), a failed one's FLC deleted
+# through a callback (its vtable's one slot), and its WAVs' opens and a
+# failed one's delete callbacks too (their slots 0x90 and 0), with the
+# type and volume that the mixer's add asks of them (0x78, 0x40); the FLCs'
+# load, which only the read calls (0x00404da9) with its flags (0x00404d9e);
+# and the art's extent, which only the read calls (0x004057d7), on an art
+# as it leaves it.
+[unit_type_art_read_ini]
+address = 0x00404ab0
+args = ["ecx=art-reading", "art-ini-path", "only-of:-1"]
+globals = { flc_vtable = "vtable:thiscall1@0x0", sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "vtable:thiscall1@0x0,thiscall1@0x40,sound_wave_type@0x78,sound_wave_open@0x90", sound_base_vtable = "image", sound_amb_vtable = "image", str_sound_library = "image" }
+evidence = { s1 = [0x00406456, 0x004064e4, 0x00406c75] }
+precision = [24, 53]
+level = "readable"
+
+[unit_type_art_load_flc]
+address = 0x00404710
+args = ["ecx=art-loading", "art-flc-path", "only-of:-1"]
+globals = { flc_vtable = "vtable:thiscall1@0x0" }
+evidence = { s1 = [0x00404d9e, 0x00406456, 0x004064e4, 0x00406c75] }
+level = "readable"
+
+[unit_type_art_finish]
+address = 0x00405830
+args = ["ecx=unit-type-art"]
 level = "readable"
 
 [unit_set_worker_animation]

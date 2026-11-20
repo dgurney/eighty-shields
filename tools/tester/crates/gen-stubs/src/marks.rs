@@ -100,6 +100,19 @@ pub mod main_menu {
     pub const MENU_MAGIC: i64 = 0x4D454E00;
 }
 
+pub mod unit_art {
+    use super::DATA;
+    // Where FLC_OPEN_MARK holds FLC_OPEN_MAGIC, flc_open's stub gives the FLC it opens the header at
+    // FLC_OPEN_HEADER as its data and its header, as a real open does: a unit type's art's reader's
+    // world (gen-ui's animations.rs), which reads the header's frames after the open, and the player's
+    // sprite's sizes and origin as its attach makes them, from six dwords after the header (the
+    // header's width and height, its sprite's, its left and top). The mark's slot is
+    // the movies' world's (engine_movies.rs), which no art's world holds; the header's is free.
+    pub const FLC_OPEN_MARK: i64 = DATA + 0x164;
+    pub const FLC_OPEN_HEADER: i64 = DATA + 0x108;
+    pub const FLC_OPEN_MAGIC: i64 = 0x4F434C46;
+}
+
 pub mod interface_art {
     use super::DATA;
     // Where RESOLVE_MARK holds RESOLVE_MAGIC, scenario_resolve's stub resolves the name at

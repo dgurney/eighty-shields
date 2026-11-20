@@ -131,27 +131,25 @@ pub fn unit_type_art(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             counts.push(1);
         }
     }
-    // The FLCs it loaded, each once (the reader reuses one that two kinds name), and their second
-    // ones, the same as the first where the version is not 0 (0x00404e2c), else others of its own.
+    // The FLCs it loaded, each once (the reader reuses one that two kinds name). Their second ones'
+    // list stays empty: nothing pushes to it (its array only the constructor and destructor set,
+    // 0x004043b8, 0x0040462b). Its version is not 0, as the reader's reuse of an FLC (0x00404ea5) and
+    // the destructor (0x0040450c) read that list's null array where it is 0 and an FLC was loaded.
     let mut loaded: Vec<i64> = Vec::new();
     for f in &flcs {
         if *f != 0 && !loaded.contains(f) {
             loaded.push(*f);
         }
     }
-    let version = if cx.rng.random() < 0.8 { 0 } else { 1 };
-    let mut loaded2 = Vec::with_capacity(loaded.len());
-    for _ in 0..loaded.len() {
-        let second = if version != 0 || cx.rng.random() < 0.5 { 0 } else { object(cx, &[(0, "thiscall1")])? };
-        loaded2.push(second);
-    }
+    let version = if cx.rng.random() < 0.9 { 1 } else { 2 };
     let room = |n: usize| if n == 0 { 0 } else { 0x14.max(n as i64) };
     let loaded_array = if loaded.is_empty() { 0 } else { place_bytes(cx, &words(&loaded))? };
-    let loaded2_array = if loaded2.is_empty() { 0 } else { place_bytes(cx, &words(&loaded2))? };
     cx.st.write(art + 0x158, &words(&[cx.places["unit_art_flcs_vtable"], loaded_array, room(loaded.len()), loaded.len() as i64]));
-    cx.st.write(art + 0x168, &words(&[cx.places["unit_art_flcs_vtable"], loaded2_array, room(loaded2.len()), loaded2.len() as i64]));
-    let flcs2 = place_bytes(cx, &words(&vec![0; KINDS as usize]))?;
-    cx.st.write(art + 0x148, &words(&[cx.places["unit_art_flcs_vtable"], flcs2, 0x14, KINDS]));
+    cx.st.write(art + 0x168, &words(&[cx.places["unit_art_flcs_vtable"], 0, 0, 0]));
+    // A 0 for each kind but those whose FLC the reader loaded (load_flc pushes none there).
+    let seconds = KINDS as usize - loaded.len();
+    let flcs2 = if seconds == 0 { 0 } else { place_bytes(cx, &words(&vec![0; seconds]))? };
+    cx.st.write(art + 0x148, &words(&[cx.places["unit_art_flcs_vtable"], flcs2, room(seconds), seconds as i64]));
     // Its kinds' sounds: a WAV's sound or none, and a path where a kind's sound is not a WAV.
     let mut sounds = Vec::with_capacity(KINDS as usize);
     for k in 0..KINDS {
@@ -464,33 +462,42 @@ fn step_animation(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 /// and then missing, spaced around its '=', without its '=' or its value, or after a key that its own
 /// name starts (ATTACK before ATTACK1), with comments and empty lines; its numbers within an int's.
 fn ini_text(cx: &mut Cx) -> Vec<u8> {
+    ini_text_of(cx, false)
+}
+
+/// `ini_text`'s, where for the reader's own read (`reader`) an INI whose version is 0 (or none)
+/// names each FLC once: the reader's reuse of one reads the second FLCs' null array there (0x00404ea5).
+fn ini_text_of(cx: &mut Cx, reader: bool) -> Vec<u8> {
     let mut text = Vec::new();
     // A key without its value only where the reader reads a string (a number's malformed line is
     // docs/re/departures.md's "An INI's number that is no number").
     let numbers = ["Normal Speed", "Fast Speed", "VERSION", "ShowLaunch"];
-    let line = |cx: &mut Cx, text: &mut Vec<u8>, key: &str, value: &str| {
+    // Whether it wrote the key's value.
+    let line = |cx: &mut Cx, text: &mut Vec<u8>, key: &str, value: &str| -> bool {
         if cx.rng.random() < 0.1 {
-            return;
+            return false;
         }
         let sep = *cx.rng.choice_ref(&["=", " = ", "= ", "=", "="]);
         text.extend_from_slice(key.as_bytes());
         if !numbers.contains(&key) && cx.rng.random() < 0.05 {
             text.extend_from_slice(b"\r\n");
-            return;
+            return false;
         }
         text.extend_from_slice(sep.as_bytes());
         text.extend_from_slice(value.as_bytes());
         text.extend_from_slice(b"\r\n");
+        true
     };
     text.extend_from_slice(b"; a unit's animations\r\n\r\n[Speed]\r\n");
     let normal = cx.rng.choice(&[100, 225, 50, 0, -3]).to_string();
     line(cx, &mut text, "Normal Speed", &normal);
     let fast = cx.rng.choice(&[150, 200, 1]).to_string();
     line(cx, &mut text, "Fast Speed", &fast);
-    if cx.rng.random() < 0.5 {
+    let mut versioned = false;
+    if cx.rng.random() < if reader { 0.8 } else { 0.5 } {
         text.extend_from_slice(b"\r\n[Version]\r\n");
-        let v = cx.rng.choice(&[0, 1, 2]).to_string();
-        line(cx, &mut text, "VERSION", &v);
+        let v = cx.rng.choice(&[0, 1, 1, 2]);
+        versioned = line(cx, &mut text, "VERSION", &v.to_string()) && v != 0;
     }
     text.extend_from_slice(b"\r\n[Palette]\r\n");
     let pal = *cx.rng.choice_ref(&["", "Palette.pcx", "..\\Palettes\\ntp00.pcx"]);
@@ -498,21 +505,36 @@ fn ini_text(cx: &mut Cx) -> Vec<u8> {
     text.extend_from_slice(b"\r\n[Animations]\r\n");
     let names = ["BLANK", "DEFAULT", "RUN", "ATTACK1", "ATTACK2", "ATTACK3", "DEATH", "FORTIFY", "FIDGET", "VICTORY"];
     for (k, name) in names.iter().enumerate() {
-        if *name == "ATTACK1" && cx.rng.random() < 0.2 {
+        // Its line before ATTACK1's, which the reads of ATTACK1 to ATTACK3 can take for theirs: none for the
+        // reader's own read of an INI without a version, which would then name its FLC more than once.
+        if *name == "ATTACK1" && (versioned || !reader) && cx.rng.random() < 0.2 {
             line(cx, &mut text, "ATTACK", "Prefix.flc");
         }
-        let value = if k == 0 { String::new() } else { format!("Unit{}.flc", cx.rng.randrange_to(3)) };
-        line(cx, &mut text, name, &value);
+        // BLANK names none in the install's INIs, but the reader reads it as any other.
+        let value = if k == 0 && cx.rng.random() < 0.8 {
+            String::new()
+        } else if reader && !versioned {
+            format!("Unit{k}.flc")
+        } else {
+            format!("Unit{}.flc", cx.rng.randrange_to(3))
+        };
+        if reader && !versioned {
+            // Each kind's line there: the read of a missing key goes on to the later sections, whose lines
+            // of the same keys would name one value for several kinds.
+            text.extend_from_slice(format!("{name}={value}\r\n").as_bytes());
+        } else {
+            line(cx, &mut text, name, &value);
+        }
     }
     let show = cx.rng.choice(&[0, 1]).to_string();
     line(cx, &mut text, "ShowLaunch", &show);
     text.extend_from_slice(b"\r\n[Timing]\r\n");
-    for name in &names[1..] {
+    for name in &names {
         let v = *cx.rng.choice_ref(&["0.5", "1.25", "0", "-2.5", "1e3", "abc"]);
         line(cx, &mut text, name, v);
     }
     text.extend_from_slice(b"\r\n[Sound Effects]\r\n");
-    for name in &names[1..] {
+    for name in &names {
         let v = *cx.rng.choice_ref(&["", "UnitAttack.wav", "UnitRun.amb", "CINIError"]);
         line(cx, &mut text, name, v);
     }
@@ -564,8 +586,122 @@ fn ini_reading(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(at)
 }
 
+/// A unit type's art as its constructor leaves it (unit_type_art_construct, which unit_art_load_animation
+/// calls before the read, 0x004063af), with the reader's world: its unit's INI in the stdio world's
+/// files (ini_text_of's, for the reader) and the header that flc_open's stub gives the FLCs it opens
+/// (marks::unit_art), as a real FLC's: 8 bits a pixel, one to eight directions of one to twenty frames,
+/// a frame's milliseconds of 33 to 200, its sprite within its frame, with the sprite the open's attach
+/// makes of them after it.
+fn art_reading(cx: &mut Cx) -> R<i64> {
+    let text = ini_text_of(cx, true);
+    crate::interface_art::text_files(cx, &[(INI_FILE, &text)])?;
+    let mut header = vec![0u8; 0x98];
+    header[4..6].copy_from_slice(&0xAF12u16.to_le_bytes());
+    let directions = cx.rng.randrange(1, 9) as u16;
+    let frames = cx.rng.randrange(1, 21) as u16;
+    header[6..8].copy_from_slice(&(directions * frames).to_le_bytes());
+    let (w, h) = (cx.rng.randrange(8, 241), cx.rng.randrange(8, 241));
+    let (sw, sh) = (cx.rng.randrange(1, w + 1), cx.rng.randrange(1, h + 1));
+    let (left, top) = (cx.rng.randrange(0, w - sw + 1), cx.rng.randrange(0, h - sh + 1));
+    header[8..0xA].copy_from_slice(&(w as u16).to_le_bytes());
+    header[0xA..0xC].copy_from_slice(&(h as u16).to_le_bytes());
+    header[0xC..0xE].copy_from_slice(&8u16.to_le_bytes());
+    header[0x64..0x66].copy_from_slice(&(left as u16).to_le_bytes());
+    header[0x66..0x68].copy_from_slice(&(top as u16).to_le_bytes());
+    header[0x68..0x6A].copy_from_slice(&(sw as u16).to_le_bytes());
+    header[0x6A..0x6C].copy_from_slice(&(sh as u16).to_le_bytes());
+    // The attach's sprite (flc_player_attach): created at the frame's size, its rectangle the sprite's.
+    header[0x80..0x98].copy_from_slice(&words(&[w, h, sw, sh, left, top]));
+    header[0x60..0x62].copy_from_slice(&directions.to_le_bytes());
+    header[0x62..0x64].copy_from_slice(&frames.to_le_bytes());
+    let ms = (cx.rng.choice(&[33, 50, 66, 100, 200]) * i64::from(frames)) as u32;
+    header[0x6C..0x70].copy_from_slice(&ms.to_le_bytes());
+    let h = place_bytes(cx, &header)?;
+    cx.st.write(civ3_gen_stubs::marks::unit_art::FLC_OPEN_MARK, &d(civ3_gen_stubs::marks::unit_art::FLC_OPEN_MAGIC));
+    cx.st.write(civ3_gen_stubs::marks::unit_art::FLC_OPEN_HEADER, &d(h));
+    let art = place(cx, ART_SIZE)?;
+    let bytes = cx.rng.randbytes(ART_SIZE as usize);
+    cx.st.write(art, &bytes);
+    // Its info's: no path, palette or extent, its 0xc -1.
+    cx.st.write(art, &words(&[cx.places["unit_type_art_vtable"], 0, 0, -1, 0, 0, 0, 0, 0, 0]));
+    let empty = |vtable: i64| words(&[vtable, 0, 0, 0]);
+    for at in [0x138, 0x148, 0x158, 0x168] {
+        cx.st.write(art + at, &empty(cx.places["unit_art_flcs_vtable"]));
+    }
+    cx.st.write(art + 0x178, &empty(cx.places["unit_art_sounds_vtable"]));
+    cx.st.write(art + 0x1D4, &empty(cx.places["unit_art_lengths_vtable"]));
+    cx.st.write(art + 0x1E4, &empty(cx.places["unit_art_counts_vtable"]));
+    cx.st.write(art + 0x188, &words(&vec![0; KINDS as usize]));
+    cx.st.write(art + 0x1F4, &words(&[0; 6]));
+    cx.st.write(art + 0x20C, &words(&[0, 0, 1, 1, 0]));
+    Ok(art)
+}
+
+/// An art as its INI's reader leaves it before a kind's FLC's load (unit_type_art_load_flc's one caller,
+/// 0x00404da9): `art_reading`'s, with the kinds before it read, none to all but one of the 19, each
+/// without an FLC (its lists' 0 and 1), loaded (its FLC, the loaded list's too, and its frames), or
+/// reused (an FLC loaded before, and 0 for the second one, the version not 0); a 0x14 room where a
+/// list has any (the 19 pushes never fill it).
+fn art_loading(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let art = art_reading(cx)?;
+    cx.st.write(art + 0x134, &d(1));
+    let read = match edge {
+        Some(0) => 0,
+        Some(_) => KINDS - 1,
+        None if cx.rng.random() < 0.3 => 0,
+        None => cx.rng.randrange_to(KINDS),
+    };
+    let (mut flcs, mut flcs2, mut loaded, mut counts) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for _ in 0..read {
+        match cx.rng.randrange_to(3) {
+            0 => {
+                flcs.push(0);
+                flcs2.push(0);
+                counts.push(1);
+            }
+            1 => {
+                let flc = place(cx, 0x84)?;
+                player_at(cx, flc, true)?;
+                write_table(cx, flc, &[(0, "thiscall1")])?;
+                flcs.push(flc);
+                loaded.push(flc);
+                counts.push(cx.rng.randrange(1, 21));
+            }
+            _ if !loaded.is_empty() => {
+                let i = cx.rng.randrange_to(loaded.len() as i64) as usize;
+                flcs.push(loaded[i]);
+                flcs2.push(0);
+                counts.push(cx.rng.randrange(1, 21));
+            }
+            _ => {
+                flcs.push(0);
+                flcs2.push(0);
+                counts.push(1);
+            }
+        }
+    }
+    let list = |cx: &mut Cx, at: i64, vtable: &str, values: &[i64]| -> R<()> {
+        let vt = cx.places[vtable];
+        if values.is_empty() {
+            cx.st.write(at, &words(&[vt, 0, 0, 0]));
+        } else {
+            let mut all = values.to_vec();
+            all.resize(0x14, 0);
+            let array = place_bytes(cx, &words(&all))?;
+            cx.st.write(at, &words(&[vt, array, 0x14, values.len() as i64]));
+        }
+        Ok(())
+    };
+    list(cx, art + 0x138, "unit_art_flcs_vtable", &flcs)?;
+    list(cx, art + 0x148, "unit_art_flcs_vtable", &flcs2)?;
+    list(cx, art + 0x158, "unit_art_flcs_vtable", &loaded)?;
+    list(cx, art + 0x1E4, "unit_art_counts_vtable", &counts)?;
+    Ok(art)
+}
+
 #[derive(Clone, Copy)]
 struct IniWorld(i64);
+
 
 #[derive(Clone)]
 struct ListNodes(Vec<i64>);
@@ -696,6 +832,15 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         // An update's seconds, a float: the animator's step (animations_step's, at most half a second).
         "animation-seconds" => fbits(*cx.rng.choice_ref(&[0.0f32, 0.016, 0.033, 0.1, 0.25, 0.5])),
         "ini-reading" => ini_reading(cx, edge)?,
+        "art-reading" => art_reading(cx)?,
+        "art-loading" => art_loading(cx, edge)?,
+        // The INI's path, which unit_art_load_animation passes on as its caller gives it, and an FLC's, as
+        // the reader makes it of the INI's folder (scenario_resolve's stub gives each back).
+        "art-ini-path" => string(cx, INI_FILE)?,
+        "art-flc-path" => {
+            let name = format!("u\\Unit{}.flc", cx.rng.randrange_to(3));
+            string(cx, name.as_bytes())?
+        }
         // The reads' arguments: the INI's section and path, which its callers pass (its own fields), a key
         // of its sections or another, an output of the reads' room and the string reads' default
         // (the units' art's str_none).
@@ -754,6 +899,10 @@ pub fn module() -> Module {
         KindDecl::new("animation-direction", 1),
         KindDecl::new("animation-seconds", 1),
         KindDecl::new("ini-reading", 8).files().wide(),
+        KindDecl::new("art-reading", 1).files().wide(),
+        kind("art-loading", 2, &["thiscall1"]).files().wide(),
+        KindDecl::new("art-ini-path", 1),
+        KindDecl::new("art-flc-path", 1),
         KindDecl::new("ini-section", 1),
         KindDecl::new("ini-path", 1),
         KindDecl::new("ini-int-key", 6),
