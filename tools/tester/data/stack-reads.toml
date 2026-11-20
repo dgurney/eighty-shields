@@ -26,4 +26,8 @@
 # [esp+3bh] at 0x0052d578 (dead-copies.toml's store 0x0052d581). The vector
 # insert's memcpy copies it with the flavour; int_vector's operations use
 # only the pointers, and the FLAV writer saves the count and ints alone.
-copy = [0x0058bea9, 0x004ab7b5, 0x005b289a, 0x004f4c86, 0x004f48a7, 0x0052d578]
+# The units' art's constructor (0x00405d40) copies two bytes of its frame
+# that it never writes (0x00405d58, 0x00405d85) into its two lists'
+# allocators, an empty class's byte that nothing reads (dead-copies.toml's
+# stores at 0x00405d65 and 0x00405d93).
+copy = [0x0058bea9, 0x004ab7b5, 0x005b289a, 0x004f4c86, 0x004f48a7, 0x0052d578, 0x00405d58, 0x00405d85]

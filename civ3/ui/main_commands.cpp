@@ -120,11 +120,11 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 		return direct<players::can_do_worker_job>(c, player(c, u32(u.owner())), j.job, u.x(), u.y(), true);
 	};
 	// A job begun: the screen shown at the unit, and where the unit's
-	// animation is drawn [guess: unknown_111], the job's animation facing
+	// animation is drawn [guess: holds_art], the job's animation facing
 	// as it did.
 	const auto begin = [&](const Job& j) {
 		const bool shown = static_cast<uint8_t>(call_method(c, civ3_main_screen_unit_on_screen, self.addr, {u.addr, 0, 0}));
-		if (j.animation && shown && u.animation().unknown_111()) {
+		if (j.animation && shown && u.animation().holds_art()) {
 			u.animation().queued_kind() = j.animation;
 			u.animation().direction() = u.animation().unknown_20();
 		}

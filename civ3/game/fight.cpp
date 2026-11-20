@@ -528,7 +528,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 					if (b.has(b.def(), UnitType::army)) Battle::set_kind(defending, idle);
 					if (b.multiplayer()) {
 						const Unit d = b.def();
-						if (d.state() == fortified && d.animation().unknown_111()) {
+						if (d.state() == fortified && d.animation().holds_art()) {
 							d.animation().direction() = fortified_facing;
 							Battle::set_kind(d, fortify);
 						}

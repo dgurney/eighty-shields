@@ -317,7 +317,7 @@ Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_
 	method_at(c, depth, civ3_unit_animation_path, globals::scenario, {u.addr, u32(p.era()), globals::temp_str, u32(owner)});
 	const Animation a = u.animation();
 	method_at(c, depth, civ3_unit_art_load_animation, globals::unit_art, {globals::temp_str, a.addr, u32(u.owner()), ~0u, 1, 1});
-	if (a.unknown_111()) {
+	if (a.holds_art()) {
 		a.tile_y() = y;
 		a.tile_x() = x;
 		const auto halved = [](uint32_t bits) {

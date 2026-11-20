@@ -20,6 +20,8 @@ CIV3_STDCALL(method_zero_1, 1) { (void)c; return 0; }
 CIV3_STDCALL(method_zero_2, 2) { (void)c; return 0; }
 CIV3_STDCALL(method_zero_3, 3) { (void)c; return 0; }
 CIV3_STDCALL(method_zero_4, 4) { (void)c; return 0; }
+CIV3_STDCALL(method_zero_7, 7) { (void)c; return 0; }
+CIV3_STDCALL(method_0x18_4, 4) { (void)c; return 0x18; }
 CIV3_CDECL(method_one) { (void)c; return 1; }
 CIV3_STDCALL(method_one_2, 2) { (void)c; return 1; }
 CIV3_STDCALL(method_first_argument, 1) { return A(0); }
@@ -30,6 +32,10 @@ CIV3_THISCALL(method_this_from_surface, 0) { return c.ecx - 0x274; }
 // the address 0x74 into the object (a civilization's adjective, its slot 8).
 CIV3_THISCALL(method_dword_at_8, 0) { return rc::rd32(c.mem, c.ecx + 8); }
 CIV3_THISCALL(method_address_of_0x74, 0) { return c.ecx + 0x74; }
+// The dwords at 0x20 and 0x24, popping an argument they do not read (the
+// animations' info's slots 0x4c and 0x50).
+CIV3_THISCALL(method_dword_at_0x20_1, 1) { return rc::rd32(c.mem, c.ecx + 0x20); }
+CIV3_THISCALL(method_dword_at_0x24_1, 1) { return rc::rd32(c.mem, c.ecx + 0x24); }
 
 // The surface's slots 0 to 2, which the surface parts of the forms keep:
 // its making from a size with no flags, its making through jgl, and its

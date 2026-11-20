@@ -214,7 +214,7 @@ void fix_unit_count(Cpu& c, const Player& p) {
 }
 
 // A unit just read: on its tile's chain, its animation's art loaded, its
-// animation placed on its tile where it has unknown_111 set, and its state
+// animation placed on its tile where it has holds_art set, and its state
 // moved to the current numbering in an older save.
 void place_unit(Cpu& c, const Unit& u, uint32_t& selected) {
 	const civ3::Map map = civ3::the_map(c);
@@ -230,7 +230,7 @@ void place_unit(Cpu& c, const Unit& u, uint32_t& selected) {
 	const civ3::Animation a = u.animation();
 	civ3::call_method(c, civ3_unit_art_load_animation, civ3::globals::unit_art,
 	                  {civ3::globals::temp_str, a.addr, u32(u.owner()), 0xffffffff, 1, 1});
-	if (a.unknown_111()) {
+	if (a.holds_art()) {
 		const int32_t x = u.x(), y = u.y();
 		a.tile_y() = y;
 		a.tile_x() = x;

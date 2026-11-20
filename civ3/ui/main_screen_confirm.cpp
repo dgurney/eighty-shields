@@ -71,11 +71,11 @@ void main_screen_fortify(rc::Cpu& c, MainScreen self, Unit u) {
 	constexpr int32_t fortify_kind = 7, facing = 3;
 	const Animation a = u.animation();
 	if (!static_cast<uint8_t>(call_method(c, civ3_main_screen_tile_on_screen, self.addr, {u32(u.x()), u32(u.y()), 0, 0}))) {
-		if (a.unknown_111()) {
+		if (a.holds_art()) {
 			a.direction() = facing;
 			a.queued_kind() = fortify_kind;
 		}
-	} else if (a.unknown_111()) {
+	} else if (a.holds_art()) {
 		a.direction() = facing;
 		if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer))) {
 			u.unknown_1dc() = 1;

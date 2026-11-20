@@ -681,7 +681,7 @@ void main_gui_draw_unit_picture(rc::Cpu& c, MainGui self, Unit unit) {
 	rc::wr32(c.mem, box + 8, u32(right));
 	rc::wr32(c.mem, box + 0xc, u32(bottom));
 	const uint32_t surface = self.addr + Form::surface_at;
-	if (unit.animation().unknown_111()) {
+	if (unit.animation().holds_art()) {
 		// Its sprite, which nothing reads.
 		method_at(c, depth, civ3_flc_player_sprite, unit.animation().addr + Animation::flc_at);
 		direct_at<unit_draw_still>(c, depth, unit, surface, gaddr<int32_t>(box));

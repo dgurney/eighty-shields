@@ -127,7 +127,7 @@ void load_unit_animation(rc::Cpu& c, CityForm self) { load_animation_of(c, self,
 
 bool city_form_load_unit_art(rc::Cpu& c, CityForm self, int32_t type) {
 	load_animation_of(c, self, type);
-	return self.unit_animation().unknown_111() != 0;
+	return self.unit_animation().holds_art() != 0;
 }
 
 void city_form_draw_citizens(rc::Cpu& c, CityForm self) {

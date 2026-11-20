@@ -455,7 +455,7 @@ void game_views() {
 	u.animation().direction() = 6;
 	u.animation().queued_kind() = Animation::idle;
 	u.animation().info().set(0x30000);
-	u.animation().unknown_111() = 1;
+	u.animation().holds_art() = 1;
 	CHECK_EQ(rc::rd32(m, kUnit + 0x284), 6u);
 	CHECK_EQ(rc::rd32(m, kUnit + 0x288), 1u);
 	CHECK_EQ(rc::rd32(m, kUnit + 0x360), 0x30000u);

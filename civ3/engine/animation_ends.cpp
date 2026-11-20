@@ -76,7 +76,7 @@ CIV3_THISCALL(animation_construct, 0) {
 	a.unknown_12c() = 0;
 	a.object() = nullptr;
 	a.holds_last_frame() = 0;
-	a.unknown_111() = 0;
+	a.holds_art() = 0;
 	a.unknown_184() = 1;
 	a.moving() = 0;
 	a.unknown_186() = 0;

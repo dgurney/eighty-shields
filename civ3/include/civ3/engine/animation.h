@@ -24,7 +24,7 @@ struct AnimationLayout {
 	int32_t to_x;                      // 0x028, the same as x and y where a move puts it [guess: where it goes]
 	int32_t to_y;                      // 0x02c
 	float summary_unknown_2c;          // 0x030, 0.5 from the summary's constructor
-	int32_t base_unknown_34;           // 0x034, -1 from the base's constructor
+	int32_t base_unknown_34;           // 0x034, -1 from the base's constructor; unit_art_load_animation's 4th argument
 	uint32_t base_unknown_38;          // 0x038, 0 from it
 	uint32_t base_unknown_3c;          // 0x03c, 0 from it
 	uint8_t base_unknown_40;           // 0x040, 1 from it
@@ -49,7 +49,7 @@ struct AnimationLayout {
 	int32_t rest_kind;                 // 0x108, the kind it goes back to (2 from the constructor) [guess]
 	uint32_t unknown_10c;              // 0x10c
 	uint8_t holds_last_frame;          // 0x110, it stays at its kind's last frame (a death's, a fortification's)
-	uint8_t unknown_111;               // 0x111, the zone of control animates only a unit with it set
+	uint8_t holds_art;                 // 0x111, it holds one of its art's users (unit_art_load_animation); the zone of control animates only a unit with it set
 	uint8_t pad111[2];
 	int32_t last_kind;                 // 0x114, the kind and direction its step played last, and those that
 	int32_t next_kind;                 // 0x118, unit_art_actions and unit_art_directions give after them
@@ -59,7 +59,7 @@ struct AnimationLayout {
 	uint8_t restarted;                 // 0x125, its kind was set again to the one it played
 	uint8_t started;                   // 0x126, set by a kind's start [guess]
 	uint8_t pad126;
-	uint32_t unknown_128;              // 0x128
+	int32_t race;                      // 0x128, its owner's race, which unit_art_load_animation sets
 	int32_t unknown_12c;               // 0x12c, 0 from the animator's reset at a load
 	float idle_countdown;              // 0x130, the seconds to an idle unit's next fidget: 90 to 190 [guess]
 	gaddr<void> object;                // 0x134, the unit that holds it: 0 from the constructor, set as a unit is made (0x00569a06) and as a load places it
@@ -95,12 +95,12 @@ static_assert(offsetof(AnimationLayout, frame_length) == 0x100);
 static_assert(offsetof(AnimationLayout, speed) == 0x104);
 static_assert(offsetof(AnimationLayout, rest_kind) == 0x108);
 static_assert(offsetof(AnimationLayout, holds_last_frame) == 0x110);
-static_assert(offsetof(AnimationLayout, unknown_111) == 0x111);
+static_assert(offsetof(AnimationLayout, holds_art) == 0x111);
 static_assert(offsetof(AnimationLayout, last_kind) == 0x114);
 static_assert(offsetof(AnimationLayout, next_direction) == 0x120);
 static_assert(offsetof(AnimationLayout, unknown_124) == 0x124);
 static_assert(offsetof(AnimationLayout, started) == 0x126);
-static_assert(offsetof(AnimationLayout, unknown_128) == 0x128);
+static_assert(offsetof(AnimationLayout, race) == 0x128);
 static_assert(offsetof(AnimationLayout, unknown_12c) == 0x12c);
 static_assert(offsetof(AnimationLayout, idle_countdown) == 0x130);
 static_assert(offsetof(AnimationLayout, object) == 0x134);
@@ -130,7 +130,7 @@ struct DwordList : View<DwordList, DwordListLayout> {
 // a unit type's art derives from.
 struct AnimationInfoLayout {
 	uint32_t vtable;                   // 0x00
-	gaddr<char> path;                  // 0x04, the INI's path, or null; the destructor frees it
+	gaddr<int8_t> path;                // 0x04, the INI's path, or null; the destructor frees it
 	uint32_t palette;                  // 0x08, the palette of the art's last FLC loaded (its own_palette)
 	int32_t unknown_0c;                // 0x0c, -1 from the constructor
 	uint32_t unknown_10;               // 0x10
@@ -146,6 +146,11 @@ static_assert(offsetof(AnimationInfoLayout, unknown_0c) == 0x0c);
 static_assert(offsetof(AnimationInfoLayout, unknown_24) == 0x24);
 static_assert(sizeof(AnimationInfoLayout) == 0x28);
 
+struct AnimationInfo : View<AnimationInfo, AnimationInfoLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, path, palette, unknown_0c, unknown_10, unknown_14, unknown_18, unknown_1c, unknown_20, unknown_24)
+};
+
 // A unit type's art (0x006654ac, the rest of C3X's Animation_Info), which
 // its INI's reader (its slot 8) fills: by Animation::Kind, an FLC each (or
 // null), a second one each, and the sounds, their paths, the seconds of a
@@ -153,7 +158,7 @@ static_assert(sizeof(AnimationInfoLayout) == 0x28);
 // flags of the INI.
 struct UnitTypeArtLayout {
 	uint32_t vtable;                   // 0x000
-	gaddr<char> path;                  // 0x004, AnimationInfoLayout's
+	gaddr<int8_t> path;                // 0x004, AnimationInfoLayout's
 	uint32_t palette;                  // 0x008
 	int32_t unknown_0c;                // 0x00c
 	uint32_t unknown_10[6];            // 0x010
@@ -166,10 +171,12 @@ struct UnitTypeArtLayout {
 	embed<DwordList> loaded;           // 0x158, the FLCs it loaded, which it owns
 	embed<DwordList> loaded2;          // 0x168, their second ones, which it owns where version is 0
 	embed<DwordList> sounds;           // 0x178, a sound each kind, or null
-	gaddr<char> sound_paths[19];       // 0x188, each kind's sound's path where it is not a WAV, or null
+	gaddr<int8_t> sound_paths[19];     // 0x188, each kind's sound's path where it is not a WAV, or null
 	embed<DwordList> frame_lengths;    // 0x1d4, floats: the seconds of a frame of each kind
 	embed<DwordList> frame_counts;     // 0x1e4, each kind's frames a direction (1 without its FLC)
-	uint32_t unknown_1f4[8];           // 0x1f4, 0 from the constructor and its reset
+	uint32_t unknown_1f4[6];           // 0x1f4, 0 from the constructor and its reset
+	int32_t users;                     // 0x20c, the animations that hold it (Animation::holds_art)
+	int32_t release_countdown;         // 0x210, the units' art's refreshes left before it frees the art no animation holds
 	int32_t show_launch;               // 0x214, the INI's ShowLaunch (1)
 	int32_t show_drop;                 // 0x218, ShowDrop (1)
 	int32_t show_attack_once;          // 0x21c, ShowAttackAnimOnce (0)
@@ -187,6 +194,8 @@ static_assert(offsetof(UnitTypeArtLayout, sound_paths) == 0x188);
 static_assert(offsetof(UnitTypeArtLayout, frame_lengths) == 0x1d4);
 static_assert(offsetof(UnitTypeArtLayout, frame_counts) == 0x1e4);
 static_assert(offsetof(UnitTypeArtLayout, unknown_1f4) == 0x1f4);
+static_assert(offsetof(UnitTypeArtLayout, users) == 0x20c);
+static_assert(offsetof(UnitTypeArtLayout, release_countdown) == 0x210);
 static_assert(offsetof(UnitTypeArtLayout, show_launch) == 0x214);
 static_assert(offsetof(UnitTypeArtLayout, show_drop) == 0x218);
 static_assert(offsetof(UnitTypeArtLayout, show_attack_once) == 0x21c);
@@ -195,7 +204,7 @@ static_assert(sizeof(UnitTypeArtLayout) == 0x220);
 struct UnitTypeArt : View<UnitTypeArt, UnitTypeArtLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, path, palette, unknown_0c, unknown_10, palette_path, normal_speed, fast_speed, version, flcs,
-	            flcs2, loaded, loaded2, sounds, sound_paths, frame_lengths, frame_counts, unknown_1f4, show_launch,
+	            flcs2, loaded, loaded2, sounds, sound_paths, frame_lengths, frame_counts, unknown_1f4, users, release_countdown, show_launch,
 	            show_drop, show_attack_once)
 };
 
@@ -204,8 +213,8 @@ struct Animation : View<Animation, AnimationLayout> {
 	CIV3_FIELDS(vtable, summary_vtable, direction, queued_kind, tile_x, tile_y, x, y, unknown_20, kind, to_x, to_y,
 	            summary_unknown_2c, base_unknown_34, base_unknown_38, base_unknown_3c, base_unknown_40, list_vtable,
 	            list_array, list_capacity, list_count, unknown_54, unknown_e0, info, sound_id, pending, frame_time,
-	            move_x, move_y, frame, frame_length, speed, rest_kind, unknown_10c, holds_last_frame, unknown_111,
-	            last_kind, next_kind, last_direction, next_direction, unknown_124, restarted, started, unknown_128,
+	            move_x, move_y, frame, frame_length, speed, rest_kind, unknown_10c, holds_last_frame, holds_art,
+	            last_kind, next_kind, last_direction, next_direction, unknown_124, restarted, started, race,
 	            unknown_12c, idle_countdown, object, sounds, unknown_184, moving, unknown_186)
 
 	// The kinds of animation, by C3X's AnimationType, of those the code plays.

@@ -175,7 +175,7 @@ void animation_setup(rc::Cpu& c, City city, int32_t kind, bool random_start, uin
 	constexpr uint32_t depth = 8;
 	constexpr int32_t facing = 5;
 	const Animation a = city.animation();
-	if (a.unknown_111() && city.animation_id()) {
+	if (a.holds_art() && city.animation_id()) {
 		method_at(c, depth, civ3_unit_animation_release, globals::unit_art, {a.addr});
 		city.animation_id() = 0;
 	}

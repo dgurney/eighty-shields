@@ -450,6 +450,31 @@ CIV3_THISCALL(ptr_list_begin, 1) {
 	return A(0);
 }
 
+// ptr_list_erase(out, node): the node unlinked and freed, the list's size
+// one less; returns out, the next node in it.
+CIV3_THISCALL(ptr_list_erase, 2) {
+	const uint32_t self = c.ecx, out = A(0);
+	const civ3::ListNode node(c.mem, A(1));
+	const uint32_t next = node.next();
+	civ3::ListNode(c.mem, node.prev()).next() = next;
+	civ3::ListNode(c.mem, node.next()).prev() = node.prev().get();
+	civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(node.addr));
+	rc::wr32(c.mem, self + 8, rc::rd32(c.mem, self + 8) - 1);
+	rc::wr32(c.mem, out, next);
+	return out;
+}
+
+// ptr_list_next(out, int): an iterator's postfix ++ (`this` the iterator):
+// its node in out, and the iterator at the node's next. Returns out.
+CIV3_THISCALL(ptr_list_next, 2) {
+	const uint32_t node = rc::rd32(c.mem, c.ecx);
+	const uint32_t next = civ3::ListNode(c.mem, node).next();
+	rc::wr32(c.mem, c.ecx, next);
+	rc::wr32(c.mem, A(0), node);
+	c.edx = node;
+	return A(0);
+}
+
 // ptr_list_insert(out, where, value): a node of value made before `where`
 // (of the list's head where `where` has no previous), the list's size one
 // more. Returns out, the node in it.

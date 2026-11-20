@@ -409,6 +409,12 @@ pub static KNOWN: &[Known] = &[
         states: Count::Recorded(82),
     },
     Known {
+        pattern: "^override unit_art_construct \\| civ3_unit_art_construct against ",
+        reason: "its two lists' allocators (the units' art's 0x8c and 0x98), an empty class's byte that the original copies from its frame's [esp+3] and [esp+0bh], which nothing set (0x00405d58, 0x00405d85, stored at 0x00405d65 and 0x00405d93), and which nothing reads: the lists' code (ptr_list_insert, ptr_list_erase, the art's loads, refreshes and end) takes only the heads and sizes, and the value hash and the saves leave the units' art out; the hand-written one writes 0: those bytes only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x8c, size: 0x1 }, Range { base: Base::Reg("ecx"), offset: 0x98, size: 0x1 }], ..NONE },
+        states: Count::Recorded(69),
+    },
+    Known {
         pattern: "^override animator_construct \\| ",
         reason: "its three vectors' allocators (the animations' at 0x18dc, the battle effects' at 0x18ec, the battle units' at 0x18fc), an empty class's byte that the original copies from its frame's [esp+3] and [esp+0bh], which nothing set (0x004ee7d8, 0x004ee7fe, 0x004ee81e), and which nothing reads: the vectors' code (int_vector_erase, int_vector_insert, the animator's and the strikes' readers) copies and compares only their pointers, and the value hash and the saves leave the animator out; the hand-written one writes 0: those bytes only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x18dc, size: 0x1 }, Range { base: Base::Reg("ecx"), offset: 0x18ec, size: 0x1 }, Range { base: Base::Reg("ecx"), offset: 0x18fc, size: 0x1 }], ..NONE },

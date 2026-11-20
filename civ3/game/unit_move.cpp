@@ -597,7 +597,7 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	// queue of moves holds it.
 	const Animation a = u.animation();
 	const bool mp = multiplayer(c, 0);
-	if (mp ? !mp::move_queued(c, u.id()) : a.unknown_111() != 0) {
+	if (mp ? !mp::move_queued(c, u.id()) : a.holds_art() != 0) {
 		const int32_t px = static_cast<int32_t>(u32(x) << 7) / 2, py = static_cast<int32_t>(u32(y) << 6) / 2;
 		a.x() = plus(px, 0x40);
 		a.y() = plus(py, 0x20);
@@ -713,7 +713,7 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		call_method(c, civ3_player_capture_camp, player_of(c, u.owner()).addr, {u32(u.x()), u32(u.y())});
 		if (of_player<int32_t>(c, globals::players_difficulty, u.owner()) <= camp_upgrade_difficulty)
 			call_method(c, civ3_palace_earn_upgrade, globals::palaces + u32(u.owner()) * 0xb0, {palace_camp});
-		if (screen_player(c) == u.owner() && a.unknown_111()) {
+		if (screen_player(c) == u.owner() && a.holds_art()) {
 			a.queued_kind() = kind_9;
 			a.direction() = a.unknown_20();
 		}

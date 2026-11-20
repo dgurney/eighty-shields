@@ -235,7 +235,7 @@ void apply_zone_of_control(rc::Cpu& c, Fighter f, Unit u, int32_t from_x, int32_
 	const int32_t screen = Field<int32_t>(c.mem, globals::screen_player);
 	if (best_city) {
 		if (best_city.owner() == screen || u.owner() == screen) call(c, civ3_play_sound_effect, {coastal_fire_sound});
-	} else if (best_unit && best_unit.animation().unknown_111() &&
+	} else if (best_unit && best_unit.animation().holds_art() &&
 	           direct<shows_battle>(c, f, best_unit, u, false)) {
 		animate(c, f, best_unit, u, to_x, to_y, facing);
 	}

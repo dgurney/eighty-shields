@@ -98,7 +98,7 @@ void score_kill(Cpu& c, Unit u, Unit loser, bool advancing) {
 					text(c, 0, name_of(c, u));
 					const bool there = at_loser(c, loser, advancing);
 					message(c, there ? loser.x().get() : u.x().get(), there ? loser.y().get() : u.y().get(), globals::temp_str, false);
-					if (u.animation().unknown_111() &&
+					if (u.animation().holds_art() &&
 					    (call_method(c, civ3_game_preferences_for, globals::game, {u32(type_of(c, u.type()).unit_class())}) & 0x400) &&
 					    type_of(c, u.type()).unit_class() != UnitType::air) {
 						call_method(c, civ3_animator_play_unit, globals::animator, {u.addr, 9, 0});

@@ -730,7 +730,7 @@ espionage_screen = { address = 0x00a422f8 }
 tech_icons = { address = 0x00c9449c }
 # The units' art: the object of their animations' loads and releases, of
 # their art's refresh, and of map_direction, which does not read it.
-unit_art = { address = 0x0073da40 }
+unit_art = { address = 0x0073da40, size = 0xa4, container = true }
 # The map's animated effects, a list linked by their next (TileEffect).
 tile_effects = { address = 0x00caa40c }
 era_splash = { address = 0x00a40820 }
@@ -875,6 +875,7 @@ sprite_vtable = { address = 0x0066544c }
 # (C3X's Animation_Info).
 animation_vtable = { address = 0x00665444, size = 8 }
 unit_type_art_vtable = { address = 0x006654ac, size = 0x20 }
+unit_art_vtable = { address = 0x0066550c, size = 4 }
 unit_art_counts_vtable = { address = 0x006654cc, size = 4 }
 unit_art_lengths_vtable = { address = 0x006654d0, size = 4 }
 unit_art_sounds_vtable = { address = 0x006654d4, size = 4 }
@@ -30117,7 +30118,7 @@ address = 0x00403000
 args = ["ecx=animation-object", "unit-type-art"]
 level = "readable"
 
-[animation_set_unknown_128]
+[animation_set_race]
 address = 0x00403030
 args = ["ecx=animation-object", "int32"]
 returns = "none"
@@ -30170,6 +30171,107 @@ level = "readable"
 [unit_type_art_centre_y]
 address = 0x00405900
 args = ["ecx=unit-type-art", "animation-kind"]
+level = "readable"
+
+# A unit type's art's making and end and its lists' deleting destructors,
+# and the units' art's (civ3/engine/unit_art.cpp).
+[animation_info_construct]
+address = 0x00405c10
+args = ["ecx=animation-memory"]
+level = "readable"
+
+[unit_type_art_construct]
+address = 0x00404360
+args = ["ecx=art-memory"]
+level = "readable"
+
+[unit_type_art_reset]
+address = 0x004046c0
+args = ["ecx=unit-type-art"]
+level = "readable"
+
+[unit_type_art_destruct]
+address = 0x004044b0
+args = ["ecx=unit-type-art"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[unit_type_art_delete]
+address = 0x00404490
+args = ["ecx=unit-type-art", "end-flags"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[unit_art_flcs_delete]
+address = 0x00405ad0
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[unit_art_sounds_delete]
+address = 0x00405b10
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[unit_art_lengths_delete]
+address = 0x00405b50
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[unit_art_counts_delete]
+address = 0x00405b90
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[unit_art_names_delete]
+address = 0x00405bd0
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[unit_art_construct]
+address = 0x00405d40
+args = ["ecx=units-art-memory"]
+level = "readable"
+
+[unit_art_destruct]
+address = 0x00405df0
+args = ["ecx=units-art"]
+globals = { jgl = "object:thiscall1@0x90,thiscall1@0x94" }
+returns = "none"
+level = "readable"
+
+[unit_art_delete]
+address = 0x00405dd0
+args = ["ecx=units-art", "end-flags"]
+globals = { jgl = "object:thiscall1@0x90,thiscall1@0x94" }
+level = "readable"
+
+[unit_art_destroy]
+address = 0x00405d30
+args = ["units-art"]
+globals = { jgl = "object:thiscall1@0x90,thiscall1@0x94" }
+level = "readable"
+
+[unit_art_release_lists]
+address = 0x004039b0
+args = ["units-art"]
+globals = { jgl = "object:thiscall1@0x90,thiscall1@0x94" }
+level = "readable"
+
+[unit_art_free_shades]
+address = 0x00404330
+args = ["units-art"]
+level = "readable"
+
+# The std::list's erase and its iterator's postfix ++ (civ3/game/replay.cpp).
+[ptr_list_erase]
+address = 0x00406ca0
+args = ["ecx=ptr-list", "pointer:4", "ptr-list-element"]
+level = "readable"
+
+[ptr_list_next]
+address = 0x00406ce0
+args = ["ecx=ptr-list-iterator", "pointer:4", "int32"]
 level = "readable"
 
 [flc_player_release]
@@ -34830,14 +34932,6 @@ globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null
 returns = "none"
 level = "readable"
 
-[unit_art_construct]
-address = 0x00405d40
-recompiled = true
-
-[unit_art_destroy]
-address = 0x00405d30
-recompiled = true
-
 [citizen_art_initialize]
 address = 0x004ab8d0
 args = []
@@ -38144,6 +38238,26 @@ level = "readable"
 [method_zero_4]
 address = 0x00411600
 args = ["int32", "int32", "int32", "int32"]
+level = "readable"
+
+[method_zero_7]
+address = 0x00404350
+args = ["int32", "int32", "int32", "int32", "int32", "int32", "int32"]
+level = "readable"
+
+[method_0x18_4]
+address = 0x00405cd0
+args = ["int32", "int32", "int32", "int32"]
+level = "readable"
+
+[method_dword_at_0x20_1]
+address = 0x00405ce0
+args = ["ecx=animation-memory", "int32"]
+level = "readable"
+
+[method_dword_at_0x24_1]
+address = 0x00405cf0
+args = ["ecx=animation-memory", "int32"]
 level = "readable"
 
 [method_one]

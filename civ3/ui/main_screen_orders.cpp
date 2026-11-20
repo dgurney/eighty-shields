@@ -266,7 +266,7 @@ void main_screen_irrigate(rc::Cpu& c, MainScreen self, Unit u) {
 	// Where the screen shows the tile and the unit is animated, the
 	// irrigation's animation, facing as it did [guess: unknown_20].
 	if (static_cast<uint8_t>(call_method(c, civ3_main_screen_tile_on_screen, self.addr, {u32(u.x()), u32(u.y()), 0, 0})) &&
-	    u.animation().unknown_111()) {
+	    u.animation().holds_art()) {
 		u.animation().queued_kind() = 0xf;
 		u.animation().direction() = u.animation().unknown_20();
 	}

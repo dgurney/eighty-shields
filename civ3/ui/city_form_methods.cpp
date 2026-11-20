@@ -1146,7 +1146,7 @@ void city_form_draw_unit_art(rc::Cpu& c, CityForm self, uint32_t, uint32_t, uint
 	constexpr uint32_t depth = 0x318;
 	const uint32_t colours = c.esp - 0x304;
 	const Animation animation = self.unit_animation();
-	if (!animation.unknown_111()) return;
+	if (!animation.holds_art()) return;
 	method_at(c, depth, civ3_animation_advance, animation.addr, {3, 0});
 	// Its art's dword at 0x134 (an Animation_Info's, a structure no view
 	// declares yet), without which nothing is drawn.

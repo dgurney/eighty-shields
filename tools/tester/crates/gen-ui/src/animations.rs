@@ -8,7 +8,8 @@
 //!   is not playing), its FLC players as their constructor leaves them or attached to an FLC (a live
 //!   sprite of jgl's), its list's array none or a block, and its art none or a unit type's art;
 //! - animation-with-art: one whose art is a unit type's art;
-//! - unit-type-art: a unit type's art as its INI's reader leaves it: an FLC or none for each of the 19
+//! - unit-type-art: a unit type's art as its INI's reader leaves it (its FLCs loaded, each once, their
+//!   second ones, its sounds and their paths, its INI's path and its users): an FLC or none for each of the 19
 //!   kinds (the reader's names, 0x00680758 to 0x006807a4), each FLC's player's sprite with the sizes
 //!   and origin that its attach gives, the seconds of a frame of each kind (a frame's milliseconds of the
 //!   FLC's header * 0.001, or 0 without one) and the frames of each (1 without an FLC), and its INI's
@@ -17,6 +18,12 @@
 //! - move-summary: an animation's summary (its 0x4, animation_complete's `this`) as a move leaves it:
 //!   ended (where it goes, facing as its kind plays, nothing queued, as animation_arrive leaves it) or
 //!   not, by any one of those;
+//! - art-memory: a unit type's art's 0x220 bytes before its constructor;
+//! - units-art: the units' art at its global as its constructor and the game leave it (its palettes,
+//!   the arts it loaded and those released, the palettes' and sheets' lists and the dimmed colour
+//!   tables), and units-art-memory, its bytes before its constructor;
+//! - ptr-list, ptr-list-element and ptr-list-iterator: a std::list of a few nodes, one of its nodes,
+//!   and an iterator of one;
 //! - animation-kind: one of the 19 kinds.
 
 use civ3_gen::args::{Kind, Val};
@@ -29,6 +36,13 @@ pub const ANIMATION_SIZE: i64 = 0x188;
 pub const ART_SIZE: i64 = 0x220;
 pub const KINDS: i64 = 19;
 const PLAYER_SIZE: i64 = 0x44;
+
+/// An object of its own whose vtable's slots are `slots`' callbacks.
+fn object(cx: &mut Cx, slots: Slots) -> R<i64> {
+    let at = place(cx, 0x10)?;
+    write_table(cx, at, slots)?;
+    Ok(at)
+}
 
 fn f32w(v: f32) -> [u8; 4] {
     v.to_le_bytes()
@@ -91,6 +105,8 @@ pub fn unit_type_art(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             let flc = place(cx, 0x84)?;
             let p = cx.rng.random() < 0.8;
             player_at(cx, flc, p)?;
+            // Deleted through its slot 0 by the art's end.
+            write_table(cx, flc, &[(0, "thiscall1")])?;
             flcs.push(flc);
             let ms = cx.rng.choice(&[33, 50, 66, 100, 125, 200]);
             lengths.push(ms as f32 * 0.001f32);
@@ -101,6 +117,45 @@ pub fn unit_type_art(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             counts.push(1);
         }
     }
+    // The FLCs it loaded, each once (the reader reuses one that two kinds name), and their second
+    // ones, the same as the first where the version is not 0 (0x00404e2c), else others of its own.
+    let mut loaded: Vec<i64> = Vec::new();
+    for f in &flcs {
+        if *f != 0 && !loaded.contains(f) {
+            loaded.push(*f);
+        }
+    }
+    let version = if cx.rng.random() < 0.8 { 0 } else { 1 };
+    let mut loaded2 = Vec::with_capacity(loaded.len());
+    for _ in 0..loaded.len() {
+        let second = if version != 0 || cx.rng.random() < 0.5 { 0 } else { object(cx, &[(0, "thiscall1")])? };
+        loaded2.push(second);
+    }
+    let room = |n: usize| if n == 0 { 0 } else { 0x14.max(n as i64) };
+    let loaded_array = if loaded.is_empty() { 0 } else { place_bytes(cx, &words(&loaded))? };
+    let loaded2_array = if loaded2.is_empty() { 0 } else { place_bytes(cx, &words(&loaded2))? };
+    cx.st.write(art + 0x158, &words(&[cx.places["unit_art_flcs_vtable"], loaded_array, room(loaded.len()), loaded.len() as i64]));
+    cx.st.write(art + 0x168, &words(&[cx.places["unit_art_flcs_vtable"], loaded2_array, room(loaded2.len()), loaded2.len() as i64]));
+    let flcs2 = place_bytes(cx, &words(&vec![0; KINDS as usize]))?;
+    cx.st.write(art + 0x148, &words(&[cx.places["unit_art_flcs_vtable"], flcs2, 0x14, KINDS]));
+    // Its kinds' sounds: a WAV's sound or none, and a path where a kind's sound is not a WAV.
+    let mut sounds = Vec::with_capacity(KINDS as usize);
+    for k in 0..KINDS {
+        let (snd, path) = match cx.rng.randrange_to(4) {
+            0 => (sound(cx)?, 0),
+            1 => (0, string(cx, b"Art\\Units\\Warrior\\attack.amb")?),
+            _ => (0, 0),
+        };
+        sounds.push(snd);
+        cx.st.write(art + 0x188 + 4 * k, &d(path));
+    }
+    let sound_array = place_bytes(cx, &words(&sounds))?;
+    cx.st.write(art + 0x178, &words(&[cx.places["unit_art_sounds_vtable"], sound_array, 0x14, KINDS]));
+    let path = if cx.rng.random() < 0.2 { 0 } else { string(cx, b"Art\\Units\\Warrior\\Warrior.INI")? };
+    cx.st.write(art + 4, &d(path));
+    cx.st.write(art + 0x134, &d(version));
+    let users = cx.rng.randrange_to(4);
+    cx.st.write(art + 0x20C, &words(&[users, if users == 0 { cx.rng.randrange(0, 11) } else { 0 }]));
     let table = place_bytes(cx, &words(&flcs))?;
     let length_bytes: Vec<u8> = lengths.iter().flat_map(|v| f32w(*v)).collect();
     let length_table = place_bytes(cx, &length_bytes)?;
@@ -111,7 +166,7 @@ pub fn unit_type_art(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     cx.st.write(art + 0x1E4, &list(cx.places["unit_art_counts_vtable"], count_table));
     let normal = cx.rng.choice(&[100, 75, 125]);
     let fast = cx.rng.choice(&[150, 100, 200]);
-    cx.st.write(art + 0x12C, &words(&[normal, fast, 0]));
+    cx.st.write(art + 0x12C, &words(&[normal, fast]));
     let flag = |cx: &mut Cx, default: i64| if cx.rng.random() < 0.7 { default } else { 1 - default };
     let flags = [flag(cx, 1), flag(cx, 1), flag(cx, 0)];
     cx.st.write(art + 0x214, &words(&flags));
@@ -156,6 +211,93 @@ pub fn animation_object(cx: &mut Cx, edge: Option<usize>, with_art: bool) -> R<i
     Ok(a)
 }
 
+/// A palette of the engine's (0x58 bytes) as unit_art_load_palettes leaves one: its jgl palette made
+/// or not yet, no effects running.
+fn palette(cx: &mut Cx) -> R<i64> {
+    let at = place(cx, 0x58)?;
+    let jgl_palette = if cx.rng.random() < 0.5 { 0 } else { place(cx, 0x10)? };
+    let vtable = table(cx, &[(0, "thiscall0")])?;
+    cx.st.write(at, &words(&[vtable, jgl_palette]));
+    for k in 0..5 {
+        cx.st.write(at + 8 + 16 * k, &words(&[-1, 0, 0, 0]));
+    }
+    Ok(at)
+}
+
+/// A std::list's head at `head_at` of nodes of `values`, as ptr_list_insert links them.
+fn list_at(cx: &mut Cx, head_at: i64, values: &[i64]) -> R<i64> {
+    let head = place(cx, 0xC)?;
+    let mut nodes = Vec::with_capacity(values.len());
+    for _ in values {
+        nodes.push(place(cx, 0xC)?);
+    }
+    let all: Vec<i64> = std::iter::once(head).chain(nodes.iter().copied()).collect();
+    let n = all.len();
+    for (i, at) in all.iter().enumerate() {
+        let value = if i == 0 { cx.rng.getrandbits(32) } else { values[i - 1] };
+        cx.st.write(*at, &words(&[all[(i + 1) % n], all[(i + n - 1) % n], value]));
+    }
+    cx.st.write(head_at, &words(&[head, values.len() as i64]));
+    Ok(head)
+}
+
+/// A dword list of the units' art's (the palettes', the sheets'): none, or one whose slot 0 deletes
+/// it, of palettes or of sheets (deleted through their slot 0), some null.
+fn art_list(cx: &mut Cx, palettes: bool) -> R<i64> {
+    if cx.rng.random() < 0.2 {
+        return Ok(0);
+    }
+    let n = cx.rng.randrange_to(5);
+    let mut items = Vec::with_capacity(n as usize);
+    for _ in 0..n {
+        let item = if cx.rng.random() < 0.2 {
+            0
+        } else if palettes {
+            palette(cx)?
+        } else {
+            object(cx, &[(0, "thiscall1")])?
+        };
+        items.push(item);
+    }
+    let array = if n == 0 { 0 } else { place_bytes(cx, &words(&items))? };
+    let list = place(cx, 0x10)?;
+    let vtable = table(cx, &[(0, "thiscall1")])?;
+    cx.st.write(list, &words(&[vtable, array, n.max(0x14), n]));
+    Ok(list)
+}
+
+/// The units' art at its global, as its constructor and the game leave it: its palettes made or not,
+/// the arts it loaded (each deleted through its slot 0) and those no animation holds (of those), and
+/// the palettes' and sheets' lists and the dimmed colour tables (globals::resource_shade).
+fn units_art(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let at = cx.places["unit_art"];
+    let bytes = cx.rng.randbytes(0xA4);
+    cx.st.write(at, &bytes);
+    cx.st.write(at, &d(cx.places["unit_art_vtable"]));
+    for k in 0..32 {
+        let p = if edge == Some(0) || cx.rng.random() < 0.4 { 0 } else { palette(cx)? };
+        cx.st.write(at + 4 + 4 * k, &d(p));
+    }
+    let n = if edge == Some(0) { 0 } else { cx.rng.randrange_to(4) };
+    let mut arts = Vec::with_capacity(n as usize);
+    for _ in 0..n {
+        arts.push(object(cx, &[(0, "thiscall1")])?);
+    }
+    let released: Vec<i64> = arts.iter().copied().filter(|_| cx.rng.random() < 0.5).collect();
+    list_at(cx, at + 0x90, &released)?;
+    list_at(cx, at + 0x9C, &arts)?;
+    let palettes = art_list(cx, true)?;
+    cx.st.write(cx.places["unit_art_palettes"], &d(palettes));
+    let sheets = art_list(cx, false)?;
+    cx.st.write(cx.places["unit_art_sheets"], &d(sheets));
+    let shades = if cx.rng.random() < 0.2 { 0 } else { place(cx, 0x40)? };
+    cx.st.write(cx.places["resource_shade"], &d(shades));
+    Ok(at)
+}
+
+#[derive(Clone)]
+struct ListNodes(Vec<i64>);
+
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
     hold_allocations(cx);
     let v = match &*k.base {
@@ -189,6 +331,52 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             cx.st.write(a + 0x28, &words(&words_[5..7]));
             a + 4
         }
+        "art-memory" => {
+            let bytes = cx.rng.randbytes(ART_SIZE as usize);
+            place_bytes(cx, &bytes)?
+        }
+        "units-art" => units_art(cx, edge)?,
+        "units-art-memory" => {
+            let at = cx.places["unit_art"];
+            let bytes = cx.rng.randbytes(0xA4);
+            cx.st.write(at, &bytes);
+            at
+        }
+        // A std::list's holder (its 0x4 the head, its 0x8 the size) of one to three nodes, and one of its
+        // nodes, which ptr_list_erase's callers erase (never the head).
+        "ptr-list" => {
+            let n = cx.rng.randrange(1, 4);
+            let values: Vec<i64> = (0..n).map(|_| cx.rng.getrandbits(32)).collect();
+            let at = place(cx, 0xC)?;
+            let head = list_at(cx, at + 4, &values)?;
+            let mut nodes = Vec::new();
+            let mut node = word(cx, head);
+            while node != head {
+                nodes.push(node);
+                node = word(cx, node);
+            }
+            cx.ctx.set(ListNodes(nodes));
+            at
+        }
+        "ptr-list-element" => {
+            let ListNodes(nodes) = cx.ctx.get::<ListNodes>().cloned().expect("a ptr-list-element needs a ptr-list before it");
+            let i = match edge {
+                Some(e) => e % nodes.len(),
+                None => cx.rng.randrange_to(nodes.len() as i64) as usize,
+            };
+            nodes[i]
+        }
+        // An iterator (a dword holding a node) of a list of none to two nodes, at its head or a node.
+        "ptr-list-iterator" => {
+            let n = edge_or_randrange(cx, edge, 3) as i64;
+            let values: Vec<i64> = (0..n).map(|_| cx.rng.getrandbits(32)).collect();
+            let holder = place(cx, 0xC)?;
+            let head = list_at(cx, holder + 4, &values)?;
+            let node = if n == 0 || cx.rng.random() < 0.3 { head } else { word(cx, head) };
+            let it = place(cx, 4)?;
+            cx.st.write(it, &d(node));
+            it
+        }
         "animation-kind" => edge_or_randrange(cx, edge, KINDS) as i64,
         _ => unreachable!("animations: {}", k.base),
     };
@@ -200,9 +388,15 @@ pub fn module() -> Module {
         KindDecl::new("animation-memory", 1),
         kind("animation-object", 2, &["thiscall1"]),
         kind("animation-with-art", 2, &["thiscall1"]),
-        KindDecl::new("unit-type-art", 2),
+        kind("unit-type-art", 2, &["thiscall1"]),
         KindDecl::new("flc-player", 1),
         kind("move-summary", 5, &["thiscall1"]),
+        KindDecl::new("art-memory", 1),
+        kind("units-art", 1, &["thiscall0", "thiscall1"]),
+        KindDecl::new("units-art-memory", 1),
+        KindDecl::new("ptr-list", 1),
+        KindDecl::new("ptr-list-element", 3),
+        KindDecl::new("ptr-list-iterator", 3),
         KindDecl::new("animation-kind", KINDS),
     ];
     common::module("animations", kinds, value)

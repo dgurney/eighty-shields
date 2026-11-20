@@ -259,7 +259,7 @@ bool retreat(rc::Cpu& c, Unit u, int32_t direction) {
 			                                        {static_cast<uint32_t>(from_x), static_cast<uint32_t>(from_y),
 			                                         static_cast<uint32_t>(x), static_cast<uint32_t>(y), neighbours}));
 		};
-		const uint8_t facing = u.animation().unknown_111();
+		const uint8_t facing = u.animation().holds_art();
 		if (multiplayer(c)) {
 			const uint32_t now = platform::timer::milliseconds(c);
 			mp::queue_move(c, u.id(), from_x, from_y, step(), facing, now);

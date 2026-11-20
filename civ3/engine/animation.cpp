@@ -43,7 +43,7 @@ uint32_t load_effect(rc::Cpu& c, uint32_t art, Animation animation, int32_t kind
 // The animation's small methods: where it is drawn (0x00403a50, as
 // set_target, 64 and 32 more), where it goes made where it is (0x00403a90),
 // its art given (0x00403000: its first player attached to the art's idle
-// FLC, kind 1), and its 0x128 set (0x00403030).
+// FLC, kind 1), and its owner's race set (0x00403030).
 CIV3_THISCALL(animation_set_position, 2) {
 	const civ3::Animation a(c, c.ecx);
 	a.x() = static_cast<int32_t>(A(0) + 0x40);
@@ -67,8 +67,8 @@ CIV3_THISCALL(animation_set_info, 1) {
 	civ3::call_method(c, civ3_flc_player_attach, a.addr + civ3::Animation::flc_at, {info.flcs().array()[1].get(), 0});
 	return 0;
 }
-CIV3_THISCALL(animation_set_unknown_128, 1) {
-	civ3::Animation(c, c.ecx).unknown_128() = A(0);
+CIV3_THISCALL(animation_set_race, 1) {
+	civ3::Animation(c, c.ecx).race() = static_cast<int32_t>(A(0));
 	return A(0);
 }
 

@@ -518,7 +518,7 @@ void load_unit_animation(rc::Cpu& c, CityForm self);
 
 // The animation of the unit type `type` of the shown city's owner's era
 // loaded into the screen's (0x00424950, which the network's change of the
-// city's order calls), and whether it loaded (Animation::unknown_111).
+// city's order calls), and whether it loaded (Animation::holds_art).
 bool city_form_load_unit_art(rc::Cpu& c, CityForm self, int32_t type);
 
 // The shown city's citizens drawn in the screen's box of them

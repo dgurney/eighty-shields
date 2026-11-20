@@ -95,7 +95,7 @@ uint32_t unit_frame_rect(rc::Cpu& c, Unit self, int32_t dx, int32_t dy, int32_t 
 	Unit army(c, direct_at<id_list::object>(c, depth, the_unit_list(c), self.container()));
 	if (army.addr && !static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_ability, army.addr, {civ3::biq::UnitType::army})))
 		army = Unit(c, 0);
-	const Sprite sprite(c, a.unknown_111() ? method_at(c, depth, civ3_flc_player_sprite, a.addr + Animation::flc_at) : 0);
+	const Sprite sprite(c, a.holds_art() ? method_at(c, depth, civ3_flc_player_sprite, a.addr + Animation::flc_at) : 0);
 	int32_t x = a.x(), y = a.y();
 	const bool zoomed = rc::rd8(c.mem, globals::map_zoomed) != 0;
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_ability, self.addr, {civ3::biq::UnitType::army})) &&
@@ -217,7 +217,7 @@ void unit_draw(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t dy, 
 	};
 	const uint32_t current = rc::rd32(c.mem, globals::current_unit);
 	if (!(the_game(c).preferences() & units_on_cities) && on_city() && current != self.addr && !self.unknown_24e()) {
-		if (!a.unknown_111()) return;
+		if (!a.holds_art()) return;
 		if (a.kind() < 3 || a.kind() > 6) return;
 	}
 	if ((the_game(c).preferences() & unit_ovals) && !on_city()) {

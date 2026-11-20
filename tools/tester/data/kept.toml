@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "2d1edbeb46a97453b922dfbaa36e765f123212b417e40cf8dec12bd3c6e3e726" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "88ff0ac574e325dd449cede87ad29a442243ad3fcb41d27675739b9397f9fece" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -141,14 +141,15 @@ animation_hold_position = { frame = [], registers = [] }
 animation_info_base_construct = { frame = [], registers = [] }
 animation_info_base_delete = { frame = [], registers = [] }
 animation_info_base_destruct = { frame = [], registers = [] }
+animation_info_construct = { frame = [], registers = [] }
 animation_info_delete = { frame = [], registers = [] }
 animation_info_destruct = { frame = [], registers = [] }
 animation_list_delete = { frame = [], registers = [] }
 animation_player_palette = { frame = [], registers = [] }
 animation_set_info = { frame = [], registers = [] }
 animation_set_position = { frame = [], registers = [] }
+animation_set_race = { frame = [], registers = [] }
 animation_set_target = { frame = [], registers = [] }
-animation_set_unknown_128 = { frame = [], registers = [] }
 animation_show_attack_once = { frame = [], registers = [] }
 animation_sounds_release = { frame = [], registers = [] }
 animation_summary_construct = { frame = [], registers = [] }
@@ -2519,7 +2520,10 @@ message_log_begin_progress = { frame = [], registers = [] }
 message_log_jump = { frame = [], registers = [] }
 message_log_progress = { frame = [], registers = [] }
 message_node_delete = { frame = [], registers = [] }
+method_0x18_4 = { frame = [], registers = [] }
 method_address_of_0x74 = { frame = [], registers = [] }
+method_dword_at_0x20_1 = { frame = [], registers = [] }
+method_dword_at_0x24_1 = { frame = [], registers = [] }
 method_dword_at_8 = { frame = [], registers = [] }
 method_first_argument = { frame = [], registers = [] }
 method_noop_1 = { frame = [], registers = [] }
@@ -2533,6 +2537,7 @@ method_zero_1 = { frame = [], registers = [] }
 method_zero_2 = { frame = [], registers = [] }
 method_zero_3 = { frame = [], registers = [] }
 method_zero_4 = { frame = [], registers = [] }
+method_zero_7 = { frame = [], registers = [] }
 military_advisor_advice = { frame = [], registers = [] }
 military_advisor_arrange = { frame = [], registers = [] }
 military_advisor_choose_player = { frame = [], registers = [] }
@@ -3302,7 +3307,9 @@ progress_window_reset = { frame = [], registers = [] }
 progress_window_step = { frame = [], registers = [] }
 progress_window_surface_delete = { frame = [], registers = [] }
 ptr_list_begin = { frame = [], registers = [] }
+ptr_list_erase = { frame = [], registers = [] }
 ptr_list_insert = { frame = [], registers = [] }
+ptr_list_next = { frame = [], registers = [] }
 ptw_folder = { frame = [], registers = [] }
 pump_discard_keys = { frame = [], registers = [] }
 pump_discard_mouse = { frame = [], registers = [] }
@@ -4549,13 +4556,24 @@ unit_army_bonus = { frame = [], registers = [] }
 unit_army_fighter = { frame = [], registers = [] }
 unit_army_type = { frame = [], registers = [] }
 unit_art_build_dim_tables = { frame = [], registers = [] }
+unit_art_construct = { frame = [], registers = [] }
+unit_art_counts_delete = { frame = [], registers = [] }
+unit_art_delete = { frame = [], registers = [] }
+unit_art_destroy = { frame = [], registers = [] }
+unit_art_destruct = { frame = [], registers = [] }
+unit_art_flcs_delete = { frame = [], registers = [] }
+unit_art_free_shades = { frame = [], registers = [] }
 unit_art_init_lists = { frame = [], registers = [] }
 unit_art_init_tables = { frame = [], registers = [] }
 unit_art_initialize = { frame = [], registers = [] }
+unit_art_lengths_delete = { frame = [], registers = [] }
 unit_art_load_palettes = { frame = [], registers = [] }
+unit_art_names_delete = { frame = [], registers = [] }
 unit_art_palettes_delete = { frame = [], registers = [] }
+unit_art_release_lists = { frame = [], registers = [] }
 unit_art_set_up = { frame = [], registers = [] }
 unit_art_sheets_delete = { frame = [], registers = [] }
+unit_art_sounds_delete = { frame = [], registers = [] }
 unit_attack = { frame = [], registers = [] }
 unit_attack_strength = { frame = [], registers = [] }
 unit_attack_tile = { frame = [], registers = [] }
@@ -4768,9 +4786,13 @@ unit_terrain_impassable = { frame = [], registers = [] }
 unit_try_flying_over_tile = { frame = [], registers = [] }
 unit_type_art_centre_x = { frame = [], registers = [] }
 unit_type_art_centre_y = { frame = [], registers = [] }
+unit_type_art_construct = { frame = [], registers = [] }
+unit_type_art_delete = { frame = [], registers = [] }
+unit_type_art_destruct = { frame = [], registers = [] }
 unit_type_art_frame_count = { frame = [], registers = [] }
 unit_type_art_frame_length = { frame = [], registers = [] }
 unit_type_art_has = { frame = [], registers = [] }
+unit_type_art_reset = { frame = [], registers = [] }
 unit_type_construct = { frame = [], registers = [] }
 unit_type_destruct = { frame = [], registers = [] }
 unit_type_has_ability = { frame = [], registers = [] }

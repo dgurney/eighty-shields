@@ -595,7 +595,7 @@ void animator_collect_units(rc::Cpu& c, Animator self) {
 	for (int32_t k = 0; k < self.timer_count(); ++k) {
 		const Unit u(c, self.timers()[u32(k)]);
 		u.unknown_24d() = 0;
-		if (u.animation().unknown_111()) u.animation().unknown_12c() = 0;
+		if (u.animation().holds_art()) u.animation().unknown_12c() = 0;
 	}
 	const IdList units = the_unit_list(c);
 	if (static_cast<uint8_t>(call_at(c, early, civ3_is_multiplayer)))

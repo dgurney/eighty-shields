@@ -126,7 +126,7 @@ void animate_nuke_launch(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
 	const Animation a = u.animation();
 	if (!(preferences(c, depth, u) & 0x400) || !static_cast<uint8_t>(method_at(c, depth, civ3_animation_has_launch, a.addr))) return;
-	if (a.unknown_111()) {
+	if (a.holds_art()) {
 		a.direction() = 5;
 		play(c, depth, u, 10);
 	}
@@ -178,14 +178,14 @@ void animate_cruise_missile(Cpu& c, Unit u, int32_t x, int32_t y) {
 	u.x() = from_x;
 	u.y() = from_y;
 	const Animation a = u.animation();
-	if (a.unknown_111()) position(a, from_x, from_y);
+	if (a.holds_art()) position(a, from_x, from_y);
 	Field<uint32_t>(c.mem, globals::battle_shown) |= 1;
 	u.unknown_24e() = 1;
 	insert(c, depth, globals::battle_units, c.esp - 0x20, u.addr);
 	const auto step = [&] {
 		const int32_t nx = direct_at<map::wrap_x>(c, depth, map, plus(from_x, step_x));
 		const int32_t ny = direct_at<map::wrap_y>(c, depth, map, plus(from_y, step_y));
-		method_at(c, depth, civ3_unit_animate_move, u.addr, {u32(from_x), u32(from_y), u32(direction), a.unknown_111(), 0});
+		method_at(c, depth, civ3_unit_animate_move, u.addr, {u32(from_x), u32(from_y), u32(direction), a.holds_art(), 0});
 		from_x = nx;
 		from_y = ny;
 		u.x() = nx;
@@ -193,7 +193,7 @@ void animate_cruise_missile(Cpu& c, Unit u, int32_t x, int32_t y) {
 	};
 	if (!near) step();
 	step();
-	if (a.unknown_111()) {
+	if (a.holds_art()) {
 		play(c, depth, u, 3);
 		a.direction() = 5;
 		if (!static_cast<uint8_t>(method_at(c, depth, civ3_animation_show_attack_once, a.addr))) play(c, depth, u, 6);
@@ -331,7 +331,7 @@ void animate_air_drop(Cpu& c, Unit u, int32_t x, int32_t y) {
 	u.x() = from_x;
 	u.y() = from_y;
 	const Animation a = u.animation();
-	if (a.unknown_111()) civ3::method_at(c, depth, civ3_animation_set_position, a.addr, {u32(pixel(from_x, 7)), u32(pixel(from_y, 6))});
+	if (a.holds_art()) civ3::method_at(c, depth, civ3_animation_set_position, a.addr, {u32(pixel(from_x, 7)), u32(pixel(from_y, 6))});
 	Field<uint32_t>(c.mem, globals::battle_shown) |= 1;
 	u.unknown_24e() = 1;
 	insert(c, depth, globals::battle_units, battle_unit, u.addr);
@@ -355,16 +355,16 @@ void animate_air_drop(Cpu& c, Unit u, int32_t x, int32_t y) {
 			direct_at<map::tile>(c, depth, map, index(to_x, to_y));
 			for (int k = 0; k < 3; ++k) direct_at<map::tile_at>(c, depth, to_x, to_y);
 		}
-		method_at(c, depth, civ3_unit_animate_move, u.addr, {u32(ux), u32(uy), u32(direction), a.unknown_111(), 0});
+		method_at(c, depth, civ3_unit_animate_move, u.addr, {u32(ux), u32(uy), u32(direction), a.holds_art(), 0});
 		u.x() = to_x;
 		u.y() = to_y;
 	};
 	if (!near) step();
 	step();
-	if (a.unknown_111()) play(c, outer, u, 0xc);
+	if (a.holds_art()) play(c, outer, u, 0xc);
 	u.x() = home_x;
 	u.y() = home_y;
-	if (a.unknown_111()) {
+	if (a.holds_art()) {
 		civ3::method_at(c, outer, civ3_animation_set_position, a.addr, {u32(pixel(home_x, 7)), u32(pixel(home_y, 6))});
 		destination(a, u.x(), u.y());
 		end_drop(u);
@@ -387,14 +387,14 @@ void animate_paradrop(Cpu& c, Unit u, int32_t x, int32_t y) {
 	reveal(c, depth, u, x, y, entry - 8, entry - 4);
 	const int32_t home_x = u.x(), home_y = u.y();
 	const Animation a = u.animation();
-	if (a.unknown_111()) {
+	if (a.holds_art()) {
 		civ3::method_at(c, depth, civ3_animation_set_position, a.addr, {u32(pixel(x, 7)), u32(pixel(y, 6))});
 		destination(a, x, y);
 	}
 	Field<uint32_t>(c.mem, globals::battle_shown) |= 1;
 	u.unknown_24e() = 1;
 	insert(c, depth, globals::battle_units, entry - 4, u.addr);
-	if (a.unknown_111()) {
+	if (a.holds_art()) {
 		a.direction() = 5;
 		play(c, outer, u, 0xc);
 	}
