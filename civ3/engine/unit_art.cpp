@@ -333,7 +333,7 @@ CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(unit_type_art_has);
 CIV3_HAND_WRITTEN(unit_art_load_animation);
 CIV3_HAND_WRITTEN(unit_set_worker_animation);
-CIV3_RECOMPILED(unit_animation_path);
+CIV3_HAND_WRITTEN(unit_animation_path);
 CIV3_HAND_WRITTEN(animation_set_race);
 CIV3_HAND_WRITTEN(animation_set_info);
 CIV3_HAND_WRITTEN(animation_load_sounds);

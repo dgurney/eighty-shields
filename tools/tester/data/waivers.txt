@@ -44,7 +44,7 @@ data/unrecorded.toml 17
 gen-stubs:hand-written:answer 175
 gen-stubs:hand-written:exit 6
 gen-stubs:hand-written:heap 9
-gen-stubs:hand-written:host 123
+gen-stubs:hand-written:host 124
 gen-stubs:hand-written:loop 71
 gen-stubs:hand-written:model 44
 gen-stubs:hand-written:output 384

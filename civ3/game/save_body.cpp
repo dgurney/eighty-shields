@@ -55,7 +55,7 @@ CIV3_HAND_WRITTEN(unit_base_construct);
 CIV3_HAND_WRITTEN(city_base_construct);
 CIV3_HAND_WRITTEN(deferred_deletions_flush);
 CIV3_HAND_WRITTEN(message_log_progress);
-CIV3_RECOMPILED(unit_animation_path);
+CIV3_HAND_WRITTEN(unit_animation_path);
 CIV3_HAND_WRITTEN(unit_art_load_animation);
 CIV3_HAND_WRITTEN(animation_set_position);
 CIV3_HAND_WRITTEN(animation_hold_position);

@@ -2885,6 +2885,12 @@ str_explosion_palette = { address = 0x0072c25c, size = 25 }
 # leader's suffix and its prefix (civ3/game/unit_screens.cpp).
 str_pedia_separator = { address = 0x0072c28c, size = 2 }
 str_unit_icon_scientific = { address = 0x0072c290, size = 5 }
+# The keys of a unit's animation's entry in Text\PediaIcons.txt: a
+# scientific leader's and a unit of another people than its owner's, each
+# followed by the era's.
+str_anim_scientific_era = { address = 0x0072e1ec, size = 6 }
+str_anim_slave_era = { address = 0x0072e1e4, size = 8 }
+str_anim_slave = { address = 0x0072e1dc, size = 7 }
 str_unit_icon = { address = 0x0072c298, size = 10 }
 str_city_destroyed = { address = 0x0072bf08, size = 23 }
 str_units_32 = { address = 0x0072bfd4, size = 23 }
@@ -17280,9 +17286,17 @@ level = "native"
 # animation's place on the map, in pixels, and its destination set to it;
 # the constructors of a colony and a victory location; the tutorial's load of
 # its texts; and the diplomacy screen's reset.
+# A unit's: its callers pass the unit, its owner's era (0x00406b67,
+# 0x0056998e, 0x005906a5, 0x005caa9f), temp_str or a buffer of their frame
+# (0x005caa97) and the owner, which it never reads (0x00406b54, 0x00569994,
+# 0x00590692, 0x005caa89).
 [unit_animation_path]
 address = 0x00598e60
-recompiled = true
+args = ["ecx=unit-art-scenario", "unit-art-unit", "only-of:0,1,2,3", "unit-art-path", "span:0,31"]
+globals = { text_reader = "text-reader-global", str_pedia_icons = "image", str_pedia_separator = "image", str_pedia_icons_missing_entry = "image", str_anim_name = "image", str_ini_extension = "image", str_art_units = "image", str_backslash = "image", holiday_unit_folders = "image:strings", str_unit_icon_scientific = "image", str_anim_scientific_era = "image", str_anim_slave_era = "image", str_anim_slave = "image" }
+evidence = { s1 = [0x00406b67, 0x0056998e, 0x005906a5, 0x005caa9f], s3 = [0x00406b54, 0x00569994, 0x00590692, 0x005caa89] }
+returns = "al"
+level = "readable"
 
 [colony_construct]
 address = 0x005da860

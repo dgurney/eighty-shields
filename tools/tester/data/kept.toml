@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "d59370cbd7738f17c880c094716ca5f311a7036d2cdaa903caf7088ff3d8189c" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "098c69bbe1e49ab124d2591a35cc5203a5c168b13372948e5acc30bdb0666db6" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -4572,6 +4572,7 @@ unit_animate_cruise_missile = { frame = [], registers = [] }
 unit_animate_nuke_launch = { frame = [], registers = [] }
 unit_animate_paradrop = { frame = [], registers = [] }
 unit_animate_sdi = { frame = [], registers = [] }
+unit_animation_path = { frame = [], registers = [] }
 unit_animation_release = { frame = [], registers = [] }
 unit_army_bonus = { frame = [], registers = [] }
 unit_army_fighter = { frame = [], registers = [] }

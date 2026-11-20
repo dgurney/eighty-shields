@@ -2,11 +2,16 @@
 // Art\Units\<folder>\<folder>.INI, its folder the line after its entry in
 // Text\PediaIcons.txt, ANIMNAME_<the type's Civilopedia entry>_<the era's>,
 // else without the era. A king's or a flag unit's on a holiday is the
-// holiday's folder where its INI is there.
+// holiday's folder where its INI is there. A unit's (unit_animation_path,
+// 0x00598e60) looks first for a scientific leader's entries (_SCI_<era>,
+// _SCI) and for a unit of another people than its owner's (_SLAVE_<era>,
+// _SLAVE).
 #include "platform/timer.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/era.h"
 #include "civ3/game/biq/unit_type.h"
+#include "civ3/game/player.h"
+#include "civ3/game/unit.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
@@ -18,6 +23,7 @@ CIV3_HAND_WRITTEN(text_read_line);
 CIV3_HAND_WRITTEN(text_close);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(error_message);
+CIV3_HAND_WRITTEN(unit_is_scientific_leader);
 
 namespace {
 
@@ -97,6 +103,86 @@ CIV3_THISCALL(scenario_unit_art_path, 4) {
 			}
 		}
 		if (!folder) return found;
+	}
+	ini_path(c, out_at, folder);
+	civ3::call_at(c, depth, civ3_text_close);
+	return found;
+}
+
+// (unit, era, out, player): the path of the unit's animation's INI into
+// `out`, as scenario_unit_art_path's of its type, but before its type's
+// entries a scientific leader's (_SCI_<era>, else _SCI) and, for a unit
+// whose people is not its owner's, a slave's (_SLAVE_<era>, else _SLAVE),
+// where their line is there. Whether an entry of the era was found: only
+// those of the era say so. The icons' file is resolved again for each.
+CIV3_THISCALL(unit_animation_path, 4) {
+	constexpr uint32_t depth = 0x2c;
+	const civ3::Scenario s(c, c.ecx);
+	const civ3::Unit u(c, A(0));
+	const UnitType t = s.unit_types()[u.type()];
+	const uint32_t era = A(1), out_at = A(2);
+	namespace unit_type = civ3::biq::unit_type;
+	uint32_t folder = 0;
+	if (unit_type::has_ability(c, t, UnitType::king) || unit_type::has_ability(c, t, UnitType::flag_unit)) {
+		const uint32_t time = c.esp - 0x10;
+		civ3::platform_at<platform::timer::local_time>(c, depth, time);
+		folder = holiday_folder(c, rc::rd16(c.mem, time + 2), rc::rd16(c.mem, time + 6));
+		if (folder) {
+			ini_path(c, out_at, folder);
+			const uint32_t path = civ3::method_at(c, depth, civ3_scenario_resolve, s.addr, {out_at, 0});
+			if (civ3::direct_at<civ3::crt::_access>(c, depth, civ3::gaddr<const char>(path), 4) == -1) folder = 0;
+		}
+	}
+	bool found = false;
+	if (!folder) {
+		const auto icons = [&] {
+			return civ3::method_at(c, depth, civ3_scenario_resolve, s.addr, {civ3::globals::str_pedia_icons, 1});
+		};
+		const auto key = [&](uint32_t suffix) {
+			civ3::guest_strcpy(c, out_at, civ3::globals::str_anim_name);
+			civ3::guest_strcat(c, out_at, t.civilopedia_entry().addr);
+			if (suffix) civ3::guest_strcat(c, out_at, suffix);
+		};
+		const auto with_era = [&](uint32_t suffix) {
+			key(suffix);
+			civ3::guest_strcat(c, out_at, s.eras()[era].civilopedia_entry().addr);
+		};
+		const auto open = [&](uint32_t file) { return civ3::call_at(c, depth, civ3_text_open, {file, out_at}) == 0; };
+		const auto line = [&] { return civ3::call_at(c, depth, civ3_text_read_line); };
+		// A variant's entries: the era's, else the one without it.
+		const auto variant = [&](uint32_t era_suffix, uint32_t suffix) {
+			const uint32_t file = icons();
+			with_era(era_suffix);
+			if (open(file)) {
+				found = true;
+				folder = line();
+				return;
+			}
+			key(suffix);
+			if (open(file)) folder = line();
+		};
+		if (civ3::direct_at<civ3::units::is_scientific_leader>(c, depth, u))
+			variant(civ3::globals::str_anim_scientific_era, civ3::globals::str_unit_icon_scientific);
+		if (!folder && u.race() != civ3::player(c, static_cast<uint32_t>(u.owner().get())).race())
+			variant(civ3::globals::str_anim_slave_era, civ3::globals::str_anim_slave);
+		if (!folder) {
+			const uint32_t file = icons();
+			with_era(civ3::globals::str_pedia_separator);
+			if (open(file)) {
+				found = true;
+			} else {
+				key(0);
+				if (!open(file)) {
+					constexpr uint32_t none = 0xffffffff;
+					civ3::call_at(c, depth, civ3_text_param_string, {0, file, none, none});
+					civ3::call_at(c, depth, civ3_text_param_string, {1, out_at, none, none});
+					civ3::call_at(c, depth, civ3_error_message, {civ3::globals::str_pedia_icons_missing_entry, 1});
+					return found;
+				}
+			}
+			folder = line();
+			if (!folder) return found;
+		}
 	}
 	ini_path(c, out_at, folder);
 	civ3::call_at(c, depth, civ3_text_close);

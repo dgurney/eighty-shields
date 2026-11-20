@@ -9,6 +9,10 @@
 //!   both or neither, each with its folder's line; and now and then the holiday's INI, which the
 //!   resolver finds (marks::interface_art::RESOLVE_MARK), else the icons' file;
 //! - unit-art-type: one of those types;
+//! - unit-art-unit: a unit of one of them (unit_animation_path's), of an owner whose people is the
+//!   unit's or not (a captured unit's, _SLAVE's entries), now and then a great leader of a type that
+//!   can be one, scientific or not (_SCI's), its type no army's (whose units' types its scientific
+//!   test would look up on the map);
 //! - unit-art-path: the buffer for the path (temp_str's 0x104 bytes).
 
 use civ3_gen::args::{Kind, Val};
@@ -30,9 +34,18 @@ const TYPE_ENTRY: usize = 0x28;
 const TYPE_ABILITIES: usize = 0x88;
 const KING: u32 = 1 << 0x1d;
 const FLAG_UNIT: u32 = 1 << 0xd;
+const ARMY: u32 = 1 << 0x12;
+const GREAT_LEADER: u32 = 1 << 0x13;
 // biq/era.h: the record and its Civilopedia entry.
 const ERA_SIZE: usize = 0x10C;
 const ERA_ENTRY: usize = 0x44;
+// unit.h's fields that the path reads, and player.h's people.
+const UNIT_SIZE: i64 = 0x404;
+const UNIT_OWNER: i64 = 0x34;
+const UNIT_TYPE: i64 = 0x40;
+const UNIT_LEADER_KIND: i64 = 0x1f4;
+const PLAYER_SIZE: i64 = 0x20E4;
+const PLAYER_RACE: i64 = 0x20;
 // temp_str's size.
 const PATH_SIZE: i64 = 0x104;
 // Names the tester's file system has.
@@ -58,7 +71,10 @@ fn world(cx: &mut Cx) -> R<()> {
     for _ in 0..TYPES {
         let t = rules::unit_type(cx.rng, cx.lay, cx.st, Some(0))?;
         let mut t = t.get(0, t.len()).to_vec();
-        let mut abilities = u32::from_le_bytes(t[TYPE_ABILITIES..TYPE_ABILITIES + 4].try_into().unwrap()) & !(KING | FLAG_UNIT);
+        let mut abilities = u32::from_le_bytes(t[TYPE_ABILITIES..TYPE_ABILITIES + 4].try_into().unwrap()) & !(KING | FLAG_UNIT | ARMY);
+        if cx.rng.random() < 0.4 {
+            abilities |= GREAT_LEADER;
+        }
         if cx.rng.random() < 0.4 {
             abilities |= KING;
         }
@@ -97,24 +113,32 @@ fn world(cx: &mut Cx) -> R<()> {
     for k in 0..TYPES {
         let name = entry(&types[k * TYPE_SIZE + TYPE_ENTRY..k * TYPE_SIZE + TYPE_ENTRY + 32]);
         let folder: &[u8] = cx.rng.choice(&[&b"Warrior"[..], b"Settler", b""]);
-        for era in 0..4 {
-            if cx.rng.random() < 0.5 {
-                continue;
+        // The type's own entries, a scientific leader's (_SCI) and a captured unit's (_SLAVE), each of
+        // the eras and without them; the variants' only for the unit's function.
+        let variants: &[&[u8]] = if cx.ctx.function == "unit_animation_path" { &[b"", b"_SCI", b"_SLAVE"] } else { &[b""] };
+        for variant in variants {
+            let chance = if variant.is_empty() { 0.5 } else { 0.35 };
+            for era in 0..4 {
+                if cx.rng.random() < chance {
+                    continue;
+                }
+                icons.extend_from_slice(b"#ANIMNAME_");
+                icons.extend_from_slice(&name);
+                icons.extend_from_slice(variant);
+                icons.push(b'_');
+                icons.extend_from_slice(&entry(&eras[era * ERA_SIZE + ERA_ENTRY..era * ERA_SIZE + ERA_ENTRY + 32]));
+                icons.extend_from_slice(b"\r\n");
+                icons.extend_from_slice(folder);
+                icons.extend_from_slice(b"\r\n");
             }
-            icons.extend_from_slice(b"#ANIMNAME_");
-            icons.extend_from_slice(&name);
-            icons.push(b'_');
-            icons.extend_from_slice(&entry(&eras[era * ERA_SIZE + ERA_ENTRY..era * ERA_SIZE + ERA_ENTRY + 32]));
-            icons.extend_from_slice(b"\r\n");
-            icons.extend_from_slice(folder);
-            icons.extend_from_slice(b"\r\n");
-        }
-        if cx.rng.random() < 0.6 {
-            icons.extend_from_slice(b"#ANIMNAME_");
-            icons.extend_from_slice(&name);
-            icons.extend_from_slice(b"\r\n");
-            icons.extend_from_slice(folder);
-            icons.extend_from_slice(b"\r\n");
+            if cx.rng.random() < if variant.is_empty() { 0.6 } else { 0.4 } {
+                icons.extend_from_slice(b"#ANIMNAME_");
+                icons.extend_from_slice(&name);
+                icons.extend_from_slice(variant);
+                icons.extend_from_slice(b"\r\n");
+                icons.extend_from_slice(folder);
+                icons.extend_from_slice(b"\r\n");
+            }
         }
     }
     let path = place(cx, PATH_SIZE)?;
@@ -141,6 +165,19 @@ fn value(cx: &mut Cx, base: &str, _edge: Option<usize>) -> R<Val> {
     match base {
         "unit-art-scenario" => int(cx.places["scenario"]),
         "unit-art-type" => int(cx.rng.randrange_to(TYPES as i64)),
+        "unit-art-unit" => {
+            let unit = place(cx, UNIT_SIZE)?;
+            let owner = cx.rng.randrange_to(32);
+            let race = cx.rng.randrange_to(31);
+            // Its owner's people: the unit's, or another's for a captured unit.
+            let owner_race = if cx.rng.random() < 0.6 { race } else { (race + 1 + cx.rng.randrange_to(30)) % 31 };
+            cx.st.write(cx.places["players"] + PLAYER_SIZE * owner + PLAYER_RACE, &d(owner_race));
+            cx.st.write(unit + UNIT_OWNER, &words(&[owner, race]));
+            cx.st.write(unit + UNIT_TYPE, &d(cx.rng.randrange_to(TYPES as i64)));
+            let leader = *cx.rng.choice_ref(&[0, 0, 1, 2, 3]);
+            cx.st.write(unit + UNIT_LEADER_KIND, &d(leader));
+            int(unit)
+        }
         "unit-art-path" => int(path),
         _ => unreachable!(),
     }
@@ -152,6 +189,7 @@ pub fn module() -> Module {
         vec![
             KindDecl::new("unit-art-scenario", 1).files(),
             KindDecl::new("unit-art-type", 1).files(),
+            KindDecl::new("unit-art-unit", 1).files(),
             KindDecl::new("unit-art-path", 1).files(),
         ],
         |cx, k: &Kind, edge| value(cx, k.base, edge),
