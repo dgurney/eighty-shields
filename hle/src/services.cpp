@@ -6,6 +6,7 @@
 
 #include "hle/clock.h"
 #include "hle/hle.h"
+#include "platform/dialog.h"
 #include "platform/vfs.h"
 #include "platform/feedback.h"
 
@@ -105,10 +106,37 @@ HLE_API("kernel32", WinExec, 2) {
 }
 
 // -------------------------------------------------------------- COMDLG32
-// Only with WindowsFileBox=1; behave as if the user cancelled.
+namespace {
+uint32_t choose_file(rc::Cpu& c, uint32_t ofn, platform::dialog::Kind kind) {
+	// OPENFILENAMEA's guest pointers and byte capacities.
+	const uint32_t file = rd32(ofn + 28), title = rd32(ofn + 36);
+	const auto field = [&](uint32_t offset) {
+		const uint32_t p = rd32(ofn + offset);
+		return p ? cstr(p) : std::string{};
+	};
+	platform::dialog::Request request{kind, {}, field(28), field(44), field(60)};
+	for (uint32_t at = rd32(ofn + 12); at && rd8(at);) {
+		auto description = cstr(at);
+		at += static_cast<uint32_t>(description.size() + 1);
+		auto patterns = cstr(at);
+		at += static_cast<uint32_t>(patterns.size() + 1);
+		request.filters.push_back({std::move(description), std::move(patterns)});
+	}
+	const auto path = platform::dialog::choose(c, request);
+	if (!path || path->size() >= rd32(ofn + 32)) return 0;
+	const size_t name = path->find_last_of('\\') + 1;
+	const size_t dot = path->find_last_of('.');
+	rc::write_cstr(file, *path);
+	const uint32_t capacity = rd32(ofn + 40);
+	if (title && capacity) rc::write_cstr(title, path->substr(name, capacity - 1));
+	wr16(ofn + 56, static_cast<uint16_t>(name));
+	wr16(ofn + 58, dot != std::string::npos && dot >= name ? static_cast<uint16_t>(dot + 1) : 0);
+	return 1;
+}
+} // namespace
 
-HLE_API("comdlg32", GetOpenFileNameA, 1) { return 0; }
-HLE_API("comdlg32", GetSaveFileNameA, 1) { return 0; }
+HLE_API("comdlg32", GetOpenFileNameA, 1) { return choose_file(c, A(0), platform::dialog::Kind::open); }
+HLE_API("comdlg32", GetSaveFileNameA, 1) { return choose_file(c, A(0), platform::dialog::Kind::save); }
 
 // ----------------------------------------------------------------- IFC23
 // Immersion TouchSense mice. CreateDevice returning NULL disables it.
