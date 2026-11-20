@@ -105,6 +105,10 @@ MapViewTile map_view_tile_construct(rc::Cpu& c, MapViewTile self);
 // A city's mark at its tile's place: a square of white pixels on the
 // territory's surface, copied to the drawn one where the territory shows.
 void map_view_draw_city(rc::Cpu& c, MapView self, MapViewTile tile);
+// A city's mark on the replay's map view at tile (tx, ty): as
+// map_view_draw_city, looking up the tile record from its coordinates and
+// checking every pixel of the square against the territory surface's size.
+void replay_mark_city(rc::Cpu& c, MapView self, int32_t tx, int32_t ty);
 // The owned tiles' territory drawn in their owners' colours.
 void map_view_draw_territory(rc::Cpu& c, MapView self);
 
@@ -120,4 +124,5 @@ CIV3_NATIVE(thiscall, civ3::ui::map_view_lay_out, map_view_lay_out);
 CIV3_NATIVE(thiscall, civ3::ui::map_view_make_surfaces, map_view_make_surfaces);
 CIV3_NATIVE(thiscall, civ3::ui::map_view_tile_construct, map_view_tile_construct);
 CIV3_NATIVE(thiscall, civ3::ui::map_view_draw_city, map_view_draw_city);
+CIV3_NATIVE(thiscall, civ3::ui::replay_mark_city, replay_mark_city);
 CIV3_NATIVE(thiscall, civ3::ui::map_view_draw_territory, map_view_draw_territory);

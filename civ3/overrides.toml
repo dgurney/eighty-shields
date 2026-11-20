@@ -38473,7 +38473,10 @@ level = "native"
 # the tile's territory cleared, or painted in a colour.
 [replay_mark_city]
 address = 0x00579840
-recompiled = true
+args = ["ecx=map-view-world", "view-x", "view-y"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
 
 [replay_mark_razed_city]
 address = 0x00579a40

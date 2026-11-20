@@ -423,6 +423,48 @@ void map_view_draw_city(rc::Cpu& c, MapView self, MapViewTile tile) {
 	          {self.drawn().addr, u32((self.tile_pixels() >> 2) - r + px), u32((self.tile_pixels() >> 4) - r + py), u32(side), u32(side)});
 }
 
+// (0x00579840) The city's mark on the replay's map view at tile (tx, ty): the
+// view's tile record for (tx, ty), its place wrapped (map_wrap_x, map_wrap_y)
+// and scaled to the view, and a square of 2 * r + 1 white pixels (RGB555
+// 0x7fff) around it on the territory's surface, copied to the drawn one where
+// the territory shows. Unlike map_view_draw_city, the loops do not stop at
+// the view's width and height and instead test each pixel against the
+// territory surface's size.
+void replay_mark_city(rc::Cpu& c, MapView self, int32_t tx, int32_t ty) {
+	int32_t r = self.tile_pixels() >> 2;
+	if (r < 1) r = 1;
+	else if (r > 4) r = 4;
+	const MapViewTile tile = record(c, self, tx, ty);
+	if (!tile.addr) return;
+	const Map map = the_map(c);
+	const int32_t x = direct<map::wrap_x>(c, map, int32_t{tile.x()});
+	const int32_t y = direct<map::wrap_y>(c, map, int32_t{tile.y()});
+	// A record's place is on the map, which its wrap keeps, so the
+	// original's path for one off it (0x005798c7 to 0x005798df, which leaves
+	// tx and ty as the pixel) is left out: the lay-out gives every record
+	// its own x below the map's width and y below its height (0x00578411,
+	// 0x00578428).
+	const int32_t px = x * self.width() / map.width(), py = y * self.height() / (map.height() - 1);
+	const uint32_t territory = self.territory().addr;
+	const auto size = [&](uint32_t slot) {
+		const uint32_t jgl = jgl_of(c, territory);
+		return jgl ? static_cast<int32_t>(call_virtual(c, jgl, slot)) : 0;
+	};
+	for (int32_t row = (self.tile_pixels() >> 4) - r + py; row <= (self.tile_pixels() >> 4) + py + r; ++row)
+		for (int32_t col = (self.tile_pixels() >> 2) - r + px; col <= (self.tile_pixels() >> 2) + px + r; ++col) {
+			if (col <= 0 || row <= 0) continue;
+			if (col >= size(jgl_width) || row >= size(jgl_height)) continue;
+			const uint32_t white = 0x80007fffu;
+			const uint32_t jgl = jgl_of(c, territory);
+			const uint32_t at = jgl ? call_virtual(c, jgl, jgl_pixel_at, {u32(col), u32(row)}) : 0;
+			rc::wr16(c.mem, at, static_cast<uint16_t>(white));
+		}
+	if (self.shown() != territory) return;
+	const int32_t side = 2 * r + 1;
+	call_method(c, civ3_surface_copy_same_area, territory,
+	            {self.drawn().addr, u32((self.tile_pixels() >> 2) - r + px), u32((self.tile_pixels() >> 4) - r + py), u32(side), u32(side)});
+}
+
 // (0x00579e20) Of each tile of the map (those of an even x + y), owned by
 // a player (its territory 1 to 31): its pixels on the territory's surface
 // in the owner's colour (map_view_tint_land).
@@ -450,4 +492,5 @@ CIV3_ADAPTER(map_view_lay_out, civ3::ui::map_view_lay_out);
 CIV3_ADAPTER(map_view_make_surfaces, civ3::ui::map_view_make_surfaces);
 CIV3_ADAPTER(map_view_tile_construct, civ3::ui::map_view_tile_construct);
 CIV3_ADAPTER(map_view_draw_city, civ3::ui::map_view_draw_city);
+CIV3_ADAPTER(replay_mark_city, civ3::ui::replay_mark_city);
 CIV3_ADAPTER(map_view_draw_territory, civ3::ui::map_view_draw_territory);

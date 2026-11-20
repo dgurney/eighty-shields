@@ -9,10 +9,10 @@
 #include "civ3/game/player.h"
 #include "civ3/game/replay.h"
 #include "civ3/override.h"
+#include "civ3/ui/map_view.h"
 
 CIV3_HAND_WRITTEN(lava_resize);
 CIV3_HAND_WRITTEN(player_civ_color);
-CIV3_RECOMPILED(replay_mark_city);
 CIV3_RECOMPILED(replay_mark_razed_city);
 CIV3_RECOMPILED(replay_clear_tile_territory);
 CIV3_RECOMPILED(replay_paint_tile_territory);
@@ -109,10 +109,11 @@ void replay_draw_turn(rc::Cpu& c, Replay self, uint32_t view) {
 		const auto entry = [&] { return ReplayEntry(c, ListNode(c, node).value()); };
 		const auto x = [&] { return u32(uint16_t(entry().x())); };
 		const auto y = [&] { return u32(uint16_t(entry().y())); };
+		const auto mark = [&] { direct_at<replay_mark_city>(c, depth, MapView(c, view), int32_t(x()), int32_t(y())); };
 		switch (uint8_t{entry().kind()}) {
 		case Replay::city_founded_0:
 		case Replay::city_founded:
-			method_at(c, depth, civ3_replay_mark_city, view, {x(), y()});
+			mark();
 			keep(c, x(), y());
 			break;
 		case Replay::city_razed:
@@ -130,7 +131,7 @@ void replay_draw_turn(rc::Cpu& c, Replay self, uint32_t view) {
 			}
 			break;
 		}
-		case Replay::city_taken: method_at(c, depth, civ3_replay_mark_city, view, {x(), y()}); break;
+		case Replay::city_taken: mark(); break;
 		case Replay::territory:
 			if (entry().player()) {
 				const uint32_t colour = colour_of(c, entry().player());
@@ -138,7 +139,7 @@ void replay_draw_turn(rc::Cpu& c, Replay self, uint32_t view) {
 			} else {
 				method_at(c, depth, civ3_replay_clear_tile_territory, view, {x(), y()});
 			}
-			if (find(c, x(), y())) method_at(c, depth, civ3_replay_mark_city, view, {x(), y()});
+			if (find(c, x(), y())) mark();
 			break;
 		default: break;
 		}
