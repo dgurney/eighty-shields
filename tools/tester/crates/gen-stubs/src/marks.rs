@@ -405,6 +405,11 @@ pub mod map_view {
     pub const VIEW_JGL_MAGIC: i64 = 0x5649_4557;
 }
 
+pub mod memo {
+    // The state's memo of the answers its stubs gave (consistent.rs), next to the fixed slots.
+    pub use civ3_gen::harness::{MEMO_AT, MEMO_COUNT, MEMO_ENTRIES, MEMO_SIZE};
+}
+
 pub mod tutorial {
     use super::DATA;
     // The site's counts that game_city_site_value's stub writes to its record (its fifth argument) where a

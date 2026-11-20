@@ -480,6 +480,24 @@ out, and its cdecl and stdcall callbacks keep the queue's results, as
 its tests' callbacks and import stubs stand for the runtime's and
 Win32's behaviour.
 
+A stub that takes its answer from the queue gives a new one at each call,
+so a caller that asks the same question twice in a state would see two
+answers, which no game gives where nothing between the calls changes what
+the function reads (#407). The stubs of `consistent::CONSISTENT`
+(`crates/gen-stubs/src/consistent.rs`) keep their answers in the state's
+memo: a question's first call takes the queue's next result, as before,
+and later calls of the same question give that answer while still taking
+their own result, unread, so that the other stubs' answers stay where they
+were. A question is the stub, its object, its arguments (stack addresses
+as the call log records them) and the state the function reads that its
+callers change between the calls (each entry's terms, with its reason).
+The memo lies after the state's other placements, placed without a draw,
+and the comparisons leave it out, as the call log already compares the
+calls it follows. `consistent::QUEUED` lists the stubs whose repeated calls
+see the state change in what a stub cannot take (a text rewritten in place,
+a tile's units, what the worlds leave to the fill), each with the code
+that changes it; `waivers.txt` counts it.
+
 ### What the guard does not see
 
 The guard sees only crashes: a generator that misses reachable

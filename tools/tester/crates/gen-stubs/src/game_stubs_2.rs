@@ -20,7 +20,9 @@ fn game_stubs_2_0(t: &mut Tables) {
     t.game("popup_picture_set", g(3, rl(&["ret 12"])).this().game());
     // A link's entry's record and kind: where a world marks its Civilopedia (marks::civilopedia), the
     // entry's, or -1 for a link past the last, as the functions read them; else the queue's, a record
-    // within the techs' count, as the tech tree's and the advisors' worlds have their links.
+    // within the techs' count, as the tech tree's and the advisors' worlds have their links: a link of their
+    // lists, within the entries, whose record is never none (the research's pick asks again while it is,
+    // game/player_research.cpp:525-539, which a consistent answer of none would never end).
     let mark = format!("cmp dword ptr [{:#x}], {:#x}", civilopedia::LINKS_MARK, civilopedia::LINKS_MAGIC);
     let entry = |field: &str| -> Vec<String> {
         l(&["push edx", "mov edx, dword ptr [esp+8]", "mov eax, -1", "test edx, edx", "jl 2f",
@@ -28,8 +30,8 @@ fn game_stubs_2_0(t: &mut Tables) {
             &format!("mov eax, dword ptr [eax+{field}]"), "2:", "pop edx"])
     };
     t.game("civilopedia_link_record", g(1, cat(&[&RESULT, &l(&[&mark, "je 1f", "push ecx", "push edx",
-        "mov ecx, dword ptr [{scenario_tech_count}]", "cmp eax, -1", "jl 3f", "cmp eax, ecx", "jl 5f", "3:", "inc ecx",
-        "jle 4f", "xor edx, edx", "div ecx", "lea eax, [edx-1]", "jmp 5f", "4:", "mov eax, -1", "5:", "pop edx", "pop ecx",
+        "mov ecx, dword ptr [{scenario_tech_count}]", "test ecx, ecx", "jle 4f", "cmp eax, ecx", "jb 5f", "xor edx, edx",
+        "div ecx", "mov eax, edx", "jmp 5f", "4:", "mov eax, -1", "5:", "pop edx", "pop ecx",
         "jmp 9f", "1:"]), &entry("0x110"), &l(&["9:", "ret 4"])])).this().game());
     t.game("civilopedia_link_kind", g(1, cat(&[&RESULT, &l(&[&mark, "jne 9f"]), &entry("0x10c"), &l(&["9:", "ret 4"])]))
         .this().game());

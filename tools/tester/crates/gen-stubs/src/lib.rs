@@ -2,6 +2,7 @@
 
 pub mod answers;
 mod callbacks;
+pub mod consistent;
 pub mod consts;
 pub mod draws;
 pub mod files_stubs;

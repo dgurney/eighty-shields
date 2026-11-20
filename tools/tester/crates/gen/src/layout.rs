@@ -246,6 +246,28 @@ impl Layout {
         Ok(lo)
     }
 
+    /// The first room of `size` bytes in the data region, or the wide room after it, without a draw: for what a
+    /// state places after the rest, whose draws it leaves as they were.
+    pub fn place_first(&mut self, size: i64, align: i64) -> Result<i64, GenError> {
+        self.refresh();
+        let mut found = self.first_fit(DATA, DATA_END, size, align);
+        if found.is_none() && self.wide {
+            found = self.first_fit(BIG, BIG + WIDE_ROOM, size, align);
+        }
+        let Some(lo) = found else {
+            return Err(GenError::NoRoom(format!("no room in the data region for {size:#x} bytes")));
+        };
+        self.used.push((lo, lo + size));
+        if self.disjoint {
+            let k = lower_bound(&self.starts, lo);
+            self.starts.insert(k, lo);
+            self.ends.insert(k, lo + size);
+        } else {
+            self.dirty = true;
+        }
+        Ok(lo)
+    }
+
     #[inline]
     pub fn place(&mut self, rng: &mut Random, size: i64, align: i64) -> Result<i64, GenError> {
         self.place_at(rng, size, align, None)

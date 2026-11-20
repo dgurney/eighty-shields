@@ -16,6 +16,13 @@ pub const CODE_BASE: i64 = 0x30000000;
 pub const DATA: i64 = 0x20000000;
 pub const DATA_SIZE: i64 = 0x10000;
 pub const FIXED_SLOTS_END: i64 = 0x180;
+// The stubs' memo of their answers (gen-stubs' consistent.rs): the address of MEMO_ENTRIES entries, each a
+// question's key (never 0, an empty entry's) and its answer, which a state places last; 0 for none. And how many it
+// holds. Its contents follow the calls, which the call log compares, so the comparisons leave it out.
+pub const MEMO_AT: i64 = DATA + 0x64;
+pub const MEMO_COUNT: i64 = DATA + 0x68;
+pub const MEMO_ENTRIES: i64 = 0x80;
+pub const MEMO_SIZE: i64 = 8 * MEMO_ENTRIES;
 pub const ABS: i64 = 0x21000000;
 pub const ABS_SIZE: i64 = 0x900000;
 pub const IMAGE_BASE: i64 = 0x400000;

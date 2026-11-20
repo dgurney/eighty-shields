@@ -1463,6 +1463,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
         out[8 * s.pointed.len()..].fill(0);
     }
     st.write32(POINTED_TABLE, table);
+    st.write32(civ3_gen_stubs::marks::memo::MEMO_AT, 0);
     if s.recorded {
         let log = lay.place(rng, LOG_SIZE, 0)?;
         let mut results = [0i64; (RESULTS_SIZE / 4) as usize];
@@ -1562,6 +1563,17 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
         }
     }
     slot!("settle");
+    // The stubs' memo of their answers (civ3_gen_stubs::consistent), empty, placed after the rest without a draw,
+    // so that the state's placements and the states after it stay as they were; none where no room is left, or
+    // without a call log.
+    if s.recorded {
+        use civ3_gen_stubs::marks::memo::{MEMO_AT, MEMO_COUNT, MEMO_SIZE};
+        if let Ok(at) = lay.place_first(MEMO_SIZE, 0) {
+            st.write(at, &[0; MEMO_SIZE as usize]);
+            st.write32(MEMO_AT, at);
+            st.write32(MEMO_COUNT, 0);
+        }
+    }
     let used = lay.used();
     with_memory(|mem| {
         {

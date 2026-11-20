@@ -65,6 +65,13 @@ pub fn is_nan(v: F80) -> bool {
     v.1 & 0x7FFF == 0x7FFF && (v.0 << 1) != 0
 }
 
+/// Whether a word is of the stubs' memo, at `at`, or one of its slots (harness::MEMO_AT): their contents follow
+/// the calls, which the call log compares.
+pub fn memo_words(at: u32) -> impl Fn(u32) -> bool {
+    use civ3_gen::harness::{MEMO_AT, MEMO_COUNT, MEMO_SIZE};
+    move |w: u32| (w as i64 == MEMO_AT || w as i64 == MEMO_COUNT) || (at != 0 && w.wrapping_sub(at) < MEMO_SIZE as u32)
+}
+
 /// The call log at the J lines' header without the calls they allow, and the
 /// number of those left out; none where the log is not whole (it ran out of
 /// room, or its pointers are not the log's).
@@ -349,6 +356,7 @@ pub fn diff(t: &Test, s: &State, l: &Final, rf: &Final, folds: &Folds, a: &Allow
 
     let (lm, rm) = (&*sides.lifted, &*sides.reference);
     let unread = sides.unread;
+    let memo = memo_words(rm.rd32(civ3_gen::harness::MEMO_AT as u32));
     let mut shown = 0i32;
     let mut words_ok = true; // every differing memory word is allowed
     let mut compare = |out: &mut String, bad: &mut bool, base: u32, size: u32| {
@@ -361,7 +369,7 @@ pub fn diff(t: &Test, s: &State, l: &Final, rf: &Final, folds: &Folds, a: &Allow
             let word = w;
             w += 4;
             let (mut lv, mut rv) = (lm.rd32(word), rm.rd32(word));
-            if lv == rv || in_mem_tol(a, word) || in_log(word) || unread == Some(word) {
+            if lv == rv || in_mem_tol(a, word) || in_log(word) || unread == Some(word) || memo(word) {
                 continue;
             }
             if word >= t.dead_lo && word < t.dead_hi {

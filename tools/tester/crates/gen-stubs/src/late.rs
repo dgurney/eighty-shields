@@ -1990,6 +1990,7 @@ fn late_8(t: &mut Tables) {
         &format!("mov byte ptr [{:#x}], 0", at + 2), &format!("mov eax, {at:#x}"), "ret 4"]);
     t.game_mut("map_message_rect").body = l(&["lea eax, [ecx+0x28]", "ret"]);
     t.game_mut("unit_frame_rect").body = l(&["lea eax, [ecx+0x25c]", "ret 12"]);
+    crate::consistent::apply(t);
     for (name, r) in answers::returns().iter() {
         let stub = t.game_mut(name).clone();
         t.game(name, answering(stub, *r));

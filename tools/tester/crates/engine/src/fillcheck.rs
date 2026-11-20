@@ -476,7 +476,8 @@ pub fn compare_fills(
             allowed.push((base.wrapping_add(r.offset), r.size));
         }
     }
-    let allowed_byte = |x: u32| allowed.iter().any(|r| x.wrapping_sub(r.0) < r.1);
+    let memo = crate::compare::memo_words(final_word(civ3_gen::harness::MEMO_AT as u32));
+    let allowed_byte = |x: u32| allowed.iter().any(|r| x.wrapping_sub(r.0) < r.1) || memo(x & !3);
     let mut differ: Vec<u32> = Vec::new();
     let mut made: Vec<PageBytes> = Vec::new();
     let mut all: Vec<FillPage<'_>> = Vec::with_capacity(list.len());

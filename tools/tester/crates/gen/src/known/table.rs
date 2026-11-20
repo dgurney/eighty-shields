@@ -210,7 +210,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override (player_update_cities_and_units|volcano_lava|world_climate) \\| civ3_(player_update_cities_and_units|volcano_lava|world_climate) against ",
         reason: "the game popup's picture (0x13d8 of the popup that get_popup_form gives, which the tests keep at 0x2000007c), where player_unlock_technology, which they reach through a building's two free advances (city_production.cpp's add_or_remove_improvement), set it to its own sprite on its stack (0x00561a23) and leaves it as it returns, the sprite gone: the rewrite drops it (docs/re/departures.md, \"The game popup's picture after its caller\"); those four bytes only",
         allow: Allow { ranges: &[Range { base: Base::At(0x2000007c), offset: 0x13d8, size: 0x4 }], when: &[Ran { all: &[0x561a23], none: &[], starts: &[] }], ..NONE },
-        states: Count::Recorded(2),
+        states: Count::Recorded(3),
     },
     Known {
         pattern: "^override player_choose_research \\| civ3_player_choose_research against ",
@@ -414,7 +414,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override unit_attack \\| civ3_unit_attack against ",
         reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
         allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], known_fill: true, fill_stores: &[0x403cc4, 0x4a6f34, 0x4a6f69, 0x4a7078, 0x4a70ad], ..NONE },
-        states: Count::Recorded(26),
+        states: Count::Recorded(42),
     },
     Known {
         pattern: "^override unit_step \\| civ3_unit_step against ",
