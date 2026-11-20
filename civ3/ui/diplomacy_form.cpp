@@ -1,5 +1,6 @@
 // The diplomacy screen (civ3/include/civ3/ui/diplomacy_form.h).
 
+#include "platform/timer.h"
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/diplomacy_draw.h"
 #include "civ3/ui/diplomacy_window.h"
@@ -389,7 +390,7 @@ void diplomacy_form_reset_our_message_choices(rc::Cpu& c, DiplomacyForm self) {
 		rc::wr32(c.mem, self.addr + 0xef4, 0);
 		method_at(c, depth, civ3_advisor_say, globals::advisor_words, {u32(other())});
 		call_at(c, depth, civ3_play_sound_effect, {0x13});
-		rc::wr32(c.mem, self.addr + 0xee4, import_at(c, depth, imports::timeGetTime));
+		rc::wr32(c.mem, self.addr + 0xee4, civ3::platform_at<platform::timer::milliseconds>(c, depth));
 	}
 	if (!person()) method_at(c, depth, civ3_diplomacy_form_ai_mood, self.addr);
 }
@@ -1080,7 +1081,7 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 		self.their_proposal() = 0;
 	}
 	self.meeting() = meeting;
-	self.leader_time() = import_at(c, depth, imports::timeGetTime);
+	self.leader_time() = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 	// The leader's art.
 	const LeaderArt leader = self.leader();
 	direct_at<leader_art_load>(c, depth, leader, other(), false, -1);

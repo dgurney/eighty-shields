@@ -1,6 +1,7 @@
 // The diplomacy screen as a window: its opening and leaving, its poll and
 // its keys (civ3/include/civ3/ui/diplomacy_window.h).
 
+#include "platform/timer.h"
 #include "platform/sync.h"
 #include "civ3/ui/diplomacy_window.h"
 
@@ -91,7 +92,7 @@ int32_t diplomacy_form_poll(rc::Cpu& c, DiplomacyForm self) {
 		direct<diplomacy_form_close>(c, self);
 		return 1;
 	}
-	const auto now = [&] { return call_import(c, imports::timeGetTime); };
+	const auto now = [&] { return platform::timer::milliseconds(c); };
 	if (now() - self.fade_time() > 0x32 && self.advice_fades()) {
 		const int32_t shade = self.advice_shade() + 0x33 > 0xff ? 0xff : self.advice_shade() + 0x33;
 		self.advice_shade() = shade;

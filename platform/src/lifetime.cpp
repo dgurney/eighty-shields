@@ -45,6 +45,8 @@ int on_exit(uint32_t callback) {
 	return -1;
 }
 
+void terminate(rc::Cpu&, uint32_t status) { rc::process_exit(status); }
+
 void exit(uint32_t status) {
 	RC_DEBUG("native process exit, code %u", status);
 	exit_status = status;

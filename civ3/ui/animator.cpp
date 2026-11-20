@@ -110,7 +110,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 	const uint32_t map_form = screen.addr + map_form_at, map_surface = map_form + Form::surface_at;
 	const uint32_t screen_surface = screen.addr + Form::surface_at;
 	const uint32_t gui = screen.addr + MainScreen::main_gui_at;
-	platform::timer::counter(c, self.now().addr);
+	civ3::platform_at<platform::timer::counter>(c, depth, self.now().addr);
 	// The time since the last frame, in seconds, as a float, through the
 	// x87 as the original divides.
 	const int64_t delta = static_cast<int64_t>(static_cast<uint64_t>(self.now()) - static_cast<uint64_t>(self.last()));
@@ -262,7 +262,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 			method_at(c, depth, civ3_map_message_draw, rc::rd32(c.mem, at), {map_surface, screen_surface});
 		}
 		const uint32_t m = rc::rd32(c.mem, at);
-		const uint32_t now = import_at(c, depth, imports::timeGetTime);
+		const uint32_t now = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 		if (now - rc::rd32(c.mem, m + 0x168) > rc::rd32(c.mem, m + 0x16c))
 			method_at(c, depth, civ3_animator_end_message, self.addr, {m});
 	}
@@ -709,13 +709,13 @@ void animator_queue_animations(rc::Cpu& c, Animator self, biq::IntVector v) {
 	const auto within = [](int32_t v, int32_t from, int32_t to) { return from < to ? v >= from && v <= to : v >= from || v <= to; };
 	for (uint32_t at = rc::rd32(c.mem, globals::tile_effects); at;) {
 		const TileEffect e(c, at);
-		if (e.unknown_194() && u32(e.unknown_194()) < import_at(c, depth, imports::timeGetTime)) {
+		if (e.unknown_194() && u32(e.unknown_194()) < civ3::platform_at<platform::timer::milliseconds>(c, depth)) {
 			at = method_at(c, depth, civ3_animator_remove_animation, self.addr, {at, 0});
 			continue;
 		}
 		if (static_cast<uint8_t>(method_at(c, depth, civ3_animation_complete, e.animation().addr + uint32_t{offsetof(Animation::Layout, summary_vtable)})) &&
 		    !e.unknown_194() && !e.random_start())
-			e.unknown_194() = static_cast<int32_t>(import_at(c, depth, imports::timeGetTime) + 500);
+			e.unknown_194() = static_cast<int32_t>(civ3::platform_at<platform::timer::milliseconds>(c, depth) + 500);
 		const int32_t x = e.x(), y = e.y();
 		if (x >= 0 && x < map.width() && y >= 0 && y < map.height() && seen(x, y, true) && within(e.x(), left_at, right_at) &&
 		    within(e.y(), top_at, bottom_at)) {

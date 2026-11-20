@@ -1,5 +1,8 @@
 // The foreign advisor's screen (civ3/include/civ3/ui/advisor_foreign.h).
 
+#include "civ3/view.h"
+#include "platform/input.h"
+#include "platform/timer.h"
 #include "civ3/ui/advisor_foreign.h"
 
 #include <algorithm>
@@ -1056,7 +1059,7 @@ void foreign_advisor_on_left(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 		rc::wr32(c.mem, self + S::deals_scroll, 0);
 		const uint32_t flag = self + S::flags + u32(k);
 		const uint8_t was = rc::rd8(c.mem, flag);
-		const uint32_t shift = call_import(c, imports::GetAsyncKeyState, {0x10});
+		const uint32_t shift = platform::input::asynchronous_key_state(c, 0x10);
 		if ((shift & 0xff00) && i32(c, self + S::mode) != 2) {
 			bool other = !was;
 			for (int32_t j = 0; !other && j < 8; ++j)
@@ -1217,7 +1220,7 @@ void foreign_advisor_on_right(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	} else {
 		for (int32_t k = 0; k < 8; ++k) {
 			if (!in_box(c, self + S::leader_boxes + 0x10 * u32(k), x, y)) continue;
-			if ((static_cast<uint16_t>(import_at(c, depth, imports::GetAsyncKeyState, {0x10})) & 0xff00) && k != 0) {
+			if ((static_cast<uint16_t>(civ3::platform_at<platform::input::asynchronous_key_state>(c, depth, 0x10)) & 0xff00) && k != 0) {
 				method_at(c, depth, civ3_context_menu_make_window, menu, {0});
 				int32_t items = 0;
 				each_unlisted(c, self, [&](int32_t p) {
@@ -1301,7 +1304,7 @@ bool foreign_advice_text(rc::Cpu& c, uint32_t self, int32_t which, int32_t kind)
 		direct_at<advisor_say_key>(c, depth, AdvisorWords(c, globals::advisor_words), advisor, key);
 	};
 	const auto opened = [&] {
-		rc::wr32(c.mem, self + 0x5ac, call_import(c, imports::timeGetTime));
+		rc::wr32(c.mem, self + 0x5ac, platform::timer::milliseconds(c));
 		rc::wr8(c.mem, self + 0x57c, 0);
 	};
 	const auto say = [&](uint32_t key) {
@@ -1481,7 +1484,7 @@ CIV3_THISCALL(foreign_advisor_construct, 0) {
 	for (uint32_t k = 0; k < 3; ++k) rc::wr8(c.mem, a + 0x606 + k, k < 2 ? 1 : 0);
 	rc::wr32(c.mem, a + faxx_first, 0);
 	const civ3::DataIO io(c, a + faxx_at);
-	io.fourcc() = civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_faxx, civ3::DataIO::mmio_toupper});
+	io.fourcc() = civ3::record_code(c.mem + civ3::globals::str_faxx, true);
 	io.set_block(c, a + faxx_first, a + faxx_last, 0x20);
 	return a;
 }

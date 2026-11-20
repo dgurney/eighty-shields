@@ -6,6 +6,7 @@
 // The lists are MSVC 6's std::vector<int>, whose methods stay recompiled
 // and are called as the original calls them.
 
+#include "platform/process.h"
 #include "records.h"
 #include "version.h"
 #include "civ3/crt/runtime.h"
@@ -362,7 +363,7 @@ void civ3::biq::read_unit_types(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 		for (int32_t i = 0; i < s.unit_type_count(); ++i) fn(s.unit_types()[static_cast<uint32_t>(i)]);
 	};
 	const auto note = [&](uint32_t text) {
-		import_at(c, depth, imports::OutputDebugStringA, {text});
+		civ3::platform_at<platform::process::debug_output>(c, depth, text);
 	};
 	if (version.below(eax, 10.0f)) {
 		note(globals::str_prto_translating);

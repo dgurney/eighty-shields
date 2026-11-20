@@ -6,6 +6,7 @@
 // as it is (a DataIO and a list item at 0x1c): the destructor, the deleting
 // destructor and the record's size.
 
+#include "civ3/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/continents.h"
 #include "civ3/game/game.h"
@@ -77,7 +78,7 @@ Continent construct(Cpu& c, Continent self) {
 	self.item_vtable() = globals::continent_item_vtable;
 	self.is_land() = 1;
 	self.tile_count() = 0;
-	self.io().fourcc() = call_import(c, imports::mmioStringToFOURCCA, {globals::str_cont, DataIO::mmio_toupper});
+	self.io().fourcc() = civ3::record_code(c.mem + globals::str_cont, true);
 	self.io().set_block(c, self.addr + static_cast<uint32_t>(offsetof(Continent::Layout, is_land)),
 	                    self.addr + static_cast<uint32_t>(offsetof(Continent::Layout, tile_count)), 4);
 	return self;

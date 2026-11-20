@@ -11,6 +11,7 @@ uint32_t copy(rc::Cpu& c, uint32_t handle, uint32_t destination, uint32_t dest_p
 uint32_t rectangles(rc::Cpu& c, uint32_t handle, uint32_t format);
 uint32_t io_size(rc::Cpu& c, uint32_t size);
 uint32_t sound_system(rc::Cpu& c, uint32_t factory, uint32_t device);
+uint32_t use_direct_sound(rc::Cpu& c, uint32_t device);
 uint32_t direct_sound(rc::Cpu& c, uint32_t device);
 uint32_t buffer_open(rc::Cpu& c, uint32_t window, uint32_t width, uint32_t height, uint32_t open_flags);
 uint32_t buffer_close(rc::Cpu& c, uint32_t handle);

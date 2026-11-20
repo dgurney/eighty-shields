@@ -9,6 +9,8 @@
 // stay in the frame, where their addresses are passed on, and the calls go
 // below them.
 
+#include "platform/file.h"
+#include "platform/process.h"
 #include "platform/timer.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map_generation.h"
@@ -638,13 +640,13 @@ void unpack_jaimo(Cpu& c) {
 	constexpr uint32_t depth = 0x41c;
 	const uint32_t time = c.esp - 0x41c;
 	const civ3::TempFile temp(c, c.esp - 0x40c);
-	platform::timer::local_time(c, time);
+	civ3::platform_at<platform::timer::local_time>(c, depth, time);
 	if (rc::rd16(c.mem, time) < 2003) return;
 	if (civ3::direct_at<civ3::crt::_access>(c, depth, civ3::globals::str_jaimo_zip, 4) != -1) return;
 	rc::wr8(c.mem, temp.addr, 0);
 	const civ3::gaddr<const char> file =
 		civ3::direct_at<civ3::save::decompress_file>(c, depth, temp, civ3::globals::str_civ3xinf_dat, 0u);
-	civ3::import_at(c, depth, civ3::imports::MoveFileA, {file.addr, civ3::globals::str_jaimo_zip});
+	civ3::platform_at<platform::file::rename>(c, depth, file.addr, civ3::globals::str_jaimo_zip);
 	civ3::direct_at<civ3::save::temp_file_destruct>(c, depth, temp);
 }
 
@@ -757,7 +759,7 @@ void choose_terrain_art(Cpu& c, Map map) {
 					return false;
 				const Tile from = at_xy(c, depth, map, q.x, q.y);
 				set_terrain(c, depth, tile(), base_of(c, depth, from), x16, y16);
-				if (message) import_at(c, depth, imports::OutputDebugStringA, {message});
+				if (message) civ3::platform_at<platform::process::debug_output>(c, depth, message);
 				return true;
 			};
 			if (take(wrapped(map, x16, y16, odd ? 1 : -1, -1), true, globals::str_fixed_1st_try)) continue;
@@ -767,7 +769,7 @@ void choose_terrain_art(Cpu& c, Map map) {
 			const Place below = wrapped(map, x16, y16, 0, 2);
 			if (on_map(map, below) && is_water(c, depth, at_xy(c, depth, map, below.x, below.y)))
 				set_terrain(c, depth, at_xy(c, depth, map, below.x, below.y), Tile::coast, below.x, below.y);
-			import_at(c, depth, imports::OutputDebugStringA, {globals::str_fixed_3rd_try});
+			civ3::platform_at<platform::process::debug_output>(c, depth, globals::str_fixed_3rd_try);
 		}
 
 		// The set (-1 for none) and the picture.

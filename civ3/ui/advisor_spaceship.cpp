@@ -1,5 +1,6 @@
 // The spaceship screen (civ3/include/civ3/ui/advisor_spaceship.h).
 
+#include "platform/timer.h"
 #include "civ3/crt/format.h"
 #include "civ3/ui/advisor_spaceship.h"
 
@@ -578,7 +579,7 @@ void spaceship_screen_update(rc::Cpu& c, Form self, bool locked) {
 	method_at(c, depth, civ3_spaceship_screen_load, f);
 	rc::wr8(c.mem, f + Ship::locked, locked);
 	call_at(c, depth, civ3_play_sound_effect, {door_sound});
-	const auto ticks = [&] { return import_at(c, depth, imports::timeGetTime) >> 5; };
+	const auto ticks = [&] { return civ3::platform_at<platform::timer::milliseconds>(c, depth) >> 5; };
 	rc::wr32(c.mem, f + Ship::tick, ticks());
 	for (uint32_t k = 0; k < 10; ++k) {
 		rc::wr32(c.mem, f + Ship::started + 4 * k, 0);
@@ -612,7 +613,7 @@ void spaceship_screen_update(rc::Cpu& c, Form self, bool locked) {
 	// The key that closed it, for the main screen.
 	if (const uint32_t key = rc::rd32(c.mem, f + Ship::kept_key)) {
 		const uint32_t window = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::window);
-		import_at(c, depth, imports::PostMessageA, {window, 0x100, key, 0});
+		civ3::platform_at<platform::timer::post>(c, depth, window, 0x100, key, 0);
 		rc::wr32(c.mem, f + Ship::kept_key, 0);
 	}
 }

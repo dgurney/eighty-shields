@@ -7,6 +7,7 @@
 // allocations and the entries' destructors, slot 0 of their vtables, are
 // what the game sees of them, in the library's order.
 
+#include "civ3/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/hall_of_fame.h"
@@ -170,7 +171,7 @@ CampaignEntry temporary(Cpu& c, uint32_t at) {
 	civ3::call_method(c, civ3_dataio_construct, e.addr);
 	e.io().last_error() = 0;
 	e.io().vtable() = globals::campaign_entry_vtable;
-	e.io().fourcc() = civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_gmrc, DataIO::mmio_toupper});
+	e.io().fourcc() = civ3::record_code(c.mem + globals::str_gmrc, true);
 	civ3::call_method(c, civ3_campaign_entry_clear, e.addr);
 	return e;
 }
@@ -257,7 +258,7 @@ CIV3_THISCALL(campaign_entry_clear, 0) {
 CIV3_THISCALL(campaign_entry_set_fourcc, 1) {
 	if (!A(0)) return 0;
 	const CampaignEntry e(c, c.ecx);
-	e.io().fourcc() = civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {A(0), DataIO::mmio_toupper});
+	e.io().fourcc() = civ3::record_code(c.mem + A(0), true);
 	return e.io().fourcc();
 }
 CIV3_THISCALL(campaign_entry_destruct, 0) {

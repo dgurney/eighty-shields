@@ -1,5 +1,6 @@
 // The advisors' base class (civ3/include/civ3/ui/advisor_base.h).
 
+#include "platform/timer.h"
 #include "civ3/ui/advisor_base.h"
 
 #include <cstring>
@@ -30,7 +31,7 @@ constexpr uint32_t label_more = 0x4a0;  // "More"
 
 int32_t kind(rc::Cpu& c, Advisor self) { return static_cast<int32_t>(call_virtual(c, self.addr, Advisor::kind_slot)); }
 
-uint32_t now(rc::Cpu& c) { return call_import(c, imports::timeGetTime); }
+uint32_t now(rc::Cpu& c) { return platform::timer::milliseconds(c); }
 
 bool on_word_box(int32_t x, int32_t y) { return x >= 0x32c && x <= 0x3ea && y >= 0x75 && y <= 0xef; }
 

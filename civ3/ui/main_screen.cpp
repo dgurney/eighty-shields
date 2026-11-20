@@ -1,5 +1,6 @@
 // The main screen's methods (civ3/include/civ3/ui/main_screen.h).
 
+#include "platform/timer.h"
 #include "platform/input.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/government.h"
@@ -292,7 +293,7 @@ void main_screen_map_message(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, 
 		const MapMessage m = self.map_messages()[k];
 		if (m.shown()) {
 			// Shown its time: unsigned, as the clock wraps.
-			if (call_import(c, imports::timeGetTime) - m.shown_at() <= m.duration()) continue;
+			if (platform::timer::milliseconds(c) - m.shown_at() <= m.duration()) continue;
 			m.shown() = 0;
 		}
 		call_method(c, civ3_map_message_show, m.addr, {u32(x), u32(y), key.addr, u32(flag)});
@@ -318,7 +319,7 @@ void main_screen_right_click_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_
 			known_unit = (seen & bit) || static_cast<uint8_t>(call_method(c, civ3_unit_owner_on_military_map_of, unit, {u32(p)}));
 		}
 	}
-	const bool shift = (call_import(c, imports::GetAsyncKeyState, {0x10}) >> 8) & 0xff;
+	const bool shift = (platform::input::asynchronous_key_state(c, 0x10) >> 8) & 0xff;
 	if (shift && own_city)
 		call_method(c, civ3_main_screen_production_menu, self.addr, {city.addr, u32(sx), u32(sy)});
 	else if (own_city || known_unit)
@@ -725,8 +726,8 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 		const Game game = the_game(c);
 		if (multiplayer()) game.debug_bits() &= ~network_cleared;
 		if ((game.debug_bits() & 4) != 4) break;
-		if ((call_import(c, imports::GetAsyncKeyState, {0x10}) >> 8) & 0xff) break;
-		if ((call_import(c, imports::GetAsyncKeyState, {0x11}) >> 8) & 0xff) break;
+		if ((platform::input::asynchronous_key_state(c, 0x10) >> 8) & 0xff) break;
+		if ((platform::input::asynchronous_key_state(c, 0x11) >> 8) & 0xff) break;
 		if (multiplayer())
 			method_at(c, 0, civ3_mp_send_create_unit, mp,
 			          {u32(self.debug_player()), u32(self.debug_type()), u32(self.debug_experience()), u32(x), u32(y)});
@@ -1141,7 +1142,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 				break;
 			}
 			method_at(c, depth, civ3_unit_select, v.addr);
-			if ((import_at(c, depth, imports::GetAsyncKeyState, {0x10}) >> 8) & 0xff) continue;
+			if ((civ3::platform_at<platform::input::asynchronous_key_state>(c, depth, 0x10) >> 8) & 0xff) continue;
 		}
 		}
 		break;
@@ -1395,7 +1396,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		return 1;
 	}
 	if (rc::rd8(c.mem, globals::keys_off)) return 1;
-	if (((import_at(c, depth, imports::GetAsyncKeyState, {0x10}) >> 8) & 0xff) &&
+	if (((civ3::platform_at<platform::input::asynchronous_key_state>(c, depth, 0x10) >> 8) & 0xff) &&
 	    rc::rd8(c.mem, globals::right_click_menu_scroll + 0x08)) {
 		// Shift, with the right-click menu split into pages (its scroll's
 		// 0x8), turns the scroll's direction round and shows it on its More
@@ -1490,7 +1491,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 			}
 		}
 	}
-	if (platform::input::key_state(c, 0x90) & 1) {
+	if (civ3::platform_at<platform::input::key_state>(c, depth, 0x90) & 1) {
 		// Num Lock: the arrows move the map by a screen's tiles.
 		const int32_t x = self.scroll_x(), y = self.scroll_y();
 		method_at(c, depth, civ3_main_screen_tile_size, self.addr, {tile_w, tile_h});
@@ -1784,10 +1785,10 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		int32_t total = plus(plus(p.gold_rest(), p.gold_key()), 100);
 		uint32_t part;
 		if (total > 0) {
-			part = import_at(c, depth, imports::timeGetTime) % u32(total) - 0x3039;
+			part = civ3::platform_at<platform::timer::milliseconds>(c, depth) % u32(total) - 0x3039;
 		} else {
 			total = 0;
-			part = import_at(c, depth, imports::timeGetTime) % 0xd431 - 0x8235;
+			part = civ3::platform_at<platform::timer::milliseconds>(c, depth) % 0xd431 - 0x8235;
 		}
 		p.gold_key() = static_cast<int32_t>(part);
 		p.gold_rest() = minus(total, static_cast<int32_t>(part));

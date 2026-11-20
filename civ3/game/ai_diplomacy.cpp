@@ -10,6 +10,7 @@
 // of the original's where it passes the address of a local (the deals'
 // lists), else at its entry esp.
 
+#include "platform/process.h"
 #include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/attitude.h"
 #include "civ3/game/biq/civilization.h"
@@ -878,7 +879,7 @@ void negotiate_with(Cpu& c, Player p, int32_t q) {
 		}
 		const auto give_tech = [&](int32_t tech, Player to, int32_t to_id) {
 			if (tech == -1) return;
-			import_at(c, depth, imports::OutputDebugStringA, {globals::str_tech_traded});
+			civ3::platform_at<platform::process::debug_output>(c, depth, globals::str_tech_traded);
 			if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) {
 				traded = false;
 				if (static_cast<uint8_t>(method_at(c, depth, civ3_is_multiplayer_host, globals::mp_host)))

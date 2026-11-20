@@ -70,6 +70,17 @@ consteval uint32_t fourcc(const char (&s)[5]) {
 	       static_cast<uint32_t>(static_cast<uint8_t>(s[3])) << 24;
 }
 
+// mmioStringToFOURCCA pads short strings with spaces and can fold ASCII case.
+constexpr uint32_t record_code(const uint8_t* text, bool uppercase) {
+	uint32_t result = 0;
+	for (unsigned i = 0; i < 4; ++i) {
+		uint8_t ch = *text ? *text++ : ' ';
+		if (uppercase && ch >= 'a' && ch <= 'z') ch -= 'a' - 'A';
+		result |= uint32_t{ch} << (8 * i);
+	}
+	return result;
+}
+
 // Layout field types: a 32-bit guest pointer to V, and a V in place (V is a
 // view, or for gaddr a field type). A gaddr is also how a native function
 // (civ3/native.h) takes and returns a guest pointer: gaddr<const char> for a

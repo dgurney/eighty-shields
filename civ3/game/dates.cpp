@@ -4,6 +4,8 @@
 // Mayan calendar the preferences' FDT asks for, its long count and its
 // tzolkin and haab dates.
 
+#include "civ3/view.h"
+#include "platform/process.h"
 #include "civ3/crt/format.h"
 #include <cstring>
 
@@ -185,7 +187,7 @@ namespace civ3::date {
 // text, the start's unit, month and week (from 0) and year. The original
 // leaves eax the year.
 uint32_t construct(rc::Cpu& c, Date d) {
-	d.io().fourcc() = call_import(c, imports::mmioStringToFOURCCA, {globals::str_date, DataIO::mmio_toupper});
+	d.io().fourcc() = civ3::record_code(c.mem + globals::str_date, true);
 	call_method(c, civ3_dataio_set_block, d.addr, {d.addr + Date::block_first, d.addr + Date::block_last, 4});
 	rc::wr8(c.mem, d.addr + 0x1c, 0);
 	d.unit() = field(c, globals::game_setup_time_unit);
@@ -233,7 +235,7 @@ CIV3_CDECL(date_format_current) {
 	const int32_t turn = civ3::the_game(c).turn();
 	civ3::method_at(c, depth, civ3_dataio_construct, d.addr);
 	d.io().vtable() = globals::date_vtable;
-	d.io().fourcc() = civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {globals::str_date, civ3::DataIO::mmio_toupper});
+	d.io().fourcc() = civ3::record_code(c.mem + globals::str_date, true);
 	civ3::method_at(c, depth, civ3_dataio_set_block, d.addr, {d.addr + Date::block_first, d.addr + Date::block_last, 4});
 	const int32_t month = field(c, globals::game_setup_start_month), year = field(c, globals::game_setup_start_year);
 	d.unit() = field(c, globals::game_setup_time_unit);
@@ -297,7 +299,7 @@ CIV3_THISCALL(date_copy_record, 1) {
 	const uint32_t record = A(0);
 	if (io.size() <= 0 || !io.block_begin().get()) return 0;
 	if (io.fourcc() != rc::rd32(c.mem, record)) {
-		civ3::call_import(c, civ3::imports::OutputDebugStringA, {globals::str_fourcc_mismatch});
+		platform::process::debug_output(c, globals::str_fourcc_mismatch);
 		civ3::call_method(c, civ3_dataio_fail, io.addr, {0, civ3::DataIO::out_of_sync});
 		return 0;
 	}

@@ -3,6 +3,7 @@
 // The record is one DataIO record of the block 0x1c to 0x15b7 and raw data
 // after it, which the functions step through themselves.
 
+#include "civ3/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/player.h"
 #include "civ3/game/save.h"
@@ -164,7 +165,7 @@ CIV3_THISCALL(player_base_construct, 0) {
 	culture.per_turn() = 0;
 	culture.owner() = -1;
 	culture.io().fourcc() =
-		civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_cult, DataIO::mmio_toupper});
+		civ3::record_code(c.mem + civ3::globals::str_cult, true);
 	culture.io().set_block(c, culture.level().addr, culture.owner().addr, 4);
 	constexpr uint32_t kind_vtables[2] = {civ3::globals::espionage_vtable_1, civ3::globals::espionage_vtable_2};
 	for (uint32_t k = 0; k < 2; ++k) {
@@ -187,7 +188,7 @@ CIV3_THISCALL(player_base_construct, 0) {
 	hash.mask() = 0x1f;
 	p.io().vtable() = civ3::globals::player_base_vtable;
 	p.io().fourcc() =
-		civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_lead, DataIO::mmio_toupper});
+		civ3::record_code(c.mem + civ3::globals::str_lead, true);
 	ring.start() = 0;
 	ring.count() = 0;
 	ring.changed() = 1;

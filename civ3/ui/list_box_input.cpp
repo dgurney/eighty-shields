@@ -5,6 +5,7 @@
 // A rectangle whose address the paint passes on stays where the original's
 // frame has it, 0x10 bytes below the entry esp.
 
+#include "platform/input.h"
 #include "civ3/override.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/regions.h"
@@ -171,11 +172,11 @@ CIV3_THISCALL(list_box_mouse_down, 2) {
 	const NameList rows = p.rows();
 	if (row >= rows.count()) return 0;
 	if (b.unknown_0c() && row != p.selected()) {
-		if (!(civ3::call_import(c, civ3::imports::GetAsyncKeyState, {0x11}) & 0x8000)) { // VK_CONTROL
+		if (!(platform::input::asynchronous_key_state(c, 0x11) & 0x8000)) { // VK_CONTROL
 			seek(rows, -1);
 			mark_next(rows, rows.count() > 0 ? rows.count() : 0, 0);
 		}
-		if (civ3::call_import(c, civ3::imports::GetAsyncKeyState, {0x10}) & 0x8000) { // VK_SHIFT
+		if (platform::input::asynchronous_key_state(c, 0x10) & 0x8000) { // VK_SHIFT
 			const int32_t selected = p.selected();
 			if (row > selected) {
 				seek(rows, selected - 1);
@@ -331,7 +332,7 @@ CIV3_THISCALL(list_box_key_down, 1) {
 		break;
 	default: {
 		if (key - 0x60 <= 0xf && key != 0x6c) return 0;
-		const uint32_t ch = civ3::call_import(c, civ3::imports::MapVirtualKeyA, {key & 0xfff8ffffu, 2}) & 0xffff;
+		const uint32_t ch = platform::input::virtual_key(c, key & 0xfff8ffffu, 2) & 0xffff;
 		rc::wr32(c.mem, c.esp + 4, ch);
 		if (!(ch & 0xff)) return 0;
 		seek(rows, p.selected());

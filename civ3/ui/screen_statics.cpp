@@ -5,6 +5,7 @@
 // Each constructs its global with its class's constructor; the classes'
 // own constructors and destructors are written with their classes, or here
 // for the classes that only these globals are of.
+#include "civ3/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/flc.h"
@@ -759,7 +760,7 @@ CIV3_THISCALL(tutorial_construct, 0) {
 	civ3::guest_fill(c, self + 0x20, 0, 0x58);
 	civ3::guest_fill(c, self + 0x78, 0, 0x58);
 	civ3::guest_fill(c, self + 0x2784, 0, 0x10);
-	io.fourcc() = civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_tutr, civ3::DataIO::mmio_toupper});
+	io.fourcc() = civ3::record_code(c.mem + globals::str_tutr, true);
 	io.set_block(c, self + 0x1c, self + 0x20, 0x58);
 	return self;
 }

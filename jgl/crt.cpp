@@ -12,6 +12,8 @@
 //
 // The tester runs the originals in place of these (platform = true).
 
+#include "platform/lifetime.h"
+#include "platform/dialog.h"
 #include "jgl/override.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
@@ -85,9 +87,9 @@ uint32_t invalid_size(rc::Cpu& c, uint32_t size) {
 	put(c, text, shown);
 	const uint32_t caption = text + static_cast<uint32_t>(shown.size()) + 1;
 	put(c, caption, "Microsoft Visual C++ Debug Library");
-	const uint32_t answer = civ3::import_at(c, frame, jgl::imports::MessageBoxA, {0, text, caption, report_style});
+	const uint32_t answer = civ3::platform_at<platform::dialog::message>(c, frame, 0, text, caption, report_style);
 	if (answer == id_abort) {
-		civ3::import_at(c, frame, jgl::imports::ExitProcess, {3});
+		civ3::platform_at<platform::lifetime::terminate>(c, frame, 3);
 		rc::trap(c, retry_break, "ExitProcess returned");
 	}
 	if (answer == id_retry) rc::trap(c, retry_break, "int3 of jgl.dll's debug heap's report of an allocation's size");
@@ -137,6 +139,6 @@ JGL_ADAPTER(crt_operator_delete, jgl::crt::operator_delete);
 // process ends as ExitProcess ends it, without the game's static destructors,
 // which are the exe's (platform::lifetime::exit runs those).
 JGL_CDECL(crt_exit) {
-	civ3::call_import(c, jgl::imports::ExitProcess, {A(0)});
+	platform::lifetime::terminate(c, A(0));
 	rc::trap(c, rc::rd32(c.mem, c.esp), "ExitProcess returned");
 }

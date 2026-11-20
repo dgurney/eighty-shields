@@ -442,10 +442,10 @@ void add_bonus(Cpu& c, uint32_t depth, const Game& game, const civ3::Date& date,
 void time_taken(Cpu& c, uint32_t depth, const Game& game) {
 	if (multiplayer(c, depth) || game.is_offline_mp() || Field<int32_t>(c.mem, globals::save_minor) < 5) return;
 	append(c, globals::str_time_taken_suffix);
-	const uint32_t now = platform::timer::ticks(c);
+	const uint32_t now = civ3::platform_at<platform::timer::ticks>(c, depth);
 	const uint32_t last = game.ticks_at_save();
 	game.play_time() += now > last ? now - last : now - last - 1;
-	game.ticks_at_save() = platform::timer::ticks(c);
+	game.ticks_at_save() = civ3::platform_at<platform::timer::ticks>(c, depth);
 	const int32_t seconds = static_cast<int32_t>(game.play_time().get()) / ms_per_second;
 	civ3::call_at(c, depth, civ3_text_param_int, {0, u32(seconds / sixty / sixty)});
 	civ3::call_at(c, depth, civ3_text_param_int, {1, u32(seconds / sixty % sixty)});
@@ -1055,10 +1055,10 @@ struct Check {
 			Field<uint32_t> clock(c.mem, globals::mp_object + mp_clock), last(c.mem, globals::mp_object + mp_clock_last);
 			if (last.get() != 0) {
 				if (!mp_byte(c, mp_clock_paused)) {
-					const uint32_t now = civ3::import_at(c, depth, civ3::imports::timeGetTime);
+					const uint32_t now = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 					clock += now - last.get();
 				}
-				last = civ3::import_at(c, depth, civ3::imports::timeGetTime);
+				last = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 			}
 			if (clock.get() < game.time_limit()) return false;
 		}
@@ -1487,7 +1487,7 @@ void screen_click(rc::Cpu& c, VictoryScreen self, int32_t x, int32_t y) {
 
 int32_t screen_key_down(rc::Cpu& c, VictoryScreen self, uint32_t, uint32_t key) {
 	if (key == 0xd) {
-		self.next_change() = import_at(c, 4, imports::timeGetTime);
+		self.next_change() = civ3::platform_at<platform::timer::milliseconds>(c, 4);
 	} else if (key == 0x1b) {
 		call_at(c, 4, civ3_play_sound_effect, {1});
 		self.done() = 1;

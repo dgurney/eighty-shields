@@ -1,5 +1,6 @@
 // A leader's animated head (civ3/include/civ3/ui/leader_art.h).
 
+#include "platform/timer.h"
 #include "civ3/ui/leader_art.h"
 
 #include <climits>
@@ -150,7 +151,7 @@ int32_t leader_art_load(rc::Cpu& c, LeaderArt self, int32_t who, bool is_civiliz
 }
 
 uint32_t leader_art_draw(rc::Cpu& c, LeaderArt self, uint32_t since, uint32_t surface) {
-	const uint32_t now = call_import(c, imports::timeGetTime);
+	const uint32_t now = platform::timer::milliseconds(c);
 	direct<leader_art_advance>(c, self, i32(now - since));
 	const FlcPlayer player = self.forward_shown() ? self.forward_player() : self.backward_player();
 	call_method(c, civ3_sprite_draw, player.sprite().addr, {surface, 0, 0, rc::rd32(c.mem, globals::window_palette)});

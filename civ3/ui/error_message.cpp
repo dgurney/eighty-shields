@@ -2,6 +2,7 @@
 // frame, then the game shut down and the process ended; and that shutdown
 // (0x0056c540), which win_main's end does inline.
 
+#include "platform/process.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/popup.h"
@@ -36,7 +37,7 @@ CIV3_CDECL(game_shutdown) {
 	civ3::call(c, civ3_sound_shutdown);
 	civ3::call(c, civ3_engine_shutdown);
 	if (const uint32_t held = rc::rd32(c.mem, globals::instance_mutex))
-		return civ3::import_at(c, 0, civ3::imports::ReleaseMutex, {held});
+		return platform::process::unlock_instance(c, held);
 	return 0;
 }
 

@@ -1,5 +1,6 @@
 // The advisors' form (civ3/include/civ3/ui/advisors_form.h).
 
+#include "platform/timer.h"
 #include "civ3/ui/advisors_form.h"
 
 #include <cstring>
@@ -262,7 +263,7 @@ void advisors_open(rc::Cpu& c, F self, int32_t which) {
 	call_virtual(c, self.addr, Window::run, {0, 0, 0});
 	if (const int32_t key = self.key_after()) {
 		const uint32_t window = call_virtual(c, rc::rd32(c.mem, globals::jgl), jgl_object::window);
-		call_import(c, imports::PostMessageA, {window, 0x100, u32(key), 0});
+		platform::timer::post(c, window, 0x100, u32(key), 0);
 		self.key_after() = 0;
 	}
 }

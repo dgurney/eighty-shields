@@ -40,6 +40,7 @@
 // memory where the original's frames have them, as their addresses go to the
 // callees.
 
+#include "platform/process.h"
 #include "platform/timer.h"
 #include "platform/input.h"
 #include "civ3/crt/format.h"
@@ -135,9 +136,9 @@ constexpr uint32_t header_size = sizeof(civ3::SaveHeaderLayout);
 
 // The cursor's while a save or a load works, which it gives back.
 uint32_t wait_cursor(rc::Cpu& c, uint32_t depth) {
-	const uint32_t old = platform::input::cursor(c);
-	const uint32_t wait = civ3::import_at(c, depth, civ3::imports::LoadCursorA, {0, idc_wait});
-	civ3::import_at(c, depth, civ3::imports::SetCursor, {wait});
+	const uint32_t old = civ3::platform_at<platform::input::cursor>(c, depth);
+	const uint32_t wait = civ3::platform_at<platform::input::load_cursor>(c, depth, 0, idc_wait);
+	civ3::platform_at<platform::input::set_cursor>(c, depth, wait);
 	return old;
 }
 
@@ -366,9 +367,9 @@ uint32_t civ3::save::save_game(rc::Cpu& c, gaddr<const char> path, bool compress
 	// The play time adds the ticks since the last save or load, one less
 	// where the clock has not moved past them.
 	const Game game = the_game(c);
-	const uint32_t now = platform::timer::ticks(c), last = game.ticks_at_save();
+	const uint32_t now = civ3::platform_at<platform::timer::ticks>(c, frame), last = game.ticks_at_save();
 	game.play_time() += now > last ? now - last : now - last - 1;
-	game.ticks_at_save() = platform::timer::ticks(c);
+	game.ticks_at_save() = civ3::platform_at<platform::timer::ticks>(c, frame);
 	save_major(c) = SaveHeader::current_major;
 	save_minor(c) = SaveHeader::current_minor;
 	const uint32_t size = direct_at<save_size>(c, frame);
@@ -382,7 +383,7 @@ uint32_t civ3::save::save_game(rc::Cpu& c, gaddr<const char> path, bool compress
 		uint32_t from = guid.addr;
 		if (!from) {
 			from = c.esp - guid_at;
-			import_at(c, frame, imports::CoCreateGuid, {from});
+			civ3::platform_at<platform::process::make_guid>(c, frame, from);
 		}
 		copy(c, header.guid().addr, from, guid_size);
 		const uint32_t records = direct_at<serialize_game_data>(c, frame, gaddr<uint8_t>(view + header_size), true);
@@ -394,7 +395,7 @@ uint32_t civ3::save::save_game(rc::Cpu& c, gaddr<const char> path, bool compress
 			direct_at<temp_file_destruct>(c, frame, temp);
 		}
 	}
-	import_at(c, frame, imports::SetCursor, {old_cursor});
+	civ3::platform_at<platform::input::set_cursor>(c, frame, old_cursor);
 	direct_at<engine::mapped_file_destruct>(c, frame, mapped);
 	return written;
 }
@@ -429,7 +430,7 @@ Load read_header(rc::Cpu& c, uint32_t view, uint32_t& records) {
 		copy(c, guid, at, guid_size);
 		at += guid_size;
 	} else {
-		civ3::import_at(c, frame, civ3::imports::CoCreateGuid, {guid});
+		civ3::platform_at<platform::process::make_guid>(c, frame, guid);
 	}
 	copy(c, civ3::globals::save_guid, guid, guid_size);
 	records = at;
@@ -460,7 +461,7 @@ int32_t civ3::save::load_game(rc::Cpu& c, gaddr<const char> path) {
 			if (!direct_at<serialize_game_data>(c, frame, gaddr<uint8_t>(records), false)) {
 				r = bad_records;
 			} else {
-				the_game(c).ticks_at_save() = platform::timer::ticks(c);
+				the_game(c).ticks_at_save() = civ3::platform_at<platform::timer::ticks>(c, frame);
 				Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 				if (const Unit unit{c.mem, rd32(c, globals::current_unit)})
 					method_at(c, frame, civ3_main_screen_center_on, globals::main_screen,
@@ -477,7 +478,7 @@ int32_t civ3::save::load_game(rc::Cpu& c, gaddr<const char> path) {
 		direct_at<engine::mapped_file_close>(c, frame, mapped);
 		call_at(c, frame, civ3_flush_paint_messages);
 	}
-	import_at(c, frame, imports::SetCursor, {old_cursor});
+	civ3::platform_at<platform::input::set_cursor>(c, frame, old_cursor);
 	direct_at<temp_file_destruct>(c, frame, temp);
 	direct_at<engine::mapped_file_destruct>(c, frame, mapped);
 	return r;

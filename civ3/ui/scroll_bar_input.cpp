@@ -409,13 +409,13 @@ CIV3_THISCALL(scroll_bar_mouse_move, 2) {
 		self.position() = low > (high < pos ? high : pos) ? low : (high < pos ? high : pos);
 	} else {
 		const uint32_t since = self.repeating();
-		const uint32_t elapsed = civ3::call_import(c, civ3::imports::timeGetTime) - since;
+		const uint32_t elapsed = platform::timer::milliseconds(c) - since;
 		if (since && s32(elapsed) < 2 * s32(self.track_image())) {
 			if (civ3::call_method(c, civ3_engine_primary_mouse_down, self.addr))
 				return civ3::call_method(c, civ3_window_from_pointer, self.addr, {px, py});
 			return c.eax;
 		}
-		if (!since) self.repeating() = s32(civ3::call_import(c, civ3::imports::timeGetTime));
+		if (!since) self.repeating() = s32(platform::timer::milliseconds(c));
 		const int32_t width = size(c, self, width_slot);
 		const bool across = width > size(c, self, height_slot);
 		const int32_t p = s32(rc::rd32(c.mem, across ? px : py));
@@ -526,13 +526,13 @@ CIV3_THISCALL(scroll_bar_key, 2) {
 // a second, the thread sleeping the rest), the parent told during it.
 CIV3_THISCALL(scroll_bar_arrow_repeat, 1) {
 	const ScrollBar self(c, c.ecx);
-	const uint32_t start = civ3::call_import(c, civ3::imports::timeGetTime);
+	const uint32_t start = platform::timer::milliseconds(c);
 	const uint32_t since = u32(self.repeating());
 	if (since) {
-		const uint32_t elapsed = civ3::call_import(c, civ3::imports::timeGetTime) - since;
+		const uint32_t elapsed = platform::timer::milliseconds(c) - since;
 		if (s32(elapsed) < s32(self.track_image())) return 1;
 	} else {
-		self.repeating() = s32(civ3::call_import(c, civ3::imports::timeGetTime));
+		self.repeating() = s32(platform::timer::milliseconds(c));
 	}
 	rc::wr32(c.mem, civ3::globals::scroll_bar_keyed, 0);
 	const int32_t before = self.position();
@@ -542,7 +542,7 @@ CIV3_THISCALL(scroll_bar_arrow_repeat, 1) {
 	if (before != self.position()) tell(c, self, true);
 	self.drag() = -1;
 	refresh(c, self);
-	const uint32_t elapsed = civ3::call_import(c, civ3::imports::timeGetTime) - start;
+	const uint32_t elapsed = platform::timer::milliseconds(c) - start;
 	const uint32_t rate = self.thumb_image();
 	if (!rate) civ3::divide_error(c, "scroll_bar_arrow_repeat");
 	const uint32_t wait = 1000 / rate;

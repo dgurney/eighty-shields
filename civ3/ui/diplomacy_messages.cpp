@@ -1,6 +1,7 @@
 // The diplomacy screen's words that are not the AI's, and the AI's mood
 // (civ3/include/civ3/ui/diplomacy_form.h).
 
+#include "platform/timer.h"
 #include "civ3/ui/diplomacy_form.h"
 
 #include <cstring>
@@ -180,7 +181,7 @@ void diplomacy_form_ai_answer(rc::Cpu& c, DiplomacyForm self) {
 	default: advisor_say_skipping(c, depth, self.addr, globals::str_advice_deal_total_reject, into); break;
 	}
 	self.advice_stays() = 1;
-	self.advice_time() = import_at(c, depth, imports::timeGetTime);
+	self.advice_time() = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 }
 
 void diplomacy_form_ai_mood(rc::Cpu& c, DiplomacyForm self) {

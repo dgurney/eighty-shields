@@ -244,8 +244,8 @@ void main_screen_preferences(rc::Cpu& c, MainScreen self) {
 // as the original's.
 void main_screen_edge_scroll(rc::Cpu& c, MainScreen self) {
 	constexpr uint32_t depth = 0x28;
-	const uint32_t window = platform::window::focus(c);
-	const uint32_t instance = platform::window::instance(c, window);
+	const uint32_t window = civ3::platform_at<platform::window::focus>(c, depth);
+	const uint32_t instance = civ3::platform_at<platform::window::instance>(c, depth, window);
 	if (instance != virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::instance)) return;
 	int32_t x = self.scroll_x(), y = self.scroll_y();
 	const gaddr<int32_t> px(c.esp - 0x1c), py(c.esp - 0x18), width(c.esp - 0x14), height(c.esp - 0x10);
@@ -277,8 +277,8 @@ void input_tick(rc::Cpu& c) {
 	if (rc::rd32(c.mem, globals::no_game_running) || rc::rd32(c.mem, globals::quit_game)) return;
 	if (static_cast<uint8_t>(call_at(c, depth - 4, civ3_is_multiplayer))) return;
 	const uint32_t frequency = c.esp - 8;
-	platform::timer::frequency(c, frequency);
-	platform::timer::counter(c, globals::input_tick_now);
+	civ3::platform_at<platform::timer::frequency>(c, depth, frequency);
+	civ3::platform_at<platform::timer::counter>(c, depth, globals::input_tick_now);
 	const auto waiting = [&] {
 		return rc::rd8(c.mem, globals::turn_waiting) &&
 		       !rc::rd32(c.mem, globals::ui_defaults + window_state::modal_count);
@@ -298,7 +298,7 @@ void input_tick(rc::Cpu& c) {
 			virtual_at(c, depth, globals::main_gui, Window::refresh);
 			const MainScreen screen = the_main_screen(c);
 			screen.blink() = screen.blink() == 0;
-			platform::timer::counter(c, globals::input_blink_since);
+			civ3::platform_at<platform::timer::counter>(c, depth, globals::input_blink_since);
 		}
 	}
 	call_at(c, depth, civ3_sound_stop);

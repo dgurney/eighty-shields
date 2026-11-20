@@ -10,6 +10,7 @@
 // is not called. A local whose address is passed on (the new SLOC record,
 // a city's name) stays at the original's place below the entry esp.
 
+#include "platform/process.h"
 #include "platform/input.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/ai.h"
@@ -154,7 +155,7 @@ void log_step(Cpu& c, uint32_t depth) {
 	civ3::method_at(c, depth, civ3_message_log_progress, globals::main_gui, {1, 0});
 }
 void debug(Cpu& c, uint32_t depth, uint32_t text) {
-	civ3::import_at(c, depth, civ3::imports::OutputDebugStringA, {text});
+	civ3::platform_at<platform::process::debug_output>(c, depth, text);
 }
 
 // The busy cursor over a step, and the progress dialog of `steps` started
@@ -166,9 +167,8 @@ struct BusyCursor {
 	bool started = false;
 
 	BusyCursor(Cpu& c, uint32_t depth, uint32_t steps) : c(c), depth(depth) {
-		saved = platform::input::cursor(c);
-		civ3::import_at(c, depth, civ3::imports::SetCursor,
-		                {civ3::import_at(c, depth, civ3::imports::LoadCursorA, {0, idc_wait})});
+		saved = civ3::platform_at<platform::input::cursor>(c, depth);
+		civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::platform_at<platform::input::load_cursor>(c, depth, 0, idc_wait));
 		started = Field<uint8_t>(c.mem, globals::cursor_busy_flag) == 0;
 		if (started) civ3::method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {steps, 1, 0});
 	}
@@ -176,12 +176,12 @@ struct BusyCursor {
 		if (started) {
 			Field<uint8_t> busy{c.mem, globals::cursor_busy_flag};
 			if (busy || civ3::method_at(c, depth, civ3_window_shown, globals::cursor_object) != 0) {
-				civ3::import_at(c, depth, civ3::imports::SetCursor, {Field<uint32_t>(c.mem, globals::cursor_handle)});
+				civ3::platform_at<platform::input::set_cursor>(c, depth, Field<uint32_t>(c.mem, globals::cursor_handle));
 				busy = 0;
 			}
 			civ3::method_at(c, depth, civ3_form_reset, globals::cursor_object);
 		}
-		civ3::import_at(c, depth, civ3::imports::SetCursor, {saved});
+		civ3::platform_at<platform::input::set_cursor>(c, depth, saved);
 	}
 };
 

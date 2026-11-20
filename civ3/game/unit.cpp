@@ -1,5 +1,6 @@
 // The unit's constructors and its UNIT record's write, read and size.
 
+#include "civ3/view.h"
 #include "civ3/game/save.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
@@ -74,7 +75,7 @@ CIV3_THISCALL(unit_base_construct, 0) {
 	e.end().set(0);
 	e.io().vtable() = civ3::globals::unit_escorters_vtable;
 	e.io().fourcc() =
-		civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_idls, DataIO::mmio_toupper});
+		civ3::record_code(c.mem + civ3::globals::str_idls, true);
 	civ3::call_method(c, civ3_unit_escorters_reset, e.addr);
 	e.unknown_1c() = 1;
 	u.unknown_22c() = 0;
@@ -89,7 +90,7 @@ CIV3_THISCALL(unit_base_construct, 0) {
 	u.io().vtable() = civ3::globals::unit_base_vtable;
 	u.item_vtable() = civ3::globals::unit_base_item_vtable;
 	u.io().fourcc() =
-		civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_unit, DataIO::mmio_toupper});
+		civ3::record_code(c.mem + civ3::globals::str_unit, true);
 	// The block of the records of the save formats 0x13 to 0x17, which write
 	// and read set again.
 	set_block(c, u, record_to_unknown_1ed);

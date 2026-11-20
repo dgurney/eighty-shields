@@ -7,6 +7,7 @@
 // hand-written code does the same. Its calls are at the depths of the
 // original's, below the locals whose addresses it passes.
 
+#include "platform/process.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/resource.h"
@@ -398,7 +399,7 @@ void plague(rc::Cpu& c) {
 // whose tech it knows runs out at a draw of 1 in the GOOD's chance.
 void resource_upkeep(rc::Cpu& c) {
 	if (remainder(c, the_game(c).turn(), upkeep_turns, "world_resource_upkeep") != 0) return;
-	import_at(c, 0xc, imports::OutputDebugStringA, {globals::str_resource_upkeep});
+	civ3::platform_at<platform::process::debug_output>(c, 0xc, globals::str_resource_upkeep);
 	constexpr uint32_t depth = 0x18;
 	const Map map = the_map(c);
 	for (int32_t t = 0; t < int32_t{map.tile_count()}; ++t) {

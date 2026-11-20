@@ -105,7 +105,7 @@ constexpr uint32_t advisor_slot = 0x170;
 void announce(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t sound, uint32_t opened_at, uint32_t quiet_at) {
 	if (virtual_at(c, depth, self, advisor_slot) == 6) return;
 	call_at(c, depth, civ3_play_sound_effect, {sound});
-	rc::wr32(c.mem, self + opened_at, import_at(c, depth, imports::timeGetTime));
+	rc::wr32(c.mem, self + opened_at, civ3::platform_at<platform::timer::milliseconds>(c, depth));
 	rc::wr8(c.mem, self + quiet_at, 0);
 	direct_at<advisor_advice>(c, depth, AdvisorWords(c, globals::advisor_words),
 	                          static_cast<int32_t>(virtual_at(c, depth, self, advisor_slot)));
@@ -437,7 +437,7 @@ bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor) {
 	for (;;) {
 		switch (quip) {
 		case 1: { // asleep: between 23 and 6 o'clock
-			platform::timer::local_time(c, time_at);
+			civ3::platform_at<platform::timer::local_time>(c, depth, time_at);
 			const uint16_t hour = rc::rd16(c.mem, time_at + 8);
 			if (hour >= 0x17 || hour <= 6) {
 				advisor_say_skipping(c, depth, self.addr, globals::str_quip_timesleep, words(advisor));

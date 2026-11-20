@@ -5,6 +5,7 @@
 // The compiler inlines strlen, strcpy and strcat as string instructions,
 // which copy forwards a dword at a time; the setters copy as they do.
 
+#include "platform/window.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/override.h"
@@ -118,7 +119,7 @@ void file_browser_close(Cpu& c, FileBrowser self) {
 	for (const Icon* icon : {&folder_icon, &file_icon, &up_icon}) call_method(c, civ3_sprite_release, icon->sprite);
 	self.window() = 0;
 	if (const uint32_t hwnd = self.hwnd()) {
-		call_import(c, imports::DestroyWindow, {hwnd});
+		platform::window::destroy(c, hwnd);
 		self.hwnd() = 0;
 	}
 }

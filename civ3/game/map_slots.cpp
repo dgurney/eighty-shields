@@ -3,6 +3,7 @@
 // resource, the generation's preparation, and the slots that only pass a
 // call on.
 
+#include "civ3/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/ai.h"
 #include "civ3/game/map_slots.h"
@@ -104,7 +105,7 @@ bool make_tiles(Cpu& c, Map map, gaddr<uint32_t> tiles) {
 			t.vtable() = globals::tile_vtable;
 			t.io().vtable() = globals::tile_dataio_vtable;
 			t.effect() = 0;
-			t.io().fourcc() = call_import(c, imports::mmioStringToFOURCCA, {globals::str_tile, DataIO::mmio_toupper});
+			t.io().fourcc() = civ3::record_code(c.mem + globals::str_tile, true);
 			made = t.addr;
 		}
 		failed |= made == 0;

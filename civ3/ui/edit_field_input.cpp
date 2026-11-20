@@ -3,6 +3,7 @@
 // release and moves; and the two helpers they share, whether the caret fits
 // a field of one line and the offset under a point. The clipboard and the
 // keyboard's state come from the platform.
+#include "platform/input.h"
 #include "platform/clipboard.h"
 #include "civ3/override.h"
 #include "civ3/ui/edit_field.h"
@@ -430,7 +431,7 @@ CIV3_THISCALL(edit_field_press, 2) {
 		set_state(c, ws::input2, 0);
 	}
 	caret_to(c, f, A(0), A(1), 8);
-	if (!(civ3::call_import(c, civ3::imports::GetAsyncKeyState, {0x10}) & 0x8000)) f.selection() = f.caret();
+	if (!(platform::input::asynchronous_key_state(c, 0x10) & 0x8000)) f.selection() = f.caret();
 	redraw(c, f);
 	return c.eax;
 }

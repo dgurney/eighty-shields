@@ -4,6 +4,7 @@
 // original asks some queries again that read only (a unit type's fields, its
 // abilities, the defender's hit points); those are asked once.
 
+#include "platform/timer.h"
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/unit_type.h"
@@ -349,7 +350,7 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 	if (killed) {
 		if (shows && direct<shows_battle>(c, f, u, d, true)) {
 			if (multiplayer(c))
-				mp::queue_animation(c, d.id(), death_animation, u.owner(), call_import(c, imports::timeGetTime));
+				mp::queue_animation(c, d.id(), death_animation, u.owner(), platform::timer::milliseconds(c));
 			else
 				call_method(c, civ3_animator_play_unit, globals::animator, {d.addr, death_animation, 0});
 		}
@@ -428,7 +429,7 @@ void missile_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction) {
 		if (killed) {
 			if (shows && direct<shows_battle>(c, f, u, d, true)) {
 				if (multiplayer(c))
-					mp::queue_animation(c, d.id(), death_animation, u.owner(), call_import(c, imports::timeGetTime));
+					mp::queue_animation(c, d.id(), death_animation, u.owner(), platform::timer::milliseconds(c));
 				else
 					call_method(c, civ3_animator_play_unit, globals::animator, {d.addr, death_animation, 0});
 			}

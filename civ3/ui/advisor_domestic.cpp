@@ -1,5 +1,7 @@
 // The domestic advisor's screen (civ3/include/civ3/ui/advisor_domestic.h).
 
+#include "platform/input.h"
+#include "platform/timer.h"
 #include "civ3/ui/advisor_domestic.h"
 
 #include "civ3/crt/runtime.h"
@@ -209,7 +211,7 @@ bool over_left_of(const rc::Cpu& c, Form self, uint32_t box, int32_t x, int32_t 
 
 // The mouse left the row it was on: its word said anew.
 void say_again(rc::Cpu& c, Form self) {
-	rc::wr32(c.mem, self.addr + opened_at, call_import(c, imports::timeGetTime));
+	rc::wr32(c.mem, self.addr + opened_at, platform::timer::milliseconds(c));
 	rc::wr8(c.mem, self.addr + quiet_at, 0);
 	direct<advisor_advice>(c, AdvisorWords(c, globals::advisor_words), 0);
 }
@@ -378,7 +380,7 @@ void domestic_advisor_left_down(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 		if (now != rate) call_method(c, civ3_domestic_advisor_set_luxury, self.addr, {u32(rate - now)});
 		return;
 	}
-	const bool shift = (call_import(c, imports::GetAsyncKeyState, {0x10}) >> 8 & 0xff) != 0;
+	const bool shift = (platform::input::asynchronous_key_state(c, 0x10) >> 8 & 0xff) != 0;
 	direct<domestic_advisor_header_click>(c, self, x, y, shift);
 }
 

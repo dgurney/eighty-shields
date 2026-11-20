@@ -113,6 +113,6 @@ uint32_t lock_instance(rc::Cpu&, uint32_t name, bool& running) {
 	return handle;
 }
 
-void unlock_instance(rc::Cpu&, uint32_t handle) { hle::release_mutex(handle); }
+uint32_t unlock_instance(rc::Cpu&, uint32_t handle) { return hle::release_mutex(handle); }
 
 } // namespace platform::process

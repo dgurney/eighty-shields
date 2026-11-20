@@ -352,7 +352,7 @@ CIV3_THISCALL(button_press, 2) {
 		start_repeat(c, self, 1, self.repeat_delay(), true);
 		return c.eax;
 	}
-	self.pressed_at() = civ3::call_import(c, civ3::imports::timeGetTime);
+	self.pressed_at() = platform::timer::milliseconds(c);
 	rc::wr32(c.mem, civ3::globals::window_handling, parent_of(self));
 	if (!self.quiet()) {
 		tell_hook(c, self, hook_repeat);
@@ -370,7 +370,7 @@ CIV3_THISCALL(button_release, 2) {
 	release_input(c, self);
 	if (!parent_of(self)) return c.eax;
 	civ3::call_method(c, civ3_timer_stop, self.repeat_timer().addr);
-	const uint32_t held = civ3::call_import(c, civ3::imports::timeGetTime) - self.pressed_at();
+	const uint32_t held = platform::timer::milliseconds(c) - self.pressed_at();
 	if (held < self.min_press()) platform::timer::sleep(c, self.min_press() - held);
 	if (self.pressed() != 1) return c.eax;
 	self.pressed() = 0;

@@ -36,6 +36,7 @@
 // The original's debug output of the loader and the sequence is to the empty
 // logger (0x005f9920), which is not called.
 
+#include "platform/process.h"
 #include "platform/input.h"
 #include "civ3/crt/format.h"
 #include "civ3/game/biq/scenario_file.h"
@@ -280,7 +281,7 @@ private:
 
 	// OutputDebugStringA of the message of a set-up for an older file.
 	void debug_message(uint32_t message) const {
-		civ3::import_at(c_, depth, civ3::imports::OutputDebugStringA, {message});
+		civ3::platform_at<platform::process::debug_output>(c_, depth, message);
 	}
 
 	void dispatch(uint32_t tag, Load& r) const;
@@ -534,8 +535,8 @@ uint32_t popup_form(Cpu& c) { return civ3::call_at(c, sequence_depth, civ3_get_p
 
 int32_t civ3::biq::load_sequence(Cpu& c, Scenario s, gaddr<const char> path, gaddr<const uint32_t> mask) {
 	constexpr uint32_t depth = sequence_depth;
-	const uint32_t old_cursor = platform::input::cursor(c);
-	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
+	const uint32_t old_cursor = civ3::platform_at<platform::input::cursor>(c, depth);
+	civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::platform_at<platform::input::load_cursor>(c, depth, 0, idc_wait));
 	const auto word = [&](uint32_t k) { return rd32(c, mask.addr + 4 * k); };
 	for (uint32_t k = 0; k < mask_words; ++k)
 		if (word(k)) s.sections_loaded()[k] = 0;
@@ -616,7 +617,7 @@ int32_t civ3::biq::load_sequence(Cpu& c, Scenario s, gaddr<const char> path, gad
 		}
 	}
 	s.rules_file().bytes()[0] = 0;
-	import_at(c, depth, imports::SetCursor, {old_cursor});
+	civ3::platform_at<platform::input::set_cursor>(c, depth, old_cursor);
 	if (r < 0 || (r > 1 && r != bad_version)) {
 		set_text(c, popup_form(c), globals::str_load_scenario_error, true);
 	} else if (r == bad_version) {

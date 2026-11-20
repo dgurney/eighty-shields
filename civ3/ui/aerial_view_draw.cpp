@@ -1,6 +1,7 @@
 // The City View's drawing (civ3/include/civ3/ui/aerial_view.h): its terrain,
 // its roads and its lots, and the buildings' art by building.
 
+#include "platform/process.h"
 #include <bit>
 #include <cmath>
 #include <initializer_list>
@@ -507,7 +508,7 @@ void aerial_view_draw_lot(rc::Cpu& c, AerialView self, int32_t row, int32_t colu
 	if (const uint32_t shadow = self.building_shadows()[kind]) draw_shadow(c, depth, self, shadow, x, y);
 	const uint32_t sprite = self.building_sprites()[kind];
 	if (!sprite) {
-		call_import(c, imports::OutputDebugStringA, {globals::str_building_failed_to_draw});
+		platform::process::debug_output(c, globals::str_building_failed_to_draw);
 		return;
 	}
 	draw(c, depth, self, sprite, x, y);

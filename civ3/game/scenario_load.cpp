@@ -196,8 +196,8 @@ int32_t reload(Cpu& c, Scenario s, gaddr<const char> path, gaddr<const uint32_t>
 void load_art(Cpu& c, Scenario s, bool keep) {
 	constexpr uint32_t depth = 0x24;
 	const uint32_t mask = c.esp - 0x14;
-	const uint32_t old_cursor = platform::input::cursor(c);
-	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
+	const uint32_t old_cursor = civ3::platform_at<platform::input::cursor>(c, depth);
+	civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::platform_at<platform::input::load_cursor>(c, depth, 0, idc_wait));
 	const bool shown = (rd(c, globals::cursor_busy_flag) & 0xff) == 0;
 	if (shown) method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {load_steps, 1, 0});
 	write_mask(c, s, mask);
@@ -231,12 +231,12 @@ void load_art(Cpu& c, Scenario s, bool keep) {
 	progress(c, depth, 1, 0);
 	if (shown) {
 		if ((rd(c, globals::cursor_busy_flag) & 0xff) || method_at(c, depth, civ3_window_shown, globals::cursor_object)) {
-			import_at(c, depth, imports::SetCursor, {rd(c, globals::cursor_handle)});
+			civ3::platform_at<platform::input::set_cursor>(c, depth, rd(c, globals::cursor_handle));
 			rc::wr8(c.mem, globals::cursor_busy_flag, 0);
 		}
 		method_at(c, depth, civ3_form_reset, globals::cursor_object);
 	}
-	import_at(c, depth, imports::SetCursor, {old_cursor});
+	civ3::platform_at<platform::input::set_cursor>(c, depth, old_cursor);
 }
 
 // The default rules' file: the scenario's rules file where it names one,

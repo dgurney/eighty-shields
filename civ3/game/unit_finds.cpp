@@ -9,6 +9,7 @@
 // two apart. neighbor_offset's offsets and the hut's flag of its outcome
 // stay where the original's frame has them, and the calls are below them.
 
+#include "platform/timer.h"
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/game_rules.h"
@@ -745,7 +746,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 	// facing the attacker.
 	const auto animate = [&](const Unit& v, int32_t kind) {
 		if (multiplayer(c, depth)) {
-			mp::queue_animation(c, v.id(), kind, -1, import_at(c, depth, imports::timeGetTime));
+			mp::queue_animation(c, v.id(), kind, -1, civ3::platform_at<platform::timer::milliseconds>(c, depth));
 			return;
 		}
 		method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(v.x()), u32(v.y())});
@@ -889,7 +890,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 		                   method_at(c, depth, civ3_game_preferences_for, globals::game,
 		                             {u32(type_of(c, u.type()).unit_class())}) & watch_captures;
 		if (multiplayer(c, depth)) {
-			if (dying) mp::queue_animation(c, dying.id(), kind_death, u.owner(), import_at(c, depth, imports::timeGetTime));
+			if (dying) mp::queue_animation(c, dying.id(), kind_death, u.owner(), civ3::platform_at<platform::timer::milliseconds>(c, depth));
 			dying = v;
 		} else if (shown) {
 			method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(v.x()), u32(v.y())});
@@ -906,7 +907,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 	});
 	if (multiplayer(c, depth)) {
 		if (dying) {
-			const uint32_t now = import_at(c, depth, imports::timeGetTime);
+			const uint32_t now = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 			const auto facing = static_cast<uint32_t>(method_at(
 				c, depth, civ3_map_direction, globals::unit_art,
 				{u32(minus(dying.x(), u.x())), u32(minus(dying.y(), u.y()))}));

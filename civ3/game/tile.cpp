@@ -5,6 +5,7 @@
 // The record functions are the DataIO's methods, so they get the DataIO at
 // 0x3c in ecx.
 
+#include "civ3/view.h"
 #include "civ3/game/map.h"
 #include "civ3/game/save.h"
 #include "civ3/game/tile.h"
@@ -64,8 +65,7 @@ CIV3_THISCALL(tile_construct, 0) {
 	t.vtable() = civ3::globals::tile_vtable;
 	t.io().vtable() = civ3::globals::tile_dataio_vtable;
 	t.effect() = 0;
-	t.io().fourcc() = civ3::call_import(c, civ3::imports::mmioStringToFOURCCA,
-	                                    {civ3::globals::str_tile, civ3::DataIO::mmio_toupper});
+	t.io().fourcc() = civ3::record_code(c.mem + civ3::globals::str_tile, true);
 	return t.addr;
 }
 

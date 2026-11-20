@@ -4,6 +4,7 @@
 // right-click menu's scroll by its More item, and the destructors of two
 // popups nothing shows.
 
+#include "platform/input.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map.h"
 #include "civ3/override.h"
@@ -89,7 +90,7 @@ void main_screen_wheel(rc::Cpu& c, MainScreen self, int32_t delta, int32_t, int3
 	int32_t x = self.scroll_x(), y = self.scroll_y();
 	// Two steps a notch of the wheel (WHEEL_DELTA, 120), across with Shift.
 	const int32_t notches = delta / -120;
-	if (static_cast<uint8_t>(import_at(c, depth, imports::GetAsyncKeyState, {0x10}) >> 8))
+	if (static_cast<uint8_t>(civ3::platform_at<platform::input::asynchronous_key_state>(c, depth, 0x10) >> 8))
 		x += 2 * notches * Field<int32_t>(c.mem, width);
 	else
 		y += 2 * notches * Field<int32_t>(c.mem, height);

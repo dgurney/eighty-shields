@@ -13,6 +13,7 @@
 // esp), as do the cost and chance whose addresses they pass to
 // choose_level, and the calls go below them.
 
+#include "platform/timer.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/culture.h"
 #include "civ3/game/biq/espionage.h"
@@ -420,7 +421,7 @@ void carry_out(rc::Cpu& c, Espionage e) {
 	}
 	int32_t total = minus(treasury(c, owner), e.cost());
 	if (total < 0) total = 0;
-	const uint32_t time = import_at(c, depth, imports::timeGetTime);
+	const uint32_t time = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 	const int32_t key = total > 0 ? minus(static_cast<int32_t>(time % u32(total)), split_offset)
 	                              : minus(static_cast<int32_t>(time % split_none), split_none_offset);
 	of<int32_t>(c, globals::players_gold_key, owner) = key;

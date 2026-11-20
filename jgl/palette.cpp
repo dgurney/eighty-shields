@@ -82,7 +82,7 @@ uint32_t renew(rc::Cpu& c, Palette palette) {
 	// The seed is the original's local, which the draw steps in place.
 	const uint32_t seed = c.esp - 4;
 	palette.serial() = 0;
-	platform::timer::counter(c, palette.addr + 0x818);
+	civ3::platform_at<platform::timer::counter>(c, 4, palette.addr + 0x818);
 	rc::wr32(c.mem, seed, palette.counter_low());
 	if (palette.serial() == 0) {
 		uint32_t serial;

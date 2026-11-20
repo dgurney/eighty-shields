@@ -29,6 +29,9 @@ uint32_t io_size(rc::Cpu& c, uint32_t size) {
 uint32_t sound_system(rc::Cpu& c, uint32_t factory, uint32_t device) {
 	return civ3::platform_import(c,civ3::imports::BinkSetSoundSystem,{factory, device});
 }
+uint32_t use_direct_sound(rc::Cpu& c, uint32_t device) {
+	return sound_system(c, rc::rd32(c.mem, civ3::imports::BinkOpenDirectSound), device);
+}
 uint32_t direct_sound(rc::Cpu& c, uint32_t device) {
 	return civ3::platform_import(c,civ3::imports::BinkOpenDirectSound,{device});
 }

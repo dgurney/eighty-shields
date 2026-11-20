@@ -10,6 +10,8 @@
 // for each, even black, which answers 0 (jgl/include/jgl/surface.h,
 // SurfaceFormat).
 
+#include "platform/timer.h"
+#include "platform/input.h"
 #include "platform/guest_rect.h"
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
@@ -288,7 +290,7 @@ void city_form_close(rc::Cpu& c, CityForm self) {
 	// screen.
 	if (const int32_t key = self.opener()) {
 		const uint32_t window = call_virtual(c, rc::rd32(c.mem, globals::jgl), jgl_object::window);
-		call_import(c, imports::PostMessageA, {window, 0x100, u32(key), 0});
+		platform::timer::post(c, window, 0x100, u32(key), 0);
 		self.opener() = 0;
 	}
 }
@@ -416,7 +418,7 @@ void city_form_lay_out_production(rc::Cpu& c, CityForm self) {
 
 void city_form_choose_order(rc::Cpu& c, CityForm self, int32_t id) {
 	call(c, civ3_play_sound_effect, {5});
-	if ((call_import(c, imports::GetAsyncKeyState, {0x10}) >> 8) & 0xff) self.adding_to_queue() = 1;
+	if ((platform::input::asynchronous_key_state(c, 0x10) >> 8) & 0xff) self.adding_to_queue() = 1;
 	if (self.adding_to_queue()) {
 		// Into the queue at its chosen row, at most just past its last.
 		const int32_t count = City(c, self.city()).queue_count();

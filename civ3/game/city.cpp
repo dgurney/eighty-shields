@@ -4,6 +4,7 @@
 // vector's fill value, a DATE on the stack), the local is at its place in the
 // original's frame, and the calls are below it.
 
+#include "civ3/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/city.h"
 #include "civ3/game/save.h"
@@ -142,7 +143,7 @@ CIV3_THISCALL(city_base_construct, 0) {
 	buildings.entries().set(0);
 	civ3::call_method(c, civ3_city_buildings_resize, buildings.addr, {count});
 	buildings.io().fourcc() =
-		civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_binf, DataIO::mmio_toupper});
+		civ3::record_code(c.mem + civ3::globals::str_binf, true);
 	buildings.io().set_block(c, buildings.count().addr, buildings.count().addr, 4);
 
 	const IdList citizens = city.citizens();
@@ -159,7 +160,7 @@ CIV3_THISCALL(city_base_construct, 0) {
 	population.specialists() = 0;
 	population.size() = 0;
 	population.io().fourcc() =
-		civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_popd, DataIO::mmio_toupper});
+		civ3::record_code(c.mem + civ3::globals::str_popd, true);
 
 	// The bitmaps, sized by the count as it is when each is made.
 	for (const Bitmap bits : {city.improvements(), city.improvements_too()}) {
@@ -167,7 +168,7 @@ CIV3_THISCALL(city_base_construct, 0) {
 		civ3::call_method(c, civ3_dataio_construct, bits.addr);
 		bits.io().vtable() = civ3::globals::bitmap_vtable;
 		bits.io().fourcc() =
-			civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_bitm, DataIO::mmio_toupper});
+			civ3::record_code(c.mem + civ3::globals::str_bitm, true);
 		bits.io().set_block(c, bits.bits().addr, bits.byte_count().addr, 4);
 		civ3::call_method(c, civ3_bitmap_init, bits.addr, {bit_count, clear});
 	}
@@ -193,7 +194,7 @@ CIV3_THISCALL(city_base_construct, 0) {
 	city.io().vtable() = civ3::globals::city_base_vtable;
 	city.item_vtable() = civ3::globals::city_base_item_vtable;
 	city.io().fourcc() =
-		civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_city, DataIO::mmio_toupper});
+		civ3::record_code(c.mem + civ3::globals::str_city, true);
 	city.queue_row() = 0;
 	city.extra_shields() = 0;
 	city.record_version() = City::current_record_version;
@@ -353,7 +354,7 @@ bool read_citizens(Cpu& c, const City& city, uint32_t bytes, uint32_t& read) {
 		citizen.owner_race() = -1;
 		citizen.owner_turn() = -1;
 		citizen.io().fourcc() =
-			civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_ctzn, DataIO::mmio_toupper});
+			civ3::record_code(c.mem + civ3::globals::str_ctzn, true);
 		citizen.io().set_block(c, citizen.status().addr, citizen.owner_turn().addr, 4);
 		const uint32_t n = civ3::call_virtual(c, citizen.addr, DataIO::read, {bytes + read});
 		if (!n) return false;
@@ -504,8 +505,7 @@ CIV3_THISCALL(city_read, 1) {
 		read += civ3::virtual_at(c, depth, ctpg.addr, DataIO::read, {bytes + read});
 	} else {
 		// CTPG as its set-up makes it, with a new DATE's year.
-		ctpg.io().fourcc() = civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA,
-		                                     {civ3::globals::str_ctpg, DataIO::mmio_toupper});
+		ctpg.io().fourcc() = civ3::record_code(c.mem + civ3::globals::str_ctpg, true);
 		const civ3::Date fresh(c, c.esp - date);
 		civ3::method_at(c, depth, civ3_dataio_construct, fresh.addr);
 		fresh.io().vtable() = civ3::globals::date_vtable;
@@ -594,7 +594,7 @@ CIV3_THISCALL(city_ctpg_construct, 0) {
 	const civ3::CityCtpg p(c, c.ecx);
 	civ3::method_at(c, depth, civ3_dataio_construct, p.addr);
 	p.io().vtable() = civ3::globals::city_ctpg_vtable;
-	p.io().fourcc() = civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_ctpg, DataIO::mmio_toupper});
+	p.io().fourcc() = civ3::record_code(c.mem + civ3::globals::str_ctpg, true);
 	ctpg_reset(c, depth, p, c.esp - date);
 	return p.addr;
 }
@@ -602,7 +602,7 @@ CIV3_THISCALL(city_ctpg_construct, 0) {
 CIV3_THISCALL(city_ctpg_init, 0) {
 	constexpr uint32_t depth = 0x84, date = 0x7c;
 	const civ3::CityCtpg p(c, c.ecx);
-	p.io().fourcc() = civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_ctpg, DataIO::mmio_toupper});
+	p.io().fourcc() = civ3::record_code(c.mem + civ3::globals::str_ctpg, true);
 	ctpg_reset(c, depth, p, c.esp - date);
 	return c.eax;
 }

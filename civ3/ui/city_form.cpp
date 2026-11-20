@@ -1,5 +1,6 @@
 // The city screen (civ3/include/civ3/ui/city_form.h).
 
+#include "platform/input.h"
 #include "platform/guest_rect.h"
 #include "civ3/crt/format.h"
 #include "civ3/crt/strings.h"
@@ -463,7 +464,7 @@ uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t, uint32_t key) {
 		if (!call_method(c, civ3_window_shown, self.queue_list().box().window().addr)) break;
 		const auto rows = [&] () -> civ3::NameList { return self.queue_list().box().base().rows(); };
 		const auto selected = [&] { return self.queue_list().box().base().selected().get(); };
-		if ((call_import(c, imports::GetAsyncKeyState, {0x10}) >> 8) & 0xff) {
+		if ((platform::input::asynchronous_key_state(c, 0x10) >> 8) & 0xff) {
 			if (multiplayer()) {
 				direct<mp_send_clear_queue>(c, the_mp_object(c), city().id());
 				break;

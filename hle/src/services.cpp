@@ -4,6 +4,7 @@
 // None of these matter for single-player play; they answer the way a machine
 // without the corresponding feature would.
 
+#include "platform/process.h"
 #include "platform/clock.h"
 #include "hle/hle.h"
 #include "platform/dialog.h"
@@ -94,8 +95,7 @@ HLE_API("ole32", CoCreateInstance, 5) {
 }
 
 HLE_API("ole32", CoCreateGuid, 1) {
-	static std::mt19937 rng{platform::clock::deterministic() ? 0x43495633u : std::random_device{}()};
-	for (int i = 0; i < 4; ++i) wr32(A(0) + 4 * static_cast<uint32_t>(i), rng());
+	platform::process::make_guid(c, A(0));
 	return 0;
 }
 
@@ -243,3 +243,10 @@ namespace platform::feedback {
 uint32_t create_device(rc::Cpu&, uint32_t, uint32_t) { return 0; }
 
 } // namespace platform::feedback
+
+namespace platform::process {
+void make_guid(rc::Cpu& c, uint32_t destination) {
+	static std::mt19937 rng{platform::clock::deterministic() ? 0x43495633u : std::random_device{}()};
+	for (int i = 0; i < 4; ++i) rc::wr32(c.mem, destination + 4 * static_cast<uint32_t>(i), rng());
+}
+}

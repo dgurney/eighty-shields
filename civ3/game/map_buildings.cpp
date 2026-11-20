@@ -10,6 +10,7 @@
 // neighbor_offset's offsets stay where the original's frame has them, and
 // the calls are below them.
 
+#include "civ3/view.h"
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
@@ -489,7 +490,7 @@ MapBuilding add_victory_location(rc::Cpu& c, Map, int32_t x, int32_t y, int32_t 
 		io.vtable() = globals::victory_location_vtable;
 		rc::wr32(c.mem, mem + IdList::item_base, globals::victory_location_item_vtable);
 		rc::wr32(c.mem, mem + victory_location_last, ~0u);
-		io.fourcc() = call_import(c, imports::mmioStringToFOURCCA, {globals::str_vloc, DataIO::mmio_toupper});
+		io.fourcc() = civ3::record_code(c.mem + globals::str_vloc, true);
 		io.set_block(c, mem + uint32_t{offsetof(MapBuilding::Layout, id)}, mem + victory_location_last, 4);
 		return mem;
 	});

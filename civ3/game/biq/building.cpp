@@ -1,6 +1,7 @@
 // The scenario's buildings, its BLDG section: a record's init, reader and
 // write, the array's resize and the section's reader.
 
+#include "platform/process.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
 #include "records.h"
@@ -154,7 +155,7 @@ void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	version.keep(c.esp + 4);
 	uint32_t eax = 0;
 	if (version.unrounded_below(eax, added_in)) {
-		import_at(c, depth, imports::OutputDebugStringA, {globals::str_buildings_added_2_08});
+		civ3::platform_at<platform::process::debug_output>(c, depth, globals::str_buildings_added_2_08);
 		for (int32_t k = 0; k < s.building_count(); ++k) {
 			const Building b = s.buildings()[static_cast<uint32_t>(k)];
 			if (b.small_wonder_flags() & 1) b.small_wonder_flags() |= Building::requires_victorious_army;
@@ -163,7 +164,7 @@ void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 		}
 	}
 	if (version.below(eax, removed_in)) {
-		import_at(c, depth, imports::OutputDebugStringA, {globals::str_buildings_removed_11_18});
+		civ3::platform_at<platform::process::debug_output>(c, depth, globals::str_buildings_removed_11_18);
 		for (int32_t k = 0; k < s.building_count(); ++k)
 			s.buildings()[static_cast<uint32_t>(k)].flags() &= ~Building::takes_special_bombard;
 	}

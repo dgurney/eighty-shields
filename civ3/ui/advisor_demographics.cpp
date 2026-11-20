@@ -3,6 +3,7 @@
 // The statistics' floats are the original's x87 at Windows' 53 bits: a double
 // reckoned and stored as a float, each comparison with the double unrounded.
 
+#include "platform/timer.h"
 #include "platform/cp1252.h"
 #include "civ3/ui/advisor_demographics.h"
 
@@ -615,7 +616,7 @@ void demographics_show(rc::Cpu& c, Demographics self) {
 	if (!method_at(c, depth, civ3_text_reader_open, reader, {resolve(rc::rd32(c.mem, globals::labels_file)), globals::str_demo_win})) {
 		for (uint32_t k = 0; k < 25; ++k) {
 			const uint32_t line = method_at(c, depth + 0xc, civ3_text_reader_read_line, reader);
-			platform::cp1252::copy_bounded(c, self.labels()[k].addr, line, 0x104);
+			civ3::platform_at<platform::cp1252::copy_bounded>(c, depth + 8, self.labels()[k].addr, line, 0x104);
 		}
 	}
 	method_at(c, depth, civ3_text_reader_close, reader);
@@ -635,7 +636,7 @@ void demographics_show(rc::Cpu& c, Demographics self) {
 	virtual_at(c, depth, self.addr, Window::run, {0, 0, 0});
 	if (const int32_t key = self.key_after()) {
 		const uint32_t window = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::window);
-		import_at(c, depth, imports::PostMessageA, {window, 0x100, u32(key), 0});
+		civ3::platform_at<platform::timer::post>(c, depth, window, 0x100, u32(key), 0);
 		self.key_after() = 0;
 	}
 	Field<uint32_t>(c.mem, reader) = globals::text_reader_vtable;

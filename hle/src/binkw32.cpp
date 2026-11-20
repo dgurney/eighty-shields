@@ -331,6 +331,8 @@ uint32_t io_size([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t size) { 
 
 uint32_t sound_system([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t factory, [[maybe_unused]] uint32_t device) { return 1; }
 
+uint32_t use_direct_sound(rc::Cpu& c, uint32_t device) { return sound_system(c, 0, device); }
+
 uint32_t direct_sound([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t device) { return 0; }
 
 uint32_t buffer_open([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t window, [[maybe_unused]] uint32_t width, [[maybe_unused]] uint32_t height, [[maybe_unused]] uint32_t open_flags) {

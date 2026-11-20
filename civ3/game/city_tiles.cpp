@@ -7,6 +7,7 @@
 // addresses it passes, or an argument's slot it has read, which stay where
 // its frame has them.
 
+#include "civ3/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/citizen.h"
 #include "civ3/game/city.h"
@@ -454,7 +455,7 @@ Citizen add_to(rc::Cpu& c, IdList list, gaddr<int32_t> id) {
 		z.race() = 0;
 		z.owner_race() = -1;
 		z.owner_turn() = -1;
-		z.io().fourcc() = call_import(c, imports::mmioStringToFOURCCA, {globals::str_ctzn, DataIO::mmio_toupper});
+		z.io().fourcc() = civ3::record_code(c.mem + globals::str_ctzn, true);
 		z.io().set_block(c, z.status().addr, z.owner_turn().addr, 4);
 		item = z.addr + IdList::item_base;
 	}
