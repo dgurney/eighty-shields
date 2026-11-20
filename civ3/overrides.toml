@@ -28593,7 +28593,9 @@ recompiled = true
 address = 0x004033f0
 recompiled = true
 
-[animation_has_death]
+# Reads the flag set by the animation INI reader (0x00404ab0) for
+# [Animations] ShowAttackAnimOnce.
+[animation_show_attack_once]
 address = 0x00403430
 recompiled = true
 

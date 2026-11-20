@@ -1855,3 +1855,22 @@ hallreplay += ;click 481 407;wait idle;click 410 407;wait idle;hash;click 325 40
 for col in 272 335 562 649 758: hallreplay += 2*{;click $col 229;wait idle;hash}
 hallreplay += ;quit
 session hallreplay 15 autosaves=0 save=saves/hiewatha_close_to_score_win.SAV script=$hallreplay
+
+# samintercept (#323): declare war by bombing Washington. Its SAM shoots
+# down the bomber in view (unit_try_flying_over_tile, unit_air.cpp).
+# Then hold Shift through the settler's eastward move. Following is
+# suppressed while animation stays on (unit_move.cpp); unit_animate_move
+# calls unit_animate_battle_move at 0x005bb15d. The direct calls from
+# fighter_fight and the multiplayer message loop need a multiplayer game.
+samintercept = $load;click 511 380 right;wait idle;click 620 423;wait idle
+samintercept += ;key b;wait idle;move 642 450;wait idle;click 642 450;wait idle
+samintercept += ;click 603 246;key RETURN;wait idle;hash;click 511 316 right;wait idle;click 594 361;wait idle
+samintercept += ;keydown shift;wait idle;key RIGHT;wait idle;keyup shift;wait idle;hash;quit
+session samintercept 2 autosaves=0 save=saves/rome_sam_interception.SAV script=$samintercept
+
+# kamikaze (#323): bombard the Destroyer off Iwo Jima. The scenario's
+# Kamikaze INI sets ShowAttackAnimOnce. Its strike takes that flag's true
+# path (0x00403430), and its movement reads Fast Speed (0x00402a43).
+kamikaze = $load;click 512 380 right;wait idle;click 636 441;wait idle
+kamikaze += ;key b;wait idle;move 640 445;wait idle;click 640 445;wait idle;hash;quit
+session kamikaze 1 autosaves=0 save=saves/pacific_kamikaze.SAV script=$kamikaze

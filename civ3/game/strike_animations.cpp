@@ -26,7 +26,7 @@ CIV3_HAND_WRITTEN(int_vector_insert);
 CIV3_RECOMPILED(animation_construct);
 CIV3_RECOMPILED(animation_destruct);
 CIV3_RECOMPILED(animation_has_launch);
-CIV3_RECOMPILED(animation_has_death);
+CIV3_RECOMPILED(animation_show_attack_once);
 CIV3_RECOMPILED(animation_complete);
 CIV3_RECOMPILED(unit_art_load_animation);
 CIV3_RECOMPILED(animation_play_sound);
@@ -196,14 +196,14 @@ void animate_cruise_missile(Cpu& c, Unit u, int32_t x, int32_t y) {
 	if (a.unknown_111()) {
 		play(c, depth, u, 3);
 		a.direction() = 5;
-		if (!static_cast<uint8_t>(method_at(c, depth, civ3_animation_has_death, a.addr))) play(c, depth, u, 6);
+		if (!static_cast<uint8_t>(method_at(c, depth, civ3_animation_show_attack_once, a.addr))) play(c, depth, u, 6);
 	}
 	u.unknown_24e() = 0;
 	// int_copy(end, end, first) copies nothing; the ints' destroy is empty.
 	const IntVector units(c, globals::battle_units);
 	units.last() = units.first();
 	Field<uint32_t>(c.mem, globals::battle_shown) &= ~1u;
-	if (static_cast<uint8_t>(method_at(c, depth, civ3_animation_has_death, a.addr))) {
+	if (static_cast<uint8_t>(method_at(c, depth, civ3_animation_show_attack_once, a.addr))) {
 		u.spent() = 1;
 		method_at(c, depth, civ3_animator_forget_unit, globals::animator, {u.addr});
 	} else {
