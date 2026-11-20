@@ -1,6 +1,7 @@
 // jgl.dll's palette object (jgl/include/jgl/palette.h): its slots, its
 // serial number, and the 16-bit pixels of its entries.
 
+#include "platform/display.h"
 #include "platform/timer.h"
 #include "jgl/override.h"
 #include "jgl/palette.h"
@@ -171,7 +172,7 @@ JGL_THISCALL(palette_reset, 0) {
 // these, where there is one (graphsy's, 0x1003d220).
 JGL_THISCALL(palette_animate, 0) {
 	if (const uint32_t hpalette = rc::rd32(c.mem, jgl::globals::global_hpalette))
-		return civ3::call_import(c, jgl::imports::AnimatePalette, {hpalette, 10, 0xec, c.ecx + 0x34});
+		return platform::display::animate_palette(c, hpalette, 10, 0xec, c.ecx + 0x34);
 	return rc::rd32(c.mem, jgl::globals::global_hpalette);
 }
 

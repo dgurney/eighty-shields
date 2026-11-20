@@ -20,6 +20,10 @@ uint32_t make_palette(rc::Cpu& c, uint32_t logpalette) {
 	return civ3::call_import(c, jgl::imports::CreatePalette, {logpalette});
 }
 
+uint32_t animate_palette(rc::Cpu& c, uint32_t palette, uint32_t first, uint32_t count, uint32_t entries) {
+	return civ3::platform_import(c, jgl::imports::AnimatePalette, {palette, first, count, entries});
+}
+
 bool delete_palette(rc::Cpu& c, uint32_t palette) {
 	return civ3::call_import(c, jgl::imports::DeleteObject, {palette}) != 0;
 }

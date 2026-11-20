@@ -1,7 +1,5 @@
 // jgl.dll's surfaces' lifecycle and the slots that work through their DCs
-// (jgl/include/jgl/surface.h). The GDI calls are the HLE's, through jgl's
-// imports, in the original's order and with its arguments: the exe's
-// StretchBlt and OpenGL code use the same DCs.
+// (jgl/include/jgl/surface.h). The exe's blits and OpenGL code use the same drawing contexts.
 //
 // The draws behind (slot 0x38) keep their loops' counts, steps and table in
 // statics of jgl's .data around 0x10070d68, as the sprites' draws do; every
@@ -11,6 +9,7 @@
 // differences). Where the originals set a vtable that the next store replaces
 // (the destructors') or that is the object's already, they are left out.
 
+#include "platform/surface.h"
 #include "platform/dialog.h"
 #include "platform/sync.h"
 #include "platform/guest_rect.h"
@@ -37,11 +36,7 @@ inline constexpr uint32_t bits = 0xb0;      // (): the display's bits a pixel (i
 } // namespace graphsy_slot
 
 // GDI's and USER's constants.
-constexpr uint32_t dib_rgb_colors = 0;
-constexpr uint32_t transparent = 1;        // SetBkMode
-constexpr uint32_t ta_baseline = 0x18;     // SetTextAlign
 constexpr uint32_t system_font = 0xd;      // GetStockObject
-constexpr uint32_t srccopy = 0xcc0020;     // StretchBlt
 constexpr uint32_t dibindex = 0x10ff0000;  // a COLORREF of a palette index
 constexpr uint32_t mb_iconwarning = 0x30;  // MessageBoxA
 // FormatMessageA: FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
@@ -142,7 +137,7 @@ uint32_t create(rc::Cpu& c, Surface self, int32_t width, int32_t height, int32_t
 	} else {
 		self.bits() = bits;
 	}
-	const uint32_t dc = civ3::call_import(c, imports::CreateCompatibleDC, {0});
+	const uint32_t dc = platform::surface::create_context(c);
 	self.dc() = dc;
 	if (!dc) return failed;
 	const BitmapInfoHeader info = self.info();
@@ -150,10 +145,9 @@ uint32_t create(rc::Cpu& c, Surface self, int32_t width, int32_t height, int32_t
 	info.bit_count() = static_cast<uint16_t>(self.bits().get());
 	info.width() = width;
 	info.colours_used() = 0;
-	const uint32_t bitmap =
-	    civ3::call_import(c, imports::CreateDIBSection, {dc, info.addr, dib_rgb_colors, self.pixels().addr, 0, 0});
-	self.bitmap() = bitmap;
-	if (!bitmap) {
+	const auto attached = platform::surface::attach(c, dc, info.addr, self.pixels().addr);
+	self.bitmap() = attached.bitmap;
+	if (!attached.bitmap) {
 		// The system's message, into the original's buffer (its frame's
 		// 0x400 bytes), which nothing shows; then the program ends.
 		const uint32_t message = c.esp - message_size;
@@ -163,7 +157,7 @@ uint32_t create(rc::Cpu& c, Surface self, int32_t width, int32_t height, int32_t
 		civ3::platform_at<platform::dialog::message>(c, message_size, 0, globals::str_draw_buffer_failed, globals::str_fatal_error, mb_iconwarning);
 		civ3::call(c, jgl_crt_exit, {4});
 	}
-	self.old_bitmap() = civ3::call_import(c, imports::SelectObject, {self.dc(), bitmap});
+	self.old_bitmap() = attached.previous;
 	// The pitch in pixels, of rows of whole dwords but for 24 and 32 bits,
 	// whose rows the original rounds otherwise.
 	const uint32_t w = u(width);
@@ -184,8 +178,7 @@ uint32_t create(rc::Cpu& c, Surface self, int32_t width, int32_t height, int32_t
 	self.red_mask() = 0x7c00;
 	self.green_mask() = 0x3e0;
 	self.blue_mask() = 0x1f;
-	civ3::call_import(c, imports::SetBkMode, {self.dc(), transparent});
-	civ3::call_import(c, imports::SetTextAlign, {self.dc(), ta_baseline});
+	platform::surface::prepare_text(c, self.dc());
 	const Rect bounds = self.bounds();
 	bounds.left() = 0;
 	bounds.top() = 0;
@@ -200,20 +193,20 @@ uint32_t destroy(rc::Cpu& c, Surface self) {
 		self.dc_holds() = 0;
 		self.locks() = 0;
 		if (const uint32_t old = self.old_bitmap()) {
-			civ3::call_import(c, imports::SelectObject, {dc, old});
+			platform::surface::select(c, dc, old);
 			self.old_bitmap() = 0;
 		}
-		civ3::call_import(c, imports::DeleteDC, {self.dc()});
+		platform::surface::delete_context(c, self.dc());
 		self.dc_held() = 0;
 		self.dc() = 0;
 	}
 	if (const uint32_t bitmap = self.bitmap()) {
-		civ3::call_import(c, imports::DeleteObject, {bitmap});
+		platform::surface::remove(c, bitmap);
 		self.bitmap() = 0;
 	}
 	const uint32_t region = self.clip_region();
 	if (!region) return 0;
-	const uint32_t deleted = civ3::call_import(c, imports::DeleteObject, {region});
+	const uint32_t deleted = platform::surface::remove(c, region);
 	self.clip_region() = 0;
 	return deleted;
 }
@@ -249,16 +242,16 @@ uint32_t set_clip(rc::Cpu& c, Surface self, Rect rect) {
 	if (!civ3::platform_at<platform::rect::intersect>(c, 0x10, clip.addr, bounds.addr, copy.addr)) return failed;
 	if (const uint32_t dc = virtual_call(c, self.addr, surface_slot::hold_dc)) {
 		if (const uint32_t old = self.clip_region()) {
-			civ3::call_import(c, imports::DeleteObject, {old});
+			platform::surface::remove(c, old);
 			self.clip_region() = 0;
 		}
 		if (platform::rect::equal(c, clip.addr, bounds.addr)) {
-			civ3::call_import(c, imports::SelectClipRgn, {dc, 0});
+			platform::surface::select_clip(c, dc, 0);
 		} else {
-			const uint32_t region = civ3::call_import(c, imports::CreateRectRgnIndirect, {clip.addr});
+			const uint32_t region = platform::surface::create_region(c, clip.addr);
 			self.clip_region() = region;
 			if (!region) return failed;
-			civ3::call_import(c, imports::SelectClipRgn, {dc, region});
+			platform::surface::select_clip(c, dc, region);
 		}
 	}
 	virtual_call(c, self.addr, surface_slot::release_dc, {1});
@@ -389,10 +382,9 @@ uint32_t stretch_to(rc::Cpu& c, Surface self, Surface onto, Rect from, Rect to) 
 		virtual_call(c, onto.addr, surface_slot::release_dc, {1});
 		return not_held;
 	}
-	civ3::call_import(c, imports::StretchBlt,
-	                  {onto_dc, u(to.left()), u(to.top()), u(sub(to.right(), to.left())), u(sub(to.bottom(), to.top())),
+	platform::surface::stretch(c, onto_dc, u(to.left()), u(to.top()), u(sub(to.right(), to.left())), u(sub(to.bottom(), to.top())),
 	                   dc, u(from.left()), u(from.top()), u(sub(from.right(), from.left())),
-	                   u(sub(from.bottom(), from.top())), srccopy});
+	                   u(sub(from.bottom(), from.top())));
 	virtual_call(c, onto.addr, surface_slot::release_dc, {1});
 	virtual_call(c, self.addr, surface_slot::release_dc, {1});
 	return 0;
@@ -403,22 +395,22 @@ uint32_t stretch_to(rc::Cpu& c, Surface self, Surface onto, Rect from, Rect to) 
 uint32_t select_font(rc::Cpu& c, Surface self, civ3::gaddr<uint32_t> font) {
 	const uint32_t dc = virtual_call(c, self.addr, surface_slot::hold_dc);
 	const uint32_t hfont = rc::rd32(c.mem, rc::rd32(c.mem, font.addr) + 0x18);
-	civ3::call_import(c, imports::SelectObject, {dc, hfont});
+	platform::surface::select(c, dc, hfont);
 	virtual_call(c, self.addr, surface_slot::release_dc, {1});
 	return 0;
 }
 
 uint32_t deselect_font(rc::Cpu& c, Surface self) {
 	const uint32_t dc = virtual_call(c, self.addr, surface_slot::hold_dc);
-	const uint32_t font = civ3::call_import(c, imports::GetStockObject, {system_font});
-	civ3::call_import(c, imports::SelectObject, {dc, font});
+	const uint32_t font = platform::surface::stock(c, system_font);
+	platform::surface::select(c, dc, font);
 	virtual_call(c, self.addr, surface_slot::release_dc, {1});
 	return 0;
 }
 
 uint32_t text_index(rc::Cpu& c, Surface self, uint16_t index) {
 	const uint32_t dc = virtual_call(c, self.addr, surface_slot::hold_dc);
-	civ3::call_import(c, imports::SetTextColor, {dc, dibindex | uint32_t{index}});
+	platform::surface::text_color(c, dc, dibindex | uint32_t{index});
 	virtual_call(c, self.addr, surface_slot::release_dc, {1});
 	return 0;
 }
@@ -426,14 +418,14 @@ uint32_t text_index(rc::Cpu& c, Surface self, uint16_t index) {
 uint32_t text_rgb(rc::Cpu& c, Surface self, uint8_t red, uint8_t green, uint8_t blue) {
 	const uint32_t dc = virtual_call(c, self.addr, surface_slot::hold_dc);
 	const uint32_t colour = uint32_t{red} | uint32_t{green} << 8 | uint32_t{blue} << 16;
-	civ3::call_import(c, imports::SetTextColor, {dc, colour});
+	platform::surface::text_color(c, dc, colour);
 	virtual_call(c, self.addr, surface_slot::release_dc, {1});
 	return 0;
 }
 
 uint32_t text_out(rc::Cpu& c, Surface self, int32_t x, int32_t y, civ3::gaddr<const char> text, int32_t length) {
 	const uint32_t dc = virtual_call(c, self.addr, surface_slot::hold_dc);
-	civ3::call_import(c, imports::TextOutA, {dc, u(x), u(y), text.addr, u(length)});
+	platform::surface::draw_text(c, dc, u(x), u(y), text.addr, u(length));
 	virtual_call(c, self.addr, surface_slot::release_dc, {1});
 	return 0;
 }
@@ -452,7 +444,7 @@ uint32_t set_palette(rc::Cpu& c, Surface self, Palette palette) {
 	const uint32_t quads = c.esp - size;
 	civ3::direct_at<jgl::palette::colour_table>(c, size, palette, civ3::gaddr<void>(quads));
 	if (!civ3::virtual_at(c, size, self.addr, surface_slot::hold_dc)) return 0;
-	civ3::import_at(c, size, imports::SetDIBColorTable, {self.dc_held(), 0, 256, quads});
+	civ3::platform_at<platform::surface::set_colors>(c, size, self.dc_held(), 0, 256, quads);
 	return virtual_call(c, self.addr, surface_slot::release_dc, {1});
 }
 
