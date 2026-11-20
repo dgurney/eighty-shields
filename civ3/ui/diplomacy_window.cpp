@@ -1,6 +1,7 @@
 // The diplomacy screen as a window: its opening and leaving, its poll and
 // its keys (civ3/include/civ3/ui/diplomacy_window.h).
 
+#include "platform/sync.h"
 #include "civ3/ui/diplomacy_window.h"
 
 #include <cstring>
@@ -478,10 +479,10 @@ uint32_t voice_transmit_to(rc::Cpu& c, uint32_t id) {
 	const uint32_t id_at = c.esp + 4;
 	if (!rc::rd8(c.mem, globals::voice_ready)) return dverr_not_initialized;
 	if (!id || id == rc::rd32(c.mem, globals::mp_local_id)) return dverr_invalid_target;
-	call_import(c, imports::EnterCriticalSection, {globals::mp_peers_lock});
+	platform::sync::enter(c, globals::mp_peers_lock);
 	bool known = false;
 	for (uint32_t k = 0; k < 8 && !known; ++k) known = rc::rd32(c.mem, globals::mp_peer_ids + 4 * k) == id;
-	call_import(c, imports::LeaveCriticalSection, {globals::mp_peers_lock});
+	platform::sync::leave(c, globals::mp_peers_lock);
 	if (!known) return dverr_invalid_target;
 	const uint32_t client = rc::rd32(c.mem, globals::voice_client);
 	const uint32_t result = call_indirect(c, rc::rd32(c.mem, rc::rd32(c.mem, client) + voice_set_transmit_targets), {client, id_at, 1, 0});

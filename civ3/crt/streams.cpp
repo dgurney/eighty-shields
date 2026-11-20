@@ -17,6 +17,7 @@
 // after a write without a seek, and the reverse, are not kept. Nor is its
 // failed seek's loss of what its buffer held.
 
+#include "platform/sync.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 #include "platform/stream.h"
@@ -101,7 +102,7 @@ civ3::gaddr<civ3::CrtFile> civ3::crt::fopen(rc::Cpu& c, gaddr<const char> name, 
 		stream::close(o.stream);
 		return 0;
 	}
-	civ3::call_import(c, civ3::imports::InitializeCriticalSection, {at + file_size});
+	platform::sync::initialize(c, at + file_size);
 	{
 		uint32_t i;
 		{
@@ -136,7 +137,7 @@ int32_t civ3::crt::fclose(rc::Cpu& c, gaddr<CrtFile> at) {
 		g_slots[f.file() - handle_base].file = 0;
 	}
 	const bool ok = stream::close(s);
-	civ3::call_import(c, civ3::imports::DeleteCriticalSection, {at.addr + file_size});
+	platform::sync::destroy(c, at.addr + file_size);
 	civ3::direct<operator_delete>(c, at.addr);
 	return ok ? 0 : -1;
 }

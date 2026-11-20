@@ -11,6 +11,7 @@
 // differences). Where the originals set a vtable that the next store replaces
 // (the destructors') or that is the object's already, they are left out.
 
+#include "platform/sync.h"
 #include "platform/guest_rect.h"
 #include "jgl/object.h"
 #include "jgl/surface.h"
@@ -109,7 +110,7 @@ Surface construct(rc::Cpu& c, Surface self, uint32_t holder) {
 	self.pixels() = nullptr;
 	self.dc_holds() = 0;
 	self.locks() = 0;
-	civ3::call_import(c, imports::InitializeCriticalSection, {self.lock().addr});
+	platform::sync::initialize(c, self.lock().addr);
 	// The original asks graphsy's IsRGB565 (slot 0xb4) to pick RGB565's
 	// magenta or this one; it answers 0 (SurfaceFormat).
 	self.clear_colour() = clear_rgb555;
@@ -119,7 +120,7 @@ Surface construct(rc::Cpu& c, Surface self, uint32_t holder) {
 void destruct(rc::Cpu& c, Surface self) {
 	// The holder's jgl_surface (the engine surface's +4).
 	if (const uint32_t holder = self.holder()) rc::wr32(c.mem, holder + 4, 0);
-	civ3::call_import(c, imports::DeleteCriticalSection, {self.lock().addr});
+	platform::sync::destroy(c, self.lock().addr);
 	civ3::direct<destroy>(c, self);
 	civ3::direct<object::destruct>(c, Object(c, self.addr));
 }

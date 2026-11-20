@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <string>
 
-namespace hle::win32 {
+namespace platform::sync::win32 {
 
 // Starts a detached thread with a stack of `stack_bytes`; false if it can't.
 bool start_thread(std::size_t stack_bytes, void (*fn)(void*), void* arg);
@@ -17,6 +17,6 @@ bool start_thread(std::size_t stack_bytes, void (*fn)(void*), void* arg);
 void* hold_name(const std::string& name);
 void release_name(void* held);
 
-} // namespace hle::win32
+} // namespace platform::sync::win32
 
 #endif

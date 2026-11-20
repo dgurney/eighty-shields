@@ -3765,7 +3765,7 @@ opengl32 = ["wglCreateContext", "wglMakeCurrent", "wglDeleteContext", "glEnable"
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
             "GetEnvironmentStrings", "GetEnvironmentStringsW", "GetLastError", "GetModuleFileNameA",
             "GetModuleHandleA", "GetProcAddress", "InitializeCriticalSection", "LeaveCriticalSection",
-            "SetLastError", "TlsAlloc", "TlsGetValue", "TlsSetValue", "WideCharToMultiByte",
+            "SetEvent", "ResetEvent", "WaitForMultipleObjects", "SetLastError", "TlsAlloc", "TlsGetValue", "TlsSetValue", "WideCharToMultiByte",
             "GetSystemTimeAsFileTime", "GetStartupInfoA", "GetFileType", "GetStdHandle", "SetHandleCount",
             "GetVersion", "GetCommandLineA", "SetStdHandle", "GetACP", "GetOEMCP", "GetCPInfo",
             "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",

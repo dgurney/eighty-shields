@@ -9,8 +9,6 @@
 #include <memory>
 #include <thread>
 
-static uint32_t mutex_index(uint32_t cs) { return rc::rd32(rc::mem(), cs + 0x10); }
-
 // Enters `cs` on a new guest thread, which then keeps it until `release` is
 // set and exits without leaving it.
 struct Holder {
@@ -50,41 +48,36 @@ int main() {
 	rc::attach_thread(0x10000, "main");
 	const uint32_t page = rc::vm_reserve(0, 0x10000, "test");
 	rc::vm_commit(page, 0x1000);
-	const uint32_t cs1 = page, cs2 = page + 0x20, cs3 = page + 0x40;
-
-	// An unheld section's mutex is reused by the next section.
+	const uint32_t cs1 = page, cs2 = page + 0x20;
 	api("InitializeCriticalSection", {cs1});
-	const uint32_t first = mutex_index(cs1);
-	api("EnterCriticalSection", {cs1});
-	api("LeaveCriticalSection", {cs1});
-	api("DeleteCriticalSection", {cs1});
-	CHECK(mutex_index(cs1) == 0);
-	api("InitializeCriticalSection", {cs1});
-	CHECK(mutex_index(cs1) == first);
-
-	// The owner may delete a section it holds recursively; the reused mutex
-	// is free for other threads.
-	api("EnterCriticalSection", {cs1});
-	api("EnterCriticalSection", {cs1});
-	api("DeleteCriticalSection", {cs1});
 	api("InitializeCriticalSection", {cs2});
-	CHECK(mutex_index(cs2) == first);
+	api("EnterCriticalSection", {cs1});
+	api("EnterCriticalSection", {cs1});
 	CHECK(enterable_elsewhere(cs2));
+	api("LeaveCriticalSection", {cs1});
+	api("LeaveCriticalSection", {cs1});
+	CHECK(enterable_elsewhere(cs1));
 
-	// Another thread may hold a section while it is deleted. Its mutex stays
-	// locked, so it must not be reused.
+	// The owner may delete a section it holds recursively. A new section at
+	// the same address starts unlocked.
+	api("EnterCriticalSection", {cs1});
+	api("EnterCriticalSection", {cs1});
+	api("DeleteCriticalSection", {cs1});
+	api("InitializeCriticalSection", {cs1});
+	CHECK(enterable_elsewhere(cs1));
+
+	// A held section can also be deleted from a different thread.
 	{
 		Holder holder(cs2);
 		api("DeleteCriticalSection", {cs2});
-		CHECK(mutex_index(cs2) == 0);
-		api("InitializeCriticalSection", {cs3});
-		CHECK(mutex_index(cs3) != first);
-		CHECK(enterable_elsewhere(cs3));
+		api("InitializeCriticalSection", {cs2});
+		CHECK(enterable_elsewhere(cs2));
 	}
+	api("DeleteCriticalSection", {cs1});
+	api("DeleteCriticalSection", {cs2});
 
 	if (!g_fail) std::printf("sync_test: ok\n");
-	// The retired mutex is still locked and its holder has exited; skip the
-	// static destructors like the game's own exit does.
+	// A failed probe may still be waiting. End as the game does on exit.
 	std::fflush(stdout);
 	std::_Exit(g_fail ? 1 : 0);
 }
