@@ -3,6 +3,7 @@
 // confirmations of a disband, a sacrifice and an upgrade, and the founding
 // of a city with the name the player gives it.
 
+#include "platform/timer.h"
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
@@ -82,7 +83,7 @@ void main_screen_fortify(rc::Cpu& c, MainScreen self, Unit u) {
 			u.unknown_1dc() = 0;
 		} else {
 			// The other players see it through the network game's queue.
-			mp::queue_animation(c, u.id(), fortify_kind, -1, call_import(c, imports::timeGetTime));
+			mp::queue_animation(c, u.id(), fortify_kind, -1, platform::timer::milliseconds(c));
 		}
 	}
 	direct<units::set_state>(c, u, Unit::fortified);

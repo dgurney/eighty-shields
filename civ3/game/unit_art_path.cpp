@@ -64,7 +64,7 @@ CIV3_THISCALL(scenario_unit_art_path, 4) {
 	uint32_t folder = 0;
 	if (unit_type::has_ability(c, t, UnitType::king) || unit_type::has_ability(c, t, UnitType::flag_unit)) {
 		const uint32_t time = c.esp - 0x10;
-		platform::timer::local_time(c, time);
+		civ3::platform_at<platform::timer::local_time>(c, depth, time);
 		folder = holiday_folder(c, rc::rd16(c.mem, time + 2), rc::rd16(c.mem, time + 6));
 		if (folder) {
 			ini_path(c, out_at, folder);

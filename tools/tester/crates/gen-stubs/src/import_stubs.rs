@@ -38,8 +38,13 @@ fn import_stubs_0(t: &mut Tables) {
     // OK, or what the queue gives.
     t.import("MessageBoxA", g(4, rl(&["ret 16"])));
     t.import("OutputDebugStringA", g(1, rl(&["ret 4"])));
-    // The FOURCC that the queue gives.
-    t.import("mmioStringToFOURCCA", g(2, rl(&["ret 8"])));
+    // Four bytes, ASCII uppercased for MMIO_TOUPPER and padded with spaces after NUL.
+    t.import("mmioStringToFOURCCA", g(2, l(&[
+        "push esi", "push ebx", "mov esi, dword ptr [esp+12]", "xor eax,eax", "xor ecx,ecx",
+        "1:", "movzx ebx,byte ptr [esi]", "test ebx,ebx", "jnz 2f", "mov bl,32", "jmp 3f",
+        "2:", "inc esi", "test byte ptr [esp+16],16", "jz 3f", "cmp bl,97", "jb 3f", "cmp bl,122", "ja 3f", "sub bl,32",
+        "3:", "shl ebx,cl", "or eax,ebx", "add cl,8", "cmp cl,32", "jb 1b", "pop ebx", "pop esi", "ret 8",
+    ])).unrecorded());
     // The time in milliseconds that the queue gives.
     t.import("timeGetTime", g(0, rl(&["ret"])));
     t.import("Sleep", g(1, rl(&["ret 4"])));

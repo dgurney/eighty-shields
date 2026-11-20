@@ -1,6 +1,7 @@
 // A run of text drawn on the engine's surface: read with the surface's markup
 // (styles, links and drop-downs), and the plain pieces between its marks.
 
+#include "platform/dialog.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
 #include "civ3/engine/drawing.h"
@@ -279,8 +280,7 @@ CIV3_THISCALL(surface_render_text_run, 4) {
 				surface.tag() = 1;
 				next = 3;
 				if (static_cast<int32_t>(surface.link_count()) > 0x28)
-					civ3::call_import(c, civ3::imports::MessageBoxA,
-					                  {0, civ3::globals::str_links_limit, civ3::globals::str_warning, 0});
+					platform::dialog::message(c, 0, civ3::globals::str_links_limit, civ3::globals::str_warning, 0);
 			} else if (!std::strncmp(mark_text, "$DROPDOWN", 9)) {
 				surface.draw_dropdown() = 1;
 			} else if (!std::strncmp(mark_text, "$DROPLINK", 9)) {

@@ -1,5 +1,6 @@
 // The splash of a new era (civ3/include/civ3/ui/era_splash.h).
 
+#include "platform/timer.h"
 #include "civ3/ui/era_splash.h"
 
 #include "civ3/crt/runtime.h"
@@ -277,8 +278,8 @@ void era_splash_show(rc::Cpu& c, EraSplash self, int32_t era) {
 	button(EraSplash::ok_at, 0, 0x26c, globals::ok_button_sprites);
 	button(EraSplash::close_at, 1, 0x285, globals::close_button_sprites);
 
-	self.last_step() = import_at(c, depth, imports::timeGetTime);
-	self.opened() = import_at(c, depth, imports::timeGetTime);
+	self.last_step() = civ3::platform_at<platform::timer::milliseconds>(c, depth);
+	self.opened() = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 	call_at(c, depth, civ3_play_sound_effect, {0x28});
 	method_at(c, depth, civ3_window_open, self.addr, {0});
 	virtual_at(c, depth, self.addr + EraSplash::ok_at, 4, {0});
@@ -296,7 +297,7 @@ void era_splash_draw(rc::Cpu& c, EraSplash self) {
 	const uint32_t surface = self.addr + EraSplash::surface_at;
 	const uint32_t frame = self.surface_jgl() ? virtual_at(c, depth, self.surface_jgl(), frame_slot) : 0;
 	method_at(c, depth, civ3_surface_draw_sprite_frame, surface, {frame, globals::popup_frame});
-	if (self.picture() && import_at(c, depth, imports::timeGetTime) - self.opened() < EraSplash::hold_ms)
+	if (self.picture() && civ3::platform_at<platform::timer::milliseconds>(c, depth) - self.opened() < EraSplash::hold_ms)
 		method_at(c, depth, civ3_sprite_draw_direct, self.picture(), {surface, 0xf, 0xf, 0});
 	if (self.faded() != 1 && self.picture() && self.next_picture()) {
 		method_at(c, depth, civ3_sprite_draw, self.picture(), {surface, 0xf, 0xf, 0});
@@ -345,8 +346,8 @@ void era_splash_command(rc::Cpu& c, EraSplash self, int32_t id) {
 uint32_t era_splash_tick(rc::Cpu& c, EraSplash self) {
 	constexpr uint32_t depth = 8;
 	method_at(c, depth, civ3_mp_poll, self.addr);
-	if (import_at(c, depth, imports::timeGetTime) - self.opened() <= EraSplash::hold_ms || self.faded() == 1) return 1;
-	if (import_at(c, depth, imports::timeGetTime) - self.last_step() <= EraSplash::step_ms) return 1;
+	if (civ3::platform_at<platform::timer::milliseconds>(c, depth) - self.opened() <= EraSplash::hold_ms || self.faded() == 1) return 1;
+	if (civ3::platform_at<platform::timer::milliseconds>(c, depth) - self.last_step() <= EraSplash::step_ms) return 1;
 	const double alpha = rc::fop(c, static_cast<double>(self.alpha().get()), fade_step, '-');
 	self.alpha() = static_cast<float>(alpha);
 	rc::fcom(c, alpha, fade_end);
@@ -355,7 +356,7 @@ uint32_t era_splash_tick(rc::Cpu& c, EraSplash self) {
 		self.faded() = self.faded() + 1;
 	}
 	virtual_at(c, depth, self.addr, refresh_slot);
-	self.last_step() = import_at(c, depth, imports::timeGetTime);
+	self.last_step() = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 	return 1;
 }
 

@@ -4,6 +4,7 @@
 // an entry's pictures, its links to what it requires and its end.
 #pragma once
 
+#include "platform/dialog.h"
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
@@ -196,7 +197,7 @@ struct Page {
 	void add_link(int32_t place, int32_t x, int32_t y) const {
 		const Surface s(c, surface);
 		if (static_cast<int32_t>(s.link_count()) > 0x28) {
-			import_at(c, depth, imports::MessageBoxA, {0, globals::str_links_limit, globals::str_warning, 0});
+			civ3::platform_at<platform::dialog::message>(c, depth, 0, globals::str_links_limit, globals::str_warning, 0);
 			return;
 		}
 		rc::wr32(c.mem, s.link_targets().addr + 4 * s.link_count(), u32(place));

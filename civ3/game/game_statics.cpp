@@ -3,6 +3,8 @@
 // WinMain, and the destructors that they give atexit, which its exit calls
 // on each walk of its callbacks, last registered first. What a constructor
 // that writes no more than its globals returns no caller reads.
+#include "civ3/view.h"
+#include "platform/process.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/game.h"
@@ -268,7 +270,7 @@ CIV3_THISCALL(dataio_only_destruct, 0) { return civ3::call_method(c, civ3_dataio
 CIV3_CDECL(remark_groups_initialize) {
 	rc::wr32(c.mem, globals::remark_groups_enabled, 0);
 	rc::wr32(c.mem, globals::remark_groups_enabled + 4, 0);
-	const uint32_t line = civ3::call_import(c, civ3::imports::GetCommandLineA);
+	const uint32_t line = platform::process::command_line(c);
 	civ3::call(c, civ3_remark_parse_command_line, {line});
 	const uint32_t r = civ3::call(c, civ3_remark,
 	                              {1, globals::str_adding_remark_group, 0, rc::rd32(c.mem, globals::remark_group_main)});
@@ -286,7 +288,7 @@ void construct_date(rc::Cpu& c, const civ3::Date& d) {
 
 // The debug remarks' output (0x0072d6b8's function): the text to the
 // debugger.
-CIV3_CDECL(remark_output_debug_string) { return civ3::call_import(c, civ3::imports::OutputDebugStringA, {A(0)}); }
+CIV3_CDECL(remark_output_debug_string) { platform::process::debug_output(c, A(0)); return 0; }
 
 // The game's base (game.h's Game): its DataIO, its date and its plague with
 // the plague's two dates, then its FOURCCs, the arrays none, the rules'
@@ -302,7 +304,7 @@ CIV3_THISCALL(game_base_construct, 0) {
 	construct_date(c, plague.start());
 	construct_date(c, plague.checked());
 	plague.io().vtable() = globals::plague_vtable;
-	plague.io().fourcc() = civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_plgi, civ3::DataIO::mmio_toupper});
+	plague.io().fourcc() = civ3::record_code(c.mem + globals::str_plgi, true);
 	const auto reset_plague = [&] {
 		civ3::direct<civ3::date::construct>(c, plague.checked());
 		civ3::direct<civ3::date::construct>(c, plague.start());
@@ -311,7 +313,7 @@ CIV3_THISCALL(game_base_construct, 0) {
 	};
 	reset_plague();
 	g.io().vtable() = globals::game_base_vtable;
-	g.io().fourcc() = civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_game_fourcc, civ3::DataIO::mmio_toupper});
+	g.io().fourcc() = civ3::record_code(c.mem + globals::str_game_fourcc, true);
 	g.ai_patrol() = 1;
 	g.per_continent().set(0);
 	g.per_tech_1().set(0);
@@ -369,7 +371,7 @@ CIV3_THISCALL(history_construct, 0) {
 	civ3::call_method(c, civ3_dataio_construct, self);
 	rc::wr32(c.mem, self, globals::history_vtable);
 	for (const uint32_t at : {0x24u, 0x28u, 0x1cu, 0x20u}) rc::wr32(c.mem, self + at, 0);
-	rc::wr32(c.mem, self + 8, civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_hist, civ3::DataIO::mmio_toupper}));
+	rc::wr32(c.mem, self + 8, civ3::record_code(c.mem + globals::str_hist, true));
 	return self;
 }
 CIV3_THISCALL(history_clear, 0) {
@@ -393,7 +395,7 @@ CIV3_THISCALL(palace_construct, 0) {
 	civ3::call_method(c, civ3_dataio_construct, p.addr);
 	p.io().vtable() = globals::palace_vtable;
 	p.levels_to_build() = 0;
-	p.io().fourcc() = civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_palv, civ3::DataIO::mmio_toupper});
+	p.io().fourcc() = civ3::record_code(c.mem + globals::str_palv, true);
 	p.io().set_block(c, p.achievements().addr, p.levels_to_build().addr, 4);
 	return p.addr;
 }

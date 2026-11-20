@@ -3,6 +3,7 @@
 // its place on the screen, its drawing, and the timer that ends its first
 // second and then starts its time again.
 
+#include "platform/timer.h"
 #include "civ3/game/map.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
@@ -118,7 +119,7 @@ void map_message_show(rc::Cpu& c, MapMessage self, int32_t x, int32_t y, gaddr<c
 			}
 		}
 		self.duration() = rc::rd32(c.mem, duration);
-		self.shown_at() = import_at(c, line_depth, imports::timeGetTime);
+		self.shown_at() = civ3::platform_at<platform::timer::milliseconds>(c, line_depth);
 		self.shown() = 1;
 		direct_at<animator_add_message>(c, line_depth, animator, self);
 		self.waiting() = 1;
@@ -206,7 +207,7 @@ uint32_t map_message_time_restart(rc::Cpu& c, uint32_t message) {
 	if (!message) return 0;
 	const MapMessage self(c, message);
 	method_at(c, 4, civ3_timer_reset, self.timer().addr);
-	self.shown_at() = import_at(c, 4, imports::timeGetTime);
+	self.shown_at() = civ3::platform_at<platform::timer::milliseconds>(c, 4);
 	return self.shown_at();
 }
 

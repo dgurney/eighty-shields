@@ -3,6 +3,7 @@
 // root or a child, its frame and client rectangles, its title and frame, its
 // scroll bars; a form's frame sprites, background surface and its own surface
 // at its client size.
+#include "platform/dialog.h"
 #include "civ3/ui/controls.h"
 #include "civ3/crt/runtime.h"
 
@@ -113,8 +114,7 @@ CIV3_THISCALL(window_create_base, 9) {
 	} else {
 		if (s(rc::rd32(c.mem, civ3::globals::window_root_count)) == max_roots) {
 			civ3::call_method(c, civ3_window_reset, w.addr);
-			civ3::call_import(c, civ3::imports::MessageBoxA,
-			                  {0, civ3::globals::str_too_many_parents, civ3::globals::str_increase_max_parents, 0});
+			platform::dialog::message(c, 0, civ3::globals::str_too_many_parents, civ3::globals::str_increase_max_parents, 0);
 			civ3::call(c, civ3_exit, {4});
 		}
 		civ3::call(c, civ3_window_register_root, {w.addr});

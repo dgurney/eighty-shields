@@ -20,6 +20,7 @@
 // null before its destructor (0x004c95c8) is MSVC's cast of a member, which
 // is never null, and is left out.
 
+#include "civ3/view.h"
 #include "civ3/game/scenario_life.h"
 
 #include "civ3/crt/runtime.h"
@@ -197,7 +198,7 @@ civ3::Map civ3::map::construct(Cpu& c, Map map) {
 	map.unknown_210() = 0;
 	map.continents() = nullptr;
 	map.world_record().fourcc() =
-		civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_wrld, DataIO::mmio_toupper});
+		civ3::record_code(c.mem + globals::str_wrld, true);
 	return map;
 }
 

@@ -4,6 +4,7 @@
 // links to itself, and the nodes before it, as the original's inlined
 // push_back and its helpers link them.
 
+#include "civ3/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/game.h"
@@ -33,7 +34,7 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 
 uint32_t make_fourcc(Cpu& c, uint32_t text) {
-	return civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {text, DataIO::mmio_toupper});
+	return civ3::record_code(c.mem + text, true);
 }
 
 uint32_t allocate(Cpu& c, uint32_t size) { return civ3::direct<civ3::crt::operator_new>(c, size).addr; }

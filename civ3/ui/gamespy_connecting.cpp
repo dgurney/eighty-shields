@@ -1,6 +1,8 @@
 // The popup shown while the lobby connects to GameSpy
 // (civ3/include/civ3/ui/gamespy_connecting.h).
 
+#include "platform/process.h"
+#include "platform/timer.h"
 #include "civ3/ui/gamespy_connecting.h"
 
 #include <cstring>
@@ -49,7 +51,7 @@ void append(rc::Cpu& c, uint32_t to, uint32_t text) { copy_str(c, to + static_ca
 
 // The seconds since it was set up, as timeGetTime counts them.
 int32_t seconds_since(rc::Cpu& c, GamespyConnecting self) {
-	return static_cast<int32_t>((call_import(c, imports::timeGetTime) - self.started()) / 1000);
+	return static_cast<int32_t>((platform::timer::milliseconds(c) - self.started()) / 1000);
 }
 
 // The popup ended: closed, and its modal loop left.
@@ -115,7 +117,7 @@ void gamespy_connecting_setup(rc::Cpu& c, GamespyConnecting self) {
 	virtual_at(c, depth, button.addr, Window::close);
 	virtual_at(c, depth, button.addr, Window::open, {0});
 	self.seconds() = 0;
-	self.started() = import_at(c, depth, imports::timeGetTime);
+	self.started() = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 	self.connected() = 1;
 	self.answered() = 0;
 	method_at(c, depth, civ3_surface_destruct, surface);
@@ -139,7 +141,7 @@ void gamespy_connecting_answer(rc::Cpu& c, uint32_t peer, int32_t success, uint3
 	(void)param;
 	const GamespyConnecting self(c, globals::gamespy_connecting);
 	self.success() = success;
-	if (!success) call_import(c, imports::OutputDebugStringA, {globals::str_gamespy_connect_failed});
+	if (!success) platform::process::debug_output(c, globals::str_gamespy_connect_failed);
 	// Where the peer is connected, the original copies its nick
 	// (peerGetNick) to the player's; the dropped SDK's peer never is
 	// (civ3/libs/gamespy.cpp), and peerGetNick is left out with the SDK

@@ -15,6 +15,7 @@
 // compare that after their first comparison. The readers are native
 // (section_readers.h): what they leave in eax nothing reads.
 
+#include "platform/process.h"
 #include "version.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/section_readers.h"
@@ -67,7 +68,7 @@ void count_error(Cpu& c, const Scenario& s, uint32_t expected, uint32_t key) {
 }
 
 // OutputDebugStringA of the message that a fix-up starts with.
-void debug_message(Cpu& c, uint32_t message) { civ3::call_import(c, civ3::imports::OutputDebugStringA, {message}); }
+void debug_message(Cpu& c, uint32_t message) { platform::process::debug_output(c, message); }
 
 // A DIFF fix-up's value, clamped as the editor's setters do [guess].
 struct Clamped {

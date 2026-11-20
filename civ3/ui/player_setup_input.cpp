@@ -1,6 +1,7 @@
 // The player setup screen's input, its custom leader's and limits' popups
 // and its pickers' slots (civ3/include/civ3/ui/player_setup.h).
 
+#include "platform/timer.h"
 #include <algorithm>
 #include <cstring>
 
@@ -162,7 +163,7 @@ void player_setup_left_down(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y) 
 		self.civilization() = self.hovered();
 		if (self.civilization() >= civ_count(c)) return refresh(c, depth, self);
 		if (self.civilization() != before) {
-			self.leader_time() = import_at(c, depth, imports::timeGetTime);
+			self.leader_time() = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 			direct_at<leader_art_load>(c, depth, self.leader(), self.civilization().get(), true,
 			                           Field<int32_t>(c.mem, globals::player_setup_leader_era).get());
 			direct_at<leader_art_reset>(c, depth, self.leader());

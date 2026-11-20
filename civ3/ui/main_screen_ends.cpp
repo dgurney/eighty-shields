@@ -6,6 +6,7 @@
 // the interface's command buttons, the redraw list's points and the
 // progress window's. Each member goes in the reverse of its construction,
 // as the compiler's destructors take them.
+#include "civ3/view.h"
 #include <cstring>
 
 #include "civ3/crt/runtime.h"
@@ -274,7 +275,7 @@ CIV3_THISCALL(main_screen_construct, 0) {
 	s.cycle_cursor() = 0;
 	s.completed_unit_cycle() = 0;
 	civ3::DataIO(c, self + screen::cnsl).fourcc() =
-		civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {g::str_cnsl, civ3::DataIO::mmio_toupper});
+		civ3::record_code(c.mem + g::str_cnsl, true);
 	civ3::method_at(c, depth, civ3_dataio_set_block, self + screen::cnsl,
 	                {s.screen_player().addr, s.scroll_x().addr, 8});
 	return self;

@@ -5,6 +5,7 @@
 // TERR section's reader, which converts a file of 12 terrains to 14 and sets up
 // what files of older versions lack.
 
+#include "platform/process.h"
 #include "records.h"
 #include "version.h"
 #include "civ3/crt/runtime.h"
@@ -382,7 +383,7 @@ void civ3::biq::read_terrains(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 		for (uint32_t i = 0; i < Terrain::count; ++i)
 			method_at(c, depth, civ3_terrain_default_landmark, terrain(i).addr, {i});
 	}
-	const auto note = [&](uint32_t text) { import_at(c, depth, imports::OutputDebugStringA, {text}); };
+	const auto note = [&](uint32_t text) { civ3::platform_at<platform::process::debug_output>(c, depth, text); };
 	if (version.below(eax, 3.09f)) {
 		note(globals::str_terr_v3_09);
 		for (const uint32_t i : {Terrain::mountains, Terrain::coast, Terrain::sea, Terrain::ocean})

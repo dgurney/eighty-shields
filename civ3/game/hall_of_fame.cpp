@@ -20,6 +20,7 @@
 // the frames hold nothing reads: the copies of the file names that the
 // create makes before it compares them, and the find data.
 
+#include "civ3/view.h"
 #include "civ3/game/hall_of_fame.h"
 
 #include "civ3/crt/runtime.h"
@@ -109,7 +110,7 @@ CampaignEntry entry_at(Cpu& c, uint32_t depth, uint32_t at) {
 	civ3::method_at(c, depth, civ3_dataio_construct, e.addr);
 	e.io().vtable() = globals::campaign_entry_vtable;
 	e.io().fourcc() =
-		civ3::import_at(c, depth, imports::mmioStringToFOURCCA, {globals::str_gmrc, DataIO::mmio_toupper});
+		civ3::record_code(c.mem + globals::str_gmrc, true);
 	civ3::method_at(c, depth, civ3_campaign_entry_clear, e.addr);
 	return e;
 }
@@ -268,7 +269,7 @@ civ3::CampaignRecord civ3::hall_of_fame::record_construct(Cpu& c, CampaignRecord
 		rc::wr32(c.mem, reader, globals::text_reader_vtable);
 		method_at(c, depth, civ3_text_reader_base_destruct, reader);
 	}
-	record.io().fourcc() = import_at(c, depth, imports::mmioStringToFOURCCA, {globals::str_cmrc, DataIO::mmio_toupper});
+	record.io().fourcc() = civ3::record_code(c.mem + globals::str_cmrc, true);
 	method_at(c, depth, civ3_campaign_entries_erase, entries.addr, {entries.first().get(), entries.last().get()});
 	const CampaignEntry empty = entry_at(c, depth, empty_at);
 	resize(c, depth, record, CampaignEntries::least, empty);

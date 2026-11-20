@@ -25,6 +25,8 @@
 // is not called; its OutputDebugStringA of a player's corrupt unit count is.
 // It passes no local's address on, so its calls go from its entry esp.
 
+#include "platform/process.h"
+#include "platform/timer.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/city.h"
@@ -205,7 +207,7 @@ int32_t nonce(uint32_t r) { return (static_cast<int32_t>(r) % 1024) & 0xffff; }
 // game's count and cleared, with the debug string.
 void fix_unit_count(Cpu& c, const Player& p) {
 	if (p.unit_count() >= 0) return;
-	civ3::call_import(c, civ3::imports::OutputDebugStringA, {civ3::globals::str_fixing_corrupt_save});
+	platform::process::debug_output(c, civ3::globals::str_fixing_corrupt_save);
 	const int32_t n = p.unit_count();
 	p.unit_count() = 0;
 	civ3::the_game(c).unit_count() += n < 0 ? static_cast<int32_t>(0u - u32(n)) : n;
@@ -381,13 +383,13 @@ uint32_t civ3::save::serialize_game_data(rc::Cpu& c, gaddr<uint8_t> at, bool wri
 	call_method(c, civ3_diplomacy_form_reset, globals::diplomacy_form);
 	direct<reset_screens>(c);
 	r.progress();
-	if (!(game.flags() & Game::keep_random_state)) game.random().state() = call_import(c, imports::timeGetTime);
+	if (!(game.flags() & Game::keep_random_state)) game.random().state() = platform::timer::milliseconds(c);
 	if (selected) direct<ui::main_screen_select_unit>(c, screen, selected, 0u);
 	return r.total;
 }
 
 void civ3::save::rebuild_trade_network(rc::Cpu& c) {
-	call_import(c, imports::OutputDebugStringA, {globals::str_building_trade_network});
+	platform::process::debug_output(c, globals::str_building_trade_network);
 	const Game game = the_game(c);
 	const auto in_game = [&](const Player& p) { return (game.player_bits() & (1u << (u32(p.id()) & 31))) != 0; };
 	// Players 1 to 31: the barbarians have no network.

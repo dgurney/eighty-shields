@@ -2,6 +2,7 @@
 // MainGui): its messages and their places, the jump to them and its
 // progress window.
 
+#include "platform/timer.h"
 #include "platform/cp1252.h"
 #include "civ3/game/map.h"
 #include "civ3/override.h"
@@ -49,9 +50,9 @@ void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x
 	self.message_x()[0] = x;
 	const uint32_t slot = u32(self.next_message());
 	self.message_y()[0] = y;
-	platform::cp1252::copy_bounded(c, self.messages()[slot].addr, text.addr, 0x100);
+	civ3::platform_at<platform::cp1252::copy_bounded>(c, depth, self.messages()[slot].addr, text.addr, 0x100);
 	self.message_from()[u32(self.next_message())] = static_cast<int32_t>(0x80007fffu);
-	self.message_time()[u32(self.next_message())] = import_at(c, depth, imports::timeGetTime);
+	self.message_time()[u32(self.next_message())] = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 	self.next_message() += 1;
 	if (self.next_message() >= messages_kept) self.next_message() = 0;
 	self.jump_at() = 0;

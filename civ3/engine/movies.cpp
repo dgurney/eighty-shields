@@ -36,7 +36,7 @@ CIV3_THISCALL(movie_player_destruct,0) {
 CIV3_THISCALL(movie_player_play,4) {
 	const MoviePlayer player(c,c.ecx);const uint32_t path=A(0),x=A(1),y=A(2),sound=A(3);
 	if (!player.window()) return 7;
-	if (sound) movie::sound_system(c,rc::rd32(c.mem,civ3::imports::BinkOpenDirectSound),sound);
+	if (sound) movie::use_direct_sound(c, sound);
 	movie::io_size(c,10240000);
 	player.movie().set(movie::open(c,path,0x1000000));
 	if (!player.movie().get()||player.movie()->read_error()) return 1;

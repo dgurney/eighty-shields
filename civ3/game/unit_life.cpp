@@ -8,6 +8,7 @@
 // one; the hand-written code does the same, as the tester keeps the two
 // apart.
 
+#include "platform/timer.h"
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/building.h"
@@ -182,7 +183,7 @@ void play_death(Cpu& c, uint32_t depth, const Unit& u) {
 }
 // The network game's queue of the unit's death.
 void queue_death(Cpu& c, uint32_t depth, const Unit& u) {
-	const uint32_t now = civ3::import_at(c, depth, civ3::imports::timeGetTime);
+	const uint32_t now = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 	civ3::mp::queue_animation(c, u.id(), kind_death, 0, now);
 }
 // The hit points left, from 0 to 9999.

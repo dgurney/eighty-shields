@@ -310,9 +310,9 @@ Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_
 		if (type_of(c, type).ai_strategies() & (1u << s)) p.units_by_strategy()[u32(s)] += 1;
 	p.unit_type_counts()[u32(type)] += 1;
 	if (direct_at<biq::unit_type::has_ability>(c, depth, type_of(c, type), UnitType::army)) p.army_count() += 1;
-	const uint32_t cursor = platform::input::cursor(c);
+	const uint32_t cursor = civ3::platform_at<platform::input::cursor>(c, depth);
 	other_slot = static_cast<int32_t>(cursor);
-	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
+	civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::platform_at<platform::input::load_cursor>(c, depth, 0, idc_wait));
 	if (race != -1) u.race() = race;
 	method_at(c, depth, civ3_unit_animation_path, globals::scenario, {u.addr, u32(p.era()), globals::temp_str, u32(owner)});
 	const Animation a = u.animation();
@@ -343,7 +343,7 @@ Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_
 	direct_at<units::move>(c, depth, u, x, y);
 	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)))
 		method_at(c, depth, civ3_mp_forget_unit, globals::mp_object, {u32(u.id())});
-	import_at(c, depth, imports::SetCursor, {cursor});
+	civ3::platform_at<platform::input::set_cursor>(c, depth, cursor);
 	return u;
 }
 

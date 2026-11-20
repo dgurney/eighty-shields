@@ -3,6 +3,7 @@
 // queries twice over (a candidate's attack strength, the unit's defence, the
 // neighbour's tile); they are asked once.
 
+#include "platform/timer.h"
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
@@ -108,7 +109,7 @@ bool is_enemy(Cpu& c, int32_t player, const Unit& u) {
 bool sees(Cpu& c, const Unit& u, int32_t player) { return civ3::direct_at<civ3::units::is_visible_to>(c, depth, u, player, 1); }
 
 bool multiplayer(Cpu& c) { return static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer)); }
-uint32_t ticks(Cpu& c) { return civ3::call_import(c, civ3::imports::timeGetTime); }
+uint32_t ticks(Cpu& c) { return platform::timer::milliseconds(c); }
 
 // The animation of the unit that attacks, facing the unit it attacks: its
 // fortify animation first where it has one and is not fortified, then its

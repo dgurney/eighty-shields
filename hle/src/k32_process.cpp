@@ -1,5 +1,6 @@
 // KERNEL32: process, environment, modules, errors and diagnostics.
 
+#include "platform/lifetime.h"
 #include "platform/clock.h"
 #include "hle/hle.h"
 #include "hle/objects.h"
@@ -219,7 +220,7 @@ HLE_API("kernel32", IsBadCodePtr, 1) { return (rc::lookup_function(A(0)) || rc::
 
 HLE_API("kernel32", GetCurrentProcess, 0) { return CURRENT_PROCESS; }
 HLE_API("kernel32", GetCurrentThreadId, 0) { return rc::current_thread_id(); }
-HLE_API("kernel32", ExitProcess, 1) { rc::process_exit(A(0)); }
+HLE_API("kernel32", ExitProcess, 1) { platform::lifetime::terminate(c, A(0)); return 0; }
 
 HLE_API("kernel32", TerminateProcess, 2) {
 	if (A(0) == CURRENT_PROCESS) rc::process_exit(A(1));

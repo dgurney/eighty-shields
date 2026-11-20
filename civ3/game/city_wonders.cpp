@@ -6,6 +6,7 @@
 // The original reads the players' fields at their players_ globals, indexed
 // by the player, as the tester keeps them.
 
+#include "platform/timer.h"
 #include "platform/cp1252.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/civilization.h"
@@ -374,7 +375,7 @@ void wonder_movie_play(rc::Cpu& c, uint32_t self, int32_t building, City city) {
 	if (method_at(c, depth, civ3_text_reader_open, reader, {resolve(globals::str_pedia_icons), line}) == 0) {
 		rc::wr8(c.mem, line, 0);
 		const uint32_t text = method_at(c, depth, civ3_text_reader_read_line, reader);
-		platform::cp1252::copy_bounded(c, line, text, line_size);
+		civ3::platform_at<platform::cp1252::copy_bounded>(c, depth, line, text, line_size);
 		if (method_at(c, depth, civ3_pcx_read, surface, {resolve(line), 0, 0, 0x100, 1}) == 0) {
 			rc::wr32(c.mem, self + splash_icon, new_sprite());
 			whole(rd(self + splash_icon));
@@ -397,7 +398,7 @@ void wonder_movie_play(rc::Cpu& c, uint32_t self, int32_t building, City city) {
 	if (method_at(c, depth, civ3_text_reader_open, reader, {script, globals::str_wondersplash}) == 0) {
 		rc::wr8(c.mem, line, 0);
 		const uint32_t text = method_at(c, depth, civ3_text_reader_read_line, reader);
-		platform::cp1252::copy_bounded(c, line, text, line_size);
+		civ3::platform_at<platform::cp1252::copy_bounded>(c, depth, line, text, line_size);
 		rc::wr8(c.mem, globals::temp_str, 0);
 	}
 	call_at(c, depth, civ3_process_text_snippet, {line, globals::temp_str});
@@ -419,7 +420,7 @@ void wonder_movie_play(rc::Cpu& c, uint32_t self, int32_t building, City city) {
 	};
 	button(self + splash_eye_button, 0, 0x288, 0x21a, globals::wonder_splash_eye_sprite, self + splash_eye);
 	button(self + splash_close_button, 1, 0x2a6, 0x26c, globals::close_button_sprites, globals::close_button_sprites);
-	rc::wr32(c.mem, self + splash_started, import_at(c, depth, imports::timeGetTime));
+	rc::wr32(c.mem, self + splash_started, civ3::platform_at<platform::timer::milliseconds>(c, depth));
 	call_at(c, depth, civ3_play_sound_effect, {splash_sound});
 	method_at(c, depth, civ3_window_open, self, {0});
 	if (rc::rd8(c.mem, globals::game_setup_unknown_1a72)) {
@@ -495,11 +496,11 @@ int32_t wonder_movie_idle(Cpu& c, uint32_t self) {
 	constexpr uint32_t depth = 8;
 	call_at(c, depth, civ3_mp_poll);
 	if (!rc::rd8(c.mem, self + splash_faded) &&
-	    import_at(c, depth, imports::timeGetTime) - rc::rd32(c.mem, self + splash_started) > 0x50) {
+	    civ3::platform_at<platform::timer::milliseconds>(c, depth) - rc::rd32(c.mem, self + splash_started) > 0x50) {
 		Field<float> fade(c.mem, self + splash_fade);
 		fade = static_cast<float>(static_cast<double>(fade.get()) + 0.0625);
 		virtual_at(c, depth, self, Window::refresh);
-		rc::wr32(c.mem, self + splash_started, import_at(c, depth, imports::timeGetTime));
+		rc::wr32(c.mem, self + splash_started, civ3::platform_at<platform::timer::milliseconds>(c, depth));
 	}
 	return 1;
 }

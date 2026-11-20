@@ -5,6 +5,7 @@
 // (where the originals have a local) or the first argument's slot (where they
 // reuse it), and the calls that follow go below it.
 
+#include "platform/dialog.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text_layout.h"
 #include "civ3/override.h"
@@ -379,8 +380,7 @@ CIV3_THISCALL(surface_add_dropdown_spot, 6) {
 	const Surface surface(c, c.ecx);
 	surface.dropdown_count() += 1;
 	if (static_cast<int32_t>(surface.dropdown_count()) > 20)
-		return civ3::call_import(c, civ3::imports::MessageBoxA,
-		                         {0, civ3::globals::str_dropdown_limit, civ3::globals::str_warning, 0});
+		return platform::dialog::message(c, 0, civ3::globals::str_dropdown_limit, civ3::globals::str_warning, 0);
 	return static_cast<uint32_t>(civ3::direct<civ3::ui::region_map_add>(
 		c, civ3::RegionMap(c, surface.addr + Surface::dropdown_spots_at), static_cast<int32_t>(A(0)),
 		static_cast<int32_t>(A(1)), static_cast<int32_t>(A(2)), static_cast<int32_t>(A(3)), static_cast<int32_t>(A(4)),

@@ -385,7 +385,7 @@ CIV3_THISCALL(engine_sink_activate, 2) {
 		rc::wr32(c.mem, civ3::globals::hovered_window, 0);
 		rc::wr32(c.mem, civ3::globals::hovered_window2, 0);
 		if (!captured) return 0;
-		return civ3::call_import(c, civ3::imports::ClipCursor, {0});
+		return platform::input::confine_cursor(c, 0);
 	}
 	if (!captured) return 0;
 	return civ3::call_method(c, civ3_window_capture, captured, {civ3::globals::window_capture_state});

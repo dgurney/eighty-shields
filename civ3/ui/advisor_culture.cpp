@@ -1,5 +1,6 @@
 // The cultural advisor's screen (civ3/include/civ3/ui/advisor_culture.h).
 
+#include "platform/input.h"
 #include "civ3/ui/advisor_culture.h"
 
 #include "civ3/crt/runtime.h"
@@ -622,7 +623,7 @@ void culture_advisor_draw_map(rc::Cpu& c, Form self, bool redraw, int32_t x, int
 
 void culture_advisor_left_down(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	call_method(c, civ3_advisor_click, self.addr, {u32(x), u32(y)});
-	const bool shift = (call_import(c, imports::GetAsyncKeyState, {0x10}) >> 8 & 0xff) != 0;
+	const bool shift = (platform::input::asynchronous_key_state(c, 0x10) >> 8 & 0xff) != 0;
 	direct<culture_advisor_header_click>(c, self, x, y, shift);
 	const int32_t id = region_id_at(c, self, x, y);
 	if (id != -1 && id < static_cast<int32_t>(rows)) {

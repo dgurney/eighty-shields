@@ -1,5 +1,7 @@
 // The tech tree (civ3/include/civ3/ui/advisor_tree.h).
 
+#include "platform/input.h"
+#include "platform/timer.h"
 #include "civ3/crt/format.h"
 #include "civ3/ui/advisor_tree.h"
 
@@ -460,7 +462,7 @@ bool tech_tree_show(rc::Cpu& c, uint32_t self) {
 	call_method(c, civ3_tech_tree_sync_rows, self);
 	if (static_cast<int32_t>(call_virtual(c, self, advisor_slot)) != 6) {
 		call(c, civ3_play_sound_effect, {0x15});
-		rc::wr32(c.mem, self + F::opened_at, call_import(c, imports::timeGetTime));
+		rc::wr32(c.mem, self + F::opened_at, platform::timer::milliseconds(c));
 		rc::wr8(c.mem, self + F::quiet, 0);
 		call_method(c, civ3_advisor_advice, globals::advisor_words, {call_virtual(c, self, advisor_slot)});
 	}
@@ -632,7 +634,7 @@ void tech_tree_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 			return;
 		}
 		if (rdi(c, self + F::era) > shown(c, self).era()) return;
-		if (!(import_at(c, depth, imports::GetAsyncKeyState, {0x10}) >> 8 & 0xff)) clear_goals(c, self);
+		if (!(civ3::platform_at<platform::input::asynchronous_key_state>(c, depth, 0x10) >> 8 & 0xff)) clear_goals(c, self);
 		tech_row_queue(c, rd(c, self + F::rows) + tech * R::size, self + F::queued, rd(c, self + F::ring));
 		method_at(c, depth, civ3_window_refresh, globals::advisors);
 		return;
@@ -690,7 +692,7 @@ void tech_tree_right_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	const auto hit = static_cast<int32_t>(call_method(c, civ3_tech_tree_hit, self, {u32(x), u32(y)}));
 	if (hit == -1) return;
 	const uint32_t tech = u32(hit);
-	if ((call_import(c, imports::GetAsyncKeyState, {0x10}) >> 8 & 0xff) && debugging(c)) {
+	if ((platform::input::asynchronous_key_state(c, 0x10) >> 8 & 0xff) && debugging(c)) {
 		const Player me = shown(c, self);
 		if (static_cast<uint8_t>(call_method(c, civ3_player_has_tech, me.addr, {tech}))) return;
 		call_method(c, civ3_player_unlock_technology, me.addr, {tech, 0, 1, 1});
@@ -760,7 +762,7 @@ void tech_tree_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 				char digits[12];
 				*std::to_chars(digits, digits + sizeof digits - 1, hit).ptr = 0;
 				append(c, globals::temp_str, digits);
-				rc::wr32(c.mem, self + F::opened_at, call_import(c, imports::timeGetTime));
+				rc::wr32(c.mem, self + F::opened_at, platform::timer::milliseconds(c));
 				rc::wr8(c.mem, self + F::quiet, 0);
 				call_method(c, civ3_advisor_say_key, globals::advisor_words, {call_virtual(c, self, advisor_slot), globals::temp_str});
 				call_method(c, civ3_window_refresh, self);

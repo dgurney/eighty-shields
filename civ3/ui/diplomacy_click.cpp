@@ -1,5 +1,6 @@
 // The diplomacy screen's clicks (civ3/include/civ3/ui/diplomacy_click.h).
 
+#include "platform/timer.h"
 #include "civ3/ui/diplomacy_click.h"
 
 #include <climits>
@@ -1299,7 +1300,7 @@ void diplomacy_form_handle_left_click(rc::Cpu& c, DiplomacyForm self, int32_t x,
 	// The advisor's words stand anew.
 	self.advice_shade() = 0;
 	self.advice_fades() = 0;
-	self.advice_time() = import_at(c, depth, imports::timeGetTime);
+	self.advice_time() = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 	const Click click{c, self, x, y};
 	if (!click.run()) return;
 	click.click_expression();

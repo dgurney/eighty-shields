@@ -2,6 +2,7 @@
 // (civ3/include/civ3/ui/main_screen.h): the units of a transport's tile or of
 // a tile woken, the tile's idle units fortified, and a city abandoned.
 
+#include "platform/timer.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
@@ -134,7 +135,7 @@ void main_screen_fortify_all(rc::Cpu& c, MainScreen self, int32_t of) {
 			if (in_battle(c, depth, u)) return false;
 			// The animation's time, taken with -1 already pushed as its last
 			// argument, as the original has it.
-			const uint32_t now = import_at(c, depth + 4, imports::timeGetTime);
+			const uint32_t now = civ3::platform_at<platform::timer::milliseconds>(c, depth + 4);
 			method_at(c, depth, civ3_mp_send_unit_animation, globals::mp_object,
 			          {u.addr, fortify_animation, 0xffffffff, 0, 0xffffffff, 0xffffffff, 0xffffffff, 0, now, 0xffffffff});
 			method_at(c, depth, civ3_unit_set_state, u.addr, {u32(fortified)});

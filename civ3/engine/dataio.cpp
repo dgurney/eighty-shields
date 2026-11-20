@@ -4,6 +4,9 @@
 // and its error message. Every record of a saved game and a scenario goes
 // through them.
 
+#include "civ3/view.h"
+#include "platform/dialog.h"
+#include "platform/process.h"
 #include "civ3/crt/format.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/override.h"
@@ -29,7 +32,7 @@ CIV3_THISCALL(dataio_construct, 0) {
 	io.size() = 0;
 	io.reserved() = 0;
 	io.fourcc() =
-		civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_xxxx, DataIO::mmio_toupper});
+		civ3::record_code(c.mem + civ3::globals::str_xxxx, true);
 	return io.addr;
 }
 
@@ -101,7 +104,7 @@ CIV3_THISCALL(dataio_read, 1) {
 	const uint32_t block = io.block_begin().get();
 	if (!block) return 0;
 	if (io.fourcc() != rc::rd32(c.mem, bytes)) {
-		civ3::call_import(c, civ3::imports::OutputDebugStringA, {civ3::globals::str_fourcc_mismatch});
+		platform::process::debug_output(c, civ3::globals::str_fourcc_mismatch);
 		civ3::call_method(c, civ3_dataio_fail, io.addr, {0, DataIO::out_of_sync});
 		return 0;
 	}
@@ -131,8 +134,7 @@ CIV3_THISCALL(dataio_fail, 2) {
 	                                                       : civ3::globals::str_system_error;
 	civ3::crt::format(c, text, format, civ3::crt::string_arg(c, name));
 	io.last_error() = static_cast<int32_t>(error);
-	return civ3::import_at(c, depth, civ3::imports::MessageBoxA,
-	                       {no_window, text, civ3::globals::str_dataio_error, mb_ok});
+	return civ3::platform_at<platform::dialog::message>(c, depth, no_window, text, civ3::globals::str_dataio_error, mb_ok);
 }
 
 // The record's size with its header (the vtable's record_size in the classes

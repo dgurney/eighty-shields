@@ -10,6 +10,7 @@
 // player's address where it has one; the hand-written code does the same,
 // as the tester keeps the two apart.
 
+#include "platform/process.h"
 #include "platform/input.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/game_rules.h"
@@ -227,10 +228,10 @@ void interturn(rc::Cpu& c) {
 	constexpr uint32_t depth = 0xc;
 	const Game game = the_game(c);
 	method_at(c, depth, civ3_window_refresh, globals::main_gui);
-	const uint32_t cursor = platform::input::cursor(c);
-	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
+	const uint32_t cursor = civ3::platform_at<platform::input::cursor>(c, depth);
+	civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::platform_at<platform::input::load_cursor>(c, depth, 0, idc_wait));
 	const auto done = [&] {
-		import_at(c, depth, imports::SetCursor, {cursor});
+		civ3::platform_at<platform::input::set_cursor>(c, depth, cursor);
 		// From the entry esp, as the original's tail jump to it.
 		call_at(c, 0, civ3_pump_messages);
 	};
@@ -287,7 +288,7 @@ void interturn(rc::Cpu& c) {
 		if (era() >= later_era && direct_at<history::years_since>(c, depth, book) >= later_years)
 			method_at(c, depth, civ3_history_book_show, book.addr);
 	}
-	import_at(c, depth, imports::OutputDebugStringA, {globals::str_city_net_update});
+	civ3::platform_at<platform::process::debug_output>(c, depth, globals::str_city_net_update);
 	method_at(c, depth, civ3_trade_net_recompute_city_connections, globals::trade_net, {1});
 	direct_at<power_ranking>(c, depth, game);
 	direct_at<score::update_averages>(c, depth, game);
@@ -635,7 +636,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 	const auto cursor = [&] {
 		Field<uint8_t> busy{c.mem, globals::cursor_busy_flag};
 		if (busy || method_at(c, depth, civ3_window_shown, globals::cursor_object) != 0) {
-			import_at(c, depth, imports::SetCursor, {Field<uint32_t>(c.mem, globals::cursor_handle)});
+			civ3::platform_at<platform::input::set_cursor>(c, depth, Field<uint32_t>(c.mem, globals::cursor_handle));
 			busy = 0;
 		}
 		method_at(c, depth, civ3_form_reset, globals::cursor_object);

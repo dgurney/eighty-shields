@@ -14,8 +14,9 @@ namespace platform::process {
 uint32_t lock_instance(rc::Cpu& c, uint32_t name, bool& running);
 // The lock let go (ReleaseMutex), which does nothing where this copy does
 // not hold it.
-void unlock_instance(rc::Cpu& c, uint32_t handle);
+uint32_t unlock_instance(rc::Cpu& c, uint32_t handle);
 // The command line, a guest string that stays.
+void make_guid(rc::Cpu& c, uint32_t destination);
 uint32_t command_line(rc::Cpu& c);
 // A text for the debugger (OutputDebugStringA).
 void debug_output(rc::Cpu& c, uint32_t text);

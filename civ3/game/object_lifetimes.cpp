@@ -6,6 +6,7 @@
 // originals' exception registrations are left out, as everywhere
 // ("Hand-written functions" in docs/ARCHITECTURE.md).
 
+#include "civ3/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/city.h"
@@ -614,7 +615,7 @@ CIV3_THISCALL(espionage_construct, 1) {
 	e.io().vtable() = globals::espionage_base_vtable;
 	e.owner() = -1;
 	e.kind() = static_cast<int32_t>(A(0));
-	e.io().fourcc() = call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_espn, DataIO::mmio_toupper});
+	e.io().fourcc() = civ3::record_code(c.mem + globals::str_espn, true);
 	call_method(c, civ3_dataio_set_block, e.addr, {e.owner().addr, e.cost().addr, 4});
 	return e.addr;
 }

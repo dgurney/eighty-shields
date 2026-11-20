@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <cstring>
 #include <initializer_list>
+#include <utility>
 
 #ifdef CIV3_TESTER
 // The bottom of the stack that the running test's esp is in, which the

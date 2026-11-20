@@ -15,6 +15,7 @@
 // host's (docs/ARCHITECTURE.md, "Native functions"); the string copies and
 // lstrcpynA, which the originals inline or import, are written out here.
 
+#include "platform/input.h"
 #include "civ3/game/save.h"
 
 #include "civ3/engine/file_dialog.h"
@@ -116,7 +117,7 @@ bool windows_file_box(rc::Cpu& c, uint32_t depth) {
 // The cursor back to the game's, which a long task's leaves busy.
 void restore_cursor(rc::Cpu& c, uint32_t depth) {
 	if (rd8(c, globals::cursor_busy_flag) || civ3::method_at(c, depth, civ3_window_shown, globals::cursor_object)) {
-		civ3::import_at(c, depth, civ3::imports::SetCursor, {rd32(c, globals::cursor_handle)});
+		civ3::platform_at<platform::input::set_cursor>(c, depth, rd32(c, globals::cursor_handle));
 		wr8(c, globals::cursor_busy_flag, 0);
 	}
 	civ3::method_at(c, depth, civ3_form_reset, globals::cursor_object);

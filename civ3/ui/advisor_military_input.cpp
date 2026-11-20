@@ -1,6 +1,7 @@
 // The military advisor's input, its menus and its making
 // (civ3/include/civ3/ui/advisor_military.h).
 
+#include "platform/input.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
@@ -149,7 +150,7 @@ void reset_row_scrolls(rc::Cpu& c, uint32_t self) {
 void military_advisor_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x14;
 	method_at(c, depth, civ3_tooltip_hide, self);
-	const uint32_t key = import_at(c, depth, imports::GetAsyncKeyState, {0x10});
+	const uint32_t key = civ3::platform_at<platform::input::asynchronous_key_state>(c, depth, 0x10);
 	const auto shown = [&](uint32_t bar) { return method_at(c, depth, civ3_window_shown, self + bar) != 0; };
 	const auto refresh = [&] { virtual_at(c, depth, self, Window::refresh); };
 	const bool left = x < 0x200;

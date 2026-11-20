@@ -4,6 +4,7 @@
 // original asks some queries again (a unit's hit
 // points, the screen player's sight of a tile); those are asked once.
 
+#include "platform/timer.h"
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/fighter.h"
@@ -260,7 +261,7 @@ bool retreat(rc::Cpu& c, Unit u, int32_t direction) {
 		};
 		const uint8_t facing = u.animation().unknown_111();
 		if (multiplayer(c)) {
-			const uint32_t now = call_import(c, imports::timeGetTime);
+			const uint32_t now = platform::timer::milliseconds(c);
 			mp::queue_move(c, u.id(), from_x, from_y, step(), facing, now);
 		} else {
 			call_method(c, civ3_unit_animate_move, u.addr,

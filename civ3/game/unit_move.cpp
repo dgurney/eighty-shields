@@ -14,6 +14,8 @@
 // queries again (whether the game is a network one, the screen player's
 // sight of a tile, a unit's strengths); those are asked once.
 
+#include "platform/process.h"
+#include "platform/timer.h"
 #include "platform/input.h"
 #include "civ3/engine/animation.h"
 #include "civ3/game/animation_queue.h"
@@ -568,7 +570,7 @@ int32_t attack(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player, int32_t
 	}
 	rc::wr32(c.mem, target, 0);
 	method_at(c, depth, civ3_unit_choose_stealth_target, u.addr, {u32(player), u32(x), u32(y), 1, target});
-	if (rc::rd32(c.mem, target)) import_at(c, depth, imports::OutputDebugStringA, {globals::str_assassin_target});
+	if (rc::rd32(c.mem, target)) civ3::platform_at<platform::process::debug_output>(c, depth, globals::str_assassin_target);
 	if (direct_at<fighter::fight>(c, depth, the_fighter(c), u, direction, Unit{c, rc::rd32(c.mem, target)}))
 		return direct_at<after_win>(c, depth, u, x, y, player);
 	if (minus(direct_at<max_hit_points>(c, depth, u), u.damage()) <= 0) {
@@ -891,8 +893,8 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 				follow |= prefs() >> follow_bit & 1;
 			}
 		}
-		const bool caps = (platform::input::key_state(c, vk_capital) & 1) != 0;
-		const bool shift = (import_at(c, depth, imports::GetAsyncKeyState, {vk_shift}) >> 8 & 0xff) != 0;
+		const bool caps = (civ3::platform_at<platform::input::key_state>(c, depth, vk_capital) & 1) != 0;
+		const bool shift = (civ3::platform_at<platform::input::asynchronous_key_state>(c, depth, vk_shift) >> 8 & 0xff) != 0;
 		if (shift != caps) follow &= ~0xffu;
 		if (u.group_move()) {
 			const uint32_t vector = u.escorters().addr + 0x24;
@@ -922,7 +924,7 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 					method_at(c, depth, civ3_unit_animate_move, u.addr, {u32(x), u32(y), u32(direction), follow, 0});
 				else
 					mp::queue_move(c, u.id(), x, y, direction, static_cast<uint8_t>(follow),
-					               import_at(c, depth, imports::timeGetTime));
+					               civ3::platform_at<platform::timer::milliseconds>(c, depth));
 			}
 			u.unknown_1dc() = 0;
 			u.unknown_24f() = 0;
@@ -1134,8 +1136,8 @@ int32_t teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad) {
 			prefs();
 		}
 	}
-	platform::input::key_state(c, vk_capital);
-	import_at(c, inner, imports::GetAsyncKeyState, {vk_shift});
+	civ3::platform_at<platform::input::key_state>(c, inner, vk_capital);
+	civ3::platform_at<platform::input::asynchronous_key_state>(c, inner, vk_shift);
 	if (u.group_move()) {
 		const uint32_t vector = u.escorters().addr + 0x24;
 		for (uint32_t k = 0; k < method_at(c, inner, civ3_int_vector_size, vector); ++k) {

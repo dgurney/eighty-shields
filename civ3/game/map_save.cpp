@@ -1,6 +1,7 @@
 // The map's WRLD record of a save: its DataIO's (the map's world_record's)
 // slots that write and read it, part by part, through the DataIO's block.
 
+#include "civ3/view.h"
 #include "civ3/game/continents.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
@@ -140,7 +141,7 @@ uint32_t world_record_size(Cpu& c, DataIO io) {
 	copy.vtable() = globals::tile_vtable;
 	copy.io().vtable() = globals::tile_dataio_vtable;
 	copy.effect() = 0;
-	copy.io().fourcc() = call_import(c, imports::mmioStringToFOURCCA, {globals::str_tile, DataIO::mmio_toupper});
+	copy.io().fourcc() = civ3::record_code(c.mem + globals::str_tile, true);
 	if (const uint16_t count = m.tile_count()) {
 		copy.effect() = tile_of(c, m, static_cast<uint16_t>(count - 1)).effect().get();
 		n += count * call_method(c, civ3_tile_record_size, copy.io().addr);

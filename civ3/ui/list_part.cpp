@@ -5,6 +5,7 @@
 // The original inlines the name list's clear in each of its functions: its
 // rows' items and nodes are deleted through their virtual bases' deleting
 // destructors, after the list's slot 4 frees an item's name.
+#include "platform/input.h"
 #include "civ3/ui/list_part.h"
 
 #include "civ3/crt/runtime.h"
@@ -242,7 +243,7 @@ CIV3_ADAPTER(choice_list_add, civ3::ui::choice_list_add);
 
 // The scroll bars' width, the system's (SM_CYHSCROLL), at startup.
 CIV3_CDECL(scroll_bar_width_init) {
-	const uint32_t width = civ3::call_import(c, civ3::imports::GetSystemMetrics, {3});
+	const uint32_t width = platform::input::metric(c, 3);
 	rc::wr32(c.mem, civ3::globals::scroll_bar_width, width);
 	return width;
 }

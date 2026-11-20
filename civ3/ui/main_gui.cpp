@@ -7,6 +7,7 @@
 // each, even for black, which answers 0 (jgl/include/jgl/surface.h,
 // SurfaceFormat).
 
+#include "platform/timer.h"
 #include "platform/input.h"
 #include <algorithm>
 #include <array>
@@ -282,7 +283,7 @@ void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button) {
 		virtual_at(c, 0, advisors, Window::run, {0, 0, 0});
 		if (const uint32_t k = key) {
 			const uint32_t window = call_virtual(c, rc::rd32(c.mem, globals::jgl), jgl_object::window);
-			call_import(c, imports::PostMessageA, {window, 0x100, k, 0});
+			platform::timer::post(c, window, 0x100, k, 0);
 			key = 0;
 		}
 		return;
@@ -921,8 +922,8 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 		                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + 0x88)}));
 	} else {
 		if (mp.clock_started()) {
-			mp.clock() = mp.clock() + static_cast<int32_t>(import_at(c, depth, imports::timeGetTime) - mp.clock_started());
-			mp.clock_started() = import_at(c, depth, imports::timeGetTime);
+			mp.clock() = mp.clock() + static_cast<int32_t>(civ3::platform_at<platform::timer::milliseconds>(c, depth) - mp.clock_started());
+			mp.clock_started() = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 		}
 		const int32_t total = mp.clock() / 1000;
 		const int32_t seconds = total % 60, hours = total / 60 / 60, minutes = total / 60 % 60;
@@ -1327,8 +1328,8 @@ void main_gui_place_boxes(rc::Cpu& c, MainGui self) {
 void main_gui_open_progress(rc::Cpu& c, MainGui self, int32_t steps, uint32_t rect, uint32_t font) {
 	constexpr uint32_t depth = 0xc;
 	constexpr uint32_t text_color = 0x60c, bar_color = 0x604, fill = 0x610, frame = 0x574;
-	self.saved_cursor() = platform::input::cursor(c);
-	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, 0x7f02})});
+	self.saved_cursor() = civ3::platform_at<platform::input::cursor>(c, depth);
+	civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::platform_at<platform::input::load_cursor>(c, depth, 0, 0x7f02));
 	if (!self.boxes_placed()) direct_at<main_gui_place_boxes>(c, depth, self);
 	if (!font) font = call_at(c, depth, civ3_font_get, {0xc, 1, 0});
 	const uint32_t progress = self.addr + offsetof(MainGuiLayout, progress);
@@ -1560,7 +1561,7 @@ CIV3_THISCALL(main_gui_draw_messages, 0) {
 		const int32_t next = gui.next_message();
 		for (int32_t k = next == 0xb ? 0 : next + 1; k != gui.next_message(); k = k == 0xb ? 0 : k + 1) {
 			const uint32_t time = gui.message_time()[u32(k)];
-			if (civ3::import_at(c, depth, civ3::imports::timeGetTime) - time > 0x36b0) {
+			if (civ3::platform_at<platform::timer::milliseconds>(c, depth) - time > 0x36b0) {
 				if (static_cast<int32_t>(time) > 0) {
 					civ3::method_at(c, depth, civ3_form_fill_area, self, {box, clear_of(own_jgl())});
 					civ3::method_at(c, depth, civ3_form_fill_area, civ3::globals::turn_window, {box, turn_clear});

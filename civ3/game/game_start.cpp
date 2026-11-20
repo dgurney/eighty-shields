@@ -398,8 +398,8 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 	const Scenario s = the_scenario(c);
 	const Game game = the_game(c);
 	const Map map = the_map(c);
-	const uint32_t saved = platform::input::cursor(c);
-	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
+	const uint32_t saved = civ3::platform_at<platform::input::cursor>(c, depth);
+	civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::platform_at<platform::input::load_cursor>(c, depth, 0, idc_wait));
 	save_major(c) = current_save_major;
 	save_minor(c) = current_save_minor;
 	const bool started = Field<uint8_t>(c.mem, globals::cursor_busy_flag) == 0;
@@ -588,12 +588,12 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 	if (started) {
 		Field<uint8_t> busy{c.mem, globals::cursor_busy_flag};
 		if (busy || method_at(c, depth, civ3_window_shown, globals::cursor_object) != 0) {
-			import_at(c, depth, imports::SetCursor, {Field<uint32_t>(c.mem, globals::cursor_handle)});
+			civ3::platform_at<platform::input::set_cursor>(c, depth, Field<uint32_t>(c.mem, globals::cursor_handle));
 			busy = 0;
 		}
 		method_at(c, depth, civ3_form_reset, globals::cursor_object);
 	}
-	import_at(c, depth, imports::SetCursor, {saved});
+	civ3::platform_at<platform::input::set_cursor>(c, depth, saved);
 }
 
 } // namespace civ3::game

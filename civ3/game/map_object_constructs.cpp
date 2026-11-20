@@ -4,6 +4,7 @@
 // the block from 0x20: three dwords, an airbase's four, the last a byte
 // that it clears, and a victory location's last -1.
 
+#include "civ3/view.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/id_list.h"
 #include "civ3/override.h"
@@ -21,7 +22,7 @@ uint32_t construct(rc::Cpu& c, uint32_t depth, uint32_t vtable, uint32_t item_vt
 	rc::wr32(c.mem, self + civ3::IdList::item_base, civ3::globals::list_item_vtable);
 	io.vtable() = vtable;
 	rc::wr32(c.mem, self + civ3::IdList::item_base, item_vtable);
-	io.fourcc() = civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {fourcc, DataIO::mmio_toupper});
+	io.fourcc() = civ3::record_code(c.mem + fourcc, true);
 	io.set_block(c, self + 0x20, self + last, 4);
 	return self;
 }

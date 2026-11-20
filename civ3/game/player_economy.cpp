@@ -10,6 +10,7 @@
 // is the gold, split anew at each change by timeGetTime, which the
 // original calls at each split.
 
+#include "platform/timer.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/difficulty.h"
 #include "civ3/game/biq/government.h"
@@ -190,7 +191,7 @@ void set_treasury(rc::Cpu& c, Player p, int32_t amount) { set_gold(c, p, amount)
 
 void split_treasury(rc::Cpu& c, uint32_t depth, Field<int32_t> key, Field<int32_t> rest, int32_t total) {
 	if (total < 0) total = 0;
-	const uint32_t time = civ3::import_at(c, depth, civ3::imports::timeGetTime);
+	const uint32_t time = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 	const int32_t k = total > 0 ? minus(static_cast<int32_t>(time % u32(total)), split_offset)
 	                            : minus(static_cast<int32_t>(time % split_none), split_none_offset);
 	key = k;

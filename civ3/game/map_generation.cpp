@@ -11,6 +11,7 @@
 // stay at the original's places below the entry esp, where their addresses
 // are passed on, and the calls go below them.
 
+#include "platform/timer.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map_generation.h"
 #include "civ3/override.h"
@@ -153,7 +154,7 @@ int32_t fill(Cpu& c, NoiseMap n, int32_t width, int32_t height, int32_t frequenc
 	n.width() = width;
 	n.height() = height;
 	n.flags() = flags;
-	n.random().state() = seed ? u32(seed) : call_import(c, imports::timeGetTime);
+	n.random().state() = seed ? u32(seed) : platform::timer::milliseconds(c);
 	n.scale_x() = x87(c, 128.0, '/', static_cast<double>(n.width().get()));
 	n.scale_y() = x87(c, 64.0, '/', static_cast<double>(n.height().get()));
 	// The coarsest level, whose cells are 2^level apart. The original tests

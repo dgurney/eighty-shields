@@ -11,6 +11,7 @@
 // differences). Where the originals set a vtable that the next store replaces
 // (the destructors') or that is the object's already, they are left out.
 
+#include "platform/dialog.h"
 #include "platform/sync.h"
 #include "platform/guest_rect.h"
 #include "jgl/object.h"
@@ -159,8 +160,7 @@ uint32_t create(rc::Cpu& c, Surface self, int32_t width, int32_t height, int32_t
 		const uint32_t error = civ3::import_at(c, message_size, imports::GetLastError);
 		civ3::import_at(c, message_size, imports::FormatMessageA,
 		                {from_system, 0, error, lang_user_default, message, message_size, 0});
-		civ3::import_at(c, message_size, imports::MessageBoxA,
-		                {0, globals::str_draw_buffer_failed, globals::str_fatal_error, mb_iconwarning});
+		civ3::platform_at<platform::dialog::message>(c, message_size, 0, globals::str_draw_buffer_failed, globals::str_fatal_error, mb_iconwarning);
 		civ3::call(c, jgl_crt_exit, {4});
 	}
 	self.old_bitmap() = civ3::call_import(c, imports::SelectObject, {self.dc(), bitmap});

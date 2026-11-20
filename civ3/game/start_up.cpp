@@ -1,5 +1,6 @@
 // The scenario's start-up (civ3/include/civ3/game/start_up.h).
 
+#include "platform/input.h"
 #include "civ3/game/start_up.h"
 
 #include "civ3/crt/runtime.h"
@@ -55,7 +56,7 @@ bool scenario_start_up(rc::Cpu& c, Scenario self) {
 	if (direct<install::startup_init>(c)) return true;
 	direct<prefs::read_setup>(c, 0);
 	self.map_zoomed() = direct<prefs::read_int>(c, gaddr<const char>(globals::str_map_zoom), 0, 0) != 0;
-	if (!(call_import(c, imports::GetAsyncKeyState, {vk_shift}) & key_down) &&
+	if (!(platform::input::asynchronous_key_state(c, vk_shift) & key_down) &&
 	    direct<prefs::read_int>(c, gaddr<const char>(globals::str_no_sound), 0, 0) == 0)
 		call_method(c, civ3_sound_set_up, globals::sound_system);
 	direct<ui::main_screen_init>(c, MainScreen(c, globals::main_screen));

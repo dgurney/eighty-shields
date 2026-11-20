@@ -5,6 +5,7 @@
 // realloc and free, and in the arena's allocation the message it shows
 // before it ends the process.
 
+#include "platform/dialog.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
 #include "civ3/override.h"
@@ -27,7 +28,7 @@ constexpr uint32_t out_of_heap = 3;
 
 // Shows `message` and ends the process, as both allocation failures do.
 [[noreturn]] void abort_with(rc::Cpu& c, uint32_t message, uint32_t caption) {
-	civ3::call_import(c, civ3::imports::MessageBoxA, {no_window, message, caption, mb_ok});
+	platform::dialog::message(c, no_window, message, caption, mb_ok);
 	civ3::call(c, civ3_exit, {out_of_heap});
 	rc::trap(c, rc::rd32(c.mem, c.esp), "exit returned");
 }

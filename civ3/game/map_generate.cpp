@@ -12,6 +12,7 @@
 // original's does: its explode work buffer, which the heap keeps after it,
 // holds addresses of that frame.
 
+#include "platform/timer.h"
 #include "platform/input.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
@@ -287,12 +288,12 @@ void generate(Cpu& c, Map map, int32_t seed, bool several_people, int32_t seafar
 // A game of several people is a multiplayer game or a hotseat one.
 void generate_world(Cpu& c, Map map, int32_t seed, int32_t seafaring) {
 	constexpr uint32_t depth = 0x18;
-	const uint32_t saved = platform::input::cursor(c);
-	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
+	const uint32_t saved = civ3::platform_at<platform::input::cursor>(c, depth);
+	civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::platform_at<platform::input::load_cursor>(c, depth, 0, idc_wait));
 	const bool started = Field<uint8_t>(c.mem, globals::cursor_busy_flag) == 0;
 	if (started) method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {generation_steps, 1, 0});
 	const bool several_people = static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0 || the_game(c).is_offline_mp() != 0;
-	if (seed == 0) seed = static_cast<int32_t>(import_at(c, depth, imports::timeGetTime));
+	if (seed == 0) seed = static_cast<int32_t>(civ3::platform_at<platform::timer::milliseconds>(c, depth));
 	direct_at<generate>(c, depth, map, seed, several_people, seafaring);
 	direct_at<mark_chokepoints>(c, depth, map);
 	progress(c, depth, map);
@@ -308,12 +309,12 @@ void generate_world(Cpu& c, Map map, int32_t seed, int32_t seafaring) {
 	if (started) {
 		Field<uint8_t> busy{c.mem, globals::cursor_busy_flag};
 		if (busy || method_at(c, depth, civ3_window_shown, globals::cursor_object) != 0) {
-			import_at(c, depth, imports::SetCursor, {Field<uint32_t>(c.mem, globals::cursor_handle)});
+			civ3::platform_at<platform::input::set_cursor>(c, depth, Field<uint32_t>(c.mem, globals::cursor_handle));
 			busy = 0;
 		}
 		method_at(c, depth, civ3_form_reset, globals::cursor_object);
 	}
-	import_at(c, depth, imports::SetCursor, {saved});
+	civ3::platform_at<platform::input::set_cursor>(c, depth, saved);
 }
 
 } // namespace civ3::map

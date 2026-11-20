@@ -1,5 +1,7 @@
 // The front end (civ3/include/civ3/ui/front_end.h).
 
+#include "platform/input.h"
+#include "platform/timer.h"
 #include "platform/cp1252.h"
 #include "platform/sync.h"
 #include "civ3/crt/format.h"
@@ -406,7 +408,7 @@ void player_setup_load_art(rc::Cpu& c, uint32_t self, uint8_t new_game) {
 	// The chosen civilization's leader, animated, but for random (the
 	// count).
 	if (get(0x2e18) < Field<int32_t>(c.mem, globals::scenario_civilization_count)) {
-		set(0x574, static_cast<int32_t>(import_at(c, depth, imports::timeGetTime)));
+		set(0x574, static_cast<int32_t>(civ3::platform_at<platform::timer::milliseconds>(c, depth)));
 		const LeaderArt art(c, f + 0xa30);
 		direct_at<leader_art_load>(c, depth, art, get(0x2e18), true, Field<int32_t>(c.mem, globals::player_setup_leader_era));
 		direct_at<leader_art_reset>(c, depth, art);
@@ -752,7 +754,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 	const uint32_t version_file =
 	    direct_at<paths::scenario_resolve>(c, depth, Scenario(c, globals::scenario), gaddr<const char>(globals::str_version_txt), true).addr;
 	if (!call_at(c, depth, civ3_text_open, {version_file, globals::str_remark}) && call_at(c, depth, civ3_text_read_line))
-		platform::cp1252::copy_bounded(c, globals::version_remark, call_at(c, depth, civ3_text_read_field), 0x100);
+		civ3::platform_at<platform::cp1252::copy_bounded>(c, depth, globals::version_remark, call_at(c, depth, civ3_text_read_field), 0x100);
 	method_at(c, depth, civ3_scenario_set_up, globals::scenario);
 	call_at(c, depth, civ3_labels_load);
 	const NewGame settings = the_new_game(c);
@@ -841,7 +843,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 		};
 		const auto mp_end = [&] { method_at(c, depth, civ3_mp_host_end, globals::mp_host); };
 		const auto clear_player_records = [&] { method_at(c, depth, civ3_mp_player_records_clear, globals::mp_session); };
-		const auto leave = [&] { platform::sync::destroy(c, globals::mp_lock); };
+		const auto leave = [&] { civ3::platform_at<platform::sync::destroy>(c, depth, globals::mp_lock); };
 		// One of the network's messages (kicked, cancelled, full, a bad
 		// version) in the game's popup.
 		const auto message = [&](int32_t r) {
@@ -874,7 +876,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {same ? 0x23u : 0x16u, 1, 0});
 			again = load_default(0) || new_game(2);
 			if (rc::rd8(c.mem, globals::cursor_busy_flag) || method_at(c, depth, civ3_window_shown, globals::cursor_object)) {
-				import_at(c, depth, imports::SetCursor, {rc::rd32(c.mem, globals::cursor_handle)});
+				civ3::platform_at<platform::input::set_cursor>(c, depth, rc::rd32(c.mem, globals::cursor_handle));
 				rc::wr8(c.mem, globals::cursor_busy_flag, 0);
 			}
 			method_at(c, depth, civ3_form_reset, globals::cursor_object);
@@ -929,7 +931,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			rc::wr32(c.mem, globals::map_civ_count, mp_setup::slots);
 			mp_setup::clear_slots(c);
 			rc::wr8(c.mem, globals::mp_lock_held, 1);
-			platform::sync::initialize(c, globals::mp_lock);
+			civ3::platform_at<platform::sync::initialize>(c, depth, globals::mp_lock);
 			if (!rc::rd8(c.mem, globals::mp_join_pending)) {
 				// The game's type: on the Internet or a LAN (Location 1, 0),
 				// hotseat (3) or by e-mail (4).
