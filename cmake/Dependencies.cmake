@@ -84,7 +84,7 @@ else()
 	include(cmake/FFmpeg.cmake)
 endif()
 
-# Dear ImGui: the debug overlay (hle/include/hle/overlay.h), with its SDL3
+# Dear ImGui: the debug overlay (platform/include/platform/host/overlay.h), with its SDL3
 # platform backend and the SDL_GPU and SDL_Renderer backends the presenters
 # draw it with.
 option(CIV3_DEBUG_OVERLAY "Build the debug overlay (Dear ImGui), opened with the key left of 1" ON)

@@ -36,7 +36,7 @@ fn boolean(pops: i64) -> Vec<String> {
 const MESSAGES: [i64; 8] = [0x000f, 0x0100, 0x0102, 0x0113, 0x0200, 0x0201, 0x0401, 0x0402];
 
 /// The display's sizes that EnumDisplaySettingsA describes: the HLE's modes
-/// (hle/src/display.cpp, init: the classic ones and the desktop's) and two desktops.
+/// (platform/src/display.cpp, init: the classic ones and the desktop's) and two desktops.
 const SIZES: [(i64, i64); 8] =
     [(640, 480), (800, 600), (1024, 768), (1152, 864), (1280, 1024), (1600, 1200), (1920, 1080), (2560, 1440)];
 

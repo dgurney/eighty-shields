@@ -1401,74 +1401,74 @@ why = "a byte of the main screen (+0x2fac4), 0 as it is made, which its writers 
 ["main_screen_left_down:s0"]
 lo = 0
 hi = 8191
-why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
 ["main_screen_left_down:s1"]
 lo = 0
 hi = 8191
-why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
 ["main_screen_left_up:s0"]
 lo = 0
 hi = 8191
-why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
 ["main_screen_left_up:s1"]
 lo = 0
 hi = 8191
-why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
 ["main_screen_left_double_click:s0"]
 lo = 0
 hi = 8191
-why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
 ["main_screen_left_double_click:s1"]
 lo = 0
 hi = 8191
-why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
 ["main_screen_right_up:s0"]
 lo = 0
 hi = 8191
-why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
 ["main_screen_right_up:s1"]
 lo = 0
 hi = 8191
-why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
 ["main_screen_middle_up:s0"]
 lo = 0
 hi = 8191
-why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
 ["main_screen_middle_up:s1"]
 lo = 0
 hi = 8191
-why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
 ["main_screen_mouse_move:s0"]
 lo = 0
 hi = 8191
-why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
 ["main_screen_mouse_move:s1"]
 lo = 0
 hi = 8191
-why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
 ["main_menu_click:s0"]
 lo = 0
 hi = 8191
 evidence = [0x004eb20b, 0x004eb1d0, 0x00604b10, 0x0056bf90]
-why = "main_screen_left_up's x, passed on unchanged while the main menu shows (civ3/ui/main_screen_mouse.cpp, 0x004eb20b): the mouse's on the screen, which the platform clamps to it (hle/src/display.cpp, window_to_screen), up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+why = "main_screen_left_up's x, passed on unchanged while the main menu shows (civ3/ui/main_screen_mouse.cpp, 0x004eb20b): the mouse's on the screen, which the platform clamps to it (platform/src/display.cpp, window_to_screen), up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
 ["main_menu_click:s1"]
 lo = 0
 hi = 8191
 evidence = [0x004eb20b, 0x004eb1d0, 0x00604b10, 0x0056bf90]
-why = "main_screen_left_up's y, passed on unchanged while the main menu shows (civ3/ui/main_screen_mouse.cpp, 0x004eb20b): the mouse's on the screen, which the platform clamps to it (hle/src/display.cpp, window_to_screen), up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+why = "main_screen_left_up's y, passed on unchanged while the main menu shows (civ3/ui/main_screen_mouse.cpp, 0x004eb20b): the mouse's on the screen, which the platform clamps to it (platform/src/display.cpp, window_to_screen), up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
 ["main_screen_draw_goto_marker:s0"]
 lo = -2147483648
@@ -6282,12 +6282,12 @@ why = "not read: 0x0058b8e0 pops its one argument and reads it not"
 ["game_popup_mouse_move:s0"]
 lo = -8191
 hi = 8191
-why = "the mouse's x relative to the popup, which the window's input gives from a screen point the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp), less the popup's place on it"
+why = "the mouse's x relative to the popup, which the window's input gives from a screen point the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp), less the popup's place on it"
 
 ["game_popup_mouse_move:s1"]
 lo = -8191
 hi = 8191
-why = "the mouse's y relative to the popup, which the window's input gives from a screen point the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp), less the popup's place on it"
+why = "the mouse's y relative to the popup, which the window's input gives from a screen point the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp), less the popup's place on it"
 
 ["map_list_destroy_range:s0"]
 lo = -2147483648
@@ -6349,13 +6349,13 @@ why = "the trait's index, from callers through the civilization's vtable (its sl
 lo = 0
 hi = 8191
 evidence = [0x004ead4d, 0x004eab10, 0x00604b10, 0x0056bf90]
-why = "the mouse's x on the screen, which main_screen_city_box_at (0x004ead4d) passes from its callers, the main screen's left down and right up (civ3/ui/main_screen_mouse.cpp), whose point the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's x on the screen, which main_screen_city_box_at (0x004ead4d) passes from its callers, the main screen's left down and right up (civ3/ui/main_screen_mouse.cpp), whose point the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
 ["city_hud_icon_at:s1"]
 lo = 0
 hi = 8191
 evidence = [0x004ead4d, 0x004eab10, 0x00604b10, 0x0056bf90]
-why = "the mouse's y on the screen, which main_screen_city_box_at (0x004ead4d) passes from its callers, the main screen's left down and right up (civ3/ui/main_screen_mouse.cpp), whose point the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's y on the screen, which main_screen_city_box_at (0x004ead4d) passes from its callers, the main screen's left down and right up (civ3/ui/main_screen_mouse.cpp), whose point the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
 ["city_hud_icon_at:s2"]
 mask = 0xFFFFFFFF
@@ -6541,12 +6541,12 @@ why = "the picture's height: the scenario screen's map (civ3/ui/scenario_screen.
 ["main_screen_city_box_at:s0"]
 lo = 0
 hi = 8191
-why = "the mouse's x on the screen that the main screen's left down and right up pass (civ3/ui/main_screen_mouse.cpp), which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's x on the screen that the main screen's left down and right up pass (civ3/ui/main_screen_mouse.cpp), which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
 ["main_screen_city_box_at:s1"]
 lo = 0
 hi = 8191
-why = "the mouse's y on the screen that the main screen's left down and right up pass (civ3/ui/main_screen_mouse.cpp), which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's y on the screen that the main screen's left down and right up pass (civ3/ui/main_screen_mouse.cpp), which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
 ["improvement_art_path:s0"]
 lo = 1
@@ -6740,52 +6740,52 @@ why = "the view's y, the animator's view of the unit's tile (animator_place, civ
 ["main_gui_left_down:s0"]
 lo = 0
 hi = 8191
-why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
 ["main_gui_left_down:s1"]
 lo = 0
 hi = 8191
-why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
 ["main_gui_left_up:s0"]
 lo = 0
 hi = 8191
-why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
 ["main_gui_left_up:s1"]
 lo = 0
 hi = 8191
-why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
 ["main_gui_middle_up:s0"]
 lo = 0
 hi = 8191
-why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
 ["main_gui_middle_up:s1"]
 lo = 0
 hi = 8191
-why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
 ["main_gui_drop_hand_cursor:s0"]
 lo = 0
 hi = 8191
-why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
 ["main_gui_drop_hand_cursor:s1"]
 lo = 0
 hi = 8191
-why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
 ["main_gui_mouse_move:s0"]
 lo = 0
 hi = 8191
-why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
 ["main_gui_mouse_move:s1"]
 lo = 0
 hi = 8191
-why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
 ["main_gui_click_map:s0"]
 lo = 5
@@ -6954,7 +6954,7 @@ why = "a message's lparam, which the procedure takes apart by its message (0x100
 ["graphsy_change_mode:s0"]
 values = [4, 6, 8, 10, 12]
 evidence = [0x1003b870, 0x1003b900, 0x0056bf90]
-why = "the index of the listed mode that slots 0x58 and 0x5c found (0x1003b870, 0x1003b900): a 16-bit mode of WinMain's size, at least 1024 by 768 (0x0056bf90), of the HLE's list of the classic sizes and the desktop's in 16 and 32 bits each (hle/src/display.cpp, init)"
+why = "the index of the listed mode that slots 0x58 and 0x5c found (0x1003b870, 0x1003b900): a 16-bit mode of WinMain's size, at least 1024 by 768 (0x0056bf90), of the HLE's list of the classic sizes and the desktop's in 16 and 32 bits each (platform/src/display.cpp, init)"
 
 ["g:global_hpalette"]
 lo = 0

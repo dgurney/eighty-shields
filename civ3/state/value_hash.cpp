@@ -49,7 +49,7 @@
 // a value with bytes that the game never set is marked `(unset)`, or
 // `(freed)`: the dumps of the golden master's sessions find the fields to
 // leave out. The hash runs on the main thread, at the
-// script's `hash` step (hle/src/autotest.cpp), which this file registers it
+// script's `hash` step (platform/src/autotest.cpp), which this file registers it
 // with.
 
 #include "civ3/game/city.h"
@@ -59,7 +59,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
-#include "hle/autotest.h"
+#include "platform/host/autotest.h"
 #include "rc/log.h"
 #include "rc/runtime.h"
 #ifdef RC_STACK_AUDIT
@@ -166,7 +166,7 @@ struct Instance {
 	uint32_t addr, size;
 	const std::string* key;
 	uint32_t check_addr, check;
-	hle::autotest::Allocation allocation;
+	platform::host::autotest::Allocation allocation;
 	bool fixed;
 };
 struct Ranges {
@@ -454,7 +454,7 @@ private:
 				++b.n;
 				const auto [check_addr, check] = index < 0 ? std::pair{0u, 0u} : h.heap_check(addr, nullptr);
 				h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b, check_addr, check, index < 0});
-				r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first, check_addr, check, index < 0 ? hle::autotest::Allocation{} : hle::autotest::allocation_at(addr), index < 0});
+				r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first, check_addr, check, index < 0 ? platform::host::autotest::Allocation{} : platform::host::autotest::allocation_at(addr), index < 0});
 				pushed_ = 1;
 				return;
 			}
@@ -473,7 +473,7 @@ private:
 				const uint32_t check_addr = cur.check_addr, check = cur.check;
 				const bool fixed = cur.fixed;
 				h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b, check_addr, check, fixed});
-				r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first, check_addr, check, fixed ? hle::autotest::Allocation{} : hle::autotest::allocation_at(addr), fixed});
+				r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first, check_addr, check, fixed ? platform::host::autotest::Allocation{} : platform::host::autotest::allocation_at(addr), fixed});
 				pushed_ = 1;
 				return;
 			}
@@ -484,7 +484,7 @@ private:
 			++b.n;
 			const auto [check_addr, check] = h.heap_check(addr, &cur);
 			h.bases_.push_back({h.pattern_, addr, size, h.indices_.size(), &b, check_addr, check, false});
-			r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first, check_addr, check, hle::autotest::allocation_at(addr), false});
+			r.instances.push_back({addr, size, &r.bases.find(h.pattern_)->first, check_addr, check, platform::host::autotest::allocation_at(addr), false});
 			pushed_ = 1;
 		}
 		~Scope() {
@@ -980,7 +980,7 @@ template <class V> void sections(Hasher& h, const char* kind, const Ptr<V>& p, i
 
 // With CIV3R_VALUE_COVERAGE=<dir>, each hash writes there the guest bytes it
 // hashed to <n>_covered.txt, as merged runs of `address size` in hex, the
-// HLE's allocations to <n>_hle.txt (hle::autotest::write_allocations), and in a stack
+// HLE's allocations to <n>_hle.txt (platform::host::autotest::write_allocations), and in a stack
 // audit build with the heap audit on, the C runtime's heap blocks to
 // <n>_blocks.txt (rc::audit::write_heap_blocks). With CIV3R_STATE_DUMP's
 // memory, `recomp value-coverage` finds the state the walk leaves
@@ -1007,7 +1007,7 @@ void write_coverage(const char* dir, int n, std::vector<std::pair<uint32_t, uint
 		RC_ERROR("CIV3R_VALUE_COVERAGE: cannot write %s_hle.txt", base.c_str());
 		rc::process_exit(1);
 	}
-	hle::autotest::write_allocations(f);
+	platform::host::autotest::write_allocations(f);
 	std::fclose(f);
 #ifdef RC_STACK_AUDIT
 	if (rc::audit::heap_shadow) {
@@ -1104,7 +1104,7 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 	return h.value();
 }
 
-[[maybe_unused]] const bool registered = (hle::autotest::set_value_hash(value_hash), true);
+[[maybe_unused]] const bool registered = (platform::host::autotest::set_value_hash(value_hash), true);
 
 // The ranges record (CIV3R_RANGES=<file>, tools/tests/ranges.sh): the
 // values that the game's states give the hand-written functions' inputs,
@@ -1302,7 +1302,7 @@ void walk_ranges() {
 // saw there.
 bool still_there(const Instance& instance, bool check_allocation = true) {
 	if (instance.allocation.generation) {
-		if (check_allocation && !hle::autotest::allocation_alive(instance.allocation, instance.addr, instance.size)) return false;
+		if (check_allocation && !platform::host::autotest::allocation_alive(instance.allocation, instance.addr, instance.size)) return false;
 	} else if (!instance.fixed) {
 		return false;
 	}
@@ -1357,7 +1357,7 @@ void ranges_call(const char* name, const rc::Cpu& c) {
 		const bool pointer = size == 4 && is_address(v);
 		in.add(v, size, pointer);
 		if (!pointer) return;
-		const uint64_t allocation_revision = hle::autotest::allocation_revision();
+		const uint64_t allocation_revision = platform::host::autotest::allocation_revision();
 		if (in.last != v || in.last_walk != r.ranges.walks || (in.last_instance && !still_there(*in.last_instance, in.last_allocation_revision != allocation_revision))) {
 			in.last = v;
 			in.last_walk = r.ranges.walks;

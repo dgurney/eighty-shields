@@ -10,12 +10,12 @@
 // fail with which code, what is destroyed when) follows the original; see
 // docs/audio.md for what was simplified.
 
-#include "hle/sound.h"
+#include "platform/host/sound.h"
 #include "profile.h"
 
 #include "platform/clock.h"
-#include "hle/config.h"
-#include "hle/hle.h"
+#include "platform/host/config.h"
+#include "platform/host/guest.h"
 #include "platform/vfs.h"
 
 #include <SDL3/SDL.h>
@@ -30,7 +30,7 @@
 #include <fstream>
 #include <unordered_map>
 
-namespace hle::snd {
+namespace platform::host::snd {
 
 namespace {
 
@@ -888,8 +888,21 @@ void Engine::destroy_wave(WaveSound* w) {
 	}
 	for (WaveSound* a : active)
 		if (a->successor == w) a->successor = nullptr;
-	if (w->guest) release_guest_wave(w);
+	if (w->guest) {
+		guest_waves.erase(w->guest);
+		guest_graveyard.push_back(w->guest);
+		w->guest = 0;
+	}
 	wave_graveyard.emplace_back(w);
+}
+
+void Engine::destroy_playlist(Playlist* p) {
+	for (WaveSound* a : active)
+		if (a->owner == p) a->owner = nullptr;
+	for (auto& cmd : wave_cmds)
+		if (cmd.list == p) cmd.list = nullptr;
+	guest_graveyard.push_back(p->guest);
+	guest_playlists.erase(p->guest);
 }
 
 void Engine::collect() {
@@ -1054,4 +1067,4 @@ void Engine::render(float* out, uint32_t frames) {
 	g_out.dump.write(out, frames, out_rate);
 }
 
-} // namespace hle::snd
+} // namespace platform::host::snd

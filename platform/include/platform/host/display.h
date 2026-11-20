@@ -13,7 +13,7 @@
 struct SDL_Window;
 union SDL_Event;
 
-namespace hle::display {
+namespace platform::host::display {
 
 struct Mode {
 	uint32_t width = 0, height = 0, bpp = 0, hz = 0;
@@ -69,4 +69,4 @@ void set_cursor_clip(bool clip);
 // (waiting for the GPU) and saves it as PNG.
 bool save_presented(const std::string& path, int width = 0, int height = 0);
 
-} // namespace hle::display
+} // namespace platform::host::display

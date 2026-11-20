@@ -1,4 +1,4 @@
-#include "hle/config.h"
+#include "platform/host/config.h"
 
 #include "platform/ini.h"
 
@@ -13,7 +13,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace hle {
+namespace platform::host {
 
 namespace {
 Config g_config;
@@ -216,4 +216,4 @@ void load_config(const std::string& path) {
 	answer_game_settings();
 }
 
-} // namespace hle
+} // namespace platform::host

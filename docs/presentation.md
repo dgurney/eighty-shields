@@ -1,13 +1,13 @@
 # Presentation
 
-How the game's screen gets into the host window: `hle/src/display.cpp`,
-`hle/include/hle/display.h`, the shaders in `shaders/` and their build in
+How the game's screen gets into the host window: `platform/src/display.cpp`,
+`platform/include/platform/host/display.h`, the shaders in `shaders/` and their build in
 `cmake/Shaders.cmake`.
 
 ## Overview
 
 The game renders in software into 16-bit DIB sections. When it blits to its
-window, `gdi32.cpp` writes into the display's screen buffer (XRGB8888,
+window, `platform/src/surface.cpp` writes into the display's screen buffer (XRGB8888,
 display-mode sized) and marks the changed rectangle with `display::damage()`.
 `display::present()` is called from the game's thread whenever it blits to
 the window or pumps messages. It uploads the damaged rectangle and draws the
@@ -108,7 +108,7 @@ can give that loop is 2.74 s (34 frames of 83 ms), so a pass needs at least
 6.85 ms.
 
 So `BitBlt` and `StretchBlt` to the window (`charge_window_blit` in
-`gdi32.cpp`) present the frame and then wait: a full-window blit costs
+`platform/src/surface.cpp`) present the frame and then wait: a full-window blit costs
 1/`UpdateRate` seconds (60 by default, 120 at most so the floor holds),
 smaller ones in proportion to their area. The work done since the previous
 blit counts towards the cost, so a pass takes the longer of its work and the

@@ -11,7 +11,7 @@
 #include <unistd.h>
 #endif
 
-namespace hle::profile {
+namespace platform::host::profile {
 namespace {
 #ifdef __linux__
 const char* const out = std::getenv("CIV3R_NATIVE_PROFILE");

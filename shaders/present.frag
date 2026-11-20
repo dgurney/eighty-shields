@@ -1,6 +1,6 @@
 #version 450
 
-// Samples the game screen for presentation (hle/src/display.cpp).
+// Samples the game screen for presentation (platform/src/display.cpp).
 //
 // Texel positions come from the pixel's position in the destination
 // rectangle, not from interpolated texture coordinates, so they are exact.

@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <string>
 
-namespace hle {
+namespace platform::host {
 
 enum class ScaleFilter { nearest, linear, pixelart };
 // How the screen reaches the window: SDL_GPU (Vulkan, Metal, ...) with the
@@ -52,4 +52,4 @@ struct Config {
 const Config& config();
 void load_config(const std::string& path);
 
-} // namespace hle
+} // namespace platform::host

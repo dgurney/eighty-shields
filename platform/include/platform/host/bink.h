@@ -21,7 +21,7 @@ struct AVFrame;
 struct AVPacket;
 struct SDL_AudioStream;
 
-namespace hle::bink {
+namespace platform::host::bink {
 
 class Movie {
 public:
@@ -96,4 +96,4 @@ private:
 	double last_ = 0; // last value returned (the clock never runs backwards)
 };
 
-} // namespace hle::bink
+} // namespace platform::host::bink

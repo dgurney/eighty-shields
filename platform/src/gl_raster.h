@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <functional>
 
-namespace hle::gl {
+namespace platform::host::gl {
 
 struct Vec {
 	double x, y;
@@ -40,4 +40,4 @@ FT_Error raster_line(FT_Library ft, const LineStyle& style, double x0, double y0
 // GL_ONE_MINUS_SRC_ALPHA), then GL_DITHER.
 void blend_span(uint8_t* row, int32_t y, int32_t x, int32_t len, const std::array<float, 4>& color, float coverage);
 
-} // namespace hle::gl
+} // namespace platform::host::gl

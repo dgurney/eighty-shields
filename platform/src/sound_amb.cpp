@@ -11,9 +11,9 @@
 // WAV path instead of by kmap name, so colliding kmap names no longer play
 // another unit's sample.
 
-#include "hle/sound.h"
+#include "platform/host/sound.h"
 
-#include "hle/hle.h"
+#include "platform/host/guest.h"
 #include "platform/vfs.h"
 
 #include <algorithm>
@@ -22,7 +22,7 @@
 #include <map>
 #include <unordered_map>
 
-namespace hle::snd {
+namespace platform::host::snd {
 
 namespace ambfile {
 
@@ -950,15 +950,15 @@ uint32_t a_dtor(Cpu& c) {
 }
 uint32_t a_set38(Cpu& c) { // slots 2, 21
 	AMB_SELF;
-	if (!A(0)) return SND_PARAM;
-	s->field38 = A(0);
-	wr32(s->guest + 0x38, A(0));
+	if (!arg(c, 0)) return SND_PARAM;
+	s->field38 = arg(c, 0);
+	wr32(s->guest + 0x38, arg(c, 0));
 	return SND_OK;
 }
 uint32_t a_load(Cpu& c) { // slot 4
 	// The exe writes the relative-names bit (+0x58 bit 0) before Load.
 	const bool relative = rd8(c.ecx + 0x58) & 1;
-	const std::string path = cstr(A(0));
+	const std::string path = cstr(arg(c, 0));
 	AmbLoad l;
 	const uint32_t r = prepare_load(path, relative, l);
 	AMB_SELF;
@@ -999,7 +999,7 @@ uint32_t a_set38_stop(Cpu& c) { // slot 11: slot 21, then slot 10
 }
 uint32_t a_set_volume(Cpu& c) {
 	AMB_SELF;
-	const int v = std::clamp(static_cast<int>(A(0)), 0, 127);
+	const int v = std::clamp(static_cast<int>(arg(c, 0)), 0, 127);
 	s->volume = v;
 	s->seq_vol = v;
 	wr32(s->guest + 4, static_cast<uint32_t>(v) & 0x7f);
@@ -1007,24 +1007,24 @@ uint32_t a_set_volume(Cpu& c) {
 }
 uint32_t a_set_pan(Cpu& c) {
 	AMB_SELF;
-	s->pan = std::clamp(static_cast<int>(A(0)), -64, 63);
+	s->pan = std::clamp(static_cast<int>(arg(c, 0)), -64, 63);
 	wr32(s->guest + 8, static_cast<uint32_t>(s->pan));
 	return 0;
 }
 uint32_t a_set_active(Cpu& c) {
 	AMB_SELF;
-	s->ac = (s->ac & ~AmbSound::AC_ACTIVE) | (A(0) & 1) << 1;
+	s->ac = (s->ac & ~AmbSound::AC_ACTIVE) | (arg(c, 0) & 1) << 1;
 	return 0;
 }
 uint32_t a_set34(Cpu& c) {
 	AMB_SELF;
-	s->field34 = A(0);
-	wr32(s->guest + 0x34, A(0));
+	s->field34 = arg(c, 0);
+	wr32(s->guest + 0x34, arg(c, 0));
 	return 0;
 }
 uint32_t a_set_type(Cpu& c) {
 	AMB_SELF;
-	wr32(s->guest + 0x54, A(0));
+	wr32(s->guest + 0x54, arg(c, 0));
 	return 0;
 }
 uint32_t a_get_active(Cpu& c) {
@@ -1059,7 +1059,7 @@ uint32_t a_list_remove(Cpu& c) {
 }
 uint32_t a_set_tempo(Cpu& c) {
 	AMB_SELF;
-	if (A(0)) s->set_tempo(A(0));
+	if (arg(c, 0)) s->set_tempo(arg(c, 0));
 	return 0;
 }
 uint32_t a_track_count(Cpu& c) {
@@ -1077,7 +1077,7 @@ uint32_t a_key_sig(Cpu& c) {
 }
 uint32_t a_set_ext_pos(Cpu& c) {
 	AMB_SELF;
-	if (rd8(s->guest + 0x58) & 2) s->frame = A(0);
+	if (rd8(s->guest + 0x58) & 2) s->frame = arg(c, 0);
 	return 0;
 }
 uint32_t a_get_ext_pos(Cpu& c) {
@@ -1147,4 +1147,4 @@ bool amb_delete(uint32_t guest) {
 	return true;
 }
 
-} // namespace hle::snd
+} // namespace platform::host::snd

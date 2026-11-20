@@ -1,6 +1,5 @@
 // The display the game sees: its modes, a change of mode and the way back,
-// and its palettes. The HLE implements it (the virtual display,
-// hle/src/display.cpp, and hle/src/user32.cpp), and its Win32 functions
+// and its palettes. The Win32 functions
 // (EnumDisplaySettingsA, ChangeDisplaySettingsA, CreatePalette) are adapters
 // on it; the tester's definitions (tools/tester/platform/display.cpp) call
 // the stubs of those functions, so that the overrides suite's tests of

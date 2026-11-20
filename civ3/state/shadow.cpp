@@ -89,11 +89,11 @@
 #include "civ3/call_guard.h"
 #include "civ3/shadow_run.h"
 #include "platform/clock.h"
-#include "hle/display.h"
-#include "hle/gdi.h"
+#include "platform/host/display.h"
+#include "platform/host/gdi.h"
 #include "hle/hle.h"
-#include "hle/sound.h"
-#include "hle/user.h"
+#include "platform/host/sound.h"
+#include "platform/host/user.h"
 #include "platform/file.h"
 #include "platform/stream.h"
 #include "platform/vfs.h"
@@ -413,7 +413,7 @@ public:
 	// The block that holds `a`, or null.
 	const std::pair<uint32_t, uint32_t>* of(uint32_t a) {
 		if (!read_) {
-			blocks_ = hle::heap_free_blocks(used_);
+			blocks_ = platform::host::heap_free_blocks(used_);
 			read_ = true;
 		}
 		auto it = std::upper_bound(blocks_.begin(), blocks_.end(), std::pair{a, ~0u});
@@ -689,7 +689,7 @@ Diff compare_state(const rc::ShadowDesc& d, uint32_t entry_esp, const std::vecto
 
 // What differs between the copy's screen and the game's.
 std::string compare_screen(const Report& r, [[maybe_unused]] pid_t pid) {
-	const hle::display::Mode mode = hle::display::current_mode();
+	const platform::host::display::Mode mode = platform::host::display::current_mode();
 	if (mode.width != r.width || mode.height != r.height)
 		return " the screen: original " + std::to_string(r.width) + "x" + std::to_string(r.height) + ", hand-written " +
 		       std::to_string(mode.width) + "x" + std::to_string(mode.height);
@@ -699,10 +699,10 @@ std::string compare_screen(const Report& r, [[maybe_unused]] pid_t pid) {
 	// game's elsewhere: with pagemap, they are not in the report.
 	auto& theirs = state().copied_screen;
 	if (state().pagemap) {
-		const uint32_t* mine = hle::display::screen();
+		const uint32_t* mine = platform::host::display::screen();
 		const size_t bytes = size_t{4} * r.pitch * r.height;
 		theirs.resize(bytes / 4);
-		if (r.screen != mine || r.pitch != hle::display::screen_pitch()) {
+		if (r.screen != mine || r.pitch != platform::host::display::screen_pitch()) {
 			read_copy(pid, theirs.data(), r.screen, bytes);
 		} else {
 			const uintptr_t host_page = static_cast<uintptr_t>(sysconf(_SC_PAGESIZE));
@@ -727,7 +727,7 @@ std::string compare_screen(const Report& r, [[maybe_unused]] pid_t pid) {
 	uint64_t n = 0;
 	uint32_t x0 = UINT32_MAX, y0 = UINT32_MAX, x1 = 0, y1 = 0;
 	for (uint32_t y = 0; y < r.height; ++y) {
-		const uint32_t* h = hle::display::screen() + static_cast<size_t>(y) * hle::display::screen_pitch();
+		const uint32_t* h = platform::host::display::screen() + static_cast<size_t>(y) * platform::host::display::screen_pitch();
 		const uint32_t* row = o + static_cast<size_t>(y) * pitch;
 		if (std::memcmp(row, h, r.width * 4) == 0) continue;
 		for (uint32_t x = 0; x < r.width; ++x) {
@@ -751,7 +751,7 @@ std::string compare_screen(const Report& r, [[maybe_unused]] pid_t pid) {
 std::string describe_host() {
 	std::string out = platform::file::describe() + platform::stream::describe();
 	for (const std::string& w : platform::vfs::whiteouts()) out += "hidden " + w + "\n";
-	return out + hle::user::describe() + hle::gdi::describe() + hle::snd::describe();
+	return out + platform::host::user::describe() + platform::host::gdi::describe() + platform::host::snd::describe();
 }
 
 // The lines of only one of the two descriptions.
@@ -1052,17 +1052,17 @@ std::string compare_trees(const fs::path& original, const fs::path& hand) {
 	const uint64_t sent = s.pagemap ? 0 : r.pages;
 	room(r.bytes_offset, uint64_t{page} * sent);
 	for (size_t i = 0; i < sent; ++i) std::memcpy(base + r.bytes_offset + i * page, rc::mem() + at[i], page);
-	const hle::display::Mode mode = hle::display::current_mode();
+	const platform::host::display::Mode mode = platform::host::display::current_mode();
 	r.width = mode.width;
 	r.height = mode.height;
-	r.pitch = hle::display::screen_pitch();
-	r.screen = hle::display::screen();
+	r.pitch = platform::host::display::screen_pitch();
+	r.screen = platform::host::display::screen();
 	r.screen_offset = r.bytes_offset + uint64_t{page} * sent;
 	const uint32_t rows = s.pagemap ? 0 : r.height;
 	room(r.screen_offset, uint64_t{4} * r.width * rows);
 	for (uint32_t y = 0; y < rows; ++y)
 		std::memcpy(base + r.screen_offset + uint64_t{4} * r.width * y,
-		            hle::display::screen() + static_cast<size_t>(y) * hle::display::screen_pitch(), 4 * r.width);
+		            platform::host::display::screen() + static_cast<size_t>(y) * platform::host::display::screen_pitch(), 4 * r.width);
 	const std::string text = describe_host();
 	r.text_offset = r.screen_offset + uint64_t{4} * r.width * rows;
 	r.text_size = text.size();

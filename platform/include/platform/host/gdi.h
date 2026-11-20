@@ -1,14 +1,14 @@
 // GDI objects: device contexts, DIB sections, fonts, regions, palettes.
 #pragma once
 
-#include "hle/hle.h"
+#include "platform/host/guest.h"
 #include "platform/rect.h"
 
 #include <array>
 #include <memory>
 #include <string>
 
-namespace hle::gdi {
+namespace platform::host::gdi {
 
 using Rect = platform::Rect;
 
@@ -149,4 +149,6 @@ inline bool is_dibindex(uint32_t cr) { return (cr >> 16) == 0x10FF; }
 // Windows draws that text black (Wine's DIB tests, hashed on Windows, cover it).
 inline uint32_t direct_rgb(uint32_t cr) { return is_dibindex(cr) ? 0 : colorref_to_rgb(cr); }
 
-} // namespace hle::gdi
+uint32_t write_font_resource(const std::string& fot, const std::string& ttf);
+bool add_font_resource(const std::string& name);
+} // namespace platform::host::gdi

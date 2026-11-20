@@ -4,9 +4,9 @@
 #include "civ3_funcs.h"
 #include "jgl_funcs.h"
 
-#include "hle/autotest.h"
-#include "hle/config.h"
-#include "hle/hle.h"
+#include "platform/host/autotest.h"
+#include "platform/host/config.h"
+#include "platform/host/guest.h"
 #include "platform/vfs.h"
 #include "rc/runtime.h"
 #ifdef CIV3_NATIVE_STARTUP
@@ -21,7 +21,7 @@
 // SDL's main(), which starts UIKit and calls ours (as SDL_main) on the main thread.
 #include <SDL3/SDL_main.h>
 
-#include "hle/objects.h"
+#include "platform/objects.h"
 
 #include <sys/mman.h>
 #include <unistd.h>
@@ -198,7 +198,7 @@ int run(int argc, char** argv);
 // below a guard page.
 int main(int argc, char** argv) {
 	const size_t page = static_cast<size_t>(sysconf(_SC_PAGESIZE));
-	const size_t size = hle::host_stack_for(kMainGuestStack);
+	const size_t size = platform::sync::host_stack_for(kMainGuestStack);
 	auto* stack = static_cast<uint8_t*>(mmap(nullptr, size + page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
 	if (stack == MAP_FAILED || mprotect(stack, page, PROT_NONE) != 0) {
 		std::fprintf(stderr, "cannot make a %zu-byte stack for the game\n", size);
@@ -247,9 +247,9 @@ int run(int argc, char** argv) {
 	// The bundle's settings sit with its saves, at the top of the overlay.
 	// CIV3R_SETTINGS names another file, for tests that need their own.
 	const char* settings = std::getenv("CIV3R_SETTINGS");
-	hle::load_config(settings && *settings ? std::string(settings)
+	platform::host::load_config(settings && *settings ? std::string(settings)
 	                                       : ((in_bundle ? *overlay : self_dir()) / "civ3remaster.ini").string());
-	hle::autotest::init();
+	platform::host::autotest::init();
 	SDL_SetAppMetadata("Civilization III Remaster", "0.1", "dev.gurney.civ3remaster");
 	// Touch screens come as themselves, and a pen as touches, without the mouse
 	// SDL would make of either, so that the HLE's gestures can tell a right
@@ -264,7 +264,7 @@ int run(int argc, char** argv) {
 
 	rc::memory_init();
 	rc::install_fault_handler();
-	hle::set_paths({root.string(), conquests.string()});
+	platform::host::set_paths({root.string(), conquests.string()});
 	platform::vfs::init(root, platform::vfs::kGameFolder);
 	if (overlay) platform::vfs::set_overlay(*overlay);
 	// CIV3R_OVERLAY_HIDE (tests): folders of the install, separated by commas and

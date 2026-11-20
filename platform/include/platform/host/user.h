@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 
-namespace hle::user {
+namespace platform::host::user {
 
 struct WindowInfo {
 	int32_t x = 0, y = 0, width = 0, height = 0;
@@ -27,4 +27,8 @@ bool post_to_window(uint32_t hwnd, uint32_t message, uint32_t wparam, uint32_t l
 std::string describe();
 #endif
 
-} // namespace hle::user
+uint32_t register_class(std::string name, uint32_t style, uint32_t procedure, uint32_t brush, uint32_t icon);
+std::string class_name(uint32_t value);
+uint32_t create_window(uint32_t exstyle, uint32_t cls, uint32_t title, uint32_t style, int32_t x, int32_t y,
+                       int32_t width, int32_t height, uint32_t parent, uint32_t menu, uint32_t instance, uint32_t param);
+} // namespace platform::host::user
