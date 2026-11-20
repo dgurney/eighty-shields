@@ -1,5 +1,6 @@
 // The front end (civ3/include/civ3/ui/front_end.h).
 
+#include "platform/sync.h"
 #include "civ3/crt/format.h"
 #include "civ3/ui/front_end.h"
 
@@ -839,7 +840,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 		};
 		const auto mp_end = [&] { method_at(c, depth, civ3_mp_host_end, globals::mp_host); };
 		const auto clear_player_records = [&] { method_at(c, depth, civ3_mp_player_records_clear, globals::mp_session); };
-		const auto leave = [&] { import_at(c, depth, imports::DeleteCriticalSection, {globals::mp_lock}); };
+		const auto leave = [&] { platform::sync::destroy(c, globals::mp_lock); };
 		// One of the network's messages (kicked, cancelled, full, a bad
 		// version) in the game's popup.
 		const auto message = [&](int32_t r) {
@@ -927,7 +928,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			rc::wr32(c.mem, globals::map_civ_count, mp_setup::slots);
 			mp_setup::clear_slots(c);
 			rc::wr8(c.mem, globals::mp_lock_held, 1);
-			import_at(c, depth, imports::InitializeCriticalSection, {globals::mp_lock});
+			platform::sync::initialize(c, globals::mp_lock);
 			if (!rc::rd8(c.mem, globals::mp_join_pending)) {
 				// The game's type: on the Internet or a LAN (Location 1, 0),
 				// hotseat (3) or by e-mail (4).

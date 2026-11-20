@@ -1,4 +1,5 @@
-#include "hle/objects.h"
+#include "platform/sync.h"
+#include "platform/objects.h"
 
 #include "platform/vfs.h"
 
@@ -23,7 +24,7 @@
 #include <map>
 #include <unordered_map>
 
-namespace hle {
+namespace platform::sync {
 
 namespace {
 std::mutex g_dispatch;
@@ -234,6 +235,60 @@ uint32_t wait_for(const std::vector<std::shared_ptr<KObject>>& objs, bool all, u
 	}
 }
 
+bool signal_event(rc::Cpu&, uint32_t handle, bool set) {
+	auto event = handle_as<Event>(handle);
+	if (!event) return false;
+	std::lock_guard lock(g_dispatch);
+	event->state = set;
+	if (set) dispatcher_notify();
+	return true;
+}
+
+uint32_t wait_handles(rc::Cpu& c, uint32_t count, uint32_t handles, bool all, uint32_t timeout) {
+	std::vector<std::shared_ptr<KObject>> objects;
+	for (uint32_t i = 0; i < count; ++i) {
+		auto object = handle_get(rc::rd32(c.mem, handles + 4 * i));
+		if (!object) return WAIT_FAILED;
+		objects.push_back(std::move(object));
+	}
+	return wait_for(objects, all, timeout);
+}
+
+// jgl's surface and sprite constructors pass the embedded section's address
+// (0x100015f0 and 0x10007e80). The dispatcher owns the lock state whether the
+// owner is hand-written or still enters from recompiled code.
+namespace {
+std::unordered_map<uint32_t, std::shared_ptr<Mutex>> sections;
+}
+
+void initialize(rc::Cpu&, uint32_t section) {
+	std::lock_guard lock(g_dispatch);
+	sections[section] = std::make_shared<Mutex>();
+}
+
+void destroy(rc::Cpu&, uint32_t section) {
+	std::lock_guard lock(g_dispatch);
+	sections.erase(section);
+}
+
+void enter(rc::Cpu&, uint32_t section) {
+	std::shared_ptr<Mutex> mutex;
+	{
+		std::lock_guard lock(g_dispatch);
+		mutex = sections.at(section);
+	}
+	wait_for({mutex}, true, INFINITE);
+}
+
+void leave(rc::Cpu&, uint32_t section) {
+	std::lock_guard lock(g_dispatch);
+	auto& m = *sections.at(section);
+	if (--m.count == 0) {
+		m.owner = 0;
+		dispatcher_notify();
+	}
+}
+
 void start_host_thread(size_t stack_bytes, std::function<void()> fn) {
 #ifdef _WIN32
 	auto* job = new std::function<void()>(std::move(fn));
@@ -271,4 +326,4 @@ size_t host_stack_for(uint32_t guest_stack_bytes) {
 	return std::max<size_t>(size_t{8} << 20, size_t{guest_stack_bytes} * 16);
 }
 
-} // namespace hle
+} // namespace platform::sync

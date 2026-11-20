@@ -8,6 +8,7 @@
 // (jgl::sprite_flag::trimmed): the makes and the free here leave out what
 // the originals do with a trimmed sprite.
 
+#include "platform/sync.h"
 #include "jgl/override.h"
 #include "jgl/sprite.h"
 
@@ -70,7 +71,7 @@ JGL_THISCALL(sprite_object_construct, 1) {
 	s.pitch() = 0;
 	s.width() = 0;
 	s.height() = 0;
-	civ3::call_import(c, jgl::imports::InitializeCriticalSection, {s.addr + 0x38});
+	platform::sync::initialize(c, s.addr + 0x38);
 	return s.addr;
 }
 
@@ -82,7 +83,7 @@ JGL_THISCALL(sprite_object_destruct, 0) {
 	const Sprite s(c, c.ecx);
 	s.vtable() = jgl::globals::sprite_vtable;
 	if (const uint32_t holder = s.holder().get()) rc::wr32(c.mem, holder, 0);
-	civ3::call_import(c, jgl::imports::DeleteCriticalSection, {s.addr + 0x38});
+	platform::sync::destroy(c, s.addr + 0x38);
 	civ3::call_method(c, jgl_sprite_object_free, s.addr);
 	civ3::call_method(c, jgl_object_destruct, s.addr);
 	return c.eax;

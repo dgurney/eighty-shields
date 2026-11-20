@@ -7,7 +7,7 @@
 #include <windows.h>
 #include <process.h>
 
-namespace hle::win32 {
+namespace platform::sync::win32 {
 
 bool start_thread(std::size_t stack_bytes, void (*fn)(void*), void* arg) {
 	struct Start {
@@ -44,6 +44,6 @@ void* hold_name(const std::string& name) {
 
 void release_name(void* held) { CloseHandle(static_cast<HANDLE>(held)); }
 
-} // namespace hle::win32
+} // namespace platform::sync::win32
 
 #endif

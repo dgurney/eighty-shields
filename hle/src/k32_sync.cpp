@@ -1,5 +1,6 @@
 // KERNEL32: critical sections, events, mutexes and waits.
 
+#include "platform/sync.h"
 #include "platform/timer.h"
 #include "platform/clock.h"
 #include "hle/hle.h"
@@ -13,86 +14,10 @@
 
 namespace hle {
 
-// ------------------------------------------------------ critical sections
-//
-// CRITICAL_SECTION is 24 bytes of guest memory; we keep a host mutex for each
-// and store its index (tagged) in the LockSemaphore field. jgl creates and
-// deletes one per surface and sprite, so indices are recycled, except those of
-// sections deleted while another thread holds them.
-
-namespace {
-constexpr uint32_t kCsTag = 0xC5000000, kCsIndexMask = 0x00FFFFFF;
-std::mutex g_cs_lock;
-std::deque<std::recursive_mutex> g_cs; // deque: stable addresses
-std::vector<uint32_t> g_cs_free;
-
-std::recursive_mutex& cs_mutex(uint32_t cs) {
-	const uint32_t v = rd32(cs + 0x10);
-	// Windows deadlocks on an uninitialised critical section; this is louder.
-	if ((v & ~kCsIndexMask) != kCsTag) rc::fatal("critical section %08x used without InitializeCriticalSection", cs);
-	std::lock_guard lk(g_cs_lock);
-	return g_cs[v & kCsIndexMask];
-}
-} // namespace
-
-HLE_API("kernel32", InitializeCriticalSection, 1) {
-	const uint32_t cs = A(0);
-	std::memset(gw(cs, 24), 0, 24);
-	wr32(cs + 4, 0xFFFFFFFF); // LockCount
-	std::lock_guard lk(g_cs_lock);
-	uint32_t index;
-	if (!g_cs_free.empty()) {
-		index = g_cs_free.back();
-		g_cs_free.pop_back();
-	} else {
-		if (g_cs.size() > kCsIndexMask) rc::fatal("more than %u live or retired critical sections", kCsIndexMask + 1);
-		g_cs.emplace_back();
-		index = static_cast<uint32_t>(g_cs.size() - 1);
-	}
-	wr32(cs + 0x10, kCsTag | index);
-	return 0;
-}
-
-HLE_API("kernel32", DeleteCriticalSection, 1) {
-	const uint32_t cs = A(0);
-	const uint32_t v = rd32(cs + 0x10);
-	if ((v & ~kCsIndexMask) != kCsTag) rc::fatal("DeleteCriticalSection(%08x) on an uninitialised critical section", cs);
-	const uint32_t index = v & kCsIndexMask;
-	std::lock_guard lk(g_cs_lock);
-	std::recursive_mutex& m = g_cs[index];
-	// Windows lets the owner delete a section it still holds; our mutex is
-	// reused, so release those holds first.
-	if (rd32(cs + 0xC) == rc::current_thread_id())
-		for (uint32_t depth = rd32(cs + 8); depth; --depth) m.unlock();
-	// Windows also lets another thread hold the section, as long as nobody
-	// uses it again. That thread's lock can't be released from here, so the
-	// mutex is retired instead of reused.
-	if (m.try_lock()) {
-		m.unlock();
-		g_cs_free.push_back(index);
-	} else {
-		RC_DEBUG("DeleteCriticalSection(%08x) while another thread holds it; retiring mutex %u", cs, index);
-	}
-	wr32(cs + 0x10, 0);
-	return 0;
-}
-
-HLE_API("kernel32", EnterCriticalSection, 1) {
-	const uint32_t cs = A(0);
-	cs_mutex(cs).lock();
-	wr32(cs + 8, rd32(cs + 8) + 1);
-	wr32(cs + 0xC, rc::current_thread_id());
-	return 0;
-}
-
-HLE_API("kernel32", LeaveCriticalSection, 1) {
-	const uint32_t cs = A(0);
-	const uint32_t n = rd32(cs + 8);
-	wr32(cs + 8, n ? n - 1 : 0);
-	if (n <= 1) wr32(cs + 0xC, 0);
-	cs_mutex(cs).unlock();
-	return 0;
-}
+HLE_API("kernel32", InitializeCriticalSection, 1) { platform::sync::initialize(c, A(0)); return 0; }
+HLE_API("kernel32", DeleteCriticalSection, 1) { platform::sync::destroy(c, A(0)); return 0; }
+HLE_API("kernel32", EnterCriticalSection, 1) { platform::sync::enter(c, A(0)); return 0; }
+HLE_API("kernel32", LeaveCriticalSection, 1) { platform::sync::leave(c, A(0)); return 0; }
 
 // ------------------------------------------------------------ interlocked
 
@@ -126,22 +51,9 @@ template <class T> static uint32_t create_named(uint32_t name_ptr, std::function
 	return handle_new(obj);
 }
 
-HLE_API("kernel32", SetEvent, 1) {
-	auto e = handle_as<Event>(A(0));
-	if (!e) return 0;
-	std::lock_guard lk(dispatcher_lock());
-	e->state = true;
-	dispatcher_notify();
-	return 1;
-}
+HLE_API("kernel32", SetEvent, 1) { return platform::sync::signal_event(c, A(0), true); }
 
-HLE_API("kernel32", ResetEvent, 1) {
-	auto e = handle_as<Event>(A(0));
-	if (!e) return 0;
-	std::lock_guard lk(dispatcher_lock());
-	e->state = false;
-	return 1;
-}
+HLE_API("kernel32", ResetEvent, 1) { return platform::sync::signal_event(c, A(0), false); }
 
 static uint32_t create_mutex(uint32_t name, bool owned) {
 	const uint32_t tid = rc::current_thread_id();
@@ -169,17 +81,9 @@ HLE_API("kernel32", CreateMutexA, 3) { return create_mutex(A(2), A(1) != 0); }
 HLE_API("kernel32", ReleaseMutex, 1) { return release_mutex(A(0)); }
 
 HLE_API("kernel32", WaitForMultipleObjects, 4) {
-	const uint32_t n = A(0), arr = A(1);
-	std::vector<std::shared_ptr<KObject>> objs;
-	for (uint32_t i = 0; i < n; ++i) {
-		auto o = handle_get(rd32(arr + 4 * i));
-		if (!o) {
-			set_last_error(ERROR_INVALID_HANDLE);
-			return WAIT_FAILED;
-		}
-		objs.push_back(o);
-	}
-	return wait_for(objs, A(2) != 0, A(3));
+	const uint32_t result = platform::sync::wait_handles(c, A(0), A(1), A(2) != 0, A(3));
+	if (result == WAIT_FAILED) set_last_error(ERROR_INVALID_HANDLE);
+	return result;
 }
 
 HLE_API("kernel32", CloseHandle, 1) {
