@@ -249,8 +249,11 @@ fn with_lists(cx: &mut Cx, edge: Option<usize>, at: Option<i64>) -> R<i64> {
     let mem = snapshot(cx);
     if mem.read(cx.st, cx.places["scenario_civilizations"], 4).is_none_or(|v| v == [0; 4]) {
         // Each with its culture group (0x90c, one of the five), which the improvements' art is of, and its
-        // index (0x91c, as the reader stores it), which race_player looks the players' races up by.
-        let vtable = table(cx, &[(0, "civ_has_trait")])?;
+        // index (0x91c, as the reader stores it), which race_player looks the players' races up by. Where the
+        // test's copies unlock a tech (gen-moves' unlock_world, which made its records before these), its free
+        // techs too (get_free_tech, 0x1c), which a new era asks (player_enter_new_era, 0x0055e2e9).
+        let unlocks = cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::UNLOCK_COPY) && cx.guests.contains_key("civ_free_tech");
+        let vtable = if unlocks { table(cx, &[(0, "civ_has_trait"), (0x1C, "civ_free_tech")])? } else { table(cx, &[(0, "civ_has_trait")])? };
         let mut records = Vec::new();
         for k in 0..3 {
             let group = cx.rng.choice(&[0, 1, 2, 3, 4]);
@@ -278,14 +281,8 @@ fn with_lists(cx: &mut Cx, edge: Option<usize>, at: Option<i64>) -> R<i64> {
             node = word(cx, node + 0xC);
         }
     }
-    // The Civilopedia's entries (its 0x9178), which an improvement's menu names by their keys: each the
-    // first's, of a name, as its keys' search (civilopedia_find_key) gives any of them; and the one
-    // before, which the search's -1 reads.
-    let pedia = cx.places["civilopedia"];
-    let entry = place(cx, 0x12C)?;
-    cx.st.write(entry + 4, &ljust(b"Entry", 0x40));
-    let entries = place_bytes(cx, &words(&vec![entry; 0x802]))?;
-    cx.st.write(pedia + 0x9178, &d(entries + 4));
+    // The Civilopedia, whose entries an improvement's menu names by their keys (civilopedia_find_key).
+    crate::ui::civilopedia(cx)?;
     // Each list's window's area (its 0x1ac to 0x1b8), as its window's creation sets it, below which the
     // production list is laid out in the queue's window.
     for list in [0x7C7C, 0x8364, 0x8A4C] {
@@ -544,8 +541,12 @@ fn form_at(cx: &mut Cx, edge: Option<usize>, place_at: Option<i64>) -> R<i64> {
         }
     }
     data.put(HOVER_TILE, &d(hovered));
-    // The city's order and its queue's orders of the world's records, its yields small.
-    let v = order(cx, &q, &[0, 1, 2, 2]);
+    // The city's order and its queue's orders of the world's records, its yields small. The production's end
+    // shows its popup of a city with a next order: without one, the popup's text ($DROPLINK0 with no list)
+    // calls a method of the null choice before it opens (0x0061c379), in both games (docs/re/departures.md,
+    // "The production picker's choice without an order"), so no game runs city_show_production_done's rest.
+    let types: &[i64] = if cx.ctx.function == "city_show_production_done" { &[1, 2, 2] } else { &[0, 1, 2, 2] };
+    let v = order(cx, &q, types);
     cx.st.write(city + 0x4C, &v);
     // And the other cities' of the world, which the screen opens on too.
     let mem = snapshot(cx);
@@ -1032,7 +1033,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // The production's picker and its choice are links of the Civilopedia, whose record the city's
             // new order takes (city_show_production_done).
             if cx.ctx.function == "city_show_production_done" {
-                crate::ui::pedia_links(cx)?;
+                crate::ui::civilopedia(cx)?;
             }
             int(city)
         }

@@ -955,7 +955,25 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     }
     let a = match k.base {
         "biq-record" => biq_record(cx.rng, cx.lay, cx.st, param, edge)?,
-        "biq-records" => biq_records(cx.rng, cx.lay, cx.st, param)?,
+        "biq-records" => {
+            let a = biq_records(cx.rng, cx.lay, cx.st, param)?;
+            // The scenario's count of them, as its load sets it with its records, where no world set one: what
+            // reads the scenario's records by its count (the Civilopedia's tables, gen-ui's civilopedia) finds
+            // these.
+            let count = match param {
+                "BLDG" => Some("scenario_building_count"),
+                "TECH" => Some("scenario_tech_count"),
+                "GOOD" => Some("scenario_good_count"),
+                "ERAS" => Some("scenario_era_count"),
+                _ => None,
+            };
+            if let Some(&at) = count.and_then(|name| cx.places.get(name))
+                && !cx.st.contains_write(at)
+            {
+                cx.st.write32(at, real_biq::first_file_records(param).len() as i64);
+            }
+            a
+        }
         "biq-reset" => reset_record(cx.rng, cx.lay, cx.st, param)?,
         "section-object" => match in_scenario(param) {
             // The scenario's own objects are where the game has them, in a scenario (as its loader

@@ -866,10 +866,13 @@ fn game_stubs_0_6(t: &mut Tables) {
     t.game("building_civilopedia_kind", g(1, rl(&["ret"])).game());
     // The link of a record of a kind: where a world marks its Civilopedia (marks::civilopedia), its table's,
     // as the function reads it.
-    t.game("civilopedia_link", g(2, rl(&[&format!("cmp dword ptr [{:#x}], {:#x}", civilopedia::LINKS_MARK,
-        civilopedia::LINKS_MAGIC), "jne 9f", "push edx", "mov edx, dword ptr [esp+12]", "mov eax, dword ptr [ecx+edx*4+0x3618]",
-        "mov edx, dword ptr [esp+8]", "mov eax, dword ptr [eax+edx*4]", "pop edx", "9:", "ret 8"])).this().game());
-    t.game("civilopedia_find_key", g(1, rl(&["ret 4"])).this().game());
+    // The entry of a key: one of the Civilopedia's (its count at 0x9070), as its callers' keys, the concepts'
+    // that the game names (ui/city_form_units.cpp:436, ui/advisor_espionage.cpp:624), each have one where the
+    // Civilopedia's file lists them, as the install's does; where one does not, the original reads the pointer
+    // before the entries (city_form_units.cpp's entries()[-1]).
+    t.game("civilopedia_find_key", g(1, rl(&["push ecx", "push edx", "mov ecx, dword ptr [ecx+0x9070]", "test ecx, ecx",
+        "jle 4f", "xor edx, edx", "div ecx", "mov eax, edx", "jmp 5f", "4:", "mov eax, -1", "5:", "pop edx", "pop ecx",
+        "ret 4"])).this().game());
     // The foreign advisor's base class and what it shows.
     t.game("advisor_mouse_move", g(2, rl(&["ret 8"])).this().game());
     t.game("advisor_click", g(2, rl(&["ret 8"])).this().game());

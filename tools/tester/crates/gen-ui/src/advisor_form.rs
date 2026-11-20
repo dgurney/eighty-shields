@@ -27,7 +27,6 @@ const ADVISORS: i64 = 0x009AFD98;
 const ADVISOR_WORDS: i64 = 0x0074A810;
 const PLAYERS_ERA: i64 = 0x00A52F8C;
 const PLAYER_SIZE: i64 = 0x20E4;
-const PEDIA_ENTRIES: i64 = 0x009F1768;
 
 const SCREENS: usize = 0x574;
 const TAB_NAMES: i64 = 0x594;
@@ -188,13 +187,8 @@ fn demographics(cx: &mut Cx) -> R<i64> {
             cx.st.write(rec + 0xF8, &d(wonder));
         }
     }
-    // The Civilopedia's entries (its 0x9178), each wonder's icon drawn through its slot 0x10 (0x004fda9e): as
-    // many as civilopedia_link's stub answers.
-    let icon = place_bytes(cx, &[0; 0x10])?;
-    write_table(cx, icon, &[(0x10, "thiscall3")])?;
-    let icons: Vec<i64> = vec![icon; 0x400];
-    let table_at = place_bytes(cx, &words(&icons))?;
-    cx.st.write(game_place(PEDIA_ENTRIES), &d(table_at));
+    // The Civilopedia's entries (its 0x9178), each wonder's icon drawn through its slot 0x10 (0x004fda9e).
+    crate::ui::entry_slots(cx, &[(0x10, "thiscall3")])?;
     let mut data = Sparse::new(0x2630);
     if cx.ctx.function == "demographics_show" {
         // Its window's slots and place, as the advisors' form's (window): the modal loop (0x110) that its

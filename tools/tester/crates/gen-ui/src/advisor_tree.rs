@@ -24,7 +24,7 @@ use civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE;
 use civ3_gen_stubs::guest::{answering, g, l, rl, Guest};
 use civ3_gen_stubs::tables::Contribution;
 use civ3_gen_units::city_queries as cq;
-use civ3_gen_units::{place as place_bytes, place_sparse, read32};
+use civ3_gen_units::{ljust, place as place_bytes, place_sparse, read32};
 use civ3_gen_world::cx::Cx;
 
 const SIZE: usize = 0x3400;
@@ -349,21 +349,16 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             }
             if matches!(cx.ctx.function.as_str(), "tech_tree_draw_box" | "tech_tree_draw_icons") {
                 // What a box's icons read: the buildings' art (improvement_art, the start-up's load's records)
-                // and the Civilopedia's entries (its 0x9178), as many as civilopedia_link's stub answers, each
-                // with its own small picture or none (the unit's icon then).
+                // and the Civilopedia's entries (its 0x9178), each with its own small picture or none (the
+                // unit's icon then), as the icons' file gives one (civilopedia_read's #ICON_ lines).
                 let n = read32(cx.st, cx.places["scenario_building_count"]);
                 let art = crate::interface_art::improvement_art_records(cx, n)?;
                 cx.st.write32(cx.places["improvement_art"], art);
-                let mut entries = Vec::with_capacity(0x400);
-                let blank = place_bytes(cx, &[0u8; 0xC4])?;
-                let mut named = vec![0u8; 0xC4];
-                named[0x84..0x84 + 16].copy_from_slice(b"art\\units\\a.pcx\0");
-                let named = place_bytes(cx, &named)?;
-                for _ in 0..0x400 {
-                    entries.push(if cx.rng.random() < 0.8 { blank } else { named });
+                let entries = crate::ui::civilopedia(cx)?.entries;
+                for (e, _, _) in entries {
+                    let picture: &[u8] = if cx.rng.random() < 0.8 { b"" } else { b"art\\units\\a.pcx" };
+                    cx.st.write(e + 0x84, &ljust(picture, 0x40));
                 }
-                let table = place_bytes(cx, &words(&entries))?;
-                cx.st.write32(cx.places["civilopedia"] + 0x9178, table);
                 // The units' icons (unit_icons, 0x2c bytes each, by PRTO's icon), drawn where an entry has no
                 // picture of its own: a few, each type's icon one of them.
                 const ICON_COUNT: i64 = 4;

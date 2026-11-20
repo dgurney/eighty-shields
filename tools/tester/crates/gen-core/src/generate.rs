@@ -1215,6 +1215,14 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, crash: bool) -> Vec<T
             guests.insert(format!("copy:{name}"), c.clone());
         }
     }
+    // The copies of the Civilopedia's links, by which gen-ui's hook knows to make the Civilopedia they read.
+    for name in civ3_gen_stubs::marks::civilopedia::LINK_COPIES {
+        if let Some(f) = all_names.get(name).filter(|f| p.copied.contains(f))
+            && let Some(c) = g.copies.get(f)
+        {
+            guests.insert(format!("copy:{name}"), c.clone());
+        }
+    }
     for (n, f) in CFLTCVT_TABLE.iter().zip(&table) {
         guests.insert(format!("copy:{n}"), g.copies[f].clone());
     }

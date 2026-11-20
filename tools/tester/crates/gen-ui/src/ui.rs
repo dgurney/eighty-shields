@@ -6,7 +6,8 @@
 use std::sync::OnceLock;
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::harness::{game_place, GenError};
+use civ3_gen::harness::{game_place, GenError, GenResult};
+use civ3_gen::random::Random;
 use civ3_gen::pack::choice_bytes;
 use civ3_gen::state::{M32, Placed, Sparse};
 use civ3_gen_checks::invariants;
@@ -24,7 +25,7 @@ use civ3_gen_stubs::marks::interface_art::{RESOLVE_MAGIC, RESOLVE_MARK, RESOLVE_
 use civ3_gen_stubs::marks::ui::{MEASURED_MAGIC, MEASURED_MARK, TEXT_BUFFER_MAGIC, TEXT_BUFFER_MARK};
 use civ3_gen_stubs::marks::unit_move::HUT_CITY;
 use civ3_gen_stubs::marks::city_turn::NEAREST_CITY;
-use civ3_gen_stubs::marks::civilopedia::{LINKS_MAGIC, LINKS_MARK};
+use civ3_gen_stubs::marks::civilopedia::LINK_COPIES;
 use civ3_gen_units::city_queries::CityQuery;
 use civ3_gen_units::player_queries as pq;
 use civ3_gen_units::unit_queries::{Query, UnitRules, FULL_UNIT_SIZE, NEIGHBOURS, TYPE_BOMBARD_STRENGTH, UNIT_OWNER, UNIT_TYPE};
@@ -954,19 +955,27 @@ fn hut_world(cx: &mut Cx) -> R<()> {
     cx.st.write(popup, &d(v));
     cx.st.write(popup + 0x1590, &d(if cx.rng.random() < 0.3 { 1 } else { 0 }));
     cx.st.write(POPUP_FORM, &d(popup));
-    // The Civilopedia's entries (name at 4, kind at 0x10c): the techs', now and then of another kind.
+    // The Civilopedia's entries (name at 4, kind at 0x10c), as its read makes them (civilopedia_read): the
+    // sections' heads (kinds 0xd to 0xf), and the techs', each of its name, or now and then the invalid one
+    // (kind 0x10, "INVALID") of a tech whose key the scenario left empty, which the search of its name finds not.
     let pedia = cx.places["civilopedia"];
-    let count = cx.rng.choice(&[0, 2, 4]);
     let mut entries = Vec::new();
-    for k in 0..count as usize {
+    for k in 0..17 {
         let mut e = vec![0u8; 0x110];
-        let name = HUT_TECHS[k % HUT_TECHS.len()];
-        e[4..4 + name.len()].copy_from_slice(name);
-        let kind = if cx.rng.random() < 0.7 { 6 } else { 5 };
+        e[4..4 + 7].copy_from_slice(b"Section");
+        let kind = if k == 0 { 0xF } else if k >= 13 { 0xE } else { 0xD };
         e[0x10C..0x110].copy_from_slice(&d(kind));
         entries.extend(d(place_bytes(cx, &e)?));
     }
-    let entries = if entries.is_empty() { 0 } else { place_bytes(cx, &entries)? };
+    for name in HUT_TECHS {
+        let mut e = vec![0u8; 0x110];
+        let (name, kind) = if cx.rng.random() < 0.8 { (name, 6) } else { (&b"INVALID"[..], 0x10) };
+        e[4..4 + name.len()].copy_from_slice(name);
+        e[0x10C..0x110].copy_from_slice(&d(kind));
+        entries.extend(d(place_bytes(cx, &e)?));
+    }
+    let count = entries.len() as i64 / 4;
+    let entries = place_bytes(cx, &entries)?;
     cx.st.write(pedia + 0x9070, &d(count));
     cx.st.write(pedia + 0x9178, &d(entries));
     Ok(())
@@ -1611,42 +1620,236 @@ fn right_click_menu(cx: &mut Cx, n: i64) -> R<()> {
     Ok(())
 }
 
-/// The Civilopedia's entries of the scenario's improvements and unit types, one each, as its links have them
-/// (civ3/ui/civilopedia.cpp): their entries (its 0x9178, the last at 0x9070), each of a kind (0x10c: 9 for a
-/// unit type's) and a record (0x110), and the tables of their links by kind and record (0x3618), a building's
-/// under each kind its stub of building_civilopedia_kind answers (5, 0xa and 0xb); the Civilopedia's link stubs
-/// read them (marks::civilopedia). The entries' count.
-pub fn pedia_links(cx: &mut Cx) -> R<i64> {
-    let buildings = read32(cx.st, cx.places["scenario_building_count"]).max(0);
-    let types = read32(cx.st, cx.places["scenario_unit_type_count"]).max(0);
-    let records = buildings + types;
-    let mut table = Vec::new();
-    for k in 0..records {
-        let entry = place(cx, 0x114)?;
-        let (kind, record) = if k < buildings { (5, k) } else { (9, k - buildings) };
-        cx.st.write(entry + 0x10C, &words(&[kind, record]));
-        table.push(entry);
+/// The great wonders of conquests.biq's BLDG records (biq-records:BLDG): their indexes.
+fn great_wonders() -> Vec<i64> {
+    real_biq::first_file_records("BLDG")
+        .iter()
+        .enumerate()
+        .filter(|(_, body)| {
+            let m = real_biq::memory("BLDG", body);
+            u32::from_le_bytes(m[0xF0..0xF4].try_into().unwrap()) & 0x4 != 0
+        })
+        .map(|(i, _)| i as i64)
+        .collect()
+}
+
+/// The Civilopedia's entry kinds (Civilopedia::Kind, civ3/ui/civilopedia.h) that the tables of links hold.
+pub const PEDIA_GOVERNMENT: i64 = 4;
+pub const PEDIA_IMPROVEMENT: i64 = 5;
+pub const PEDIA_TECH: i64 = 6;
+pub const PEDIA_UNIT: i64 = 9;
+pub const PEDIA_GREAT_WONDER: i64 = 0xA;
+pub const PEDIA_SMALL_WONDER: i64 = 0xB;
+
+/// The Civilopedia's entries as `civilopedia` made them: by place, each its address, kind and record.
+#[derive(Clone)]
+pub struct Pedia {
+    pub entries: Vec<(i64, i64, i64)>,
+}
+
+impl Pedia {
+    /// The places of the entries of `kinds`.
+    pub fn of(&self, kinds: &[i64]) -> Vec<i64> {
+        (0..self.entries.len() as i64).filter(|k| kinds.contains(&self.entries[*k as usize].1)).collect()
+    }
+}
+
+/// The Civilopedia as the scenario's load makes it of the scenario's records (civilopedia_read,
+/// civ3/ui/civilopedia.cpp), which every game has: scenario_load.cpp reads it with the rules. Its entries
+/// (0x9178, their count at 0x9070): the 17 sections' heads (each its number as its record), and one of each tech,
+/// building, good, unit type that is no other's, worker job and the colony's, terrain and the game's own up to 17,
+/// government, and civilization but the barbarians'; each of its kind (0x10c), record (0x110) and place (0x108),
+/// and a name: its record's where the world wrote one, else one of its own. And the kinds' tables of their
+/// records' entries (0x3618), -1 for none, those of the unit types that are another's (0xa0) that one's, each
+/// followed by any bytes, as a block of the heap is. A building's entry, of the kind of its wonder
+/// flags (civilopedia_buildings.cpp), is under the three buildings' kinds, as building_civilopedia_kind's stub
+/// answers any of them; a good's of its type's (civilopedia_goods.cpp). The concepts' entries are left out: no
+/// table links them. A count the world left unset leaves its kind's table unset too, which the fill check finds
+/// a read of. Made once a state, where the world made no Civilopedia of its own.
+pub fn civilopedia(cx: &mut Cx) -> R<Pedia> {
+    if let Some(p) = cx.ctx.get::<Pedia>() {
+        return Ok(p.clone());
     }
     let pedia = cx.places["civilopedia"];
-    let at = place(cx, 4 * records.max(1))?;
-    cx.st.write(at, &words(&table));
-    cx.st.write(pedia + 0x9070, &d(records - 1));
-    cx.st.write(pedia + 0x9178, &d(at));
-    let improvements: Vec<i64> = (0..buildings).collect();
-    let units: Vec<i64> = (buildings..records).collect();
-    for (kinds, links) in [(&[5, 0xA, 0xB][..], &improvements), (&[9][..], &units)] {
-        let at = place(cx, 4 * links.len().max(1) as i64)?;
-        cx.st.write(at, &words(links));
-        for kind in kinds {
-            cx.st.write(pedia + 0x3618 + 4 * kind, &d(at));
+    let count = |cx: &mut Cx, name: &str| cx.st.read_word32(cx.places[name]).map(|v| (v as i32 as i64).max(0));
+    let array = |cx: &mut Cx, name: &str| cx.st.read_word32(cx.places[name]).filter(|a| *a != 0);
+    let field = |cx: &mut Cx, at: i64| cx.st.read_word32(at).map(|v| v as i32 as i64);
+    // A record's name as the entry copies it (cut to 0x3f bytes), where the world wrote it whole.
+    let name = |cx: &mut Cx, at: i64| -> Option<Vec<u8>> {
+        let mut out = Vec::new();
+        for k in 0..0x3F {
+            let b = *cx.st.read_written(at + k, 1)?.first()?;
+            if b == 0 {
+                break;
+            }
+            out.push(b);
         }
+        Some(out)
+    };
+    // Each entry's kind, record, and its record's address and name's offset. First the sections' heads, in the
+    // read's order: each its number (Civilopedia::Section) and kind.
+    const SECTIONS: [(i64, i64); 17] = [(0, 0xF), (0xB, 0xD), (6, 0xD), (5, 0xD), (2, 0xD), (0xA, 0xD), (8, 0xD), (9, 0xD), (7, 0xD),
+        (3, 0xD), (4, 0xD), (1, 0xD), (0xC, 0xD), (0xD, 0xE), (0xE, 0xE), (0xF, 0xE), (0x10, 0xE)];
+    let mut made: Vec<(i64, i64, Option<(i64, i64)>)> = SECTIONS.iter().map(|(number, kind)| (*kind, *number, None)).collect();
+    let techs = count(cx, "scenario_tech_count");
+    let techs_at = array(cx, "scenario_techs");
+    for i in 0..techs.unwrap_or(0) {
+        made.push((PEDIA_TECH, i, techs_at.map(|a| (a + 0x74 * i, 4))));
     }
-    cx.st.write(LINKS_MARK, &d(LINKS_MAGIC));
-    Ok(records)
+    let buildings = count(cx, "scenario_building_count");
+    let buildings_at = array(cx, "scenario_buildings");
+    for i in 0..buildings.unwrap_or(0) {
+        let rec = buildings_at.map(|a| a + 0x110 * i);
+        let traits = match rec {
+            Some(r) => field(cx, r + 0xF0).unwrap_or(0),
+            None => 0,
+        };
+        let kind = if traits & 4 != 0 { PEDIA_GREAT_WONDER } else if traits & 8 != 0 { PEDIA_SMALL_WONDER } else { PEDIA_IMPROVEMENT };
+        made.push((kind, i, rec.map(|r| (r, 0x44))));
+    }
+    let goods = count(cx, "scenario_good_count");
+    let goods_at = array(cx, "scenario_goods");
+    for i in 0..goods.unwrap_or(0) {
+        let rec = goods_at.map(|a| a + 0x5C * i);
+        let kind = match rec {
+            Some(r) => field(cx, r + 0x3C).filter(|t| (0..3).contains(t)).map_or(1, |t| t + 1),
+            None => 1,
+        };
+        made.push((kind, i, rec.map(|r| (r, 4))));
+    }
+    let types = count(cx, "scenario_unit_type_count");
+    let types_at = array(cx, "scenario_unit_types");
+    let mut others = Vec::new();
+    for i in 0..types.unwrap_or(0) {
+        let rec = types_at.map(|a| a + UNIT_TYPE_SIZE * i);
+        let other = match rec {
+            Some(r) => field(cx, r + 0xA0).unwrap_or(-1),
+            None => -1,
+        };
+        if other != -1 && (0..types.unwrap_or(0)).contains(&other) {
+            others.push((i, other));
+            continue;
+        }
+        made.push((PEDIA_UNIT, i, rec.map(|r| (r, 8))));
+    }
+    let jobs = count(cx, "scenario_worker_job_count");
+    for i in 0..=jobs.unwrap_or(0) {
+        made.push((7, i, None));
+    }
+    let terrains = count(cx, "scenario_terrain_count");
+    for i in 0..terrains.unwrap_or(0).max(17) {
+        made.push((8, i, None));
+    }
+    let governments = count(cx, "scenario_government_count");
+    let governments_at = array(cx, "scenario_governments");
+    for i in 0..governments.unwrap_or(0) {
+        made.push((PEDIA_GOVERNMENT, i, governments_at.map(|a| (a + 0x1E8 * i, 0x2C))));
+    }
+    let civs = count(cx, "scenario_civilization_count");
+    for i in 1..civs.unwrap_or(0) {
+        made.push((0xC, i, None));
+    }
+    let mut entries = Vec::with_capacity(made.len());
+    for (place, (kind, record, named)) in made.iter().enumerate() {
+        let mut e = Sparse::new(0x134);
+        let text = match named {
+            Some((rec, at)) => name(cx, rec + at),
+            None => None,
+        };
+        e.put(4, &ljust(&text.unwrap_or_else(|| format!("Entry{place}").into_bytes()), 0x40));
+        e.put(0x108, &words(&[place as i64, *kind, *record, 0, -1, 0, -1, 0, 0]));
+        if let Some((rec, _)) = named {
+            e.put(0x12C, &d(*rec));
+        }
+        entries.push((civ3_gen_units::place_sparse(cx, &e)?, *kind, *record));
+    }
+    let table = place_bytes(cx, &words(&entries.iter().map(|e| e.0).collect::<Vec<_>>()))?;
+    cx.st.write(pedia + 0x9070, &d(entries.len() as i64));
+    cx.st.write(pedia + 0x9178, &d(table));
+    // The tables: each its kind, its length, and the kinds of the entries it holds; the concepts' (kind 0) none.
+    cx.st.write(pedia + 0x3618, &d(0));
+    let buildings_kinds = [PEDIA_IMPROVEMENT, PEDIA_GREAT_WONDER, PEDIA_SMALL_WONDER];
+    let tables: [(i64, Option<i64>, &[i64]); 13] = [
+        (1, goods, &[1]),
+        (2, goods, &[2]),
+        (3, goods, &[3]),
+        (PEDIA_GOVERNMENT, governments, &[PEDIA_GOVERNMENT]),
+        (PEDIA_IMPROVEMENT, buildings, &buildings_kinds),
+        (PEDIA_TECH, techs, &[PEDIA_TECH]),
+        (7, jobs.map(|n| n + 1), &[7]),
+        (8, terrains.map(|n| n + 3), &[8]),
+        (PEDIA_UNIT, types, &[PEDIA_UNIT]),
+        (PEDIA_GREAT_WONDER, buildings, &buildings_kinds),
+        (PEDIA_SMALL_WONDER, buildings, &buildings_kinds),
+        (0xC, civs, &[0xC]),
+        (0xD, Some(17), &[0xD, 0xE, 0xF]),
+    ];
+    for (kind, n, holds) in tables {
+        let Some(n) = n else { continue };
+        let mut slots = vec![-1; n as usize];
+        for (place, (_, k, record)) in entries.iter().enumerate() {
+            if holds.contains(k) && (0..n).contains(record) {
+                slots[*record as usize] = place as i64;
+            }
+        }
+        if kind == PEDIA_UNIT {
+            for (i, other) in &others {
+                slots[*i as usize] = slots[*other as usize];
+            }
+        }
+        // The read allocates a table of none only for the worker jobs', the terrains' and the sections'. Each a
+        // block of the heap, after which the heap holds what it holds: any bytes, which a link of the count
+        // reads (a person's future techs as the goal reached, player_research.cpp's choice).
+        let at = if n > 0 {
+            let mut bytes = words(&slots);
+            bytes.extend(cx.rng.randbytes(8));
+            place_bytes(cx, &bytes)?
+        } else {
+            0
+        };
+        cx.st.write(pedia + 0x3618 + 4 * kind, &d(at));
+    }
+    let made = Pedia { entries };
+    cx.ctx.set(made.clone());
+    Ok(made)
+}
+
+/// The entries of the Civilopedia (`civilopedia`), each its vtable of `slots`, which the screens that draw them
+/// call.
+pub fn entry_slots(cx: &mut Cx, slots: Slots) -> R<()> {
+    let vtable = table(cx, slots)?;
+    for (e, _, _) in civilopedia(cx)?.entries {
+        cx.st.write(e, &d(vtable));
+    }
+    Ok(())
+}
+
+/// The Civilopedia (`civilopedia`) of a test whose copies read its links (marks::civilopedia::LINK_COPIES), but
+/// their own tests', whose worlds give them one, where no world made it or one of its own: with a generator of its
+/// own, so that the rest of the world stays as it was.
+fn civilopedia_hook(ph: &mut Phase) -> GenResult {
+    let cx = &mut *ph.cx;
+    if !LINK_COPIES.iter().any(|n| cx.guests.contains_key(&format!("copy:{n}")))
+        || LINK_COPIES.contains(&cx.ctx.function.as_str())
+        || cx.ctx.get::<Pedia>().is_some()
+    {
+        return Ok(());
+    }
+    let pedia = cx.places["civilopedia"];
+    if [0x3618 + 4 * PEDIA_TECH, 0x9070, 0x9178].iter().any(|at| cx.st.contains_write(pedia + at)) {
+        return Ok(());
+    }
+    let mut seed = Vec::new();
+    seed.extend(cx.st.read_word32(cx.places["scenario_tech_count"]).unwrap_or(-1).to_le_bytes());
+    let mut own = Random::from_bytes(&seed);
+    std::mem::swap(cx.rng, &mut own);
+    let made = civilopedia(cx).map(|_| ());
+    std::mem::swap(cx.rng, &mut own);
+    made
 }
 
 /// The production menu's items: links of the Civilopedia's entries of the improvements and unit types
-/// (pedia_links), as city_production_menu adds them; its stub leaves the menu as the world has it.
+/// (`civilopedia`), as city_production_menu adds them; its stub leaves the menu as the world has it.
 fn production_menu(cx: &mut Cx, screen: i64) -> R<()> {
     // The menu opens at the click's place on the screen (window_to_screen): the main screen is the game's top
     // window over the whole screen, at 0 and scrolled by none (0x1ac to 0x1c0), and without a parent (its flag
@@ -1655,12 +1858,12 @@ fn production_menu(cx: &mut Cx, screen: i64) -> R<()> {
     for at in [0x1AC, 0x1B0, 0x1BC, 0x1C0] {
         cx.st.write(screen + at, &d(0));
     }
-    let entries = pedia_links(cx)?;
-    let n = if entries == 0 { 0 } else { cx.rng.choice(&[0, 1, 5, 23, 30]) };
+    let links = civilopedia(cx)?.of(&[PEDIA_IMPROVEMENT, PEDIA_GREAT_WONDER, PEDIA_SMALL_WONDER, PEDIA_UNIT]);
+    let n = if links.is_empty() { 0 } else { cx.rng.choice(&[0, 1, 5, 23, 30]) };
     right_click_menu(cx, n)?;
     let menu = cx.places["right_click_menu"];
     for k in 0..n {
-        let id = cx.rng.randrange_to(entries);
+        let id = cx.rng.choice(&links);
         cx.st.write(menu + MENU_ITEMS + MENU_ITEM_SIZE * k + 8, &d(id));
     }
     Ok(())
@@ -2563,8 +2766,13 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 };
                 cx.st.write(at + picture, &d(sprite));
             }
-            // A building's index, which only the Civilopedia's stubs take here.
-            let wonder = cx.rng.randrange_to(40);
+            // Its wonder: a great wonder of the scenario's, conquests.biq's BLDG records (of which the scenario's
+            // count), whose Civilopedia entry a click on it opens.
+            let wonder = *cx.rng.choice_ref(&great_wonders());
+            let count = cx.places["scenario_building_count"];
+            if !cx.st.contains_write(count) {
+                cx.st.write32(count, real_biq::first_file_records("BLDG").len() as i64);
+            }
             cx.st.write(at + 0x700, &d(wonder));
             cx.st.write(at + 0x704, &d(cx.rng.getrandbits(32)));
             cx.st.write(at + 0x708, &[u8::from(cx.rng.random() < 0.2)]);
@@ -2584,19 +2792,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(cx.rng.choice(&[0x6D, 0x100, 0x1AD, 0x1AE, 0x10, any]))
         }
         "splash-wonder" => int(splash_wonder(cx)?),
-        "biq-great-wonder" => {
-            // A great wonder of conquests.biq's BLDG records (biq-records:BLDG): its index.
-            let wonders: Vec<i64> = real_biq::first_file_records("BLDG")
-                .iter()
-                .enumerate()
-                .filter(|(_, body)| {
-                    let m = real_biq::memory("BLDG", body);
-                    u32::from_le_bytes(m[0xF0..0xF4].try_into().unwrap()) & 0x4 != 0
-                })
-                .map(|(i, _)| i as i64)
-                .collect();
-            int(*cx.rng.choice_ref(&wonders))
-        }
+        "biq-great-wonder" => int(*cx.rng.choice_ref(&great_wonders())),
         "icon-unit-type" => int(icon_world(cx, edge)?),
         "hut-kind" => {
             let k = edge.map_or_else(|| cx.rng.randrange_to(8), |e| e as i64);
@@ -3338,7 +3534,8 @@ fn kinds() -> Vec<KindDecl> {
         kind("timer-main-screen", 3, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3"]).wide(),
         KindDecl::new("main-screen-dataio", 3).wide(),
         kind("wonder-splash", 1, &["thiscall0", "thiscall1", "thiscall3"]),
-        kind("wonder-splash-shown", 1, &["thiscall0", "thiscall1"]),
+        // Wide: its scenario's Civilopedia (`civilopedia`) has an entry of each of the install's buildings.
+        kind("wonder-splash-shown", 1, &["thiscall0", "thiscall1"]).wide(),
         KindDecl::new("splash-x", 1),
         KindDecl::new("splash-y", 1),
         KindDecl::new("splash-wonder", 1),
@@ -3444,6 +3641,7 @@ pub fn module() -> Module {
     m.hooks = vec![
         Hook { slot: "map_cities", when: |name, _| matches!(name, "city_at" | "main_screen_right_click_tile"), run: map_cities },
         Hook { slot: "map_cities", when: |_, _| true, run: mode_city },
+        Hook { slot: "settle", when: |_, _| true, run: civilopedia_hook },
         Hook { slot: "jgl", when: |name, _| name == "main_screen_perform_action", run: mode_without_city },
     ];
     m

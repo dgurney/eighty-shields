@@ -458,14 +458,10 @@ pub mod sea {
 }
 
 pub mod civilopedia {
-    use super::DATA;
-    // Where LINKS_MARK holds LINKS_MAGIC, the stubs of civilopedia_link, civilopedia_link_record and
-    // civilopedia_link_kind read the Civilopedia's tables as the functions do (civ3/ui/civilopedia.cpp), so
-    // that a link a world's menu or picker holds leads to the improvement's or unit type's record it was made
-    // of: its tables of links by kind (0x3618), its last entry (0x9070) and its entries (0x9178), whose kind
-    // and record are at 0x10c and 0x110.
-    pub const LINKS_MARK: i64 = DATA + 0xE4;
-    pub const LINKS_MAGIC: i64 = 0x4C49_4E4B;
+    // The Civilopedia's functions of its links (civ3/ui/civilopedia.cpp), which read its tables of links by kind
+    // (0x3618), its entries (0x9178) and their count (0x9070): a test whose copies have one of them has the
+    // Civilopedia that the scenario's load makes (gen-ui's civilopedia), as every game does.
+    pub const LINK_COPIES: [&str; 3] = ["civilopedia_link", "civilopedia_link_record", "civilopedia_link_kind"];
 }
 
 pub mod list_rows {

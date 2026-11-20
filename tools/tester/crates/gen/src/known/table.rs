@@ -157,38 +157,6 @@ pub static KNOWN: &[Known] = &[
         states: Count::Recorded(37),
     },
     Known {
-        pattern: "^override city_show_production_done \\| civ3_city_show_production_done against ",
-        reason: "a city without an order, whose picker the original's city_production_picker gives the choice the stack held (0x004b77cc, 0x004b77d8): the rewrite chooses none, -1 (docs/re/departures.md, \"The production picker's choice without an order\"); only the calls after can change: the choice's, the link's record and kind it reads after the popup (0x004b89e0) and the city's order set from them (city_set_production, 0x004b89f8): the city's status, shields, order and rally point (0x30, 0x44, 0x4c to 0x53, 0x1d8 to 0x1df) and its owner's counts and weights of orders (0x004afe96 to 0x004aff69), the improvement's or unit type's word of them or the one before them of a record of -1, of the owners the city world gives a city (1 to 3)",
-        allow: Allow {
-            ranges: &[
-                Range { base: Base::Reg("ecx"), offset: 0x30, size: 0x4 },
-                Range { base: Base::Reg("ecx"), offset: 0x44, size: 0x4 },
-                Range { base: Base::Reg("ecx"), offset: 0x4c, size: 0x8 },
-                Range { base: Base::Reg("ecx"), offset: 0x1d8, size: 0x8 },
-                // players[k].improvements_ordered, improvement_weights, units_ordered and unit_weights
-                // (players_improvements_ordered, 0x00a54478, and on), of 27 words at most (the city world's
-                // BUILDING_COUNTS), for k of 1 to 3.
-                Range { base: Base::At(0x21654478 + 0x20e4), offset: -2, size: 0x38 },
-                Range { base: Base::At(0x2165447c + 0x20e4), offset: -2, size: 0x38 },
-                Range { base: Base::At(0x2165448c + 0x20e4), offset: -2, size: 0x38 },
-                Range { base: Base::At(0x21654490 + 0x20e4), offset: -2, size: 0x38 },
-                Range { base: Base::At(0x21654478 + 2 * 0x20e4), offset: -2, size: 0x38 },
-                Range { base: Base::At(0x2165447c + 2 * 0x20e4), offset: -2, size: 0x38 },
-                Range { base: Base::At(0x2165448c + 2 * 0x20e4), offset: -2, size: 0x38 },
-                Range { base: Base::At(0x21654490 + 2 * 0x20e4), offset: -2, size: 0x38 },
-                Range { base: Base::At(0x21654478 + 3 * 0x20e4), offset: -2, size: 0x38 },
-                Range { base: Base::At(0x2165447c + 3 * 0x20e4), offset: -2, size: 0x38 },
-                Range { base: Base::At(0x2165448c + 3 * 0x20e4), offset: -2, size: 0x38 },
-                Range { base: Base::At(0x21654490 + 3 * 0x20e4), offset: -2, size: 0x38 },
-            ],
-            stub_traces: true,
-            when: &[Ran { all: &[0x4b77cc], none: &[], starts: &[] }],
-            known_fill: true,
-            ..NONE
-        },
-        states: Count::Recorded(62),
-    },
-    Known {
         pattern: "^override city_set_up \\| civ3_city_set_up against ",
         reason: "a new city's teleports this turn (0x36c), which neither the original's constructors nor its set-up set, so that until the first upkeep clears it (0x004be999) city_can_teleport (0x004c0f00) compares what the heap held there: the rewrite's set-up sets none, 0 (docs/re/departures.md, \"A new city's teleports\"); those four bytes only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x36c, size: 0x4 }], ..NONE },

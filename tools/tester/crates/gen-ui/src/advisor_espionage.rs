@@ -60,8 +60,6 @@ const GAME_PER_TECH: i64 = 0x4F4;
 const BUILDING_SIZE: i64 = 0x110;
 const BUILDING_TECH: i64 = 0xDC;
 const BUILDING_FLAGS: i64 = 0xF4;
-const PEDIA_ENTRIES: i64 = 0x9178;
-const PEDIA_LINKS: usize = 0x800;
 const EXPERIENCE_LEVELS: usize = 8;
 const SCENARIO_ESPIONAGE: i64 = 0xBC0;
 const ESPN_SIZE: i64 = 0xEC;
@@ -112,12 +110,7 @@ fn building_needs(cx: &mut Cx) -> R<()> {
 
 /// The Civilopedia's entries and the buildings' needs, which the foreign advisor's screen reads too.
 pub fn pedia_and_needs(cx: &mut Cx) -> R<()> {
-    let mut entry = Sparse::new(0x10);
-    entry.put(0, &d(table(cx, &[(0x10, "thiscall3")])?));
-    entry.put(4, b"Rome\0");
-    let entry = place_sparse(cx, &entry)?;
-    let links = place_bytes(cx, &words(&[entry; PEDIA_LINKS]))?;
-    cx.st.write(cx.places["civilopedia"] + PEDIA_ENTRIES, &d(links));
+    crate::ui::entry_slots(cx, &[(0x10, "thiscall3")])?;
     building_needs(cx)
 }
 

@@ -41,7 +41,7 @@ data/reached.toml 559
 data/reads.toml 3
 data/stack-reads.toml 6
 data/unrecorded.toml 17
-gen-stubs:hand-written:answer 178
+gen-stubs:hand-written:answer 175
 gen-stubs:hand-written:exit 6
 gen-stubs:hand-written:heap 9
 gen-stubs:hand-written:host 122
@@ -57,4 +57,4 @@ golden::save::UNSET 23
 jgl/overrides.toml:frame 0
 jgl/overrides.toml:keeps 0
 known::ALSO 1
-known::KNOWN 111
+known::KNOWN 110

@@ -280,8 +280,11 @@ fn form_data(cx: &mut Cx, edge: Option<usize>, at: i64) -> R<Sparse> {
     // and them at 5 and 7, the bits of the sides that offered them at 8), and the counts of each side's
     // that it has and has not offered, as the assembly counts them, which the list's drawing walks the
     // items until it has shown. The resources' items are the world's GOOD records, by their index (the
-    // sides' spare copies of each are by it too): the assembly marks none past them.
-    let goods = snapshot(cx).read(cx.st, cx.places["scenario_good_count"], 4).map_or(6, |g| u32::from_le_bytes(g.try_into().unwrap()) as i64);
+    // sides' spare copies of each are by it too), and the technologies' its TECH records: the assembly marks
+    // none past them.
+    let count_of = |cx: &mut Cx, name: &str| snapshot(cx).read(cx.st, cx.places[name], 4).map_or(6, |g| u32::from_le_bytes(g.try_into().unwrap()) as i64);
+    let goods = count_of(cx, "scenario_good_count");
+    let techs = count_of(cx, "scenario_tech_count");
     for k in 0..11 {
         let n = ITEM_COUNTS[k];
         let mut items = Sparse::new(12 * n as usize);
@@ -291,7 +294,12 @@ fn form_data(cx: &mut Cx, edge: Option<usize>, at: i64) -> R<Sparse> {
             items.put(at, &d(cx.rng.randrange_to(4)));
             let mut bytes = [0u8; 4];
             for byte in &mut bytes {
-                *byte = if !matches!(k, 5 | 6) || j < goods { cx.rng.choice(&[0, 1, 1]) } else { 0 };
+                let records = match k {
+                    5 | 6 => goods,
+                    8 => techs,
+                    _ => n,
+                };
+                *byte = if j < records { cx.rng.choice(&[0, 1, 1]) } else { 0 };
             }
             items.put(at + 4, &bytes);
             let offered = cx.rng.choice(&[0, 0, 1, 2, 3]);
@@ -329,9 +337,15 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "diplomacy-form" => {
             let at = form(cx, edge)?;
             cx.ctx.set(LastForm(at));
-            // The other party's head (0x1bf4) as the screen holds it, which its destructor releases.
+            // The other party's head (0x1bf4) as the screen holds it, which its destructor releases; and jgl's
+            // object, which the game has from its start, and which the release of the form's sprites (sprite_release's
+            // stub, drawing.rs) asks whether there is.
             if cx.ctx.function == "diplomacy_form_destruct" {
                 crate::leader_art::object_at(cx, None, at + 0x1BF4)?;
+                if !cx.st.contains_write(cx.places["jgl"]) {
+                    let object = place_bytes(cx, &[0; 0x10])?;
+                    cx.st.write(cx.places["jgl"], &d(object));
+                }
             }
             int(at)
         }

@@ -434,10 +434,9 @@ reasons cite these sections by title, so a renamed section means updating them t
   The list's slot is 0 there: `text_param_list` (0x0061c690) has two callers, this function
   (0x004b8907) and 0x00562a4d, and each clears the slot after its popup (0x004b8a22,
   0x00563013). The rewrite crashes there too. No golden session can play this path (#349).
-- **Known:** `city_production_picker`, the choice's call and the picker's `chosen`, and
-  `city_show_production_done`, the calls after the choice and what `set_production` changes
-  of the city and of its owner's counts of orders, both only in the states that run
-  0x004b77cc.
+- **Known:** `city_production_picker`, the choice's call and the picker's `chosen`, only in the
+  states that run 0x004b77cc. `city_show_production_done`'s tests give the city a next order:
+  without one, no game runs it past the popup's text.
 
 ## The City View's unnamed culture
 

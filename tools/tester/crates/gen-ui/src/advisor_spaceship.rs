@@ -215,12 +215,8 @@ fn world(cx: &mut Cx, some_parts: bool) -> R<()> {
     let form = word(cx, POPUP_FORM);
     cx.st.write(form + POPUP_TITLE, &d(0));
     write_table(cx, form, &[(0x170, "spaceship_question"), (0x184, "thiscall0")])?;
-    // The Civilopedia's entries, as many as civilopedia_link's stub answers: their names at 4.
-    let mut entry = vec![0u8; 0x10];
-    entry[4..9].copy_from_slice(b"Page\0");
-    let entry = place_bytes(cx, &entry)?;
-    let table_at = place_bytes(cx, &words(&vec![entry; 0x1000]))?;
-    cx.st.write(cx.places["civilopedia"] + 0x9178, &d(table_at));
+    // The Civilopedia, whose entries' names the click's page reads (at 4).
+    crate::ui::civilopedia(cx)?;
     Ok(())
 }
 
@@ -240,7 +236,9 @@ fn screen(cx: &mut Cx, some_parts: bool) -> R<i64> {
     let format = word(cx, jgl + SURFACE_FORMAT);
     cx.st.write(format, &d(8));
     let pixels = word(cx, jgl + SURFACE_PIXELS);
-    let spots: Vec<u8> = (0..0x100).map(|_| cx.rng.choice(&[0u8, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 5, 9, 10, 0xFC, 0xFD, 0xFE, 0xFF, 0xFF])).collect();
+    // Each a part's (0 to 9, its bit's of part_bits, spaceship_screen_mark_hot_spots, or its row's) or a
+    // button's (0xfc to 0xfe), else none (0xff).
+    let spots: Vec<u8> = (0..0x100).map(|_| cx.rng.choice(&[0u8, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 5, 9, 0xFC, 0xFD, 0xFE, 0xFF, 0xFF])).collect();
     cx.st.write(pixels, &spots);
     let bytes = read(cx, surface, 0x2B8);
     data.put(HOT_SPOTS, &bytes);
@@ -277,7 +275,9 @@ fn screen(cx: &mut Cx, some_parts: bool) -> R<i64> {
     for k in 0..10 {
         data.put(BUILDING + 4 * k, &d(cx.rng.randrange_to(w.n)));
         let done = built >> k & 1 != 0;
-        let building = !done && !cities.is_empty() && cx.rng.random() < 0.5;
+        // Mostly a city's to build (its click's question, which takes the part from that city, needs one),
+        // now and then none's.
+        let building = !done && !cities.is_empty() && cx.rng.random() < 0.8;
         data.put(CITY + 4 * k, &d(if building { cx.rng.choice(&cities) } else { -1 }));
         data.put(SLOT + 4 * k, &d(if building { cx.rng.choice(&[0, 0, 1, 3]) } else { 0 }));
         let share: f32 = if done { 1.0 } else if building { cx.rng.randrange_to(33) as f32 / 16.0 } else { 0.0 };

@@ -381,8 +381,6 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
         "the improvement it needs to grow, or none (cities::requires_improvement_to_grow)", true));
     d.insert("city_upgrade_type", index("scenario_unit_type_count", "the type it upgrades to, or none", true));
     d.insert("player_best_unit", index("scenario_unit_type_count", "the best type, or none", true));
-    d.insert("civilopedia_link_record", span(-1, MOST, "the record of a link's entry, or none: its stub's queue answers a tech's, and a marked world's Civilopedia an improvement's or unit type's"));
-    d.insert("civilopedia_link_kind", one_of(&[-1, 5, 9, 0xA, 0xB], "the kind of a link's entry (Civilopedia::Kind): an improvement's, a unit's or a wonder's, or none"));
     d.insert("player_best_tech_from", index("scenario_tech_count", "the tech to steal, or none", true));
     d.insert("player_choose_research", index("scenario_tech_count", "its next research, or none", true));
     d.insert("tile_resource_visible_to", index("scenario_good_count", "the resource the player sees, or none", true));
@@ -390,10 +388,9 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
         "an opinion of the CULT records (five in the rules), as the moods' worlds have"));
     // The real bound is the entries the Civilopedia read from its file; the worlds that index
     // a table by this answer hold 1024 places.
-    d.insert("civilopedia_link", span(0, 0x3ff, "an entry's index, of a table the worlds make this long"));
     d.insert("player_text_color", span(-(1 << 0x1f), MOST, "a colour, which only the drawing reads"));
     d.insert("player_dim_color", span(-(1 << 0x1f), MOST, "a colour, which only the drawing reads"));
-    d.insert("civilopedia_find_key", span(-1, 0x7ff, "an entry's index by its key, or -1"));
+    d.insert("civilopedia_find_key", span(0, MOST, "an entry's index by its key: its stub's within the Civilopedia's count"));
     // Counts, amounts and strengths.
     d.insert("city_air_defence", count("a strength"));
     d.insert("city_bombard_defence", count("a strength"));
