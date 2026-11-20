@@ -3768,7 +3768,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "SetEvent", "ResetEvent", "WaitForMultipleObjects", "SetLastError", "TlsAlloc", "TlsGetValue", "TlsSetValue", "WideCharToMultiByte",
             "GetSystemTimeAsFileTime", "GetStartupInfoA", "GetFileType", "GetStdHandle", "SetHandleCount",
             "GetVersion", "GetCommandLineA", "SetStdHandle", "GetACP", "GetOEMCP", "GetCPInfo",
-            "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
+            "CompareStringA", "CompareStringW", "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
             "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA",
             "QueryPerformanceCounter", "QueryPerformanceFrequency", "DeleteCriticalSection", "lstrcpynA", "LoadLibraryA", "FreeLibrary", "GetVersionExA",

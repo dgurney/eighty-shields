@@ -1,5 +1,6 @@
 // The wonders screen and the wonder splash (civ3/include/civ3/ui/advisor_wonders.h).
 
+#include "platform/cp1252.h"
 #include "civ3/ui/advisor_wonders.h"
 
 #include <cstring>
@@ -451,7 +452,7 @@ uint32_t wonders_screen_set_up(rc::Cpu& c, Form self) {
 	if (!method_at(c, depth, civ3_text_reader_open, reader, {resolve(rc::rd32(c.mem, globals::labels_file)), globals::str_wonder_win})) {
 		for (uint32_t k = 0; k < 5; ++k) {
 			const uint32_t line = method_at(c, depth + 0x8, civ3_text_reader_read_line, reader);
-			import_at(c, depth + 4, imports::lstrcpynA, {a + Screen::title + 0x104 * k, line, 0x104});
+			platform::cp1252::copy_bounded(c, a + Screen::title + 0x104 * k, line, 0x104);
 		}
 	}
 	method_at(c, depth, civ3_text_reader_close, reader);

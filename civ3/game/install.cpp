@@ -14,6 +14,7 @@
 // leave errno as the originals' do. jgl.dll makes the font file again from
 // LSANS.TTF when the font table is made.
 
+#include "platform/cp1252.h"
 #include "civ3/game/install.h"
 
 #include "civ3/crt/runtime.h"
@@ -77,7 +78,7 @@ void label_to_temp(rc::Cpu& c, uint32_t at, bool upper) {
 	const uint32_t labels = rd32(c, globals::text_labels);
 	const uint32_t s = civ3::call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {rd32(c, labels + at)});
 	put(c, globals::temp_str, civ3::ptr(c, s));
-	if (upper) civ3::call_import(c, civ3::imports::CharUpperA, {globals::temp_str});
+	if (upper) platform::cp1252::uppercase(c, globals::temp_str);
 }
 
 // A font of the font table, of a size and a style (bits: 1 bold, 2 italic,

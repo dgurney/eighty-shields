@@ -1,5 +1,6 @@
 // The front end (civ3/include/civ3/ui/front_end.h).
 
+#include "platform/cp1252.h"
 #include "platform/sync.h"
 #include "civ3/crt/format.h"
 #include "civ3/ui/front_end.h"
@@ -751,7 +752,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 	const uint32_t version_file =
 	    direct_at<paths::scenario_resolve>(c, depth, Scenario(c, globals::scenario), gaddr<const char>(globals::str_version_txt), true).addr;
 	if (!call_at(c, depth, civ3_text_open, {version_file, globals::str_remark}) && call_at(c, depth, civ3_text_read_line))
-		import_at(c, depth, imports::lstrcpynA, {globals::version_remark, call_at(c, depth, civ3_text_read_field), 0x100});
+		platform::cp1252::copy_bounded(c, globals::version_remark, call_at(c, depth, civ3_text_read_field), 0x100);
 	method_at(c, depth, civ3_scenario_set_up, globals::scenario);
 	call_at(c, depth, civ3_labels_load);
 	const NewGame settings = the_new_game(c);
