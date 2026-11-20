@@ -763,6 +763,24 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             cx.ctx.allocations_hold = true;
             government(cx.rng, cx.lay, cx.st, edge, cx.ctx.government_vtable.unwrap_or(GOVERNMENT_VTABLE))?
         }
+        // The scenario's array of governments as its resize makes it (new[] of them: their count in the
+        // dword before them, 0x0059beb3) and the GOVT reader fills it, of one to a few records.
+        "biq-governments" => {
+            cx.ctx.allocations_hold = true;
+            let n = match edge {
+                Some(e) => [1, 2, 3][e % 3],
+                None => cx.rng.randrange(1, 5),
+            };
+            let vtable = cx.ctx.government_vtable.unwrap_or(GOVERNMENT_VTABLE);
+            let size = GOVERNMENT.size as i64;
+            let a = cx.lay.place(cx.rng, 4 + size * n, 0)?;
+            cx.st.write(a, &d(n));
+            for k in 0..n {
+                let data = government_bytes(cx.rng, cx.lay, cx.st, None, vtable)?;
+                cx.st.write_sparse(a + 4 + size * k, &data);
+            }
+            a + 4
+        }
         "biq-civilization" => {
             cx.ctx.allocations_hold = true;
             civilization(cx.rng, cx.lay, cx.st, edge, None, cx.ctx.function == "biq_civilization_write")?
@@ -903,6 +921,7 @@ pub fn module() -> Module {
         kinds: vec![
             KindDecl::new("biq-length", LENGTH_EDGES.len() as i64).param(),
             KindDecl::new("biq-government", GOVERNMENT_EDGES).param(),
+            KindDecl::new("biq-governments", 3),
             KindDecl::new("biq-tech", 1).param(),
             KindDecl::new("biq-civilization", RECORD_EDGES).param(),
             KindDecl::new("biq-civilization-source", RECORD_EDGES).param(),

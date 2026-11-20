@@ -10,6 +10,7 @@
 
 CIV3_HAND_WRITTEN(biq_government_construct);
 CIV3_HAND_WRITTEN(biq_government_destruct);
+CIV3_HAND_WRITTEN(biq_government_delete);
 CIV3_HAND_WRITTEN(biq_government_set_relations);
 CIV3_HAND_WRITTEN(biq_government_read);
 CIV3_HAND_WRITTEN(scenario_resize_governments);
@@ -74,6 +75,27 @@ CIV3_THISCALL(biq_government_destruct, 0) {
 	const Government g(c, c.ecx);
 	g.vtable() = civ3::globals::government_vtable;
 	return civ3::call_method(c, civ3_biq_government_set_relations, g.addr, {0, 1});
+}
+
+// The deleting destructor (0x00403460, the vtable's slot 0): with flag 2 the
+// array whose count is before `this`, each record destructed, last first;
+// else this record's destructor, inlined. With flag 1 the block freed too.
+// Returns the block.
+CIV3_THISCALL(biq_government_delete, 1) {
+	const uint32_t self = c.ecx, flags = A(0);
+	uint32_t block = self;
+	if (flags & 2) {
+		block = self - 4;
+		civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>(self), record_size,
+		                                                     static_cast<int32_t>(rc::rd32(c.mem, block)),
+		                                                     civ3::entries::biq_government_destruct);
+	} else {
+		const Government g(c, self);
+		g.vtable() = civ3::globals::government_vtable;
+		civ3::call_method(c, civ3_biq_government_set_relations, g.addr, {0, 1});
+	}
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(block));
+	return block;
 }
 
 // set_relations(count, allocate): the relations freed (unless borrowed) and

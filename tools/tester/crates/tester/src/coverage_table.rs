@@ -4,6 +4,11 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "biq_government_delete",
+        blocks: &[0x0040349B, 0x004034B1, 0x004034BA],
+        reason: "a single record's delete: the one caller is the array's resize (0x0059be6a), which passes 3 (0x0059be68), an array; the governments are only that array (the resize's vector constructor, 0x0059beb5, the record's one constructor call)",
+    },
+    Unreachable {
         name: "unit_type_art_read_ini",
         blocks: &[0x00404E08, 0x00404E0C, 0x00404E17, 0x00404E21, 0x00404E3F, 0x00404E58, 0x00404F60, 0x00404F93, 0x00405020,
             0x00405024, 0x0040502F, 0x00405039, 0x00405057, 0x00405070, 0x004050DF, 0x0040510E, 0x0040516B, 0x0040519E,

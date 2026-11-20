@@ -15420,6 +15420,18 @@ address = 0x004034d0
 args = ["ecx=biq-government"]
 level = "readable"
 
+# The deleting destructor, the vtable's slot 0, whose one caller is the
+# array's resize (0x0059be6a), with 3 (0x0059be68): the governments are
+# only ever the scenario's array (its one constructor call, the resize's
+# vector constructor at 0x0059beb5), its pointer read elsewhere to reach
+# its records (0x00595b36, 0x0059750a, 0x00599b75): an array of one to a
+# few records as the GOVT reader leaves them.
+[biq_government_delete]
+address = 0x00403460
+args = ["ecx=biq-governments", "only-of:3"]
+evidence = { s0 = [0x0059be68] }
+level = "readable"
+
 [biq_government_set_relations]
 address = 0x005e3980
 args = ["ecx=biq-government", "only-of:0,1,2,3,6,8", "only-of:1"]

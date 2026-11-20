@@ -19,8 +19,8 @@
 civ3/overrides.toml:frame 0
 civ3/overrides.toml:keeps 25
 consistent::QUEUED 22
-coverage::EXCEPTIONS 227
-coverage::EXCEPTIONS:blocks 1551
+coverage::EXCEPTIONS 228
+coverage::EXCEPTIONS:blocks 1554
 coverage::JGL_EXCEPTIONS 35
 coverage::JGL_EXCEPTIONS:blocks 1642
 data/areas.toml:output 3

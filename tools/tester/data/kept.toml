@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "c2236161cc106eed68d1992c115340856dc1f24e7caef3b95d44761af1532d32" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "d59370cbd7738f17c880c094716ca5f311a7036d2cdaa903caf7088ff3d8189c" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -248,6 +248,7 @@ biq_game_setup_reset = { frame = [], registers = [] }
 biq_game_setup_set_playable_civ_count = { frame = [], registers = [] }
 biq_game_setup_write = { frame = [], registers = [] }
 biq_government_construct = { frame = [], registers = [] }
+biq_government_delete = { frame = [], registers = [] }
 biq_government_destruct = { frame = [], registers = [] }
 biq_government_read = { frame = [], registers = [] }
 biq_government_set_relations = { frame = [], registers = [] }
