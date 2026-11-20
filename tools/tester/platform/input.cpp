@@ -26,4 +26,10 @@ uint32_t load_cursor(rc::Cpu& c, uint32_t module, uint32_t name) {
 uint32_t set_cursor(rc::Cpu& c, uint32_t cursor) {
 	return civ3::platform_import(c, civ3::imports::SetCursor, {cursor});
 }
+uint32_t key_state(rc::Cpu& c, uint32_t key) {
+	return civ3::platform_import(c, civ3::imports::GetKeyState, {key});
+}
+uint32_t cursor(rc::Cpu& c) {
+	return civ3::platform_import(c, civ3::imports::GetCursor);
+}
 } // namespace platform::input

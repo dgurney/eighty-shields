@@ -5,6 +5,7 @@
 // The spawn's arguments' slots, which its `ret` pops, hold what the
 // original leaves in them: its type after a person's choice of its base
 // type's strategy, and the cursor it puts back.
+#include "platform/input.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/unit_type.h"
@@ -309,7 +310,7 @@ Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_
 		if (type_of(c, type).ai_strategies() & (1u << s)) p.units_by_strategy()[u32(s)] += 1;
 	p.unit_type_counts()[u32(type)] += 1;
 	if (direct_at<biq::unit_type::has_ability>(c, depth, type_of(c, type), UnitType::army)) p.army_count() += 1;
-	const uint32_t cursor = import_at(c, depth, imports::GetCursor);
+	const uint32_t cursor = platform::input::cursor(c);
 	other_slot = static_cast<int32_t>(cursor);
 	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
 	if (race != -1) u.race() = race;

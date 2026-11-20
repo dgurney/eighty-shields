@@ -10,6 +10,7 @@
 // dialog's texts are formatted on the host: the original's _itoa buffer
 // in its frame is read by nothing else.
 
+#include "platform/input.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/era.h"
@@ -397,7 +398,7 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 	const Scenario s = the_scenario(c);
 	const Game game = the_game(c);
 	const Map map = the_map(c);
-	const uint32_t saved = import_at(c, depth, imports::GetCursor);
+	const uint32_t saved = platform::input::cursor(c);
 	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
 	save_major(c) = current_save_major;
 	save_minor(c) = current_save_minor;

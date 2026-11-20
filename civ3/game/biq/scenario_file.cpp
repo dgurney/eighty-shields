@@ -36,6 +36,7 @@
 // The original's debug output of the loader and the sequence is to the empty
 // logger (0x005f9920), which is not called.
 
+#include "platform/input.h"
 #include "civ3/crt/format.h"
 #include "civ3/game/biq/scenario_file.h"
 
@@ -533,7 +534,7 @@ uint32_t popup_form(Cpu& c) { return civ3::call_at(c, sequence_depth, civ3_get_p
 
 int32_t civ3::biq::load_sequence(Cpu& c, Scenario s, gaddr<const char> path, gaddr<const uint32_t> mask) {
 	constexpr uint32_t depth = sequence_depth;
-	const uint32_t old_cursor = import_at(c, depth, imports::GetCursor);
+	const uint32_t old_cursor = platform::input::cursor(c);
 	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
 	const auto word = [&](uint32_t k) { return rd32(c, mask.addr + 4 * k); };
 	for (uint32_t k = 0; k < mask_words; ++k)

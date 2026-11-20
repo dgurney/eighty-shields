@@ -14,6 +14,7 @@
 // queries again (whether the game is a network one, the screen player's
 // sight of a tile, a unit's strengths); those are asked once.
 
+#include "platform/input.h"
 #include "civ3/engine/animation.h"
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/civilization.h"
@@ -890,7 +891,7 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 				follow |= prefs() >> follow_bit & 1;
 			}
 		}
-		const bool caps = (import_at(c, depth, imports::GetKeyState, {vk_capital}) & 1) != 0;
+		const bool caps = (platform::input::key_state(c, vk_capital) & 1) != 0;
 		const bool shift = (import_at(c, depth, imports::GetAsyncKeyState, {vk_shift}) >> 8 & 0xff) != 0;
 		if (shift != caps) follow &= ~0xffu;
 		if (u.group_move()) {
@@ -1133,7 +1134,7 @@ int32_t teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad) {
 			prefs();
 		}
 	}
-	import_at(c, inner, imports::GetKeyState, {vk_capital});
+	platform::input::key_state(c, vk_capital);
 	import_at(c, inner, imports::GetAsyncKeyState, {vk_shift});
 	if (u.group_move()) {
 		const uint32_t vector = u.escorters().addr + 0x24;

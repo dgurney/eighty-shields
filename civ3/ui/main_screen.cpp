@@ -1,5 +1,6 @@
 // The main screen's methods (civ3/include/civ3/ui/main_screen.h).
 
+#include "platform/input.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/biq/unit_type.h"
@@ -1489,7 +1490,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 			}
 		}
 	}
-	if (import_at(c, depth, imports::GetKeyState, {0x90}) & 1) {
+	if (platform::input::key_state(c, 0x90) & 1) {
 		// Num Lock: the arrows move the map by a screen's tiles.
 		const int32_t x = self.scroll_x(), y = self.scroll_y();
 		method_at(c, depth, civ3_main_screen_tile_size, self.addr, {tile_w, tile_h});

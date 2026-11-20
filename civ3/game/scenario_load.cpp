@@ -7,6 +7,7 @@
 // are in the originals' frames, whose addresses they get: they are where
 // the originals have them, the calls below the frame.
 
+#include "platform/input.h"
 #include "civ3/game/scenario_load.h"
 
 #include "civ3/crt/runtime.h"
@@ -195,7 +196,7 @@ int32_t reload(Cpu& c, Scenario s, gaddr<const char> path, gaddr<const uint32_t>
 void load_art(Cpu& c, Scenario s, bool keep) {
 	constexpr uint32_t depth = 0x24;
 	const uint32_t mask = c.esp - 0x14;
-	const uint32_t old_cursor = import_at(c, depth, imports::GetCursor);
+	const uint32_t old_cursor = platform::input::cursor(c);
 	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
 	const bool shown = (rd(c, globals::cursor_busy_flag) & 0xff) == 0;
 	if (shown) method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {load_steps, 1, 0});
