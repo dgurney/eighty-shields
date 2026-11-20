@@ -1812,3 +1812,46 @@ session stealthattack 2 autosaves=0 save=saves/pacific_stealth_attack.SAV script
 # 18th key (player_hash_grow); the turn ended as railroad's.
 wondergains = $load;hash;key shift+RETURN;wait idle;key RETURN;wait idle;key RETURN;wait idle;hash;quit
 session wondergains 2 save=saves/rome_wonder_gains.SAV script=$wondergains
+
+# alliancegraph (#319): Victory Status's Show list selects Victory Points,
+# which draws the alliance graph at 0x00546000, then Power and Culture.
+histograph = ;key F8;wait idle
+for row in 720 741 759: histograph += ;click 307 680;wait idle;click 225 $row;wait idle;hash
+session alliancegraph 3 autosaves=0 save=saves/pacific_turn_limit.SAV script=$load$histograph;quit
+
+# palaceplace and palacedecline (#319): after the revolution, accept the
+# offer and place a part in the selected style, or decline the offer.
+# The hover and placement use the hit map (0x0057ca80 and 0x0057c990).
+palaceoffer = $load$(returns 2)
+palaceplace = $palaceoffer;click 645 214;wait idle;click 716 716;wait idle;move 285 439;wait idle
+palaceplace += ;hash;click 285 439;wait idle;hash;click 992 36;wait idle;hash;quit
+palacedecline = $palaceoffer;click 672 214;wait idle;hash;quit
+session palaceplace 3 save=saves/iroquois_democracy_war_weary.SAV script=$palaceplace
+session palacedecline 1 save=saves/iroquois_democracy_war_weary.SAV script=$palacedecline
+
+# historybooks (#319): the plague save's turns are a millennium apart,
+# enough to publish each turn after the first (turn_loop.cpp, history::years_since).
+# On turns three and four, agree to withdraw troops and end the audiences.
+# The book rotates through all five topics before repeating (0x0053e900).
+historybooks = $load;key shift+RETURN;wait idle;key shift+RETURN;wait idle$(returns 3);hash
+historybooks += ;key RETURN;wait idle;key shift+RETURN;wait idle
+historywithdraw = ;click 470 507;wait idle;click 403 544;wait idle
+historybooks += $historywithdraw$historywithdraw;hash;key RETURN;wait idle;key shift+RETURN;wait idle$historywithdraw;hash
+historybooks += 2*{;key RETURN;wait idle;key shift+RETURN;wait idle;hash}
+historybooks += ;key RETURN;wait idle;quit
+session historybooks 5 autosaves=5 save=saves/huns_plague_resources.SAV script=$historybooks
+
+# hallreplay (#319): see the regular game's Score, Power and Culture,
+# retire for the first score, then reload and win on score for a second.
+# Step the replay backwards and rewind (0x0058bcf0), and sort the Hall
+# of Fame by each column both ways (comparators of 0x00541880).
+hallfinish = 2*{;click 988 742;wait idle;wait 10000}
+hallreplay = $load$histograph;click 988 742;wait idle
+hallreplay += ;key ctrl+q;wait idle;click 370 224;wait idle$(returns 2);click 1010 18;wait idle;wait 10000
+hallreplay += $ending_screens$hallfinish;click 996 742;wait idle;key RETURN;wait idle
+hallreplay += ;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle;click 726 232;wait idle
+hallreplay += $(returns 7);click 1010 18;wait idle;click 540 407;wait idle;move 500 500;wait 2000;move 510 510;wait 2000
+hallreplay += ;click 481 407;wait idle;click 410 407;wait idle;hash;click 325 407;wait idle;hash$ending_screens$hallfinish
+for col in 272 335 562 649 758: hallreplay += 2*{;click $col 229;wait idle;hash}
+hallreplay += ;quit
+session hallreplay 15 autosaves=0 save=saves/hiewatha_close_to_score_win.SAV script=$hallreplay
