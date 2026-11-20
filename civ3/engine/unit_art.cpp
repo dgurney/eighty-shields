@@ -503,7 +503,7 @@ CIV3_THISCALL(unit_refresh_art, 1) {
 // art, each stepped by its slot 4 (animation_update).
 CIV3_THISCALL(animations_step, 4) {
 	const civ3::UnitArt units(c, c.ecx);
-	const double seconds = rc::ldf32(c.mem, c.esp + 4);
+	const double seconds = std::bit_cast<float>(A(0));
 	rc::fcom(c, seconds, rc::ldf32(c.mem, civ3::globals::float_half));
 	const uint32_t step_at = units.addr + offsetof(civ3::UnitArtLayout, step);
 	rc::wr32(c.mem, step_at, (c.fpu.sw & 0x4100) ? A(0) : rc::rd32(c.mem, units.addr + offsetof(civ3::UnitArtLayout, default_step)));
@@ -526,10 +526,10 @@ CIV3_THISCALL(animations_step, 4) {
 		if (defender.addr && defender.animation().holds_art()) civ3::call_virtual(c, defender.animation().addr, 4, {step()});
 		else army.army_top_defender() = -1;
 	}
-	const uint32_t vector = A(3);
+	const civ3::biq::IntVector vector(c, A(3));
 	for (uint32_t k = 0;; ++k) {
-		const uint32_t first = rc::rd32(c.mem, vector + 4);
-		if (!first || k >= (rc::rd32(c.mem, vector + 8) - first) >> 2) break;
+		const uint32_t first = vector.first().get();
+		if (!first || k >= (vector.last().get() - first) >> 2) break;
 		const civ3::Animation a(c, rc::rd32(c.mem, first + 4 * k));
 		if (a.holds_art()) civ3::call_virtual(c, a.addr, 4, {step()});
 	}

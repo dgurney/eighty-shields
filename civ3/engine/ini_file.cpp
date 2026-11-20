@@ -18,6 +18,7 @@
 CIV3_HAND_WRITTEN(text_reader_close);
 CIV3_HAND_WRITTEN(text_reader_base_destruct);
 
+#include <bit>
 #include <cstring>
 #include <string>
 #include <string_view>
@@ -267,7 +268,7 @@ CIV3_THISCALL(ini_file_read_float, 3) {
 		rc::fpop(c);
 		return 1;
 	}
-	rc::fpush(c, rc::ldf32(c.mem, entry + 12));
+	rc::fpush(c, static_cast<double>(std::bit_cast<float>(A(2))));
 	rc::wrf32(c.mem, out, static_cast<float>(FST(0)));
 	rc::fpop(c);
 	return out & ~0xffu;

@@ -3,6 +3,7 @@
 // directly (the int vectors' destroy of a range). Each name says what the
 // code does, whoever's slot it fills; `_N` is the count of stack arguments
 // it pops. The engine's own copies are in civ3/engine/audio_helpers.cpp.
+#include "civ3/engine/animation.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(surface_init);
@@ -33,9 +34,9 @@ CIV3_THISCALL(method_this_from_surface, 0) { return c.ecx - 0x274; }
 CIV3_THISCALL(method_dword_at_8, 0) { return rc::rd32(c.mem, c.ecx + 8); }
 CIV3_THISCALL(method_address_of_0x74, 0) { return c.ecx + 0x74; }
 // The dwords at 0x20 and 0x24, popping an argument they do not read (the
-// animations' info's slots 0x4c and 0x50).
-CIV3_THISCALL(method_dword_at_0x20_1, 1) { return rc::rd32(c.mem, c.ecx + 0x20); }
-CIV3_THISCALL(method_dword_at_0x24_1, 1) { return rc::rd32(c.mem, c.ecx + 0x24); }
+// animations' info's slots 0x4c and 0x50, whose fields they are).
+CIV3_THISCALL(method_dword_at_0x20_1, 1) { return civ3::AnimationInfo(c, c.ecx).unknown_20(); }
+CIV3_THISCALL(method_dword_at_0x24_1, 1) { return civ3::AnimationInfo(c, c.ecx).unknown_24(); }
 
 // The surface's slots 0 to 2, which the surface parts of the forms keep:
 // its making from a size with no flags, its making through jgl, and its

@@ -445,7 +445,7 @@ CIV3_ADAPTER(replay_entry_size, civ3::replay::entry_size);
 // ptr_list_begin(out): a std::list's first node, its head's next (the
 // replay's and the unit art's lists, and the network game's). Returns out.
 CIV3_THISCALL(ptr_list_begin, 1) {
-	const uint32_t head = rc::rd32(c.mem, c.ecx + 4);
+	const uint32_t head = civ3::PtrList(c.mem, c.ecx).head();
 	rc::wr32(c.mem, A(0), civ3::ListNode(c.mem, head).next());
 	return A(0);
 }
@@ -453,13 +453,14 @@ CIV3_THISCALL(ptr_list_begin, 1) {
 // ptr_list_erase(out, node): the node unlinked and freed, the list's size
 // one less; returns out, the next node in it.
 CIV3_THISCALL(ptr_list_erase, 2) {
-	const uint32_t self = c.ecx, out = A(0);
+	const civ3::PtrList list(c.mem, c.ecx);
+	const uint32_t out = A(0);
 	const civ3::ListNode node(c.mem, A(1));
 	const uint32_t next = node.next();
 	civ3::ListNode(c.mem, node.prev()).next() = next;
 	civ3::ListNode(c.mem, node.next()).prev() = node.prev().get();
 	civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(node.addr));
-	rc::wr32(c.mem, self + 8, rc::rd32(c.mem, self + 8) - 1);
+	list.size() -= 1;
 	rc::wr32(c.mem, out, next);
 	return out;
 }
@@ -479,15 +480,19 @@ CIV3_THISCALL(ptr_list_next, 2) {
 // (of the list's head where `where` has no previous), the list's size one
 // more. Returns out, the node in it.
 CIV3_THISCALL(ptr_list_insert, 3) {
-	const uint32_t self = c.ecx, out = A(0), where = A(1), value = A(2);
-	const uint32_t prev = rc::rd32(c.mem, where + 4);
-	const uint32_t node = civ3::direct_at<civ3::crt::operator_new>(c, 0xc, 0xc).addr;
-	rc::wr32(c.mem, node, where);
-	rc::wr32(c.mem, node + 4, prev ? prev : node);
-	rc::wr32(c.mem, where + 4, node);
-	rc::wr32(c.mem, rc::rd32(c.mem, node + 4), node);
-	if (node + 8) rc::wr32(c.mem, node + 8, rc::rd32(c.mem, value));
-	rc::wr32(c.mem, self + 8, rc::rd32(c.mem, self + 8) + 1);
-	rc::wr32(c.mem, out, node);
+	const civ3::PtrList list(c.mem, c.ecx);
+	const uint32_t out = A(0), value = A(2);
+	const civ3::ListNode where(c.mem, A(1));
+	const uint32_t prev = where.prev();
+	const civ3::ListNode node(c.mem, civ3::direct_at<civ3::crt::operator_new>(c, 0xc, 0xc).addr);
+	node.next() = where.addr;
+	node.prev() = prev ? prev : node.addr;
+	where.prev() = node.addr;
+	civ3::ListNode(c.mem, node.prev()).next() = node.addr;
+	// The placement new of the value tests its place, the node's 8, for
+	// null, as the original does: never null here.
+	if (node.addr + offsetof(civ3::ListNodeLayout, value)) node.value() = rc::rd32(c.mem, value);
+	list.size() += 1;
+	rc::wr32(c.mem, out, node.addr);
 	return out;
 }

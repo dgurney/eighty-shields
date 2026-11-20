@@ -29,7 +29,7 @@ CIV3_HAND_WRITTEN(animation_has_launch);
 CIV3_HAND_WRITTEN(animation_show_attack_once);
 CIV3_HAND_WRITTEN(animation_complete);
 CIV3_HAND_WRITTEN(unit_art_load_animation);
-CIV3_RECOMPILED(unit_type_art_stop_sound);
+CIV3_HAND_WRITTEN(unit_type_art_stop_sound);
 CIV3_HAND_WRITTEN(unit_animation_release);
 CIV3_HAND_WRITTEN(animation_set_position);
 

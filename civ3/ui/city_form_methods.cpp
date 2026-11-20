@@ -100,7 +100,7 @@ CIV3_HAND_WRITTEN(lava_size);
 CIV3_HAND_WRITTEN(luxury_list_construct);
 CIV3_HAND_WRITTEN(luxury_list_destruct);
 CIV3_HAND_WRITTEN(atexit);
-CIV3_RECOMPILED(animation_decode_frame);
+CIV3_HAND_WRITTEN(animation_decode_frame);
 CIV3_HAND_WRITTEN(game_has_setup_kind);
 CIV3_HAND_WRITTEN(animation_player_palette);
 CIV3_HAND_WRITTEN(flc_player_sprite);

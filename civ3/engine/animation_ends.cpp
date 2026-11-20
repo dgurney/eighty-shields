@@ -140,9 +140,10 @@ CIV3_THISCALL(animation_info_base_delete, 1) {
 }
 namespace {
 uint32_t delete_list(rc::Cpu& c, uint32_t self, uint32_t vtable, uint32_t flags) {
-	wr(c, self, vtable);
-	if (const uint32_t array = rc::rd32(c.mem, self + 4)) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(array));
-	wr(c, self + 4, 0);
+	const civ3::DwordList list(c, self);
+	list.vtable() = vtable;
+	if (const uint32_t array = list.array().get()) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(array));
+	list.array() = nullptr;
 	return delete_if(c, self, flags);
 }
 } // namespace
@@ -212,11 +213,11 @@ CIV3_THISCALL(flc_player_destruct, 0) {
 // summary's at 4 (a tail jump).
 CIV3_THISCALL(animation_base_destruct, 0) {
 	const uint32_t self = c.ecx;
+	const civ3::Animation a(c, self);
 	wr(c, self, g::animation_base_vtable);
-	wr(c, self + 0x44, g::animation_list_vtable);
-	if (const uint32_t array = rc::rd32(c.mem, self + 0x48))
-		civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(array));
-	wr(c, self + 0x48, 0);
+	a.list_vtable() = g::animation_list_vtable;
+	if (const uint32_t array = a.list_array().get()) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(array));
+	a.list_array() = nullptr;
 	return civ3::call_method(c, civ3_animation_summary_destruct, self + 4);
 }
 
@@ -236,7 +237,8 @@ CIV3_THISCALL(animation_info_base_destruct, 0) {
 CIV3_THISCALL(animation_info_destruct, 0) {
 	const uint32_t self = c.ecx;
 	wr(c, self, g::animation_info_vtable);
-	if (const uint32_t held = rc::rd32(c.mem, self + 4)) civ3::direct_at<civ3::crt::operator_delete>(c, 0x14, civ3::gaddr<void>(held));
+	if (const uint32_t held = civ3::AnimationInfo(c, self).path().get())
+		civ3::direct_at<civ3::crt::operator_delete>(c, 0x14, civ3::gaddr<void>(held));
 	return civ3::method_at(c, 0x14, civ3_animation_info_base_destruct, self);
 }
 

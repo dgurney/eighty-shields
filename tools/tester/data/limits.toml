@@ -7062,3 +7062,107 @@ lo = -2147483648
 hi = 2139095040
 evidence = [0x004f7ee9, 0x004f8a86, 0x0058a46e, 0x100092c0, 0x100092d5, 0x005f8a70, 0x004f8a00]
 why = "slot 0x94's level, a float's bits as a signed word, finite, which its callers do not bound (sprite_draw_tinted's, civ3/engine/sprites.cpp): the credits' fade-in from -1 (sub_004f7d80, 0x004f7ee9: (now - start - 0x800)/2048 for credits_run's start, 0x004f8a86), whose negative bits are -2147483648 to -1082130432, and above 1 the spaceship's parts' shields over cost (civ3/ui/advisor_spaceship.cpp) and 1 - v/256 for v below 0x100 (0x0058a46e), up to +inf's 2139095040; the slot draws nothing outside 0 to 1 (0x100092c0, 0x100092d5)"
+
+# The animation class and the units' art (#324).
+
+["kind:animation-kind"]
+lo = 0
+hi = 18
+evidence = [0x00404ab0, 0x0040534a, 0x005c8280, 0x005c8930]
+why = "an animation's kind: one of the 19 that a unit type's art's tables hold, one entry a kind as its INI's reader fills them (the loop to 0x0040534a), BLANK (0) among them, which the air drop's and the paradrop's end set (end_drop, civ3/game/strike_animations.cpp)"
+
+["animation_draw_extra:s1"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x004ef27a, 0x004f08b9]
+why = "the animation's place on the screen, which its two callers take from animator_place for its tile and move by a volcano's shake (animator_update, 0x004ef27a, and animator_draw_deaths, 0x004f08b9; civ3/ui/animator.cpp), unclamped: a tile off the screen's edges gives one past them"
+
+["animation_draw_extra:s2"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x004ef27a, 0x004f08b9]
+why = "the animation's place on the screen, which its two callers take from animator_place for its tile and move by a volcano's shake (animator_update, 0x004ef27a, and animator_draw_deaths, 0x004f08b9; civ3/ui/animator.cpp), unclamped: a tile off the screen's edges gives one past them"
+
+["unit_art_load_animation:s2"]
+lo = 0
+hi = 31
+evidence = [0x004062a0, 0x004069ff, 0x00406c77, 0x005699b5]
+why = "a player's index: the unit's or the city's owner (unit_refresh_art, 0x00406c77; player_spawn_unit, 0x005699b5; the city screen's), or 0 for the effects' and the strikes' animations (effect_animation_load, 0x004069ff)"
+
+["unit_animation_path:s3"]
+lo = 0
+hi = 31
+evidence = [0x00598e60, 0x00406b54, 0x00569994, 0x00590692, 0x005caa89]
+why = "the unit's owner, a player's index, which its callers pass (0x00406b54, 0x00569994, 0x00590692, 0x005caa89); the function reads it not"
+
+["animation_set_position:s0"]
+lo = 0
+hi = 23104
+evidence = [0x00403a50, 0x004c0b39, 0x0046cc12, 0x004a4b86, 0x005bace6, 0x0054e140]
+why = "a place's x in the map's pixels: a tile's x * 64, or a battle move's, as animation_set_target's callers (its limit), of a map of 362 columns at most (game_set_up's clamp, 0x0054e140): 0 to 361 * 64"
+
+["animation_set_position:s1"]
+lo = 0
+hi = 11552
+evidence = [0x00403a50, 0x004c0b39, 0x0046cc12, 0x004a4b86, 0x005bace6, 0x0054e140]
+why = "a place's y in the map's pixels: a tile's y * 32, or a battle move's, as animation_set_target's callers (its limit), of a map of 362 rows at most: 0 to 361 * 32"
+
+["animation_set_race:s0"]
+lo = 0
+hi = 2147483647
+evidence = [0x00403030, 0x004064fe, 0x005961f0]
+why = "the owner's people, a RACE record's index, which its one caller passes (unit_art_load_animation, 0x004064fe): of the scenario's count of them, which its reader takes from the file (scenario_read_civilizations, 0x005961f0)"
+
+["unit_art_destroy:s0"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x00405d30]
+why = "not read: the exit's call of the units' art's end (0x00405d30) takes no argument"
+
+["unit_art_release_lists:s0"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x004039b0]
+why = "not read: the lists' release (0x004039b0) takes no argument"
+
+["unit_art_free_shades:s0"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x00404330]
+why = "not read: the shades' free (0x00404330) takes no argument"
+
+["animation_update:s0"]
+lo = 0
+hi = 1056964608
+evidence = [0x00405fc0, 0x00405fc4, 0x00406001]
+why = "the step's seconds, a float: animations_step's seconds where they are at most half a second, else the units' art's default step (0x00405fc4 compares them with 0.5), each animation stepped with it (0x00406001); the seconds since the animator's last frame are 0 where the counter has not moved"
+
+["animations_step:s0"]
+lo = 0
+hi = 2139095039
+evidence = [0x00405fc0, 0x004ef17a]
+why = "the seconds since the animator's last frame, a float (animator_update, 0x004ef17a): QueryPerformanceCounter's difference over its frequency, 0 where the counter has not moved, unbounded above (a frame after a long wait)"
+
+["units[]|animation.x"]
+lo = 0
+hi = 23168
+evidence = [0x00403a50, 0x0054e140]
+why = "where a unit's animation is drawn, in the map's pixels: its tile's x * 64 + 64, as animation_set_position and the moves set it (civ3/engine/animation.cpp), of a map of 362 columns at most (game_set_up's clamp, 0x0054e140): 64 to 361 * 64 + 64"
+
+["units[]|animation.to_x"]
+lo = 0
+hi = 23168
+evidence = [0x00403a70, 0x0054e140]
+why = "where a unit's animation goes, in the map's pixels, which animation_set_target sets (0x00403a70) as its x (units[]|animation.x)"
+
+["units[]|animation.y"]
+lo = 0
+hi = 11584
+evidence = [0x00403a50, 0x0054e140]
+why = "where a unit's animation is drawn, in the map's pixels: its tile's y * 32 + 32, as animation_set_position and the moves set it (civ3/engine/animation.cpp), of a map of 362 rows at most (game_set_up's clamp, 0x0054e140): 32 to 361 * 32 + 32"
+
+["units[]|animation.to_y"]
+lo = 0
+hi = 11584
+evidence = [0x00403a70, 0x0054e140]
+why = "where a unit's animation goes, in the map's pixels, which animation_set_target sets (0x00403a70) as its y (units[]|animation.y)"

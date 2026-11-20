@@ -23,6 +23,23 @@ struct ListNode : View<ListNode, ListNodeLayout> {
 	CIV3_FIELDS(next, prev, value)
 };
 
+// An MSVC 6 std::list as the ptr_list helpers take it: its allocator, which
+// is empty and takes a byte, its head node and its size.
+struct PtrListLayout {
+	uint8_t allocator;                 // 0x0
+	uint8_t pad0[3];
+	uint32_t head;                     // 0x4
+	int32_t size;                      // 0x8
+};
+static_assert(offsetof(PtrListLayout, head) == 0x4);
+static_assert(offsetof(PtrListLayout, size) == 0x8);
+static_assert(sizeof(PtrListLayout) == 0xc);
+
+struct PtrList : View<PtrList, PtrListLayout> {
+	using View::View;
+	CIV3_FIELDS(allocator, head, size)
+};
+
 // An entry, `new 0x28`: its record is 0x1c to 0x25, which takes in the
 // padding and the text's address's low half, then the text.
 struct ReplayEntryLayout {

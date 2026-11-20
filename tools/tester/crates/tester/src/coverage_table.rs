@@ -22,11 +22,6 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the growth of the FLCs', the loaded FLCs' and the frames' lists past their first room: its one caller is the art's INI's reader (0x00404da9), where the art's lists' growth past their first room, which their inlined pushes give 20 entries (0x14): the doubling of a full list and the copy of its array need 20 entries before a push, but the reader runs once on an art unit_art_load_animation has just constructed, its lists empty (0x004063af, unit_type_art_construct at 0x00404360, then its slot 8 at 0x00406466), and pushes at most one entry to each list for each of its 19 kinds (the loops from 0x00404cf9 to 0x0040534a, 0x0040538a to 0x00405539 and 0x00405568 to 0x004057cf); operator new's null for the FLC (0x00404731): out of memory",
     },
     Unreachable {
-        name: "ini_file_read_string",
-        blocks: &[0x00427853],
-        reason: "the copy of \"NULL\" to address 0 for a null default: its only caller, a unit type's art's INI reader, passes str_none at each of its calls (0x00404bf1, 0x00404cff, 0x00405570)",
-    },
-    Unreachable {
         name: "unit_type_art_has",
         blocks: &[0x004058A8],
         reason: "the return for an art without its FLCs' table: its callers ask it of an animation's art (Animation::info), which only unit_art_load_animation gives (animation_set_info, 0x0040650a), an art whose INI's reader ran (its slot 8, 0x00406466) or one loaded before; the reader adds an entry, an FLC or null, to the table for each of its 19 kinds (the loop from 0x00404cf9 to 0x0040533a), so the table is never null",

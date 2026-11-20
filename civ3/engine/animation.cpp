@@ -59,7 +59,7 @@ CIV3_THISCALL(animation_hold_position, 0) {
 	c.edx = static_cast<uint32_t>(a.y().get());
 	return static_cast<uint32_t>(a.x().get());
 }
-CIV3_RECOMPILED(flc_player_attach);
+CIV3_HAND_WRITTEN(flc_player_attach);
 CIV3_THISCALL(animation_set_info, 1) {
 	const civ3::Animation a(c, c.ecx);
 	a.unknown_e0() = 0;

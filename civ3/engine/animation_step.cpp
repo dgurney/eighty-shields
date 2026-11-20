@@ -11,6 +11,7 @@
 // status word as its fcom does.
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/animation.h"
+#include "civ3/engine/audio.h"
 #include "civ3/engine/flc.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/scenario.h"
@@ -99,7 +100,7 @@ bool once(rc::Cpu& c, const Animation& a, int32_t kind) {
 // its flags (0x44) have 0x20: its slot 0x130 with the next frame.
 void frame_sound(rc::Cpu& c, const Animation& a, int32_t frame) {
 	const uint32_t sound = a.sounds()[u32(a.kind().get())];
-	if (sound && (rc::rd8(c.mem, sound + 0x44) & 0x20)) civ3::call_virtual(c, sound, 0x130, {u32(frame + 1)});
+	if (sound && (civ3::SoundProxy(c, sound).flags() & 0x20)) civ3::call_virtual(c, sound, 0x130, {u32(frame + 1)});
 }
 
 void play(rc::Cpu& c, const Animation& a, int32_t kind, int32_t direction) {
@@ -274,7 +275,7 @@ CIV3_THISCALL(animation_step_move, 0) {
 		x87::fstp(c, at(a, offsetof(L, pending)));
 		const int32_t k = a.kind();
 		const uint32_t sound = a.sounds()[u32(k)];
-		if (sound && (rc::rd8(c.mem, sound + 0x44) & 0x20)) {
+		if (sound && (civ3::SoundProxy(c, sound).flags() & 0x20)) {
 			civ3::call_virtual(c, sound, 0x130, {u32(a.frame() + 1)});
 		} else if (!once(c, a, k)) {
 			const uint32_t art_sound = art_of(c, a).sounds().array()[u32(k)].get();
@@ -460,7 +461,7 @@ CIV3_THISCALL(animation_decode_frame, 2) {
 		civ3::call_import(c, civ3::imports::OutputDebugStringA, {civ3::globals::str_draw_init_failed});
 	}
 	return civ3::call_method(c, civ3_flc_player_decode, player,
-	                         {rc::rd32(c.mem, civ3::globals::unit_art_mirror - 4 + 4 * direction), frame, 0});
+	                         {rc::rd32(c.mem, civ3::globals::unit_art_mirror + 4 * (direction - 1)), frame, 0});
 }
 
 // animation_draw_extra(surface, x, y, half) (0x00403120): an animation that

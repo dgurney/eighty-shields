@@ -100,3 +100,102 @@ evidence = [0x00499fe0, 0x004e0a82]
 [main_screen_debug_start]
 why = "the start of a game in the debug mode: game_loop calls it only where game_setup_debug_mode is set outside a network game (is_multiplayer, 0x00499fe0); no session starts a game in the debug mode"
 evidence = [0x00499fe0, 0x004f637b]
+
+# The animation class's and the units' art's slots that nothing calls, and
+# helpers whose callers are hand-written and do their work themselves (#324).
+
+[palette_list_base_delete]
+why = "the deleting destructor of the palette list's virtual base, its slot 0 (0x00665408): the vtable is the palette list's own only inside its constructor and destructors (0x005fbf6a, 0x005fc2dc, 0x00401763), and the one palette list is a static object (0x00caade8), made at start-up (0x005fbed7) and never deleted"
+evidence = [0x00665408, 0x005fbf6a, 0x005fc2dc, 0x00401763, 0x005fbed7]
+
+[name_list_base2_delete]
+why = "the deleting destructor of the choice grid's virtual base (at its 0x7c), its slot 0 (0x00665420): only the grid's constructor and destructors install the vtable (0x0061437e, 0x006145b3, 0x006146d1), and the grid is a member of the popup's choices (0x00619210), which deletes no grid"
+evidence = [0x00665420, 0x0061437e, 0x006145b3, 0x006146d1, 0x00619210]
+
+[animation_delete]
+why = "the animation's deleting destructor, its slot 0 (0x00665444): every animation is a member, of the city screen (0x00416661), a city (0x004ac77b), the animator (0x004ee83a), a unit (0x005b2911) and the objects unit_bombard_animation and tile_start_effect make (0x005cb0c9, 0x005da635), or a local of the animations of SDI, a strike and an interception (0x005c993e, 0x005ca8ce, 0x005cb30e), each destroyed by animation_destruct, so nothing deletes one through its vtable"
+evidence = [0x00665444, 0x00416661, 0x004ac77b, 0x004ee83a, 0x005b2911, 0x005cb0c9, 0x005da635, 0x005c993e, 0x005ca8ce, 0x005cb30e]
+
+[flc_player_delete]
+why = "an FLC player's deleting destructor, its slot 0 (0x00665450): FLC players are members, of animations (0x0040229d, 0x004022ad) and of the leader's art (0x004c8093, 0x004c80b3), the base of an FLC (0x00600cd3), whose own vtable deletes it (flc_delete, 0x004c8cb0), or game_end's arrays in its frame (0x004f159f), which their vector destructors end with flc_player_destruct (0x004f15e7, 0x004f1a7d)"
+evidence = [0x00665450, 0x0040229d, 0x004022ad, 0x004c8093, 0x004c80b3, 0x00600cd3, 0x004c8cb0, 0x004f159f, 0x004f15e7, 0x004f1a7d]
+
+[animation_base_delete]
+why = "the deleting destructor of the animation's base, its slot 0 (0x0066547c): the vtable is an object's only between the base's constructor (0x004036c3) and the animation's, which sets its own after it (0x004022bf), and in the base's destructor (0x00403703), so nothing deletes an object through it"
+evidence = [0x0066547c, 0x004036c3, 0x004022bf, 0x00403703]
+
+[animation_summary_delete]
+why = "the deleting destructor of the animation's summary, its slot 0 (0x00665494): the summary is the animation's member at 4, made by the base's constructor (0x00403c00, its vtable at 0x00403c09) and ended by its destructor (0x00403c60), never deleted"
+evidence = [0x00665494, 0x00403c09, 0x00403c60]
+
+[animation_list_delete]
+why = "the deleting destructor of the animation's list, its slot 0 (0x00665484): the list is the animation's member at 0x44, whose vtable the base's constructor and destructor set (0x004036ad, 0x0040370e), never deleted"
+evidence = [0x00665484, 0x004036ad, 0x0040370e]
+
+[animation_info_delete]
+why = "the deleting destructor of an animation's info, its slot 0 (0x006654e8): the info's one constructor call is a unit type's art's constructor's (0x00404360), which sets the art's own vtable after it (0x00404431), and the arts are deleted through theirs (unit_type_art_delete, slot 0 of 0x006654ac)"
+evidence = [0x006654e8, 0x00405c1a, 0x00405c8d, 0x00404431]
+
+[animation_info_base_delete]
+why = "the deleting destructor of the info's base, its slot 0 (0x006654a0): the base's one constructor call is the info's (0x00405c10), which sets the info's vtable after it (0x00405c1a), and its destructor's (0x00403d00), so nothing deletes an object through it"
+evidence = [0x006654a0, 0x00403cd2, 0x00405c1a, 0x00403d00]
+
+[unit_type_art_centre_x]
+why = "slot 4 of a unit type's art (0x006654bc): no code calls it, by its address or through the art's vtable: the reads of an animation's art (its 0xe4) call no slot of it, and the units' art calls only its delete, its INI's read (0x00406466) and its path (slot 0x18)"
+evidence = [0x006654bc]
+
+[unit_type_art_centre_y]
+why = "slot 5 of a unit type's art (0x006654c0): no code calls it, by its address or through the art's vtable: the reads of an animation's art (its 0xe4) call no slot of it, and the units' art calls only its delete, its INI's read (0x00406466) and its path (slot 0x18)"
+evidence = [0x006654c0]
+
+[unit_art_flcs_delete]
+why = "the deleting destructor of a unit type's art's lists of FLCs (its slot 0, 0x006654d8): they are the art's members at 0x138 to 0x168, which its constructor and destructor set and end (0x00404369, 0x00404624), never deleted"
+evidence = [0x006654d8, 0x00404369, 0x00404624]
+
+[unit_art_sounds_delete]
+why = "the deleting destructor of a unit type's art's list of sounds (its slot 0, 0x006654d4): the art's member at 0x178, which its constructor and destructor set and end (0x004043d0, 0x00404603), never deleted"
+evidence = [0x006654d4, 0x004043d0, 0x00404603]
+
+[unit_art_lengths_delete]
+why = "the deleting destructor of a unit type's art's list of frame lengths (its slot 0, 0x006654d0): the art's member at 0x1d4, which its constructor and destructor set and end (0x004043ec, 0x004045e0), never deleted"
+evidence = [0x006654d0, 0x004043ec, 0x004045e0]
+
+[unit_art_counts_delete]
+why = "the deleting destructor of a unit type's art's list of frame counts (its slot 0, 0x006654cc): the art's member at 0x1e4, which its constructor and destructor set and end (0x00404408, 0x004045bd), never deleted"
+evidence = [0x006654cc, 0x00404408, 0x004045bd]
+
+[unit_art_names_delete]
+why = "the deleting destructor of the INI reader's list of names (its slot 0, 0x006654e0): the list is the reader's local (0x00404cc4), whose end the reader inlines (the array's free, 0x004057e9)"
+evidence = [0x006654e0, 0x00404cc4, 0x004057e9]
+
+[unit_art_delete]
+why = "the units' art's deleting destructor, its slot 0 (0x0066550c): the units' art is a static object (unit_art, 0x0073da40), constructed at start-up (0x00405d15) and destroyed at exit (0x00405d30, registered at 0x00405d1a), never deleted"
+evidence = [0x0066550c, 0x00405d15, 0x00405d1a]
+
+[ptr_list_erase]
+why = "its callers, unit_art_destruct, unit_art_refresh's and unit_art_load_animation's (0x00405e68, 0x00405e94, 0x00405f07, 0x00405f54, 0x00406402), are hand-written and unlink their nodes themselves (civ3/engine/unit_art.cpp, erase), so nothing calls it"
+evidence = [0x00405e68, 0x00405e94, 0x00405f07, 0x00405f54, 0x00406402]
+
+[ptr_list_next]
+why = "its callers, unit_art_destruct, unit_art_refresh and unit_art_load_animation (0x00405ef8, 0x00405f45, 0x00406186, 0x004063f3), are hand-written and step their lists' nodes themselves (civ3/engine/unit_art.cpp), so nothing calls it"
+evidence = [0x00405ef8, 0x00405f45, 0x00406186, 0x004063f3]
+
+[civilization_base_has_trait]
+why = "slot 0 of the civilizations' base vtable (0x0066545c), which a record has only as scenario_read_civilizations' local, from the base's constructor (0x005e5bd3) to its end (0x0059635a, and the destructor's 0x0059b507): the reader asks it no trait"
+evidence = [0x0066545c, 0x005e5bd3, 0x0059635a, 0x0059b507]
+
+[method_zero_7]
+why = "slot 1 of the animations' info's base, of a unit type's art and of the info (0x006654a4, 0x006654b0, 0x006654ec): no code calls it: the reads of an animation's art (its 0xe4) call no slot of it, and the units' art calls only an art's delete, its INI's read (0x00406466) and its path (slot 0x18)"
+evidence = [0x006654a4, 0x006654b0, 0x006654ec]
+
+[method_0x18_4]
+why = "slot 3 of a unit type's art and of the animations' info (0x006654b8, 0x006654f4): no code calls it: the reads of an animation's art (its 0xe4) call no slot of it, and the units' art calls only an art's delete, its INI's read (0x00406466) and its path (slot 0x18)"
+evidence = [0x006654b8, 0x006654f4]
+
+[method_dword_at_0x20_1]
+why = "slot 4 of the animations' info (0x006654f8), whose objects are only unit type's arts in their constructor (animation_info_delete's entry): no code calls it"
+evidence = [0x006654f8]
+
+[method_dword_at_0x24_1]
+why = "slot 5 of the animations' info (0x006654fc), whose objects are only unit type's arts in their constructor (animation_info_delete's entry): no code calls it"
+evidence = [0x006654fc]

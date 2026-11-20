@@ -3277,3 +3277,30 @@ about = ["players[]|improvements_ordered", "players[]|spare_resources"]
 evidence = [0x00558dd9, 0x0056796e]
 why = "a player's array by record before its allocation: the constructor leaves it null (player_base_construct, 0x00558dd9), and the player's start frees it before it allocates it anew (player_start.cpp's player_free_arrays, then player_allocate_arrays); none for a count of none (player_allocate_arrays, 0x0056796e)"
 
+
+# The units' art (#324).
+
+["unit_type_art_destruct:g:sound_initialized"]
+except = [0x0]
+evidence = [0x004044b0, 0x00406200, 0x0056c483, 0x005f9c50]
+why = "the sound open, as sound_open_device sets it (0x005f9c50) unless conquests.ini has NoSound (0x0056c483): an art ends in play, when its animations let it go (unit_animation_release, 0x00406200)"
+
+["unit_type_art_delete:g:sound_initialized"]
+except = [0x0]
+evidence = [0x00404490, 0x00406200, 0x0056c483, 0x005f9c50]
+why = "the sound open, as sound_open_device sets it (0x005f9c50) unless conquests.ini has NoSound (0x0056c483): an art is deleted in play, when its animations let it go (unit_animation_release, 0x00406200)"
+
+["unit_art_destroy:g:jgl"]
+except = [0x0]
+evidence = [0x00405d1a, 0x0056c31a, 0x0056c3f9, 0x0056c423, 0x0056c43a, 0x005f7b1b, 0x00601847, 0x0064a130]
+why = "the C runtime's exit runs the atexit table (doexit, 0x0064a130), which has the units' art's end (registered at 0x00405d1a), with jgl still loaded where WinMain returns without engine_shutdown, after engine_start's steps past jgl's load (0x0056c31a; civ3/engine/engine_start.cpp) or jgl's display mode (0x0056c3f9, 0x0056c423, 0x0056c43a) fail, and where a failed allocation ends a game in play with exit(3) (arena_alloc's growth, 0x005f7b1b, and arena_new, 0x00601847; civ3/engine/memory.cpp)"
+
+["unit_art_destruct:g:jgl"]
+except = [0x0]
+evidence = [0x00405d1a, 0x00405df0, 0x0056c31a, 0x0056c3f9, 0x0056c423, 0x0056c43a, 0x005f7b1b, 0x00601847, 0x0064a130]
+why = "the units' art's end at exit (registered at 0x00405d1a) with jgl still loaded, as unit_art_destroy's"
+
+["unit_art_release_lists:g:jgl"]
+except = [0x0]
+evidence = [0x00405d1a, 0x004039b0, 0x0056c31a, 0x0056c3f9, 0x0056c423, 0x0056c43a, 0x005f7b1b, 0x00601847, 0x0064a130]
+why = "the units' art's end at exit (registered at 0x00405d1a), which releases its lists, with jgl still loaded, as unit_art_destroy's"

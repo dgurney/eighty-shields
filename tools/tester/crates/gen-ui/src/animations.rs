@@ -214,8 +214,41 @@ fn animation_with(cx: &mut Cx, edge: Option<usize>, with_art: bool, art: Option<
     cx.st.write(a, &words(&summary));
     cx.st.write(a + 0x30, &f32w(0.5));
     cx.st.write(a + 0x34, &d(-1));
-    let array = if edge == Some(0) || cx.rng.random() < 0.6 { 0 } else { place(cx, 0x10)? };
-    cx.st.write(a + 0x44, &words(&[cx.places["animation_list_vtable"], array, if array != 0 { 4 } else { 0 }, 0]));
+    // The base's 0x38 and 0x3c, 0, and its 0x40, 1 (animation_base_construct).
+    cx.st.write(a + 0x38, &words(&[0, 0]));
+    cx.st.write(a + 0x40, &[1]);
+    // Its list's array stays null: nothing pushes to it (its vtable's only users are the base's
+    // constructor and destructor and its delete, 0x004036ad, 0x0040370e, 0x00403b46).
+    cx.st.write(a + 0x44, &words(&[cx.places["animation_list_vtable"], 0, 0, 0]));
+    // The step's fields as the constructor and the steps leave them: the sound's id (-1, or the play's 0),
+    // the seconds to play, of its frame and of its move toward each axis (a frame's at most), its frame
+    // (of an FLC's 1 to 40 a direction), a frame's seconds, its speed (1.0), its rest kind (2), its flags
+    // (bytes of 0 or 1), the kinds and directions it played and comes to, its owner's people, and the
+    // seconds to an idle one's next fidget.
+    let flag = |cx: &mut Cx| u8::from(cx.rng.random() < 0.5);
+    let id = cx.rng.choice(&[-1, 0]);
+    cx.st.write(a + 0xE8, &d(id));
+    cx.st.write(a + 0xEC, &f32w(*cx.rng.choice_ref(&[0.0f32, 0.016, 0.2])));
+    cx.st.write(a + 0xF0, &f32w(*cx.rng.choice_ref(&[0.0f32, 0.05, 0.5])));
+    cx.st.write(a + 0xF4, &f32w(*cx.rng.choice_ref(&[0.0f32, 0.016666])));
+    cx.st.write(a + 0xF8, &f32w(*cx.rng.choice_ref(&[0.0f32, 0.016666])));
+    cx.st.write(a + 0xFC, &d(cx.rng.randrange_to(37)));
+    cx.st.write(a + 0x100, &f32w(*cx.rng.choice_ref(&[0.033f32, 0.05, 0.1])));
+    cx.st.write(a + 0x104, &f32w(1.0));
+    cx.st.write(a + 0x108, &d(2));
+    let flags = [flag(cx), flag(cx)];
+    cx.st.write(a + 0x110, &flags);
+    let played = [cx.rng.randrange_to(KINDS), cx.rng.randrange_to(KINDS), cx.rng.randrange(1, 9), cx.rng.randrange(1, 9)];
+    cx.st.write(a + 0x114, &words(&played));
+    let more = [0, flag(cx), flag(cx)];
+    cx.st.write(a + 0x124, &more);
+    cx.st.write(a + 0x128, &d(cx.rng.randrange_to(32)));
+    let reset = i64::from(flag(cx));
+    cx.st.write(a + 0x12C, &d(reset));
+    cx.st.write(a + 0x130, &f32w(*cx.rng.choice_ref(&[0.0f32, 90.0, 150.5, -3.25])));
+    cx.st.write(a + 0x134, &d(0));
+    let ends = [flag(cx), flag(cx), flag(cx)];
+    cx.st.write(a + 0x184, &ends);
     let attached = !matches!(edge, Some(0)) && cx.rng.random() < 0.7;
     player_at(cx, a + 0x58, attached)?;
     player_at(cx, a + 0x9C, false)?;

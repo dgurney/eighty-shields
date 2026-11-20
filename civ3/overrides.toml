@@ -14402,17 +14402,18 @@ level = "readable"
 
 # The palette lists' items' and the choice grid's pictures' virtual bases'
 # deleting destructors (slot 0 of palette_item_virtual_vtable and of
-# picture_item_vtable), as the name items'.
+# picture_item_vtable), as the name items', which the palette list's and
+# the grid's ends call with 1.
 [palette_item_delete]
 address = 0x004021f0
-args = ["ecx=arena-object", "only-of:0,1"]
-evidence = { s0 = [0x004021f7] }
+args = ["ecx=arena-object", "only-of:1"]
+evidence = { s0 = [0x005fc27b, 0x005fc297, 0x005fc30e, 0x005fc328] }
 level = "readable"
 
 [picture_item_delete]
 address = 0x00402230
-args = ["ecx=arena-object", "only-of:0,1"]
-evidence = { s0 = [0x00402237] }
+args = ["ecx=arena-object", "only-of:1"]
+evidence = { s0 = [0x006145e7, 0x00614601, 0x00614707, 0x00614723] }
 level = "readable"
 
 [button_destruct_members]
@@ -19853,13 +19854,15 @@ level = "readable"
 
 [ini_file_read_int]
 address = 0x004276a0
-args = ["ecx=ini-reading", "ini-int-key", "pointer:4", "int32"]
+args = ["ecx=ini-reading", "ini-int-key", "pointer:4", "only-of:0,1,100,150"]
+evidence = { s2 = [0x00404b7f, 0x00404b99, 0x00404bc9, 0x00404c7d, 0x00404c97, 0x00404cb1] }
 returns = "al"
 level = "readable"
 
 [ini_file_read_float]
 address = 0x00427700
-args = ["ecx=ini-reading", "ini-key", "pointer:4", "animation-seconds"]
+args = ["ecx=ini-reading", "ini-key", "pointer:4", "only-of:0x3f000000"]
+evidence = { s2 = [0x00405394] }
 returns = "al"
 level = "readable"
 
@@ -30134,14 +30137,18 @@ address = 0x00403b40
 args = ["ecx=end-object", "end-flags"]
 level = "readable"
 
+# The units' art's lists of palettes and sheets, which its lists' release
+# deletes through their vtables with 1 (0x00403a21, 0x00403a3b).
 [unit_art_palettes_delete]
 address = 0x00403b80
-args = ["ecx=end-object", "end-flags"]
+args = ["ecx=end-object", "only-of:1"]
+evidence = { s0 = [0x00403a21, 0x00403a3b] }
 level = "readable"
 
 [unit_art_sheets_delete]
 address = 0x00403bc0
-args = ["ecx=end-object", "end-flags"]
+args = ["ecx=end-object", "only-of:1"]
+evidence = { s0 = [0x00403a21, 0x00403a3b] }
 level = "readable"
 
 [animation_base_construct]
@@ -30190,7 +30197,8 @@ level = "readable"
 
 [animation_set_race]
 address = 0x00403030
-args = ["ecx=animation-object", "int32"]
+args = ["ecx=animation-object", "span:0,2147483647"]
+evidence = { s0 = [0x004064fe, 0x005961f0] }
 returns = "none"
 level = "readable"
 
@@ -30289,15 +30297,15 @@ level = "readable"
 
 [animation_decode_frame]
 address = 0x00402620
-args = ["ecx=step-animation", "animation-direction", "only-of:-1,0,1"]
-evidence = { s1 = [0x0040268e, 0x004e45fd] }
+args = ["ecx=step-animation", "only-of:0,3,5", "only-of:-1,0,1"]
+evidence = { s0 = [0x004249f6, 0x004e45fd, 0x004ef1f0, 0x004f040d, 0x004f082b, 0x004f0aa2, 0x004f0af0], s1 = [0x0040268e, 0x004e45fd] }
 level = "readable"
 
 [animation_draw_extra]
 address = 0x00403120
-args = ["ecx=step-animation", "drawing-surface", "span:0,23104", "span:0,11552", "bool"]
+args = ["ecx=step-animation", "drawing-surface", "span:-2000,2000", "span:-2000,2000", "only-of:1"]
 globals = { map_zoomed = "bool" }
-evidence = { s1 = [0x0040315e, 0x0054e140], s2 = [0x0040315e, 0x0054e140] }
+evidence = { s1 = [0x004ef27a, 0x004f08b9], s2 = [0x004ef27a, 0x004f08b9], s3 = [0x004ef27a, 0x004f08b9] }
 returns = "none"
 level = "readable"
 
@@ -30306,14 +30314,14 @@ level = "readable"
 # (0x00405969, 0x00405982).
 [unit_type_art_play_sound]
 address = 0x00405930
-args = ["ecx=unit-type-art", "animation-kind", "int32"]
-globals = { unit_art_sound_flip = "bool", unit_art_sound_pan = "one-of:0,500,1100,1101,-1101,-375", unit_art_sound_pitch = "one-of:0x4d,120,121" }
+args = ["ecx=unit-type-art", "animation-kind", "animation-object"]
+globals = { unit_art_sound_flip = "bool", unit_art_sound_pan = "one-of:500,625,-500,-375", unit_art_sound_pitch = "one-of:77,107,120,137,150" }
 evidence = { "g:unit_art_sound_pan" = [0x00405969, 0x00405971], "g:unit_art_sound_pitch" = [0x00405982, 0x0040599b] }
 level = "readable"
 
 [unit_type_art_stop_sound]
 address = 0x004059b0
-args = ["ecx=unit-type-art", "animation-kind", "int32"]
+args = ["ecx=unit-type-art", "animation-kind", "animation-object"]
 level = "readable"
 
 # A unit type's art's making and end and its lists' deleting destructors,
@@ -30340,10 +30348,13 @@ globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_in
 returns = "none"
 level = "readable"
 
+# Its callers delete an art through its vtable with 1: the units' art's
+# end, its refresh and its load (0x00405e35, 0x00406173, 0x004064d2).
 [unit_type_art_delete]
 address = 0x00404490
-args = ["ecx=unit-type-art", "end-flags"]
+args = ["ecx=unit-type-art", "only-of:1"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", str_sound_library = "image" }
+evidence = { s0 = [0x00405e35, 0x004064d2, 0x00406173] }
 level = "readable"
 
 [unit_art_flcs_delete]
@@ -30430,9 +30441,9 @@ level = "readable"
 
 [unit_art_load_animation]
 address = 0x004062a0
-args = ["ecx=units-art", "art-path", "held-animation", "span:0,31", "only-of:-1", "int32", "bool"]
+args = ["ecx=units-art", "art-path", "held-animation", "span:0,31", "only-of:-1", "one-of:-1,1", "bool"]
 globals = { unit_type_art_vtable = "vtable:thiscall1@0x0,art_read_ini@0x8,sprite_palette_part@0x18", sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", str_sound_library = "image" }
-evidence = { s2 = [0x004064f4, 0x00406c77], s3 = [0x004064e4, 0x00406c75] }
+evidence = { s2 = [0x004064f4, 0x00406c77], s3 = [0x004064e4, 0x00406c75], s4 = [0x0041bc0d, 0x0041be0b, 0x0041c111, 0x00421798, 0x0042499d, 0x00406c73] }
 returns = "none"
 level = "readable"
 

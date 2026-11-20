@@ -3,8 +3,7 @@
 # views (guest_offsets_test <repository> --write); never raise one.
 civ3/crt/output.cpp 9
 civ3/dcl/dcl.cpp 31
-civ3/engine/animation.cpp 6
-civ3/engine/animation_ends.cpp 4
+civ3/engine/animation.cpp 5
 civ3/engine/audio.cpp 8
 civ3/engine/dataio.cpp 3
 civ3/engine/drawing.cpp 4
@@ -77,7 +76,6 @@ civ3/game/player_hash.cpp 3
 civ3/game/player_names.cpp 3
 civ3/game/player_start.cpp 1
 civ3/game/player_techs.cpp 1
-civ3/game/replay.cpp 8
 civ3/game/scenario_list.cpp 1
 civ3/game/scenario_load.cpp 4
 civ3/game/scenario_records.cpp 1

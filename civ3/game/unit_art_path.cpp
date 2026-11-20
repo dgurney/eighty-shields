@@ -44,6 +44,14 @@ uint32_t holiday_folder(rc::Cpu& c, uint16_t month, uint16_t day) {
 	}
 }
 
+// The holiday's folder of the local time, which the platform gives in the
+// caller's frame at 0x10 below its entry esp; the calls from `depth`.
+uint32_t holiday_today(rc::Cpu& c, uint32_t depth) {
+	const uint32_t time = c.esp - 0x10;
+	civ3::platform_at<platform::timer::local_time>(c, depth, time);
+	return holiday_folder(c, rc::rd16(c.mem, time + 2), rc::rd16(c.mem, time + 6));
+}
+
 // Art\Units\<folder>\<folder>.INI.
 void ini_path(rc::Cpu& c, uint32_t out, uint32_t folder) {
 	civ3::guest_strcpy(c, out, civ3::globals::str_art_units);
@@ -69,9 +77,7 @@ CIV3_THISCALL(scenario_unit_art_path, 4) {
 	namespace unit_type = civ3::biq::unit_type;
 	uint32_t folder = 0;
 	if (unit_type::has_ability(c, t, UnitType::king) || unit_type::has_ability(c, t, UnitType::flag_unit)) {
-		const uint32_t time = c.esp - 0x10;
-		civ3::platform_at<platform::timer::local_time>(c, depth, time);
-		folder = holiday_folder(c, rc::rd16(c.mem, time + 2), rc::rd16(c.mem, time + 6));
+		folder = holiday_today(c, depth);
 		if (folder) {
 			ini_path(c, out_at, folder);
 			const uint32_t path = civ3::method_at(c, depth, civ3_scenario_resolve, s.addr, {out_at, 0});
@@ -124,9 +130,7 @@ CIV3_THISCALL(unit_animation_path, 4) {
 	namespace unit_type = civ3::biq::unit_type;
 	uint32_t folder = 0;
 	if (unit_type::has_ability(c, t, UnitType::king) || unit_type::has_ability(c, t, UnitType::flag_unit)) {
-		const uint32_t time = c.esp - 0x10;
-		civ3::platform_at<platform::timer::local_time>(c, depth, time);
-		folder = holiday_folder(c, rc::rd16(c.mem, time + 2), rc::rd16(c.mem, time + 6));
+		folder = holiday_today(c, depth);
 		if (folder) {
 			ini_path(c, out_at, folder);
 			const uint32_t path = civ3::method_at(c, depth, civ3_scenario_resolve, s.addr, {out_at, 0});
