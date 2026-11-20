@@ -800,7 +800,7 @@ addresses = [0x00437970, 0x00441ed0, 0x004378d0, 0x00426c80, 0x0056d2c0, 0x005ea
 [subsystems.units]
 title = "units"
 issue = 108
-rest = [280, 283, 324]
+rest = [280, 283]
 # The unit object, its records and escorters, and its queries; what a unit
 # does is the unit actions' below.
 entries = ["unit_owner_seen_by", "unit_base_construct", "unit_construct", "unit_record_size", "unit_write",
@@ -1266,7 +1266,7 @@ addresses = [0x00538960, 0x00538d30, 0x00542330, 0x00542450]
 # The report's rows of the game's code that no subsystem's seeds dominate:
 # what only the subsystems' code reaches, and the rest.
 [shared]
-rest = [234, 236, 279, 280, 283, 322, 324, 325, 326]
+rest = [234, 236, 279, 280, 283, 322, 325, 326]
 
 [none]
-rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 324, 325, 326]
+rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 325, 326]

@@ -8323,6 +8323,12 @@ address = 0x0053a0a0
 args = ["ecx=biq-civilization", "span:0,3"]
 level = "readable"
 
+# The traits' bits, slot 1 of both civilizations' vtables (mov eax,
+# [ecx+0x948]).
+[civilization_get_traits]
+address = 0x00403620
+recompiled = true
+
 # The base class's slots (civ3/game/biq/civilization.cpp): any int for the
 # trait, as civilization_has_trait's, and the free techs' indexes that
 # player_start asks of slot 0x1c, below the free techs' count.
