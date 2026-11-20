@@ -3,6 +3,7 @@
 // presses and releases, moves (with the drag of a window's frame they
 // continue), activation, timer messages and the old network layer's message.
 
+#include "platform/guest_rect.h"
 #include "platform/input.h"
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
@@ -151,7 +152,7 @@ CIV3_THISCALL(window_drag, 2) {
 			if (const uint32_t companion = w.companion()) {
 				for (uint32_t k = 0; k < 16; k += 4) rc::wr32(c.mem, companion_rect + k, rd(c, companion + 0x1ac + k));
 				shift(companion + 0x1ac);
-				civ3::import_at(c, depth, civ3::imports::UnionRect, {companion_rect, companion_rect, companion + 0x1ac});
+				civ3::platform_at<platform::rect::unite>(c, depth, companion_rect, companion_rect, companion + 0x1ac);
 				companion_moved = true;
 			}
 		}
@@ -209,13 +210,13 @@ CIV3_THISCALL(window_drag, 2) {
 	}
 	if (resized) civ3::virtual_at(c, depth, w.routing_root(), 0x0c, {u(at(r) - at(l)), u(at(b) - at(t)), 0, 0});
 	invalidated(after);
-	civ3::import_at(c, depth, civ3::imports::UnionRect, {before, before, after});
+	civ3::platform_at<platform::rect::unite>(c, depth, before, before, after);
 	// The original unions the companion's rectangle whenever the window has
 	// one, though only a framed window's move sets it; the window with a
 	// companion (the picture popup's, 0x0049f8e0) cannot be resized, and is
 	// moved only framed.
 	if (w.companion() && companion_moved)
-		civ3::import_at(c, depth, civ3::imports::UnionRect, {before, before, companion_rect});
+		civ3::platform_at<platform::rect::unite>(c, depth, before, before, companion_rect);
 	civ3::call_at(c, depth, civ3_window_update_clip, {window, window + 0x1dc});
 	set_state(c, presenting, 1);
 	civ3::call_at(c, depth, civ3_windows_redraw, {before, 0});

@@ -13,6 +13,7 @@
 // a scale above 0), and the walks here are the originals' all the same.
 #pragma once
 
+#include "platform/guest_rect.h"
 #include "jgl/sprite.h"
 
 #include <cstdint>
@@ -80,7 +81,7 @@ inline uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 // whether anything is left.
 inline bool clip(rc::Cpu& c, Surface surface, Rect r, uint32_t depth) {
 	const uint32_t clip = call_at(c, depth, surface.addr, surface_slot::clip);
-	return civ3::import_at(c, depth, imports::IntersectRect, {r.addr, r.addr, clip}) != 0;
+	return civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, r.addr, clip) != 0;
 }
 
 // The walk over an 8-bit sprite onto a 16-bit surface, from the scale's

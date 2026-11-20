@@ -254,6 +254,21 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 	return call_indirect(c, rc::rd32(c.mem, slot), args);
 }
 
+// Platform calls run on the host stack. In a differential test the platform
+// may run a guest import stub, which must go below the caller's live locals.
+template <auto Fn, class... Args>
+decltype(auto) platform_at(rc::Cpu& c, [[maybe_unused]] uint32_t depth, Args&&... args) {
+#ifdef CIV3_TESTER
+	struct Restore {
+		rc::Cpu& cpu;
+		uint32_t esp;
+		~Restore() { cpu.esp = esp; }
+	} restore{c, c.esp};
+	c.esp -= depth;
+#endif
+	return Fn(c, std::forward<Args>(args)...);
+}
+
 #ifdef CIV3_TESTER
 // The same for the tester's platform layer (tools/tester/platform), which
 // stands in for host code: in the game the platform's functions run nothing

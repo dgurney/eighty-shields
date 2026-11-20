@@ -1,6 +1,7 @@
 // The map's renderer (civ3/include/civ3/ui/map_renderer.h): the slots that
 // draw a tile's layers and the tiles.
 
+#include "platform/guest_rect.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
@@ -970,7 +971,7 @@ void map_renderer_draw_terrain_images(rc::Cpu& c, MapRenderer self, int32_t file
 		rc::wr32(c.mem, rect + 4, u32(py));
 		rc::wr32(c.mem, rect + 8, u32(px + w));
 		rc::wr32(c.mem, rect + 0xc, u32(py + h));
-		import_at(c, depth, imports::IntersectRect, {rect, rect, old});
+		civ3::platform_at<platform::rect::intersect>(c, depth, rect, rect, old);
 		method_at(c, depth, civ3_surface_set_clip, surface, {rect});
 	}
 	draw(c, depth, sprite_at(self, landmark ? 0x191a4 : 0x102d0, file * 81 + picture), surface, px, py);
@@ -1259,13 +1260,13 @@ void map_renderer_draw_changed(rc::Cpu& c, MapRenderer self, int32_t player, uin
 		rc::wr32(c.mem, rect + 4, u32(top));
 		rc::wr32(c.mem, rect + 8, u32(left + w));
 		rc::wr32(c.mem, rect + 0xc, u32(top + th));
-		import_at(c, depth + 4, imports::UnionRect, {joined, joined, rect});
+		civ3::platform_at<platform::rect::unite>(c, depth + 4, joined, joined, rect);
 	}
 	rc::wr32(c.mem, joined + 8, rc::rd32(c.mem, joined + 8) + u32(tile_width(c, game_map, depth)));
 	rc::wr32(c.mem, joined + 0xc, rc::rd32(c.mem, joined + 0xc) + u32(tile_height(c, game_map, depth)));
 	const uint32_t jgl = Surface(c, surface).jgl_surface();
 	const uint32_t bounds = jgl ? virtual_at(c, depth, jgl, 0xcc) : 0;
-	import_at(c, depth, imports::IntersectRect, {joined, joined, bounds});
+	civ3::platform_at<platform::rect::intersect>(c, depth, joined, joined, bounds);
 	method_at(c, depth, civ3_surface_copy_same_rect, self.addr, {surface, joined});
 	method_at(c, depth, civ3_map_renderer_draw_fog, self.addr, {u32(player), surface, joined});
 }
@@ -1694,7 +1695,7 @@ MapRenderer map_renderer_construct(rc::Cpu& c, MapRenderer self) {
 	self.vtable() = globals::map_renderer_vtable;
 	self.city() = 0;
 	self.unknown_3e98() = 0;
-	import_at(c, depth, imports::SetRectEmpty, {self.addr + MapRenderer::area_at});
+	civ3::platform_at<platform::rect::clear>(c, depth, self.addr + MapRenderer::area_at);
 	self.resource_sprites() = 0;
 	self.resource_shadow_sprites() = 0;
 	for (const uint32_t at : loaded_names) rc::wr8(c.mem, self.addr + at, 0);

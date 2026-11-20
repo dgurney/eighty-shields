@@ -13,6 +13,7 @@
 // differences). Nor do they keep the scale's two ratios that the originals
 // store there as floats, which only their scaled paths read.
 
+#include "platform/guest_rect.h"
 #include "jgl/blit.h"
 #include "jgl/keyed.h"
 #include "jgl/sprite.h"
@@ -130,7 +131,7 @@ uint32_t draw_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t 
 	r.right() = static_cast<int32_t>(static_cast<uint32_t>(sprite.width().get()) + static_cast<uint32_t>(x));
 	r.bottom() = static_cast<int32_t>(static_cast<uint32_t>(sprite.height().get()) + static_cast<uint32_t>(y));
 	const uint32_t clip = civ3::virtual_at(c, 0x18, surface.addr, surface_slot::clip);
-	if (!civ3::import_at(c, 0x18, imports::IntersectRect, {at, at, clip})) {
+	if (!civ3::platform_at<platform::rect::intersect>(c, 0x18, at, at, clip)) {
 		civ3::virtual_at(c, 0x18, surface.addr, surface_slot::unlock, {1});
 		return ok;
 	}
