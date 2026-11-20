@@ -1824,6 +1824,43 @@ pub fn entry_slots(cx: &mut Cx, slots: Slots) -> R<()> {
     Ok(())
 }
 
+/// The scenario's arrays of records whose counts its load sets with them (biq/section_readers.h), each with
+/// its record's size.
+const SCENARIO_ARRAYS: [(&str, &str, i64); 14] = [
+    ("scenario_buildings", "scenario_building_count", 0x110),
+    ("scenario_citizens", "scenario_citizen_count", 0x80),
+    ("scenario_civilizations", "scenario_civilization_count", 0x974),
+    ("scenario_cultures", "scenario_culture_count", 0x5C),
+    ("scenario_difficulties", "scenario_difficulty_count", 0x7C),
+    ("scenario_eras", "scenario_era_count", 0x10C),
+    ("scenario_goods", "scenario_good_count", 0x5C),
+    ("scenario_governments", "scenario_government_count", 0x1E8),
+    ("scenario_leaders", "scenario_leader_count", 0x6C),
+    ("scenario_spaceship_parts", "scenario_spaceship_part_count", 4),
+    ("scenario_techs", "scenario_tech_count", 0x74),
+    ("scenario_terrains", "scenario_terrain_count", 0xF0),
+    ("scenario_unit_types", "scenario_unit_type_count", 0x138),
+    ("scenario_worker_jobs", "scenario_worker_job_count", 0x74),
+];
+
+/// The count of each of the scenario's arrays that a world placed but gave no count, as the scenario's load
+/// sets both: the records its placement holds. What reads the records by their count (the Civilopedia's
+/// tables, `civilopedia`) finds them.
+fn scenario_counts(ph: &mut Phase) -> GenResult {
+    let cx = &mut *ph.cx;
+    for (array, count, size) in SCENARIO_ARRAYS {
+        let (Some(&at), Some(&n)) = (cx.places.get(array), cx.places.get(count)) else { continue };
+        if cx.st.contains_write(n) {
+            continue;
+        }
+        let Some(records) = cx.st.read_word32(at).filter(|a| *a != 0) else { continue };
+        if let Some(&(lo, hi)) = cx.lay.used().iter().find(|(lo, _)| *lo == records) {
+            cx.st.write32(n, (hi - lo) / size);
+        }
+    }
+    Ok(())
+}
+
 /// The Civilopedia (`civilopedia`) of a test whose copies read its links (marks::civilopedia::LINK_COPIES), but
 /// their own tests', whose worlds give them one, where no world made it or one of its own: with a generator of its
 /// own, so that the rest of the world stays as it was.
@@ -3641,6 +3678,7 @@ pub fn module() -> Module {
     m.hooks = vec![
         Hook { slot: "map_cities", when: |name, _| matches!(name, "city_at" | "main_screen_right_click_tile"), run: map_cities },
         Hook { slot: "map_cities", when: |_, _| true, run: mode_city },
+        Hook { slot: "settle", when: |_, _| true, run: scenario_counts },
         Hook { slot: "settle", when: |_, _| true, run: civilopedia_hook },
         Hook { slot: "jgl", when: |name, _| name == "main_screen_perform_action", run: mode_without_city },
     ];

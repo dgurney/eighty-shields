@@ -57,15 +57,23 @@ const CITY_TOP: i64 = 0x131;
 /// leaves it), the techs' flags for what lets it mobilize (0x20), who knows them, and its rates, which add up to
 /// at most 10 (the sliders' own check), and every player's id, as the turn's loops walk them all.
 fn player_world(cx: &mut Cx, player: i64) -> R<()> {
-    let government = read32(cx.st, cx.places["players_government"] + PLAYER_SIZE * player);
-    let n = government + 1;
+    // As many as every player's government needs, as the scenario's records are all players' (the players'
+    // governments index them): those past the player's own of a generator of their own, so that the rest of the
+    // world stays as it was.
+    let governments = cx.places["players_government"];
+    let own = read32(cx.st, governments + PLAYER_SIZE * player) + 1;
+    let most = (0..32).filter_map(|k| cx.st.read_word32(governments + PLAYER_SIZE * k)).map(|g| g as i32 as i64 + 1).max();
+    let n = own.max(most.unwrap_or(0));
+    let mut others = civ3_gen::random::Random::from_bytes(&n.to_le_bytes());
     let mut records = Sparse::new(0x1E8 * n as usize);
-    for k in 0..n as usize {
-        records.put(0x1E8 * k + 0x1D0, &words(&[cx.rng.choice(&[-1, 0]), 0, 0, 1, 2]));
-        records.put(0x1E8 * k + 0x14, &d(cx.rng.randrange_to(2)));
-        records.put(0x1E8 * k + 0x2C, b"Monarchy\0");
+    for k in 0..n {
+        let rng = if k < own { &mut *cx.rng } else { &mut others };
+        let at = (0x1E8 * k) as usize;
+        records.put(at + 0x1D0, &words(&[rng.choice(&[-1, 0]), 0, 0, 1, 2]));
+        records.put(at + 0x14, &d(rng.randrange_to(2)));
+        records.put(at + 0x2C, b"Monarchy\0");
         // Its rates' cap, as the install's GOVT records have it, which the sliders keep within.
-        records.put(0x1E8 * k + 0x1BC, &d(civ3_gen_checks::real_biq::field_value(cx.rng, "GOVT", 0x1BC, 4, true, None)?));
+        records.put(at + 0x1BC, &d(civ3_gen_checks::real_biq::field_value(rng, "GOVT", 0x1BC, 4, true, None)?));
     }
     let at = place_sparse(cx, &records)?;
     cx.st.write(cx.places["scenario_governments"], &d(at));

@@ -256,7 +256,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override domestic_advisor_sort \\| civ3_domestic_advisor_sort against ",
         reason: "every city past the first pass's bound (9999): the original marks taken the row of a local it never set (written at 0x00521ff7, read at 0x00522017), here left at 0x300, a word past the list; the rewrite takes the first row, which the final copy overwrites (docs/re/departures.md, \"The advisors' sorts past their bounds\"): only that stray word differs",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x4680, size: 0x2 }], when: &[Ran { all: &[0x522017], none: &[0x521ff7], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Reg("esp"), data: b"\x00\x03\x00\x00", offset: -0x6418 }], ..NONE },
-        states: Count::Recorded(6),
+        states: Count::Recorded(8),
     },
     Known {
         pattern: "^override culture_advisor_sort \\| civ3_culture_advisor_sort against ",
