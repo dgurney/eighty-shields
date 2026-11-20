@@ -1,6 +1,7 @@
 // The game's small helpers of texts (0x005cda00 to 0x005cdcd0), which the
 // game's screens and messages call.
 
+#include "platform/cp1252.h"
 #include "civ3/crt/strings.h"
 #include "civ3/override.h"
 
@@ -15,7 +16,7 @@ CIV3_CDECL(text_change_case) {
 		rc::wr8(c.mem, s, static_cast<uint8_t>(civ3::crt::to_upper(first)));
 		break;
 	}
-	case 2: civ3::import_at(c, 4, civ3::imports::CharUpperA, {s}); break;
+	case 2: platform::cp1252::uppercase(c, s); break;
 	default: break;
 	}
 	return s;

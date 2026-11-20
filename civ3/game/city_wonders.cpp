@@ -6,6 +6,7 @@
 // The original reads the players' fields at their players_ globals, indexed
 // by the player, as the tester keeps them.
 
+#include "platform/cp1252.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/unit_type.h"
@@ -373,7 +374,7 @@ void wonder_movie_play(rc::Cpu& c, uint32_t self, int32_t building, City city) {
 	if (method_at(c, depth, civ3_text_reader_open, reader, {resolve(globals::str_pedia_icons), line}) == 0) {
 		rc::wr8(c.mem, line, 0);
 		const uint32_t text = method_at(c, depth, civ3_text_reader_read_line, reader);
-		import_at(c, depth, imports::lstrcpynA, {line, text, line_size});
+		platform::cp1252::copy_bounded(c, line, text, line_size);
 		if (method_at(c, depth, civ3_pcx_read, surface, {resolve(line), 0, 0, 0x100, 1}) == 0) {
 			rc::wr32(c.mem, self + splash_icon, new_sprite());
 			whole(rd(self + splash_icon));
@@ -396,7 +397,7 @@ void wonder_movie_play(rc::Cpu& c, uint32_t self, int32_t building, City city) {
 	if (method_at(c, depth, civ3_text_reader_open, reader, {script, globals::str_wondersplash}) == 0) {
 		rc::wr8(c.mem, line, 0);
 		const uint32_t text = method_at(c, depth, civ3_text_reader_read_line, reader);
-		import_at(c, depth, imports::lstrcpynA, {line, text, line_size});
+		platform::cp1252::copy_bounded(c, line, text, line_size);
 		rc::wr8(c.mem, globals::temp_str, 0);
 	}
 	call_at(c, depth, civ3_process_text_snippet, {line, globals::temp_str});

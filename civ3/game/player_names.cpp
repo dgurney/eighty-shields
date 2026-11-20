@@ -4,6 +4,7 @@
 // texts where they are set, else its RACE record's, whose getters also set
 // the grammar's gender and plurality for the text that follows.
 
+#include "platform/cp1252.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/government.h"
@@ -98,7 +99,7 @@ void leader_pronoun(Cpu& c, Player p, gaddr<char> out, int32_t size) {
 	const uint32_t key = leader_gender(c, p) == 1 ? 0xea : 0xe9;
 	const uint32_t label = rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + 4 * key);
 	const uint32_t text = call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {label});
-	call_import(c, imports::lstrcpynA, {out.addr, text, u32(size)});
+	platform::cp1252::copy_bounded(c, out.addr, text, u32(size));
 	call(c, civ3_text_change_case, {out.addr, 0});
 }
 
@@ -107,7 +108,7 @@ void leader_possessive(Cpu& c, Player p, gaddr<char> out, int32_t size) {
 	const uint32_t key = leader_gender(c, p) == 1 ? 0xe8 : 0xe7;
 	const uint32_t label = rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + 4 * key);
 	const uint32_t text = call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {label});
-	call_import(c, imports::lstrcpynA, {out.addr, text, u32(size)});
+	platform::cp1252::copy_bounded(c, out.addr, text, u32(size));
 	call(c, civ3_text_change_case, {out.addr, 0});
 }
 

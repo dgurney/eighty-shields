@@ -3,6 +3,7 @@
 // The statistics' floats are the original's x87 at Windows' 53 bits: a double
 // reckoned and stored as a float, each comparison with the double unrounded.
 
+#include "platform/cp1252.h"
 #include "civ3/ui/advisor_demographics.h"
 
 #include <algorithm>
@@ -614,7 +615,7 @@ void demographics_show(rc::Cpu& c, Demographics self) {
 	if (!method_at(c, depth, civ3_text_reader_open, reader, {resolve(rc::rd32(c.mem, globals::labels_file)), globals::str_demo_win})) {
 		for (uint32_t k = 0; k < 25; ++k) {
 			const uint32_t line = method_at(c, depth + 0xc, civ3_text_reader_read_line, reader);
-			import_at(c, depth + 8, imports::lstrcpynA, {self.labels()[k].addr, line, 0x104});
+			platform::cp1252::copy_bounded(c, self.labels()[k].addr, line, 0x104);
 		}
 	}
 	method_at(c, depth, civ3_text_reader_close, reader);
