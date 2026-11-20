@@ -2,6 +2,7 @@
 // where a tile is drawn, the unit the screen shows on a tile, a city's box
 // on the map and the screen's shake.
 
+#include "platform/surface.h"
 #include "civ3/crt/strings.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
@@ -177,9 +178,8 @@ void screen_shake(rc::Cpu& c) {
 	const auto blit = [&](uint32_t jgl) {
 		const uint32_t from = call_virtual(c, jgl, 0x28);
 		const uint32_t to = call_virtual(c, jgl, 0x28);
-		call_import(c, imports::StretchBlt,
-		            {to, u32(Field<int32_t>(c.mem, globals::shake_x)), u32(Field<int32_t>(c.mem, globals::shake_y)),
-		             u32(w), u32(h), from, 0, 0, u32(w), u32(h), 0xcc0020});
+		platform::surface::stretch(c, to, u32(Field<int32_t>(c.mem, globals::shake_x)), u32(Field<int32_t>(c.mem, globals::shake_y)),
+		             u32(w), u32(h), from, 0, 0, u32(w), u32(h));
 	};
 	blit(rc::rd32(c.mem, globals::main_screen + Form::surface_at + 4));
 	blit(Form(c, globals::turn_window).surface().jgl_surface());

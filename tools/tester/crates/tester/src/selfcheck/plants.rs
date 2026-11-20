@@ -597,8 +597,8 @@ CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"#), fails: false },
     // serial number came out as the old one (the jgl-palette kind's stale tables).
     Plant { name: "palette_update_tables", bug: r#"keeps five bits of green in RGB565"#, code: File("jgl/palette.cpp", &[(r#"(green >> 2) << 5"#, r#"(green >> 3) << 5"#, 1)]), fails: true },
     Plant { name: "palette_update_tables", bug: r#"rebuilds the tables of the serial they were built for"#, code: File("jgl/palette.cpp", &[(r#"if (palette.tables_serial() == serial) return 0;"#, r#""#, 1)]), fails: true },
-    // jgl.dll's palette slot 0xc, through its import table and of its global.
-    Plant { name: "palette_animate", bug: r#"animates from the entry after the first free one"#, code: File("jgl/palette.cpp", &[(r#"{hpalette, 10, 0xec, c.ecx + 0x34}"#, r#"{hpalette, 10, 0xec, c.ecx + 0x38}"#, 1)]), fails: true },
+    // jgl.dll's palette slot 0xc, its first palette entry and its global handle.
+    Plant { name: "palette_animate", bug: r#"animates from the entry after the first free one"#, code: File("jgl/palette.cpp", &[(r#"hpalette, 10, 0xec, c.ecx + 0x34"#, r#"hpalette, 10, 0xec, c.ecx + 0x38"#, 1)]), fails: true },
     Plant { name: "palette_animate", bug: r#"animates without a GDI palette"#, code: File("jgl/palette.cpp", &[(r#"if (const uint32_t hpalette = rc::rd32(c.mem, jgl::globals::global_hpalette))"#, r#"if (const uint32_t hpalette = rc::rd32(c.mem, jgl::globals::global_hpalette); true)"#, 1)]), fails: true },
     // jgl.dll's window procedure's dispatch (the jgl-message kind's), a pump's range of
     // messages, and a font's metric that its holder keeps.

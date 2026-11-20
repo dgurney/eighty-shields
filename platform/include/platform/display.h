@@ -36,6 +36,7 @@ int32_t change(rc::Cpu& c, uint32_t record, uint32_t flags);
 // A palette made of the LOGPALETTE at `logpalette`, and its deletion. The
 // game's display is 16 bits deep, where palettes change no pixel.
 uint32_t make_palette(rc::Cpu& c, uint32_t logpalette);
+uint32_t animate_palette(rc::Cpu& c, uint32_t palette, uint32_t first, uint32_t count, uint32_t entries);
 bool delete_palette(rc::Cpu& c, uint32_t palette);
 
 } // namespace platform::display

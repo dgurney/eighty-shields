@@ -5,6 +5,7 @@
 // asks for sizes 6..42 px in 8 styles; bold and italic are synthesised, as
 // GDI does when a family has only a regular face.
 
+#include "platform/surface.h"
 #include "hle/gdi.h"
 
 #include "platform/cp1252.h"
@@ -340,83 +341,7 @@ HLE_API("gdi32", GetTextExtentPoint32A, 4) {
 	return 1;
 }
 
-HLE_API("gdi32", TextOutA, 5) {
-	auto dc = get<DC>(A(0));
-	if (!dc) return 0;
-	auto fi = impl_of(dc->hfont);
-	if (!fi) return 0;
-	int32_t x = static_cast<int32_t>(A(1)), y = static_cast<int32_t>(A(2));
-	const uint8_t* s = gm() + A(3);
-	const uint32_t n = A(4);
-	Surface surf;
-	if (!surface_of(*dc, &surf)) return 0;
-
-	const int32_t width = fi->text_width(s, n);
-	// TA_BASELINE = 24, TA_BOTTOM = 8, TA_TOP = 0; TA_CENTER = 6, TA_RIGHT = 2.
-	const uint32_t va = dc->text_align & 24, ha = dc->text_align & 6;
-	int32_t baseline = y;
-	if (va == 0) baseline = y + fi->ascent;
-	else if (va == 8) baseline = y - fi->descent;
-	if (ha == 6) x -= width / 2;
-	else if (ha == 2) x -= width;
-
-	const bool to_index = !surf.screen && surf.bitmap->bpp == 8;
-	const uint32_t fg = direct_rgb(dc->text_color);
-	const uint8_t fg_index = to_index ? nearest_index(*surf.bitmap, dc->text_color) : 0;
-	const Rect cell{x, baseline - fi->ascent, x + width, baseline + fi->descent};
-	const Rect area = cell.intersect(surf.clip);
-
-	if (dc->bk_mode == 2 && !area.empty()) { // OPAQUE, in the default white: the game never calls SetBkColor
-		for (int32_t yy = area.top; yy < area.bottom; ++yy)
-			for (int32_t xx = area.left; xx < area.right; ++xx) write_pixel(surf, xx, yy, 0xFFFFFF);
-	}
-
-	int32_t pen = x;
-	for (uint32_t i = 0; i < n; ++i) {
-		const auto& g = fi->glyph(s[i], to_index);
-		const int32_t gx = pen + g.left, gy = baseline - g.top;
-		for (int32_t yy = 0; yy < g.rows; ++yy) {
-			const int32_t py = gy + yy;
-			if (py < surf.clip.top || py >= surf.clip.bottom) continue;
-			for (int32_t xx = 0; xx < g.width; ++xx) {
-				const int32_t px = gx + xx;
-				if (px < surf.clip.left || px >= surf.clip.right) continue;
-				const uint32_t a = g.coverage[static_cast<size_t>(yy) * g.width + xx];
-				if (!a) continue;
-				if (to_index) { // aliased: coverage is 0 or 255
-					surf.bitmap->row(py)[px] = fg_index;
-					continue;
-				}
-				if (a == 255) {
-					write_pixel(surf, px, py, fg);
-					continue;
-				}
-				const uint32_t bg = read_pixel(surf, px, py);
-				auto mix = [&](int sh) {
-					const uint32_t f = (fg >> sh) & 255, b = (bg >> sh) & 255;
-					return ((b * (255 - a) + f * a + 127) / 255) << sh;
-				};
-				write_pixel(surf, px, py, mix(16) | mix(8) | mix(0));
-			}
-		}
-		pen += fi->advance(s[i]);
-	}
-	if (fi->underline || fi->strikeout) {
-		auto hline = [&](int32_t yy) {
-			for (int32_t t = 0; t < fi->underline_thickness; ++t)
-				for (int32_t xx = x; xx < x + width; ++xx)
-					if (xx >= surf.clip.left && xx < surf.clip.right && yy + t >= surf.clip.top && yy + t < surf.clip.bottom) {
-						if (to_index) surf.bitmap->row(yy + t)[xx] = fg_index;
-						else write_pixel(surf, xx, yy + t, fg);
-					}
-		};
-		if (fi->underline) hline(baseline + fi->underline_pos);
-		if (fi->strikeout) hline(baseline - fi->ascent / 3);
-	}
-	screen_damage(surf, cell.intersect(surf.clip));
-	if (surf.screen) display::present();
-	return 1;
-}
+HLE_API("gdi32", TextOutA, 5) { return platform::surface::draw_text(c, A(0), A(1), A(2), A(3), A(4)); }
 
 } // namespace hle::gdi
 
@@ -485,3 +410,87 @@ std::optional<Extent> extent(rc::Cpu&, uint32_t context, uint32_t font, uint32_t
 }
 
 } // namespace platform::text
+
+namespace platform::surface {
+using namespace hle;
+using namespace hle::gdi;
+
+uint32_t draw_text(rc::Cpu&, uint32_t context, uint32_t origin_x, uint32_t origin_y, uint32_t text, uint32_t count) {
+	auto dc = get<DC>(context);
+	if (!dc) return 0;
+	auto fi = impl_of(dc->hfont);
+	if (!fi) return 0;
+	int32_t x = static_cast<int32_t>(origin_x), y = static_cast<int32_t>(origin_y);
+	const uint8_t* s = gm() + text;
+	const uint32_t n = count;
+	Surface surf;
+	if (!surface_of(*dc, &surf)) return 0;
+
+	const int32_t width = fi->text_width(s, n);
+	// TA_BASELINE = 24, TA_BOTTOM = 8, TA_TOP = 0; TA_CENTER = 6, TA_RIGHT = 2.
+	const uint32_t va = dc->text_align & 24, ha = dc->text_align & 6;
+	int32_t baseline = y;
+	if (va == 0) baseline = y + fi->ascent;
+	else if (va == 8) baseline = y - fi->descent;
+	if (ha == 6) x -= width / 2;
+	else if (ha == 2) x -= width;
+
+	const bool to_index = !surf.screen && surf.bitmap->bpp == 8;
+	const uint32_t fg = direct_rgb(dc->text_color);
+	const uint8_t fg_index = to_index ? nearest_index(*surf.bitmap, dc->text_color) : 0;
+	const Rect cell{x, baseline - fi->ascent, x + width, baseline + fi->descent};
+	const Rect area = cell.intersect(surf.clip);
+
+	if (dc->bk_mode == 2 && !area.empty()) { // OPAQUE, in the default white: the game never calls SetBkColor
+		for (int32_t yy = area.top; yy < area.bottom; ++yy)
+			for (int32_t xx = area.left; xx < area.right; ++xx) write_pixel(surf, xx, yy, 0xFFFFFF);
+	}
+
+	int32_t pen = x;
+	for (uint32_t i = 0; i < n; ++i) {
+		const auto& g = fi->glyph(s[i], to_index);
+		const int32_t gx = pen + g.left, gy = baseline - g.top;
+		for (int32_t yy = 0; yy < g.rows; ++yy) {
+			const int32_t py = gy + yy;
+			if (py < surf.clip.top || py >= surf.clip.bottom) continue;
+			for (int32_t xx = 0; xx < g.width; ++xx) {
+				const int32_t px = gx + xx;
+				if (px < surf.clip.left || px >= surf.clip.right) continue;
+				const uint32_t a = g.coverage[static_cast<size_t>(yy) * g.width + xx];
+				if (!a) continue;
+				if (to_index) { // aliased: coverage is 0 or 255
+					surf.bitmap->row(py)[px] = fg_index;
+					continue;
+				}
+				if (a == 255) {
+					write_pixel(surf, px, py, fg);
+					continue;
+				}
+				const uint32_t bg = read_pixel(surf, px, py);
+				auto mix = [&](int sh) {
+					const uint32_t f = (fg >> sh) & 255, b = (bg >> sh) & 255;
+					return ((b * (255 - a) + f * a + 127) / 255) << sh;
+				};
+				write_pixel(surf, px, py, mix(16) | mix(8) | mix(0));
+			}
+		}
+		pen += fi->advance(s[i]);
+	}
+	if (fi->underline || fi->strikeout) {
+		auto hline = [&](int32_t yy) {
+			for (int32_t t = 0; t < fi->underline_thickness; ++t)
+				for (int32_t xx = x; xx < x + width; ++xx)
+					if (xx >= surf.clip.left && xx < surf.clip.right && yy + t >= surf.clip.top && yy + t < surf.clip.bottom) {
+						if (to_index) surf.bitmap->row(yy + t)[xx] = fg_index;
+						else write_pixel(surf, xx, yy + t, fg);
+					}
+		};
+		if (fi->underline) hline(baseline + fi->underline_pos);
+		if (fi->strikeout) hline(baseline - fi->ascent / 3);
+	}
+	screen_damage(surf, cell.intersect(surf.clip));
+	if (surf.screen) hle::display::present();
+	return 1;
+}
+
+} // namespace platform::surface

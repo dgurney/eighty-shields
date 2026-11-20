@@ -5,6 +5,7 @@
 // memory, and presents by blitting to its window DC; window DCs draw into the
 // virtual display's screen buffer (display.h).
 
+#include "platform/surface.h"
 #include "hle/gdi.h"
 
 #if defined(__x86_64__) && !defined(_WIN32)
@@ -409,33 +410,12 @@ uint32_t stock_object(uint32_t i) {
 	return g_stock[i];
 }
 
-HLE_API("gdi32", CreateCompatibleDC, 1) { return new_memory_dc(); }
-HLE_API("gdi32", DeleteDC, 1) { return delete_dc(A(0)) ? 1 : 0; }
-HLE_API("gdi32", DeleteObject, 1) { return delete_object(A(0)) ? 1 : 0; }
-HLE_API("gdi32", GetStockObject, 1) { return stock_object(A(0)); }
+HLE_API("gdi32", CreateCompatibleDC, 1) { return platform::surface::create_context(c); }
+HLE_API("gdi32", DeleteDC, 1) { return platform::surface::delete_context(c, A(0)); }
+HLE_API("gdi32", DeleteObject, 1) { return platform::surface::remove(c, A(0)); }
+HLE_API("gdi32", GetStockObject, 1) { return platform::surface::stock(c, A(0)); }
 
-HLE_API("gdi32", SelectObject, 2) {
-	auto dc = get<DC>(A(0));
-	auto obj = get_object(A(1));
-	if (!dc || !obj) return 0;
-	uint32_t prev = 0;
-	if (auto bmp = as<Bitmap>(obj)) {
-		if (dc->hwnd) return 0;
-		prev = dc->hbitmap;
-		dc->hbitmap = A(1);
-		dc->bitmap = bmp->bpp >= 8 ? bmp : nullptr;
-	} else if (as<Font>(obj)) {
-		prev = dc->hfont;
-		dc->hfont = A(1);
-	} else if (auto rgn = as<Region>(obj)) {
-		dc->has_clip = true;
-		dc->clip = rgn->rect;
-		return 2; // SIMPLEREGION
-	} else {
-		RC_DEBUG("SelectObject of %s", obj->kind());
-	}
-	return prev;
-}
+HLE_API("gdi32", SelectObject, 2) { return platform::surface::select(c, A(0), A(1)); }
 
 uint32_t set_bk_mode(uint32_t hdc, int32_t mode) {
 	auto dc = get<DC>(hdc);
@@ -445,68 +425,17 @@ uint32_t set_bk_mode(uint32_t hdc, int32_t mode) {
 	return static_cast<uint32_t>(prev);
 }
 
-HLE_API("gdi32", SetBkMode, 2) { return set_bk_mode(A(0), static_cast<int32_t>(A(1))); }
+HLE_API("gdi32", SetBkMode, 2) { return platform::surface::background_mode(c, A(0), A(1)); }
 
-HLE_API("gdi32", SetTextColor, 2) {
-	auto dc = get<DC>(A(0));
-	if (!dc) return 0xFFFFFFFF;
-	const uint32_t prev = dc->text_color;
-	dc->text_color = A(1);
-	return prev;
-}
+HLE_API("gdi32", SetTextColor, 2) { return platform::surface::text_color(c, A(0), A(1)); }
 
-HLE_API("gdi32", SetTextAlign, 2) {
-	auto dc = get<DC>(A(0));
-	if (!dc) return 0xFFFFFFFF; // GDI_ERROR
-	const uint32_t prev = dc->text_align;
-	dc->text_align = A(1);
-	return prev;
-}
+HLE_API("gdi32", SetTextAlign, 2) { return platform::surface::text_alignment(c, A(0), A(1)); }
 
 // ---------------------------------------------------------- bitmaps
 
-HLE_API("gdi32", CreateDIBSection, 6) {
-	const uint32_t bmi = A(1), usage = A(2), bits_out = A(3);
-	const int32_t w = static_cast<int32_t>(rd32(bmi + 4));
-	const int32_t h = static_cast<int32_t>(rd32(bmi + 8));
-	const uint32_t bpp = rd16(bmi + 14), compression = rd32(bmi + 16);
-	// jgl creates BI_RGB sections of 8 bpp and of the display's depth, which
-	// the game keeps at 16 bpp. Its LoadPNG would ask for 24, but the exe
-	// never names a PNG file.
-	if ((bpp != 8 && bpp != 16) || compression != 0)
-		rc::fatal("CreateDIBSection(%u bpp, compression %u) not implemented", bpp, compression);
-	if (w <= 0 || h == 0) {
-		set_last_error(ERROR_INVALID_PARAMETER);
-		return 0;
-	}
-	auto b = std::make_shared<Bitmap>();
-	b->width = w;
-	b->height = h < 0 ? -h : h;
-	b->top_down = h < 0;
-	b->bpp = bpp;
-	b->stride = ((static_cast<uint32_t>(w) * bpp + 31) / 32) * 4;
-	b->bits = galloc(b->stride * static_cast<uint32_t>(b->height), true);
-	if (bpp <= 8 && usage == 0) { // DIB_RGB_COLORS
-		const uint32_t ncolors = rd32(bmi + 32) ? rd32(bmi + 32) : (1u << bpp);
-		const uint32_t table = bmi + rd32(bmi);
-		for (uint32_t i = 0; i < ncolors && i < 256; ++i) {
-			const uint32_t q = rd32(table + 4 * i);
-			b->colors[i] = q & 0xFFFFFF; // RGBQUAD is B,G,R,0 = 0x00RRGGBB little-endian
-		}
-	}
-	wrnz32(bits_out, b->bits);
-	RC_DEBUG("CreateDIBSection %dx%d %u bpp at %08x", w, h, bpp, b->bits);
-	return new_object(b);
-}
+HLE_API("gdi32", CreateDIBSection, 6) { return platform::surface::create_bitmap(c, A(0), A(1), A(2), A(3)); }
 
-HLE_API("gdi32", SetDIBColorTable, 4) {
-	auto dc = get<DC>(A(0));
-	if (!dc || !dc->bitmap || dc->bitmap->bpp > 8) return 0;
-	const uint32_t start = A(1), n = A(2), table = A(3);
-	uint32_t i = 0;
-	for (; i < n && start + i < 256; ++i) dc->bitmap->colors[start + i] = rd32(table + 4 * i) & 0xFFFFFF;
-	return i;
-}
+HLE_API("gdi32", SetDIBColorTable, 4) { return platform::surface::set_colors(c, A(0), A(1), A(2), A(3)); }
 
 // ------------------------------------------------------------- blits
 
@@ -547,12 +476,11 @@ void charge_window_blit(const Surface& ds, const Rect& r) {
 
 // A copy without stretching: BitBlt's, and the platform's presentation in
 // the window (platform::window::present, below).
-bool copy(uint32_t hdst, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t hsrc, int32_t sx, int32_t sy) {
+bool copy(uint32_t hdst, Rect drect, uint32_t hsrc, Rect srect) {
 	auto dst = get<DC>(hdst);
 	auto src = get<DC>(hsrc);
 	Surface ds, ss;
 	if (!dst || !src || !surface_of(*dst, &ds) || !surface_of(*src, &ss)) return false;
-	Rect drect{x, y, x + w, y + h}, srect{sx, sy, sx + w, sy + h};
 	order(drect, srect);
 	blit(ds, drect, ss, srect);
 	if (ds.screen) {
@@ -572,46 +500,15 @@ HLE_API("gdi32", BitBlt, 9) {
 }
 
 HLE_API("gdi32", StretchBlt, 11) {
-	auto dst = get<DC>(A(0));
-	const int32_t x = static_cast<int32_t>(A(1)), y = static_cast<int32_t>(A(2));
-	const int32_t w = static_cast<int32_t>(A(3)), h = static_cast<int32_t>(A(4));
-	auto src = get<DC>(A(5));
-	const int32_t sx = static_cast<int32_t>(A(6)), sy = static_cast<int32_t>(A(7));
-	const int32_t sw = static_cast<int32_t>(A(8)), sh = static_cast<int32_t>(A(9));
 	if (A(10) != SRCCOPY) rc::fatal("StretchBlt raster operation %08x not implemented", A(10));
-	Surface ds, ss;
-	if (!dst || !src || !surface_of(*dst, &ds) || !surface_of(*src, &ss)) return 0;
-	Rect drect{x, y, x + w, y + h}, srect{sx, sy, sx + sw, sy + sh};
-	order(drect, srect);
-	blit(ds, drect, ss, srect);
-	if (ds.screen) {
-		display::present();
-		charge_window_blit(ds, drect);
-	}
-	return 1;
+	return platform::surface::stretch(c, A(0), A(1), A(2), A(3), A(4), A(5), A(6), A(7), A(8), A(9));
 }
 
 // ----------------------------------------------------------- regions
 
-HLE_API("gdi32", CreateRectRgnIndirect, 1) {
-	auto r = std::make_shared<Region>();
-	r->rect = read_rect(A(0));
-	return new_object(r);
-}
+HLE_API("gdi32", CreateRectRgnIndirect, 1) { return platform::surface::create_region(c, A(0)); }
 
-HLE_API("gdi32", SelectClipRgn, 2) {
-	auto dc = get<DC>(A(0));
-	if (!dc) return 0;
-	if (!A(1)) {
-		dc->has_clip = false;
-		return 1; // NULLREGION
-	}
-	auto r = get<Region>(A(1));
-	if (!r) return 0;
-	dc->has_clip = true;
-	dc->clip = r->rect;
-	return r->rect.empty() ? 1 : 2;
-}
+HLE_API("gdi32", SelectClipRgn, 2) { return platform::surface::select_clip(c, A(0), A(1)); }
 
 // ---------------------------------------------------------- palettes
 
@@ -624,16 +521,16 @@ uint32_t select_palette(uint32_t hdc, uint32_t palette) {
 }
 
 HLE_API("gdi32", CreatePalette, 1) { return platform::display::make_palette(c, A(0)); }
-HLE_API("gdi32", SelectPalette, 3) { return select_palette(A(0), A(1)); }
+HLE_API("gdi32", SelectPalette, 3) { return platform::surface::palette(c, A(0), A(1)); }
 HLE_API("gdi32", RealizePalette, 1) { return 0; }
-HLE_API("gdi32", AnimatePalette, 4) { return 1; }
+HLE_API("gdi32", AnimatePalette, 4) { return platform::display::animate_palette(c, A(0), A(1), A(2), A(3)); }
 
 } // namespace hle::gdi
 
 namespace platform::window {
 
 bool present(rc::Cpu&, uint32_t dc, const Rect& area, uint32_t source, int32_t source_x, int32_t source_y) {
-	return hle::gdi::copy(dc, area.left, area.top, area.width(), area.height(), source, source_x, source_y);
+	return hle::gdi::copy(dc, area, source, {source_x, source_y, source_x + area.width(), source_y + area.height()});
 }
 
 } // namespace platform::window
@@ -644,4 +541,145 @@ namespace platform::display {
 uint32_t make_palette(rc::Cpu&, uint32_t) { return hle::gdi::new_object(std::make_shared<hle::gdi::Palette>()); }
 bool delete_palette(rc::Cpu&, uint32_t palette) { return hle::gdi::delete_object(palette); }
 
+// The virtual display uses the DIB's colour table for indexed pixels.
+uint32_t animate_palette(rc::Cpu&, uint32_t, uint32_t, uint32_t, uint32_t) { return 1; }
+
 } // namespace platform::display
+
+namespace platform::surface {
+using namespace hle;
+using namespace hle::gdi;
+
+uint32_t create_context(rc::Cpu&) {
+	return new_memory_dc();
+}
+
+uint32_t delete_context(rc::Cpu&, uint32_t context) {
+	return delete_dc(context) ? 1 : 0;
+}
+
+uint32_t remove(rc::Cpu&, uint32_t object) {
+	return delete_object(object) ? 1 : 0;
+}
+
+uint32_t stock(rc::Cpu&, uint32_t index) {
+	return stock_object(index);
+}
+
+uint32_t select(rc::Cpu&, uint32_t context, uint32_t object) {
+	auto dc = get<DC>(context);
+	auto obj = get_object(object);
+	if (!dc || !obj) return 0;
+	uint32_t prev = 0;
+	if (auto bmp = as<Bitmap>(obj)) {
+		if (dc->hwnd) return 0;
+		prev = dc->hbitmap;
+		dc->hbitmap = object;
+		dc->bitmap = bmp->bpp >= 8 ? bmp : nullptr;
+	} else if (as<Font>(obj)) {
+		prev = dc->hfont;
+		dc->hfont = object;
+	} else if (auto rgn = as<Region>(obj)) {
+		dc->has_clip = true;
+		dc->clip = rgn->rect;
+		return 2; // SIMPLEREGION
+	} else {
+		RC_DEBUG("SelectObject of %s", obj->kind());
+	}
+	return prev;
+}
+
+uint32_t background_mode(rc::Cpu&, uint32_t context, uint32_t mode) {
+	return set_bk_mode(context, static_cast<int32_t>(mode));
+}
+
+uint32_t text_color(rc::Cpu&, uint32_t context, uint32_t color) {
+	auto dc = get<DC>(context);
+	if (!dc) return 0xFFFFFFFF;
+	const uint32_t prev = dc->text_color;
+	dc->text_color = color;
+	return prev;
+}
+
+uint32_t text_alignment(rc::Cpu&, uint32_t context, uint32_t align) {
+	auto dc = get<DC>(context);
+	if (!dc) return 0xFFFFFFFF; // GDI_ERROR
+	const uint32_t prev = dc->text_align;
+	dc->text_align = align;
+	return prev;
+}
+
+uint32_t create_bitmap(rc::Cpu&, uint32_t context, uint32_t info, uint32_t usage, uint32_t pixels) {
+	const uint32_t bmi = info, bits_out = pixels;
+	const int32_t w = static_cast<int32_t>(rd32(bmi + 4));
+	const int32_t h = static_cast<int32_t>(rd32(bmi + 8));
+	const uint32_t bpp = rd16(bmi + 14), compression = rd32(bmi + 16);
+	// jgl creates BI_RGB sections of 8 bpp and of the display's depth, which
+	// the game keeps at 16 bpp. Its LoadPNG would ask for 24, but the exe
+	// never names a PNG file.
+	if ((bpp != 8 && bpp != 16) || compression != 0)
+		rc::fatal("CreateDIBSection(%u bpp, compression %u) not implemented", bpp, compression);
+	if (w <= 0 || h == 0) {
+		set_last_error(ERROR_INVALID_PARAMETER);
+		return 0;
+	}
+	auto b = std::make_shared<Bitmap>();
+	b->width = w;
+	b->height = h < 0 ? -h : h;
+	b->top_down = h < 0;
+	b->bpp = bpp;
+	b->stride = ((static_cast<uint32_t>(w) * bpp + 31) / 32) * 4;
+	b->bits = galloc(b->stride * static_cast<uint32_t>(b->height), true);
+	if (bpp <= 8 && usage == 0) { // DIB_RGB_COLORS
+		const uint32_t ncolors = rd32(bmi + 32) ? rd32(bmi + 32) : (1u << bpp);
+		const uint32_t table = bmi + rd32(bmi);
+		for (uint32_t i = 0; i < ncolors && i < 256; ++i) {
+			const uint32_t q = rd32(table + 4 * i);
+			b->colors[i] = q & 0xFFFFFF; // RGBQUAD is B,G,R,0 = 0x00RRGGBB little-endian
+		}
+	}
+	wrnz32(bits_out, b->bits);
+	RC_DEBUG("CreateDIBSection %dx%d %u bpp at %08x", w, h, bpp, b->bits);
+	return new_object(b);
+}
+
+uint32_t set_colors(rc::Cpu&, uint32_t context, uint32_t first, uint32_t count, uint32_t colors) {
+	auto dc = get<DC>(context);
+	if (!dc || !dc->bitmap || dc->bitmap->bpp > 8) return 0;
+	const uint32_t start = first, n = count, table = colors;
+	uint32_t i = 0;
+	for (; i < n && start + i < 256; ++i) dc->bitmap->colors[start + i] = rd32(table + 4 * i) & 0xFFFFFF;
+	return i;
+}
+
+uint32_t stretch(rc::Cpu&, uint32_t destination, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t source, uint32_t sx, uint32_t sy, uint32_t sw, uint32_t sh) {
+	const Rect dst{int32_t(x), int32_t(y), int32_t(x + width), int32_t(y + height)};
+	const Rect src{int32_t(sx), int32_t(sy), int32_t(sx + sw), int32_t(sy + sh)};
+	return hle::gdi::copy(destination, dst, source, src);
+}
+
+uint32_t create_region(rc::Cpu&, uint32_t rect) {
+	auto r = std::make_shared<Region>();
+	r->rect = read_rect(rect);
+	return new_object(r);
+}
+
+uint32_t select_clip(rc::Cpu&, uint32_t context, uint32_t region) {
+	auto dc = get<DC>(context);
+	if (!dc) return 0;
+	if (!region) {
+		dc->has_clip = false;
+		return 1; // NULLREGION
+	}
+	auto r = get<Region>(region);
+	if (!r) return 0;
+	dc->has_clip = true;
+	dc->clip = r->rect;
+	return r->rect.empty() ? 1 : 2;
+}
+
+uint32_t palette(rc::Cpu&, uint32_t context, uint32_t selected) {
+	return select_palette(context, selected);
+}
+
+} // namespace platform::surface
