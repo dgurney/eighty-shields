@@ -2770,6 +2770,12 @@ lo = 0
 hi = 2147483647
 why = "the scenario's BLDG records, whose count the BLDG reader takes from the file unbounded (scenario|building_count)"
 
+["cities[].buildings.entries[]|civ"]
+lo = -1
+hi = 31
+evidence = [0x004bccf7, 0x004ad16d]
+why = "a building's builder, the player who built it: none (-1) as the entries are made (0x004bccf7), else the city's owner, a player, as its building is added (0x004ad16d, the owner byte), one of the 32"
+
 ["cities[]|buildings.count"]
 lo = 0
 hi = 2147483647

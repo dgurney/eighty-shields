@@ -362,7 +362,6 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("player_civ_formal_name", pointer("its civilization's formal name, a text of its record", false));
     d.insert("player_civ_noun", pointer("its civilization's noun, a text of its record", false));
     d.insert("citizen_list_add", pointer("the citizen added to the list, or null where the list cannot grow", true));
-    d.insert("player_create_city", pointer("the new city, or null", true));
     d.insert("player_spawn_unit", pointer("the new unit, or null", true));
     d.insert("unit_find_transport", pointer("the transport it should board, or null (units::find_transport)", true));
     d.insert("unit_found_city", pointer("the new city, or null (units::found_city)", true));
@@ -409,7 +408,6 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("city_largest_adjacent_sea", span(-1, 0xffff, "a landmass beside it, or none"));
     d.insert("map_largest_adjacent_sea", span(-1, 0xffff, "a landmass beside the tile, or none"));
     d.insert("city_order_cost", count("the cost of its order"));
-    d.insert("city_remove_population", count("the number of citizens taken (cities::remove_population)"));
     d.insert("city_resisting_citizens", count("a count of citizens"));
     d.insert("city_tourism", one_of(&[0, 2, 4, 6, 8, 0xa, 0xc, 0xe], "0, or 2 to 14 by the wonder's age"));
     d.insert("city_unit_experience", one_of(&[1, 2], "regular, or veteran (the only levels its code gives)"));
@@ -606,7 +604,7 @@ pub fn returns() -> OrdMap<&'static str, Returns> {
 const BOOLS: &[&str] = &[
     "advisor_quip", "advisors_can_close", "advisors_hover_tabs", "animation_info_has", "campaign_chosen", "campaign_record_add",
     "campaign_record_all_won", "city_can_add_specialist", "city_can_conduct_espionage", "city_can_draft",
-    "city_can_take_outside_shields", "city_can_teleport", "city_confirm_production_switch", "city_destroy_building",
+    "city_can_take_outside_shields", "city_can_teleport", "city_confirm_production_switch",
     "city_draft", "city_draw_units", "city_form_draw_highlighted_yields", "city_form_hover_tile",
     "animation_complete", "city_has_improvements", "city_takes_special_bombard",
     "city_has_unprotected_improvement", "city_next_in_queue", "city_reaches_capital", "city_tile_in_area",

@@ -18,6 +18,7 @@ type Count = fn(&Path) -> Result<usize, String>;
 /// and one in waivers.txt.
 const TABLES: &[(&str, Count)] = &[
     ("known::KNOWN", |_| Ok(civ3_gen::known::KNOWN.len())),
+    ("known::ALSO", |_| Ok(civ3_gen::known::ALSO.len())),
     ("coverage::EXCEPTIONS", |_| Ok(crate::coverage::EXCEPTIONS.len())),
     ("coverage::EXCEPTIONS:blocks", |_| Ok(crate::coverage::EXCEPTIONS.iter().map(|e| e.blocks.len()).sum())),
     ("coverage::JGL_EXCEPTIONS", |_| Ok(crate::coverage::JGL_EXCEPTIONS.len())),

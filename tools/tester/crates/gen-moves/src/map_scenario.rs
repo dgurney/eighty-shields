@@ -48,6 +48,30 @@ const BLDG_WONDER_FLAGS: usize = 0xF8;
 const PRTO_SIZE: usize = 0x138;
 const PRTO_STRATEGIES: usize = 0x8C;
 const PRTO_BASE: usize = 0xA0;
+const PRTO_UPGRADE_TO: usize = 0x78;
+// The start world's GOVT, TECH and RULE fields (biq/government.h, tech.h, game_rules.h) and its
+// counts of governments, techs and eras.
+const SC_DEFAULT_GOVERNMENT: i64 = 0x868;
+const SC_GOVERNMENT_COUNT: i64 = 0x8A0;
+const SC_TECH_COUNT: i64 = 0x8B4;
+const SC_GOVERNMENTS: i64 = 0x3CD0;
+const SC_RULES: i64 = 0x3CDC;
+const SC_TECHS: i64 = 0x3E18;
+const GOVT_SIZE: usize = 0x1E8;
+const GOVT_IS_DEFAULT: usize = 0xC;
+const TECH_SIZE: usize = 0x74;
+const TECH_ERA: usize = 0x48;
+const TECH_PREREQS: usize = 0x58;
+const RULES_DEFAULT_DIFFICULTY: i64 = 0xA4;
+const RULES_START_GOLD: i64 = 0xC8;
+const RULES_SCOUT: i64 = 0xDC;
+const RULES_START_UNIT_1: i64 = 0xE8;
+const RULES_START_UNIT_2: i64 = 0xEC;
+const RULES_FLAG_UNIT: i64 = 0x130;
+const GAME_KNOWN: i64 = 0x4F4;
+const START_GOVERNMENTS: i64 = 4;
+const START_TECHS: i64 = 6;
+const START_ERAS: i64 = 4;
 const RACE_SIZE: usize = 0x974;
 const RACE_NAMES: usize = 0x14;
 const RACE_NAME_COUNT: usize = 0x928;
@@ -65,6 +89,22 @@ const MAP_LANDMASS_HIGH: i64 = 0x228;
 const MAP_LANDMASS_COUNT: i64 = 0x230;
 // The players (player.h): their size and the fields read.
 const PLAYER_SIZE: i64 = 0x20E4;
+// Its arrays by record and by landmass (0x15DC to 0x1618), its count of landmasses, its three
+// arrays of 32 deals' lists and its hash (player.h's PlayerHash).
+const PLAYER_ARRAYS: i64 = 0x15DC;
+const PLAYER_ARRAYS_END: i64 = 0x161C;
+const PLAYER_LANDMASSES: i64 = 0x19C;
+const PLAYER_LISTS: i64 = 0x161C;
+const PLAYER_HOTSEAT_OFFERS: i64 = 0x1CD0;
+const PLAYER_LISTS_1ED0: i64 = 0x1ED0;
+const PLAYER_HASH: i64 = 0x20D0;
+// Its DataIO's FOURCC, its culture's and two espionages' records (player.h) and its ring.
+const DATAIO_FOURCC: i64 = 0x08;
+const PLAYER_CULTURE_IO: i64 = 0x181C;
+const PLAYER_ESPIONAGE: i64 = 0x1848;
+const ESPIONAGE_SIZE: i64 = 0x3C;
+const ESPIONAGE_KIND: i64 = 0x28;
+const PLAYER_RING: i64 = 0x18C0;
 const PLAYER_ID: i64 = 0x1C;
 const PLAYER_RACE: i64 = 0x20;
 const PLAYER_TILES: i64 = 0xA8;
@@ -76,6 +116,8 @@ const PLAYER_ERA: i64 = 0xF4;
 const PLAYER_CAPITAL: i64 = 0x2C;
 // The game's (game.h): its generator, players, civilizations and last player.
 const GAME_RANDOM: i64 = 0x5C;
+const GAME_TURN: i64 = 0x54;
+const GAME_HUMANS: i64 = 0x64;
 const GAME_PLAYERS: i64 = 0x68;
 const GAME_RACES: i64 = 0x6C;
 const GAME_LAST_PLAYER: i64 = 0x144;
@@ -122,7 +164,17 @@ const TILE_COPIED: [(i64, &str); 4] = [
     (0x88, "copy:tile_has_victory_location"),
     (0xC0, "copy:tile_get_victory_location"),
 ];
-const COPIED: &[&str] = &["map_tile_xy", "map_tile_unchecked", "tile_has_feature_15", "tile_has_feature_19", "tile_has_victory_location", "tile_get_victory_location"];
+// And the deals' nodes' deletion (their vtable's slot 0), which the players' start calls as it empties the lists
+// that its pass over every player filled (player_start.cpp's reset_relations).
+const COPIED: &[&str] = &[
+    "map_tile_xy",
+    "map_tile_unchecked",
+    "tile_has_feature_15",
+    "tile_has_feature_19",
+    "tile_has_victory_location",
+    "tile_get_victory_location",
+    "triple_node_delete",
+];
 const WORLDS: &[&str] = &["scen-map", "scen-scenario", "scen-barbarians"];
 const PLAYERS: i64 = 8;
 const NAMES: [&[u8]; 6] = [b"Aa", b"Bbb", b"Cc", b"Tokyo", b"Dd", b"Ee"];
@@ -436,12 +488,21 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
     }
     let starting = cx.ctx.function == "game_start_players";
     // The barbarians and a civilization at least, as every scenario has (the install's files have 6
-    // RACE records or more).
-    let ncivs = cx.rng.randrange(2, if starting { 9 } else { 5 });
-    let ntypes = many(cx.rng, 6);
+    // RACE records or more); for a start, as many as the flags' and capitals' world keeps whole
+    // (gen-units' finds, unit_queries::CIVS), whose records the start's unlocks reach.
+    let ncivs = if starting { cx.rng.randrange(civ3_gen_units::unit_queries::CIVS, 9) } else { cx.rng.randrange(2, 5) };
+    // A started game's scenario has unit types, the default rules' at least, which the players'
+    // start spawns (player_start.cpp).
+    let ntypes = if starting { many(cx.rng, 6).max(2) } else { many(cx.rng, 6) };
     let nbuildings = many(cx.rng, 5);
     // The civilizations' vtable, whose has_trait (slot 0) the new game's setup and start ask.
-    let race_vtable = vtable(cx, RACE_SLOTS, &[(0, "thiscall1")])?;
+    // And their free techs (slot 0x1c), which a started player's era asks (player_start.cpp), where its
+    // copies unlock one.
+    let race_vtable = if cx.guests.contains_key("civ_free_tech") {
+        vtable(cx, RACE_SLOTS, &[(0, "thiscall1"), (0x1C, "civ_free_tech")])?
+    } else {
+        vtable(cx, RACE_SLOTS, &[(0, "thiscall1")])?
+    };
     let mut civs = Vec::new();
     for k in 0..ncivs {
         let mut data = Sparse::new(RACE_SIZE);
@@ -467,8 +528,9 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
     let civ_array = if starting {
         ranges::reached(cx.st, Where::Name("g:cursor_busy_flag".into()), Placed("progress-log"), 4);
         // The cultural-neighbours search reads the culture group of RACE -1 while the other players are
-        // not started yet (game_start.cpp).
-        let mut before = Sparse::new(RACE_SIZE);
+        // not started yet (game_start.cpp), and the colours' choice the default and unique colours of a
+        // player the start left without one (race -1): the heap's bytes before the array.
+        let mut before = whole(&cx.rng.randbytes(RACE_SIZE));
         put32(&mut before, 0x90C, cx.rng.randrange(-1, 5));
         put32(&mut before, RACE_SIZE as i64 - 4, civs.len() as i64);
         array(cx, &civs, &before)? + RACE_SIZE as i64
@@ -488,6 +550,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
             put32(&mut record, 0x38, rng.randrange_to(2));
             put32(&mut record, 0x5C, rng.randrange_to(4));
             record.put(0x68, &[rng.randrange_to(2) as u8]);
+            leader_start(cx, &mut record, ntypes)?;
             leaders.push(record);
         }
         // The barbarian slot's start_embassies is LEAD[-1]+0x68, exactly the new[] count four bytes
@@ -521,6 +584,13 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
         put32(&mut data, PRTO_STRATEGIES as i64, bits);
         let base = if rng.random() < 0.5 { -1 } else { rng.randrange_to(ntypes) };
         put32(&mut data, PRTO_BASE as i64, base);
+        if starting {
+            // The type it upgrades to, a later one or none: the start follows the upgrades until none
+            // (best_upgrade, player_start.cpp), which a cycle would never end.
+            let i = types.len() as i64;
+            let up = if i + 1 < ntypes && rng.random() < 0.5 { rng.randrange(i + 1, ntypes) } else { -1 };
+            put32(&mut data, PRTO_UPGRADE_TO as i64, up);
+        }
         types.push(data);
     }
     let mut buildings = Vec::new();
@@ -570,6 +640,9 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
     }
     let a = cx.rng.randrange_to(ntypes.max(1));
     cx.st.write32(cx.places["scenario_basic_barbarian"], a);
+    if starting {
+        start_world(cx, scenario, ntypes)?;
+    }
     if setup {
         let grid = vtable(cx, GRID_SLOTS, &[(GRID_ON, "thiscall0")])?;
         cx.st.write32(cx.places["map_renderer"], grid);
@@ -696,9 +769,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
     for p in 0..32 {
         let at = players + PLAYER_SIZE * p;
         if starting {
-            // The start's player-reset stub has no world to reset; these are the empty relations that the
-            // real reset leaves for the alliances and embassies to add to.
-            cx.st.write(at + 0xEB0, &[0; 32 * 4 * 2]);
+            constructed_player(cx, at);
         }
         // A player's id is its index (invariants::players), and its race one of the scenario's
         // civilizations, whose city names the placements take (the new game gives every player one).
@@ -710,7 +781,8 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
         // (a new game's player keeps the last game's until its start sets it).
         let era = rng.randrange_to(4);
         let wonders: Vec<i64> = (0..nbuildings.max(1)).map(|_| rng.choice(&[-1, -1, 0, 2])).collect();
-        let wonders = place(cx, &le_words(wonders))?;
+        // None where the start allocates them, as the constructor leaves them (constructed_player).
+        let wonders = if starting { 0 } else { place(cx, &le_words(wonders))? };
         for (off, v, named) in [
             (PLAYER_ID, p, "players_id"),
             (PLAYER_RACE, races[p as usize], "players_race"),
@@ -750,6 +822,9 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
         played |= 1 << (r & 31);
     }
     cx.st.write32(game + GAME_RACES, played);
+    if starting {
+        reset_game(cx, game);
+    }
     cx.st.write32(RACE_SEARCH_AT, RACE_SEARCH_MARK);
     // The game's tribes random bytes, the driver's fill.
     let label = place(cx, b"New\0")?;
@@ -792,6 +867,163 @@ fn new_unit() -> Vec<u8> {
 }
 
 /// A value of one of KINDS, with the edge'th case in edge states.
+/// A scenario's field at `off`, and at its named global where the tester places that apart (gen-core's
+/// relocation).
+fn scenario_field(cx: &mut Cx, scenario: i64, off: i64, name: &str, v: i64) {
+    cx.st.write32(scenario + off, v);
+    if let Some(at) = cx.places.get(name).copied().filter(|a| *a != scenario + off) {
+        cx.st.write32(at, v);
+    }
+}
+
+/// What the players' start takes of a LEAD record (player_start.cpp), as its reader leaves it
+/// (biq/leader.cpp): its difficulty (a DIFF record's, or the game's, -2), initial era, cash and
+/// government (a GOVT record's, or the reset's -1 where the record ends before it), and its start
+/// techs and units, arrays of their counts.
+fn leader_start(cx: &mut Cx, record: &mut Sparse, ntypes: i64) -> Result<(), GenError> {
+    let rng = &mut *cx.rng;
+    let difficulties = (real_biq::first_file_records("DIFF").len() as i64).max(1);
+    let difficulty = if rng.random() < 0.3 { -2 } else { rng.randrange_to(difficulties) };
+    let era = rng.randrange_to(START_ERAS);
+    let cash = rng.choice(&[0, 0, 10, 100, 1000]);
+    let government = if rng.random() < 0.1 { -1 } else { rng.randrange_to(START_GOVERNMENTS) };
+    put_words(record, 0x40, &[difficulty, era, cash, government]);
+    let n = rng.choice(&[0, 0, 1, 3]);
+    let techs: Vec<i64> = (0..n).map(|_| rng.randrange_to(START_TECHS)).collect();
+    let units: Vec<i64> = (0..rng.choice(&[0, 0, 1, 2])).flat_map(|_| [rng.randrange(1, 3), rng.randrange_to(ntypes)]).collect();
+    let tech_at = if techs.is_empty() { 0 } else { place(cx, &le_words(techs.iter().copied()))? };
+    let unit_at = if units.is_empty() { 0 } else { place(cx, &le_words(units.iter().copied()))? };
+    put32(record, 0x34, unit_at);
+    put32(record, 0x3C, tech_at);
+    put32(record, 0x50, techs.len() as i64);
+    put32(record, 0x54, units.len() as i64 / 2);
+    Ok(())
+}
+
+/// What the players' start reads of the scenario beyond the placements' (player_start.cpp), as a
+/// loaded scenario has it: its GOVT records (the install's, their default government the last of
+/// them that is the default, else 0, as the reader sets it: biq/government.cpp), the heap's bytes
+/// before them, which a LEAD record's government of -1 reads; its TECH records (the install's first,
+/// their eras of the four and their prerequisites earlier ones, of the start's count: the editor's
+/// records), with the game's array of who knows each, which the new game's reset left empty
+/// (game_reset_tech_array); and the RULE's start gold, start units, scout, flag unit and default
+/// difficulty, a real scenario's.
+fn start_world(cx: &mut Cx, scenario: i64, ntypes: i64) -> Result<(), GenError> {
+    let mut governments = Vec::new();
+    let mut default = 0;
+    // Their vtable the image's, where the tester relocates it.
+    let vtable = cx.places.get("government_vtable").copied().unwrap_or(0);
+    for g in 0..START_GOVERNMENTS {
+        let data = civ3_gen_rules::biq::government_bytes(cx.rng, cx.lay, cx.st, None, vtable)?;
+        if data.get_u32(GOVT_IS_DEFAULT) != 0 {
+            default = g;
+        }
+        governments.push(data);
+    }
+    let before = whole(&cx.rng.randbytes(GOVT_SIZE));
+    let at = array(cx, &governments, &before)? + GOVT_SIZE as i64;
+    scenario_field(cx, scenario, SC_GOVERNMENT_COUNT, "scenario_government_count", START_GOVERNMENTS);
+    scenario_field(cx, scenario, SC_GOVERNMENTS, "scenario_governments", at);
+    scenario_field(cx, scenario, SC_DEFAULT_GOVERNMENT, "", default);
+    let real = real_biq::first_file_records("TECH");
+    let mut techs = Vec::new();
+    for t in 0..START_TECHS {
+        let mut data = Sparse::new(TECH_SIZE);
+        if !real.is_empty() {
+            data.put(0, &real_biq::memory("TECH", &real[t as usize % real.len()]));
+        }
+        let rng = &mut *cx.rng;
+        put32(&mut data, TECH_ERA as i64, rng.randrange_to(START_ERAS));
+        for k in 0..4 {
+            let p = if t > 0 && rng.random() < 0.3 { rng.randrange_to(t) } else { -1 };
+            put32(&mut data, (TECH_PREREQS + 4 * k) as i64, p);
+        }
+        techs.push(data);
+    }
+    let at = array(cx, &techs, &Sparse::new(0))?;
+    scenario_field(cx, scenario, SC_TECH_COUNT, "scenario_tech_count", START_TECHS);
+    scenario_field(cx, scenario, SC_TECHS, "scenario_techs", at);
+    let known = place(cx, &vec![0u8; 4 * START_TECHS as usize])?;
+    cx.st.write32(cx.places["game"] + GAME_KNOWN, known);
+    let rng = &mut *cx.rng;
+    let gold = rng.choice(&[0, 10, 100]);
+    let (one, two) = (rng.randrange_to(ntypes), rng.randrange_to(ntypes));
+    let scout = if rng.random() < 0.2 { -1 } else { rng.randrange_to(ntypes) };
+    let flag = rng.randrange_to(ntypes);
+    let at = RULES_DEFAULT_DIFFICULTY as usize;
+    let real: Vec<i64> = real_biq::file_records("RULE")
+        .iter()
+        .filter_map(|b| real_biq::rules(b))
+        .map(|(m, _, _)| i64::from(i32::from_le_bytes([m[at], m[at + 1], m[at + 2], m[at + 3]])))
+        .collect();
+    let difficulty = if real.is_empty() { rng.randrange_to(3) } else { rng.choice(&real) };
+    for (off, name, v) in [
+        (RULES_START_GOLD, "scenario_start_gold", gold),
+        (RULES_START_UNIT_1, "scenario_start_unit_1", one),
+        (RULES_START_UNIT_2, "scenario_start_unit_2", two),
+        (RULES_SCOUT, "", scout),
+        (RULES_FLAG_UNIT, "scenario_flag_unit", flag),
+        (RULES_DEFAULT_DIFFICULTY, "", difficulty),
+    ] {
+        scenario_field(cx, scenario, SC_RULES + off, name, v);
+    }
+    Ok(())
+}
+
+/// The game as its reset leaves it before the players' start (game_reset, new_game.cpp, which the
+/// test stubs): no players, people or races in it, its turn 0, and the units', cities', colonies' and
+/// airbases' lists empty, as their constructor leaves them before a first game.
+fn reset_game(cx: &mut Cx, game: i64) {
+    for off in [GAME_HUMANS, GAME_PLAYERS, GAME_RACES, GAME_TURN] {
+        cx.st.write32(game + off, 0);
+    }
+    for name in ["unit_list", "city_list", "colony_list", "airbase_list"] {
+        let at = cx.places[name];
+        cx.st.write(at + LIST_SLOTS, &le_words([0, -1, 0, -1, 0]));
+    }
+    // The deals' nodes' vtable, the image's, its deletion the game's.
+    let entry = cx.guests["copy:triple_node_delete"].entry();
+    cx.st.write32(cx.places["triple_node_vtable"], entry);
+}
+
+/// A player of the game's static array as its constructor leaves it, which the start resets
+/// (player_start.cpp): the image's zeros (the players are static) where no world wrote, with its three arrays of 32 deals'
+/// lists empty with their vtable and its hash empty without buckets (player_base_construct,
+/// player.cpp), and no arrays by record or by landmass, which the start frees and allocates.
+fn constructed_player(cx: &mut Cx, at: i64) {
+    for off in (0..PLAYER_SIZE).step_by(4) {
+        if !cx.st.contains_write(at + off) {
+            cx.st.write32(at + off, 0);
+        }
+    }
+    let list_vtable = cx.places["triple_list_vtable"];
+    for lists in [PLAYER_LISTS, PLAYER_HOTSEAT_OFFERS, PLAYER_LISTS_1ED0] {
+        let words: Vec<i64> = (0..32).flat_map(|_| [list_vtable, 0, 0, 0]).collect();
+        cx.st.write(at + lists, &le_words(words));
+    }
+    cx.st.write_zeros(at + PLAYER_ARRAYS, PLAYER_ARRAYS_END - PLAYER_ARRAYS);
+    cx.st.write_zeros(at + PLAYER_LANDMASSES, 4);
+    let hash_vtable = cx.places["player_hash_vtable"];
+    cx.st.write(at + PLAYER_HASH, &le_words([hash_vtable, 0, 0, 0, 0x1F]));
+    // Its DataIO records' heads as their constructors leave them (dataio_construct, culture's and
+    // espionage_construct's set_block): the player's "LEAD", its culture's "CULT" of the level to
+    // the owner (none, -1), and its two espionages' "ESPN" of the owner (none) to the cost, of
+    // kinds 1 and 2; and its ring of research goals, empty and changed.
+    let fourcc = |name: &[u8; 4]| i64::from(u32::from_le_bytes(*name));
+    cx.st.write32(at, cx.places["player_vtable"]);
+    cx.st.write32(at + DATAIO_FOURCC, fourcc(b"LEAD"));
+    let culture = at + PLAYER_CULTURE_IO;
+    let vtable = cx.places["culture_vtable"];
+    cx.st.write(culture, &le_words([vtable, 0, fourcc(b"CULT"), 0x10, 0, culture + 0x1C, culture + 0x28, 0, 0, 0, -1]));
+    for (k, name) in ["espionage_vtable_1", "espionage_vtable_2"].iter().enumerate() {
+        let e = at + PLAYER_ESPIONAGE + ESPIONAGE_SIZE * k as i64;
+        let vtable = cx.places[*name];
+        cx.st.write(e, &le_words([vtable, 0, fourcc(b"ESPN"), 0x20, 0, e + 0x1C, e + 0x38, -1]));
+        cx.st.write32(e + ESPIONAGE_KIND, k as i64 + 1);
+    }
+    cx.st.write(at + PLAYER_RING, &le_words([cx.places["ring_vtable"], 1, 0, 0]));
+}
+
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     let base = k.base;
     if WORLDS.contains(&base) {
@@ -814,7 +1046,15 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             None => rng.randrange(1, PLAYERS + 1),
         },
         "scen-civs" => {
+            // The players' start takes a civilization or the RACE count (the random one) of its caller's
+            // players (game_set_up): the setup's factions, the screen's choices with their gaps moved up
+            // (player_setup.cpp), or a scenario's with any (-2) made the random one (new_game.cpp's copy
+            // back after map_set_up_scenario); its fill of -1 (new_game.cpp:174) only past the entries the
+            // start reads.
             let mut civs: Vec<i64> = match edge {
+                Some(0) if starting => vec![ncivs; 9],
+                Some(1) if starting => (0..9).map(|k| 1 + k % (ncivs - 1)).collect(),
+                _ if starting => (0..9).map(|_| if rng.random() < 0.8 { rng.randrange(1, ncivs) } else { ncivs }).collect(),
                 Some(0) => vec![-2; 9],
                 Some(1) => (0..9).map(|k| k % ncivs).collect(),
                 _ => (0..9).map(|_| if rng.random() < 0.6 { rng.randrange_to(ncivs) } else { rng.choice(&[-2, -2, -1, ncivs]) }).collect(),
@@ -869,11 +1109,16 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 }
                 put32(&mut data, (at + MP_GENDER) as i64, rng.choice(&[0, 0, 1, 2]));
                 // A chosen civilization: one past the world's (any), which the start resolves for an AI only
-                // where it has a start location, and uses anyway, is the setup screen's to resolve before.
+                // where it has a start location, and uses anyway, is the setup screen's to resolve before; and
+                // so is none (-1) for an AI with a start location, which the start places and starts with
+                // RACE[-1] (game_start.cpp's chosen civilizations' pass, which tests only for any).
                 let kind = rng.choice(&[0, 2, 2, 3, 4]);
                 let mut civs: Vec<i64> = (1..ncivs).collect();
-                civs.push(-1);
-                if i != 0 && kind == 2 && read32(cx.st, cx.places["map"] + MAP_START_TILES + 4 * i as i64) != M32 {
+                let located = read32(cx.st, cx.places["map"] + MAP_START_TILES + 4 * i as i64) != M32;
+                if kind != 2 || !located {
+                    civs.push(-1);
+                }
+                if i != 0 && kind == 2 && located {
                     civs.push(ncivs);
                 }
                 put32(&mut data, (at + MP_CIV) as i64, rng.choice(&civs));

@@ -471,6 +471,8 @@ pub struct Test {
     pub reserve: usize,
     pub reserve_gen: Option<Arc<StateGen>>,
     pub known: Option<&'static crate::known::Known>,
+    /// The known differences that hold alongside it, each where its conditions hold (known::ALSO).
+    pub also: Vec<&'static crate::known::Known>,
     pub places: Places,
     pub ret_label: String,
     pub functions: Vec<(&'static str, u32)>,
@@ -506,6 +508,7 @@ impl Test {
             reserve: 0,
             reserve_gen: None,
             known: None,
+            also: Vec::new(),
             places: Places::default(),
             ret_label: String::new(),
             functions: Vec::new(),
@@ -622,6 +625,9 @@ impl Test {
         }
         if let Some(k) = self.known {
             head.extend(crate::known::spec_lines(&k.allow, &self.places, &copies));
+        }
+        for k in &self.also {
+            head.extend(crate::known::guard_lines(&k.allow, &self.places, &copies));
         }
         if let Some((a, b)) = self.limits {
             head.push(format!("M {} {}", signed_hex(a), signed_hex(b)));

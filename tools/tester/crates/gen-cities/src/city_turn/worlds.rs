@@ -207,6 +207,8 @@ pub fn reviewer_world(cx: &mut Cx, k: i64, player: i64, base: i64, n: i64) -> R<
         words[0x58 / 4] = cx.guests["thiscall1"].entry();
     }
     block.put(0, &le_words(words));
+    // A unit's despawn reads its race too, of a disbanded unit (unit_despawn's race_player, 0x005bbcd3).
+    let raced = weighs || cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::DESPAWN_COPY);
     let types = q.types.max(1);
     let rng = &mut *cx.rng;
     for i in 0..n {
@@ -229,12 +231,14 @@ pub fn reviewer_world(cx: &mut Cx, k: i64, player: i64, base: i64, n: i64) -> R<
         block.put_u32(at(UNIT_STATE), rng.choice(&[0, 1, 1, 0xF, 0xF, 2, 0x10, 0x11]));
         block.put(at(UNIT_AUTOMATED), &[rng.choice(&[0u8, 0, 1])]);
         block.put_u32(at(UNIT_ESCORTEE), rng.choice(&[-1, -1, 0, 1]));
-        if weighs {
-            // Its race, its owner's mostly (a unit of another's is a captured or a converted one's), and its
-            // experience, an EXPR record's index (the game has four), which a unit's hit points read.
+        if raced {
+            // Its race, its owner's mostly (a unit of another's is a captured or a converted one's).
             let owner_race = read32(cx.st, cx.places["players"] + cq::PLAYER_SIZE * owner + 0x20);
             let race = if rng.random() < 0.9 { owner_race } else { rng.randrange_to(2) };
             block.put_u32(at(0x38), race);
+        }
+        if weighs {
+            // And its experience, an EXPR record's index (the game has four), which a unit's hit points read.
             block.put_u32(at(0x44), rng.randrange_to(4));
         }
         block.put_u32((at_slots + 8 * i) as usize, -1);

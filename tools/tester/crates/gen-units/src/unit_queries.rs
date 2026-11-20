@@ -790,6 +790,9 @@ pub fn wonders(cx: &mut Cx) -> Result<i64, GenError> {
         // A player's, now and then any of the 32.
         let owner = if cx.rng.random() < 0.9 { cx.rng.randrange(1, PLAYERS) } else { cx.rng.randrange_to(32) };
         city.put(pq::CITY_OWNER as usize, &[owner as u8]);
+        // Its id, its slot in the list: the founding inserts a city at its id's slot (city_founding.cpp's
+        // id_list::insert).
+        put32(&mut city, cq::CITY_ID, c);
         // A few of the buildings built, which a city's defences ask of it, and their copy, which the
         // game sets with them (city.h).
         let mut bits = [0u8; 32];
@@ -977,7 +980,18 @@ pub fn rules(cx: &mut Cx, rate: Option<i64>) -> Result<UnitRules, GenError> {
     players(cx, buildings)?;
     let n = cx.rng.randrange(2, 7);
     let data = unit_types(cx.rng, n);
-    let types = place_sparse(cx, &data)?;
+    // With a record's room before the first in the military advisor's tests, whose world ends the name the menu
+    // reads there (gen-ui's advisor_military.rs, a type of -1): the game's records are a heap block, the bytes before
+    // it the heap's, where a placement at a region's start has none.
+    let types = if cx.ctx.function.starts_with("military_advisor") {
+        let mut room = Sparse::new((TYPE_SIZE + TYPE_SIZE * n) as usize);
+        for (at, bytes) in data.runs() {
+            room.put(TYPE_SIZE as usize + at, bytes);
+        }
+        place_sparse(cx, &room)? + TYPE_SIZE
+    } else {
+        place_sparse(cx, &data)?
+    };
     cx.st.write32(cx.places["scenario_unit_types"], types);
     // Their count, which the units' types index (invariants::unit_record).
     cx.st.write32(cx.places["scenario_unit_type_count"], n);
@@ -2056,6 +2070,19 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             let first: &[i64] = [&q.near, &q.stack, &own[..]][e];
             cx.rng.choice(&unit_pick(q, first))
         }
+        "powerless-near" => {
+            // fighter_odds' crash test's defender: a unit near the attacker, the attacker's type without an attack and
+            // the defender's without a defence (the editor allows either), on which the original's odds divide by
+            // nothing (0x004a11c1's idiv, unguarded) and the game crashes; the bombard's strength aside (the test's
+            // bombarding is false).
+            let q = query(cx.ctx).clone();
+            // Neither of them an army nor in one, whose strengths are its members' and its bonus (unit_queries.cpp's
+            // army_strength, army_bonus).
+            let defender = cx.rng.choice(&unit_pick(&q, &q.near));
+            cx.ctx.set(Powerless { attacker: q.unit, defender });
+            powerless(cx);
+            defender
+        }
         "query-pass-x" | "query-pass-y" => {
             if base == "query-pass-x" {
                 let e = if edge.is_some() { 0 } else { pick(cx.rng, &[12., 3., 1.]) };
@@ -2330,14 +2357,34 @@ pub fn experience_levels(cx: &mut Cx) -> Result<(), GenError> {
     Ok(())
 }
 
-/// What a unit's despawn reads where the test copies one (DESPAWN_COPY) and no world made it: the units' fields, their
-/// levels and the scenario's experience levels, which it asks its unit's hit points of (units::max_hit_points; a game always has
-/// its EXPR records), and the players' armies and units by type. After the worlds (slot map_cities), so that their own draws
-/// stay as they were.
+/// fighter_odds' crash test's two units (powerless-near), which powerless() makes so after the worlds too.
+pub struct Powerless {
+    attacker: i64,
+    defender: i64,
+}
+
+/// The crash test's attacker's type without an attack, its defender's without a defence, and neither an army nor in
+/// one: again after the worlds' hooks, which give armies and their members.
+fn powerless(cx: &mut Cx) {
+    let Some(&Powerless { attacker, defender }) = cx.ctx.get::<Powerless>() else { return };
+    // (The scenario's records as they are then: a hook can place them anew.)
+    let types = read32(cx.st, cx.places["scenario_unit_types"]);
+    for (u, field) in [(attacker, TYPE_ATTACK), (defender, TYPE_DEFENCE)] {
+        let kind = read32(cx.st, u + UNIT_TYPE);
+        let at = types + TYPE_SIZE * kind;
+        cx.st.write32(at + field, 0);
+        let abilities = read32(cx.st, at + TYPE_ABILITIES) & !(1 << ARMY);
+        cx.st.write32(at + TYPE_ABILITIES, abilities);
+        cx.st.write32(u + UNIT_CONTAINER, -1);
+    }
+}
+
 /// Each player's arrays where no world made them, where a test copies the AI's move of a worker, which reads its
 /// owner's cities at the landmass of its home tile (ai_workers.cpp's move_terraformer), a city's capture, which clears
 /// every player's targets that are the city and moves the city's count from its loser to its taker
-/// (city_capture.cpp's do_capture_city), or a tech's unlock, which upgrades its cities' orders: for each landmass of the
+/// (city_capture.cpp's do_capture_city), a city's razing or founding, which take a city off its landmass's counts or add
+/// it, its owner's and the game's (city_raze.cpp's raze, city_founding.cpp's create_city), or a tech's unlock, which
+/// upgrades its cities' orders: for each landmass of the
 /// map's tiles, the count of its cities (player.h's cities_on_landmass, 0x1610) as the game keeps it, of the city
 /// list's cities by their tiles' landmasses; its two targets (0x1608, 0x160c), a city's id or none, here now and then
 /// a city of another player's there; and its counts of what its cities order (below).
@@ -2350,9 +2397,14 @@ fn player_arrays(ph: &mut Phase) -> civ3_gen::harness::GenResult {
     const TILE_LANDMASS: i64 = 0x1E;
     let cx = &mut *ph.cx;
     let capture = cx.guests.contains_key(marks::unit_move::CAPTURE_COPY);
+    // A city's razing clears the targets that are the city, takes its order off its owner's counts and its city off
+    // the landmass's counts, the owner's and the game's (city_raze.cpp's raze).
+    let raze = cx.guests.contains_key(marks::unit_move::RAZE_COPY);
     // A tech's unlock upgrades its cities' orders too (player_techs.cpp's after_new_tech, city_set_production).
-    let orders_move = capture || cx.guests.contains_key(marks::unit_move::UNLOCK_COPY);
-    if !orders_move && !cx.guests.contains_key(marks::unit_move::TERRAFORMER_COPY) {
+    let orders_move = capture || raze || cx.guests.contains_key(marks::unit_move::UNLOCK_COPY);
+    // A city's founding counts it on its landmass, its owner's and the game's (city_founding.cpp's create_city).
+    let found = cx.guests.contains_key(marks::unit_move::FOUNDING_COPY);
+    if !orders_move && !found && !cx.guests.contains_key(marks::unit_move::TERRAFORMER_COPY) {
         return Ok(());
     }
     let (Some(m), Some(&players)) = (cx.ctx.world_map.clone(), cx.places.get("players")) else { return Ok(()) };
@@ -2401,7 +2453,7 @@ fn player_arrays(ph: &mut Phase) -> civ3_gen::harness::GenResult {
             let a = place(cx, &counts)?;
             cx.st.write32(base + off, a);
         }
-        for off in PLAYER_TARGETS.into_iter().filter(|_| capture) {
+        for off in PLAYER_TARGETS.into_iter().filter(|_| capture || raze) {
             if cx.st.contains_write(base + off) {
                 continue;
             }
@@ -2414,9 +2466,22 @@ fn player_arrays(ph: &mut Phase) -> civ3_gen::harness::GenResult {
             cx.st.write32(base + off, a);
         }
     }
+    // The game's cities by landmass (game.h's per_continent), of the list's cities, as the game keeps them: an array
+    // a game always has (game_allocate_continents), where a world gave none.
+    const GAME_PER_CONTINENT: i64 = 0x4F0;
+    let game = cx.places["game"];
+    if (raze || found) && cx.st.read_word32(game + GAME_PER_CONTINENT).is_none_or(|a| a == 0) {
+        let counts: Vec<i64> = (0..count).map(|l| cities.iter().filter(|c| c.1 == l).count() as i64).collect();
+        let a = place(cx, &le_words(counts))?;
+        cx.st.write32(game + GAME_PER_CONTINENT, a);
+    }
     Ok(())
 }
 
+/// What a unit's despawn reads where the test copies one (DESPAWN_COPY) and no world made it: the units' fields, their
+/// levels and the scenario's experience levels, which it asks its unit's hit points of (units::max_hit_points; a game always has
+/// its EXPR records), and the players' armies and units by type. After the worlds (slot map_cities), so that their own draws
+/// stay as they were.
 fn default_units(ph: &mut Phase) -> civ3_gen::harness::GenResult {
     let cx = &mut *ph.cx;
     let despawn = cx.guests.contains_key(marks::unit_move::DESPAWN_COPY);
@@ -2593,6 +2658,7 @@ pub fn module() -> Module {
             KindDecl::new("query-rival", 3).wide(),
             KindDecl::new("query-strength", 4).wide(),
             KindDecl::new("query-near", 3).wide(),
+            KindDecl::new("powerless-near", 1).wide(),
             KindDecl::new("attack-direction", 2).wide(),
             KindDecl::new("query-pass-x", 1).wide(),
             KindDecl::new("query-pass-y", 1).wide(),
@@ -2606,6 +2672,14 @@ pub fn module() -> Module {
             Hook { slot: "map_cities", when: |_, _| true, run: default_governments },
             Hook { slot: "map_cities", when: |_, _| true, run: default_units },
             Hook { slot: "map_cities", when: |_, _| true, run: player_arrays },
+            Hook {
+                slot: "settle",
+                when: |_, _| true,
+                run: |p| {
+                    powerless(p.cx);
+                    Ok(())
+                },
+            },
             Hook { slot: "map_cities", when: |_, _| true, run: crate::finds::hut_defaults },
         ],
         ..Module::default()

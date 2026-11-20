@@ -5757,6 +5757,10 @@ level = "native"
 [fighter_odds]
 address = 0x004a0ed0
 args = ["ecx=fighter", "battle-unit", "query-near", "bool", "bool"]
+# The original's crash: an attacker without an attack against a defender without a defence (an AI's offence of a type
+# the editor gave none weighing a worker's tile), whose odds it divides by nothing unguarded (0x004a11c1); the rewrite
+# keeps it.
+crash_args = ["ecx=fighter", "battle-unit", "powerless-near", "only-of:0", "bool"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -5973,14 +5977,18 @@ level = "native"
 [fighter_collateral_damage]
 address = 0x004a2550
 args = ["ecx=fighter", "bombard-unit", "bombard-defender"]
-globals = { map = "map-world", multiplayer_state = "enum:7" }
+# The popup vtable's text slot is a callback: a building lost for want of gold is told on a game
+# popup (city_destroy_building's sale, city_raze.cpp).
+globals = { map = "map-world", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "al"
 level = "native"
 
 [fighter_bombard_city]
 address = 0x004a2650
 args = ["ecx=fighter", "bombard-unit", "bombard-city", "enum:3", "bombard-rate"]
-globals = { map = "map-world", multiplayer_state = "enum:7" }
+# The popup vtable's text slot is a callback: a building lost for want of gold is told on a game
+# popup (city_destroy_building's sale, city_raze.cpp).
+globals = { map = "map-world", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "al"
 level = "native"
 
@@ -5989,7 +5997,9 @@ level = "native"
 [fighter_bombard_tile]
 address = 0x004a3a70
 args = ["ecx=fighter", "bombard-unit", "bombard-direction", "bombard-x", "bombard-y"]
-globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x3a268" = "mp-queue", text_labels = "label-table", text_buffer = "text-buffer" }
+# The popup vtable's text slot is a callback: a building lost for want of gold is told on a game
+# popup (city_destroy_building's sale, city_raze.cpp).
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x3a268" = "mp-queue", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -6081,14 +6091,18 @@ level = "native"
 [fighter_missile_bombard]
 address = 0x004a2b40
 args = ["ecx=fighter", "strike-order-unit", "bombard-direction"]
-globals = { map = "map-world", multiplayer_state = "only-of:0,4,5", "mp_object+0x3a268" = "mp-queue" }
+# The popup vtable's text slot is a callback: a building lost for want of gold is told on a game
+# popup (city_destroy_building's sale, city_raze.cpp).
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5", "mp_object+0x3a268" = "mp-queue", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
 [fighter_special_bombard]
 address = 0x004a3320
 args = ["ecx=fighter", "strike-order-unit", "bombard-direction"]
-globals = { map = "map-world" }
+# The popup vtable's text slot is a callback: a building lost for want of gold is told on a game
+# popup (city_destroy_building's sale, city_raze.cpp).
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -7200,6 +7214,10 @@ level = "native"
 address = 0x004de8b0
 args = ["ecx=main-screen-keys", "command-type"]
 globals = { map = "map-world", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_upgrade_all = "image", str_no_units_to_upgrade_all = "image", str_no_gold_to_upgrade_all = "image" }
+# Few states have units to upgrade (each a unit of the type in a city with an upgrade type, the gold and the
+# barracks, harbour or airport of its class: unit_commands.cpp's can_upgrade), 8 of 2112, and the popup's
+# answer that upgrades them (0, at 0x004deacf) comes one time in four.
+states = 8192
 returns = "none"
 level = "native"
 
@@ -7898,7 +7916,9 @@ level = "native"
 [unit_attack]
 address = 0x005b61e0
 args = ["ecx=attack-unit", "attack-x", "attack-y", "move-player", "attack-toward"]
-globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", path_opposite = "image", direction_next = "image", direction_previous = "image", stealth_target_candidates = "int-vector-global" }
+# The popup vtable's text slot is a callback: a building lost for want of gold is told on a game
+# popup (city_destroy_building's sale, city_raze.cpp).
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", path_opposite = "image", direction_next = "image", direction_previous = "image", stealth_target_candidates = "int-vector-global", "popup_vtable+0x170" = "callback:thiscall6" }
 level = "native"
 
 [unit_move]
@@ -7911,7 +7931,9 @@ level = "native"
 [unit_step]
 address = 0x005b8fc0
 args = ["ecx=attack-unit", "move-direction", "only-of:0", "only-of:0", "bool"]
-globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x6a268" = "mp-move-queue", "game+0x28" = "one-of:0,0,4,8,0xc", path_opposite = "image", direction_next = "image", direction_previous = "image", text_labels = "label-table", text_buffer = "text-buffer", stealth_target_candidates = "int-vector-global" }
+# The popup vtable's text slot is a callback: a building lost for want of gold is told on a game
+# popup (city_destroy_building's sale, city_raze.cpp).
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x6a268" = "mp-move-queue", "game+0x28" = "one-of:0,0,4,8,0xc", path_opposite = "image", direction_next = "image", direction_previous = "image", text_labels = "label-table", text_buffer = "text-buffer", stealth_target_candidates = "int-vector-global", "popup_vtable+0x170" = "callback:thiscall6" }
 level = "native"
 
 # The vtable's step (slot 0x4c) and teleport (slot 0x50), each of which
@@ -8120,7 +8142,9 @@ level = "native"
 [unit_after_win]
 address = 0x005b8b50
 args = ["ecx=move-unit", "move-x", "move-y", "move-player"]
-globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
+# The network game's queue of animations (mp-queue), which a capture's animation of a unit joins in a network game
+# (unit_capture_units, unit_finds.cpp's animate: animation_queue.cpp's queue_animation).
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5", "mp_object+0x3a268" = "mp-queue" }
 level = "native"
 
 [tile_has_units]
@@ -8304,6 +8328,9 @@ level = "native"
 [player_hut_outcome]
 address = 0x0055b8b0
 args = ["ecx=move-owner", "move-x", "move-y", "move-hut-kind", "move-done", "move-finder"]
+# A settler's outcome with the barbarians alone in the game divides the game's cities by none, unguarded
+# (0x0055bc20): the end of the last player in the game, whose razed cities' borders give it a hut.
+crash_args = ["ecx=move-owner", "move-x", "move-y", "only-of:4", "move-hut-alone", "move-finder"]
 globals = { map = "map-world", multiplayer_state = "only-of:0,4,5", "game+0x24" = "only-of:0,0x400", hut_odds = "image" }
 returns = "none"
 level = "native"
@@ -12697,7 +12724,9 @@ args = ["ecx=found-unit"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
-states = 4096
+# Twice the others': a job's end that gives a goody hut a city, founded and set up for real
+# (player_create_city, city_set_up), leaves fewer of the states on the worker's other paths.
+states = 8192
 
 # What the workers call: a tile's food and commerce before its
 # improvements [guess: the landmark's or the terrain's], the map's yields of
@@ -13335,6 +13364,9 @@ level = "native"
 [player_peace_value]
 address = 0x004390a0
 args = ["ecx=phase-valuer", "phase-other"]
+# The original's crash: at war with a player, neither of them with a city (each surviving on its settlers), it
+# divides by their cities unguarded (0x00439107), and the game ends on the fault; the rewrite keeps it.
+crash_args = ["ecx=phase-valuer", "cityless-war-other"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -13738,7 +13770,8 @@ level = "native"
 [player_do_production_phase]
 address = 0x005604b0
 args = ["ecx=phase-player"]
-globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", mp_game_type = "one-of:0,2,4", "popup_vtable+0x170" = "callback:thiscall6" }
+# The upkeep's texts, as city_do_upkeep's test has them: a disease's and a new small wonder's.
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7", mp_game_type = "one-of:0,2,4", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer", str_summary_new_small_wonder = "image" }
 returns = "none"
 level = "native"
 
@@ -14665,7 +14698,10 @@ level = "native"
 [player_update_cities_and_units]
 address = 0x00560050
 args = ["ecx=phase-player"]
-globals = { map = "map-world", screen_player = "one-of:1,2,3,7" }
+# The popup vtable's text slot is a callback: a building lost for want of gold is told on a game
+# popup (city_destroy_building's sale, city_raze.cpp).
+# The upkeep's texts, as city_do_upkeep's test has them: a disease's and a new small wonder's.
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer", str_summary_new_small_wonder = "image" }
 returns = "none"
 level = "native"
 
@@ -20646,6 +20682,11 @@ address = 0x005a0050
 args = ["ecx=scen-map", "scen-count", "scen-civs", "scen-civ", "only-of:0", "only-of:0", "only-of:0", "only-of:0", "only-of:0", "only-of:0", "only-of:0", "only-of:0", "only-of:0", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "bool"]
 dead_args = true
 globals = { map = "map-world", cursor_busy_flag = "only-of:0,0,1", "game_setup+0x10" = "scen-alliance-count", str_space = "image", str_ellipsis = "image", str_none = "image", mp_player_records = "scen-mp-records", text_labels = "label-table", text_buffer = "text-buffer" }
+# The players' starts' blocks, without the tester's heap coming round to blocks still held: each of the up to
+# 42 starts (every player's, the barbarians', then each player's in the game: game_start.cpp) appends a deal's
+# two nodes of 0x18 bytes for each other player but the barbarians (player_start.cpp's reset_relations), some
+# 60 KB, besides each started player's arrays.
+heap = 0x20000
 returns = "none"
 level = "native"
 

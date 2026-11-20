@@ -35,12 +35,10 @@ pub const STRIKE_STUBS: &[(i64, &str, Why, i64, bool, &[i64])] = &[
     // numbers are the network poll's (draws.rs, POLL).
     (0x005c92f0, "unit_animate_nuke_launch", Output, 0, true, &[]),
     // It draws from rand, whose seed the rules draw from too: the strike's animation's constructor
-    // (unit_animate_strike, animation_construct, 0x00402270). No tested function draws from rand after it
-    // (civ3-tester draws), so its stub makes none of those draws.
+    // (unit_animate_strike, animation_construct, 0x00402270), as its draws.rs entry says.
     (0x005c9460, "unit_animate_nuke_blast", World, 2, true, &[]),
     // It shows the target's tiles to the owner and updates the strike's sight, and draws from rand, whose
-    // seed the rules draw from too (animation_construct); nuke and nuke_intercepted call only stubs and
-    // messages after it.
+    // seed the rules draw from too (animation_construct), as its draws.rs entry says.
     (0x005c98d0, "unit_animate_sdi", World, 2, true, &[]),
     (0x00474990, "mp_send_nuke", Host, 6, true, &[]),
     (0x004b3290, "city_has_unprotected_improvement", Answer, 1, true, &[]),
@@ -129,7 +127,6 @@ pub const NEW_GAME_STUBS: &[(i64, &str, Why, i64, bool, &[i64])] = &[
     (0x00587090, "prefs_write_setup", Host, 0, false, &[]),
     (0x005a0050, "game_start_players", World, 50, false, &[49]),
     (0x00593ac0, "remove_autosaves", Host, 0, false, &[]),
-    (0x00567c80, "player_start", World, 1, true, &[]),
 ];
 pub const END_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0049ff90, "close_popups", Output, 1, false),
@@ -904,7 +901,6 @@ fn late_0(t: &mut Tables) {
         (0x005b3ab0, "unit_can_pillage", Answer),
         (0x005b3040, "unit_set_state", Model),
         (0x005c3510, "unit_check_bombard_target", Answer), (0x005c1410, "unit_bombard_tile", World),
-        (0x004c1590, "city_destroy_building", World), (0x004ba230, "city_remove_population", World),
         (0x004c0c70, "city_bombard_defence", Answer), (0x004c1000, "city_naval_bombard_defence", Answer),
         (0x004c1320, "city_bombard_building", World), (0x004c1470, "city_naval_bombard_building", World),
         (0x004a36c0, "fighter_air_bombard_targets", Answer), (0x004e69f0, "main_screen_tile_on_screen", Answer),
@@ -942,7 +938,6 @@ fn late_0(t: &mut Tables) {
         (0x004da120, "main_screen_confirm_population_unit", Loop),
         (0x005694d0, "player_spawn_unit", World),
         (0x004b0160, "city_unit_experience", Answer),
-        (0x004aecc0, "city_raze", World),
         (0x0041bab0, "city_form_after_draft", Output),
         (0x0056bec0, "unit_delete", World),
         (0x00568950, "player_check_elimination", World),
@@ -1137,7 +1132,6 @@ fn late_0(t: &mut Tables) {
         (0x005f3e70, "map_resource_count", Answer),
         (0x005f3e80, "map_set_resource_count", World),
         (0x00442480, "game_city_site_value", Answer),
-        (0x005663c0, "player_create_city", World),
         (0x00561620, "player_tech_chain_depth", Answer),
         (0x00470bd0, "mp_send_city", Host),
         (0x00475240, "mp_send_city_owner", Host),
@@ -1194,7 +1188,6 @@ fn late_0(t: &mut Tables) {
         (0x004731e0, "mp_start_revolution", Host),
         (0x0044a950, "unit_has_military_ability", Answer),
         (0x0056d480, "map_military_owner_at", Answer),
-        (0x004be970, "city_do_upkeep", World),
         (0x005daeb0, "airbase_reset_airlift", World),
         (0x004b3c30, "city_plague_turn", World),
         (0x004b4090, "city_plague_end", World),
@@ -1287,12 +1280,8 @@ fn late_0(t: &mut Tables) {
         (0x005c7700, "unit_start_turn", World),
         (0x004b1dc0, "city_requires_improvement_to_grow", Answer),
         (0x004b1f90, "city_count_improvements_with_flag", Answer),
-        (0x004ae2a0, "city_set_up", Model),
-        (0x004acf40, "city_add_or_remove_improvement", World),
-        (0x005d4830, "territory_recompute_borders", World),
         (0x00578e90, "map_view_refresh", Output),
         (0x0057e320, "trade_net_add_city", World),
-        (0x004ac590, "city_base_construct", Model),
         (0x00535d20, "play_city_sound", Output),
         (0x00437e30, "city_get_order", Model),
         (0x004baaf0, "city_reset_specialists", World),

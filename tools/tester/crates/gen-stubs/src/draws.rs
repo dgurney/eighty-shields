@@ -91,6 +91,19 @@ const AI: &str = "a unit's AI's move by its strategy (ai_units.cpp): its moves (
                   round and the kill credit's), bombards, pillages and strikes, the cities it founds or joins, its \
                   disbanding (unit_despawn), as its world's units, cities and map decide";
 
+/// The rand draws of an AI's move of a unit: the animations its battles, bombards and strikes make (animation_construct,
+/// 0x00402270), the titles of its confirmations of war (government_leader_title) and the set-up of the cities it
+/// founds (city_set_up), as its world's units, cities and map decide.
+const AI_RAND: &str = "a unit's AI's move by its strategy (ai_units.cpp): the animations of its battles, bombards and \
+                       strikes (animation_construct's draw each, 0x00402270), the titles of its confirmations of war \
+                       (unit_confirm_war's popup) and the set-up of the cities it founds (city_set_up), as its world's \
+                       units, cities and map decide";
+/// The rand draws of an animation that only runs the animator and polls the network: its run's and wait's screen
+/// shake (SHAKE) and the network's poll (POLL).
+const SHAKE_OR_POLL: &str = "rand only through the animator's screen_shake (0x004f0660), behind the animator's shaking \
+                             byte that only 0 is written to (0x004ee88a, 0x004eeaf1), and the network's poll (mp_poll, \
+                             0x00495a70), which draws only while it applies another player's message";
+
 /// The draws that the animator's shake would make: screen_shake (0x004f0660) runs only where
 /// the animator's `shaking` byte (0x1919) is set (animator_update, 0x004ef370 and 0x004ef388),
 /// which nothing sets: its only writes store 0 (0x004ee88a, the constructor's, and 0x004eeaf1,
@@ -137,8 +150,8 @@ pub const DRAWS: &[Draw] = &[
          messages fill), else each queued attack's battle (fighter_fight: a draw a round until a side falls, and the kill \
          credit's): the session's queue, which no world holds"),
     d("player_check_elimination", "game", Several(MANY),
-        "only where it ends a player still in the game, forced or of no city or in a regicide game \
-         (player_end.cpp:136-139, which the stub answers at once where they keep it): each of its cities razed \
+        "only where it ends a player still in the game, which the stub decides as the function does (player_end.cpp:133-150, \
+         forced, or of no city, settler or king as the game's rules ask): each of its cities razed \
          (cities::raze, a draw a citizen and its own), its units despawned (units::despawn, as unit_despawn's entry \
          says), an AI's new start's city and units (create_city, player_spawn_unit) and the person's end of the \
          game (victory::end's screen): the other players, cities and units decide it"),
@@ -187,9 +200,6 @@ pub const DRAWS: &[Draw] = &[
         "only where it ends a player still in the game, as its game entry says: its razed cities' and despawned \
          units' rand (their flags' new units' animations, animation_construct, 0x00402270), an AI's new start's \
          units', and the person's end of the game (victory::end's screen, game_end)"),
-    d("player_create_city", "rand", Custom(founded),
-        "where it answers a city: the city's animation (city_base_construct, animation_construct's draw at \
-         0x00402270), then its set-up's (city_set_up: its units' animations, its buildings' popups)"),
     d("player_roll_to_declare_war", "game", Custom(outside_network),
         "one draw outside a network game, of its rank's (attitude.cpp:301, players::roll_to_declare_war); none in \
          one, which adds half the rank instead"),
@@ -211,28 +221,6 @@ pub const DRAWS: &[Draw] = &[
     d("unit_animate_interception", "game", Never, POLL),
     d("unit_animate_air_drop", "game", Never, POLL),
     d("unit_animate_paradrop", "game", Never, POLL),
-    // Cities.
-    d("city_remove_population", "game", PerArgument(4),
-        "one draw for each citizen to take, its count argument (city_raze.cpp:338-341), before anything else"),
-    d("city_destroy_building", "game", Always(1),
-        "one draw of the building to start from in every call (city_raze.cpp:521); its removal draws none"),
-    d("city_raze", "game", Custom(raze),
-        "its population taken whole, one draw a citizen (city_raze.cpp:205, remove_population of the city's size, \
-         +0x138), then what the rest's stubs stand for, as many as the world's units, tiles and players decide: its \
-         sea and air units lost (city_raze.cpp:215, unit_despawn), a new capital (234, player_choose_capital's \
-         palace, city_add_or_remove_improvement), the borders' tiles given to others (272, territory_give_tile's \
-         huts and units) and, but in a player's end, its owner's elimination (307, player_check_elimination)"),
-    d("city_raze", "rand", Several(3),
-        "the same paths' (city_raze.cpp:215-307): the units' and cities' animations made (animation_construct), an \
-         elimination's notice and the game's end (main_screen_civ_destroyed, game_end), each as the world decides"),
-    d("city_add_or_remove_improvement", "game", Custom(free_advances),
-        "only adding (its third argument) a building whose wonder flags give two free advances (BLDG's 0xf8, bit 10) \
-         outside a network game (city_production.cpp:801-820): up to two techs unlocked \
-         (player_unlock_technology), as many as the owner can research, each with its own draws"),
-    d("city_add_or_remove_improvement", "rand", Custom(wonder_shown),
-        "only adding outside a network game: those techs' unlocks' popups (city_production.cpp:820), and a wonder's \
-         or small wonder's movie (788, wonder_movie_play's title) where not quiet (its fourth argument) and the city \
-         is the screen player's (779)"),
     d("city_bombard_building", "game", Never,
         "only through city_add_or_remove_improvement, which it calls to remove (city_queries.cpp:551, add 0): the \
          removal draws none (city_production.cpp:820 on)"),
@@ -243,6 +231,96 @@ pub const DRAWS: &[Draw] = &[
         "only through city_add_or_remove_improvement, which it calls to remove (city_queries.cpp:519, add 0): the \
          removal draws none"),
     d("city_form_show", "rand", Never, SHAKE),
+    // The screen's loop polls the network until the person closes it (advisor_spaceship.cpp's spaceship_screen_update).
+    d("spaceship_screen_update", "game", Never, POLL),
+    // The AI's moves, whose rand draws a city's founding's set-up now meets in their callers' tests.
+    d("unit_ai_barbarian", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_offence", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_defence", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_move_artillery", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_explore", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_army", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_cruise_missile", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_air_bombard", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_air_defence", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_naval_power", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_air_transport", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_naval_transport", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_carrier", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_move_leader", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_nuke", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_icbm", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_naval_missile", "rand", Several(MANY), AI_RAND),
+    d("unit_ai_king", "rand", Several(MANY), AI_RAND),
+    d("unit_found_city", "rand", Several(MANY),
+        "the city it founds (player_create_city: its animation's constructor, animation_construct's draw at \
+         0x00402270, and its set-up's, city_set_up) and its despawn (unit_life.cpp's despawn: its owner's end's notice \
+         and the game's end), as the site, the map and the players decide"),
+    d("unit_join_city", "rand", Several(MANY),
+        "its despawn (unit_life.cpp's despawn: its owner's elimination's notice and the game's end, game_end), as \
+         the players decide"),
+    d("unit_sacrifice", "rand", Several(MANY),
+        "its city's new cultural level's notice (city_recompute_cultural_level's title) and its despawn's (its owner's \
+         end's notice and the game's end), as its city and its owner decide"),
+    // A person's confirmation of war before a network game's battle or capture is sent (unit_confirm_war, 0x005b5790).
+    d("mp_send_battle", "rand", Bit(RAND_BIT, 1),
+        "only in a network game, where its callers send a person's attack: the confirmation's popup title \
+         (unit_move.cpp:463-467, government_leader_title's one draw where the record has titles to choose from) \
+         where the unit's owner is the screen player at peace with the holder of the tile (unit_holders_toward's \
+         search, 0x005b8f40), which the callers' worlds do not hold"),
+    d("mp_send_capture", "rand", Bit(RAND_BIT, 1),
+        "only in a network game, as mp_send_battle's: the confirmation's popup title where the screen player's \
+         unit is at peace with the tile's holder (unit_holders_toward, 0x005b8f40)"),
+    d("mp_fight", "rand", Several(MANY),
+        "only in a network game, where its one caller calls it for a person's attack, as its game entry says: each \
+         queued attack's battle's animations and its confirmation's title, the session's queue, which no world \
+         holds"),
+    d("city_naval_bombard_building", "rand", Never,
+        "only through city_add_or_remove_improvement, which it calls to remove (city_queries.cpp:519, add 0): the \
+         removal draws none"),
+    // The animations: those that only run the animator, and those that make one of their own.
+    d("unit_take_order", "rand", Never, SHAKE_OR_POLL),
+    d("fighter_animate_end", "rand", Never, SHAKE_OR_POLL),
+    d("fighter_animate_start", "rand", Never, SHAKE_OR_POLL),
+    d("animator_run", "rand", Never, SHAKE_OR_POLL),
+    d("animator_wait", "rand", Never, SHAKE_OR_POLL),
+    d("unit_animate_battle_move", "rand", Never, SHAKE_OR_POLL),
+    d("unit_animate_move", "rand", Never, SHAKE_OR_POLL),
+    d("unit_load", "rand", Never, SHAKE_OR_POLL),
+    d("unit_disembark_passengers", "rand", Never, SHAKE_OR_POLL),
+    d("unit_play_attack_animation", "rand", Never, SHAKE_OR_POLL),
+    d("unit_animate_air_drop", "rand", Never, SHAKE_OR_POLL),
+    d("unit_animate_paradrop", "rand", Never, SHAKE_OR_POLL),
+    d("unit_animate_cruise_missile", "rand", Never, SHAKE_OR_POLL),
+    d("unit_animate_air_combat", "rand", Never, SHAKE_OR_POLL),
+    d("unit_animate_sdi", "rand", Always(1),
+        "its effect's animation, constructed in every call (strike_animations.cpp:224, animation_construct's one draw \
+         at 0x00402270); the rest only runs the animator"),
+    d("unit_animate_strike", "rand", Always(1),
+        "its animation, constructed in every call (0x005ca8db, animation_construct's one draw); the rest only runs \
+         the animator and polls the network"),
+    d("unit_animate_interception", "rand", Always(1),
+        "its animation, constructed in every call (0x005cb31b, animation_construct's one draw); the rest only runs \
+         the animator"),
+    d("unit_animate_nuke_blast", "rand", Bit(RAND_BIT, 1),
+        "the strike's animation (unit_animate_strike, 0x005c94da: animation_construct's one draw) where the unit's \
+         art has no launch (animation_has_launch, 0x004033f0), the art's, which no world loads"),
+    d("unit_bombard_animation", "rand", Bit(RAND_BIT, 4),
+        "four draws where it shows the bombard (0x005cb0cc to 0x005cb0ff: its animation's constructor, \
+         animation_construct's, and three of its own): where the player's preferences show the animation \
+         (game_preferences_for's 0x400, an answer), its art is loaded and the screen player sees the tile, which the \
+         callers' worlds do not hold"),
+    d("tile_start_effect", "rand", Custom(effect_started),
+        "its effect's animation, constructed in every call (tile_effects.cpp:53, animation_construct's one draw), and \
+         one more for its first frame where it starts at random (its byte argument at [esp+16], tile_effects.cpp:72)"),
+    d("unit_set_worker_animation", "rand", Own,
+        "its stub draws as the function does (0x004068e0): once where the unit's animation kind for the job changes \
+         and the unit is not moving (+0x24d), its first frame"),
+    d("spaceship_screen_update", "rand", Never, POLL),
+    d("wonder_movie_play", "rand", Bit(RAND_BIT, 1),
+        "its splash's leader title of the city's owner in every call (city_wonders.cpp:389): one draw where the \
+         government's record has titles to choose from (government_leader_title's), which the callers' worlds do not \
+         hold"),
     d("city_show_production_done", "rand", Bit(RAND_BIT, 1),
         "its popup's leader title in every call (city_wonders.cpp:188): one draw where the owner's government's record \
          has titles to choose from (government_leader_title's), which the callers' worlds do not hold"),
@@ -255,43 +333,24 @@ pub const DRAWS: &[Draw] = &[
         "only a person's choice outside the diplomacy screen and a network game (player_research.cpp:427): its \
          popup's leader title and the era's researcher's name, a draw each where their records have several to \
          choose from (government_leader_title's, scenario_researcher_name's), then the popup the person chooses on"),
-    d("main_screen_disorder_report", "rand", Bit(RAND_BIT, 1),
-        "its report's leader title (main_screen_reports.cpp:57) for a city in disorder of the screen's player outside \
-         a network game: one draw where the government's record has titles to choose from (government_leader_title's)"),
-    d("city_do_upkeep", "game", Several(8),
-        "a city's turn (city_upkeep.cpp:216): its citizens' assimilation and resistance, its growth or starvation, \
-         its culture's flip, pollution, disease, meltdown, production and the units it makes, its disorder (the \
-         draws of citizen_assimilate, city_grow, city_culture_flip, city_spawn_pollution, city_disease, city_meltdown, \
-         city_do_production, city_disorder, city_produce_units): as many as the city's state gives"),
-    d("player_create_city", "game", Custom(founded),
-        "the city it founds (where the stub answers one: bit 0 of the answer clear, or a world that always makes \
-         one) has one citizen, whose init draws once (city_founding.cpp:547, \
-         citizen_init); and as the bit says, what its set-up draws: an AI's first city's units of its difficulty \
-         (player_spawn_unit's), its palace or a wonder (city_add_or_remove_improvement's), its borders \
-         (territory_recompute_borders's)"),
-    d("player_start", "rand", Several(8),
-        "the screen player's splash of each era it enters after the first turn (player_start.cpp:140, \
-         player_techs.cpp:446: era_splash_show's draw of its text, and its title's and name's), and each unit it \
-         starts with constructs its animation (player_start.cpp:137, player_spawn_unit's): as many as its eras and \
-         units"),
+    d("main_screen_disorder_report", "rand", Custom(disorder_drawn),
+        "only for a city in disorder (its status, bit 0) of the screen's player outside a network game \
+         (main_screen_reports.cpp:43-47): its report's leader title, one draw where the screen player's government's \
+         record has title pairs (player_names.cpp's government leader_title, its 0x1b4), as the stub reads them; then, \
+         where the person zooms to the city at once (not deferred, its byte argument), the city screen's (city_zoom_to's \
+         entry), as many as the person's time on it, which no state holds: by the count bits"),
     d("era_splash_show", "rand", Custom(splash),
         "one draw of its text in every call (era_splash.cpp:231), and one each for the screen player's title and its \
          era's researcher's name (224, 228) where their records have more than one to choose from \
          (government_leader_title's, scenario_researcher_name's), which the callers' worlds do not hold"),
-    d("player_setup_screen_run", "rand", Bit(RAND_BIT, 1),
-        "the person's choice of the random civilization among more than one human leader draws once \
-         (player_setup_place_players, player_setup.cpp:218-230): where the state gives the choices, the stub's own \
-         body draws exactly so (late.rs); without them, the person's choice is the bit"),
+    d("player_setup_screen_run", "rand", Custom(random_civ_chosen),
+        "the person's choice of the random civilization draws once where the scenario has more than one human leader \
+         (player_setup_place_players, player_setup.cpp:218-230): where the state gives the choices, the stub's own body \
+         draws exactly so (late.rs); without them, the person's choice, which no state holds, is the bit, and the \
+         leaders the state's"),
     d("advisor_click", "rand", Several(3),
         "on its words' box of an advisor but the sixth (advisor_base.cpp:46), the advisor's next words (say_next, \
          advisor_advice): its advice's texts, quips and titles, a draw each, as the game's state decides"),
-    // The map.
-    d("territory_recompute_borders", "game", Several(3),
-        "each tile given to another player (territory_give_tile): a goody hut taken (player_take_goody_hut) and each \
-         unit there ended or moved (unit_despawn, unit_rebase), as many as the map's tiles and units decide"),
-    d("territory_recompute_borders", "rand", Several(3),
-        "the same tiles' units ended whose owner it eliminates (unit_despawn, game_end's and the notice's titles) or \
-         moved to a capital (animation_construct), as many as the map decides"),
 ];
 
 /// The draws of one generator.
@@ -361,52 +420,44 @@ fn on_bit(generator: &str, n: usize) -> Vec<String> {
     out
 }
 
-// The city's size draws, then the rest's by the count bits.
-fn raze(generator: &str) -> Vec<String> {
-    let mut out = per_count("dword ptr [ecx+0x138]");
-    out.extend(some(generator, 3));
+// The setup screen's random civilization where the state gives no choices (late.rs's player_setup_screen_run): the
+// person's choice of it as the bit says, drawn where the scenario's leaders (0x6c bytes each, their human flag at +8)
+// are more than one human one (player_setup.cpp:218-230), as the stub's body does where the state gives the choices.
+fn random_civ_chosen(generator: &str) -> Vec<String> {
+    let mut out = l_owned(&[&format!("test eax, {:#x}", 1u32 << RAND_BIT), "jz 69f", "push eax", "push ecx", "push edx",
+        "mov ecx, dword ptr [{scenario_leader_count}]", "test ecx, ecx", "jle 68f", "cmp dword ptr [{scenario_human_leader}], -1",
+        "jle 68f", "mov edx, dword ptr [{scenario_leaders}]", "xor eax, eax", "67:", "cmp dword ptr [edx+8], 0", "je 66f",
+        "inc eax", "66:", "add edx, 0x6c", "dec ecx", "jnz 67b", "cmp eax, 1", "jle 68f"]);
+    out.extend(draws(generator, 1));
+    out.extend(l_owned(&["68:", "pop edx", "pop ecx", "pop eax", "69:"]));
     out
 }
 
-// On to what follows where it adds (its argument `add`, [esp+8]) outside a network game
-// (multiplayer_state 4 or 5, is_multiplayer's); to `skip` otherwise.
-fn adding_alone(skip: u32) -> Vec<String> {
-    l_owned(&["cmp dword ptr [esp+8], 0", &format!("je {skip}f"), "cmp dword ptr [{multiplayer_state}], 4",
-        &format!("je {skip}f"), "cmp dword ptr [{multiplayer_state}], 5", &format!("je {skip}f")])
-}
-
-// Whether the building of its argument ([esp+4], read after a push) has `bits` in its BLDG
-// record's dword at `at`: the flags set (jz on none).
-fn building_has(at: u32, bits: u32) -> Vec<String> {
-    l_owned(&["push edx", "mov edx, dword ptr [esp+8]", "imul edx, edx, 0x110", "add edx, dword ptr [{scenario_buildings}]",
-        &format!("test dword ptr [edx+{at:#x}], {bits:#x}"), "pop edx"])
-}
-
-// The two free advances' unlocks: where it adds a building that gives them (BLDG's wonder
-// flags, 0xf8, bit 10) outside a network game, by the count bits.
-fn free_advances(generator: &str) -> Vec<String> {
-    let mut out = adding_alone(59);
-    out.extend(building_has(0xf8, 1 << 10));
-    out.push("jz 59f".to_owned());
-    out.extend(some(generator, 3));
-    out.push("59:".to_owned());
+// A disorder report's (main_screen_reports.cpp's main_screen_disorder_report, ecx the main screen, [esp+4] the city,
+// [esp+8] whether a zoom is deferred): for a city in disorder (+0x30 bit 0) of the screen's player (the main screen's
+// +0x4dbc, the city's owner +0x28) outside a network game (multiplayer_state 4 or 5), the title's draw where the
+// player's government's record (players_government, its 0x1b4) has title pairs, then the zoom's by the count bits where
+// it is not deferred.
+fn disorder_drawn(generator: &str) -> Vec<String> {
+    let mut out = l_owned(&["push edx", "mov edx, dword ptr [esp+8]", "test dword ptr [edx+0x30], 1", "jz 77f",
+        "push eax", "movzx eax, byte ptr [edx+0x28]", "cmp eax, dword ptr [ecx+0x4dbc]", "pop eax", "jne 77f",
+        "cmp dword ptr [{multiplayer_state}], 4", "je 77f", "cmp dword ptr [{multiplayer_state}], 5", "je 77f",
+        "push eax", "mov eax, dword ptr [ecx+0x4dbc]", "imul eax, eax, 0x20e4", "mov eax, dword ptr [{players_government}+eax]",
+        "imul eax, eax, 0x1e8", "add eax, dword ptr [{scenario_governments}]", "test word ptr [eax+0x1b4], 0xffff", "pop eax",
+        "jz 78f"]);
+    out.extend(draws(generator, 1));
+    out.extend(l_owned(&["78:", "cmp byte ptr [esp+12], 0", "jne 77f"]));
+    out.extend(some(generator, 8));
+    out.extend(l_owned(&["77:", "pop edx"]));
     out
 }
 
-// Where it adds outside a network game, a building that gives two free advances or, not
-// quiet ([esp+12]) in a city of the screen player's (its owner, ecx's 0x28), a wonder or a
-// small wonder (BLDG's characteristics, 0xf0, bits 2 and 3): by the count bits.
-fn wonder_shown(generator: &str) -> Vec<String> {
-    let mut out = adding_alone(58);
-    out.extend(building_has(0xf8, 1 << 10));
-    out.push("jnz 57f".to_owned());
-    out.extend(l_owned(&["cmp byte ptr [esp+12], 0", "jne 58f", "push edx", "movzx edx, byte ptr [ecx+0x28]",
-        "cmp edx, dword ptr [{screen_player}]", "pop edx", "jne 58f"]));
-    out.extend(building_has(0xf0, 0xc));
-    out.push("jz 58f".to_owned());
-    out.push("57:".to_owned());
-    out.extend(some(generator, 3));
-    out.push("58:".to_owned());
+// A tile effect's animation's draw, and its first frame's where it starts at random ([esp+16]).
+fn effect_started(generator: &str) -> Vec<String> {
+    let mut out = draws(generator, 1);
+    out.extend(l_owned(&["cmp byte ptr [esp+16], 0", "je 76f"]));
+    out.extend(draws(generator, 1));
+    out.push("76:".to_owned());
     out
 }
 
@@ -422,24 +473,6 @@ fn outside_network(generator: &str) -> Vec<String> {
     let mut out = l_owned(&["cmp dword ptr [{multiplayer_state}], 4", "je 73f", "cmp dword ptr [{multiplayer_state}], 5", "je 73f"]);
     out.extend(draws(generator, 1));
     out.push("73:".to_owned());
-    out
-}
-
-// The embargo's haggles: only where its fourth argument's low byte is set.
-// The founded city's citizen and its set-up's by the bit, where the stub answers a city, as its
-// body decides: the world's (HUT_CITY, where it is an object of the state) where bit 0 of the
-// queue's value is clear or the world always makes one (CITY_MADE).
-fn founded(generator: &str) -> Vec<String> {
-    use crate::answers::{STATE_HI, STATE_LO};
-    use crate::marks::unit_move::{CITY_MADE, CITY_MADE_MARK, HUT_CITY};
-    // Labels of the generator's own, as both generators' entries take this.
-    let (made, done) = if generator == "game" { (70, 72) } else { (74, 75) };
-    let mut out = l_owned(&["test al, 1", &format!("jz {made}f"), &format!("cmp dword ptr [{CITY_MADE:#x}], {CITY_MADE_MARK:#x}"),
-        &format!("jne {done}f"), &format!("{made}:"), &format!("cmp dword ptr [{HUT_CITY:#x}], {STATE_LO:#x}"), &format!("jb {done}f"),
-        &format!("cmp dword ptr [{HUT_CITY:#x}], {STATE_HI:#x}"), &format!("jae {done}f")]);
-    out.extend(draws(generator, 1));
-    out.extend(some(generator, 8));
-    out.push(format!("{done}:"));
     out
 }
 

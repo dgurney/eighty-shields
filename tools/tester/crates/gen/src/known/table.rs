@@ -73,7 +73,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override player_spawn_unit \\| civ3_player_spawn_unit against ",
         reason: "the unit that the spawn makes: its escorters' vector's allocator (the unit's 0x21c), which its base constructor copies from [esp+13h] (0x005b289a, stored at 0x005b28a1), a byte of its frame that nothing set, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml); the IDLS record is the vector's count and ids, and the escorters' code takes only the pointers: that byte of each unit only",
         allow: Allow { ranges: &[Range { base: Base::Vtable("unit_vtable"), offset: 0x21c, size: 0x1 }], ..NONE },
-        states: Count::Recorded(1769),
+        states: Count::Recorded(1774),
     },
     Known {
         pattern: "^override unit_type_construct \\| civ3_unit_type_construct against ",
@@ -207,6 +207,12 @@ pub static KNOWN: &[Known] = &[
         states: Count::Unset { recorded: 0, why: "the filtered run's states reach the free tech's popup (3) where the full run's reach none: the count is the run's layout's, as a filtered run lays the tester's code out otherwise (README.md, \"Debugging a failure\")" },
     },
     Known {
+        pattern: "^override (player_update_cities_and_units|volcano_lava|world_climate) \\| civ3_(player_update_cities_and_units|volcano_lava|world_climate) against ",
+        reason: "the game popup's picture (0x13d8 of the popup that get_popup_form gives, which the tests keep at 0x2000007c), where player_unlock_technology, which they reach through a building's two free advances (city_production.cpp's add_or_remove_improvement), set it to its own sprite on its stack (0x00561a23) and leaves it as it returns, the sprite gone: the rewrite drops it (docs/re/departures.md, \"The game popup's picture after its caller\"); those four bytes only",
+        allow: Allow { ranges: &[Range { base: Base::At(0x2000007c), offset: 0x13d8, size: 0x4 }], when: &[Ran { all: &[0x561a23], none: &[], starts: &[] }], ..NONE },
+        states: Count::Recorded(2),
+    },
+    Known {
         pattern: "^override player_choose_research \\| civ3_player_choose_research against ",
         reason: "the game popup's picture (0x13d8 of the popup that get_popup_form gives, which the tests keep at 0x2000007c), where the original set it to its own sprite on its stack (0x00562d07, 0x00562e2b) and leaves it as it returns, the sprite gone: the rewrite drops it (docs/re/departures.md, \"The game popup's picture after its caller\"); those four bytes only",
         allow: Allow { ranges: &[Range { base: Base::At(0x2000007c), offset: 0x13d8, size: 0x4 }], when: &[Ran { all: &[0x562d07], none: &[], starts: &[] }, Ran { all: &[0x562e2b], none: &[], starts: &[] }], ..NONE },
@@ -298,9 +304,9 @@ pub static KNOWN: &[Known] = &[
     },
     Known {
         pattern: "^override unit_ai_(take_captive_home|army|defence|offence) \\| civ3_unit_ai_(take_captive_home|army|defence|offence) against ",
-        reason: "the same bug, through the captive's way home (take_captive_home, which the attackers, the defenders and the armies take with a captive in Reverse Capture the Flag): its choice decides the move that follows, the go-to's or the rest of the move function's",
-        allow: Allow { kinds: 0x3, when: &[Ran { all: &[0x44f637], none: &[0x44f5b5], starts: &[] }], ..NONE },
-        states: Count::Recorded(325),
+        reason: "the same bug, through the captive's way home (take_captive_home, which the attackers, the defenders and the armies take with a captive in Reverse Capture the Flag): its choice decides the move that follows, the go-to's or the rest of the move function's, which can end in the original's own divide error where the rest divides by an army's move points of none (an army its members left this turn, at a road movement rate of 1: the defenders' attack search, 0x00452f57)",
+        allow: Allow { kinds: 0x7, when: &[Ran { all: &[0x44f637], none: &[0x44f5b5], starts: &[] }], ..NONE },
+        states: Count::Recorded(359),
     },
     Known {
         pattern: "^override unit_ai_naval_transport \\| civ3_unit_ai_naval_transport against ",
@@ -711,6 +717,27 @@ pub static KNOWN: &[Known] = &[
         reason: "surface slot 0x84, which draws through sprite slot 0x44 (0x10008180): the statics of jgl's 16-bit sprite blit (0x1000a1d0) and of its object's two other blits (0x1000a440, 0x1000a740): their loops' counts, row skips and pitches, the key, the table and the scale's ratios (0x10070da0 to 0x10070dd0, at 0x21a70da0 in the tests). On every path of jgl.dll to each read of one of them a write of it by the same function comes first, and no direct call between them reaches a function that writes them; the indirect calls between them are the surface's and the palette's accessors, which write none of them; and no instruction or data of jgl.dll holds their addresses (`recomp scratch game_gog/Conquests/jgl.dll 10070da0 10070dd0`); the hand-written blits keep them as C++ locals (jgl/sprite_draw.cpp, civ3/state/shadow_known.cpp's entries); the statics of jgl's blits of 8-bit sprites onto 16-bit surfaces (0x10070dd0 to 0x10070e34, at 0x21a70dd0 in the tests): their loops' counts, row skips, pitches, tables, colour, fixed-point steps and fractions, the scale's ratios, and the two row steps (0x10070dec, 0x10070df0) that each walk writes through the pointers at 0x1006c108 and 0x1006c10c before its rows' loop and reads only in it. On every path of jgl.dll to each other read of them a write of it by the same function comes first, and no direct call between them reaches a function that writes them; the indirect calls between them are the surface's and the palette's accessors, which write none of them; and nothing else of jgl.dll holds their addresses (`recomp scratch game_gog/Conquests/jgl.dll 10070dd0 10070e34`); the hand-written blits keep them as C++ locals (civ3/state/shadow_known.cpp's entries): of those, the bytes each writes; and the statics of jgl's blits of 8-bit sprites onto 8-bit surfaces (0x10070e84 to 0x10070edc, at 0x21a70e84 in the tests): their loops' counts, row skips, pitches, fixed-point steps and fractions, the scale's ratios, the keyed blit's colour, and the two row steps (0x10070e94, 0x10070e98) that each walk writes through the pointers at 0x1006c118 and 0x1006c11c. On every path of jgl.dll to each other read of them a write of it by the same function comes first, and no direct call between them reaches a function that writes them; the indirect calls between them are the surface's accessors, which write none of them; and nothing else of jgl.dll holds their addresses (`recomp scratch game_gog/Conquests/jgl.dll 10070e84 10070edc`); the hand-written blits keep them as C++ locals (civ3/state/shadow_known.cpp's entries): of those, the bytes each writes",
         allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x21a70da0, size: 0x94 }, Range { base: Base::Zero, offset: 0x21a70e84, size: 0xc }, Range { base: Base::Zero, offset: 0x21a70e94, size: 0x1c }, Range { base: Base::Zero, offset: 0x21a70eb4, size: 0x8 }, Range { base: Base::Zero, offset: 0x21a70ec0, size: 0x8 }, Range { base: Base::Zero, offset: 0x21a70ecc, size: 0x10 }], ..NONE },
         states: Count::Recorded(2112),
+    },
+    Known {
+        pattern: "^override game_start_players \\| civ3_game_start_players against ",
+        reason: "a random rival's civilization with culturally linked start locations: the players' start (0x005a01bd's reset of every player with -1) leaves each placed player's race -1 until the starts after every choice, and the original compares the culture group of RACE[-1], the heap's bytes before the array (0x005a085b, a hotseat game's AIs; 0x005a0b87, the others'), where the rewrite finds no group (docs/re/departures.md, \"The culture of a player not started\"); where they match and the start locations share a landmass, the original takes the candidate (its blocks after a match, 0x005a086f and 0x005a0b9b, reached only so) and skips the plain choice's draw of rand: the rivals' civilizations and all that their starts and rand's draws decide",
+        allow: Allow { kinds: 0x3, when: &[Ran { all: &[0x5a086f], none: &[], starts: &[] }, Ran { all: &[0x5a0b9b], none: &[], starts: &[] }], ..NONE },
+        states: Count::Recorded(18),
+    },
+];
+
+/// The known differences that hold besides a test's own entry, each where its conditions hold: the bytes of an object
+/// that the functions of many tests make, whichever entry each test has (known.rs, also).
+pub static ALSO: &[Known] = &[
+    Known {
+        pattern: "^override [a-z0-9_]+ \\| civ3_[a-z0-9_]+ against ",
+        reason: "a city that the test's functions make (city_construct, player_create_city: the base constructor's store at 0x004ac748 run), of the game's city vtable (city_vtable, 0x0066dc78), listed still or gone again: its teleports this turn (0x36c), which neither the original's constructors nor its set-up set and the rewrite's set-up sets to 0 (docs/re/departures.md, \"A new city's teleports\"), and its timers' vector's allocator (0x378), an empty class's byte that nothing reads, which the original copies from a byte of its frame that nothing set and the rewrite writes 0 (dead-copies.toml, 0x004ac748): those five bytes of those cities only",
+        allow: Allow {
+            ranges: &[Range { base: Base::Vtable("city_vtable"), offset: 0x36c, size: 0x4 }, Range { base: Base::Vtable("city_vtable"), offset: 0x378, size: 0x1 }],
+            when: &[Ran { all: &[0x4ac748], none: &[], starts: &[] }],
+            ..NONE
+        },
+        states: Count::Unset { recorded: 0, why: "the original's bytes are what the heap and its frame held, which can already equal the rewrite's zeros" },
     },
 ];
 

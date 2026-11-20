@@ -495,7 +495,7 @@ impl TestRun {
                 }
             }
         }
-        let needs_ran = t.variants.iter().any(|v| !v.allow.when.is_empty());
+        let needs_ran = t.variants.iter().any(|v| !v.allow.when.is_empty() || v.allow.guards.iter().any(|g| !g.when.is_empty()));
         Self {
             fn_,
             limit_micros: 0,
@@ -653,6 +653,18 @@ impl TestRun {
             let strict = Allow::default();
             let holds = initial_matches[v] && (var.allow.when.is_empty() || var.allow.when.iter().any(|r| ran_matches(r, &ran)));
             let allow = if holds { &var.allow } else { &strict };
+            // And the ranges of each guard whose own conditions hold (known::ALSO).
+            let guarded;
+            let allow = if var.allow.guards.iter().any(|g| g.when.is_empty() || g.when.iter().any(|r| ran_matches(r, &ran))) {
+                let mut merged = allow.clone();
+                for g in var.allow.guards.iter().filter(|g| g.when.is_empty() || g.when.iter().any(|r| ran_matches(r, &ran))) {
+                    merged.ranges.extend(g.ranges.iter().cloned());
+                }
+                guarded = merged;
+                &guarded
+            } else {
+                allow
+            };
             if allow.known_fill {
                 fill_allowances.push(v);
             }

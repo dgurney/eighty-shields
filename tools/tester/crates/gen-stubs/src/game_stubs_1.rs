@@ -217,7 +217,6 @@ fn game_stubs_1_2(t: &mut Tables) {
     t.game("mp_start_revolution", g(1, rl(&["ret 4"])).this().game());
     t.game("unit_has_military_ability", g(0, rl(&["ret"])).this().game());
     t.game("map_military_owner_at", g(4, rl(&["movsx eax, al", "sar eax, 3", "ret"])).game());
-    t.game("city_do_upkeep", g(0, rl(&["ret"])).this().game());
     t.game("airbase_reset_airlift", g(0, rl(&["ret"])).this().game());
     // And what the world's turn calls (#196): a city's turn of the plague
     // and its end there, the city screen, and the check of a resource's new

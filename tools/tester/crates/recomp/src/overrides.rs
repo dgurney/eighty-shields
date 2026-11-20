@@ -67,6 +67,9 @@ pub struct Override {
     pub entry: u32,
     /// The tester's argument kinds.
     pub args: Vec<String>,
+    /// The argument kinds of a second test, of states on which the original crashes (a bug the
+    /// rewrite keeps): every one of them must trap the same way on both sides; empty for none.
+    pub crash_args: Vec<String>,
     pub returns: String,
     /// Called by hand-written code, not hand-written.
     pub recompiled: bool,
@@ -149,6 +152,7 @@ impl Override {
             name: name.to_string(),
             entry,
             args: Vec::new(),
+            crash_args: Vec::new(),
             returns: returns.to_string(),
             recompiled: false,
             globals: Vec::new(),
@@ -745,6 +749,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
         } else {
             &[
                 "args",
+                "crash_args",
                 "returns",
                 "globals",
                 "thread",
@@ -818,6 +823,14 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                     .collect()
             })
             .unwrap_or_default();
+        let crash_args: Vec<String> = spec
+            .get("crash_args")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+            .unwrap_or_default();
+        if !crash_args.is_empty() && crash_args.len() != args.len() {
+            bail!("{path}: [{name}] has {} crash_args for its {} args", crash_args.len(), args.len());
+        }
         if dead_args && stack_args(&args) == 0 {
             bail!("{path}: [{name}] has dead_args, but no stack arguments");
         }
@@ -954,6 +967,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 name: name.clone(),
                 entry,
                 args,
+                crash_args,
                 returns: returns.to_string(),
                 recompiled,
                 globals: sets

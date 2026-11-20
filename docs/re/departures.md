@@ -69,6 +69,10 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Differs:** the move that follows.
   - `take_captive_home` (0x0044f760) returns 0 instead of going home, so the attackers, the
     defenders and the armies that take it with a captive go on with the rest of their move.
+    That rest can end in the original's own divide error: an army whose members left it this
+    turn has no move points at a road movement rate of 1 (`max_move_points`: its members'
+    fewest plus the rate, -1 + 1 for none), and the defenders' attack search divides by them
+    (0x00452f57).
   - A naval transport asks with itself as the unit. It is always at sea, so it never
     searches, and it heads for its owner's capital instead.
 - **Reached by:** real games: `4 MP Middle Ages.biq`, and the golden master's aiflag session
@@ -302,7 +306,9 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Differs:** whether the unit may teleport, where the heap held a count of 1 or more; and
   that dword of the city, in memory and in a save, until the first upkeep.
 - **Known:** `city_set_up` (`tools/tester/crates/gen/src/known/table.rs`): those four bytes
-  of the city in every state.
+  of the city in every state; and in every test whose functions make a city (`city_construct`,
+  `player_create_city`), those four bytes of each city of the game's vtable, where the
+  base constructor ran (the same file's `ALSO`).
 
 ## A new city's owner before its set-up
 
@@ -365,10 +371,12 @@ reasons cite these sections by title, so a renamed section means updating them t
   (`civ3::ui::popup_drop_picture`), so the show has none.
 - **Differs:** that show's layout (the picture's height and the text beside it) and drawing;
   and that dword of the form between the call and the next reset.
-- **Known:** `player_unlock_technology` and `player_choose_research`, and
-  `player_do_production_phase`, whose tests reach the unlock's free tech
-  (`tools/tester/crates/gen/src/known/table.rs`, and the shadow check's,
-  `civ3/state/shadow_known.cpp`): those four bytes, where the original set the picture.
+- **Known:** `player_unlock_technology` and `player_choose_research`,
+  `player_do_production_phase`, whose tests reach the unlock's free tech, and
+  `player_update_cities_and_units`, `volcano_lava` and `world_climate`, whose tests reach it
+  through a building's two free advances (`tools/tester/crates/gen/src/known/table.rs`, and
+  the shadow check's, `civ3/state/shadow_known.cpp`): those four bytes, where the original
+  set the picture.
 
 ## A Mayan date of no unit
 
@@ -636,8 +644,10 @@ reasons cite these sections by title, so a renamed section means updating them t
   off: its game took some rivals by the culture group 0 that the heap of the build without
   hand-written code left before the array, which a build whose heap blocks land elsewhere
   doesn't share.
-- **Known:** none needed: no state of the tester's gives the record before the first the
-  candidate's group (the original's block after a match, 0x005a0b9b, is never reached).
+- **Known:** `game_start_players`' entry, the states whose original reaches a block after a
+  match (0x005a086f, a hotseat game's AIs; 0x005a0b9b, the others'): the tester's start world
+  gives the record before the first a group of the heap's, which the real starts' reset of
+  every race to -1 lets the original compare.
 
 ## The message pump's earliest message
 

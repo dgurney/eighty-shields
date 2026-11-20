@@ -16,7 +16,7 @@ use civ3_gen_rules::dates;
 use civ3_gen_stubs::marks::city_turn::{NEAREST_CITY, NO_OCCUPIERS, POPUP_FORM, SPAWNED_UNIT};
 use civ3_gen_stubs::marks::hall_of_fame::HOF_LEADER;
 use civ3_gen_stubs::marks::sea;
-use civ3_gen_stubs::marks::unit_move::{CITY_MADE, CITY_MADE_MARK, HUT_CITY, TRANSPORT};
+use civ3_gen_stubs::marks::unit_move::{HUT_CITY, TRANSPORT};
 use civ3_gen_units::city_queries::{self as cq, CityQuery};
 use civ3_gen_units::unit_commands;
 use civ3_gen_units::unit_queries::{self as uq, Query, UnitRules};
@@ -106,6 +106,7 @@ const GAME_514: i64 = 0x514;
 // names at 0x14 of the first, the culture group at 0x90c); the techs' records (0x74 bytes: era,
 // prerequisites, flags); the game's turn, cities and the tribes it uses (bytes from 0x70).
 const PLAYER_SLOTS: i64 = 0x40;
+const PLAYER_UPDATE_GOVERNMENT: i64 = 0x20;
 const PLAYER_TECH_LIKING: i64 = 0x54;
 const PLAYER_ATTITUDE: i64 = 0x84;
 const PLAYER_ERA: i64 = 0xF4;
@@ -489,6 +490,8 @@ struct Buildings(Vec<(&'static str, Vec<i64>)>);
 struct Work(i64);
 struct JobTile;
 struct Flags(i64);
+/// A goody hut's outcome in the game's crash (move-hut-alone): its taker out of the game and the barbarians alone in it.
+struct HutAlone;
 struct ChosenCity(i64);
 struct Found(i64);
 struct Capture {
@@ -831,14 +834,18 @@ fn settle_capitals(cx: &mut Cx) {
 /// A taker of no cities whose race a flag is of: the original crashes there, as the units of the city's owner go home
 /// before the taker's first city becomes its capital (city_capture.cpp's do_capture_city), and a flag of its race that
 /// comes home (unit_move.cpp's flag_home, unit_life.cpp's despawn of a flag, unit_finds.cpp's capture_units) has its
-/// unit made at the capital it has none of yet (unit_finds.cpp's spawn_at_capital). The world's flags are of no
-/// player's race then (none): the state is one the game crashes in rather than goes on from, which the tester cannot
-/// compare.
+/// unit made at the capital it has none of yet (unit_finds.cpp's spawn_at_capital). A founder of no cities is alike: its
+/// count rises as the city is made, and the set-up's borders bounce the units in them before its first city becomes its
+/// capital (city_founding.cpp's create_city and set_up, territory.cpp's bounce of trespassers). The world's flags are
+/// of no player's race then (none): the state is one the game crashes in rather than goes on from, which the tester
+/// cannot compare.
 fn flags_of_takers_without_cities(cx: &mut Cx) {
-    // The capture's taker, or where a test copies a taking a moving unit's owner, who takes a city it moves into.
+    // The capture's taker, or where a test copies a taking or a founding a moving unit's owner, who takes a city it
+    // moves into or founds one.
+    let takes = [civ3_gen_stubs::marks::unit_move::TAKE_COPY, civ3_gen_stubs::marks::unit_move::FOUNDING_COPY];
     let taker = match cx.ctx.get::<Capture>() {
         Some(c) => c.taker,
-        None if cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::TAKE_COPY) => match cx.ctx.get::<Query>() {
+        None if takes.iter().any(|g| cx.guests.contains_key(*g)) => match cx.ctx.get::<Query>() {
             Some(q) => q.owner,
             None => return,
         },
@@ -889,11 +896,14 @@ fn move_citizens(ph: &mut Phase) -> GenResult {
 }
 
 /// The game's popup form (get_popup_form's stub gives it: marks::city_turn::POPUP_FORM) where a test copies a unit's
-/// move and no world made one: a game has it from its start, and a move onto a colony of the screen player's tells
-/// of it there (unit_move.cpp's move, its text slot's callback, marks::unit_move::MOVE_GUESTS).
+/// move or a building's addition or removal and no world made one: a game has it from its start, a move onto a colony
+/// of the screen player's tells of it there (unit_move.cpp's move, its text slot's callback,
+/// marks::unit_move::MOVE_GUESTS), and the building's asks for it at its start (city_production.cpp's
+/// add_or_remove_improvement, IMPROVEMENT_GUESTS).
 fn move_popup(ph: &mut Phase) -> GenResult {
+    use civ3_gen_stubs::marks::unit_move::{IMPROVEMENT_COPY, MOVE_COPY};
     let cx = &mut *ph.cx;
-    if !cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::MOVE_COPY) || cx.st.contains_write(POPUP_FORM) {
+    if !(cx.guests.contains_key(MOVE_COPY) || cx.guests.contains_key(IMPROVEMENT_COPY)) || cx.st.contains_write(POPUP_FORM) {
         return Ok(());
     }
     let mut words: Vec<i64> = (0..ct::POPUP_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
@@ -990,6 +1000,233 @@ fn civ_records(cx: &mut Cx) -> Vec<i64> {
     (0..n).map(|k| civs + CIV_SIZE * k).filter(|r| r + CIV_SIZE <= end).collect()
 }
 
+/// The units that others hold their holders' owners', where a test copies a unit's despawn (DESPAWN_COPY), whose
+/// passengers go down with it (unit_life.cpp's despawn), each loss of which can end its owner
+/// (player_check_elimination): a unit boards only its owner's transports and armies (unit_moves.cpp's
+/// select_transport, unit_air.cpp's rebase, ai_fleet.cpp's carriers). Along chains of holders, which the unit world
+/// keeps without loops; the query's unit keeps its owner, which the world chose for it (a founder is never the
+/// barbarians', unit_queries.rs), and its holders take it.
+fn held_units(ph: &mut Phase) -> GenResult {
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::DESPAWN_COPY) {
+        return Ok(());
+    }
+    let units = civ3_gen_units::finds::list_items(cx, "unit_list");
+    let id_of = |cx: &mut Cx, u: i64| cx.st.read_word32(u + uq::UNIT_ID).map(|v| v as i32 as i64);
+    let held_by = |cx: &mut Cx, u: i64| cx.st.read_word32(u + uq::UNIT_CONTAINER).map(|v| v as i32 as i64);
+    if let Some(q) = cx.ctx.get::<Query>().map(|q| (q.unit, q.owner))
+        && units.contains(&q.0)
+    {
+        let (mut at, mut seen) = (q.0, vec![q.0]);
+        while let Some(c) = held_by(cx, at).filter(|c| *c != -1) {
+            let Some(&holder) = units.iter().find(|u| id_of(cx, **u) == Some(c)) else { break };
+            if seen.contains(&holder) {
+                break;
+            }
+            seen.push(holder);
+            cx.st.write32(holder + uq::UNIT_OWNER, q.1);
+            at = holder;
+        }
+    }
+    // The holders that no listed unit holds first, then what each holds.
+    let ids: Vec<Option<i64>> = units.iter().map(|u| id_of(cx, *u)).collect();
+    let mut todo = Vec::new();
+    for &u in &units {
+        if held_by(cx, u).is_none_or(|c| c == -1 || !ids.contains(&Some(c))) {
+            todo.push(u);
+        }
+    }
+    let mut done = Vec::new();
+    while let Some(holder) = todo.pop() {
+        if done.contains(&holder) {
+            continue;
+        }
+        done.push(holder);
+        let Some(id) = id_of(cx, holder) else { continue };
+        let owner = cx.st.read_word32(holder + uq::UNIT_OWNER);
+        for &u in &units {
+            if u == holder || held_by(cx, u) != Some(id) {
+                continue;
+            }
+            if let Some(owner) = owner
+                && cx.st.read_word32(u + uq::UNIT_OWNER) != Some(owner)
+            {
+                cx.st.write32(u + uq::UNIT_OWNER, owner);
+            }
+            todo.push(u);
+        }
+    }
+    Ok(())
+}
+
+/// No goody hut on a tile that a unit (but the mover) or a city stands on, where a test copies a city's founding (FOUNDING_COPY): a
+/// unit that enters a hut's tile takes it (unit_move.cpp's move, player_take_goody_hut), and a founding clears its
+/// tile's (city_founding.cpp's create_city); a hut that a founding's borders give a city on its own tile would found
+/// another there (unit_finds.cpp's hut_outcome, a city: player_create_city answers none on a city's tile, which a
+/// network game's message reads, 0x0055ba86).
+fn no_hut_under_units(ph: &mut Phase) -> GenResult {
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::FOUNDING_COPY) {
+        return Ok(());
+    }
+    let Some(m) = cx.ctx.world_map.clone() else { return Ok(()) };
+    // But the moving unit's, whose move takes the hut there (its taking, which the tests start from).
+    let mover = cx.ctx.get::<Query>().map(|q| q.unit);
+    let mut places = Vec::new();
+    for u in civ3_gen_units::finds::list_items(cx, "unit_list") {
+        if Some(u) == mover {
+            continue;
+        }
+        if let (Some(x), Some(y)) = (cx.st.read_word32(u + uq::UNIT_X), cx.st.read_word32(u + uq::UNIT_Y)) {
+            places.push((x as i32 as i64, y as i32 as i64));
+        }
+    }
+    for c in civ3_gen_units::finds::list_items(cx, "city_list") {
+        if let Some(at) = cx.st.read_written(c + CITY_X, 4) {
+            places.push((i64::from(i16::from_le_bytes([at[0], at[1]])), i64::from(i16::from_le_bytes([at[2], at[3]]))));
+        }
+    }
+    for (x, y) in places {
+        if !on_map(&m, x, y) {
+            continue;
+        }
+        let t = uq::tile_of(&m, x, y) + TILE_OVERLAYS;
+        if let Some(v) = cx.st.read_word32(t).filter(|v| v & HUT != 0) {
+            cx.st.write32(t, v & !HUT);
+        }
+    }
+    // And a tile that holds a city, listed or not (its city's id, the tile's get_city: +0x1a).
+    const TILE_CITY: i64 = 0x1A;
+    for t in m.pool.iter().copied() {
+        let city = cx.st.read_written(t + TILE_CITY, 2).map(|b| i16::from_le_bytes([b[0], b[1]]));
+        if city.is_some_and(|c| c != -1)
+            && let Some(v) = cx.st.read_word32(t + TILE_OVERLAYS).filter(|v| v & HUT != 0)
+        {
+            cx.st.write32(t + TILE_OVERLAYS, v & !HUT);
+        }
+    }
+    Ok(())
+}
+
+/// The game's crash in a goody hut's outcome (player_hut_outcome's crash test, move-hut-alone): the barbarians alone in
+/// the game, its taker out of it, as at the end of the last player in it, whose cities' razing recomputes the borders
+/// (player_end.cpp's check_elimination, city_raze.cpp) and gives the player out a hut on a tile of its cities left
+/// (territory.cpp's give_tile); a settler's outcome, whose test of the taker's settlers in production and at work
+/// (their AI strategy 13's counts, none) goes on to the division of the game's cities by the other players in the
+/// game, none (unit_finds.cpp's cities_each, 0x0055bc20).
+fn hut_alone(ph: &mut Phase) -> GenResult {
+    const PLAYER_UNITS_BY_STRATEGY: i64 = 0x108;
+    const PLAYER_UNITS_IN_PRODUCTION: i64 = 0x148;
+    const SETTLER_STRATEGY: i64 = 13;
+    let cx = &mut *ph.cx;
+    if cx.ctx.get::<HutAlone>().is_none() {
+        return Ok(());
+    }
+    let game = cx.places["game"];
+    cx.st.write32(game + GAME_PLAYERS, 1);
+    // Every player's, as the taker (move-owner) is any of them.
+    for k in 0..32 {
+        let at = cx.places["players"] + PLAYER_SIZE * k;
+        for off in [PLAYER_UNITS_BY_STRATEGY, PLAYER_UNITS_IN_PRODUCTION] {
+            cx.st.write_le(at + off + 2 * SETTLER_STRATEGY, 0, 2);
+        }
+    }
+    Ok(())
+}
+
+/// A capture's game of kings (the game's flags 0x1800) only where each player in the game but the barbarians holds a
+/// king (ability 0x1d), as such a game places them at its start (game_start.cpp); else none of kings. A player of
+/// none in it leaves the game at its first loss (player_end.cpp:144-145), and a capture whose losses end every
+/// player that way leaves the barbarians alone in the game, where a goody hut that the borders' recompute gives a
+/// razed city's owner divides the game's cities by none (player_hut_outcome, 0x0055ba17): a crash of the game's,
+/// which player_hut_outcome's crash test holds, not a capture's.
+fn capture_kings(ph: &mut Phase) -> GenResult {
+    let cx = &mut *ph.cx;
+    if cx.ctx.get::<Capture>().is_none() {
+        return Ok(());
+    }
+    let flags_at = cx.places["game"] + unit_commands::GAME_FLAGS;
+    let Some(flags) = cx.st.read_word32(flags_at) else { return Ok(()) };
+    if flags & KING_GAMES == 0 {
+        return Ok(());
+    }
+    let Some(types) = cx.places.get("scenario_unit_types").and_then(|g| cx.st.read_word32(*g)) else { return Ok(()) };
+    let bits = cx.st.read_word32(cx.places["game"] + GAME_PLAYERS).unwrap_or(0);
+    let mut kings = 1i64;
+    for u in civ3_gen_units::finds::list_items(cx, "unit_list") {
+        let (Some(owner), Some(t)) = (cx.st.read_word32(u + uq::UNIT_OWNER), cx.st.read_word32(u + uq::UNIT_TYPE)) else {
+            continue;
+        };
+        let abilities = cx.st.read_word32(types + uq::TYPE_SIZE * (t as i32 as i64) + uq::TYPE_ABILITIES).unwrap_or(0);
+        if abilities >> KING & 1 != 0 && (0..32).contains(&owner) {
+            kings |= 1 << owner;
+        }
+    }
+    if bits & !kings & 0xFFFF_FFFF != 0 {
+        cx.st.write32(flags_at, flags & !KING_GAMES);
+    }
+    Ok(())
+}
+
+/// The civilizations' adjective and noun, texts of their records as a name getter gives one (as take_answers' are),
+/// which a razed capital's loss of its owner's spaceship names (player_lose_spaceship's popup), where a test copies a
+/// city's razing (RAZE_COPY).
+fn raze_answers(ph: &mut Phase) -> GenResult {
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::RAZE_COPY) {
+        return Ok(());
+    }
+    let records = civ_records(cx);
+    answer_slots(cx, records, &[(CIV_ADJECTIVE_SLOT as i64, "getter"), (CIV_NOUN_SLOT as i64, "getter")])
+}
+
+/// The cities' citizens put to work again after a removal of theirs (city_raze.cpp's remove_population, the city's
+/// slot 0x38), or after a new city's tiles change (tile_set_flags, which a founding's set-up calls), the queue's answer
+/// as the capture's (take_answers), where a test copies the removal or the founding (POPULATION_COPY, FOUNDING_COPY):
+/// in each city's vtable, and a vtable of its own for a city that a world gave none, as every city has one.
+fn population_answers(ph: &mut Phase) -> GenResult {
+    use civ3_gen_stubs::marks::unit_move::{FOUNDING_COPY, POPULATION_COPY};
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(POPULATION_COPY) && !cx.guests.contains_key(FOUNDING_COPY) {
+        return Ok(());
+    }
+    let mut cities = civ3_gen_units::finds::list_items(cx, "city_list");
+    if let Some(q) = cx.ctx.get::<CityQuery>() {
+        let more: Vec<i64> = q.cities.iter().copied().filter(|c| !cities.contains(c)).collect();
+        cities.extend(more);
+    }
+    for &city in &cities {
+        if !cx.st.contains_write(city) {
+            let words: Vec<i64> = (0..CITY_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+            let vtable = place(cx, &le_words(words))?;
+            cx.st.write32(city, vtable);
+        }
+    }
+    answer_slots(cx, cities, &[(CITY_ASSIGN_SLOT, "thiscall1")])
+}
+
+/// The methods of a new city that a founding makes (create_city at an id: the game's city_vtable, 0x0066dc78, which
+/// city_construct gives the others too), where a test copies a founding (FOUNDING_COPY, FOUNDING_GUESTS): those its
+/// set-up calls (city_founding.cpp's set_up: its citizens' work, the AI's first units' types, best_defender and
+/// best_attacker, and its production), and those its owner's turn calls of every city (the upkeep's sales of replaced
+/// buildings and its management, city_upkeep.cpp, the AI's rush and production, ai_production.cpp), as guests of the
+/// moves' cities (ct::CITY_METHODS, CITY_AI_SLOTS): the image's are the game's code, which a test cannot run.
+fn founding_world(ph: &mut Phase) -> GenResult {
+    use civ3_gen_stubs::marks::unit_move::FOUNDING_COPY;
+    const TURN_SLOTS: [(i64, &str); 3] = [(0x14, "thiscall0"), (0x18, "thiscall0"), (0x4C, "thiscall0")];
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(FOUNDING_COPY) {
+        return Ok(());
+    }
+    if let Some(&vtable) = cx.places.get("city_vtable") {
+        for (slot, guest) in ct::CITY_METHODS.iter().chain(&CITY_AI_SLOTS).chain(&TURN_SLOTS) {
+            let e = entry(cx, guest);
+            cx.st.write32(vtable + slot, e);
+        }
+    }
+    Ok(())
+}
+
 /// What a tech's unlock reads that no world made, where a test copies one (UNLOCK_COPY), as a game has it: the
 /// civilizations' free techs that a new era asks (player_techs.cpp's enter_new_era, their vtable's get_free_tech,
 /// the queue's); the worker jobs, whose road's tech the unlock asks of each city's tile (after_new_tech), the stock
@@ -998,6 +1235,76 @@ fn civ_records(cx: &mut Cx) -> Vec<i64> {
 /// tech's reach walks (player_tech_reachable, which a cycle would never end); each player's count of the techs
 /// it knows (tech_count), which the unlock counts on; and its count of flag units, which a flag's spawn at its capital
 /// counts on (unit_finds.cpp's spawn_at_capital), the list's of its; who knows each tech, the players' custom leaders'
+/// The stock rules' governments' records as the reader leaves them: the class's vtable (the world's, else the game's
+/// 0x00665454), their techs the world's (one of its TECH records or none, as the editor offers them), and each its
+/// relations toward every record (biq's GOVT reader), of small modifiers (the editor's range); and every player's
+/// government one of them.
+fn stock_governments(cx: &mut Cx) -> GenResult {
+    const GOVERNMENT_TECH: usize = 0x1B8;
+    const GOVERNMENT_RELATIONS: usize = 0x19C;
+    const GOVERNMENT_RELATION_COUNT: usize = 0x1B0;
+    const GOVERNMENT_VTABLE: i64 = 0x00665454;
+    let techs = cx.places.get("scenario_tech_count").and_then(|a| cx.st.read_word32(*a)).map_or(0, |v| v as i32 as i64);
+    let of_world = |t: i64| if t < 0 || techs <= 0 { M32 } else { t % techs };
+    let records: Vec<Vec<u8>> = real_biq::first_file_records("GOVT").iter().filter_map(|body| real_biq::government(body).map(|m| m.0)).collect();
+    let n = records.len() as i64;
+    let vtable = cx.places.get("government_vtable").copied().unwrap_or(GOVERNMENT_VTABLE);
+    let mut bytes: Vec<u8> = records.iter().flatten().copied().collect();
+    for k in 0..records.len() {
+        let base = GOVERNMENT_SIZE as usize * k;
+        bytes[base..base + 4].copy_from_slice(&(vtable as i32).to_le_bytes());
+        let at = base + GOVERNMENT_TECH;
+        let t = i32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]) as i64;
+        bytes[at..at + 4].copy_from_slice(&(of_world(t) as i32).to_le_bytes());
+        let rows: Vec<i64> = (0..n).flat_map(|_| [0, 0, cx.rng.choice(&[-10, -5, 0, 0, 5])]).collect();
+        let rows = place(cx, &le_words(rows))?;
+        bytes[base + GOVERNMENT_RELATIONS..][..4].copy_from_slice(&(rows as i32).to_le_bytes());
+        bytes[base + GOVERNMENT_RELATION_COUNT..][..4].copy_from_slice(&(n as i32).to_le_bytes());
+    }
+    let a = place(cx, &bytes)?;
+    uq::scenario_array(cx, "governments", a, n);
+    let government_global = cx.places.get(CAPTURE_GOVERNMENT.1).copied();
+    for k in 0..32 {
+        let at = cx.places["players"] + PLAYER_SIZE * k + CAPTURE_GOVERNMENT.0;
+        if let Some(g) = cx.st.read_word32(at).map(|v| v as i32 as i64).filter(|g| n > 0 && !(0..n).contains(g)) {
+            let v = g.rem_euclid(n);
+            cx.st.write32(at, v);
+            if let Some(global) = government_global {
+                cx.st.write32(global + PLAYER_SIZE * k, v);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The governments' records of a world whose players have governments but that placed no GOVT records, the stock
+/// rules' (stock_governments): every game's scenario has them, and a player's government indexes them (the disorder
+/// report's title, main_screen_disorder_report's GOVT pairs at 0x1b4, reads its own). With a generator of its own, so
+/// that the rest of the world stays as it was; none in a world whose regions have no room left for them, which keeps
+/// what the fill gives there (the fill check finds a test that a read of them would decide).
+fn government_records(ph: &mut Phase) -> GenResult {
+    let cx = &mut *ph.cx;
+    let (Some(&array), Some(&players)) = (cx.places.get("scenario_governments"), cx.places.get("players")) else { return Ok(()) };
+    if cx.st.contains_write(array) || !cx.places.contains_key("game") {
+        return Ok(());
+    }
+    if !(0..32).any(|k| cx.st.read_written(players + PLAYER_SIZE * k + CAPTURE_GOVERNMENT.0, 4).is_some()) {
+        return Ok(());
+    }
+    let mut seed = Vec::new();
+    for at in [cx.places["game"] + 0x5C, cx.places["game"] + 0x68] {
+        seed.extend(cx.st.read_word32(at).unwrap_or(-1).to_le_bytes());
+    }
+    let mut own = Random::from_bytes(&seed);
+    std::mem::swap(cx.rng, &mut own);
+    let made = stock_governments(cx);
+    std::mem::swap(cx.rng, &mut own);
+    match made {
+        Err(GenError::NoRoom(_)) => Ok(()),
+        other => other,
+    }
+}
+
 /// texts, contacts and eras, and the cities' places.
 fn unlock_world(ph: &mut Phase) -> GenResult {
     let cx = &mut *ph.cx;
@@ -1005,6 +1312,17 @@ fn unlock_world(ph: &mut Phase) -> GenResult {
         return Ok(());
     }
     let records = civ_records(cx);
+    // And their leaders' genders, which the unlock's popup takes for a player without a leader of its own
+    // (player_techs.cpp:243, 0x00561967), the editor's 0 or 1, where none was given.
+    const CIV_LEADER_GENDER: i64 = 0x910;
+    for &r in &records {
+        let at = r + CIV_LEADER_GENDER;
+        let own = cx.lay.used().iter().any(|(lo, hi)| *lo <= r && at + 4 <= *hi);
+        if own && !cx.st.contains_write(at) {
+            let v = cx.rng.randrange_to(2);
+            cx.st.write32(at, v);
+        }
+    }
     answer_slots(cx, records, &[(CIV_FREE_TECH_SLOT, "civ_free_tech")])?;
     let techs = cx.places.get("scenario_tech_count").and_then(|a| cx.st.read_word32(*a)).map_or(0, |v| v as i32 as i64);
     // A record's tech, one of the scenario's TECH records or none, as the editor offers them: the stock rules' records
@@ -1021,6 +1339,59 @@ fn unlock_world(ph: &mut Phase) -> GenResult {
         }
         let a = place(cx, &bytes)?;
         uq::scenario_array(cx, "worker_jobs", a, records.len() as i64);
+    }
+    // The governments' records where a world placed none, whose techs the new governments that a tech allows are
+    // found by and whose names their popup shows (player_techs.cpp:325, 590-602).
+    if count_of(cx, "scenario_government_count") <= 0 || cx.places.get("scenario_governments").and_then(|a| cx.st.read_word32(*a)).is_none_or(|v| v == 0) {
+        stock_governments(cx)?;
+    }
+    // Each player a vtable where no world gave it one (the game's players all have the AI's), whose slot that a tech
+    // allowing a government calls of an AI (player_techs.cpp:325, update_government) returns; and that slot of a
+    // world's vtable where it holds no guest's entry.
+    let update = cx.guests.get("thiscall0").map(|g| g.entry());
+    let entries: Vec<i64> = cx.guests.values().map(|g| g.entry()).collect();
+    let mut vtable = None;
+    for k in 0..32 {
+        let at = cx.places["players"] + PLAYER_SIZE * k;
+        let Some(update) = update else { break };
+        if let Some(v) = cx.st.read_word32(at) {
+            let slot = v + PLAYER_UPDATE_GOVERNMENT;
+            let own = cx.lay.used().iter().any(|(lo, hi)| *lo <= slot && slot + 4 <= *hi);
+            if own && cx.st.read_word32(slot).is_none_or(|e| !entries.contains(&e)) {
+                cx.st.write32(slot, update);
+            }
+            continue;
+        }
+        let v = match vtable {
+            Some(v) => v,
+            None => {
+                let mut words: Vec<i64> = (0..PLAYER_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+                words[(PLAYER_UPDATE_GOVERNMENT / 4) as usize] = update;
+                let v = place(cx, &le_words(words))?;
+                vtable = Some(v);
+                v
+            }
+        };
+        cx.st.write32(at, v);
+    }
+    // And a world's own governments' techs where their placement holds them and the world gave none, the stock
+    // rules' of the same record, the world's.
+    let gov_n = count_of(cx, "scenario_government_count").clamp(0, 0x40);
+    if let Some(govs) = cx.places.get("scenario_governments").and_then(|a| cx.st.read_word32(*a)).filter(|v| *v != 0) {
+        let stock: Vec<Vec<u8>> = real_biq::first_file_records("GOVT").iter().filter_map(|body| real_biq::government(body).map(|m| m.0)).collect();
+        const GOVERNMENT_TECH: i64 = 0x1B8;
+        for g in 0..gov_n {
+            let at = govs + GOVERNMENT_SIZE * g + GOVERNMENT_TECH;
+            let own = cx.lay.used().iter().any(|(lo, hi)| *lo <= govs && at + 4 <= *hi);
+            if !own || (0..4).any(|k| cx.st.contains_write(at + k)) {
+                continue;
+            }
+            let t = stock.get(g as usize).map_or(-1, |r| {
+                let o = GOVERNMENT_TECH as usize;
+                i32::from_le_bytes([r[o], r[o + 1], r[o + 2], r[o + 3]]) as i64
+            });
+            cx.st.write32(at, of_world(t));
+        }
     }
     // A world's own worker jobs' techs too, where they name techs past its records.
     if let Some(jobs) = cx.places.get("scenario_worker_jobs").and_then(|a| cx.st.read_word32(*a)).filter(|v| *v != 0) {
@@ -1373,7 +1744,20 @@ fn settle_capitals_hook(ph: &mut Phase) -> GenResult {
     capture_counts(ph.cx);
     settle_capitals(ph.cx);
     flags_of_takers_without_cities(ph.cx);
+    mover_in_game(ph.cx);
     Ok(())
+}
+
+/// The moving unit's owner is in the game: a player that leaves it has no units left (player_end.cpp's
+/// check_elimination despawns them), and what its move does by the game's other players reads it as one of them
+/// (player_hut_outcome's mercenaries, 0x0055ba17, divide the game's cities by the others: none where a capture on
+/// the way eliminates the only other).
+fn mover_in_game(cx: &mut Cx) {
+    let Some(owner) = cx.ctx.get::<Query>().map(|q| q.owner) else { return };
+    let game = cx.places["game"];
+    if let Some(bits) = cx.st.read_word32(game + GAME_PLAYERS) {
+        cx.st.write32(game + GAME_PLAYERS, bits | 1 << owner);
+    }
 }
 
 /// The list at `at` of the items (id_list.h), as the game has one: its slots to its capacity (the game's,
@@ -3543,8 +3927,11 @@ fn capture(cx: &mut Cx, edge: Option<usize>) -> R<()> {
     if let Some(a) = cx.places.get("screen_player") {
         cx.st.write32(*a, screen);
     }
+    // The taker and the loser in the game: a player out of it has no units nor cities (player_end.cpp's
+    // check_elimination), and a goody hut that the taking's borders give the taker divides the game's cities by its
+    // others (player_hut_outcome, 0x0055ba17), none where the loser's elimination leaves the taker alone in it.
     let in_game = if cx.rng.random() < 0.9 { 0xF } else { cx.rng.choice(&[0x7, 0xB, 0xD]) };
-    cx.st.write32(game + GAME_PLAYERS, in_game);
+    cx.st.write32(game + GAME_PLAYERS, in_game | 1 << taker | 1 << loser);
     let flags = read32(cx.st, game + unit_commands::GAME_FLAGS) & !(SCORE_GAMES | ELIMINATION_GAMES | END_GAMES);
     let score = cx.rng.choice(&[0, 0, 0x2000, 0x20000, 0x4000]);
     let elimination = if cx.rng.random() < 0.4 { ELIMINATION_GAMES } else { 0 };
@@ -4443,6 +4830,52 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
                     cx.st.write32(at, cx.rng.randrange(1, 13));
                 }
             }
+            if cx.ctx.function == "unit_ai_offence" && base == "found-unit" {
+                // Its type with an attack: an offence type without one (the editor allows it) crashes the original
+                // where it weighs a tile whose defender has no defence (fighter_odds' unguarded 0x004a11c1, which its
+                // crash test checks); the other states are the game's that run on.
+                let kind = read32(cx.st, v + uq::UNIT_TYPE);
+                let at = r.types + uq::TYPE_SIZE * kind + uq::TYPE_ATTACK;
+                if read32(cx.st, at) <= 0 {
+                    cx.st.write32(at, cx.rng.randrange(1, 13));
+                }
+            }
+            if cx.ctx.function == "unit_ai_defence" && base == "found-unit" {
+                // Where its type has no attack (the editor allows it), the other players' units have a defence: the
+                // defence AI weighs its attacks on them by the battle's odds (ai_units.cpp's ai_defence), which
+                // divide by nothing for an attacker without an attack against a defender without a defence
+                // (fighter_odds' unguarded 0x004a11c1, which its crash test checks), and the game crashes there.
+                let kind = read32(cx.st, v + uq::UNIT_TYPE);
+                if read32(cx.st, r.types + uq::TYPE_SIZE * kind + uq::TYPE_ATTACK) <= 0 {
+                    let owner = read32(cx.st, v + uq::UNIT_OWNER);
+                    for other in civ3_gen_units::finds::list_items(cx, "unit_list") {
+                        if read32(cx.st, other + uq::UNIT_OWNER) == owner {
+                            continue;
+                        }
+                        let t = r.types + uq::TYPE_SIZE * read32(cx.st, other + uq::UNIT_TYPE);
+                        if read32(cx.st, t + uq::TYPE_DEFENCE) <= 0 {
+                            cx.st.write32(t + uq::TYPE_DEFENCE, cx.rng.randrange(1, 13));
+                        }
+                    }
+                }
+            }
+            if cx.ctx.function == "unit_explore" && base == "found-unit" && cx.rng.random() < 0.5 {
+                // Half the time an AI's land attacker with no path queued, as the AI's explorers are once they arrive
+                // (ai_units.cpp's explore), which the exploration's searches of a place to hold or take, of a camp
+                // and of a tile to see read (unit_orders.cpp's explore): its owner no person, its type of the land
+                // with an attack.
+                let owner = read32(cx.st, v + uq::UNIT_OWNER);
+                let game = cx.places["game"] + unit_commands::GAME_HUMANS;
+                let humans = read32(cx.st, game) & !(1 << (owner & 31));
+                cx.st.write32(game, humans);
+                cx.st.write32(v + UNIT_PATH_LENGTH, 0);
+                let kind = read32(cx.st, v + uq::UNIT_TYPE);
+                let at = r.types + uq::TYPE_SIZE * kind;
+                if read32(cx.st, at + uq::TYPE_ATTACK) <= 0 {
+                    cx.st.write32(at + uq::TYPE_ATTACK, cx.rng.randrange(1, 13));
+                }
+                cx.st.write32(at + uq::TYPE_UNIT_CLASS, 0);
+            }
             if cx.ctx.function == "unit_ai_move_artillery" {
                 // Artillery that attacked this turn without blitz (ability 2) has no moves left, and the AI moves no
                 // unit without them (ai_units.cpp, ai_move_artillery).
@@ -4517,6 +4950,9 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             let u = make_world(cx, edge)?;
             let (q, r) = (query(cx.ctx), unit_rules(cx.ctx));
             cx.st.write32(r.types + uq::TYPE_SIZE * q.unit_type + uq::TYPE_BOMBARD_STRENGTH, cx.rng.randrange(1, 9));
+            // And whether it leaves craters, a bool of its PRTO record (unit_type.h's creates_craters, 0x128), which a
+            // successful strike's ruin of the tile's improvements asks (unit_destroy_tile_improvements, 0x005b5239).
+            cx.st.write(r.types + uq::TYPE_SIZE * q.unit_type + 0x128, &[cx.rng.choice(&[0u8, 0, 1])]);
             return Ok(u);
         }
         "move-direction" => {
@@ -4526,7 +4962,6 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             return Ok([1, 8, any][e]);
         }
         "move-hut-kind" => {
-            cx.st.write32(CITY_MADE, CITY_MADE_MARK);
             return Ok(edge.map_or_else(|| cx.rng.randrange_to(8), |e| e as i64));
         }
         "move-type" => {
@@ -4807,6 +5242,12 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             let e = edge.unwrap_or_else(|| pick(cx.rng, &[3.0, 1.0]));
             Ok(if e == 0 { q.owner } else { cx.rng.randrange_to(PLAYERS) })
         }
+        "move-hut-alone" => {
+            // The outcome's flag of done clear, and the state where the game divides by none (hut_alone).
+            cx.ctx.set(HutAlone);
+            let b = cx.rng.randrange_to(256);
+            place(cx, &[0, b as u8, 0, 0])
+        }
         "move-done" => {
             let e = edge.unwrap_or_else(|| pick(cx.rng, &[9.0, 1.0]));
             let b = cx.rng.randrange_to(256);
@@ -4878,6 +5319,38 @@ fn worker_tile(cx: &mut Cx, m: &WorldMap) -> Option<(i64, i64)> {
     Some((tx, ty))
 }
 
+/// One of the map's places without a city within two tiles, as a city's site check looks for one (ai_city_sites.cpp's
+/// city_site_value: the 25 tiles of rings 0 to 2, wrapped by the map's flags, those off the map skipped): the tiles
+/// there name no city (their id -1).
+fn cityless(cx: &mut Cx, m: &WorldMap) -> Option<(i64, i64)> {
+    let named = |cx: &mut Cx, x: i64, y: i64| {
+        cx.st.read_written(uq::tile_of(m, x, y) + uq::TILE_CITY, 2).is_none_or(|b| b != [0xFF, 0xFF])
+    };
+    let wrap = |v: i64, size: i64, wraps: bool| if !wraps { v } else if v < 0 { v + size } else if v >= size { v - size } else { v };
+    let mut free = Vec::new();
+    for y in 0..m.height {
+        for x in (y & 1..m.width).step_by(2) {
+            let mut near = false;
+            'around: for dy in -4..=4i64 {
+                for dx in -4..=4i64 {
+                    if dx.abs() + dy.abs() > 4 || (dx + dy) & 1 != 0 {
+                        continue;
+                    }
+                    let (tx, ty) = (wrap(x + dx, m.width, m.flags & 1 != 0), wrap(y + dy, m.height, m.flags & 2 != 0));
+                    if on_map(m, tx, ty) && named(cx, tx, ty) {
+                        near = true;
+                        break 'around;
+                    }
+                }
+            }
+            if !near {
+                free.push((x, y));
+            }
+        }
+    }
+    (!free.is_empty()).then(|| cx.rng.choice(&free))
+}
+
 fn move_x(cx: &mut Cx, q: &Query, m: &WorldMap, edge: Option<usize>) -> R<i64> {
     let e = edge.unwrap_or_else(|| pick(cx.rng, &[12.0, 3.0, 1.0, 1.0, 3.0]));
     let cities_now = city_query(cx.ctx);
@@ -4895,6 +5368,11 @@ fn move_x(cx: &mut Cx, q: &Query, m: &WorldMap, edge: Option<usize>) -> R<i64> {
     let any_y = cx.rng.randrange_to(m.height);
     let (x, y) = [close, here, none, (any_x, any_y), (cities_now.x, cities_now.y)][e];
     let (x, y) = if cx.ctx.function == "city_instruct_worker" && cx.rng.random() < 0.7 { worker_tile(cx, m).unwrap_or((x, y)) } else { (x, y) };
+    // A hut's tile, mostly one without a city within two tiles: the map's huts are placed where no unit or city is
+    // (map_placement.cpp's hut_site_ok) and units take them exploring, and a hut's city is founded only where the site
+    // check finds none there (unit_finds.cpp's hut_outcome, ai_city_sites.cpp's city_site_value).
+    let hut = matches!(cx.ctx.function.as_str(), "player_hut_outcome" | "player_take_goody_hut");
+    let (x, y) = if hut && cx.rng.random() < 0.8 { cityless(cx, m).unwrap_or((x, y)) } else { (x, y) };
     cx.ctx.set(MoveTo(x, y));
     if cx.ctx.function == "unit_capture_units" && on_map(m, q.x, q.y) && cx.rng.random() < 0.75 {
         let mut victims = Vec::new();
@@ -5177,6 +5655,7 @@ pub fn module() -> Module {
             world("move-map", 1),
             KindDecl::new("move-hut-kind", 8),
             KindDecl::new("move-done", 2),
+            KindDecl::new("move-hut-alone", 1),
             KindDecl::new("move-finder", 2),
             KindDecl::new("move-type", 3),
             KindDecl::new("move-job", 3),
@@ -5228,6 +5707,14 @@ pub fn module() -> Module {
             Hook { slot: "map_cities", when: |_, _| true, run: take_answers },
             Hook { slot: "map_cities", when: |_, _| true, run: take_world },
             Hook { slot: "map_cities", when: |_, _| true, run: unlock_world },
+            Hook { slot: "map_cities", when: |_, _| true, run: population_answers },
+            Hook { slot: "map_cities", when: |_, _| true, run: raze_answers },
+            Hook { slot: "map_cities", when: |_, _| true, run: founding_world },
+            Hook { slot: "settle", when: |_, _| true, run: government_records },
+            Hook { slot: "settle", when: |_, _| true, run: held_units },
+            Hook { slot: "settle", when: |_, _| true, run: capture_kings },
+            Hook { slot: "settle", when: |_, _| true, run: hut_alone },
+            Hook { slot: "settle", when: |_, _| true, run: no_hut_under_units },
         ],
         // The moves' terrain changes ask the territory's map's lookups.
         copies: vec![CopyRule { slot: "territory", names: &[], bases: FIRST }],

@@ -270,11 +270,12 @@ uint32_t war_differs(const Cpu& c, uint32_t a, uint32_t b) {
 }
 
 // Whether a road's tile that changes hands changes the resources a player
-// has: a city on it, or a resource whose tech one of the owners knows,
-// asked in the order given, the resource read again after each.
+// has: a city on it, unless `cities` is false, or a resource whose tech one
+// of the owners knows, asked in the order given, the resource read again
+// after each.
 bool counts_for_resources(Cpu& c, uint32_t depth, const Map& map, int32_t x, int32_t y,
-                          std::initializer_list<uint32_t> owners) {
-	if (civ3::direct_at<civ3::tile::has_city>(c, depth, tile_there(c, depth, map, x, y))) return true;
+                          std::initializer_list<uint32_t> owners, bool cities = true) {
+	if (cities && civ3::direct_at<civ3::tile::has_city>(c, depth, tile_there(c, depth, map, x, y))) return true;
 	for (const uint32_t o : owners) {
 		const Tile t = tile_there(c, depth, map, x, y);
 		const int32_t r = t.resource();
@@ -383,8 +384,10 @@ void recompute_borders(Cpu& c, Map map) {
 		const int32_t ox = Field<int32_t>(c.mem, dx.addr), oy = Field<int32_t>(c.mem, dy.addr);
 		return static_cast<int32_t>(u32(oy) * u32(oy) + u32(ox) * u32(ox));
 	};
-	// What changes for the players when (x, y) goes from `old` to `now`.
-	const auto changed_hands = [&](int32_t x, int32_t y, uint32_t old, uint32_t now, bool count_lost) {
+	// What changes for the players when (x, y) goes from `old` to `now`. The
+	// holes' pass doesn't ask whether a tile that had an owner holds a city
+	// (0x005d53de to 0x005d5457, where the claims' pass does at 0x005d4d2d).
+	const auto changed_hands = [&](int32_t x, int32_t y, uint32_t old, uint32_t now, bool claims) {
 		if (old == 0) {
 			if (tile_there(c, depth, map, x, y).overlay(c, Tile::has_road, 0)) {
 				if (counts_for_resources(c, depth, map, x, y, {now})) resources = true;
@@ -394,9 +397,9 @@ void recompute_borders(Cpu& c, Map map) {
 			}
 			return;
 		}
-		if (count_lost) lost |= 1u << (old & 31);
+		lost |= 1u << (old & 31);
 		if (tile_there(c, depth, map, x, y).overlay(c, Tile::has_road, 0)) {
-			if (counts_for_resources(c, depth, map, x, y, {old, now})) resources = true;
+			if (counts_for_resources(c, depth, map, x, y, {old, now}, claims)) resources = true;
 			roads |= war_differs(c, old, now);
 		} else if (tile_there(c, depth, map, x, y).call_virtual(c, Tile::is_water) & 0xFF) {
 			waters |= war_differs(c, old, now);
@@ -455,7 +458,7 @@ void recompute_borders(Cpu& c, Map map) {
 			tile_there(c, depth, map, s.x, s.y).call_virtual(c, Tile::clear_flags, {2, unclaimed, M32, M32});
 			if (now != old) {
 				direct_at<give_tile>(c, depth, map, x, y, now);
-				changed_hands(s.x, s.y, old, u32(now), true);
+				changed_hands(s.x, s.y, old, u32(now), false);
 			}
 			changed = true;
 		}

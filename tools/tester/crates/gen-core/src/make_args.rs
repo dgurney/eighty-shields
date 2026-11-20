@@ -51,7 +51,8 @@ const STALE_STACK_SIZE: i64 = 0x4000;
 // where a unit's or citizen's race is one no player plays (0x00539d60 gives
 // -1): the 32 dwords there, one per owner, are another global's, which the
 // state holds (the tally's offset in a player, and a row's size); and every test that copies a unit's despawn
-// (DESPAWN_COPY), which counts the loss of a unit of a race no player plays there.
+// (DESPAWN_COPY), which counts the loss of a unit of a race no player plays there, or the citizens' removal
+// (POPULATION_COPY: a city's razing, a citizen's loss to starvation or a draft).
 const STALE_BELOW_PLAYERS: [&str; 2] = ["city_remove_population", "unit_despawn"];
 const PLAYER_TALLY: i64 = 0x1F4;
 const TALLY_ROW: i64 = 0x4C;
@@ -65,7 +66,7 @@ const TALLY_ROW: i64 = 0x4C;
 const STALE_PLAYER_FIELDS: [(i64, i64); 3] = [(0x1C, 0), (0x194, 1), (0x2C, 0)];
 // Functions that compare a culture total of players[-1] (its culture's at 0x183c), where a citizen's race
 // is one no player plays (0x00539d60 gives -1): the dword there is another global's (cursor_sprites'), which
-// the state holds.
+// the state holds; and every test that copies the assimilation (ASSIMILATE_COPY: a city's upkeep).
 const STALE_CULTURE_BELOW_PLAYERS: [&str; 1] = ["citizen_assimilate"];
 const PLAYER_CULTURE_TOTAL: i64 = 0x183C;
 /// The main screen's functions that read the selected unit's world (the
@@ -706,7 +707,10 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
         let bytes = rng.randbytes(STALE_STACK_SIZE as usize);
         st.write(ESP0 - t::ESP_SHIFT - STALE_STACK_SIZE, &bytes);
     }
-    if STALE_BELOW_PLAYERS.contains(&name) || s.guests.contains_key(civ3_gen_stubs::marks::unit_move::DESPAWN_COPY) {
+    if STALE_BELOW_PLAYERS.contains(&name)
+        || s.guests.contains_key(civ3_gen_stubs::marks::unit_move::DESPAWN_COPY)
+        || s.guests.contains_key(civ3_gen_stubs::marks::unit_move::POPULATION_COPY)
+    {
         if let Some(players_at) = places.get("players") {
             for k in 0..32 {
                 let bytes = rng.randbytes(4);
@@ -714,7 +718,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
             }
         }
     }
-    if STALE_CULTURE_BELOW_PLAYERS.contains(&name) {
+    if STALE_CULTURE_BELOW_PLAYERS.contains(&name) || s.guests.contains_key(civ3_gen_stubs::marks::unit_move::ASSIMILATE_COPY) {
         if let Some(players_at) = places.get("players") {
             let bytes = rng.randbytes(4);
             st.write(players_at - invariants::PLAYER_SIZE + PLAYER_CULTURE_TOTAL, &bytes);
@@ -966,6 +970,9 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
         // A global is the map itself, an argument points to one.
         if matches!(dest, Where::Global(_)) {
             vals[j] = Val::Bytes(data);
+            if k.base == "map-world" {
+                st.write32(civ3_gen_stubs::marks::tutorial::MAP_WORLD_AT, civ3_gen_stubs::marks::tutorial::MAP_WORLD);
+            }
         } else {
             let a = lay.place(rng, data.len() as i64, 0)?;
             st.write_sparse(a, &data);

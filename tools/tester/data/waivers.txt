@@ -35,7 +35,7 @@ data/jgl-areas.toml:output 0
 data/jgl-areas.toml:unreachable 188
 data/jgl-areas.toml:waivers 124
 data/kept.toml:hand-written 20
-data/limits.toml 1258
+data/limits.toml 1259
 data/reached.toml 559
 data/reads.toml 3
 data/stack-reads.toml 6
@@ -45,14 +45,15 @@ gen-stubs:hand-written:exit 6
 gen-stubs:hand-written:heap 9
 gen-stubs:hand-written:host 122
 gen-stubs:hand-written:loop 71
-gen-stubs:hand-written:model 46
+gen-stubs:hand-written:model 44
 gen-stubs:hand-written:output 372
 gen-stubs:hand-written:paired 24
 gen-stubs:hand-written:start-up 88
 gen-stubs:hand-written:uncopyable 1
 gen-stubs:hand-written:unreached 0
-gen-stubs:hand-written:world 330
+gen-stubs:hand-written:world 322
 golden::save::UNSET 23
 jgl/overrides.toml:frame 0
 jgl/overrides.toml:keeps 0
-known::KNOWN 109
+known::ALSO 1
+known::KNOWN 111

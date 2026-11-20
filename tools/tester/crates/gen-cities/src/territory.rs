@@ -40,7 +40,7 @@ use civ3_gen::harness::M32;
 use civ3_gen::random::Random;
 use civ3_gen::state::Sparse;
 use civ3_gen_checks::{invariants, real_biq};
-use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};
+use civ3_gen_core::registry::{CopyRule, Hook, KindDecl, Loop, Module, Phase};
 use civ3_gen_units::unit_queries::{self as uq, Query};
 use civ3_gen_units::{le_words, pick, place, place_sparse, read32};
 use civ3_gen_world::cx::Cx;
@@ -197,6 +197,108 @@ fn dword(b: &[u8], at: usize) -> i64 {
 
 fn map_of(cx: &Cx, base: &str) -> WorldMap {
     cx.ctx.world_map.clone().unwrap_or_else(|| panic!("a {base} needs a map-world for its map"))
+}
+
+/// What the borders' recompute calls through vtables where a test's copies run it (BORDERS_COPY) in another world than a
+/// claim-map, as the claim-map has them: the map's tile lookups (its vtable's 0x30 and 0x34; a vtable of the map's own
+/// where a world gave it none, its other slots none of the test's calls) and the tiles' setters of their flags and
+/// territory, the game's methods (generate's territory copies); the cities' culture levels and cultures, their owners in
+/// the game, and the players' wars and culture.
+fn borders_world(ph: &mut Phase) -> civ3_gen::harness::GenResult {
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::BORDERS_COPY) || cx.ctx.get::<Claim>().is_some() {
+        return Ok(());
+    }
+    let Some(m) = cx.ctx.world_map.clone() else { return Ok(()) };
+    for (slot, name) in TILE_COPIED {
+        let entry = cx.guests[&format!("copy:{name}")].entry();
+        cx.st.write32(m.vtable + slot, entry);
+    }
+    let held = cx.ctx.map_words.iter().find(|w| w.0 == 0).map(|w| w.1);
+    let own = held.filter(|v| cx.lay.used().iter().any(|(lo, hi)| *lo <= *v && *v + 4 * MAP_VTABLE_SLOTS <= *hi));
+    let vtable = match own {
+        Some(v) => v,
+        None => {
+            // A world's shorter one keeps what it held.
+            let words: Vec<i64> = (0..MAP_VTABLE_SLOTS)
+                .map(|k| held.and_then(|v| cx.st.read_word32(v + 4 * k)).unwrap_or_else(|| cx.rng.getrandbits(32)))
+                .collect();
+            let v = place(cx, &le_words(words))?;
+            match cx.ctx.map_words.iter_mut().find(|w| w.0 == 0) {
+                Some(w) => w.1 = v,
+                None => cx.ctx.map_words.push((0, v)),
+            }
+            v
+        }
+    };
+    for (slot, name) in MAP_COPIED {
+        let entry = cx.guests[&format!("copy:{name}")].entry();
+        cx.st.write32(vtable + slot, entry);
+    }
+    // And each city's culture level, which picks its claim's radius (claim_radii's, 1 to 6: a new city's 1 and the
+    // recompute's levels, city_founding.cpp, city_culture.cpp), and its culture by player, which a claim weighs (its
+    // owner's, the others' none as its set-up clears them), where its own placement holds them and no world gave them;
+    // its founding date, which a claim of equal culture weighs next (stronger_claim, game.cpp's compare_founding), a
+    // date as a city's (date); its owner in the game (a player that leaves the game has its cities razed: player_end.cpp's
+    // check_elimination), which a goody hut on a tile the recompute gives it divides by (player_hut_outcome, 0x0055ba17).
+    let game = cx.places["game"];
+    let mut owners = 0;
+    for city in civ3_gen_units::finds::list_items(cx, "city_list") {
+        let own = |cx: &Cx, at: i64, n: i64| cx.lay.used().iter().any(|(lo, hi)| *lo <= city && at + n <= *hi);
+        let at = city + CITY_LEVEL;
+        if own(cx, at, 4) && !cx.st.contains_write(at) {
+            let v = cx.rng.choice(&[1, 1, 2, 3, 4, 6]);
+            cx.st.write32(at, v);
+        }
+        let at = city + CITY_FOUNDED + DATE_UNIT;
+        if own(cx, at, 16) && (0..16).all(|k| !cx.st.contains_write(at + k)) {
+            let d = date(cx.rng, None);
+            cx.st.write(at, &d);
+        }
+        let owner = cx.st.read_written(city + CITY_OWNER, 1).map(|b| i64::from(b[0]));
+        if let Some(o) = owner.filter(|o| *o < 32) {
+            owners |= 1 << o;
+            for k in 0..32 {
+                let at = city + CITY_CULTURE + 4 * k;
+                if own(cx, at, 4) && !cx.st.contains_write(at) {
+                    let v = if k == o { cx.rng.choice(&[0, 3, 10, 100, 1000]) } else { 0 };
+                    cx.st.write32(at, v);
+                }
+            }
+        }
+    }
+    if let Some(bits) = cx.st.read_word32(game + invariants::GAME_PLAYER_BITS) {
+        cx.st.write32(game + invariants::GAME_PLAYER_BITS, bits | owners | 1);
+    }
+    // And every player's wars, which the recompute asks of each player in the game (player.h's at_war, 0xd30): as its
+    // start leaves them where no world gave them, at war only between the barbarians and the others
+    // (player_start.cpp's reset_relations), at the players and their copy.
+    let players = cx.places["players"];
+    let war_copy = cx.places.get("players_at_war").copied();
+    for i in 0..32 {
+        for j in 0..32 {
+            let at = players + invariants::PLAYER_SIZE * i + 0xD30 + j;
+            if !cx.st.contains_write(at) {
+                let v = u8::from((i == 0 || j == 0) && i != j);
+                cx.st.write(at, &[v]);
+                if let Some(g) = war_copy {
+                    cx.st.write(g + invariants::PLAYER_SIZE * i + j, &[v]);
+                }
+            }
+        }
+    }
+    // And every player's culture total, which the claims and the holes compare (the players' culture at 0x181c).
+    for k in 0..32 {
+        let at = players + invariants::PLAYER_SIZE * k + 0x181C + 0x20;
+        if !cx.st.contains_write(at) {
+            let v = cx.rng.choice(&[0, 3, 100, 1000]);
+            cx.st.write32(at, v);
+            if let Some(&g) = cx.places.get("players_culture") {
+                cx.st.write32(g + invariants::PLAYER_SIZE * k + 0x20, v);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The claim-map (the module's doc): the map's address.
@@ -637,6 +739,8 @@ pub fn module() -> Module {
         looping: Some(Loop::First(FIRST)),
         value: Some(value),
         copies: vec![CopyRule { slot: "territory", names: COPIED, bases: COPYING }],
+        // Before the map global's words last go to its value (make_args' map_words, after file_browser).
+        hooks: vec![Hook { slot: "file_browser", when: |_, _| true, run: borders_world }],
         ..Module::default()
     }
 }

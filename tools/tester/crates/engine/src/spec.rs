@@ -168,6 +168,8 @@ pub struct Allow {
     pub known_fill: bool,
     pub fill_stores: Vec<u32>,
     pub calls: Calls,
+    /// Allowances of memory ranges that hold besides this one, each where its own conditions do (g lines).
+    pub guards: Vec<Allow>,
 }
 
 #[derive(Clone, Default, PartialEq, Eq, Debug)]
@@ -321,6 +323,17 @@ pub fn head_line(t: &mut Test, tag: &str, f: &[&str], line: &str) -> bool {
             t.copies.push(c);
         }
         "C" => t.sw_mask = hx(word(0)) as u16,
+        // A guard (known::ALSO): its ranges and conditions are the m and c lines after a g.
+        "g" => t.variants.last_mut().unwrap().allow.guards.push(Allow::default()),
+        "gm" | "gc" => {
+            let v = t.variants.last_mut().unwrap();
+            let mut guard = v.allow.guards.pop().unwrap_or_else(|| die(format!("a {tag} line before its g: {line}")));
+            std::mem::swap(&mut v.allow, &mut guard);
+            head_line(t, &tag[1..], f, line);
+            let v = t.variants.last_mut().unwrap();
+            std::mem::swap(&mut v.allow, &mut guard);
+            v.allow.guards.push(guard);
+        }
         "A" => {
             let a = &mut t.variants.last_mut().unwrap().allow;
             a.kinds = hx(word(0)) as u32;

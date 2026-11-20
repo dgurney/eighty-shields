@@ -136,9 +136,11 @@ pub fn make_tests(o: &Options, programs: &[Program], suite: Option<&dyn Override
     }
     let mut tests = link_variants(tests, &keep);
     let found = par_map(tests.len(), o.jobs, |k| known::match_(&tests[k].group, &tests[k].desc));
-    for (k, t) in tests.iter_mut().enumerate() {
+    let also = par_map(tests.len(), o.jobs, |k| known::also(&tests[k].group, &tests[k].desc));
+    for (k, (t, also)) in tests.iter_mut().zip(also).enumerate() {
         t.tid = k;
         t.known = found[k];
+        t.also = also;
     }
     Made { tests, forms, untested }
 }

@@ -383,7 +383,11 @@ fn game_stubs_0_1(t: &mut Tables) {
     // the moves left, whose results some of the originals drop, run as they
     // are: they read only.
     t.game("map_river_defence_bonus", g(4, rl(&["and eax, 0xff", "ret"])).game());
-    t.game("unit_army_bonus", g(1, rl(&["and eax, 0x1f", "ret 4"])).this().game());
+    // An army's bonus, of its members on its tile (units::army_bonus): none for a unit that is neither an army (its
+    // type's ability 0x12) nor in one (its container, -1), as the function returns; the queue's else.
+    t.game("unit_army_bonus", g(1, rl(&["cmp dword ptr [ecx+0x60], -1", "jne 1f", "mov edx, dword ptr [ecx+0x40]",
+        "imul edx, edx, 0x138", "add edx, dword ptr [{scenario_unit_types}]", "test dword ptr [edx+0x88], 0x40000", "jnz 1f",
+        "xor eax, eax", "ret 4", "1:", "and eax, 0x1f", "ret 4"])).this().game());
     // The preferences mostly show the battles of the unit class (0x400), which
     // the bombard's animation needs.
     // A fighter's animation choices read the same preferences throughout
@@ -415,12 +419,6 @@ fn game_stubs_0_1(t: &mut Tables) {
         .this().game());
     t.game("unit_check_bombard_target", g(2, rl(&["ret 8"])).this().game());
     t.game("unit_bombard_tile", g(2, rl(&["ret 8"])).this().game());
-    t.game("city_destroy_building", g(1, rl(&["ret 4"])).this().game());
-    t.game("city_remove_population", g(3, rl(&[
-        &format!("cmp dword ptr [{:#x}], {:#x}", population::POPULATION_MARK, population::POPULATION_MAGIC), "jne 6f",
-        "push eax", "mov eax, dword ptr [esp+8]", "sub dword ptr [ecx+0x138], eax", "jns 7f", "mov dword ptr [ecx+0x138], 0", "7:",
-        "pop eax", "6:", "ret 12",
-    ])).this().game());
     t.game("city_bombard_defence", g(0, rl(&["ret"])).this().game());
     t.game("city_naval_bombard_defence", g(0, rl(&["ret"])).this().game());
     t.game("city_bombard_building", g(1, cat(&[&RESULT, &NONE_DESTROYED, &l(&["ret 4"])])).this().game());
@@ -546,7 +544,6 @@ fn game_stubs_0_3(t: &mut Tables) {
         "mov edx, dword ptr [esp+8]", "mov dword ptr [eax+0x24], edx", "mov edx, dword ptr [esp+12]",
         "mov dword ptr [eax+0x28], edx", "5:", "ret 32"])])).this().game());
     t.game("city_unit_experience", g(1, rl(&["ret 4"])).this().game());
-    t.game("city_raze", g(2, rl(&["ret 8"])).this().game());
     // A unit deleted through its list item (its slot 0, 0x1c into it), whose own test is unit_delete's.
     t.game("unit_delete", g(1, rl(&["ret 4"])).this().game());
     // The city screen after its city drafted, which the draft calls where the screen is shown.
@@ -555,18 +552,39 @@ fn game_stubs_0_3(t: &mut Tables) {
     // sets al alone). A player's elimination (civ3/game/player_end.cpp),
     // whose game's players a razed or taken city's landmasses are recomputed
     // over next (city_raze.cpp, city_capture.cpp), the one thing of it its
-    // callers read: never the barbarians'; a player already out of the
-    // game's players is out (true) at once; one of a city stays (false) at
-    // once where not forced (its third argument) outside a regicide game (the
-    // game's flags 0x1800, player_end.cpp:136-139); else as the queue's bit 0
-    // says, the player out of the game's players (true), which it is after
-    // every elimination, or staying (false).
+    // callers read, decided as the function decides it (player_end.cpp:133-150):
+    // never the barbarians'; a player already out of the game's players is
+    // out (true) at once; where not forced (its third argument), one of a
+    // city stays (false) outside a regicide game (the game's flags 0x1800),
+    // and one of a unit whose type founds cities (worker actions bit 1),
+    // or in a regicide game of a king (ability 0x1d), stays. A king in an
+    // army is a unit of the army's owner itself, as units board only their
+    // owner's (unit_moves.cpp's select_transport), so the scan of the
+    // player's units finds it as the function's has_ability of the army
+    // would. The rest end the player, out of the game's players (true), but
+    // where an AI's new start may follow (player_end.cpp:199: not a person's,
+    // a landmass given, not started again before, a game of new starts,
+    // 0x80), which a free site of its landmass decides, as the queue's bit 0
+    // says: out (true), or started again and still in (false).
     t.game("player_check_elimination", g(3, cat(&[&l(&["cmp dword ptr [ecx+0x1c], 0", "jne 1f", "xor eax, eax", "ret 12", "1:",
         "push edx", "mov edx, dword ptr [ecx+0x1c]", "and edx, 31", "bt dword ptr [{game}+0x68], edx", "pop edx", "jc 3f",
-        "mov eax, 1", "ret 12", "3:", "cmp byte ptr [esp+12], 0", "jne 4f", "test dword ptr [{game}+0x24], 0x1800", "jnz 4f",
-        "cmp dword ptr [ecx+0x194], 0", "jle 4f", "xor eax, eax", "ret 12", "4:"]),
-        &RESULT, &l(&["and eax, 1", "jz 2f", "push edx", "mov edx, dword ptr [ecx+0x1c]", "and edx, 31",
-        "btr dword ptr [{game}+0x68], edx", "pop edx", "2:", "ret 12"])])).this().game().bytes(&[2]));
+        "mov eax, 1", "ret 12", "3:", "cmp byte ptr [esp+12], 0", "jne 4f", "test dword ptr [{game}+0x24], 0x1800", "jnz 30f",
+        "cmp dword ptr [ecx+0x194], 0", "jle 30f", "xor eax, eax", "ret 12",
+        "30:", "push ebx", "push esi", "push edi", "mov esi, dword ptr [{unit_list}+4]", "test esi, esi", "jz 38f",
+        "mov edi, dword ptr [{unit_list}+0x10]", "xor ebx, ebx",
+        "31:", "cmp ebx, edi", "jg 38f", "mov eax, dword ptr [esi+ebx*8+4]", "test eax, eax", "jz 37f",
+        "mov edx, dword ptr [eax+0x18]", "cmp edx, dword ptr [ecx+0x1c]", "jne 37f",
+        "mov edx, dword ptr [eax+0x24]", "imul edx, edx, 0x138", "add edx, dword ptr [{scenario_unit_types}]",
+        "test dword ptr [{game}+0x24], 0x1800", "jz 32f", "test dword ptr [edx+0x88], 0x20000000", "jnz 39f", "jmp 37f",
+        "32:", "test dword ptr [edx+0xb0], 2", "jnz 39f",
+        "37:", "inc ebx", "jmp 31b",
+        "39:", "pop edi", "pop esi", "pop ebx", "xor eax, eax", "ret 12",
+        "38:", "pop edi", "pop esi", "pop ebx", "4:"]),
+        &RESULT, &l(&["push edx", "mov edx, dword ptr [ecx+0x1c]", "and edx, 31", "bt dword ptr [{game}+0x64], edx", "pop edx",
+        "jc 5f", "cmp dword ptr [esp+4], -1", "je 5f", "test dword ptr [ecx+0x40], 2", "jnz 5f",
+        "test dword ptr [{game}+0x24], 0x80", "jz 5f", "test eax, 1", "jz 6f",
+        "5:", "push edx", "mov edx, dword ptr [ecx+0x1c]", "and edx, 31", "btr dword ptr [{game}+0x68], edx", "pop edx",
+        "mov eax, 1", "ret 12", "6:", "xor eax, eax", "ret 12"])])).this().game().bytes(&[2]));
     t.game("unit_check_rebase_target", g(2, rl(&["ret 8"])).this().game());
     // What a tile that changes hands calls of what is on it, the trade
     // network's recomputations after the borders change, and the path search
@@ -634,6 +652,34 @@ fn game_stubs_0_3(t: &mut Tables) {
     t.game("mp_send_attack", g(4, rl(&["ret 16"])).this().game());
 }
 
+/// Code that answers 0 (eax) for a site of [esp+4] and [esp+8] with a city within two tiles of it, in a world's map
+/// (marks::tutorial::MAP_WORLD_AT), and returns then: the tiles of map::neighbor_offset's rings 0 to 2 (dx and dy of
+/// |dx| + |dy| up to 4, x + y even), each wrapped where the map wraps (map::wrap_x and wrap_y: once, by the width or
+/// the height) and skipped off the map, at the map's index of it (ai_city_sites.cpp's index_of, its tile or the dummy
+/// past the tiles, map::tile).
+fn site_city() -> Vec<String> {
+    l(&[&format!("cmp dword ptr [{:#x}], {:#x}", tutorial::MAP_WORLD_AT, tutorial::MAP_WORLD), "jne 83f",
+        "push ebx", "push esi", "push edi", "push ebp", "push ecx", "push edx", "mov esi, -4", "71:", "mov edi, -4", "72:",
+        "mov ebx, edi", "test ebx, ebx", "jge 84f", "neg ebx", "84:", "mov ebp, esi", "test ebp, ebp", "jge 85f", "neg ebp",
+        "85:", "add ebx, ebp", "cmp ebx, 4",
+        "jg 74f", "mov ebx, edi", "add ebx, esi", "test ebx, 1", "jnz 74f",
+        "mov ebx, dword ptr [esp+28]", "add ebx, edi", "test dword ptr [{map}+0x1f0], 1", "jz 75f", "test ebx, ebx", "jge 76f",
+        "add ebx, dword ptr [{map}+0x168]", "jmp 75f", "76:", "cmp ebx, dword ptr [{map}+0x168]", "jl 75f",
+        "sub ebx, dword ptr [{map}+0x168]", "75:",
+        "mov ebp, dword ptr [esp+32]", "add ebp, esi", "test dword ptr [{map}+0x1f0], 2", "jz 77f", "test ebp, ebp", "jge 78f",
+        "add ebp, dword ptr [{map}+0x154]", "jmp 77f", "78:", "cmp ebp, dword ptr [{map}+0x154]", "jl 77f",
+        "sub ebp, dword ptr [{map}+0x154]", "77:",
+        "test ebx, ebx", "jl 74f", "cmp ebx, dword ptr [{map}+0x168]", "jge 74f", "test ebp, ebp", "jl 74f",
+        "cmp ebp, dword ptr [{map}+0x154]", "jge 74f",
+        "mov ecx, dword ptr [{map}+0x168]", "sar ecx, 1", "imul ecx, ebp", "and ebx, 0xffff", "shr ebx, 1", "add ecx, ebx",
+        "and ecx, 0xffff", "mov edx, dword ptr [{map}+0x148]", "test edx, edx", "jz 79f", "movzx ebx, word ptr [{map}+0x40]",
+        "cmp ecx, ebx", "jge 79f", "mov ecx, dword ptr [edx+ecx*4]", "jmp 80f", "79:", "mov ecx, {dummy_tile}", "80:",
+        "cmp word ptr [ecx+0x1a], -1", "jne 81f",
+        "74:", "inc edi", "cmp edi, 4", "jle 72b", "inc esi", "cmp esi, 4", "jle 71b", "jmp 82f",
+        "81:", "xor eax, eax", "pop edx", "pop ecx", "pop ebp", "pop edi", "pop esi", "pop ebx", "ret 20",
+        "82:", "pop edx", "pop ecx", "pop ebp", "pop edi", "pop esi", "pop ebx", "83:"])
+}
+
 fn game_stubs_0_4(t: &mut Tables) {
     t.game("mp_fight", g(1, rl(&["ret 4"])).this().game());
     t.game("main_screen_redraw_explored_tile", g(2, rl(&["ret 8"])).this().game());
@@ -660,9 +706,8 @@ fn game_stubs_0_4(t: &mut Tables) {
     // What units' finds call (civ3/game/unit_finds.cpp): the main screen's
     // drawing of a tile and its hut message (cdecl, of 6 to 8 arguments,
     // of which the log keeps the first 6, which every call has), the map's
-    // resource counts, the game's test of a city's site, a player's new city
-    // (none, or the world's HUT_CITY), the unit a hut gives and a tech's
-    // depth, the network game's messages of a city and of a capture, the
+    // resource counts, the game's test of a city's site, the unit a hut
+    // gives and a tech's depth, the network game's messages of a city and of a capture, the
     // map's direction between places, a city's new people and an
     // animation's art.
     t.game("main_screen_draw_tile", g(4, rl(&["ret 16"])).this().game());
@@ -670,18 +715,13 @@ fn game_stubs_0_4(t: &mut Tables) {
     t.game("map_resource_count", g(1, rl(&["ret 4"])).this().game());
     t.game("map_set_resource_count", g(2, rl(&["ret 8"])).this().game());
     // A site's value, and its counts written to its record (the fifth argument) where a world gives them
-    // (marks::tutorial::SITE_COUNTS).
-    t.game("game_city_site_value", g(5, cat(&[&RESULT, &l(&["push esi", "push edi", "push ecx",
+    // (marks::tutorial::SITE_COUNTS); 0 where a city is within two tiles of the site, as the function's first look
+    // around it gives (civ3/game/ai_city_sites.cpp's city_site_value: the 25 tiles of rings 0 to 2, each place
+    // wrapped by the map's flags, those off the map skipped, a city by the tile's get_city, its +0x1a).
+    t.game("game_city_site_value", g(5, cat(&[&RESULT, &site_city(), &l(&["push esi", "push edi", "push ecx",
         &format!("mov esi, dword ptr [{:#x}]", tutorial::SITE_COUNTS), "test esi, esi", "jz 9f",
         "mov edi, dword ptr [esp+32]", "test edi, edi", "jz 9f", "mov ecx, 11", "cld", "rep movsd", "9:", "pop ecx",
         "pop edi", "pop esi", "ret 20"])])).this().game());
-    // A new city: none, or the world's (HUT_CITY) where it gives one, as bit 0 of the queue's value says, or always
-    // where the world says the game makes it (CITY_MADE); placed at (x, y), as the game's (city_founding.cpp).
-    t.game("player_create_city", g(6, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jz 4f",
-        &format!("cmp dword ptr [{:#x}], {:#x}", unit_move::CITY_MADE, unit_move::CITY_MADE_MARK), "jne 5f", "4:"]),
-        &world_object(unit_move::HUT_CITY), &l(&["test eax, eax", "jz 5f", "push edx", "mov edx, dword ptr [esp+8]",
-        "mov word ptr [eax+0x24], dx", "mov edx, dword ptr [esp+12]", "mov word ptr [eax+0x26], dx", "pop edx", "5:",
-        "ret 24"])])).this().game());
     t.game("player_tech_chain_depth", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_send_city", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_send_city_owner", g(2, rl(&["ret 8"])).this().game());
@@ -696,7 +736,15 @@ fn game_stubs_0_4(t: &mut Tables) {
     // to a city, the makers of an airbase (its trade
     // net's flag a byte), a radar tower and an outpost, and their objects'
     // constructors, which return the object, and placements.
-    t.game("unit_set_worker_animation", g(2, rl(&["ret 8"])).this().game());
+    // A worker's animation for its job (0x004068e0): its kind (the job's by the function's table, 1 past 12),
+    // unchanged where it is the unit's already (+0x2a0); else, but while the unit moves (+0x24d), the kind set and its
+    // first frame drawn from rand.
+    t.game("unit_set_worker_animation", g(2, cat(&[&l(&["mov edx, dword ptr [esp+8]", "mov eax, 1", "cmp edx, 12", "ja 9f",
+        "mov eax, 0xe", "test edx, edx", "je 9f", "mov eax, 0xf", "cmp edx, 1", "je 9f", "cmp edx, 8", "je 9f",
+        "mov eax, 0xb", "cmp edx, 2", "je 9f", "cmp edx, 12", "je 9f", "mov eax, 0xd", "cmp edx, 3", "je 9f", "cmp edx, 4",
+        "je 9f", "mov eax, 0x12", "cmp edx, 5", "je 9f", "mov eax, 0x11", "cmp edx, 6", "je 9f", "mov eax, 0x10", "cmp edx, 7",
+        "je 9f", "mov eax, 1", "9:", "mov edx, dword ptr [esp+4]", "cmp dword ptr [edx+0x2a0], eax", "je 8f",
+        "cmp byte ptr [edx+0x24d], 0", "jne 8f", "mov dword ptr [edx+0x2a0], eax"]), &rand_draw(), &l(&["8:", "ret 8"])])).this().game());
     t.game("unit_clear_worker_animation", g(1, rl(&["ret 4"])).this().game());
     t.game("tile_mining_bonus", g(0, rl(&["ret"])).this().game());
     t.game("tile_road_bonus", g(0, rl(&["ret"])).this().game());
@@ -753,23 +801,8 @@ fn game_stubs_0_5(t: &mut Tables) {
     // (city_queries.cpp, requires_improvement_to_grow), most of a game's: none for an odd result.
     t.game("city_requires_improvement_to_grow", g(0, rl(&["test al, 1", "jz 5f", "or eax, -1", "5:", "ret"])).this().game());
     t.game("city_count_improvements_with_flag", g(1, rl(&["ret 4"])).this().game());
-    // What the founding of a city calls (city_founding.cpp): a new city's
-    // set-up (its flag of the borders a byte), the addition of an
-    // improvement, the borders' recomputation, the map view's refresh of
-    // the tiles around a place and the trade net's news of a city; and the
-    // city's base's constructor, which copies a byte of its frame that
-    // nothing writes into the timers' allocator, which
-    // nothing reads, from code below create_city's that is the original's
-    // on one side and hand-written on the other.
-    t.game("city_base_construct", g(0, l(&["mov eax, ecx", "ret"])).this().game());
-    // The set-up's stub sets the new city's id, place and owner from its
-    // arguments as the set-up does, which create_city reads of it after.
-    t.game("city_set_up", g(7, cat(&[&l(&["mov eax, dword ptr [esp+4]", "mov dword ptr [ecx+0x20], eax",
-        "mov eax, dword ptr [esp+8]", "mov word ptr [ecx+0x24], ax", "mov eax, dword ptr [esp+12]",
-        "mov word ptr [ecx+0x26], ax", "mov eax, dword ptr [esp+16]", "mov byte ptr [ecx+0x28], al"]), &RESULT,
-        &l(&["ret 28"])])).this().game().bytes(&[6]));
-    t.game("city_add_or_remove_improvement", g(3, rl(&["ret 12"])).this().game());
-    t.game("territory_recompute_borders", g(0, rl(&["ret"])).this().game());
+    // What the founding of a city calls (city_founding.cpp): the map view's
+    // refresh of the tiles around a place and the trade net's news of a city.
     t.game("map_view_refresh", g(3, rl(&["ret 12"])).this().game());
     t.game("trade_net_add_city", g(1, rl(&["ret 4"])).this().game());
     // What the taking of a city calls (city_capture.cpp): its new order,

@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 
 mod table;
 
-pub use table::KNOWN;
+pub use table::{ALSO, KNOWN};
 
 pub const REGS: i64 = 1;
 pub const MEM: i64 = 2;
@@ -190,6 +190,43 @@ pub fn match_(group: &str, desc: &str) -> Option<&'static Known> {
     compiled().iter().position(|r| r.search(&s)).map(|k| &KNOWN[k])
 }
 
+/// The known differences that hold alongside the test's own entry (ALSO): every one that matches
+/// "<group> | <desc>", each where its own conditions hold.
+pub fn also(group: &str, desc: &str) -> Vec<&'static Known> {
+    static ALL: OnceLock<Vec<Regex>> = OnceLock::new();
+    let all = ALL.get_or_init(|| ALSO.iter().map(|k| Regex::new(k.pattern)).collect());
+    let s = format!("{group} | {desc}");
+    all.iter().zip(ALSO).filter(|(r, _)| r.search(&s)).map(|(_, k)| k).collect()
+}
+
+/// An ALSO entry allows memory ranges where its conditions hold, and nothing else: the driver adds
+/// its ranges to those of the test's own entry (or to none) in the states where they hold.
+pub fn validate_also(a: &Allow) {
+    let only_ranges = a.kinds == 0 && a.fsw == 0 && a.st.is_empty() && a.mem.is_empty() && a.calls.is_empty() && a.regs.is_empty()
+        && a.reg_bits.is_empty() && !a.stub_traces && a.initial.is_empty() && a.within.is_empty() && !a.known_fill
+        && a.fill_stores.is_empty();
+    assert!(only_ranges && !a.ranges.is_empty(), "an ALSO entry allows memory ranges where its conditions hold, and nothing else");
+}
+
+/// An ALSO entry's spec lines: "g", then its ranges' and conditions' lines, each with a "g" before it.
+pub fn guard_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> Vec<String> {
+    validate_also(a);
+    if !also_possible(a, copies) {
+        return Vec::new();
+    }
+    let mut out = vec!["g".to_owned()];
+    let ranges = spec_lines(&Allow { when: &[], ..*a }, places, copies);
+    out.extend(ranges.into_iter().filter(|l| l.starts_with("m ")).map(|l| format!("g{l}")));
+    for r in a.when.iter().filter(|r| ran_possible(r, copies)) {
+        for (all, starts, none) in ran_choices(r, copies) {
+            let words: Vec<String> = all.iter().map(|x| format!("{x:x}")).chain(starts.iter().map(|x| format!("={x:x}"))).collect();
+            let none: Vec<String> = none.iter().map(|x| format!("{x:x}")).collect();
+            out.push(format!("gc {} / {}", words.join(" "), none.join(" ")));
+        }
+    }
+    out
+}
+
 fn reg_index(name: &str) -> usize {
     REG_NAMES.iter().position(|r| *r == name).unwrap_or_else(|| panic!("no register {name}"))
 }
@@ -215,6 +252,18 @@ pub fn call_words(c: &Call, places: &HashMap<String, i64>) -> Vec<i64> {
     }
     words.extend_from_slice(c.args);
     words.iter().map(|w| w & M32).collect()
+}
+
+/// Whether the test's code has a copy of each address a precondition needs run: one without can hold in no state.
+pub fn ran_possible(r: &Ran, copies: &[Snip]) -> bool {
+    r.all.iter().chain(r.starts.iter()).all(|g| {
+        copies.iter().any(|s| s.copy_of.is_some_and(|(lo, _, size)| lo <= *g && *g < lo + size))
+    })
+}
+
+/// An ALSO entry that can hold in the test: one of its preconditions possible in its code, or none needed.
+pub fn also_possible(a: &Allow, copies: &[Snip]) -> bool {
+    a.when.is_empty() || a.when.iter().any(|r| ran_possible(r, copies))
 }
 
 /// A precondition in the test's code: any copy may be the one the state runs, so one

@@ -72,8 +72,9 @@ fn limits_of(name: &str) -> Option<(i64, i64)> {
         "territory_recompute_borders" | "scenario_start_locations_from_tiles" | "map_place_scenario_start_locations" => (0x1000000, 30),
         // The bombers' AI, which weighs each tile of its operational range, up to real
         // games' 16 (a square of 33 tiles a side), by its bombardment value and the
-        // enemies' air danger there (unit_move.rs).
-        "unit_ai_air_bombard" => (0x1000000, 30),
+        // enemies' air danger there (unit_move.rs), and the air defence's, whose bomber
+        // strikes the best of those tiles where no base is better (ai_fleet.cpp).
+        "unit_ai_air_bombard" | "unit_ai_air_defence" => (0x1000000, 30),
         // The explosions' shade tables, which fill 15 to 31 tables of 32768 colours,
         // asking jgl's pixel format twice for each (0x0062c090).
         "shade_tables_make" => (0x8000000, 120),
@@ -781,8 +782,15 @@ fn module_tests(g: &mut Gen, pattern: Option<&Regex>, tests: &mut Vec<Test>, unt
             continue;
         }
         let path = if is_game { g.toml_path.clone() } else { g.test_toml_path.clone() };
-        let made = override_tests(g, &ov, &path);
+        let made = override_tests(g, &ov, &path, false);
         add(tests, made);
+        // Its crash test: states of crash_args, on which the original crashes, each of which must trap on both sides
+        // as it does (Test::traps).
+        if !ov.crash_args.is_empty() {
+            let crashing = Override { args: ov.crash_args.clone(), crash_args: Vec::new(), ..ov.clone() };
+            let made = override_tests(g, &crashing, &path, true);
+            add(tests, made);
+        }
     }
 }
 
@@ -983,7 +991,9 @@ pub fn copied_methods<'r>(
     (table, tiles, slots)
 }
 
-fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
+/// The tests of `ov`, or with `crash` of its crash_args' states (its args here), each of which must trap.
+fn override_tests(g: &mut Gen, ov: &Override, path: &Path, crash: bool) -> Vec<Test> {
+    let tag = if crash { "_crash" } else { "" };
     let (reg, tables, prog) = (g.reg, g.tables, g.prog);
     let (named_places, all_names, noreturn) = (g.named_places.clone(), g.all_names.clone(), g.noreturn.clone());
     let (named_places, all_names, noreturn) = (&*named_places, &*all_names, &noreturn);
@@ -995,7 +1005,7 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
     let entries = |names: &[&str]| -> Vec<i64> { names.iter().map(|n| *all_names.get(*n).unwrap_or_else(|| panic!("override {}: no function {n}", ov.name))).collect() };
     let (table, tile_slots, slots) = copied_methods(reg, &|base| has(&|k| k.base == base));
     let (table, tile_methods) = (entries(&table), entries(&tile_slots));
-    let slot_methods: Vec<(&'static str, &Vec<&'static str>, Vec<i64>)> =
+    let mut slot_methods: Vec<(&'static str, &Vec<&'static str>, Vec<i64>)> =
         slots.into_iter().map(|(slot, names, on)| (slot, names, if on { entries(names) } else { Vec::new() })).collect();
     let mut roots = vec![va];
     let mut seen: HashSet<i64> = roots.iter().copied().collect();
@@ -1004,7 +1014,20 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
             roots.push(*f);
         }
     }
-    let p = g.prepare(&roots, &ov.name, &ov.globals, &[]);
+    let mut p = g.prepare(&roots, &ov.name, &ov.globals, &[]);
+    // The territory's methods (the map's tile lookups and the tiles' setters, which it calls through their vtables)
+    // where the copies recompute the borders though no kind asked for them (gen-cities' territory borders_world).
+    if let Some(borders) = all_names.get("territory_recompute_borders").copied()
+        && p.copied.contains(&borders)
+        && let Some(s) = slot_methods.iter_mut().find(|s| s.0 == "territory" && s.2.is_empty())
+    {
+        s.2 = entries(s.1);
+        let added: Vec<i64> = s.2.iter().copied().filter(|f| seen.insert(*f)).collect();
+        if !added.is_empty() {
+            roots.extend(added);
+            p = g.prepare(&roots, &ov.name, &ov.globals, &[]);
+        }
+    }
     // The stubs its copies reach, for the report (#394): a root is copied, not stubbed.
     let calls = targets(g.function(va));
     let reached_stubs: Vec<(u32, bool)> =
@@ -1043,6 +1066,23 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
     if all_names.get("player_unlock_technology").is_some_and(|f| p.copied.contains(f)) {
         wanted.extend(civ3_gen_stubs::marks::unit_move::UNLOCK_GUESTS);
     }
+    // A civilization's adjective and noun, where its copies raze a city (gen-moves' raze_answers).
+    if all_names.get("city_raze").is_some_and(|f| p.copied.contains(f)) {
+        wanted.extend(civ3_gen_stubs::marks::unit_move::RAZE_GUESTS);
+    }
+    // A city's citizens put to work again, where its copies remove some or found a city (gen-moves' population_answers).
+    if ["city_remove_population", "player_create_city"].iter().any(|n| all_names.get(*n).is_some_and(|f| p.copied.contains(f))) {
+        wanted.extend(civ3_gen_stubs::marks::unit_move::POPULATION_GUESTS);
+    }
+    // The new city's methods that a founding's set-up calls, where its copies found one (gen-moves' founding_world).
+    if all_names.get("player_create_city").is_some_and(|f| p.copied.contains(f)) {
+        wanted.extend(civ3_gen_stubs::marks::unit_move::FOUNDING_GUESTS);
+    }
+    // The owners' hashes of the buildings that cost them nothing, where its copies add or remove one (gen-cities'
+    // improvement_world).
+    if all_names.get("city_add_or_remove_improvement").is_some_and(|f| p.copied.contains(f)) {
+        wanted.extend(civ3_gen_stubs::marks::unit_move::IMPROVEMENT_GUESTS);
+    }
     wanted.sort_unstable();
     wanted.dedup();
     let mut callbacks: Vec<(&'static str, Snip)> = Vec::with_capacity(wanted.len());
@@ -1062,7 +1102,7 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
     // The indirect calls of its copies whose callers read their results, where a generic
     // callback must not be reached.
     let sites: Vec<(i64, Snip)> = p.copied.iter().map(|f| (*f, g.copies.get(&-f).unwrap_or_else(|| &g.copies[f]).clone())).collect();
-    let sites_table = answer_sites_table(&format!("A_{}", ov.name), &sites, &g.read_sites).share();
+    let sites_table = answer_sites_table(&format!("A_{}{tag}", ov.name), &sites, &g.read_sites).share();
     deps.push(sites_table.clone());
     // A stubbed function that calls itself (a war's allies' wars, a person's check of
     // contact through the AI's), or a callee that calls it back (the diplomacy screen's AI
@@ -1219,7 +1259,7 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
     let (args, enumerated) = make_args(reg, spec);
     // The hand-written function's test calls a copy of its own, whose entry the lifted
     // side replaces with the hand-written function.
-    let own = copy_snippet(g.exe(), va, &g.infos[&va], &format!("H_{}", ov.name), "O").share();
+    let own = copy_snippet(g.exe(), va, &g.infos[&va], &format!("H_{}{tag}", ov.name), "O").share();
     g.hand_written.insert(own.name.clone(), g.cxx(&format!("tested_{}", ov.name)));
     // A wide test's stack reaches down into the deep stack below it.
     let frame_end = ov_toml::frame_end(prog, g.function(va), ov, noreturn);
@@ -1272,7 +1312,7 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
     let mut out = Vec::with_capacity(2 * ov.precision.len());
     for bits in &ov.precision {
         let many = ov.precision.len() > 1;
-        let ret = format!("R_{}{}", original.name, if many { format!("_{bits}") } else { String::new() });
+        let ret = format!("R_{}{}{tag}", original.name, if many { format!("_{bits}") } else { String::new() });
         let mut lines = lines!["popfd"];
         lines.extend(t::save_esp(true));
         lines.push(format!("mov dword ptr [{}], offset {}", hb(SLOT_CALL), original.name));
@@ -1288,7 +1328,13 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
         // An argument in ST(0) needs ST(0) in use.
         let x87 = has_x87.then(|| x87_state(st0, 3, X87Opts { c1: false, exceptions: clears, pc: precision_control(*bits), ..X87Opts::default() }));
         let gen_ = Arc::new(StateGen { cons: vec![init.clone(), slots_con.clone(), sites_con.clone()], x87, df: false, indexed: vec![args.clone()] });
-        let at = format!(" against {}:{:08x}{}", g.exe(), ov.entry, if many { format!(" at {bits}-bit precision") } else { String::new() });
+        let at = format!(
+            " against {}:{:08x}{}{}",
+            g.exe(),
+            ov.entry,
+            if many { format!(" at {bits}-bit precision") } else { String::new() },
+            if crash { " where the original crashes" } else { "" }
+        );
         let mut test = Test::new(snip, "overrides", format!("override {}", ov.name), format!("recompiled{at}"), gen_);
         test.masks = popup_masks();
         test.gpr_masks = gpr.clone();
@@ -1297,11 +1343,17 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path) -> Vec<Test> {
         test.ret_label = ret;
         test.functions = p.copied.iter().map(|f| (g.exe(), *f as u32)).collect();
         test.stubbed = reached_stubs.clone();
-        test.state_key = format!("overrides:{}", ov.name);
+        test.state_key = format!("overrides:{}{tag}", ov.name);
+        test.traps = crash;
         test.dead = Some(dead);
         test.keeps = Some(g.keeps.clone());
         test.big = wide;
-        test.limits = limits_of(&ov.name);
+        // A test whose copies recompute the borders, a pass over the whole map, the recompute's own limits at least.
+        let borders = all_names.get("territory_recompute_borders").is_some_and(|b| p.copied.contains(b));
+        test.limits = match (limits_of(&ov.name), borders.then(|| limits_of("territory_recompute_borders")).flatten()) {
+            (Some(a), Some(b)) => Some((a.0.max(b.0), a.1.max(b.1))),
+            (a, b) => a.or(b),
+        };
         test.places = g.globals_at.clone();
         test.sw_mask = if has_x87 { X87_CONDITIONS | if clears { X87_EXCEPTIONS } else { 0 } } else { 0 };
         let mut variant = test.clone();

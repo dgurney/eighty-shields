@@ -329,8 +329,9 @@ its record, a count without its array, a pointer to garbage, an object a
 stub never built) is to be fixed, not tolerated. The report counts them by
 group and sums them by where the original stopped (the game address, from
 the copies' places), with the groups they are in. A test whose states all
-trap (`Test::traps`, a #DE that it checks) compares the trap's kind, and its
-states count as compared.
+trap (`Test::traps`, a #DE that it checks, or an entry's crash test of a crash the
+original has: `crash_args`, below) compares the trap's kind, and its states count as
+compared.
 
 ### The fill check
 
@@ -731,6 +732,15 @@ test compares exactly. TOP, the control word, the other status bits and register
 and all other memory stay exact. A state that differs otherwise fails its test,
 whatever its group shows otherwise.
 
+A test has the first entry that matches it, and besides it every entry of `known::ALSO`
+that matches: each allows memory ranges alone, in the states where its own `Ran`
+conditions hold (the spec's `g`, `gm` and `gc` lines), added to those of the test's own
+entry, or to none. They are for the bytes of an object that the functions of many tests
+make, whichever entry each test has (a founded city's teleports and its timers'
+allocator: `docs/re/departures.md`, "A new city's teleports"). A test without an
+entry of its own counts its known states under its first ALSO entry, whose counts are
+`Count::Unset`.
+
 An allowance can also require exact initial input bytes (`known::InitialBytes`),
 through a register pointer or a pointer stored at an offset from an initial
 register, such as a stack argument. Every byte condition must match in addition
@@ -974,6 +984,14 @@ and an entry's `precision` can list others (24 and 64 bits), with a pair of test
 the game's random numbers, whose product of the step and the limit 24-bit precision rounds.
 There are no demand pages, so a read past the end of the data region faults, as one into
 unmapped memory would in the game.
+
+An entry's `crash_args` gives the argument kinds of a crash test besides its tests: states
+of a corner that the game reaches and the original crashes on, a bug the rewrite keeps
+(`player_peace_value`'s war between two players without cities, `fighter_odds`' attacker
+without an attack against a defender without a defence). Every one of its states must trap
+the same way on both sides (`Test::traps`), and one that runs to its end fails it. The
+other worlds keep that corner out, by a hook where a test copies the function, so that
+their states compare outcomes ("Reachable states").
 
 ### Arguments
 

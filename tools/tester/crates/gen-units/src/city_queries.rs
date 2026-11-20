@@ -176,7 +176,7 @@ pub const CITIES: i64 = 6;
 pub const HASH_BUCKETS: i64 = 32;
 pub const HASH_MASK: i64 = 0x1F;
 // A city's status flags as real games' cities have them.
-const CITY_STATUSES: [i64; 15] = [0, 0, 1, 2, 8, 10, 16, 18, 20, 24, 32, 33, 34, 40, 42];
+pub const CITY_STATUSES: [i64; 15] = [0, 0, 1, 2, 8, 10, 16, 18, 20, 24, 32, 33, 34, 40, 42];
 // The bitmap's room before it, its bytes with those a bit index of 0x800 reaches, and its own 256
 // bits after its DataIO, which the state draws, with their counts (city.h's Bitmap; the room and the
 // DataIO are the driver's fill).

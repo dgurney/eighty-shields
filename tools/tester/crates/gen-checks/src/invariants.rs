@@ -82,6 +82,8 @@ pub const TILE_RESOURCE: i64 = 0x08;
 // id_list.h's IdList, and the objects' fields: the list's slots hold their
 // list-item base; an object's id is its slot (unit.h, city.h).
 pub const LIST_SLOTS: i64 = 0x04;
+pub const LIST_FREE_HEAD: i64 = 0x08;
+pub const LIST_FREE_COUNT: i64 = 0x0C;
 pub const LIST_LAST: i64 = 0x10;
 pub const LIST_CAPACITY: i64 = 0x14;
 pub const ITEM_BASE: i64 = 0x1C;
@@ -454,7 +456,8 @@ fn unit_record(w: &World, u: i64, who: Arguments) -> GenResult {
 
 fn city_record(w: &World, c: i64, who: Arguments) -> GenResult {
     if let Some(owner) = w.u8(c + CITY_OWNER) {
-        if owner >= PLAYERS as i64 {
+        // The barbarians hold no city (no_barbarian_cities).
+        if owner == 0 || owner >= PLAYERS as i64 {
             return Err(invalid("city-owner", format_args!("{who}'s owner is {owner}")));
         }
     }
@@ -657,6 +660,29 @@ pub fn settle(st: &mut State, places: &Places, mem: &mut Memory) {
             st.write_le(game + GAME_HUMAN_PLAYERS, humans & bits & !1, 4);
         }
     }
+    // The city list's capacity at least its slots up to the last (id_list.h: its room grows before its last
+    // does), and its free slots' chain empty, where a world laid out the slots without them: a founding's insert past
+    // the last then grows the list, and its count of cities (last less the free count) is the game's.
+    if let Some(list) = places.city_list {
+        mem.sync(st);
+        let slots = mem.all.word(st, list + LIST_SLOTS, 4).filter(|s| *s != 0);
+        let last = mem.all.word(st, list + LIST_LAST, 4).map(|v| v as i32 as i64);
+        let capacity = mem.all.word(st, list + LIST_CAPACITY, 4).map(|v| v as i32 as i64);
+        if let (Some(_), Some(last)) = (slots, last) {
+            if capacity.is_none_or(|n| n <= last) {
+                st.write_le(list + LIST_CAPACITY, last + 1, 4);
+            }
+            if mem.all.word(st, list + LIST_FREE_HEAD, 4).is_none() && mem.all.word(st, list + LIST_FREE_COUNT, 4).is_none() {
+                st.write_le(list + LIST_FREE_HEAD, -1, 4);
+                st.write_le(list + LIST_FREE_COUNT, 0, 4);
+            }
+        }
+    }
+    if let Some(list) = places.city_list {
+        mem.sync(st);
+        let bits = written32(st, mem, game + GAME_PLAYER_BITS);
+        no_barbarian_cities(st, list, bits, mem);
+    }
     if let (Some(players), Some(list)) = (places.players, places.city_list) {
         mem.sync(st);
         settle_cities(st, players, list, mem);
@@ -675,11 +701,37 @@ fn written32(st: &mut State, mem: &Memory, a: i64) -> Option<i64> {
     mem.all.whole_write32(st, a).or_else(|| st.read_word32(a))
 }
 
+// No city is the barbarians' (player 0's): their captures are raids that leave
+// the city its owner's (city_capture.cpp's capture, its p.id() == 0 branch),
+// their units move by the barbarians' AI alone, which founds none (ai_units.cpp's
+// ai_dispatch and ai_barbarian), and they take no huts (unit_finds.cpp's
+// take_goody_hut). A city a world gave them, listed or named (`register`), is
+// the first other player's in the game instead, or player 1's.
+fn no_barbarian_cities(st: &mut State, a: i64, bits: Option<i64>, mem: &mut Memory) {
+    let owner = (1..PLAYERS as i64).find(|p| bits.is_some_and(|b| b >> p & 1 != 0)).unwrap_or(1);
+    let mut cities = Vec::new();
+    let slots = mem.all.word(st, a + LIST_SLOTS, 4).map(|v| v as i64).filter(|s| *s != 0);
+    let last = mem.all.word(st, a + LIST_LAST, 4).map(|v| v as i32 as i64);
+    if let (Some(slots), Some(last)) = (slots, last) {
+        for k in 0..(last + 1).min(0x10000) {
+            if let Some(item) = mem.all.word(st, slots + 8 * k + 4, 4).map(|v| v as i64).filter(|i| *i != 0) {
+                cities.push((item - ITEM_BASE) & M32);
+            }
+        }
+    }
+    cities.extend(st.objects.iter().filter(|(kind, _)| *kind == "city").map(|(_, c)| *c));
+    for c in cities {
+        if mem.all.word(st, c + CITY_OWNER, 1) == Some(0) {
+            st.write(c + CITY_OWNER, &[owner as u8]);
+        }
+    }
+}
+
 // The players' cities (`cities`), which a world of cities lists and the worlds
 // over it count and choose capitals among: a player's count is at least the
 // cities the list holds of it, and a capital that is no city of its own in the
-// list becomes its first one there, or none; a player whose count the list
-// raises from none, or whose capital the worlds left unset, has that first city
+// list becomes its first one there, or none; a player of cities in the list
+// without a capital, or whose capital the worlds left unset, has that first city
 // as its capital. A count or a capital that keeps the invariant stays the world's.
 fn settle_cities(st: &mut State, players: i64, a: i64, mem: &mut Memory) {
     const NO_OWNER: i16 = -1;
@@ -724,6 +776,16 @@ fn settle_cities(st: &mut State, players: i64, a: i64, mem: &mut Memory) {
     }
     for p in 0..PLAYERS {
         let base = players + PLAYER_SIZE * p as i64;
+        // The barbarians, who hold none (no_barbarian_cities), count none and have no capital.
+        if p == 0 {
+            if mem.all.word(st, base + PLAYER_CITY_COUNT, 4).is_some_and(|v| v != 0) {
+                st.write_le(base + PLAYER_CITY_COUNT, 0, 4);
+            }
+            if mem.all.word(st, base + PLAYER_CAPITAL, 4).is_some_and(|v| v != u32::MAX) {
+                st.write_le(base + PLAYER_CAPITAL, -1, 4);
+            }
+            continue;
+        }
         let n = mem.all.word(st, base + PLAYER_CITY_COUNT, 4).map(|v| v as i32 as i64);
         if let Some(n) = n {
             if n < held[p] + named[p] {
@@ -731,11 +793,13 @@ fn settle_cities(st: &mut State, players: i64, a: i64, mem: &mut Memory) {
             }
         }
         let capital = mem.all.word(st, base + PLAYER_CAPITAL, 4).map(|v| v as i32 as i64);
-        // A world that gave the player no cities gave it no capital either;
-        // with the cities the list holds of it, it has one, as the game moves
-        // the palace where a player loses its capital (a unit's spawn at its
-        // capital reads it whenever the player has cities).
-        if whole && capital == Some(-1) && n.is_none_or(|n| n <= 0) && first[p] != -1 {
+        // A player of cities in the list has a capital, whatever count the
+        // world gave it: a player's first city becomes its capital, a found or
+        // a capture alike (city_founding.cpp's set_up, city_capture.cpp's
+        // capture: "the taker's first city"), and the game moves the palace
+        // where a player loses its capital to its best city left (a unit's
+        // spawn at its capital reads it whenever the player has cities).
+        if whole && capital == Some(-1) && first[p] != -1 {
             st.write_le(base + PLAYER_CAPITAL, first[p], 4);
             continue;
         }

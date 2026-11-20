@@ -812,6 +812,12 @@ fn stubs_report(input: &Input) -> (String, Vec<String>) {
     (summary, lines)
 }
 
+/// A crash test's states (overrides.toml's crash_args) that the original ran to its end: each is to crash, as the
+/// original does on it, so one that does not is not the crash, and fails its test.
+fn crash_ran(t: &Test, c: &civ3_engine::results::Counts) -> u32 {
+    if t.traps && t.suite == "overrides" { c.pass + c.fail + c.known } else { 0 }
+}
+
 fn uncompared_count(t: &Test, c: &civ3_engine::results::Counts) -> u32 {
     c.inconclusive + if t.traps { 0 } else { c.trapped }
 }
@@ -847,11 +853,13 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
         let key = (t.suite, t.group.as_str());
         *groups_all.entry(key).or_default() += 1;
         if c.known != 0 {
-            *known_states.entry(t.known.expect("a known difference's test").pattern).or_default() += c.known as u64;
+            // A test without an entry of its own knows its states through an ALSO entry's.
+            let entry = t.known.or_else(|| t.also.first().copied()).expect("a known difference's test");
+            *known_states.entry(entry.pattern).or_default() += c.known as u64;
         }
         // Each test on its own: a state that differs beyond its known difference
         // fails it, whatever its group shows otherwise.
-        if c.fail != 0 || !has(t) {
+        if c.fail != 0 || !has(t) || crash_ran(t, &c) != 0 {
             s[1] += 1;
             groups_fail.entry(key).or_default().push(t);
         } else if c.pass + c.fail + c.known + if t.traps { c.trapped } else { 0 } == 0 {
@@ -997,9 +1005,9 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
     for (kn, n) in &miscounted {
         summary.push(format!("known difference in {n} states, recorded {} for the default run (known.rs): {}", kn.states.recorded(), kn.pattern));
     }
-    for kn in KNOWN {
+    for kn in KNOWN.iter().chain(civ3_gen::known::ALSO) {
         if let civ3_gen::known::Count::Unset { recorded, why } = &kn.states
-            && tests.iter().any(|t| t.known.is_some_and(|k| k.pattern == kn.pattern)) {
+            && tests.iter().any(|t| t.known.or_else(|| t.also.first().copied()).is_some_and(|k| k.pattern == kn.pattern)) {
             let n = known_states.get(kn.pattern).copied().unwrap_or(0);
             summary.push(format!("known difference in {n} states (previous sample {recorded}, count not invariant): {} -- {why}", kn.pattern));
         }
@@ -1126,7 +1134,7 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
     lines.push(String::new());
     for ((suite, g), ts) in &groups_known {
         let n: u64 = ts.iter().map(|t| counts(t).known as u64).sum();
-        lines.push(format!("known: [{suite}] {g}: {}/{} tests, {n} states -- {}", ts.len(), groups_all[&(*suite, *g)], ts[0].known.unwrap().reason));
+        lines.push(format!("known: [{suite}] {g}: {}/{} tests, {n} states -- {}", ts.len(), groups_all[&(*suite, *g)], ts[0].known.or_else(|| ts[0].also.first().copied()).expect("a known difference's test").reason));
     }
     lines.push(String::new());
     if counts_of.first().is_some_and(|c| c.0 > 0) {
@@ -1244,8 +1252,14 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
         for t in ts.iter().take(3) {
             let c = counts(t);
             lines.push(format!("### test {}: {}  ({} failing and {} known-difference states of {})", t.tid, t.desc, c.fail, c.known, c.pass + c.fail + c.known));
+            if crash_ran(t, &c) != 0 {
+                lines.push(format!("    {} states ran to their end, where the original is to crash on each", crash_ran(t, &c)));
+            }
             if let Some(k) = t.known {
                 lines.push(format!("    known difference: {}", k.reason));
+            }
+            for k in &t.also {
+                lines.push(format!("    known difference besides: {}", k.reason));
             }
             snippet(&mut lines, t);
             let list = lines_of(t);

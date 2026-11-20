@@ -31,6 +31,27 @@ fn reg_index(name: &str) -> u32 {
 }
 
 /// The allowance of a known difference, in a test with these places and copies.
+/// The ALSO entries' allowances, which hold where their own conditions do (known::ALSO).
+fn guards(also: &[&'static known::Known], places: &HashMap<String, i64>, copies: &[h::Snip]) -> Vec<spec::Allow> {
+    also.iter()
+        .filter(|k| known::also_possible(&k.allow, copies))
+        .map(|k| {
+            known::validate_also(&k.allow);
+            let mut a = allow(&known::Allow { when: &[], ..k.allow }, places, copies);
+            for r in k.allow.when.iter().filter(|r| known::ran_possible(r, copies)) {
+                for (all, starts, none) in known::ran_choices(r, copies) {
+                    a.when.push(spec::Ran {
+                        all: all.iter().map(|x| *x as u32).collect(),
+                        none: none.iter().map(|x| *x as u32).collect(),
+                        starts: starts.iter().map(|x| *x as u32).collect(),
+                    });
+                }
+            }
+            a
+        })
+        .collect()
+}
+
 fn allow(a: &known::Allow, places: &HashMap<String, i64>, copies: &[h::Snip]) -> spec::Allow {
     known::validate_fill(a);
     let mut out = spec::Allow { kinds: a.kinds as u32, fsw: a.fsw as u16, known_fill: a.known_fill, ..Default::default() };
@@ -153,7 +174,8 @@ pub fn driver_test(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, mas
             d.copies.push(spec::Copy { base: (s.entry() - entry_off) as u32, size: size as u32, game: lo as u32, entry: s.entry() as u32, end: end as i32, all, keeps: kept });
         }
     }
-    let first_allow = t.known.map_or_else(spec::Allow::default, |k| allow(&k.allow, &t.places, &copies));
+    let mut first_allow = t.known.map_or_else(spec::Allow::default, |k| allow(&k.allow, &t.places, &copies));
+    first_allow.guards = guards(&t.also, &t.places, &copies);
     d.variants.push(spec::Variant { id: t.tid as u32, redirect: Vec::new(), allow: first_allow });
     if let Some((blocks, seconds)) = t.limits {
         d.max_blocks = blocks as u64;
@@ -171,7 +193,10 @@ pub fn driver_test(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, mas
         d.variants.push(spec::Variant {
             id: v.tid as u32,
             redirect: v.redirect.iter().flat_map(|(a, b)| [a.entry() as u32, b.entry() as u32]).collect(),
-            allow: v.known.map_or_else(spec::Allow::default, |k| allow(&k.allow, &v.places, &copies)),
+            allow: spec::Allow {
+                guards: guards(&v.also, &v.places, &copies),
+                ..v.known.map_or_else(spec::Allow::default, |k| allow(&k.allow, &v.places, &copies))
+            },
         });
     }
     if t.reserve != 0 {
@@ -201,6 +226,9 @@ pub fn head_lines(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, mask
         head.push(format!("D {:x} {}", v.tid, pairs.join(" ")));
         if let Some(k) = v.known {
             head.extend(known::spec_lines(&k.allow, &v.places, &copies));
+        }
+        for k in &v.also {
+            head.extend(known::guard_lines(&k.allow, &v.places, &copies));
         }
     }
     head

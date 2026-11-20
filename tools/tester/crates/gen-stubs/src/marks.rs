@@ -321,11 +321,6 @@ pub mod ui {
 pub mod unit_move {
     use super::DATA;
     pub const HUT_CITY: i64 = DATA + 0x8C;
-    // CITY_MADE_MARK where the stub of a new city always gives one (HUT_CITY): a hut's
-    // city, which the game founds only on a site without a city, as its check of the site
-    // says (move-hut-kind), where the city list has room.
-    pub const CITY_MADE: i64 = DATA + 0x108;
-    pub const CITY_MADE_MARK: i64 = 0x4D414445;
     // The transport that unit_find_transport's stub gives: a unit of the world.
     pub const TRANSPORT: i64 = DATA + 0x140;
     // The callbacks a goody hut's objects call, which a test whose copies take one has (gen-units' finds): its
@@ -342,13 +337,25 @@ pub mod unit_move {
     pub const TAKE_GUESTS: [&str; 3] = ["thiscall1", "thiscall2_type", "getter"];
     // The callback of a civilization's free techs (its vtable's get_free_tech, biq/civilization.h), which a new era asks,
     // where a test's copies unlock a tech (gen-moves' unlock_world).
-    pub const UNLOCK_GUESTS: [&str; 1] = ["civ_free_tech"];
-    // The functions whose copies a test has as guests of their own (copy:<name>) where it copies them: a unit's move,
-    // a goody hut's taking, a flag's unit at a capital, a unit's despawn, a city's stop of a citizen working a tile, the
-    // AI's move of a worker, a city's change of owner and its taking, and a tech's unlock, which the hooks that make what
-    // they read look for (MOVE_COPY, HUT_COPY, CAPITAL_COPY, DESPAWN_COPY, STOP_WORKING_COPY, TERRAFORMER_COPY,
-    // CAPTURE_COPY, TAKE_COPY, UNLOCK_COPY).
-    pub const KNOWN_COPIES: [&str; 9] = [
+    pub const UNLOCK_GUESTS: [&str; 2] = ["civ_free_tech", "thiscall0"];
+    // The callback of a city's citizens put to work again (its vtable's slot 0x38), where a test's copies remove its
+    // citizens (gen-moves' population_answers).
+    pub const POPULATION_GUESTS: [&str; 1] = ["thiscall1"];
+    // The getter of a civilization's adjective and noun, where a test's copies raze a city (gen-moves' raze_answers).
+    pub const RAZE_GUESTS: [&str; 1] = ["getter"];
+    pub const IMPROVEMENT_GUESTS: [&str; 2] = ["hash_key_index", "thiscall6"];
+    pub const FOUNDING_GUESTS: [&str; 13] = ["thiscall0", "thiscall1", "thiscall3", "thiscall0_type", "thiscall2_type",
+        "city_best_worker_tile_slot", "city_defenders_wanted", "city_level", "city_method_6c", "city_count_44",
+        "city_supported_units", "city_instruct_worker", "city_worst_worked_tile_slot"];
+    // The functions whose copies a test has as guests of their own (copy:<name>) where it copies them: a unit's move, a
+    // goody hut's taking, a flag's unit at a capital, a unit's despawn, a city's stop of a citizen working a tile, the
+    // AI's move of a worker, a city's change of owner and its taking, a tech's unlock, a city's upkeep, the loss of one
+    // of its buildings, its razing, the removal of its citizens, a citizen's assimilation, the AI's weighing of peace,
+    // the borders' recompute and a building's addition or removal, which the hooks and worlds that make what they read
+    // look for (MOVE_COPY, HUT_COPY, CAPITAL_COPY, DESPAWN_COPY, STOP_WORKING_COPY, TERRAFORMER_COPY, CAPTURE_COPY,
+    // TAKE_COPY, UNLOCK_COPY, UPKEEP_COPY, DESTROY_COPY, RAZE_COPY, POPULATION_COPY, ASSIMILATE_COPY, PEACE_COPY,
+    // BORDERS_COPY, IMPROVEMENT_COPY).
+    pub const KNOWN_COPIES: [&str; 18] = [
         "unit_move",
         "player_take_goody_hut",
         "player_spawn_at_capital",
@@ -358,6 +365,15 @@ pub mod unit_move {
         "player_do_capture_city",
         "player_capture_city",
         "player_unlock_technology",
+        "city_do_upkeep",
+        "city_destroy_building",
+        "city_raze",
+        "city_remove_population",
+        "citizen_assimilate",
+        "player_peace_value",
+        "territory_recompute_borders",
+        "city_add_or_remove_improvement",
+        "player_create_city",
     ];
     pub const MOVE_COPY: &str = "copy:unit_move";
     pub const HUT_COPY: &str = "copy:player_take_goody_hut";
@@ -368,6 +384,15 @@ pub mod unit_move {
     pub const CAPTURE_COPY: &str = "copy:player_do_capture_city";
     pub const TAKE_COPY: &str = "copy:player_capture_city";
     pub const UNLOCK_COPY: &str = "copy:player_unlock_technology";
+    pub const UPKEEP_COPY: &str = "copy:city_do_upkeep";
+    pub const DESTROY_COPY: &str = "copy:city_destroy_building";
+    pub const RAZE_COPY: &str = "copy:city_raze";
+    pub const POPULATION_COPY: &str = "copy:city_remove_population";
+    pub const ASSIMILATE_COPY: &str = "copy:citizen_assimilate";
+    pub const PEACE_COPY: &str = "copy:player_peace_value";
+    pub const BORDERS_COPY: &str = "copy:territory_recompute_borders";
+    pub const IMPROVEMENT_COPY: &str = "copy:city_add_or_remove_improvement";
+    pub const FOUNDING_COPY: &str = "copy:player_create_city";
 }
 
 pub mod map_view {
@@ -385,6 +410,10 @@ pub mod tutorial {
     // The site's counts that game_city_site_value's stub writes to its record (its fifth argument) where a
     // world sets them (ui.rs's tutorial-unit): the address of 11 dwords, or 0 for none written.
     pub const SITE_COUNTS: i64 = DATA + 0xE0;
+    // MAP_WORLD where the game's map (the global) is a world's (map-world, make_args): the site's stub looks at its
+    // tiles only there, as other worlds leave the map's tiles pointer what the fill gives.
+    pub const MAP_WORLD_AT: i64 = DATA + 0x124;
+    pub const MAP_WORLD: i64 = 0x4D415057;
 }
 
 pub mod unit_queries {
@@ -442,15 +471,6 @@ pub mod list_rows {
     // read the queue's rows again after each change of it (city_form_key_down's Shift+Delete).
     pub const ROWS_MARK: i64 = DATA + 0x60;
     pub const ROWS_MAGIC: i64 = 0x524F_5753;
-}
-
-pub mod population {
-    use super::DATA;
-    // Where POPULATION_MARK holds POPULATION_MAGIC, city_remove_population's stub takes its count off the city's
-    // size (0x138, none below 0), as the game's removal does: the growth's world (city_grow), whose starving
-    // city of one citizen is razed (0x004b20b8).
-    pub const POPULATION_MARK: i64 = DATA + 0x124;
-    pub const POPULATION_MAGIC: i64 = 0x504F_504C;
 }
 
 pub mod spaceship {

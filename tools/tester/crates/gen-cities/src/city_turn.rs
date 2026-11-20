@@ -637,6 +637,443 @@ pub fn treasury(cx: &mut Cx, j: i64) {
     cx.st.write32(cx.places[PHASE_GOLD_REST_NAMED] + cq::PLAYER_SIZE * j, gold - key);
 }
 
+/// Each city's citizens where a world gave it none and a test copies their removal (POPULATION_COPY: a razing, a
+/// starvation, a draft, a bombardment's losses): a city has one at least (citizens()), its size their count.
+fn population_world(ph: &mut Phase) -> civ3_gen::harness::GenResult {
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::POPULATION_COPY) {
+        return Ok(());
+    }
+    // The list's cities and the world's others (a city query's, whose slot the list can leave empty).
+    let mut cities = civ3_gen_units::finds::list_items(cx, "city_list");
+    if let Some(q) = cx.ctx.get::<CityQuery>() {
+        let more: Vec<i64> = q.cities.iter().copied().filter(|c| !cities.contains(c)).collect();
+        cities.extend(more);
+    }
+    for city in cities {
+        let own = cx.lay.used().iter().any(|(lo, hi)| *lo <= city && city + cq::CITY_CITIZENS + 4 <= *hi);
+        if !own || cx.st.contains_write(city + CITY_CITIZENS + 4) {
+            continue;
+        }
+        let data = citizens(cx, 4, city)?;
+        cx.st.write(city + CITY_CITIZENS, &data);
+        if !cx.st.contains_write(city + cq::CITY_CITIZENS) {
+            cx.st.write32(city + cq::CITY_CITIZENS, (last_citizen(&data) + 1).max(1));
+        }
+    }
+    Ok(())
+}
+
+/// What a city's razing reads of each city that no world gave, where a test copies one (RAZE_COPY), as a game keeps
+/// them: its culture level (1 to 6, a new city's 1 and the recompute's levels: city_founding.cpp, city_culture.cpp),
+/// which the map view's refresh takes, and its turns of unhappiness from the draft and from rushing and its
+/// propaganda's, which the nearest city of its owner takes where the owner razes it (city_raze.cpp's raze): few, none
+/// mostly, within the city's own placement; and the units on the cities' tiles their owners'.
+fn raze_world(ph: &mut Phase) -> civ3_gen::harness::GenResult {
+    const CITY_CULTURE_LEVEL: i64 = 0x5C;
+    const CITY_DRAFT_UNHAPPY: i64 = 0x70;
+    const CITY_PROPAGANDA_UNHAPPY: i64 = 0x1C0;
+    const CITY_RUSH_UNHAPPY: i64 = 0x1C4;
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::RAZE_COPY) {
+        return Ok(());
+    }
+    // The list's cities, the city query's that the list leaves out (a city its test razes: city_spawn_unit_if_done's
+    // own, whose last citizen a unit takes), and the one that the stub of the nearest city's search gives
+    // (find_nearest_city's).
+    let mut cities = civ3_gen_units::finds::list_items(cx, "city_list");
+    if let Some(q) = cx.ctx.get::<cq::CityQuery>() {
+        cities.extend(q.cities.iter().copied().filter(|c| !cities.contains(c)).collect::<Vec<_>>());
+    }
+    cities.extend(cx.st.read_word32(civ3_gen_stubs::marks::city_turn::NEAREST_CITY).filter(|c| *c != 0));
+    for city in cities {
+        // Each field the city's own placement holds: a world's city can be placed shorter than a whole one, and the
+        // bytes past it are other objects'.
+        let holds = |cx: &mut Cx, at: i64| cx.lay.used().iter().any(|(lo, hi)| *lo <= city && city + at + 4 <= *hi);
+        if holds(cx, CITY_CULTURE_LEVEL) {
+            unset32(cx, city + CITY_CULTURE_LEVEL, &mut |r| r.choice(&[1, 1, 2, 3, 4, 6]));
+        }
+        for at in [CITY_DRAFT_UNHAPPY, CITY_PROPAGANDA_UNHAPPY, CITY_RUSH_UNHAPPY] {
+            if holds(cx, at) {
+                unset32(cx, city + at, &mut |r| r.choice(&[0, 0, 0, 1, 3]));
+            }
+        }
+    }
+    // The units on a listed city's tile its owner's: no unit moves onto a tile that another player's units or city
+    // hold (unit_moves.cpp's can_move_to_adjacent_tile), and the razing ends the sea and air units there
+    // (city_raze.cpp's despawn_sea_and_air_units), each loss of which can end its owner; but the moving unit's.
+    let mover = cx.ctx.get::<uq::Query>().map(|q| q.unit);
+    let places: Vec<(i64, i64, u8)> = civ3_gen_units::finds::list_items(cx, "city_list")
+        .into_iter()
+        .filter_map(|c| {
+            let at: [u8; 4] = cx.st.read_written(c + cq::CITY_X, 4)?.try_into().ok()?;
+            let owner = cx.st.read_written(c + cq::CITY_OWNER, 1)?[0];
+            Some((i64::from(i16::from_le_bytes([at[0], at[1]])), i64::from(i16::from_le_bytes([at[2], at[3]])), owner))
+        })
+        .collect();
+    for u in civ3_gen_units::finds::list_items(cx, "unit_list") {
+        if Some(u) == mover {
+            continue;
+        }
+        let (Some(x), Some(y)) = (cx.st.read_word32(u + uq::UNIT_X), cx.st.read_word32(u + uq::UNIT_Y)) else { continue };
+        if let Some(&(_, _, owner)) = places.iter().find(|p| p.0 == x as i32 as i64 && p.1 == y as i32 as i64)
+            && cx.st.read_word32(u + uq::UNIT_OWNER) != Some(i64::from(owner))
+        {
+            cx.st.write32(u + uq::UNIT_OWNER, i64::from(owner));
+        }
+    }
+    Ok(())
+}
+
+/// What a city's founding reads that no world made, where a test copies one (FOUNDING_COPY): the time scale that its
+/// founding date counts by (city_founding.cpp's set_up, date_set_turn: dates::timescale's, as a game's), and the
+/// scenario's difficulties, by which an AI's first city gets its units (set_up's DIFF fields 0x4c to 0x58), the
+/// install's values, where a world placed none; the other cities' flip grace; and the city list's room.
+///
+/// Its draws come from a generator seeded by the state, as improvement_world's, which leaves the world's own draws
+/// as they were.
+fn founding_city_world(ph: &mut Phase) -> civ3_gen::harness::GenResult {
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::FOUNDING_COPY) {
+        return Ok(());
+    }
+    let mut own = Random::from_bytes(&state_seed(cx));
+    std::mem::swap(cx.rng, &mut own);
+    let made = founding_city_parts(cx);
+    std::mem::swap(cx.rng, &mut own);
+    made
+}
+
+fn founding_city_parts(cx: &mut Cx) -> civ3_gen::harness::GenResult {
+    const DIFF_START_UNITS: [i64; 4] = [0x4C, 0x50, 0x54, 0x58];
+    // The city list's room for the new city, as the game's lists have it past their last (unit_queries' capacity and
+    // spare_slots), where a world laid out its slots to the last alone: its slots copied into room of the game's size.
+    if let Some(&list) = cx.places.get("city_list") {
+        let slots = cx.st.read_word32(list + uq::LIST_SLOTS).filter(|s| *s != 0);
+        let last = cx.st.read_word32(list + uq::LIST_LAST).map(|v| v as i32 as i64);
+        let capacity = cx.st.read_word32(list + uq::LIST_CAPACITY).map(|v| v as i32 as i64);
+        if let (Some(slots), Some(last)) = (slots, last)
+            && (0..0x1000).contains(&last)
+            && capacity.is_none_or(|n| n <= last + 1)
+        {
+            let used = last + 1;
+            let mut bytes = Vec::with_capacity(8 * used as usize);
+            for k in 0..used {
+                for w in [0, 4] {
+                    bytes.extend_from_slice(&(cx.st.read_word32(slots + 8 * k + w).unwrap_or(if w == 0 { M32 } else { 0 }) as i32).to_le_bytes());
+                }
+            }
+            bytes.extend_from_slice(&uq::spare_slots(used));
+            let at = place(cx, &bytes)?;
+            cx.st.write32(list + uq::LIST_SLOTS, at);
+            cx.st.write32(list + uq::LIST_CAPACITY, uq::capacity(used));
+        }
+    }
+    if cx.places.get("game_setup_time_units").is_some_and(|a| !cx.st.contains_write(*a)) {
+        civ3_gen_rules::dates::timescale(cx.rng, cx.st, cx.places, None);
+    }
+    if cx.places.get("scenario_difficulties").and_then(|a| cx.st.read_word32(*a)).is_none_or(|a| a == 0) {
+        // As many as the scenario counts where a world gave the count, and as its players' difficulties need (each is
+        // one of the records), at least the city worlds' four.
+        let count_at = ranges::static_field(ranges::record(), "scenario", "difficulty_count");
+        let counted = count_at.and_then(|a| cx.st.read_word32(a)).map_or(0, |v| v as i32 as i64);
+        let players = cx.places["players"];
+        let mut n = counted.max(DIFFS);
+        for k in 0..32 {
+            if let Some(d) = cx.st.read_word32(players + cq::PLAYER_SIZE * k + PLAYER_FIELD_DIFFICULTY.0) {
+                n = n.max(d as i32 as i64 + 1);
+            }
+        }
+        let n = n.clamp(1, 0x20);
+        let mut values = Vec::new();
+        for _ in 0..n {
+            for off in DIFF_START_UNITS {
+                values.push(real_biq::field_value(cx.rng, "DIFF", off as usize, 4, true, Some(0))?);
+            }
+        }
+        let mut k = 0;
+        let mut data = Sparse::new((DIFF_SIZE * n) as usize);
+        for d in 0..n {
+            for off in DIFF_START_UNITS {
+                data.put_u32((DIFF_SIZE * d + off) as usize, values[k] & M32);
+                k += 1;
+            }
+        }
+        let at = place_sparse(cx, &data)?;
+        uq::scenario_array(cx, "difficulties", at, n);
+    }
+    // The other cities' turns of grace from a flip, which the new city's grace is weighed against
+    // (city_set_flip_grace, 0x004bce78): none mostly, else the turns that a new city or a capture gives, where its own
+    // placement holds the field and no world gave it.
+    const CITY_FLIP_GRACE: i64 = 0x58;
+    let mut cities = civ3_gen_units::finds::list_items(cx, "city_list");
+    if let Some(q) = cx.ctx.get::<CityQuery>() {
+        let more: Vec<i64> = q.cities.iter().copied().filter(|c| !cities.contains(c)).collect();
+        cities.extend(more);
+    }
+    for city in cities {
+        let at = city + CITY_FLIP_GRACE;
+        let own = cx.lay.used().iter().any(|(lo, hi)| *lo <= city && at + 4 <= *hi);
+        if own && !cx.st.contains_write(at) {
+            let v = cx.rng.choice(&[0, 0, 0, 5, 20]);
+            cx.st.write32(at, v);
+        }
+    }
+    Ok(())
+}
+
+/// What a building's addition or removal reads where a test copies one (IMPROVEMENT_COPY) and no world made it, as the
+/// game's constructors make them (player.h's arrays at 0x15dc to 0x15fc, city.h's CityBuildings): each player's
+/// counts of its buildings by BLDG record and of its spaceship's parts by part, which it adds to and takes from
+/// (city_production.cpp's add_or_remove_improvement), small as a game's are, its hash of the buildings that cost it
+/// no maintenance, none as its constructor leaves it (city_queries.cpp's improvement_maintenance), and its research,
+/// which two free advances start from, a TECH record or none; and each city's entries of its buildings (their year,
+/// civilization and culture), one by BLDG record, its maintenance and pollution, which it adds to and takes from,
+/// its status, which its disorder's test reads (as a city's: city_queries' CITY_STATUSES), its improvements and its
+/// citizens; of the cities listed, queried and given by a unit's founding's stub.
+///
+/// Its draws come from a generator seeded by the state (the game's random seed and players, the city list's slots),
+/// which leaves the world's own draws, and so its other states, as they were.
+fn improvement_world(ph: &mut Phase) -> civ3_gen::harness::GenResult {
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::IMPROVEMENT_COPY) {
+        return Ok(());
+    }
+    let mut own = Random::from_bytes(&state_seed(cx));
+    std::mem::swap(cx.rng, &mut own);
+    let made = improvement_parts(cx);
+    std::mem::swap(cx.rng, &mut own);
+    made
+}
+
+/// A seed of the state for a hook's own generator: the game's random seed and players, and the city list's slots.
+fn state_seed(cx: &mut Cx) -> Vec<u8> {
+    let game = cx.places["game"];
+    let list = cx.places.get("city_list").copied();
+    let mut seed = Vec::new();
+    for at in [Some(game + 0x5C), Some(game + 0x68), list.map(|l| l + 4)].into_iter().flatten() {
+        seed.extend(cx.st.read_word32(at).unwrap_or(-1).to_le_bytes());
+    }
+    seed
+}
+
+fn improvement_parts(cx: &mut Cx) -> civ3_gen::harness::GenResult {
+    const PLAYER_BUILDING_COUNTS: i64 = 0x15DC;
+    const PLAYER_SPACESHIP_PARTS: i64 = 0x15FC;
+    const CITY_BUILDING_ENTRIES: i64 = 0xA8 + 0x1C;
+    const CITY_BUILDING_COUNT: i64 = 0xA8 + 0x20;
+    const BUILDING_ENTRY_SIZE: i64 = 0xC;
+    const PLAYER_RESEARCH: i64 = 0xFC;
+    const CITY_UPKEEP: i64 = 0x2C;
+    const CITY_POLLUTION: i64 = 0x48;
+    let count_of = |cx: &mut Cx, name: &str| cx.places.get(name).and_then(|a| cx.st.read_word32(*a)).map_or(0, |v| v as i32 as i64);
+    let buildings = count_of(cx, "scenario_building_count").clamp(0, 0x100);
+    let parts = count_of(cx, "scenario_spaceship_part_count").clamp(0, 0x40);
+    // An array where its pointer holds none of its own placement.
+    let placed = |cx: &Cx, at: Option<i64>, n: i64| {
+        at.filter(|a| *a != 0).is_some_and(|a| cx.lay.used().iter().any(|(lo, hi)| *lo <= a && a + n <= *hi))
+    };
+    let players = cx.places["players"];
+    let techs = count_of(cx, "scenario_tech_count");
+    let hash_vtable = match cx.guests.get("hash_key_index") {
+        Some(g) => {
+            let entry = g.entry();
+            let words: Vec<i64> = (0..7).map(|k| if k == 6 { entry } else { cx.rng.getrandbits(32) }).collect();
+            Some(place(cx, &le_words(words))?)
+        }
+        None => None,
+    };
+    for k in 0..32 {
+        let base = players + cq::PLAYER_SIZE * k;
+        if let Some(vtable) = hash_vtable
+            && !cx.st.contains_write(base + cq::PLAYER_HASH)
+        {
+            let data = cq::hash_table(cx, cq::Table::Absent, buildings, vtable)?;
+            cx.st.write(base + cq::PLAYER_HASH, &data);
+        }
+        let research = base + PLAYER_RESEARCH;
+        if !cx.st.contains_write(research) {
+            let v = if techs > 0 && cx.rng.random() < 0.8 { cx.rng.randrange_to(techs) } else { M32 };
+            cx.st.write32(research, v);
+        }
+        for (off, n, population) in [(PLAYER_BUILDING_COUNTS, buildings, &[0, 0, 0, 1, 2][..]), (PLAYER_SPACESHIP_PARTS, parts, &[0, 0, 1][..])] {
+            let at = cx.st.read_word32(base + off);
+            if n == 0 || placed(cx, at, 2 * n) {
+                continue;
+            }
+            let bytes = choice_bytes(cx.rng, 2, population, n as usize);
+            let a = place(cx, &bytes)?;
+            cx.st.write32(base + off, a);
+        }
+    }
+    if buildings == 0 {
+        return Ok(());
+    }
+    // The BLDG records' fields it reads (city_production.cpp:715-830), a real scenario's where its own placement
+    // holds a field that no world gave (the wonders' counts read its government, player_count_wonders_with_flag); a
+    // building's buildings, government, techs and spaceship part one of the scenario's or none (-1), as the editor offers
+    // them.
+    const BUILDING_FIELDS: [i64; 16] = [0x84, 0x88, 0x8C, 0x90, 0x94, 0x98, 0xAC, 0xCC, 0xD4, 0xD8, 0xDC, 0xE0, 0xEC, 0xF0, 0xF4, 0xF8];
+    const BUILDINGS_OF_BUILDING: [i64; 4] = [0x84, 0x88, 0x8C, 0x90];
+    const TECHS_OF_BUILDING: [i64; 2] = [0xDC, 0xE0];
+    const BUILDING_GOVERNMENT: i64 = 0xD4;
+    const BUILDING_PART: i64 = 0xD8;
+    let governments = count_of(cx, "scenario_government_count").max(0);
+    if let Some(records) = cx.places.get("scenario_buildings").and_then(|g| cx.st.read_word32(*g)).filter(|a| *a != 0) {
+        for b in 0..buildings {
+            let base = records + cq::BUILDING_SIZE * b;
+            for off in BUILDING_FIELDS {
+                let at = base + off;
+                let own = cx.lay.used().iter().any(|(lo, hi)| *lo <= records && at + 4 <= *hi);
+                if !own {
+                    continue;
+                }
+                if (0..4).all(|k| !cx.st.contains_write(at + k)) {
+                    let v = real_biq::field_value(cx.rng, "BLDG", off as usize, 4, true, Some(0))?;
+                    cx.st.write32(at, v);
+                }
+                let n = match off {
+                    _ if BUILDINGS_OF_BUILDING.contains(&off) => buildings,
+                    _ if TECHS_OF_BUILDING.contains(&off) => techs,
+                    BUILDING_GOVERNMENT => governments,
+                    BUILDING_PART => parts,
+                    _ => continue,
+                };
+                if cx.st.read_word32(at).is_some_and(|v| !(-1..n).contains(&(v as i32 as i64))) {
+                    cx.st.write32(at, M32);
+                }
+            }
+        }
+    }
+    // The game's city of each wonder by BLDG record (game.h's, 0x4f8), which a building's addition sets and the
+    // wonders' tests read (game_set_wonder_city, game_wonder_city): none mostly, else one of the list's cities, where a
+    // world gave none.
+    const GAME_WONDER_CITIES: i64 = 0x4F8;
+    let game = cx.places["game"];
+    if cx.st.read_word32(game + GAME_WONDER_CITIES).is_none_or(|a| a == 0) {
+        let ids: Vec<i64> = civ3_gen_units::finds::list_items(cx, "city_list").into_iter().filter_map(|c| cx.st.read_word32(c + cq::CITY_ID)).collect();
+        let mut words = Vec::new();
+        for _ in 0..buildings {
+            words.push(if ids.is_empty() || cx.rng.random() < 0.8 { M32 } else { cx.rng.choice(&ids) });
+        }
+        let a = place(cx, &le_words(words))?;
+        cx.st.write32(game + GAME_WONDER_CITIES, a);
+    }
+    let mut cities = civ3_gen_units::finds::list_items(cx, "city_list");
+    if let Some(q) = cx.ctx.get::<CityQuery>() {
+        let more: Vec<i64> = q.cities.iter().copied().filter(|c| !cities.contains(c)).collect();
+        cities.extend(more);
+    }
+    // And the city that a unit's founding's stub gives (unit_found_city's, marks::unit_move::HUT_CITY).
+    if let Some(made) = cx.st.read_word32(civ3_gen_stubs::marks::unit_move::HUT_CITY).filter(|c| *c != 0 && !cities.contains(c)) {
+        cities.push(made);
+    }
+    for city in cities {
+        let own = cx.lay.used().iter().any(|(lo, hi)| *lo <= city && city + CITY_BUILDING_COUNT + 4 <= *hi);
+        if !own {
+            continue;
+        }
+        // Its improvements and their copy (city.h's bitmaps of 32 bytes), as a city's (city_queries' city_object):
+        // half the buildings.
+        if (0..32).all(|k| !cx.st.contains_write(city + cq::CITY_IMPROVEMENTS + k)) {
+            let mut bits = vec![0u8; 32];
+            for b in 0..buildings.min(256) {
+                if cx.rng.random() < 0.5 {
+                    bits[(b >> 3) as usize] |= 1 << (b & 7);
+                }
+            }
+            cx.st.write(city + cq::CITY_IMPROVEMENTS, &bits);
+            cx.st.write(city + cq::CITY_IMPROVEMENTS_TOO, &bits);
+        }
+        // Its citizens, whose count of those of another nation the happiness takes (0x004adbf4), as population_world's.
+        if !cx.st.contains_write(city + CITY_CITIZENS + 4) {
+            let data = citizens(cx, 4, city)?;
+            cx.st.write(city + CITY_CITIZENS, &data);
+            if !cx.st.contains_write(city + cq::CITY_CITIZENS) {
+                cx.st.write32(city + cq::CITY_CITIZENS, (last_citizen(&data) + 1).max(1));
+            }
+        }
+        for (off, values) in [(CITY_UPKEEP, &[0, 0, 1, 3, 10][..]), (CITY_POLLUTION, &[0, 0, 0, 1, 2][..]), (cq::CITY_STATUS, &cq::CITY_STATUSES[..])] {
+            if !cx.st.contains_write(city + off) {
+                let v = cx.rng.choice(values);
+                cx.st.write32(city + off, v);
+            }
+        }
+        let at = cx.st.read_word32(city + CITY_BUILDING_ENTRIES);
+        if placed(cx, at, BUILDING_ENTRY_SIZE * buildings) {
+            continue;
+        }
+        let owner = cx.st.read_written(city + cq::CITY_OWNER, 1).map_or(0, |b| i64::from(b[0]));
+        let mut words = Vec::new();
+        for _ in 0..buildings {
+            let year = cx.rng.choice(&[0, 0, -3000, 1, 1500]);
+            words.extend([year, owner, cx.rng.choice(&[0, 0, 1, 10])]);
+        }
+        let a = place(cx, &le_words(words))?;
+        cx.st.write32(city + CITY_BUILDING_ENTRIES, a);
+        cx.st.write32(city + CITY_BUILDING_COUNT, buildings);
+    }
+    Ok(())
+}
+
+/// What a building's loss reads where a test copies one (DESTROY_COPY) and no world made it: its owner's treasury, which
+/// a sale for want of gold adds to (city_raze.cpp's destroy_building), every player's as treasury() gives them, its
+/// city's order and the buildings' maintenance.
+fn destroy_world(ph: &mut Phase) -> civ3_gen::harness::GenResult {
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::DESTROY_COPY) {
+        return Ok(());
+    }
+    // And each city's order, which a sale's shields add to (city_set_shields): an improvement or a unit type of the
+    // scenario's, where its own placement holds it.
+    const CITY_ORDER: i64 = 0x4C;
+    let count_of = |cx: &mut Cx, name: &str| cx.places.get(name).and_then(|a| cx.st.read_word32(*a)).map_or(0, |v| v as i32 as i64);
+    let (buildings, types) = (count_of(cx, "scenario_building_count"), count_of(cx, "scenario_unit_type_count"));
+    for city in civ3_gen_units::finds::list_items(cx, "city_list") {
+        let own = cx.lay.used().iter().any(|(lo, hi)| *lo <= city && city + CITY_ORDER + 8 <= *hi);
+        if !own || cx.st.contains_write(city + CITY_ORDER) || cx.st.contains_write(city + CITY_ORDER + 4) {
+            continue;
+        }
+        let kinds: Vec<(i64, i64)> = [(1, buildings), (2, types)].into_iter().filter(|k| k.1 > 0).collect();
+        if kinds.is_empty() {
+            continue;
+        }
+        let (kind, n) = cx.rng.choice(&kinds);
+        let id = cx.rng.randrange_to(n);
+        cx.st.write(city + CITY_ORDER, &le_words([id, kind]));
+    }
+    // The BLDG records' maintenance, a real scenario's, which the sale for want of gold asks of each building
+    // (city_improvement_maintenance).
+    const BUILDING_MAINTENANCE: i64 = 0xAC;
+    if let Some(records) = cx.places.get("scenario_buildings").and_then(|g| cx.st.read_word32(*g)).filter(|a| *a != 0) {
+        for b in 0..buildings.min(0x100) {
+            let at = records + cq::BUILDING_SIZE * b + BUILDING_MAINTENANCE;
+            let own = cx.lay.used().iter().any(|(lo, hi)| *lo <= records && at + 4 <= *hi);
+            if own && !cx.st.contains_write(at) {
+                let v = real_biq::field_value(cx.rng, "BLDG", BUILDING_MAINTENANCE as usize, 4, true, Some(1))?;
+                cx.st.write32(at, v);
+            }
+        }
+    }
+    let Some(&players) = cx.places.get("players") else { return Ok(()) };
+    for j in 0..32 {
+        let base = players + cq::PLAYER_SIZE * j;
+        if cx.st.contains_write(base + PHASE_GOLD_KEY) || cx.st.contains_write(base + PHASE_GOLD_REST) {
+            continue;
+        }
+        let gold = cx.rng.choice(&[0, 5, 100, 3000, 30000, 1000000]);
+        let key = cx.rng.choice(&[0, 5, -30000, 0x3039, 1000000]);
+        let key = if gold - key >= -17713 { key } else { gold };
+        for (off, named, v) in [(PHASE_GOLD_KEY, PHASE_GOLD_KEY_NAMED, key), (PHASE_GOLD_REST, PHASE_GOLD_REST_NAMED, gold - key)] {
+            cx.st.write32(base + off, v);
+            if let Some(&g) = cx.places.get(named) {
+                cx.st.write32(g + cq::PLAYER_SIZE * j, v);
+            }
+        }
+    }
+    Ok(())
+}
+
 /// The DIFF records' citizens a unit quells, which the reader takes from the file unchecked
 /// (civ3/game/biq/difficulty.cpp's read) and the quelling multiplies by the units there
 /// (civ3/game/city_upkeep.cpp): the install's scenarios' 1, and others a scenario may give.
@@ -1130,8 +1567,9 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
     for (slot, guest) in CITY_METHODS {
         words[(slot / 4) as usize] = cx.guests[guest].entry();
     }
-    // The upkeep calls an AI city's sales of replaced buildings and its management (City::sell_replaced, ai_manage).
-    if UPKEEP_FUNCTIONS.contains(&cx.ctx.function.as_str()) {
+    // The upkeep calls an AI city's sales of replaced buildings and its management (City::sell_replaced, ai_manage), in
+    // its callers' tests too (the production phase's).
+    if UPKEEP_FUNCTIONS.contains(&cx.ctx.function.as_str()) || cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::UPKEEP_COPY) {
         for slot in [0x14, 0x18] {
             words[slot / 4] = cx.guests["thiscall0"].entry();
         }
@@ -1430,6 +1868,140 @@ fn int(v: i64) -> R<Val> {
     Ok(Val::Int(v))
 }
 
+/// A dword where no world wrote one.
+fn unset32(cx: &mut Cx, at: i64, v: &mut dyn FnMut(&mut Random) -> i64) {
+    if !cx.st.contains_write(at) {
+        let v = v(cx.rng);
+        cx.st.write32(at, v);
+    }
+}
+
+/// What the upkeep reads of a phase world where its callers' tests run it (UPKEEP_COPY: the production phase's), and
+/// the world left unset, as upkeep_world has it: each city's cultural level, disease and its kind, animation and the
+/// plague's infection; each player's difficulty, culture, flags of the popups it has seen, era and small wonders announced; the terrains'
+/// names, disease flags and strength; the difficulties' food cost factors and the citizens a unit quells; and the
+/// governments' assimilation, the players' governments and their custom leaders' texts.
+fn phase_upkeep(cx: &mut Cx) -> R<()> {
+    const CITY_CULTURE_LEVEL: i64 = 0x5C;
+    const CITY_DISEASED: i64 = 0x68;
+    const CITY_DISEASE_KIND: i64 = 0xD8;
+    const CITY_ANIMATION_ID: i64 = 0xA4;
+    const CITY_ANIMATES: i64 = 0x3BC + 0x111;
+    const CITY_PLAGUED: i64 = 0x388 + 0x28;
+    const PLAYER_FLAGS: i64 = 0x40;
+    const PLAYER_ERA: i64 = 0xF4;
+    const PLAYER_SMALL_WONDERS_ANNOUNCED: i64 = 0x15EC;
+    const TERR_NAME: i64 = 0xC;
+    const TERR_FLAGS: i64 = 0xE8;
+    for city in civ3_gen_units::finds::list_items(cx, "city_list") {
+        // Only what the city's own placement holds: a world's city can be placed shorter than a whole one, and the
+        // bytes past it are other objects'.
+        let end = cx.lay.used().iter().find(|(lo, hi)| *lo <= city && city < *hi).map_or(city, |s| s.1);
+        if city + CITY_ANIMATES >= end {
+            continue;
+        }
+        unset32(cx, city + CITY_CULTURE_LEVEL, &mut |r| r.choice(&[1, 1, 2, 3, 4, 6]));
+        for (at, v) in [(CITY_DISEASED, 0.3), (CITY_ANIMATES, 0.5), (CITY_PLAGUED, 0.2)] {
+            if !cx.st.contains_write(city + at) {
+                let b = (cx.rng.random() < v) as u8;
+                cx.st.write(city + at, &[b]);
+            }
+        }
+        unset32(cx, city + CITY_DISEASE_KIND, &mut |r| r.choice(&[0, 0, 1, 2, 3]));
+        unset32(cx, city + CITY_ANIMATION_ID, &mut |r| r.choice(&[0, 0, 1, 2, 0xB]));
+    }
+    // And each player's difficulty, a DIFF record's, which a city's quelling reads of its owner's, and its culture's
+    // total, which a citizen's assimilation compares of its owner's and its nation's.
+    for k in 0..32 {
+        let (difficulty, named) = PLAYER_FIELD_DIFFICULTY;
+        let fields = [(difficulty, named, 0, (0..DIFFS).collect::<Vec<_>>()), (0x181C, "players_culture", 0x20, vec![0, 3, 100, 1000])];
+        for (field, named, within, values) in fields {
+            let at = cx.places["players"] + cq::PLAYER_SIZE * k + field + within;
+            if !cx.st.contains_write(at) {
+                let v = cx.rng.choice(&values);
+                cx.st.write32(at, v);
+                if let Some(&g) = cx.places.get(named) {
+                    cx.st.write32(g + cq::PLAYER_SIZE * k + within, v);
+                }
+            }
+        }
+    }
+    let n = cx.places.get("scenario_building_count").and_then(|a| cx.st.read_word32(*a)).map_or(1, |v| (v as i32 as i64).max(1));
+    for k in 0..cq::PLAYERS {
+        let base = cx.places["players"] + cq::PLAYER_SIZE * k;
+        unset32(cx, base + PLAYER_FLAGS, &mut |r| r.choice(&[0, 8, 0x10, 0x18]));
+        unset32(cx, base + PLAYER_ERA, &mut |r| r.randrange_to(4));
+        if cx.st.read_word32(base + PLAYER_SMALL_WONDERS_ANNOUNCED).is_none_or(|a| a == 0) {
+            let announced: Vec<u8> = (0..n).map(|_| (cx.rng.random() < 0.3) as u8).collect();
+            let at = place(cx, &announced)?;
+            cx.st.write32(base + PLAYER_SMALL_WONDERS_ANNOUNCED, at);
+        }
+    }
+    // The terrains: a world's records, or the records whole where it placed none, as upkeep_world places them.
+    if cx.places.get("scenario_terrains").and_then(|g| cx.st.read_word32(*g)).is_none_or(|a| a == 0) {
+        let at = cx.lay.place(cx.rng, uq::TERR_SIZE * uq::TERRAINS, 0)?;
+        for k in 0..uq::TERRAINS {
+            cx.st.write32(at + uq::TERR_SIZE * k + uq::TERR_IMPASSABLE - 2, 0);
+        }
+        uq::scenario_array(cx, "terrains", at, uq::TERRAINS);
+    }
+    if let Some(terrains) = cx.places.get("scenario_terrains").and_then(|g| cx.st.read_word32(*g)).filter(|a| *a != 0) {
+        for k in 0..uq::TERRAINS {
+            let at = terrains + uq::TERR_SIZE * k;
+            if !cx.st.contains_write(at + TERR_NAME) {
+                cx.st.write(at + TERR_NAME, format!("Terrain {k}\0").as_bytes());
+            }
+            unset32(cx, at + TERR_FLAGS, &mut |r| {
+                let causes = matches!(k, 4 | 8 | 9) || r.random() < 0.1;
+                let cured = causes && r.random() < 0.5;
+                (causes as i64) << 2 | (cured as i64) << 3 | r.randrange_to(2)
+            });
+            unset32(cx, at + TERR_FLAGS + 4, &mut |r| r.choice(&[0, 20, 50, 50, 80, 100]));
+        }
+    }
+    let diffs = read32(cx.st, cx.places["scenario_difficulties"]);
+    for d in 0..DIFFS {
+        unset32(cx, diffs + DIFF_SIZE * d + DIFF_COST_FACTOR, &mut |r| r.choice(&[4, 6, 8, 10, 12]));
+    }
+    if (0..DIFFS).any(|d| !cx.st.contains_write(diffs + DIFF_SIZE * d + DIFF_QUELLED)) {
+        quelled(cx, diffs);
+    }
+    // The governments' assimilation, a real scenario's, which a citizen's assimilation draws under; and each player's
+    // government, one of them, and its custom leader's name and title, none as its constructor leaves them (the image's
+    // zeros), which the reports' leader titles read.
+    const GOV_ASSIMILATION: i64 = 0x1A4;
+    const PLAYER_LEADER_NAME: i64 = 0x10FC;
+    const PLAYER_LEADER_TITLE: i64 = 0x111C;
+    if let Some(governments) = cx.places.get("scenario_governments").and_then(|g| cx.st.read_word32(*g)).filter(|a| *a != 0) {
+        for g in 0..GOVS {
+            let at = governments + GOV_SIZE * g + GOV_ASSIMILATION;
+            if !cx.st.contains_write(at) {
+                let v = real_biq::field_value(cx.rng, "GOVT", GOV_ASSIMILATION as usize, 4, true, Some(0))?;
+                cx.st.write32(at, v);
+            }
+        }
+    }
+    // Of the scenario's governments where a world gave their count (none where it gave none).
+    let govs = cx.places.get("scenario_government_count").and_then(|a| cx.st.read_word32(*a)).map_or(GOVS, |v| v as i32 as i64);
+    for k in 0..32 {
+        let base = cx.places["players"] + cq::PLAYER_SIZE * k;
+        let (field, named) = cq::PLAYER_GOVERNMENT;
+        if govs > 0 && !cx.st.contains_write(base + field) {
+            let v = cx.rng.randrange_to(govs);
+            cx.st.write32(base + field, v);
+            if let Some(&g) = cx.places.get(named) {
+                cx.st.write32(g + cq::PLAYER_SIZE * k, v);
+            }
+        }
+        for at in [PLAYER_LEADER_NAME, PLAYER_LEADER_TITLE] {
+            if !cx.st.contains_write(base + at) {
+                cx.st.write(base + at, &[0]);
+            }
+        }
+    }
+    Ok(())
+}
+
 /// What the upkeep reads of a turn-city's world beyond the turn's: the city's cultural level (1 to 6), its disease
 /// and the disease's kind, its animation (none, disorder's, fireworks' or the plague's, animated or not) and
 /// the plague's infection; each player's flags of the popups it has seen (disease 0x10, borders 8), its era and
@@ -1535,8 +2107,6 @@ fn upkeep_world(cx: &mut Cx, city: i64) -> R<()> {
             cx.st.write32(city + CITY_FOOD, cx.rng.choice(&[0, 1]));
             cx.st.write32(city + cq::CITY_YIELDS + 4 * 3, cx.rng.choice(&[-1, -3]));
         }
-        // The removal of a starving citizen takes it off the city's size, so that a city of one is razed.
-        cx.st.write32(civ3_gen_stubs::marks::population::POPULATION_MARK, civ3_gen_stubs::marks::population::POPULATION_MAGIC);
     }
     if cx.ctx.function == "city_do_upkeep" {
         // The whole turn: a culture flip's grace still running (a new city's 10 turns, city_culture_flip counts
@@ -1545,9 +2115,6 @@ fn upkeep_world(cx: &mut Cx, city: i64) -> R<()> {
         const CITY_FLIP_GRACE: i64 = 0x58;
         cx.st.write32(city + CITY_FLIP_GRACE, cx.rng.randrange(1, 11));
         quelled(cx, diffs);
-        // The citizens a finished unit costs taken off the city's size (city_do_production's
-        // city_spawn_unit_if_done), whose end of the upkeep reads it (city_upkeep.cpp:274).
-        cx.st.write32(civ3_gen_stubs::marks::population::POPULATION_MARK, civ3_gen_stubs::marks::population::POPULATION_MAGIC);
         // What its citizens' assimilation weighs (citizen_assimilate): each player's culture total, the same for
         // all (as at a game's start), so that none converts here and the game's random draws stay the turn's
         // (citizen_assimilate's own tests convert them), and the governments' chance (GOVT's 0x1a4, a per
@@ -1978,7 +2545,15 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             })
         }
         "phase-player" => {
+            // The upkeep that the phase runs reads its cities whole (UPKEEP_FUNCTIONS' world).
+            let upkeep = cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::UPKEEP_COPY);
+            if upkeep {
+                cx.ctx.set(cq::WholeCities);
+            }
             let player = phase_world(cx, edge)?;
+            if upkeep {
+                phase_upkeep(cx)?;
+            }
             if cx.ctx.function == "player_research_name" {
                 // The TECH records' names (0x20 bytes at 4), NUL within them as the reader leaves them, which the
                 // name of what the player researches copies.
@@ -2603,15 +3178,27 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             // The start allocates the player's arrays unchecked, as the game's code does where only running
             // out of memory fails one.
             cx.ctx.allocations_hold = true;
-            // No unit of the player's is in the list yet: a game starts every player before it places a unit
-            // (game_start.cpp's start_players), and a start frees the player's arrays before its units' removal,
-            // whose despawn lowers the player's count of the type (player_start.cpp, unit_life.cpp's despawn).
+            // No unit or city of the player's is in the lists yet: both callers of the start reset the game first,
+            // which empties the lists (game_reset at 0x005a0050's and 0x005a1b20's start), and a start frees the
+            // player's arrays before its units' removal, whose despawn lowers the player's count of the type, and its
+            // cities', whose razing takes each one's order off the player's counts (player_start.cpp, unit_life.cpp's
+            // despawn, city_raze.cpp).
             if let Some(&list) = cx.places.get("unit_list")
                 && let (Some(slots), Some(last)) = (cx.st.read_word32(list + LIST_SLOTS), cx.st.read_word32(list + LIST_LAST))
             {
                 for i in 0..=last.min(0x2000) {
                     let Some(item) = cx.st.read_word32(slots + 8 * i + 4).filter(|v| *v != 0) else { continue };
                     if cx.st.read_word32(item - UNIT_ITEM + 0x34) == Some(id) {
+                        cx.st.write32(slots + 8 * i + 4, 0);
+                    }
+                }
+            }
+            if let Some(&list) = cx.places.get("city_list")
+                && let (Some(slots), Some(last)) = (cx.st.read_word32(list + LIST_SLOTS), cx.st.read_word32(list + LIST_LAST))
+            {
+                for i in 0..=last.min(0x2000) {
+                    let Some(item) = cx.st.read_word32(slots + 8 * i + 4).filter(|v| *v != 0) else { continue };
+                    if cx.st.read_written(item - cq::CITY_ITEM + cq::CITY_OWNER, 1).map(|b| i64::from(b[0])) == Some(id) {
                         cx.st.write32(slots + 8 * i + 4, 0);
                     }
                 }
@@ -2814,6 +3401,7 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             int(a)
         }
         "phase-other" => phase_other(cx, edge),
+        "cityless-war-other" => cityless_war(cx, edge),
         "end-labels" | "turn-labels" => {
             phase_id(cx.ctx, base);
             let texts = place(cx, b"turns\0Victory\0")?;
@@ -3467,6 +4055,94 @@ pub fn set_map_word(ctx: &mut Ctx, w: i64, v: i64) {
     }
 }
 
+/// Another civilization at war with the player, neither of them with a city, each surviving on its settlers alone (a
+/// player without a city, a unit that founds one or, in regicide, a king leaves the game: player_end.cpp's
+/// check_elimination): the war that the original's weighing of peace divides by their cities in (0x00439107's idiv of
+/// player_peace_value, unguarded where its next division guards one count), which crashes the game; the crash test's
+/// states (overrides.toml's crash_args).
+fn cityless_war(cx: &mut Cx, edge: Option<usize>) -> R<Val> {
+    let id = phase_id(cx.ctx, "cityless-war-other");
+    let others: Vec<i64> = (1..cq::PLAYERS).filter(|j| *j != id).collect();
+    let other = match edge {
+        Some(e) => [others[0], others[others.len() - 1]][e],
+        None => cx.rng.choice(&others),
+    };
+    cx.ctx.set(PhaseOther(other));
+    cx.ctx.set(CitylessWar);
+    // Their cities out of the list (as the start-race's of a player that has none yet), and the world's other cities
+    // of theirs another player's: a player's count of cities is the list's at least (invariants::players).
+    let third = (1..cq::PLAYERS).find(|j| *j != id && *j != other).unwrap_or(0);
+    if let Some(&list) = cx.places.get("city_list")
+        && let (Some(slots), Some(last)) = (cx.st.read_word32(list + LIST_SLOTS), cx.st.read_word32(list + LIST_LAST))
+    {
+        for i in 0..=last.min(0x2000) {
+            let Some(item) = cx.st.read_word32(slots + 8 * i + 4).filter(|v| *v != 0) else { continue };
+            let owner = cx.st.read_written(item - cq::CITY_ITEM + cq::CITY_OWNER, 1).map(|b| i64::from(b[0]));
+            if owner == Some(id) || owner == Some(other) {
+                cx.st.write32(slots + 8 * i + 4, 0);
+            }
+        }
+    }
+    let named: Vec<i64> = cx.st.objects.iter().filter(|(kind, _)| *kind == "city").map(|(_, c)| *c).collect();
+    for c in named {
+        let owner = cx.st.read_written(c + cq::CITY_OWNER, 1).map(|b| i64::from(b[0]));
+        if owner == Some(id) || owner == Some(other) {
+            cx.st.write(c + cq::CITY_OWNER, &[third as u8]);
+        }
+    }
+    let players = cx.places["players"];
+    for (a, b) in [(id, other), (other, id)] {
+        cx.st.write(players + cq::PLAYER_SIZE * a + worlds::PLAYER_AT_WAR + b, &[1]);
+        if let Some(&g) = cx.places.get("players_at_war") {
+            cx.st.write(g + cq::PLAYER_SIZE * a + b, &[1]);
+        }
+        cx.st.write32(players + cq::PLAYER_SIZE * a + worlds::PLAYER_CITY_COUNT, 0);
+        if let Some(&g) = cx.places.get("players_city_count") {
+            cx.st.write32(g + cq::PLAYER_SIZE * a, 0);
+        }
+    }
+    int(other)
+}
+
+/// No war between two players without cities where a test runs the AI's weighing of peace (PEACE_COPY), but its crash
+/// test's (cityless_war): the original divides by their cities there and crashes (player_peace_value's 0x00439107),
+/// which the crash test checks; the others' states are the game's that run on. After the worlds and their
+/// invariants, which give a player at least the list's cities (invariants::players): the war's both ways, at the
+/// players and their copy.
+fn no_cityless_war(ph: &mut Phase) -> civ3_gen::harness::GenResult {
+    let cx = &mut *ph.cx;
+    if !cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::PEACE_COPY) || cx.ctx.get::<CitylessWar>().is_some() {
+        return Ok(());
+    }
+    let players = cx.places["players"];
+    let war_copy = cx.places.get("players_at_war").copied();
+    let count_copy = cx.places.get("players_city_count").copied();
+    let cities = |cx: &mut Cx, k: i64| {
+        let own = cx.st.read_word32(players + cq::PLAYER_SIZE * k + worlds::PLAYER_CITY_COUNT);
+        let copy = count_copy.and_then(|g| cx.st.read_word32(g + cq::PLAYER_SIZE * k));
+        [own, copy].into_iter().flatten().any(|n| n as i32 != 0)
+    };
+    for a in 1..32i64 {
+        for b in a + 1..32i64 {
+            if cities(cx, a) || cities(cx, b) {
+                continue;
+            }
+            for (x, y) in [(a, b), (b, a)] {
+                for base in [Some(players + worlds::PLAYER_AT_WAR), war_copy].into_iter().flatten() {
+                    let at = base + cq::PLAYER_SIZE * x + y;
+                    if cx.st.read_written(at, 1).is_some_and(|w| w[0] != 0) {
+                        cx.st.write(at, &[0]);
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A world of cityless_war's, which the hooks that keep such a war out of the other worlds leave alone.
+pub struct CitylessWar;
+
 fn phase_other(cx: &mut Cx, edge: Option<usize>) -> R<Val> {
     // Another civilization, or the player itself where a query checks for it. The barbarians are never a
     // diplomatic target.
@@ -3636,6 +4312,7 @@ pub fn module() -> Module {
             KindDecl::new("phase-map-id", PHASE_EDGES).guests(MAP_GUESTS).wide(),
             phase("phase-diplomat", PHASE_EDGES),
             plain("phase-other", OTHER_EDGES),
+            plain("cityless-war-other", 2),
             plain("phase-rival", 2),
             plain("un-candidates", 2),
             plain("goal-reached", 2),
@@ -3708,6 +4385,25 @@ pub fn module() -> Module {
                 },
             },
             Hook { slot: "map_cities", when: |name, _| name == "tile_set_flags", run: listed_citizens },
+            // Whole cities where a test copies what reads a city whole: its razing and its citizens' removal (their
+            // list at 0xdc and the city's fields past a short city's), before any world places a city.
+            Hook {
+                slot: "rules",
+                when: |_, _| true,
+                run: |p| {
+                    use civ3_gen_stubs::marks::unit_move::{POPULATION_COPY, RAZE_COPY};
+                    if p.cx.guests.contains_key(POPULATION_COPY) || p.cx.guests.contains_key(RAZE_COPY) {
+                        p.cx.ctx.set(cq::WholeCities);
+                    }
+                    Ok(())
+                },
+            },
+            Hook { slot: "map_cities", when: |_, _| true, run: destroy_world },
+            Hook { slot: "map_cities", when: |_, _| true, run: improvement_world },
+            Hook { slot: "map_cities", when: |_, _| true, run: founding_city_world },
+            Hook { slot: "settle", when: |_, _| true, run: no_cityless_war },
+            Hook { slot: "map_cities", when: |_, _| true, run: raze_world },
+            Hook { slot: "map_cities", when: |_, _| true, run: population_world },
         ],
         copies: vec![
             CopyRule { slot: "territory", names: &[], bases: &["phase-map", "phase-map-id"] },
