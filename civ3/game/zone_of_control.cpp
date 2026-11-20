@@ -20,7 +20,7 @@
 
 CIV3_HAND_WRITTEN(player_is_enemy_unit);
 CIV3_HAND_WRITTEN(city_is_walled_town);
-CIV3_RECOMPILED(animation_info_has);
+CIV3_HAND_WRITTEN(unit_type_art_has);
 CIV3_HAND_WRITTEN(main_screen_show_tile);
 CIV3_RECOMPILED(animator_run);
 CIV3_RECOMPILED(animator_wait);
@@ -129,7 +129,7 @@ void animate(Cpu& c, civ3::Fighter f, const Unit& by, const Unit& u, int32_t to_
 	const uint32_t playing = civ3::globals::animating;
 	rc::wr8(c.mem, playing, 1);
 	if (by.state() != fortified &&
-	    static_cast<uint8_t>(civ3::method_at(c, depth, civ3_animation_info_has, a.info().get(), {Animation::fortify}))) {
+	    static_cast<uint8_t>(civ3::method_at(c, depth, civ3_unit_type_art_has, a.info().get(), {Animation::fortify}))) {
 		if (multiplayer(c)) {
 			const uint32_t tick = ticks(c);
 			civ3::mp::queue_animation(c, by.id(), Animation::fortify, -1, tick);

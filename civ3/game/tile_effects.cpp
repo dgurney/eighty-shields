@@ -13,7 +13,7 @@ CIV3_HAND_WRITTEN(animator_remove_animation);
 CIV3_RECOMPILED(animation_construct);
 CIV3_RECOMPILED(animation_set_position);
 CIV3_HAND_WRITTEN(animation_set_target);
-CIV3_HAND_WRITTEN(animation_info_frame_count);
+CIV3_HAND_WRITTEN(unit_type_art_frame_count);
 CIV3_HAND_WRITTEN(effect_animation_load);
 CIV3_HAND_WRITTEN(lava_out_of_range);
 CIV3_HAND_WRITTEN(tile_base_set_resource);
@@ -73,7 +73,7 @@ void start_effect(rc::Cpu& c, Tile t, int32_t kind, int32_t x, int32_t y, uint8_
 	a.direction() = effect_direction;
 	if (random_start) {
 		a.kind() = static_cast<int32_t>(random_start_kind);
-		const auto frames = static_cast<int32_t>(method_at(c, depth, civ3_animation_info_frame_count, a.info().get(), {random_start_kind}));
+		const auto frames = static_cast<int32_t>(method_at(c, depth, civ3_unit_type_art_frame_count, a.info().get(), {random_start_kind}));
 		const auto r = static_cast<int32_t>(call_at(c, depth, civ3_rand));
 		if (frames == 0) divide_error(c, "tile_start_effect");
 		a.frame() = r % frames;

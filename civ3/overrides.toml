@@ -868,9 +868,18 @@ popup_part_base_vtable = { address = 0x0066622c }
 arena_object_vtable = { address = 0x006653c8 }
 sprite_vtable = { address = 0x0066544c }
 # The animations' parts' vtables (civ3/engine/animation_ends.cpp): the
-# animation's base's and its list's (at 0x44), its summary's (C3X's
-# AnimationSummary) and the base of the animations' info (C3X's
-# Animation_Info).
+# animation's own; a unit type's art's and those of its lists (of the frames'
+# counts and lengths, the sounds and the FLCs) and of the INI reader's list
+# of the FLCs' names; the animation's base's and its list's (at 0x44), its
+# summary's (C3X's AnimationSummary) and the base of the animations' info
+# (C3X's Animation_Info).
+animation_vtable = { address = 0x00665444, size = 8 }
+unit_type_art_vtable = { address = 0x006654ac, size = 0x20 }
+unit_art_counts_vtable = { address = 0x006654cc, size = 4 }
+unit_art_lengths_vtable = { address = 0x006654d0, size = 4 }
+unit_art_sounds_vtable = { address = 0x006654d4, size = 4 }
+unit_art_flcs_vtable = { address = 0x006654d8, size = 4 }
+unit_art_names_vtable = { address = 0x006654e0, size = 4 }
 animation_base_vtable = { address = 0x0066547c, size = 4 }
 animation_list_vtable = { address = 0x00665484, size = 4 }
 animation_summary_vtable = { address = 0x00665494, size = 4 }
@@ -5639,13 +5648,6 @@ globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
-# The animation that units (at 0x27c) and cities (at 0x3bc) hold
-# (civ3/include/civ3/engine/animation.h), whose constructor draws a random
-# number.
-[animation_construct]
-address = 0x00402270
-recompiled = true
-
 # The units' queries (civ3/game/unit_queries.cpp): its abilities, those of
 # the units in an army, its moves, hit points, strengths and sight. A
 # query-unit is a unit of a world (tools/tester/crates/gen-units/src/unit_queries.rs): the scenario's
@@ -7606,10 +7608,6 @@ args = ["ecx=city-world"]
 globals = { map = "map-world" }
 level = "native"
 
-[animation_info_has]
-address = 0x00405890
-recompiled = true
-
 [play_sound_effect]
 address = 0x00537700
 args = ["audio-effect-id"]
@@ -8282,6 +8280,40 @@ level = "readable"
 [civilization_get_free_tech]
 address = 0x0053a0a0
 args = ["ecx=biq-civilization", "span:0,3"]
+level = "readable"
+
+# The base class's slots (civ3/game/biq/civilization.cpp): any int for the
+# trait, as civilization_has_trait's, and the free techs' indexes that
+# player_start asks of slot 0x1c, below the free techs' count.
+[civilization_base_has_trait]
+address = 0x00403600
+args = ["ecx=biq-civilization", "int32"]
+level = "readable"
+
+[civilization_base_get_name]
+address = 0x00403640
+args = ["ecx=biq-civilization"]
+level = "readable"
+
+[civilization_base_get_leader_name]
+address = 0x00403650
+args = ["ecx=biq-civilization"]
+level = "readable"
+
+[civilization_base_get_leader_title]
+address = 0x00403660
+args = ["ecx=biq-civilization"]
+level = "readable"
+
+[civilization_base_get_noun]
+address = 0x00403670
+args = ["ecx=biq-civilization"]
+level = "readable"
+
+[civilization_base_get_free_tech]
+address = 0x00403680
+args = ["ecx=biq-civilization", "span:0,3"]
+evidence = { s0 = [0x00567c80] }
 level = "readable"
 
 [government_leader_title]
@@ -9975,7 +10007,7 @@ args = ["ecx=zeros:0x188", "span:0,511", "span:0,511"]
 returns = "none"
 level = "native"
 
-[animation_info_frame_count]
+[unit_type_art_frame_count]
 address = 0x004058b0
 args = ["ecx=animation-info", "only-of:3"]
 returns = "eax"
@@ -14319,6 +14351,24 @@ args = ["ecx=name-list-base-alone", "only-of:0,1"]
 globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0" }
 level = "readable"
 
+# The template's other instances' bases, the same but for their vtables: the
+# palette lists' (slot 0 of palette_list_base_virtual_vtable) and the choice
+# grid's pictures' (slot 0 of name_list_base_vbase_vtable2), whose clear
+# calls the vtable it sets.
+[palette_list_base_delete]
+address = 0x00402090
+args = ["ecx=name-list-base-alone", "only-of:0,1"]
+globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", palette_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", palette_list_base_virtual_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0" }
+evidence = { s0 = [0x004020c7] }
+level = "readable"
+
+[name_list_base2_delete]
+address = 0x00402100
+args = ["ecx=name-list-base-alone", "only-of:0,1"]
+globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0" }
+evidence = { s0 = [0x00402137] }
+level = "readable"
+
 # The arena objects' scalar deleting destructors: one's alone (slot 0 of
 # arena_object_vtable), and the name lists' nodes' and items' virtual
 # bases' (slot 0 of name_node_vtable and of name_item_vtable).
@@ -14335,6 +14385,21 @@ level = "readable"
 [name_item_delete]
 address = 0x004021b0
 args = ["ecx=arena-object", "only-of:0,1"]
+level = "readable"
+
+# The palette lists' items' and the choice grid's pictures' virtual bases'
+# deleting destructors (slot 0 of palette_item_virtual_vtable and of
+# picture_item_vtable), as the name items'.
+[palette_item_delete]
+address = 0x004021f0
+args = ["ecx=arena-object", "only-of:0,1"]
+evidence = { s0 = [0x004021f7] }
+level = "readable"
+
+[picture_item_delete]
+address = 0x00402230
+args = ["ecx=arena-object", "only-of:0,1"]
+evidence = { s0 = [0x00402237] }
 level = "readable"
 
 [button_destruct_members]
@@ -17198,14 +17263,6 @@ level = "native"
 # its texts; and the diplomacy screen's reset.
 [unit_animation_path]
 address = 0x00598e60
-recompiled = true
-
-[animation_set_position]
-address = 0x00403a50
-recompiled = true
-
-[animation_hold_position]
-address = 0x00403a90
 recompiled = true
 
 [colony_construct]
@@ -28585,24 +28642,6 @@ globals = { map = "map-world", multiplayer_state = "enum:7", "popup_vtable+0x170
 returns = "none"
 level = "native"
 
-[animation_destruct]
-address = 0x004023a0
-recompiled = true
-
-[animation_has_launch]
-address = 0x004033f0
-recompiled = true
-
-# Reads the flag set by the animation INI reader (0x00404ab0) for
-# [Animations] ShowAttackAnimOnce.
-[animation_show_attack_once]
-address = 0x00403430
-recompiled = true
-
-[animation_complete]
-address = 0x00403c70
-recompiled = true
-
 [animation_play_sound]
 address = 0x004059b0
 recompiled = true
@@ -29976,6 +30015,161 @@ level = "readable"
 address = 0x00403d00
 args = ["ecx=end-object"]
 returns = "none"
+level = "readable"
+
+# The animation's making, end and deleting destructors
+# (civ3/engine/animation_ends.cpp), and its parts': an animation whole, as
+# the game holds one (animations.rs), or its parts on blocks of their sizes
+# (object_ends.rs). Each deleting destructor's flags are 0 or 1, as its
+# callers' calls through slot 0 pass them; it reads only their bit 0.
+[animation_construct]
+address = 0x00402270
+args = ["ecx=animation-memory"]
+level = "readable"
+
+[animation_destruct]
+address = 0x004023a0
+args = ["ecx=end-object"]
+globals = { jgl = "object:thiscall1@0x94", sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", str_sound_library = "image" }
+returns = "none"
+level = "readable"
+
+[animation_delete]
+address = 0x00402380
+args = ["ecx=end-object", "end-flags"]
+globals = { jgl = "object:thiscall1@0x94", sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", str_sound_library = "image" }
+level = "readable"
+
+[flc_player_delete]
+address = 0x00403540
+args = ["ecx=end-object", "end-flags"]
+globals = { jgl = "object:thiscall1@0x94" }
+level = "readable"
+
+[animation_base_delete]
+address = 0x004036e0
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[animation_info_delete]
+address = 0x00405c50
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[animation_summary_delete]
+address = 0x00403c40
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[animation_info_base_delete]
+address = 0x00403ce0
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[animation_list_delete]
+address = 0x00403b40
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[unit_art_palettes_delete]
+address = 0x00403b80
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[unit_art_sheets_delete]
+address = 0x00403bc0
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[animation_base_construct]
+address = 0x004036a0
+args = ["ecx=animation-memory"]
+level = "readable"
+
+[animation_summary_construct]
+address = 0x00403c00
+args = ["ecx=animation-memory"]
+level = "readable"
+
+[animation_info_base_construct]
+address = 0x00403cd0
+args = ["ecx=animation-memory"]
+level = "readable"
+
+# The animation's small methods (civ3/engine/animation.cpp). Its place is
+# its callers' tile's place in the map's pixels, as animation_set_target's
+# (limits.toml).
+[animation_set_position]
+address = 0x00403a50
+args = ["ecx=animation-object", "span:0,23104", "span:0,11552"]
+evidence = { s0 = [0x004c0b5a, 0x0046cc27, 0x004a4b60, 0x005bacef, 0x0054e140], s1 = [0x004c0b5a, 0x0046cc27, 0x004a4b60, 0x005bacef, 0x0054e140] }
+returns = "none"
+level = "readable"
+
+[animation_hold_position]
+address = 0x00403a90
+args = ["ecx=animation-object"]
+returns = "none"
+level = "readable"
+
+[animation_set_info]
+address = 0x00403000
+args = ["ecx=animation-object", "unit-type-art"]
+level = "readable"
+
+[animation_set_unknown_128]
+address = 0x00403030
+args = ["ecx=animation-object", "int32"]
+returns = "none"
+level = "readable"
+
+[animation_has_launch]
+address = 0x004033f0
+args = ["ecx=animation-with-art"]
+returns = "al"
+level = "readable"
+
+[animation_has_drop]
+address = 0x00403410
+args = ["ecx=animation-with-art"]
+returns = "al"
+level = "readable"
+
+[animation_show_attack_once]
+address = 0x00403430
+args = ["ecx=animation-with-art"]
+returns = "al"
+level = "readable"
+
+# Its callers' `this` is the summary of a unit's or an effect's animation.
+[animation_complete]
+address = 0x00403c70
+args = ["ecx=move-summary"]
+level = "readable"
+
+# A unit type's art's methods of a kind (civ3/engine/animation.cpp): one of
+# the 19 that its lists hold, which the INI's reader adds one by one
+# (0x0040533a, 0x00405509), as its callers' kinds are.
+[unit_type_art_has]
+address = 0x00405890
+args = ["ecx=unit-type-art", "animation-kind"]
+returns = "al"
+level = "readable"
+
+[unit_type_art_frame_length]
+address = 0x004058c0
+args = ["ecx=unit-type-art", "animation-kind"]
+returns = "st0"
+level = "readable"
+
+[unit_type_art_centre_x]
+address = 0x004058d0
+args = ["ecx=unit-type-art", "animation-kind"]
+level = "readable"
+
+[unit_type_art_centre_y]
+address = 0x00405900
+args = ["ecx=unit-type-art", "animation-kind"]
 level = "readable"
 
 [flc_player_release]

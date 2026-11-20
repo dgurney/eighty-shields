@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "cb757e12bf3e94bb8d90311a2c27efb72d7d7768bd728c0ddedc278b0dc2fade" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "2d1edbeb46a97453b922dfbaa36e765f123212b417e40cf8dec12bd3c6e3e726" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -128,13 +128,31 @@ airfield_transfer = { frame = [], registers = [] }
 airport_icon_destroy = { frame = [], registers = [] }
 airport_icon_initialize = { frame = [], registers = [] }
 animation_arrive = { frame = [], registers = [] }
+animation_base_construct = { frame = [], registers = [] }
+animation_base_delete = { frame = [], registers = [] }
 animation_base_destruct = { frame = [], registers = [] }
+animation_complete = { frame = [], registers = [] }
+animation_construct = { frame = [], registers = [] }
+animation_delete = { frame = [], registers = [] }
+animation_destruct = { frame = [], registers = [] }
+animation_has_drop = { frame = [], registers = [] }
+animation_has_launch = { frame = [], registers = [] }
+animation_hold_position = { frame = [], registers = [] }
+animation_info_base_construct = { frame = [], registers = [] }
+animation_info_base_delete = { frame = [], registers = [] }
 animation_info_base_destruct = { frame = [], registers = [] }
+animation_info_delete = { frame = [], registers = [] }
 animation_info_destruct = { frame = [], registers = [] }
-animation_info_frame_count = { frame = [], registers = [] }
+animation_list_delete = { frame = [], registers = [] }
 animation_player_palette = { frame = [], registers = [] }
+animation_set_info = { frame = [], registers = [] }
+animation_set_position = { frame = [], registers = [] }
 animation_set_target = { frame = [], registers = [] }
+animation_set_unknown_128 = { frame = [], registers = [] }
+animation_show_attack_once = { frame = [], registers = [] }
 animation_sounds_release = { frame = [], registers = [] }
+animation_summary_construct = { frame = [], registers = [] }
+animation_summary_delete = { frame = [], registers = [] }
 animation_summary_destruct = { frame = [], registers = [] }
 animator_add_message = { frame = [], registers = [] }
 animator_add_moving = { frame = [], registers = [] }
@@ -738,6 +756,12 @@ city_worst_worked_tile = { frame = [], registers = [] }
 city_write = { frame = [], registers = [] }
 city_zoom_to = { frame = [], registers = [] }
 civ3_folder = { frame = [], registers = [] }
+civilization_base_get_free_tech = { frame = [], registers = [] }
+civilization_base_get_leader_name = { frame = [], registers = [] }
+civilization_base_get_leader_title = { frame = [], registers = [] }
+civilization_base_get_name = { frame = [], registers = [] }
+civilization_base_get_noun = { frame = [], registers = [] }
+civilization_base_has_trait = { frame = [], registers = [] }
 civilization_civ_color = { frame = [], registers = [] }
 civilization_color = { frame = [], registers = [] }
 civilization_dark_color = { frame = [], registers = [] }
@@ -1493,6 +1517,7 @@ flc_open = { frame = [], registers = [] }
 flc_player_attach = { frame = [], registers = [] }
 flc_player_construct = { frame = [], registers = [] }
 flc_player_decode = { frame = [], registers = [] }
+flc_player_delete = { frame = [], registers = [] }
 flc_player_destruct = { frame = [], registers = [] }
 flc_player_release = { frame = [], registers = [] }
 flc_player_sprite = { frame = [], registers = [] }
@@ -2577,6 +2602,7 @@ mp_send_work_tile = { frame = [], registers = [] }
 name_item_delete = { frame = [], registers = [] }
 name_list_add = { frame = [], registers = [] }
 name_list_add_first = { frame = [], registers = [] }
+name_list_base2_delete = { frame = [], registers = [] }
 name_list_base_construct = { frame = [], registers = [] }
 name_list_base_delete = { frame = [], registers = [] }
 name_list_base_destruct = { frame = [], registers = [] }
@@ -2656,7 +2682,9 @@ palette_destruct = { frame = [], registers = [] }
 palette_entry_rgb = { frame = [], registers = [] }
 palette_get_entries = { frame = [], registers = [] }
 palette_invalidate = { frame = [], registers = [] }
+palette_item_delete = { frame = [], registers = [] }
 palette_list_add = { frame = [], registers = [] }
+palette_list_base_delete = { frame = [], registers = [] }
 palette_list_construct = { frame = [], registers = [] }
 palette_list_delete = { frame = [], registers = [] }
 palette_list_destruct = { frame = [], registers = [] }
@@ -2743,6 +2771,7 @@ picker_set_button_sprites = { frame = [], registers = [] }
 picker_set_field_sprites = { frame = [], registers = [] }
 picker_set_parent = { frame = [], registers = [] }
 picker_show_civilopedia = { frame = [], registers = [] }
+picture_item_delete = { frame = [], registers = [] }
 picture_list_add = { frame = [], registers = [] }
 place_vector_insert = { frame = [], registers = [] }
 plague_delete = { frame = [], registers = [] }
@@ -4524,7 +4553,9 @@ unit_art_init_lists = { frame = [], registers = [] }
 unit_art_init_tables = { frame = [], registers = [] }
 unit_art_initialize = { frame = [], registers = [] }
 unit_art_load_palettes = { frame = [], registers = [] }
+unit_art_palettes_delete = { frame = [], registers = [] }
 unit_art_set_up = { frame = [], registers = [] }
+unit_art_sheets_delete = { frame = [], registers = [] }
 unit_attack = { frame = [], registers = [] }
 unit_attack_strength = { frame = [], registers = [] }
 unit_attack_tile = { frame = [], registers = [] }
@@ -4735,6 +4766,11 @@ unit_teleport = { frame = [], registers = [] }
 unit_teleport_by = { frame = [], registers = [] }
 unit_terrain_impassable = { frame = [], registers = [] }
 unit_try_flying_over_tile = { frame = [], registers = [] }
+unit_type_art_centre_x = { frame = [], registers = [] }
+unit_type_art_centre_y = { frame = [], registers = [] }
+unit_type_art_frame_count = { frame = [], registers = [] }
+unit_type_art_frame_length = { frame = [], registers = [] }
+unit_type_art_has = { frame = [], registers = [] }
 unit_type_construct = { frame = [], registers = [] }
 unit_type_destruct = { frame = [], registers = [] }
 unit_type_has_ability = { frame = [], registers = [] }

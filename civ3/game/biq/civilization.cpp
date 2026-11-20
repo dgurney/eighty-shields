@@ -436,3 +436,19 @@ CIV3_THISCALL(civilization_effective_aggression, 0) {
 CIV3_THISCALL(civilization_get_free_tech, 1) {
 	return rc::rd32(c.mem, civ3::biq::Civilization(c, c.ecx).free_techs().addr + 4 * A(0));
 }
+
+// The base class's slots (civilization_base_vtable, which a record has
+// while it is read): the trait's bit and the free tech as the scenario's
+// class's, and its names' addresses without the grammar's gender and
+// plurality. Its traits' and adjective's slots are the linker's folded
+// methods (0x00403620, method_address_of_0x74).
+CIV3_THISCALL(civilization_base_has_trait, 1) {
+	return (civ3::biq::Civilization(c, c.ecx).traits() & (1u << (A(0) & 31))) != 0 ? 1u : 0u;
+}
+CIV3_THISCALL(civilization_base_get_name, 0) { return civ3::biq::Civilization(c, c.ecx).name().addr; }
+CIV3_THISCALL(civilization_base_get_leader_name, 0) { return civ3::biq::Civilization(c, c.ecx).leader_name().addr; }
+CIV3_THISCALL(civilization_base_get_leader_title, 0) { return civ3::biq::Civilization(c, c.ecx).leader_title().addr; }
+CIV3_THISCALL(civilization_base_get_noun, 0) { return civ3::biq::Civilization(c, c.ecx).noun().addr; }
+CIV3_THISCALL(civilization_base_get_free_tech, 1) {
+	return rc::rd32(c.mem, civ3::biq::Civilization(c, c.ecx).free_techs().addr + 4 * A(0));
+}

@@ -111,7 +111,7 @@ fn game_stubs_0_0(t: &mut Tables) {
     t.game("effect_animation_load", g(2, cat(&[&l(&["mov eax, dword ptr [esp+8]", "dec eax", "cmp eax, 11", "jae 70f",
         "mov eax, dword ptr [esp+4]", &format!("mov dword ptr [eax+0xe4], {ANIMATION_INFO:#x}"), "70:"]),
         &rl(&["ret 8"])])).this().game());
-    t.game("animation_info_frame_count", g(1, rl(&["ret 4"])).this().game());
+    t.game("unit_type_art_frame_count", g(1, rl(&["ret 4"])).this().game());
     t.game("unit_add_escorter", g(1, rl(&["ret 4"])).this().game());
     // The deferred deletion of an object a list held, which works on a list
     // of the game's: the call log has it with its arguments.
@@ -731,7 +731,7 @@ fn game_stubs_0_4(t: &mut Tables) {
     // A pillage's message to the network game's others (unit_finds.cpp's destroy_tile_improvements), the session's.
     t.game("mp_send_pillage", g(5, rl(&["ret 20"])).this().game());
     t.game("map_direction", g(2, rl(&["ret 8"])).this().game());
-    t.game("animation_info_has", g(1, rl(&["ret 4"])).this().game());
+    t.game("unit_type_art_has", g(1, rl(&["ret 4"])).this().game());
     // What the workers' jobs call (worker_jobs.cpp): the worker's animations,
     // the tile's bonuses of a mine and a road, the trade net's link of a tile
     // to a city, the makers of an airbase (its trade

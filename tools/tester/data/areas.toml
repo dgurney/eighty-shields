@@ -1105,7 +1105,17 @@ entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button
            "tagged_list_box_form_delete", "tagged_list_box_slot_84", "tagged_list_box_surface_delete",
            "tagged_list_box_part_delete", "city_form_surface_delete", "city_size_level",
            "tagged_list_box_clear_values", "city_draw_citizens", "city_citizen_at",
-           "city_draw_production_income_icons", "city_draw_units", "governor_open", "aerial_view_open"]
+           "city_draw_production_income_icons", "city_draw_units", "governor_open", "aerial_view_open",
+           # The animation class and a unit type's art with its INI (#324):
+           # the animation's construction, end, step and placing, the units'
+           # art's loads, refreshes and releases, and the players' and the
+           # units' resets of their animations, which hand-written rules call.
+           "animation_construct", "animation_destruct", "animation_advance", "animation_draw_extra",
+           "animation_has_launch", "animation_show_attack_once", "animation_set_position",
+           "animation_hold_position", "animation_complete", "unit_type_art_has", "animation_play_sound",
+           "animations_step", "unit_art_load_animation", "unit_art_refresh", "unit_animation_release",
+           "unit_set_worker_animation", "unit_clear_worker_animation", "unit_refresh_art",
+           "player_fortify_unit_animations", "player_reset_unit_animations", "units_set_animations"]
 # A window class has two vtables, of 5 slots and of 92 or 108, the
 # second right after the first; its own methods are among the engine's
 # and the stubs that other classes share, which are no subsystem's seeds.
@@ -1169,12 +1179,32 @@ vtables = [[0x0066a508, 73], [0x0066b3b0, 5], [0x0066b3c4, 5], [0x0066b3d8, 92],
            # The City View (#318), as its constructor installs them (0x00406eb8):
            # the run of code pointers at 0x00665538 is 97 long, but its last five
            # are button_part_vtable's (0x006656a8), its close button's.
-           [0x00665520, 5], [0x00665538, 92]]
+           [0x00665520, 5], [0x00665538, 92],
+           # The animation's object file (#324), each table as the code that
+           # installs it has it: the palette list's base and item, the name
+           # list's base and the picture item (their virtual bases' tables);
+           # the animation's (0x004022c1), the FLC player's and the
+           # government's; the civilizations' base's slots but the two the
+           # linker folded with civilization_vtable's (0x00403620, 0x00403630);
+           # the animation's base's, its three lists' and its summary's; the
+           # animations' info's base's and a unit type's art (0x00404433)
+           # without improvement_art_row and method_dword_at_8, which other
+           # classes' tables hold; the four art parts' (0x0040436a to
+           # 0x0040440e), the art's FLC list's (0x00404cc8), the info's own
+           # without _purecall (0x0064a3e7), and the units' art's (0x00405e14).
+           [0x00665408, 1], [0x00665414, 1], [0x00665420, 1], [0x0066542c, 1],
+           [0x00665444, 2], [0x00665450, 1], [0x00665454, 1], [0x0066545c, 1], [0x00665468, 5],
+           [0x0066547c, 1], [0x00665484, 3], [0x00665494, 1], [0x006654a0, 2], [0x006654ac, 6],
+           [0x006654cc, 4], [0x006654e0, 1], [0x006654e8, 2], [0x006654f4, 3], [0x0066550c, 1]]
 # The main screen's constructor and its static constructor, the main GUI's
 # multiplayer players' panel and unit and tile box, the tutorial and the
 # production menu; and the map renderer's constructor, by its name (map_renderer_construct),
 # which is the map's pattern.
-addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6050]
+addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6050,
+             # The units' art's destructor and its helpers (#324), and the INI
+             # file's helpers that only a unit type's INI reader calls.
+             0x00405df0, 0x004039b0, 0x00404330, 0x00406ca0, 0x00406ce0,
+             0x00427660, 0x004276a0, 0x00427700, 0x004277c0, 0x00427a00, 0x00427b00, 0x00427cf0]
 
 # The game's sound choices and preferences (#275): era and map music,
 # sound setup and the preferences dialog. The engine's sound proxies are

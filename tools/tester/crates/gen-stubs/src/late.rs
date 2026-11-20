@@ -879,7 +879,7 @@ fn late_0(t: &mut Tables) {
         (0x0056d770, "city_owner_at", Answer), (0x0056d7a0, "building_owner_at", Answer), (0x0056d340, "combat_occupier_at", Answer),
         (0x0056d630, "occupier_at", Answer), (0x005a6060, "count_units_at", Answer),
         (0x005b2370, "unit_escorters_reset", World),
-        (0x004069e0, "effect_animation_load", Host), (0x004058b0, "animation_info_frame_count", Answer),
+        (0x004069e0, "effect_animation_load", Host), (0x004058b0, "unit_type_art_frame_count", Answer),
         (0x005b2cd0, "unit_add_escorter", World),
         (0x005b0380, "deferred_delete", World),
         (0x005cdac0, "error_message", Exit),
@@ -1136,7 +1136,7 @@ fn late_0(t: &mut Tables) {
         (0x00471370, "mp_send_capture", Host),
         (0x00475750, "mp_send_pillage", Host),
         (0x004066e0, "map_direction", Answer),
-        (0x00405890, "animation_info_has", Answer),
+        (0x00405890, "unit_type_art_has", Answer),
         // A worker's animation draws from rand (0x004068e0's own call), whose seed the rules draw from too; no
         // tested function draws from rand after it (civ3-tester draws), so its stub makes none.
         (0x004068e0, "unit_set_worker_animation", World),

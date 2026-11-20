@@ -190,9 +190,9 @@ void animation_setup(rc::Cpu& c, City city, int32_t kind, bool random_start, uin
 	a.direction() = facing;
 	if (!random_start) return;
 	a.kind() = Animation::attack;
-	const int32_t frames = direct_at<animations::info_frame_count>(c, depth, a.info().get(), int32_t{Animation::attack});
+	const int32_t frames = direct_at<animations::art_frame_count>(c, depth, a.info().get(), int32_t{Animation::attack});
 	const auto drawn = static_cast<int32_t>(call_at(c, depth, civ3_rand));
-	// The count is the art's info's (info_frame_count), which nothing here
+	// The count is the art's info's (art_frame_count), which nothing here
 	// keeps above 0; the original divides in the guest.
 	if (frames == 0) civ3::divide_error(c, "city_animation_setup");
 	a.frame() = drawn % frames;

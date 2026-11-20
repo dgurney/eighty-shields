@@ -4,6 +4,7 @@
 // nodes.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/drawing.h"
 #include "civ3/engine/list_template.h"
 #include "civ3/override.h"
 #include "civ3/ui/name_list.h"
@@ -69,10 +70,12 @@ uint32_t delete_arena_object(rc::Cpu& c, uint32_t object, uint32_t base, uint32_
 }
 
 // The base's vtables (its own and its virtual base's), as its constructor
-// and destructor set them.
-void set_base_vtables(rc::Cpu& c, NameList self) {
-	self.vtable() = globals::name_list_base_vtable;
-	rc::wr32(c.mem, self.addr + 4 + rc::rd32(c.mem, self.vbtable() + 4), globals::name_list_base_vbase_vtable);
+// and destructor set them: the name list's, or those of the template's other
+// instances, whose bases are laid out the same.
+void set_base_vtables(rc::Cpu& c, NameList self, uint32_t vtable = globals::name_list_base_vtable,
+                      uint32_t vbase_vtable = globals::name_list_base_vbase_vtable) {
+	self.vtable() = vtable;
+	rc::wr32(c.mem, self.addr + 4 + rc::rd32(c.mem, self.vbtable() + 4), vbase_vtable);
 }
 
 } // namespace
@@ -240,12 +243,28 @@ CIV3_THISCALL(name_list_base_destruct, 0) {
 	return c.eax;
 }
 // The deleting destructor calls the clear, which the destructor inlines.
-CIV3_THISCALL(name_list_base_delete, 1) {
-	const civ3::NameList self(c, c.ecx - civ3::NameList::base_size);
-	civ3::ui::set_base_vtables(c, self);
+// The palette lists' base (palette_list_base_vtable) and the choice grid's
+// pictures' (name_list_base_vtable2) are the template's other instances,
+// whose deleting destructors are the same but for their vtables.
+namespace {
+uint32_t delete_list_base(rc::Cpu& c, uint32_t at_base, uint32_t flags, uint32_t vtable, uint32_t vbase_vtable) {
+	const civ3::NameList self(c, at_base - civ3::NameList::base_size);
+	civ3::ui::set_base_vtables(c, self, vtable, vbase_vtable);
 	civ3::call_method(c, civ3_name_list_clear, self.addr);
 	self.index() = 0;
-	return civ3::ui::delete_arena_object(c, self.addr, self.addr + civ3::NameList::base_size, A(0), true);
+	return civ3::ui::delete_arena_object(c, self.addr, self.addr + civ3::NameList::base_size, flags, true);
+}
+} // namespace
+CIV3_THISCALL(name_list_base_delete, 1) {
+	return delete_list_base(c, c.ecx, A(0), civ3::globals::name_list_base_vtable, civ3::globals::name_list_base_vbase_vtable);
+}
+CIV3_THISCALL(palette_list_base_delete, 1) {
+	return delete_list_base(c, c.ecx, A(0), civ3::globals::palette_list_base_vtable,
+	                        civ3::globals::palette_list_base_virtual_vtable);
+}
+CIV3_THISCALL(name_list_base2_delete, 1) {
+	return delete_list_base(c, c.ecx, A(0), civ3::globals::name_list_base_vtable2,
+	                        civ3::globals::name_list_base_vbase_vtable2);
 }
 
 // The arena objects' scalar deleting destructors: of one made alone (slot
@@ -258,6 +277,13 @@ CIV3_THISCALL(name_node_delete, 1) {
 CIV3_THISCALL(name_item_delete, 1) {
 	return civ3::ui::delete_arena_object(c, c.ecx - offsetof(civ3::NameItemLayout, base_vtable), c.ecx, A(0), true);
 }
+// The palette lists' items' and the choice grid's pictures' virtual bases
+// (palette_item_virtual_vtable's and picture_item_vtable's slot 0), at 8 and
+// 0x18 into their items (PaletteListItemLayout; picture_list_add's items of 0x20).
+CIV3_THISCALL(palette_item_delete, 1) {
+	return civ3::ui::delete_arena_object(c, c.ecx - offsetof(civ3::PaletteListItemLayout, base), c.ecx, A(0), true);
+}
+CIV3_THISCALL(picture_item_delete, 1) { return civ3::ui::delete_arena_object(c, c.ecx - 0x18, c.ecx, A(0), true); }
 
 CIV3_ADAPTER(name_list_clear, civ3::ui::name_list_clear);
 CIV3_ADAPTER(name_list_base_construct, civ3::ui::name_list_base_construct);

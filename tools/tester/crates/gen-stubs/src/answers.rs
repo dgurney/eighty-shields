@@ -577,7 +577,7 @@ fn returns_2(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("date_format", span(0, 0, "0 at its return"));
     d.insert("trade_net_set_up", span(0, 0, "0 at its return"));
     d.insert("int_vector_destruct", span(0, 0, "0 at its return"));
-    d.insert("animation_info_frame_count", span(1, 40, "the frames of an animation of the art's, one at least (an art's .ini lists them)"));
+    d.insert("unit_type_art_frame_count", span(1, 40, "the frames of an animation of the art's, one at least (an art's .ini lists them)"));
     d.insert("window_move", span(0, 0, "0 at its return"));
     d.insert("window_set_cursor_image", span(0, 0, "0 at its returns"));
 }
@@ -599,7 +599,7 @@ pub fn returns() -> OrdMap<&'static str, Returns> {
 // The functions that give a C++ bool, 0 or 1 in al, of which their callers read al alone
 // (gen-config's registers.rs): their tests, flags and searches.
 const BOOLS: &[&str] = &[
-    "advisor_quip", "advisors_can_close", "advisors_hover_tabs", "animation_info_has", "campaign_chosen", "campaign_record_add",
+    "advisor_quip", "advisors_can_close", "advisors_hover_tabs", "unit_type_art_has", "campaign_chosen", "campaign_record_add",
     "campaign_record_all_won", "city_can_add_specialist", "city_can_conduct_espionage", "city_can_draft",
     "city_can_take_outside_shields", "city_can_teleport", "city_confirm_production_switch",
     "city_draft", "city_draw_units", "city_form_draw_highlighted_yields", "city_form_hover_tile",

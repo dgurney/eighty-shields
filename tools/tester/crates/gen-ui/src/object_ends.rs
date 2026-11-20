@@ -602,9 +602,34 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             cx.st.write(at + 8, &d(storage));
             at
         }
-        "animation_info_base_destruct" => block(cx, 0x28)?,
+        "animation_info_base_destruct" | "animation_info_base_delete" => block(cx, 0x28)?,
+        // The animation whole (animations.rs), its parts' ends being its destructor's callees.
+        "animation_destruct" | "animation_delete" => crate::animations::animation_object(cx, edge, false)?,
+        "flc_player_delete" => {
+            let at = block(cx, 0x44)?;
+            let flc = if edge == Some(0) || cx.rng.random() < 0.5 { 0 } else { block(cx, 0x84)? };
+            cx.st.write(at, &words(&[cx.places["flc_player_vtable"], flc]));
+            cx.st.write(at + 8, &words(&[cx.places["sprite_vtable"], 0, 0, 0]));
+            cx.st.write(at + 0x34, &words(&[0, 0, 0, -1]));
+            at
+        }
+        "animation_base_delete" => {
+            let at = block(cx, 0x188)?;
+            let array = if edge == Some(0) || cx.rng.random() < 0.3 { 0 } else { block(cx, 0x10)? };
+            cx.st.write(at + 0x48, &d(array));
+            at
+        }
+        "animation_summary_delete" => block(cx, 0x30)?,
+        // The dword lists (the animation's own, the units' art's palettes and sheets), their arrays
+        // none or a block.
+        "animation_list_delete" | "unit_art_palettes_delete" | "unit_art_sheets_delete" => {
+            let at = block(cx, 0x10)?;
+            let array = if edge == Some(0) || cx.rng.random() < 0.3 { 0 } else { block(cx, 0x14 * 4)? };
+            cx.st.write(at + 4, &d(array));
+            at
+        }
         // An animation's info at its end: its block at 0x4 none or one of the heap.
-        "animation_info_destruct" => {
+        "animation_info_destruct" | "animation_info_delete" => {
             let at = block(cx, 0x28)?;
             let held = if edge == Some(0) || cx.rng.random() < 0.3 { 0 } else { block(cx, 0x40)? };
             cx.st.write(at + 4, &d(held));

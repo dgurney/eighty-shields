@@ -3,6 +3,7 @@
 
 pub mod advisor_form;
 pub mod aerial_view;
+pub mod animations;
 pub mod advisor_spaceship;
 pub mod advisor_wonders;
 pub mod advisor_military;
@@ -78,6 +79,7 @@ pub fn modules() -> Vec<Module> {
         file_browser::module(),
         start_up::module(),
         aerial_view::module(),
+        animations::module(),
         player_names::module(),
         unit_art::module(),
         yield_icons::module(),

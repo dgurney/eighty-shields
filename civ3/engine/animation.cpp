@@ -1,7 +1,8 @@
-// The animations' small methods that a city's animation uses
-// (civ3/include/civ3/engine/animation.h).
+// The animations' small methods (civ3/include/civ3/engine/animation.h), and
+// those of a unit type's art that they ask.
 
 #include "civ3/engine/animation.h"
+#include "civ3/engine/flc.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
 
@@ -21,8 +22,8 @@ void set_target(rc::Cpu&, Animation self, int32_t x, int32_t y) {
 	self.to_y() = static_cast<int32_t>(u32(y) + 0x20);
 }
 
-int32_t info_frame_count(rc::Cpu& c, uint32_t info, int32_t kind) {
-	return static_cast<int32_t>(rc::rd32(c.mem, rc::rd32(c.mem, info + 0x1e8) + u32(kind) * 4));
+int32_t art_frame_count(rc::Cpu& c, uint32_t info, int32_t kind) {
+	return static_cast<int32_t>(UnitTypeArt(c, info).frame_counts().array()[u32(kind)].get());
 }
 
 uint32_t load_effect(rc::Cpu& c, uint32_t art, Animation animation, int32_t kind) {
@@ -39,8 +40,110 @@ uint32_t load_effect(rc::Cpu& c, uint32_t art, Animation animation, int32_t kind
 
 } // namespace civ3::animations
 
+// The animation's small methods: where it is drawn (0x00403a50, as
+// set_target, 64 and 32 more), where it goes made where it is (0x00403a90),
+// its art given (0x00403000: its first player attached to the art's idle
+// FLC, kind 1), and its 0x128 set (0x00403030).
+CIV3_THISCALL(animation_set_position, 2) {
+	const civ3::Animation a(c, c.ecx);
+	a.x() = static_cast<int32_t>(A(0) + 0x40);
+	a.y() = static_cast<int32_t>(A(1) + 0x20);
+	c.edx = A(1) + 0x20;
+	return A(0) + 0x40;
+}
+CIV3_THISCALL(animation_hold_position, 0) {
+	const civ3::Animation a(c, c.ecx);
+	a.to_x() = a.x().get();
+	a.to_y() = a.y().get();
+	c.edx = static_cast<uint32_t>(a.y().get());
+	return static_cast<uint32_t>(a.x().get());
+}
+CIV3_RECOMPILED(flc_player_attach);
+CIV3_THISCALL(animation_set_info, 1) {
+	const civ3::Animation a(c, c.ecx);
+	a.unknown_e0() = 0;
+	a.info().set(A(0));
+	const civ3::UnitTypeArt info(c, A(0));
+	civ3::call_method(c, civ3_flc_player_attach, a.addr + civ3::Animation::flc_at, {info.flcs().array()[1].get(), 0});
+	return 0;
+}
+CIV3_THISCALL(animation_set_unknown_128, 1) {
+	civ3::Animation(c, c.ecx).unknown_128() = A(0);
+	return A(0);
+}
+
+// Whether its art shows a launch, a drop and an attack once (its INI's
+// ShowLaunch, ShowDrop and ShowAttackAnimOnce): a bool in al, over the upper
+// bytes of the art's address, with ecx the bool and edx the INI's value.
+namespace {
+uint32_t art_flag(rc::Cpu& c, uint32_t at) {
+	const uint32_t info = civ3::Animation(c, c.ecx).info().get();
+	const uint32_t value = rc::rd32(c.mem, info + at);
+	c.ecx = value != 0;
+	c.edx = value;
+	return (info & ~0xffu) | c.ecx;
+}
+} // namespace
+CIV3_THISCALL(animation_has_launch, 0) { return art_flag(c, offsetof(civ3::UnitTypeArtLayout, show_launch)); }
+CIV3_THISCALL(animation_has_drop, 0) { return art_flag(c, offsetof(civ3::UnitTypeArtLayout, show_drop)); }
+CIV3_THISCALL(animation_show_attack_once, 0) { return art_flag(c, offsetof(civ3::UnitTypeArtLayout, show_attack_once)); }
+
+// Whether a move has ended (0x00403c70, `this` its summary): where it is is
+// where it goes, it faces as its kind plays and nothing is queued.
+CIV3_THISCALL(animation_complete, 0) {
+	const civ3::Animation a(c, c.ecx - civ3::Animation::summary_at);
+	if (a.x() != a.to_x()) {
+		c.edx = static_cast<uint32_t>(a.to_x().get());
+		return 0;
+	}
+	if (a.y() != a.to_y()) {
+		c.edx = static_cast<uint32_t>(a.y().get());
+		return 0;
+	}
+	c.edx = static_cast<uint32_t>(a.direction().get());
+	if (a.unknown_20() != a.direction()) return 0;
+	return a.queued_kind() == 0 ? 1 : 0;
+}
+
+// A unit's art's methods of a kind (`this` the art): whether it has the
+// kind's FLC (0x00405890, a bool in al over the upper bytes of the table's
+// address, or 0 without a table), the seconds of a frame of the kind
+// (0x004058c0, a float on the x87 stack), and the kind's FLC's frame's
+// centre: half its trimmed width or height less half its width or height,
+// each halved toward minus infinity, plus its origin, or 0 without an FLC
+// (0x004058d0, 0x00405900).
+CIV3_THISCALL(unit_type_art_has, 1) {
+	const civ3::UnitTypeArt info(c, c.ecx);
+	const uint32_t table = info.flcs().array().get();
+	if (!table) return 0;
+	c.ecx = A(0);
+	return (table & ~0xffu) | (rc::rd32(c.mem, table + 4 * A(0)) != 0 ? 1u : 0u);
+}
+CIV3_THISCALL(unit_type_art_frame_length, 1) {
+	const civ3::UnitTypeArt info(c, c.ecx);
+	c.ecx = A(0);
+	rc::fpush(c, rc::ldf32(c.mem, info.frame_lengths().array().get() + 4 * A(0)));
+	return info.frame_lengths().array().get();
+}
+namespace {
+uint32_t centre(rc::Cpu& c, uint32_t axis) {
+	const civ3::UnitTypeArt info(c, c.ecx);
+	const uint32_t flc = info.flcs().array()[A(0)].get();
+	c.ecx = flc;
+	if (!flc) return 0;
+	const civ3::Sprite sprite = civ3::Flc(c, flc).player().sprite();
+	const int32_t trimmed = axis ? sprite.trimmed_height().get() : sprite.trimmed_width().get();
+	const int32_t whole = axis ? sprite.height().get() : sprite.width().get();
+	const int32_t origin = axis ? sprite.origin_y().get() : sprite.origin_x().get();
+	c.edx = static_cast<uint32_t>(origin);
+	return static_cast<uint32_t>((trimmed >> 1) - (whole >> 1) + origin);
+}
+} // namespace
+CIV3_THISCALL(unit_type_art_centre_x, 1) { return centre(c, 0); }
+CIV3_THISCALL(unit_type_art_centre_y, 1) { return centre(c, 1); }
+
 CIV3_ADAPTER(animation_set_target, civ3::animations::set_target);
-CIV3_ADAPTER(animation_info_frame_count, civ3::animations::info_frame_count);
+CIV3_ADAPTER(unit_type_art_frame_count, civ3::animations::art_frame_count);
 CIV3_ADAPTER(effect_animation_load, civ3::animations::load_effect);
 
 // A move's end, a method of the animation's summary (its 0x4): the

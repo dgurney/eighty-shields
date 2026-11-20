@@ -54,7 +54,7 @@ CIV3_HAND_WRITTEN(race_player);
 CIV3_HAND_WRITTEN(replay_add);
 CIV3_HAND_WRITTEN(map_direction);
 CIV3_RECOMPILED(animator_play_unit);
-CIV3_RECOMPILED(animation_info_has);
+CIV3_HAND_WRITTEN(unit_type_art_has);
 CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_HAND_WRITTEN(player_can_build_unit);
 CIV3_HAND_WRITTEN(unit_despawn);
@@ -762,7 +762,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 		return screen_sees(c, depth, v.x(), v.y()) &&
 		       method_at(c, depth, civ3_game_preferences_for, globals::game, {u32(type_of(c, u.type()).unit_class())}) &
 		           watch_captures &&
-		       (!art || static_cast<uint8_t>(method_at(c, depth, civ3_animation_info_has, v.animation().info().get(),
+		       (!art || static_cast<uint8_t>(method_at(c, depth, civ3_unit_type_art_has, v.animation().info().get(),
 		                                               {kind_captured})));
 	};
 	const auto walk = [&](auto&& each) {

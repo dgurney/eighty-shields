@@ -255,7 +255,7 @@ civ3/overrides.toml	aerial_view_static_destruct:g:screen_width	only-of:1024
 civ3/overrides.toml	airfield_item_delete:s0	enum:2
 civ3/overrides.toml	airfield_place:s0	one-of:0,2
 civ3/overrides.toml	airfield_place:s3	one-of:1,2
-civ3/overrides.toml	animation_info_frame_count:s0	only-of:3
+civ3/overrides.toml	unit_type_art_frame_count:s0	only-of:3
 civ3/overrides.toml	animation_player_palette:s0	span:0,31
 civ3/overrides.toml	animation_set_target:s0	span:0,511
 civ3/overrides.toml	animation_set_target:s1	span:0,511
