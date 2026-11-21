@@ -274,8 +274,22 @@ void unit_type_lost(rc::Cpu& c, Player p, int32_t type, int32_t n) {
 	}
 }
 
+int32_t happiness(rc::Cpu& c, Player p) {
+	constexpr uint32_t depth = 0;
+	int32_t total = 0;
+	for (int32_t i = 0; i <= the_city_list(c).last(); ++i) {
+		const City city = find_city(the_city_list(c), i);
+		if (!city || int32_t{city.owner()} != p.id()) continue;
+		total -= direct_at<cities::citizens_in_mood>(c, depth, city, Citizen::resisting);
+		total -= direct_at<cities::citizens_in_mood>(c, depth, city, Citizen::unhappy);
+		total += direct_at<cities::citizens_in_mood>(c, depth, city, Citizen::happy);
+	}
+	return total;
+}
+
 } // namespace civ3::players
 
+CIV3_ADAPTER(player_happiness, civ3::players::happiness);
 CIV3_ADAPTER(player_has_tech, civ3::players::has_tech);
 CIV3_ADAPTER(player_count_aggression, civ3::players::count_aggression);
 CIV3_ADAPTER(player_unit_type_lost, civ3::players::unit_type_lost);

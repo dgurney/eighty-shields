@@ -70,7 +70,6 @@ CIV3_HAND_WRITTEN(window_show);
 CIV3_HAND_WRITTEN(button_create);
 CIV3_HAND_WRITTEN(button_set_tooltip);
 CIV3_HAND_WRITTEN(player_leader_name);
-CIV3_RECOMPILED(high_scores_insert);
 CIV3_RECOMPILED(fprintf);
 CIV3_RECOMPILED(fscanf);
 
@@ -541,7 +540,7 @@ void civ3::hall_of_fame::scores_read(Cpu& c, HallOfFame hall) {
 	entry.won() = -1;
 	entry.next() = 0;
 	// Both lists emptied, each node deleted through its vtable.
-	for (const HighScoreList list : {hall.scores(), hall.others()}) {
+	for (const HighScoreList list : {hall.scores(), hall.shown()}) {
 		list.cursor().set(list.first().get());
 		while (list.cursor()) {
 			list.cursor().set(list.cursor()->next());
@@ -568,7 +567,7 @@ void civ3::hall_of_fame::scores_read(Cpu& c, HallOfFame hall) {
 		entry.difficulty() = static_cast<int32_t>(rd32(c, c.esp - difficulty_at));
 		entry.victory() = static_cast<int32_t>(rd32(c, c.esp - victory_at));
 		entry.won() = static_cast<int32_t>(rd32(c, c.esp - won_at));
-		method_at(c, reading, civ3_high_scores_insert, hall.scores().addr, {entry.addr});
+		direct_at<scores_insert>(c, reading, hall.scores(), entry);
 	} while (!(CrtFile(c, f).flag() & CrtFile::eof));
 }
 

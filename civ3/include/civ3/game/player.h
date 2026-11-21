@@ -567,6 +567,9 @@ bool has_wonder_doubling_happiness_of(rc::Cpu& c, Player p, int32_t building);
 bool sees_tile(rc::Cpu& c, Player p, int32_t x, int32_t y);
 // Whether one of its cities has the great wonder.
 bool has_wonder(rc::Cpu& c, Player p, int32_t building);
+// Its happiness, the history book's happiest page's measure: over its
+// cities, the happy citizens less the unhappy and the resisting ones.
+int32_t happiness(rc::Cpu& c, Player p);
 // Its units in a state (Unit::State) at (x, y), and on a landmass.
 int32_t units_in_state_at(rc::Cpu& c, Player p, int32_t state, int32_t x, int32_t y);
 int32_t units_in_state_on(rc::Cpu& c, Player p, int32_t state, int32_t landmass);
@@ -1156,6 +1159,7 @@ CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_small_flag, player_count
 CIV3_NATIVE(thiscall, civ3::players::has_wonder_doubling_happiness_of, player_has_wonder_doubling_happiness_of);
 CIV3_NATIVE(thiscall, civ3::players::sees_tile, player_sees_tile);
 CIV3_NATIVE(thiscall, civ3::players::has_wonder, player_has_wonder);
+CIV3_NATIVE(thiscall, civ3::players::happiness, player_happiness);
 CIV3_NATIVE(thiscall, civ3::players::optimal_city_count, player_optimal_city_count);
 CIV3_NATIVE(thiscall, civ3::players::do_production_phase, player_do_production_phase);
 CIV3_NATIVE(thiscall, civ3::players::set_treasury, player_set_treasury);

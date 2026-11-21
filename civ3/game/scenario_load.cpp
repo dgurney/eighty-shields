@@ -21,6 +21,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/civilopedia.h"
+#include "civ3/ui/history_book.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/ui/scenario_art.h"
 
@@ -56,7 +57,6 @@ CIV3_HAND_WRITTEN(script_set_path);
 CIV3_HAND_WRITTEN(message_log_begin_progress);
 CIV3_HAND_WRITTEN(message_log_progress);
 CIV3_HAND_WRITTEN(labels_load);
-CIV3_RECOMPILED(history_book_load_art);
 CIV3_HAND_WRITTEN(scenario_screen_construct);
 CIV3_HAND_WRITTEN(scenario_screen_destruct);
 CIV3_HAND_WRITTEN(scenario_screen_run);
@@ -225,7 +225,7 @@ void load_art(Cpu& c, Scenario s, bool keep) {
 	direct_at<ui::civilopedia_read>(c, depth, Civilopedia(c, globals::civilopedia), globals::str_civilopedia_file,
 	                                globals::str_pedia_icons, static_cast<uint8_t>(keep));
 	progress(c, depth, 1, 0);
-	method_at(c, depth, civ3_history_book_load_art, globals::history_book);
+	direct_at<ui::history_book_load_art>(c, depth, HistoryBook(c, globals::history_book));
 	progress(c, depth, 1, 0);
 	direct_at<ui::main_gui_load_art>(c, depth, MainGui(c, globals::main_gui));
 	progress(c, depth, 1, 0);

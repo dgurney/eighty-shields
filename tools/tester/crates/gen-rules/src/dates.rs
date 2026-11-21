@@ -49,6 +49,7 @@ const TURN_EDGES: [i64; 9] = [0, 1, 49, 50, 51, 150, 299, 300, 600];
 // (game.h).
 const BOOK_SIZE: i64 = 0x2760;
 const BOOK_YEAR: usize = 0x2758;
+const BOOK_STARTED: usize = 0x26B4;
 const GAME_TURN: i64 = 0x54;
 // The turn whose year is 0 on the first scale from -4000, and the games' last turn
 // (the record of real games: 541), which the book's turns stay within.
@@ -168,6 +169,11 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 _ => cx.rng.randrange(1000, 2051),
             };
             data.put_u32(BOOK_YEAR, year);
+            // The byte whose bit 0 a game's start sets (history_book_start's), the constructor's 0 or
+            // an earlier game's.
+            if cx.ctx.function == "history_book_start" {
+                data.put(BOOK_STARTED, &[cx.rng.choice(&[0u8, 1])]);
+            }
             let a = cx.lay.place(cx.rng, BOOK_SIZE, 0)?;
             cx.st.write_sparse(a, &data);
             a

@@ -162,9 +162,10 @@ pub const ENDS: [&str; 1] = ["_amsg_exit"];
 // qsort, and the landmasses' order, which their sort gives it (both recompiled:
 // their copies are the ones both sides call); and the city screen's queue's choice of
 // a row, which its fill gives the queue's list box (city_form_queue_fill), whose
-// select calls it; and the histograph's ranking's order, which its sides give qsort
-// (civ3/ui/histograph.cpp).
-pub const BY_GAME_ENTRY: [&str; 8] = [
+// select calls it; the histograph's ranking's order, which its sides give qsort
+// (civ3/ui/histograph.cpp); and the orders of the history book's pages and of the
+// Hall of Fame's table, which the pages and the table's sort give qsort.
+pub const BY_GAME_ENTRY: [&str; 19] = [
     "dcl_read_file",
     "dcl_write_file",
     "civilopedia_compare",
@@ -173,6 +174,17 @@ pub const BY_GAME_ENTRY: [&str; 8] = [
     "map_compare_continents",
     "city_form_queue_choose",
     "histograph_compare",
+    "history_book_compare_ranks",
+    "high_score_order_score",
+    "high_score_order_score_reverse",
+    "high_score_order_name",
+    "high_score_order_name_reverse",
+    "high_score_order_civilization",
+    "high_score_order_civilization_reverse",
+    "high_score_order_difficulty",
+    "high_score_order_difficulty_reverse",
+    "high_score_order_victory",
+    "high_score_order_victory_reverse",
 ];
 // The stub of a player's name (its formal name, adjective or noun): a text of its
 // own in the tester's slots, its letter and a digit by the result, as the game's

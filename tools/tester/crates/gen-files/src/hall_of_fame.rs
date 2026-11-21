@@ -117,6 +117,15 @@ const SCENARIOS: [&[u8]; 5] = [b"1Ma.BIQ", b"2rx.biq", b"3a.BIQ", b"1M", b"1M.b.
 const LONG_LABEL: [u8; 0x42] = spelled(b"1M", b'q', b"");
 const LABEL_EDGES: [&[&[u8]]; 5] = [&[b"1M", b"2r", b"3"], &[b"zz"], &[b""], &[b"1Ma", b"1Mab"], &[&LONG_LABEL]];
 const LABELS_NAME: &[u8] = b"L.txt";
+// HALL_OF_FAME_WIN's lines: the install's, and others of a scenario's own file.
+const HALL_LABELS: [[&[u8]; 2]; 24] = [
+    [b"HALL OF FAME", b"Ruhmeshalle"], [b"List high scores for", b"Liste"], [b"Everyone", b""], [b":", b":"], [b",", b","],
+    [b".", b")"], [b"None", b""], [b"Domination", b"Herrschaft"], [b"Military", b"Milit\xe4r"], [b"Cultural", b"Kultur"],
+    [b"Diplomatic", b"Diplomatie"], [b"Space Race ", b"Weltraum"], [b"Retired", b""], [b"Rank", b"Rang"],
+    [b"Score", b"Punkte"], [b"Name", b"Name"], [b"Civilization", b"Zivilisation"], [b"Difficulty", b"Stufe"],
+    [b"Victory Type", b"Sieg"], [b"All Leaders On", b"Alle"], [b"All Leaders Off", b"Keine"],
+    [b"Close (Art goes here?)", b""], [b"(Lost)", b"(Verloren)"], [b"(Won)", b"(Gewonnen)"],
+];
 const LABELS_KEY: &[u8] = b"#CAMPAIGN_RECORD";
 const SCORES_NAME: &[u8] = b"S";
 // The text of the sizes the conversions of %d take, signs and all.
@@ -590,7 +599,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             Val::Int(a)
         }
         "campaign-form" => {
-            // Its bytes random but its vtable (its close, button, run and redraw), its background's size
+            // Its bytes random but its vtable (its close, button, run, end and redraw), its background's size
             // (the PCX file's), its three buttons' vtables (their show, hide and redraw) and its set-up's
             // flag.
             let mut screen = Sparse::new(CAMPAIGN_SCREEN_SIZE);
@@ -603,7 +612,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 }
                 Ok(vt)
             };
-            screen.put_u32(0, slots(cx, &[(0x8, "thiscall0"), (0xD4, "thiscall1"), (0x110, "thiscall3"), (0x124, "thiscall0")])?);
+            screen.put_u32(0, slots(cx, &[(0x8, "thiscall0"), (0xD4, "thiscall1"), (0x110, "thiscall3"), (0x114, "thiscall0"), (0x124, "thiscall0")])?);
             let any = cx.rng.randrange(1, 0x800);
             screen.put_u32(SCREEN_WIDTH, cx.rng.choice(&[0x400, 0x320, any]));
             let any = cx.rng.randrange(1, 0x600);
@@ -734,6 +743,32 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             }
             Val::Int(string(cx.rng, cx.lay, cx.st, LABELS_NAME)?)
         }
+        "hall-labels-file" => {
+            // The Hall of Fame's labels' file (its set-up's): the pointer to Labels.txt's name and the
+            // world's file of that name, with HALL_OF_FAME_WIN's 24 lines after another section, or
+            // without the section (a scenario's own Labels.txt), which leaves the labels cleared. A stream
+            // and a handle free for its reader's fopen, and no failure of the stdio world's, as the game
+            // reads its files whole (interface_art.rs's text_files).
+            let w = cx.world.as_deref_mut().expect("Labels.txt's kind has the stdio world");
+            cx.st.write32(w.fs + FS_FAIL, 0);
+            free_stream(cx.rng, cx.lay, cx.st, cx.places, w)?;
+            let with_section = edge != Some(1) && cx.rng.random() < 0.85;
+            let mut text = b"#HOF_CAMPAIGN\r\nRecord\r\n\r\n".to_vec();
+            if with_section {
+                text.extend_from_slice(b"#HALL_OF_FAME_WIN\r\n");
+                for k in 0..24 {
+                    let line: &[u8] = cx.rng.choice(&HALL_LABELS[k]);
+                    text.extend_from_slice(line);
+                    text.extend_from_slice(b"\r\n");
+                }
+            }
+            let room: Vec<usize> = (0..w.files.len()).filter(|i| w.records[*i].2 >= text.len() as i64 && &*w.files[*i].0 != HOF_NAME).collect();
+            if let Some(&i) = room.first() {
+                let i = if room.len() > 1 { cx.rng.choice(&room) } else { i };
+                set_file(cx.st, w, i, Some(&text), Some(LABELS_NAME), Some(ATTR_NORMAL));
+            }
+            Val::Int(string(cx.rng, cx.lay, cx.st, LABELS_NAME)?)
+        }
         "hof-scores-out" | "hof-scores-in" => Val::Words(score_file(cx, k, edge)?),
         "hof-record-global" => Val::Bytes(record(cx, edge)?),
         // An entry of the record, as its constructor and set_fourcc make it.
@@ -846,6 +881,7 @@ pub fn module() -> Module {
             KindDecl::new("hof-folder", FOLDERS.len() as i64),
             KindDecl::new("hof-labels", LABEL_EDGES.len() as i64).files(),
             KindDecl::new("hof-labels-file", 3).files(),
+            KindDecl::new("hall-labels-file", 2).files(),
             KindDecl::new("hof-name", ENTRY_NAMES.len() as i64),
             KindDecl::new("hof-entry", 1),
             KindDecl::new("hof-entry-bytes", ENTRY_BYTES_EDGES as i64),
@@ -878,7 +914,7 @@ pub fn module() -> Module {
         // The labels, which name the world's files, before the record, whose entries take their
         // names.
         looping: Some(Loop::Order(&[
-            "hof-labels", "hof-folder", "hof-file", "hof-labels-file", "hof-scores-out", "hof-scores-in", "hof-record", "hof-record-global", "hof-entries", "hof-entries-pos", "hof-entries-end", "hof-count", "hof-src", "hof-src-end", "hof-dest", "hof-dest-end", "hof-raw", "hof-record-bytes", "hof-name", "hof-entry", "hof-entry-bytes", "hof-civs", "hof-difficulties",
+            "hof-labels", "hof-folder", "hof-file", "hof-labels-file", "hall-labels-file", "hof-scores-out", "hof-scores-in", "hof-record", "hof-record-global", "hof-entries", "hof-entries-pos", "hof-entries-end", "hof-count", "hof-src", "hof-src-end", "hof-dest", "hof-dest-end", "hof-raw", "hof-record-bytes", "hof-name", "hof-entry", "hof-entry-bytes", "hof-civs", "hof-difficulties",
             "hof-screen", "campaign-form", "hof-hall", "hof-form", "hof-form-surface", "hof-form-global", "hof-players", "hof-civ", "hof-difficulty", "hof-player", "hof-scenario-file",
         ])),
         value: Some(value),

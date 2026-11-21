@@ -92,7 +92,6 @@ CIV3_RECOMPILED(replay_screen_show);
 CIV3_HAND_WRITTEN(demographics_show);
 CIV3_RECOMPILED(rank_view_show);
 CIV3_HAND_WRITTEN(game_has_setup_kind);
-CIV3_RECOMPILED(hall_of_fame_show);
 CIV3_HAND_WRITTEN(campaign_record_all_won);
 CIV3_HAND_WRITTEN(campaign_screen_show);
 CIV3_HAND_WRITTEN(feedback_on);
@@ -603,7 +602,7 @@ void show_end_screens(Cpu& c, uint32_t depth, const Game& game, int32_t kind, in
 		const bool won = game.winner() == screen_player(c) && game.end_kind() != Game::end_retirement;
 		const civ3::HallOfFame hall{c.mem, globals::hall_of_fame};
 		civ3::direct_at<civ3::hall_of_fame::scores_write>(c, depth, hall, int32_t{game.end_kind()}, int32_t{won});
-		method_at(c, depth, civ3_hall_of_fame_show, hall.addr);
+		civ3::direct_at<civ3::hall_of_fame::hall_show>(c, depth, hall);
 	}
 	add_campaign_win(c, depth, game);
 	if (civ3::the_new_game(c).preferences() & prefs_fade_music) {

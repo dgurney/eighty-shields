@@ -39,7 +39,7 @@ CIV3_HAND_WRITTEN(surface_draw_text_in_rect);
 CIV3_HAND_WRITTEN(text_spread);
 CIV3_HAND_WRITTEN(window_move);
 CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_RECOMPILED(hall_of_fame_show);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(scenario_screen_construct);
 CIV3_HAND_WRITTEN(scenario_screen_destruct);
 
@@ -49,6 +49,7 @@ namespace globals = civ3::globals;
 using civ3::CampaignEntry;
 using civ3::CampaignRecord;
 using civ3::CampaignScreen;
+using civ3::HallOfFame;
 using civ3::gaddr;
 using rc::Cpu;
 
@@ -70,6 +71,8 @@ constexpr int32_t score_column = 0xd8, civilization_column = 0x14a, difficulty_c
 // The screen's buttons' ids (campaign_screen_init's): Exit, the Hall of
 // Fame, Next.
 constexpr int32_t exit_id = 2, hall_of_fame_id = 3, next_id = 4;
+// The keys that close it: Escape (with the sound of a cancel) and Return.
+constexpr int32_t key_escape = 0x1b, key_return = 0xd;
 
 // The originals' inline strcpy of `src` to `to`, and into the screens'
 // temp_str.
@@ -255,8 +258,19 @@ void screen_button(Cpu& c, CampaignScreen self, int32_t id) {
 	if (id != exit_id && id != hall_of_fame_id && id != next_id) return;
 	call_at(c, depth, civ3_play_sound_effect, {0});
 	virtual_at(c, depth, self.addr, Window::close);
-	if (id == hall_of_fame_id) method_at(c, depth, civ3_hall_of_fame_show, globals::hall_of_fame);
+	if (id == hall_of_fame_id) direct_at<hall_show>(c, depth, HallOfFame(c, globals::hall_of_fame));
 	else if (id == next_id) self.result() = 1;
+}
+
+uint32_t screen_key_down(Cpu& c, Form self, int32_t, int32_t key) {
+	constexpr uint32_t depth = 0;
+	if (key == key_escape) call_at(c, depth, civ3_play_sound_effect, {1});
+	else if (key == key_return) call_at(c, depth, civ3_play_sound_effect, {0});
+	else return 1;
+	virtual_at(c, depth, self.addr, Window::end_modal);
+	virtual_at(c, depth, self.addr, Window::close);
+	method_at(c, depth, civ3_form_reset, self.addr);
+	return 1;
 }
 
 } // namespace civ3::hall_of_fame
@@ -273,3 +287,4 @@ CIV3_ADAPTER(campaign_screen_paint, civ3::hall_of_fame::screen_paint);
 CIV3_ADAPTER(campaign_screen_draw_table, civ3::hall_of_fame::screen_draw_table);
 CIV3_ADAPTER(campaign_screen_find_next, civ3::hall_of_fame::screen_find_next);
 CIV3_ADAPTER(campaign_screen_button, civ3::hall_of_fame::screen_button);
+CIV3_ADAPTER(campaign_screen_key_down, civ3::hall_of_fame::screen_key_down);

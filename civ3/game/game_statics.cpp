@@ -12,6 +12,7 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/palace.h"
 #include "civ3/game/replay.h"
+#include "civ3/game/score.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
@@ -40,7 +41,7 @@ CIV3_HAND_WRITTEN(history_construct);
 CIV3_HAND_WRITTEN(unit_art_construct);
 CIV3_HAND_WRITTEN(int_vector_construct_empty);
 CIV3_HAND_WRITTEN(victory_status_construct);
-CIV3_RECOMPILED(history_destruct);
+CIV3_HAND_WRITTEN(history_destruct);
 CIV3_HAND_WRITTEN(trade_net_free_arrays);
 CIV3_HAND_WRITTEN(palette_destruct);
 CIV3_HAND_WRITTEN(preferences_destruct);
@@ -385,6 +386,27 @@ CIV3_THISCALL(history_clear, 0) {
 	}
 	rc::wr32(c.mem, self + 0x28, 0);
 	return c.eax;
+}
+// Its destructor at the exit (history_destroy's): its vtable, the clear
+// inlined, then its DataIO's; and its scalar deleting destructor (slot 0).
+CIV3_THISCALL(history_destruct, 0) {
+	const civ3::History h(c, c.ecx);
+	h.io().vtable() = globals::history_vtable;
+	h.turn_count() = 0;
+	h.players() = 0;
+	while (const civ3::HistoryTurn first{c.mem, h.first().get()}) {
+		const uint32_t next = first.next().get();
+		civ3::call_virtual(c, first.addr, 0, {1});
+		h.first().set(next);
+	}
+	h.last().set(0);
+	return civ3::call_method(c, civ3_dataio_destruct, h.addr);
+}
+CIV3_THISCALL(history_delete, 1) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_history_destruct, self);
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self));
+	return self;
 }
 
 // A palace (palace.h's Palace), an element of the players' array: its

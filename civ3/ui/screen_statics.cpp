@@ -17,6 +17,7 @@
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/credits.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/ui/history_book.h"
 #include "civ3/ui/radio_list.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
@@ -468,59 +469,58 @@ CIV3_CDECL(notice_popup_initialize) {
 	return object(c, civ3_notice_popup_construct, globals::notice_popup, entries::notice_popup_destroy);
 }
 
-// The history book, a game popup with the pages of its two lists of
-// entries (eleven and five, each a dword and a byte), its sprite and what
-// it shows, all clear.
-namespace {
-constexpr uint32_t history_book_shown_at = 0x26b4, history_book_entries_at = 0x26b8,
-                   history_book_more_entries_at = 0x2710, history_book_lines_at = 0x2738,
-                   history_book_line_count_at = 0x2758, history_book_sprite_at = 0x275c,
-                   history_book_title_at = 0x2788, history_book_text_at = 0x288c;
-}
+// The history book (civ3/include/civ3/ui/history_book.h), a game popup
+// with its historians and titles (each a text and whether a book used it),
+// its ranks' texts, its picture, its year and its two files as last read,
+// all clear.
 CIV3_THISCALL(history_book_entry_construct, 0) {
-	rc::wr32(c.mem, c.ecx, 0);
-	rc::wr8(c.mem, c.ecx + 4, 0);
+	const civ3::HistoryBookEntry entry(c, c.ecx);
+	entry.text() = nullptr;
+	entry.used() = 0;
 	return c.ecx;
 }
 CIV3_THISCALL(history_book_construct, 0) {
-	const civ3::GamePopup popup(c, c.ecx);
-	const uint32_t book = popup.addr;
+	const civ3::HistoryBook book(c, c.ecx);
+	const civ3::GamePopup popup = book.popup();
 	civ3::ui::construct_game_popup(c, 0, popup);
-	civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, gaddr<void>(book + history_book_entries_at), 8, 11,
+	constexpr uint32_t entry_size = sizeof(civ3::HistoryBookEntryLayout);
+	civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, gaddr<void>(book.historians().addr), entry_size,
+	                                                        civ3::HistoryBook::historian_count,
 	                                                        entries::history_book_entry_construct,
 	                                                        entries::history_book_entry_destruct);
-	civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, gaddr<void>(book + history_book_more_entries_at), 8,
-	                                                        5, entries::history_book_entry_construct,
+	civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, gaddr<void>(book.titles().addr), entry_size,
+	                                                        civ3::HistoryBook::title_count,
+	                                                        entries::history_book_entry_construct,
 	                                                        entries::history_book_entry_destruct);
-	civ3::call_method(c, civ3_sprite_construct, book + history_book_sprite_at);
-	const civ3::Form form = civ3::Popup(c, book).form();
+	civ3::call_method(c, civ3_sprite_construct, book.picture().addr);
+	const civ3::Form form = popup.popup().form();
 	form.window().vtable() = globals::history_book_vtable;
 	form.surface().vtable() = globals::history_book_part_vtable;
-	civ3::guest_fill(c, book + history_book_lines_at, 0, 8 * 4);
-	rc::wr8(c.mem, book + history_book_shown_at, 0);
-	rc::wr32(c.mem, book + history_book_line_count_at, 0);
-	rc::wr8(c.mem, book + history_book_title_at, 0);
-	rc::wr8(c.mem, book + history_book_text_at, 0);
-	return book;
+	civ3::guest_fill(c, book.ranks().addr, 0, civ3::HistoryBook::rank_count * 4);
+	book.started() = 0;
+	book.year() = 0;
+	rc::wr8(c.mem, book.picture_path().addr, 0);
+	rc::wr8(c.mem, book.text_path().addr, 0);
+	return book.addr;
 }
 // An entry's destructor (0x0053f3e0): its block freed, and its byte
 // cleared, where it has one.
 CIV3_THISCALL(history_book_entry_destruct, 0) {
-	const uint32_t entry = c.ecx;
-	if (const uint32_t block = rc::rd32(c.mem, entry)) {
+	const civ3::HistoryBookEntry entry(c, c.ecx);
+	if (const uint32_t block = entry.text().get()) {
 		civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(block));
-		rc::wr32(c.mem, entry, 0);
-		rc::wr8(c.mem, entry + 4, 0);
+		entry.text() = nullptr;
+		entry.used() = 0;
 	}
 	return c.eax;
 }
-// Its destructor (0x0053e200): its vtables; the entries' blocks freed, the
-// lines' too, its title and text cleared; its sprite, its two lists of
-// entries (their destructor, from the last), then the game popup's,
-// inlined as popup_destruct inlines its members.
+// Its destructor (0x0053e200): its vtables; the historians', titles' and
+// ranks' texts freed, its two files' names cleared; its sprite, its two
+// lists of entries (their destructor, from the last), then the game
+// popup's, inlined as popup_destruct inlines its members.
 CIV3_THISCALL(history_book_destruct, 0) {
-	const uint32_t book = c.ecx;
-	const civ3::Form form = civ3::Popup(c, book).form();
+	const civ3::HistoryBook book(c, c.ecx);
+	const civ3::Form form = book.popup().popup().form();
 	form.window().vtable() = globals::history_book_vtable;
 	form.surface().vtable() = globals::history_book_part_vtable;
 	const auto free_cells = [&](uint32_t at, uint32_t n, uint32_t stride) {
@@ -530,18 +530,21 @@ CIV3_THISCALL(history_book_destruct, 0) {
 				rc::wr32(c.mem, at + stride * k, 0);
 			}
 	};
-	free_cells(book + history_book_entries_at, 11, 8);
-	free_cells(book + history_book_more_entries_at, 5, 8);
-	free_cells(book + history_book_lines_at, 8, 4);
-	rc::wr8(c.mem, book + history_book_title_at, 0);
-	rc::wr8(c.mem, book + history_book_text_at, 0);
-	rc::wr32(c.mem, book + history_book_sprite_at, globals::sprite_vtable);
-	civ3::call_method(c, civ3_sprite_release, book + history_book_sprite_at);
-	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, gaddr<void>(book + history_book_more_entries_at), 8, 5,
+	constexpr uint32_t entry_size = sizeof(civ3::HistoryBookEntryLayout);
+	free_cells(book.historians().addr, civ3::HistoryBook::historian_count, entry_size);
+	free_cells(book.titles().addr, civ3::HistoryBook::title_count, entry_size);
+	free_cells(book.ranks().addr, civ3::HistoryBook::rank_count, 4);
+	rc::wr8(c.mem, book.picture_path().addr, 0);
+	rc::wr8(c.mem, book.text_path().addr, 0);
+	book.picture().vtable() = globals::sprite_vtable;
+	civ3::call_method(c, civ3_sprite_release, book.picture().addr);
+	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, gaddr<void>(book.titles().addr), entry_size,
+	                                                       civ3::HistoryBook::title_count,
 	                                                       entries::history_book_entry_destruct);
-	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, gaddr<void>(book + history_book_entries_at), 8, 11,
+	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, gaddr<void>(book.historians().addr), entry_size,
+	                                                       civ3::HistoryBook::historian_count,
 	                                                       entries::history_book_entry_destruct);
-	civ3::ui::destruct_game_popup<civ3::ui::popup_destruct_inlines>(c, 0, civ3::GamePopup(c, book));
+	civ3::ui::destruct_game_popup<civ3::ui::popup_destruct_inlines>(c, 0, book.popup());
 	return c.eax;
 }
 // Its deleting destructor (0x0053e1e0), and its surface part's thunk
@@ -568,7 +571,7 @@ CIV3_THISCALL(hall_of_fame_construct, 0) {
 	for (const Sprite s : {hof.background(), hof.unused_1e00(), hof.unused_1e2c()})
 		civ3::call_method(c, civ3_sprite_construct, s.addr);
 	civ3::direct<civ3::ui::button_construct>(c, hof.button());
-	for (const civ3::HighScoreList list : {hof.scores(), hof.others()}) {
+	for (const civ3::HighScoreList list : {hof.scores(), hof.shown()}) {
 		list.vtable() = globals::high_score_list_vtable;
 		list.first().set(0);
 		list.cursor().set(0);
@@ -591,7 +594,7 @@ CIV3_THISCALL(hall_of_fame_destruct, 0) {
 	civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, 0, bar.first());
 	civ3::call_method(c, civ3_form_destruct, bar.addr);
 	// The lists' scores deleted, the later list's first.
-	for (const civ3::HighScoreList list : {hof.others(), hof.scores()}) {
+	for (const civ3::HighScoreList list : {hof.shown(), hof.scores()}) {
 		list.vtable() = globals::high_score_list_vtable;
 		list.cursor().set(list.first().get());
 		while (list.cursor().get()) {

@@ -3065,6 +3065,20 @@ str_append = { address = 0x0072bdfc, size = 2 }
 str_read = { address = 0x0072b608, size = 2 }
 str_high_score_format = { address = 0x0072bde8, size = 19 }
 high_score_vtable = { address = 0x0066d364 }
+# The Hall of Fame's screen (civ3/ui/hall_of_fame_screen.cpp): its
+# background and its labels' section of Labels.txt.
+str_hall_of_fame_background = { address = 0x0072bdc0, size = 40 }
+str_hall_of_fame_win = { address = 0x0072bdac, size = 17 }
+# The Great History Book (civ3/ui/history_book.cpp): Great Books.txt as
+# its load and its show name it, its sections and the script's key, and
+# its picture.
+str_great_books_path = { address = 0x0072bd58, size = 21 }
+str_great_books_script = { address = 0x0072bd84, size = 21 }
+str_historian = { address = 0x0072bd4c, size = 10 }
+str_book_title = { address = 0x0072bd40, size = 11 }
+str_history_rank = { address = 0x0072bd30, size = 13 }
+str_great_history_book = { address = 0x0072bd70, size = 19 }
+str_history_book_art = { address = 0x0072bd14, size = 28 }
 # The scenario list (civ3/include/civ3/game/scenario_list.h): the screen's
 # three name lists, Conquests!' search's static one and
 # the byte whose bit 0 says it is made; the name lists' vtable (an item's
@@ -3937,7 +3951,7 @@ needed_by = [
 	"domestic_advisor_city_advice", "domestic_advisor_happiness_advice",
 	"era_splash_show", "foreign_advice_text", "foreign_advisor_word",
 	"game_end", "game_set_up", "game_start_players",
-	"government_leader_title", "leader_art_advance", "main_menu_new_game",
+	"government_leader_title", "history_book_show", "leader_art_advance", "main_menu_new_game",
 	"main_screen_ambient_sound", "player_ai_propose_trade",
 	"player_ai_tech_value", "player_begin_turn", "player_setup_place_players",
 	"scenario_researcher_name", "screen_shake", "serialize_game_data",
@@ -3954,7 +3968,8 @@ address = 0x0064baaf
 args = ["array", "elements", "element-size", "callback:compare"]
 returns = "none"
 dead_args = true
-needed_by = ["civilopedia_read", "map_sort_continents"]
+needed_by = ["civilopedia_read", "high_scores_sort", "history_book_rank_cities", "history_book_rank_happiness",
+             "history_book_rank_power", "history_book_rank_techs", "history_book_rank_wealth", "map_sort_continents"]
 level = "readable"
 
 # Helpers the compiler calls on its own (civ3/crt/helpers.cpp): the
@@ -9863,10 +9878,6 @@ level = "native"
 address = 0x00589610
 recompiled = true
 
-[hall_of_fame_show]
-address = 0x0053fb80
-recompiled = true
-
 [campaign_record_all_won]
 address = 0x004a96c0
 args = ["ecx=hof-record"]
@@ -14166,6 +14177,83 @@ globals = { map = "map-world", screen_player = "phase-id" }
 returns = "none"
 level = "native"
 
+# The Great History Book (civ3/ui/history_book.cpp): its load at each
+# game's start (scenario_load_art's), its start (game_loop's), its show
+# (the turn loop's) and its pages, on the book at its global
+# (tools/tester/crates/gen-ui/src/history_book.rs: history-book-state) with
+# Great Books.txt in the stdio world (the load) or the popup's lines and
+# the players in the game (the show and the pages).
+[history_book_load_art]
+address = 0x0053e4b0
+args = ["ecx=history-book-state"]
+globals = { str_great_books_path = "image", str_history_book_art = "image", str_historian = "image", str_book_title = "image", str_history_rank = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
+heap = 0x8000
+level = "native"
+
+[history_book_start]
+address = 0x0053e860
+args = ["ecx=history-book"]
+returns = "none"
+level = "native"
+
+[history_book_show]
+address = 0x0053e900
+args = ["ecx=history-book-state"]
+globals = { map = "map-world", str_great_books_script = "image", str_great_history_book = "image", str_space = "image", name_list_vtable = "vtable:thiscall1@4", name_list_vbtable = "image", name_node_vbtable = "image", name_node_vtable = "vtable:thiscall1@0", name_item_vbtable = "image", name_item_vtable = "vtable:thiscall1@0" }
+heap = 0x8000
+level = "native"
+
+[history_book_free_lines]
+address = 0x0053ec10
+args = ["ecx=history-book-state", "history-book-lines"]
+returns = "none"
+level = "native"
+
+[history_book_compare_ranks]
+address = 0x0053ec40
+args = ["history-book-rank", "history-book-rank"]
+level = "native"
+
+[history_book_rank_wealth]
+address = 0x0053ec60
+args = ["ecx=history-book-state", "history-book-lines"]
+globals = { str_space = "image" }
+heap = 0x4000
+returns = "none"
+level = "native"
+
+[history_book_rank_power]
+address = 0x0053ede0
+args = ["ecx=history-book-state", "history-book-lines"]
+globals = { str_space = "image" }
+heap = 0x4000
+returns = "none"
+level = "native"
+
+[history_book_rank_techs]
+address = 0x0053ef50
+args = ["ecx=history-book-state", "history-book-lines"]
+globals = { str_space = "image" }
+heap = 0x4000
+returns = "none"
+level = "native"
+
+[history_book_rank_happiness]
+address = 0x0053f0d0
+args = ["ecx=history-book-state", "history-book-lines"]
+globals = { map = "map-world", str_space = "image" }
+heap = 0x4000
+returns = "none"
+level = "native"
+
+[history_book_rank_cities]
+address = 0x0053f250
+args = ["ecx=history-book-state", "history-book-lines"]
+globals = { str_space = "image" }
+heap = 0x4000
+returns = "none"
+level = "native"
+
 [history_years_since]
 address = 0x004f73e0
 args = ["ecx=history-book"]
@@ -14303,10 +14391,6 @@ address = 0x00441f10
 args = ["ecx=diplomacy-game"]
 returns = "none"
 level = "native"
-
-[history_book_show]
-address = 0x0053e900
-recompiled = true
 
 [player_has_wonder]
 address = 0x0055a510
@@ -14772,10 +14856,6 @@ globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4", screen_player 
 returns = "none"
 level = "native"
 
-[history_book_start]
-address = 0x0053e860
-recompiled = true
-
 # Its one caller, the main screen's constructor (0x004df177).
 [main_gui_construct]
 address = 0x005587e0
@@ -15192,6 +15272,12 @@ returns = "none"
 
 # The number of cities a player's corruption counts from (C3X's
 # Leader_get_optimal_city_number).
+[player_happiness]
+address = 0x0055df50
+args = ["ecx=turn-player"]
+globals = { map = "map-world" }
+level = "native"
+
 [player_optimal_city_count]
 address = 0x005676c0
 args = ["ecx=turn-player"]
@@ -18461,6 +18547,13 @@ args = ["ecx=campaign-form", "int32"]
 returns = "eax"
 level = "readable"
 
+# Its key (slot 0x8c of campaign_screen_vtable and of hall_of_fame_vtable,
+# which hold the same code): Escape and Return, and any other key.
+[campaign_screen_key_down]
+address = 0x004aa350
+args = ["ecx=campaign-form", "int32", "key-code"]
+level = "native"
+
 [campaign_screen_init]
 address = 0x004a9df0
 args = ["ecx=hof-screen", "bool"]
@@ -18484,6 +18577,195 @@ args = ["ecx=hof-hall"]
 globals = { str_high_scores = "hof-scores-in", str_read = "image", str_high_score_format = "image", _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
 returns = "none"
+level = "native"
+
+# The Hall of Fame's screen (civ3/ui/hall_of_fame_screen.cpp): its set-up
+# and show (game_end's and the Campaigns screen's), its vtable's drawing,
+# timer, button, mouse and left button (slots 0x58, 0x118, 0xd4, 0x6c and
+# 0x74 of hall_of_fame_vtable), the parts of its drawing, its shown list's
+# fill, insert and sort and the sort's orders, and the deleting destructors
+# of a high score and of a list (high_score_vtable's and
+# high_score_list_vtable's slot 0), on the form at its global
+# (tools/tester/crates/gen-ui/src/hall_of_fame_screen.rs: hall-form) with
+# its labels, its lists of scores as the read makes them, its boxes as its
+# set-up makes them, and the scenario's civilizations and difficulties.
+[hall_of_fame_set_up]
+address = 0x0053f730
+args = ["ecx=hall-form"]
+globals = { str_hall_of_fame_background = "image", str_hall_of_fame_win = "image", labels_file = "hall-labels-file", str_high_scores = "hof-scores-in", str_read = "image", str_high_score_format = "image", text_reader_vtable = "image", _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
+thread = { 8 = "int32", 0xc = "int32" }
+heap = 0x8000
+returns = "al"
+level = "native"
+
+[hall_of_fame_show]
+address = 0x0053fb80
+args = ["ecx=hall-form"]
+globals = { str_hall_of_fame_background = "image", str_hall_of_fame_win = "image", labels_file = "hall-labels-file", str_high_scores = "hof-scores-in", str_read = "image", str_high_score_format = "image", text_reader_vtable = "image", _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
+thread = { 8 = "int32", 0xc = "int32" }
+heap = 0x8000
+returns = "none"
+level = "native"
+
+[hall_of_fame_draw]
+address = 0x0053fbb0
+args = ["ecx=hall-form"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", str_space = "image" }
+heap = 0x8000
+returns = "none"
+level = "native"
+
+[hall_of_fame_draw_title]
+address = 0x0053fc40
+args = ["ecx=hall-form"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[hall_of_fame_draw_civilizations]
+address = 0x0053ffb0
+args = ["ecx=hall-form"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", str_space = "image" }
+returns = "none"
+level = "native"
+
+[hall_of_fame_draw_table]
+address = 0x005401e0
+args = ["ecx=hall-form"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", str_space = "image" }
+heap = 0x8000
+returns = "none"
+level = "native"
+
+[hall_of_fame_draw_heads]
+address = 0x00540cd0
+args = ["ecx=hall-form"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[hall_of_fame_fill_shown]
+address = 0x00540a10
+args = ["ecx=hall-form"]
+heap = 0x8000
+returns = "none"
+level = "native"
+
+[hall_of_fame_tick]
+address = 0x005410f0
+args = ["ecx=hall-form"]
+level = "native"
+
+[hall_of_fame_command]
+address = 0x00541120
+args = ["ecx=hall-form", "int32"]
+returns = "none"
+level = "native"
+
+[hall_of_fame_mouse_move]
+address = 0x00541140
+args = ["ecx=hall-form", "hall-x", "hall-y"]
+returns = "none"
+level = "native"
+
+[hall_of_fame_left_down]
+address = 0x0053fdd0
+args = ["ecx=hall-form", "hall-x", "hall-y"]
+returns = "none"
+level = "native"
+
+[high_scores_insert]
+address = 0x00540b70
+args = ["ecx=hall-list", "hall-score"]
+heap = 0x2000
+returns = "none"
+level = "native"
+
+[high_scores_sort]
+address = 0x00541880
+args = ["ecx=hall-list", "one-of:0,1,2,3,4", "one-of:0,1"]
+# The fill's, of the form's column and order (0x00540b60), which the set-up
+# (0x0053fb22) and the heads' clicks (0x0053fe8b, 0x0053fe93) set.
+evidence = { s0 = [0x00540b60, 0x0053fb22, 0x0053fe93], s1 = [0x00540b60, 0x0053fb22, 0x0053fe8b] }
+heap = 0x2000
+returns = "none"
+level = "native"
+
+[high_score_delete]
+address = 0x005419f0
+args = ["ecx=hall-score", "end-flags"]
+returns = "eax"
+level = "native"
+
+[high_score_list_delete]
+address = 0x00541a10
+args = ["ecx=hall-list", "end-flags"]
+returns = "eax"
+level = "native"
+
+[high_score_order_score]
+address = 0x00541290
+args = ["hall-score-ref", "hall-score-ref"]
+level = "native"
+
+[high_score_order_score_reverse]
+address = 0x00541260
+args = ["hall-score-ref", "hall-score-ref"]
+level = "native"
+
+[high_score_order_name]
+address = 0x00541360
+args = ["hall-score-ref", "hall-score-ref"]
+level = "native"
+
+[high_score_order_name_reverse]
+address = 0x00541410
+args = ["hall-score-ref", "hall-score-ref"]
+level = "native"
+
+[high_score_order_civilization]
+address = 0x005414c0
+args = ["hall-score-ref", "hall-score-ref"]
+level = "native"
+
+[high_score_order_civilization_reverse]
+address = 0x005415b0
+args = ["hall-score-ref", "hall-score-ref"]
+level = "native"
+
+[high_score_order_difficulty]
+address = 0x00541310
+args = ["hall-score-ref", "hall-score-ref"]
+level = "native"
+
+[high_score_order_difficulty_reverse]
+address = 0x005412c0
+args = ["hall-score-ref", "hall-score-ref"]
+level = "native"
+
+[high_score_order_victory]
+address = 0x005416a0
+args = ["hall-score-ref", "hall-score-ref"]
+level = "native"
+
+[high_score_order_victory_reverse]
+address = 0x00541790
+args = ["hall-score-ref", "hall-score-ref"]
+level = "native"
+
+# A text drawn where it is one: the Hall of Fame's last two heads'
+# (0x00541037, 0x005410c4).
+[surface_draw_string]
+address = 0x005419a0
+args = ["ecx=hall-surface", "hall-text", "one-of:0x272,0x2ce", "only-of:0xe1"]
+evidence = { s1 = [0x00541037, 0x005410c4], s2 = [0x00541037, 0x005410c4] }
+level = "native"
+
+# The German letters of a text spelt out for the Hall of Fame's orders by
+# text (0x00541360 to 0x00541790).
+[spell_out_umlauts]
+address = 0x004cb770
+args = ["hall-buffer", "hall-text"]
 level = "native"
 
 # What they call that stays recompiled: an entry's set-up of its FOURCC by
@@ -18625,10 +18907,6 @@ level = "readable"
 address = 0x0055a270
 args = ["ecx=names-player"]
 level = "native"
-
-[high_scores_insert]
-address = 0x00540b70
-recompiled = true
 
 [fprintf]
 address = 0x0064b0dc
@@ -21168,6 +21446,21 @@ address = 0x00542020
 args = ["ecx=history-record"]
 globals = { history_turn_vtable = "vtable:thiscall1@0" }
 returns = "none"
+level = "readable"
+
+# The history's destructor (history_destroy's, at the exit), its clear
+# inlined, and its scalar deleting destructor (history_vtable's slot 0).
+[history_destruct]
+address = 0x00541fa0
+args = ["ecx=history-record"]
+globals = { history_turn_vtable = "vtable:thiscall1@0" }
+returns = "none"
+level = "readable"
+
+[history_delete]
+address = 0x00541f80
+args = ["ecx=history-record", "end-flags"]
+globals = { history_turn_vtable = "vtable:thiscall1@0" }
 level = "readable"
 
 [game_reset_wonder_arrays]
@@ -38352,12 +38645,6 @@ address = 0x00539470
 args = ["ecx=end-object", "end-flags"]
 level = "readable"
 
-# The history's destructor and the replay screen's, which their exit's
-# destroyers call (#279's #321 and #320).
-[history_destruct]
-address = 0x00541fa0
-recompiled = true
-
 
 [game_allocate_kind_arrays]
 address = 0x00539200
@@ -38791,10 +39078,6 @@ globals = { scenario_good_count = "span:0,30", scenario_tech_count = "span:0,90"
 heap = 0x8000
 returns = "none"
 level = "native"
-
-[history_book_load_art]
-address = 0x0053e4b0
-recompiled = true
 
 # Its callers' argument is scenario_load's own flag (0x0059b030, 0 or 1) or
 # campaign_screen's find's 0 (0x004aaa92), which the screen keeps unread here.

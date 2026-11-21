@@ -31,6 +31,7 @@
 #include "civ3/game/victory.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/ui/history_book.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
@@ -43,7 +44,6 @@ CIV3_HAND_WRITTEN(main_screen_player_sits_out);
 CIV3_HAND_WRITTEN(main_screen_skip_units);
 CIV3_HAND_WRITTEN(pump_messages);
 CIV3_HAND_WRITTEN(game_ai_diplomacy);
-CIV3_RECOMPILED(history_book_show);
 CIV3_HAND_WRITTEN(trade_net_recompute_city_connections);
 CIV3_HAND_WRITTEN(player_has_wonder);
 CIV3_HAND_WRITTEN(unit_art_refresh);
@@ -73,7 +73,6 @@ CIV3_HAND_WRITTEN(game_prepare_screens);
 CIV3_HAND_WRITTEN(game_start);
 CIV3_HAND_WRITTEN(main_screen_start_turns);
 CIV3_HAND_WRITTEN(map_view_lay_out);
-CIV3_RECOMPILED(history_book_start);
 CIV3_HAND_WRITTEN(main_gui_start);
 CIV3_HAND_WRITTEN(main_screen_debug_start);
 CIV3_HAND_WRITTEN(message_log_progress);
@@ -114,8 +113,6 @@ constexpr int32_t later_era = 2, early_years = 1000, later_years = 500;
 // A unit's field that keeps it from its start of turn in a network game
 // [guess: the network holds it].
 constexpr uint32_t unit_held = 0x22c;
-// The history book's year of its last showing.
-constexpr uint32_t book_year = 0x2758;
 // The people's turns: the popup's flags of the passwords, the text
 // field's length, the game's player of a
 // hotseat game and its master password (Game+0x158, 0x15d), the main
@@ -282,11 +279,12 @@ void interturn(rc::Cpu& c) {
 	direct_at<mark_culture_leaders>(c, depth);
 	if (!multiplayer(c, depth)) {
 		const auto era = [&] { return int32_t{Field<int32_t>(c.mem, globals::players_era + u32(screen_player(c)) * player_size)}; };
-		const gaddr<void> book(globals::history_book);
-		if (era() < later_era && direct_at<history::years_since>(c, depth, book) >= early_years)
-			method_at(c, depth, civ3_history_book_show, book.addr);
-		if (era() >= later_era && direct_at<history::years_since>(c, depth, book) >= later_years)
-			method_at(c, depth, civ3_history_book_show, book.addr);
+		const HistoryBook book(c, globals::history_book);
+		const gaddr<void> at(book.addr);
+		if (era() < later_era && direct_at<history::years_since>(c, depth, at) >= early_years)
+			direct_at<ui::history_book_show>(c, depth, book);
+		if (era() >= later_era && direct_at<history::years_since>(c, depth, at) >= later_years)
+			direct_at<ui::history_book_show>(c, depth, book);
 	}
 	civ3::platform_at<platform::process::debug_output>(c, depth, globals::str_city_net_update);
 	method_at(c, depth, civ3_trade_net_recompute_city_connections, globals::trade_net, {1});
@@ -659,7 +657,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 			method_at(c, depth, civ3_map_view_lay_out, globals::advisor_map_view, {0x12c, 0x91, 1});
 		}
 		if (!loading) direct_at<history::record_turn>(c, depth, History{c.mem, globals::history});
-		method_at(c, depth, civ3_history_book_start, globals::history_book);
+		direct_at<ui::history_book_start>(c, depth, HistoryBook(c, globals::history_book));
 		if (!multiplayer(c, depth)) {
 			const Map map = the_map(c);
 			const int32_t t = Field<int32_t>(c.mem, globals::map_start_locations + 4 * u32(screen_player(c))) & 0xFFFF;
@@ -761,8 +759,8 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 
 namespace civ3::history {
 
-// The years from the book's last (its 0x2758) to now's date's (0 is 1), on
-// a date that is a local below the entry esp.
+// The years from the book's last (HistoryBook::year) to now's date's (0 is
+// 1), on a date that is a local below the entry esp.
 int32_t years_since(rc::Cpu& c, gaddr<void> book) {
 	constexpr uint32_t depth = 0x84;
 	const Date now{c.mem, c.esp - 0x7c};
@@ -771,7 +769,7 @@ int32_t years_since(rc::Cpu& c, gaddr<void> book) {
 	now.io().vtable() = globals::date_vtable;
 	method_at(c, depth, civ3_date_construct, now.addr);
 	direct_at<date::set_turn>(c, depth, now, turn);
-	const int32_t years = static_cast<int32_t>(u32(year_of(now.year())) - u32(Field<int32_t>(c.mem, book.addr + book_year)));
+	const int32_t years = static_cast<int32_t>(u32(year_of(now.year())) - u32(HistoryBook(c, book.addr).year()));
 	method_at(c, depth, civ3_dataio_destruct, now.addr);
 	return years;
 }

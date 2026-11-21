@@ -201,7 +201,7 @@ civ3/ui/replay_draw.cpp 4
 civ3/ui/scenario_art.cpp 2
 civ3/ui/scenario_screen.cpp 18
 civ3/ui/screen_clears.cpp 4
-civ3/ui/screen_statics.cpp 24
+civ3/ui/screen_statics.cpp 22
 civ3/ui/scroll_bar_input.cpp 20
 civ3/ui/tagged_list_box.cpp 3
 civ3/ui/text_field.cpp 1

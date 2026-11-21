@@ -11,6 +11,21 @@
 
 namespace civ3 {
 
+// An MSVC vbtable, which an object with a virtual base points to (its
+// vbptr): the vbptr's offset back to the object's start and the virtual
+// base's offset from the vbptr.
+struct VbtableLayout {
+	int32_t own;                       // 0x0, 0 for the lists, their nodes and items, whose vbptr is their first dword
+	int32_t base;                      // 0x4
+};
+static_assert(offsetof(VbtableLayout, base) == 0x4);
+static_assert(sizeof(VbtableLayout) == 0x8);
+
+struct Vbtable : View<Vbtable, VbtableLayout> {
+	using View::View;
+	CIV3_FIELDS(own, base)
+};
+
 // A name list's item, 0x18 bytes: its virtual base at +0x10, whose slot 0
 // deletes the item.
 struct NameItemLayout {

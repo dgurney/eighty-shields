@@ -1224,7 +1224,9 @@ fn late_0(t: &mut Tables) {
         (0x0054f5d0, "game_start", Loop),
         (0x004eb8a0, "main_screen_start_turns", Output),
         (0x005780e0, "map_view_lay_out", Output),
-        (0x0053e860, "history_book_start", Loop),
+        // It sets the history book's year from the turn's date, of the time scale that game_loop's world does
+        // not have, and the book's bit that a game started; game_loop reads neither after.
+        (0x0053e860, "history_book_start", World),
         (0x005574d0, "main_gui_start", Output),
         (0x005d1ea0, "map_place_scenario_things", World),
         // It changes the debug bits, the screen player's score and its civilization's names; game_loop reads
