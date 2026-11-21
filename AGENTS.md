@@ -78,7 +78,8 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
   `game_gog` as a junction (README, "Windows").
 - iPhone and iPad, on a Mac with Xcode: `./run.sh --ios` builds, installs and runs the
   app on the connected device (`--ios-sim` for a simulator, `IOS_DEVICE` to pick one);
-  `./deploy-ios.sh` only builds and installs (README, "iPhone and iPad").
+  `./deploy-ios.sh` only builds and installs (README, "iPhone and iPad"). `--release`
+  on either builds the release app (`ios-release` presets, PGO from a macOS build).
 
 ## Testing
 

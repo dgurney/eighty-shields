@@ -46,12 +46,34 @@
       "description": "The iOS app for Xcode's simulator on Apple silicon.",
       "binaryDir": "${sourceDir}/build-ios-sim",
       "cacheVariables": { "CMAKE_OSX_SYSROOT": "iphonesimulator" }
+    },
+    {
+      "name": "ios-release",
+      "inherits": "ios",
+      "displayName": "iOS release",
+      "description": "The iOS app as the faster release build (CIV3_RELEASE, CMakeLists.txt), with the profile of an instrumented macOS build that the build makes and plays on this Mac.",
+      "binaryDir": "${sourceDir}/build-ios-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CIV3_RELEASE": "ON",
+        "CIV3_CCACHE": "OFF"
+      }
+    },
+    {
+      "name": "ios-simulator-release",
+      "inherits": "ios-release",
+      "displayName": "iOS simulator release",
+      "description": "The iOS release app for Xcode's simulator on Apple silicon.",
+      "binaryDir": "${sourceDir}/build-ios-sim-release",
+      "cacheVariables": { "CMAKE_OSX_SYSROOT": "iphonesimulator" }
     }
   ],
   "buildPresets": [
     { "name": "windows", "configurePreset": "windows" },
     { "name": "windows-debug", "configurePreset": "windows-debug" },
     { "name": "ios", "configurePreset": "ios" },
-    { "name": "ios-simulator", "configurePreset": "ios-simulator" }
+    { "name": "ios-simulator", "configurePreset": "ios-simulator" },
+    { "name": "ios-release", "configurePreset": "ios-release" },
+    { "name": "ios-simulator-release", "configurePreset": "ios-simulator-release" }
   ]
 }

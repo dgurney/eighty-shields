@@ -78,7 +78,8 @@ ninja -C build-release
 
 The profile needs Clang (with LLVM's `llvm-profdata`) or GCC on Linux, and isn't
 made on Windows: there, or for `-O3` and link-time optimisation alone, add
-`-DCIV3_PGO=OFF`.
+`-DCIV3_PGO=OFF`. The iOS release (`./deploy-ios.sh --release`, below) records it
+with a macOS build of the same code on the building Mac.
 
 ### Windows
 
@@ -143,6 +144,7 @@ unchanged and so very small.
 ./deploy-ios.sh      # build and install on the connected iPhone or iPad
 ./run.sh --ios       # same, then run it with output in the terminal
 ./run.sh --ios-sim   # same, in a simulator (a booted one, else an iPad Pro)
+./deploy-ios.sh --release   # the release build, in build-ios-release/ (also run.sh --release --ios)
 IOS_DEVICE="iPhone 18 Pro" ./run.sh --ios-sim   # a simulator by name
 cmake --preset ios -DCIV3_DIR=$PWD/game_gog && ninja -C build-ios app   # by hand
 ```

@@ -8,10 +8,11 @@
 #
 # --ios installs the iOS app on the connected iPhone or iPad (deploy-ios.sh)
 # and runs it there with its output here; --ios-sim does the same in one of
-# Xcode's simulators (IOS_DEVICE picks which, tools/ios-device.sh).
+# Xcode's simulators (IOS_DEVICE picks which, tools/ios-device.sh). With
+# --release, it is the release build (deploy-ios.sh --release).
 #
 #   ./run.sh [--release] [game arguments]
-#   ./run.sh --ios|--ios-sim
+#   ./run.sh [--release] --ios|--ios-sim
 #
 # The build runs under the machine's lock for heavy work
 # (tools/tests/heavy-build.sh), and waits while a heavy run holds it; the game
@@ -27,14 +28,27 @@ if [[ ! -e $game ]]; then
 	exit 1
 fi
 
-if [[ ${1:-} == --ios || ${1:-} == --ios-sim ]]; then
+ios= release=
+for arg; do
+	case $arg in
+	--ios | --ios-sim) ios=$arg ;;
+	--release) release=--release ;;
+	*) break ;;
+	esac
+done
+if [[ -n $ios ]]; then
+	if [[ $# -gt 2 || ($# -eq 2 && -z $release) ]]; then
+		echo "run.sh: --ios and --ios-sim take no game arguments (usage: ./run.sh [--release] --ios|--ios-sim)" >&2
+		exit 1
+	fi
 	sim= build=build-ios
-	[[ $1 == --ios-sim ]] && sim=--sim build=build-ios-sim
+	[[ $ios == --ios-sim ]] && sim=--sim build=build-ios-sim
+	[[ -n $release ]] && build+=-release
 	IOS_DEVICE=$(tools/ios-device.sh $sim)
 	export IOS_DEVICE
-	./deploy-ios.sh $sim
+	./deploy-ios.sh $release $sim
 	bundle_id=$(plutil -extract CFBundleIdentifier raw "$build/Civ3Remaster.app/Info.plist")
-	if [[ $1 == --ios ]]; then
+	if [[ $ios == --ios ]]; then
 		exec xcrun devicectl device process launch --console --terminate-existing --device "$IOS_DEVICE" "$bundle_id"
 	fi
 	exec xcrun simctl launch --console-pty --terminate-running-process "$IOS_DEVICE" "$bundle_id"

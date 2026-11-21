@@ -204,10 +204,19 @@ if(civ3_pgo_use OR CIV3_PGO_GENERATE)
 	# The instrumented game runs on the build's host and writes its profile at
 	# exit, which runtime/src/thread.cpp does for GCC on Linux and for Clang;
 	# its sessions are played with bash.
-	if(CMAKE_CROSSCOMPILING OR CMAKE_HOST_WIN32 OR NOT (CMAKE_CXX_COMPILER_ID MATCHES "Clang"
-			OR (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_NAME STREQUAL "Linux")))
+	#
+	# An iOS build built on a Mac records its profile with a macOS build: the
+	# instrumented build gets none of the iOS presets' settings (the system, its
+	# SDK and deployment target), so it builds for the Mac with the same Apple
+	# Clang. Both are arm64, and the code is the same but for a few platform
+	# functions (haptic_ios.mm, SDL's own platform code), whose counts aren't in
+	# the profile and which compile without it.
+	if((CMAKE_CROSSCOMPILING AND NOT (IOS AND CMAKE_HOST_APPLE)) OR CMAKE_HOST_WIN32
+			OR NOT (CMAKE_CXX_COMPILER_ID MATCHES "Clang"
+				OR (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_SYSTEM_NAME STREQUAL "Linux")))
 		message(FATAL_ERROR "The release build's profile-guided optimisation needs Clang, or GCC on "
-			"Linux, building for the machine it runs on, not Windows: configure with -DCIV3_PGO=OFF")
+			"Linux, building for the machine it runs on (or for iOS on a Mac), not Windows: "
+			"configure with -DCIV3_PGO=OFF")
 	endif()
 endif()
 if(CIV3_PGO_GENERATE)
