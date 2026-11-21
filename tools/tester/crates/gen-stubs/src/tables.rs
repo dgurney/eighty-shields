@@ -175,6 +175,8 @@ impl Tables {
         self.join_callbacks(&mut c, "ui.player_setup");
         self.join_callbacks(&mut c, "ui.object_ends");
         self.join_test_imports(&mut c, "ui.advisor_spaceship");
+        self.join_callbacks(&mut c, "ui.end_screens");
+        self.join_test_imports(&mut c, "ui.end_screens");
         self.join_callbacks(&mut c, "ui.diplomacy_draw");
         self.join_callbacks(&mut c, "ui.engine_control_parts");
         // jgl.dll's window, its procedure, pumps, display modes, Present and fonts

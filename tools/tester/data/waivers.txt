@@ -45,7 +45,7 @@ gen-stubs:hand-written:answer 175
 gen-stubs:hand-written:exit 6
 gen-stubs:hand-written:heap 9
 gen-stubs:hand-written:host 125
-gen-stubs:hand-written:loop 74
+gen-stubs:hand-written:loop 76
 gen-stubs:hand-written:model 44
 gen-stubs:hand-written:output 398
 gen-stubs:hand-written:paired 25

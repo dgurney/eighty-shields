@@ -489,8 +489,10 @@ pub mod list_rows {
 pub mod spaceship {
     use super::DATA;
     // The milliseconds that timeGetTime's stub gives in the spaceship screen's update's test, which each read
-    // moves on by 0 to 63 of the queue's: the screen's loop refreshes it each 32.
-    pub const CLOCK: i64 = DATA + 0xD0;
+    // moves on by 0 to 63 of the queue's: the screen's loop refreshes it each 32; and in the end screens' draws
+    // (gen-ui's end_screens). Below TLS, out of the font that font_get's stub writes at consts::FONT (0x24
+    // bytes from DATA + 0xC0), which the draws ask for before the time.
+    pub const CLOCK: i64 = DATA + 0x8;
 }
 
 /// The fixed slots of the data region (below harness::FIXED_SLOTS_END, which no placement takes) are

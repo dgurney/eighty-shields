@@ -22,6 +22,7 @@ pub mod civilopedia;
 pub mod diplomacy_draw;
 pub mod diplomacy_screen;
 pub mod diplomacy_window;
+pub mod end_screens;
 pub mod era_splash;
 pub mod hall_of_fame_screen;
 pub mod history_book;
@@ -95,6 +96,7 @@ pub fn modules() -> Vec<Module> {
         victory_status::module(),
         history_book::module(),
         hall_of_fame_screen::module(),
+        end_screens::module(),
         screen_statics::module(),
         replay_screen::module(),
     ]

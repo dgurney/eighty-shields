@@ -38,6 +38,11 @@ fn import_stubs_0(t: &mut Tables) {
     // OK, or what the queue gives.
     t.import("MessageBoxA", g(4, rl(&["ret 16"])));
     t.import("OutputDebugStringA", g(1, rl(&["ret 4"])));
+    // A raise ends the process: guest exceptions are fatal, as the HLE's RaiseException traps
+    // (docs/ARCHITECTURE.md, "Exceptions"); the C runtime's maths functions raise only where an
+    // exception they signal is unmasked (floor's _except1, 0x00652560), which the game's control
+    // word never has.
+    t.import("RaiseException", g(4, l(&[&format!("mov eax, dword ptr [{EXIT:#x}]"), "ret 16"])));
     // Four bytes, ASCII uppercased for MMIO_TOUPPER and padded with spaces after NUL.
     t.import("mmioStringToFOURCCA", g(2, l(&[
         "push esi", "push ebx", "mov esi, dword ptr [esp+12]", "xor eax,eax", "xor ecx,ecx",

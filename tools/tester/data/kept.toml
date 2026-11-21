@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "6b4e6eb0b223974ef6232ff744fa7e18fc169e7718cf50c43149e34cbb98fe6f" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "bd97c9c206b08b75e0e253f3556a7316fba35b70cc13ba8efbaa7a44e2200117" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -3437,6 +3437,18 @@ rand = { frame = [], registers = [] }
 random_below = { frame = [], registers = [] }
 random_int = { frame = [], registers = [] }
 random_step = { frame = [], registers = [] }
+rank_view_click = { frame = [], registers = [] }
+rank_view_delete = { frame = [], registers = [] }
+rank_view_destruct = { frame = [], registers = [] }
+rank_view_draw = { frame = [], registers = [] }
+rank_view_draw_result = { frame = [], registers = [] }
+rank_view_draw_smash = { frame = [], registers = [] }
+rank_view_draw_wait = { frame = [], registers = [] }
+rank_view_key_down = { frame = [], registers = [] }
+rank_view_mouse_move = { frame = [], registers = [] }
+rank_view_part_delete = { frame = [], registers = [] }
+rank_view_set_up = { frame = [], registers = [] }
+rank_view_show = { frame = [], registers = [] }
 realloc = { frame = [], registers = [] }
 rebuild_trade_network = { frame = [], registers = [] }
 rect_contains = { frame = [], registers = [] }
@@ -5011,9 +5023,12 @@ victory_location_place = { frame = [], registers = [] }
 victory_screen_click = { frame = [], registers = [] }
 victory_screen_delete = { frame = [], registers = [] }
 victory_screen_destruct = { frame = [], registers = [] }
+victory_screen_draw = { frame = [], registers = [] }
 victory_screen_key_down = { frame = [], registers = [] }
 victory_screen_mouse_move = { frame = [], registers = [] }
 victory_screen_part_delete = { frame = [], registers = [] }
+victory_screen_set_up = { frame = [], registers = [] }
+victory_screen_show = { frame = [], registers = [] }
 victory_status_command = { frame = [], registers = [] }
 victory_status_construct = { frame = [], registers = [] }
 victory_status_delete = { frame = [], registers = [] }

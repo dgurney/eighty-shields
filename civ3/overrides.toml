@@ -2383,6 +2383,30 @@ victory_screen_vtable = { address = 0x0066b888 }
 victory_screen_part_vtable = { address = 0x0066b870 }
 rank_view_vtable = { address = 0x0066b700 }
 rank_view_part_vtable = { address = 0x0066b6ec }
+# The Historical Ranking's art (rank_view_set_up): pointers to its
+# names, the background, the banner, the 14 bulbs and the warrior's four
+# FLCs (smash, scratch, victory, death).
+rank_view_art = { address = 0x0072d44c, size = 0x50 }
+# The victory screen's (victory_screen_set_up): its kinds' pictures (the
+# wonders' is defeat.pcx), the remark's bubble's three, the leaders' moods'
+# keys of Text\PediaIcons.txt, which the civilization's Civilopedia entry
+# follows, and (victory_screen_draw) the leaders' places on the picture,
+# eight a kind.
+victory_screen_pictures = { address = 0x0072f170, size = 0x28 }
+str_textbubble_mid = { address = 0x0072f2f8, size = 37 }
+str_textbubble_bot = { address = 0x0072f320, size = 37 }
+str_textbubble_top = { address = 0x0072f348, size = 37 }
+str_loved_ = { address = 0x0072f2b0, size = 7 }
+str_angry_ = { address = 0x0072f2b8, size = 7 }
+str_shapp_ = { address = 0x0072f2c0, size = 7 }
+str_ilove_ = { address = 0x0072f2c8, size = 7 }
+str_hurtn_ = { address = 0x0072f2d0, size = 7 }
+str_skiss_ = { address = 0x0072f2d8, size = 7 }
+str_lhurt_ = { address = 0x0072f2e0, size = 7 }
+str_lkiss_ = { address = 0x0072f2e8, size = 7 }
+str_happy_ = { address = 0x0072f2f0, size = 7 }
+victory_screen_leader_x = { address = 0x0066fb60, size = 0x140 }
+victory_screen_leader_y = { address = 0x0066fca0, size = 0x140 }
 scenario_file = { address = 0x009c3734, size = 0x104 }
 game_setup_unknown_1b94 = { address = 0x009c5c64, size = 4 }
 str_end_game_win = { address = 0x00729674, size = 13 }
@@ -3697,7 +3721,7 @@ mp_preferences_enabled = { address = 0x74af98, size = 0x1 }
 scroll_speed = { address = 0x9fd4b8 }
 preference_box_x = { address = 0x66e508, size = 0x84 }
 preference_box_y = { address = 0x66e590, size = 0x84 }
-str_preferences_background = { address = 0x72d428, size = 0x28 }
+str_preferences_background = { address = 0x72d428, size = 0x24 }
 unused_playlist_proxy = { address = 0xa52050, size = 0x110 }
 diplomacy_sounds = { address = 0xa50170, size = 0x144 }
 title_music = { address = 0xb42250, size = 0x6c }
@@ -9664,9 +9688,33 @@ address = 0x005df030
 args = ["ecx=date", "turn"]
 level = "native"
 
+# The victory screen's run, set-up and draw (civ3/ui/victory_screen.cpp):
+# its run on the screen as the end constructs it, its set-up on the same
+# for each of its kinds, and its draw (slot 0x58 of 0x0066b888) on the
+# screen as its run leaves it, with the time of the paint around its
+# remark's times (tools/tester/crates/gen-ui/src/end_screens.rs).
 [victory_screen_show]
 address = 0x005ce750
-recompiled = true
+args = ["ecx=victory-screen-new", "victory-end-kind", "victory-winner"]
+globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4", victory_screen_pictures = "image", str_textbubble_mid = "image", str_textbubble_bot = "image", str_textbubble_top = "image", str_loved_ = "image", str_angry_ = "image", str_shapp_ = "image", str_ilove_ = "image", str_hurtn_ = "image", str_skiss_ = "image", str_lhurt_ = "image", str_lkiss_ = "image", str_happy_ = "image", str_pedia_icons = "image", str_pedia_icons_missing_entry = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
+returns = "none"
+precision = [24, 53, 64]
+level = "native"
+
+[victory_screen_set_up]
+address = 0x005cdea0
+args = ["ecx=victory-screen-set"]
+globals = { map = "map-world", victory_screen_pictures = "image", str_textbubble_mid = "image", str_textbubble_bot = "image", str_textbubble_top = "image", str_loved_ = "image", str_angry_ = "image", str_shapp_ = "image", str_ilove_ = "image", str_hurtn_ = "image", str_skiss_ = "image", str_lhurt_ = "image", str_lkiss_ = "image", str_happy_ = "image", str_pedia_icons = "image", str_pedia_icons_missing_entry = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
+returns = "none"
+level = "native"
+
+[victory_screen_draw]
+address = 0x005ce920
+args = ["ecx=victory-screen-drawn"]
+globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:victory_jgl_format@0xb4", victory_screen_leader_x = "image", victory_screen_leader_y = "image" }
+returns = "none"
+precision = [24, 53, 64]
+level = "native"
 
 # The replay screen (civ3/ui/replay_screen.cpp), which the end of the game
 # shows (0x004f0e60's game_end): set up, opened and run.
@@ -9874,9 +9922,100 @@ globals = { map = "map-world", screen_player = "trader-screen", multiplayer_stat
 returns = "none"
 level = "native"
 
+# The Historical Ranking (civ3/ui/rank_view.cpp): its run and set-up on the
+# ranking as the end constructs it, its draw (slot 0x58 of 0x0066b700) and
+# its phases' on it as its set-up leaves it, the phases with the ms since
+# the phase began, its input's slots (0x6c, 0x78, 0x8c), its destructor
+# and its deleting destructors (slot 0 of 0x0066b700, slot 0xc of
+# 0x0066b6ec) (tools/tester/crates/gen-ui/src/end_screens.rs).
 [rank_view_show]
 address = 0x00589610
-recompiled = true
+args = ["ecx=rank-view-new"]
+globals = { rank_view_art = "image" }
+returns = "none"
+level = "native"
+
+[rank_view_set_up]
+address = 0x00589370
+args = ["ecx=rank-view-new"]
+globals = { rank_view_art = "image" }
+returns = "none"
+level = "native"
+
+[rank_view_draw]
+address = 0x00589750
+args = ["ecx=rank-view"]
+globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer", str_two_texts = "image" }
+returns = "none"
+precision = [24, 53, 64]
+level = "native"
+
+[rank_view_draw_wait]
+address = 0x00589850
+args = ["ecx=rank-view", "rank-elapsed"]
+globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+precision = [24, 53, 64]
+level = "native"
+
+[rank_view_draw_smash]
+address = 0x00589a70
+args = ["ecx=rank-view", "rank-elapsed"]
+globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer", str_two_texts = "image" }
+returns = "none"
+precision = [24, 53, 64]
+level = "native"
+
+[rank_view_draw_result]
+address = 0x0058a0d0
+args = ["ecx=rank-view", "rank-elapsed"]
+globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer", str_two_texts = "image" }
+returns = "none"
+precision = [24, 53, 64]
+level = "native"
+
+[rank_view_mouse_move]
+address = 0x0058a710
+args = ["ecx=rank-view", "rank-x", "rank-y"]
+globals = { str_mouseoverleft = "image" }
+returns = "none"
+level = "native"
+
+[rank_view_click]
+address = 0x0058a790
+args = ["ecx=rank-view", "rank-x", "rank-y"]
+returns = "none"
+level = "native"
+
+[rank_view_key_down]
+address = 0x0058a7f0
+args = ["ecx=rank-view", "span:-128,127", "one-of:0xd,0x1b,0x20,0x41,0x1000d"]
+evidence = { s0 = [0x00605f10], s1 = [0x00605f10, 0x0058a7f9, 0x0058a7fe] }
+returns = "eax"
+level = "native"
+
+[rank_view_destruct]
+address = 0x004f1a60
+args = ["ecx=rank-view"]
+globals = { sprite_vtable = "image" }
+returns = "none"
+level = "native"
+
+[rank_view_delete]
+address = 0x004f1b40
+args = ["ecx=rank-view", "one-of:0,1"]
+globals = { sprite_vtable = "image" }
+evidence = { s0 = [0x004f1b48, 0x0066b700] }
+returns = "eax"
+level = "readable"
+
+[rank_view_part_delete]
+address = 0x004f73c0
+args = ["ecx=rank-view-surface", "one-of:0,1"]
+globals = { sprite_vtable = "image" }
+evidence = { s0 = [0x004f73c0, 0x0066b6f8] }
+returns = "eax"
+level = "readable"
 
 [campaign_record_all_won]
 address = 0x004a96c0

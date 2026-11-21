@@ -5,40 +5,10 @@
 // retirement ("The end of the game").
 #pragma once
 
-#include "civ3/engine/flc.h"
 #include "civ3/game/player.h"
 #include "civ3/native.h"
+#include "civ3/ui/end_screens.h"
 #include "civ3/view.h"
-
-namespace civ3 {
-
-// The victory screen (the end's form on its frame, 0x8fc bytes), as far as
-// its input reads and writes it.
-struct VictoryScreenLayout {
-	static constexpr bool partial = true;
-
-	uint8_t pad0[0x57c];
-	int32_t done;                      // 0x57c, ends its run's loop
-	uint8_t pad1[0x584 - 0x580];
-	uint32_t next_change;              // 0x584, the time (timeGetTime's) its paint changes the picture at
-	uint8_t pad2[0x6b0 - 0x588];
-	int32_t hovered;                   // 0x6b0, close_box while the mouse is over the close box, else -1
-	uint8_t pad3[0x6c0 - 0x6b4];
-	embed<Sprite> picture;             // 0x6c0, the close box is placed by its size
-};
-static_assert(offsetof(VictoryScreenLayout, done) == 0x57c);
-static_assert(offsetof(VictoryScreenLayout, next_change) == 0x584);
-static_assert(offsetof(VictoryScreenLayout, hovered) == 0x6b0);
-static_assert(offsetof(VictoryScreenLayout, picture) == 0x6c0);
-
-struct VictoryScreen : View<VictoryScreen, VictoryScreenLayout> {
-	using View::View;
-	CIV3_FIELDS(done, next_change, hovered, picture)
-
-	static constexpr int32_t close_box = 0x1f;
-};
-
-} // namespace civ3
 
 namespace civ3::victory {
 

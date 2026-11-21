@@ -87,10 +87,8 @@ CIV3_HAND_WRITTEN(sound_fade_out);
 CIV3_HAND_WRITTEN(date_units_at_turn);
 CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(sprite_construct);
-CIV3_RECOMPILED(victory_screen_show);
 CIV3_RECOMPILED(replay_screen_show);
 CIV3_HAND_WRITTEN(demographics_show);
-CIV3_RECOMPILED(rank_view_show);
 CIV3_HAND_WRITTEN(game_has_setup_kind);
 CIV3_HAND_WRITTEN(campaign_record_all_won);
 CIV3_HAND_WRITTEN(campaign_screen_show);
@@ -525,7 +523,7 @@ void show_rank_view(Cpu& c, uint32_t depth) {
 	                civ3::entries::flc_player_destruct);
 	Field<uint32_t>(c.mem, view) = globals::rank_view_vtable;
 	Field<uint32_t>(c.mem, view + screen_part_vtable) = globals::rank_view_part_vtable;
-	method_at(c, depth, civ3_rank_view_show, view);
+	civ3::direct_at<civ3::ui::rank_view_show>(c, depth, civ3::RankView(c, view));
 	destruct_array(c, depth, view + rank_view_flc_players, flc_player_size, 4, civ3::entries::flc_player_destruct);
 	destruct_array(c, depth, view + rank_view_flcs, flc_size, 4, civ3::entries::flc_destruct);
 	destruct_members(c, depth, view + rank_view_members_14, 14);
@@ -592,7 +590,7 @@ void show_end_screens(Cpu& c, uint32_t depth, const Game& game, int32_t kind, in
 	for (const uint32_t at : victory_screen_singles) construct_member(c, depth, screen + at);
 	Field<uint32_t>(c.mem, screen) = globals::victory_screen_vtable;
 	Field<uint32_t>(c.mem, screen + screen_part_vtable) = globals::victory_screen_part_vtable;
-	method_at(c, depth, civ3_victory_screen_show, screen, {u32(kind), u32(winner)});
+	civ3::direct_at<civ3::ui::victory_screen_show>(c, depth, civ3::VictoryScreen(c, screen), kind, winner);
 	method_at(c, depth, civ3_replay_screen_show, globals::replay_screen);
 	method_at(c, depth, civ3_demographics_show, globals::demographics);
 	civ3::direct_at<civ3::ui::victory_status_show>(c, depth, civ3::VictoryStatus(c, globals::victory_status));

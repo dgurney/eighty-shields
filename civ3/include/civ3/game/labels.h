@@ -254,4 +254,44 @@ inline constexpr uint32_t replay_location_lost = 0xc94;
 inline constexpr uint32_t replay_great_leader = 0xc98;
 inline constexpr uint32_t replay_golden_age = 0xc9c;
 
+// The Historical Ranking's title ("HISTORICAL RANKING"), its heading
+// ("History will remember you as:") and its 14 titles, "the Worthless" to
+// "the Magnificent", a bulb each (civ3/ui/rank_view.cpp).
+inline constexpr uint32_t rank_view_title = 0x950;
+inline constexpr uint32_t rank_view_heading = 0x954;
+inline constexpr uint32_t rank_titles = 0x958;
+
+// The victory screen's remarks to the screen player (civ3/ui/victory_screen.cpp),
+// runs of labels by the end and the speaker's fate. To a victory: from the
+// losing team ("Get me a new team!", 5) or the winning alliance ("WE are the
+// champions.", 5) where the game has alliances; else from a leader still in
+// the game after a culture or diplomatic victory ("You're the big dog now!",
+// 10), or from one beaten ("Luck, it was all luck!", 10) with a space race's
+// and a domination's pairs where it is in the game, else with those of one
+// the screen player eliminated (4), "Real warriors don't need allies to
+// win!" after a diplomatic victory and the assimilated's after a cultural
+// one, or those of one never met (2). To a retirement ("There's no shame in
+// retiring...", 10), with a pair from one out of the game, the screen
+// player's victim's or another's. To a defeat ("Go back to chieftain!", 10),
+// with "You wasted your time killing me off..." from the screen player's
+// victim or "Together we could have survived..." from another out of the
+// game. The labels between those, 0xa90 to 0xaa7 (a diplomatic, a cultural,
+// a conquest's and a score's defeat's), are never drawn.
+inline constexpr uint32_t remarks_losing_alliance = 0x990;
+inline constexpr uint32_t remarks_winning_alliance = 0x9a4;
+inline constexpr uint32_t remarks_defeat = 0x9b8;
+inline constexpr uint32_t remarks_retirement = 0x9e0;
+inline constexpr uint32_t remarks_beaten = 0xa08;
+inline constexpr uint32_t remarks_peaceful_victory = 0xa30;
+inline constexpr uint32_t remarks_eliminated = 0xa58;
+inline constexpr uint32_t remarks_never_met = 0xa68;
+inline constexpr uint32_t remark_needed_no_allies = 0xa70;
+inline constexpr uint32_t remark_assimilated = 0xa74;
+inline constexpr uint32_t remarks_space_race = 0xa78;
+inline constexpr uint32_t remarks_domination = 0xa80;
+inline constexpr uint32_t remark_killed_off = 0xa88;
+inline constexpr uint32_t remark_together = 0xa8c;
+inline constexpr uint32_t remarks_retired_killer = 0xaa8;
+inline constexpr uint32_t remarks_retired_survivor = 0xab0;
+
 } // namespace civ3::labels
