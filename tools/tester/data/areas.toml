@@ -1205,7 +1205,20 @@ vtables = [[0x0066a508, 73], [0x0066b3b0, 5], [0x0066b3c4, 5], [0x0066b3d8, 92],
            [0x00665408, 1], [0x00665414, 1], [0x00665420, 1], [0x0066542c, 1],
            [0x00665444, 2], [0x00665450, 1], [0x00665454, 1], [0x0066545c, 1], [0x00665468, 5],
            [0x0066547c, 1], [0x00665484, 3], [0x00665494, 1], [0x006654a0, 2], [0x006654ac, 6],
-           [0x006654cc, 4], [0x006654e0, 1], [0x006654e8, 2], [0x006654f4, 3], [0x0066550c, 1]]
+           [0x006654cc, 4], [0x006654e0, 1], [0x006654e8, 2], [0x006654f4, 3], [0x0066550c, 1],
+           # The status and end-of-game screens, the palace view and the
+           # credits (#279), each pair as the code that installs it has it:
+           # the victory status (0x00541cad, 0x00541cb7) with its picker's
+           # (0x00541cfa), but not the history's tables after them, which the
+           # saves' and the end's history functions hold; the replay's screen
+           # (0x0058c5d4, 0x0058c5de); the Historical Ranking (0x004f15c4,
+           # 0x004f15cf), whose run of code pointers runs on into the
+           # end-of-game screen's, game_end's; the hall of fame's screen
+           # (0x0053f4e3, 0x0053f4ed); the palace view (0x0057b35c,
+           # 0x0057b366); and the credits' (0x004f7534, 0x004f753e).
+           [0x0066d36c, 5], [0x0066d380, 92], [0x0066d4f0, 3], [0x0066e820, 5], [0x0066e838, 95],
+           [0x0066b6ec, 5], [0x0066b700, 92], [0x0066d1dc, 5], [0x0066d1f0, 94], [0x0066e0e4, 5],
+           [0x0066e0f8, 97], [0x0066b9fc, 5], [0x0066ba10, 92]]
 # The main screen's constructor and its static constructor, the main GUI's
 # multiplayer players' panel and unit and tile box, the tutorial and the
 # production menu; and the map renderer's constructor, by its name (map_renderer_construct),
@@ -1214,7 +1227,15 @@ addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6
              # The units' art's destructor and its helpers (#324), and the INI
              # file's helpers that only a unit type's INI reader calls.
              0x00405df0, 0x004039b0, 0x00404330, 0x00406ca0, 0x00406ce0,
-             0x00427660, 0x004276a0, 0x00427700, 0x004277c0, 0x00427a00, 0x00427b00, 0x00427cf0]
+             0x00427660, 0x004276a0, 0x00427700, 0x004277c0, 0x00427a00, 0x00427b00, 0x00427cf0,
+             # The status and end-of-game screens (#279): the graph that the
+             # victory status and the replay's screen share, the replay's
+             # handling of an entry with its popup's, the Great History Book
+             # with its pages, the palace view's show with its constructor and
+             # destructors, and the screens' shows that the end and the main
+             # screen call.
+             0x005479f0, 0x0058e560, 0x0058e900, 0x0053e900, 0x0057c8a0, 0x0057b2c0, 0x0057b2b0,
+             0x0057b380, 0x0057b3a0]
 
 # The game's sound choices and preferences (#275): era and map music,
 # sound setup and the preferences dialog. The engine's sound proxies are
