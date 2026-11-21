@@ -191,6 +191,7 @@ void visit(Hasher& h, const DataIO& v);
 void visit(Hasher& h, const Random& v);
 void visit(Hasher& h, const Game& v);
 void visit(Hasher& h, const UnitEscorters& v);
+void visit(Hasher& h, const Animation& v);
 void visit(Hasher& h, const Unit& v);
 void visit(Hasher& h, const IdSlot& v);
 void visit(Hasher& h, const IdList& v);
@@ -842,6 +843,17 @@ void visit(Hasher& h, const IdSlot& s) {
 void visit(Hasher& h, const IdList& l) {
 	h.fields(l, {"slots"});
 	h.array("slots", l.slots(), l.capacity());
+}
+
+// An animation (units' and cities'): its kinds' sounds are the media's heap
+// objects, which it holds as numbers; the step's playback state that the
+// constructor leaves as the heap's bytes (0x00402270 writes none of 0x54,
+// 0xe0, 0xec, 0x100, 0x10c, 0x114 to 0x120 and 0x128) until a step, a move or
+// its art's load sets it, which the builds with and without the hand-written
+// code leave differently while they play the same game.
+void visit(Hasher& h, const Animation& a) {
+	h.fields(a, {"unknown_54", "unknown_e0", "pending", "frame_length", "unknown_10c", "last_kind", "next_kind",
+	             "last_direction", "next_direction", "race", "sounds"});
 }
 
 void visit(Hasher& h, const UnitEscorters& v) {
