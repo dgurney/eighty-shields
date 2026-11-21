@@ -7,6 +7,7 @@ pub mod check;
 pub mod control;
 pub mod heavy;
 pub mod key;
+pub mod panics;
 pub mod play;
 pub mod save;
 pub mod seeds;

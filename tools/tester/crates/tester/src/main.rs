@@ -266,6 +266,7 @@ fn replay(argv: &[String]) -> i32 {
 }
 
 fn main() {
+    civ3_golden::panics::exit_on_panic();
     let argv: Vec<String> = std::env::args().skip(1).filter(|a| {
         // Before starting any threads, also for the checkpoint's child commands.
         for (option, env) in [("--profile=", "CIV3R_PROFILE"), ("--profile-every=", "CIV3R_PROFILE_EVERY")] {

@@ -4,6 +4,7 @@
 use std::io::Write;
 
 fn main() {
+    civ3_golden::panics::exit_on_panic();
     let path = std::env::args().nth(1).unwrap_or_else(|| civ3_gen_checks::ranges::data_path());
     let data = std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
     let mut out = String::new();

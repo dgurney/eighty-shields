@@ -53,6 +53,7 @@ name = "civ3-gen-checks"
 version = "0.1.0"
 dependencies = [
  "civ3-gen",
+ "civ3-golden",
  "civ3-recomp",
 ]
 

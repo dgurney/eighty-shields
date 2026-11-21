@@ -274,6 +274,7 @@ usage: recomp --input <pe> --metadata <meta> --prefix <prefix> --out <dir> [--ov
        recomp dump <file>";
 
 fn main() {
+    civ3_golden::panics::exit_on_panic();
     let argv: Vec<String> = std::env::args().skip(1).collect();
     if argv.iter().any(|a| a == "--help" || a == "-h") {
         println!("{USAGE}");

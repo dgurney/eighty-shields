@@ -95,8 +95,9 @@ with them the default run's recorded known-difference counts and the coverage.
 - **Floats are the same operations in the same order:** no `mul_add`, no reassociation.
 - **Failure.** Everything that places returns `Result<_, GenError>`. `GenError::NoRoom`
   flows up through `?`, and the state is made again from the numbers drawn after it.
-  `GenError::Invalid` stops the run, naming the test and state. The release profile aborts
-  on panic, so nothing recoverable may panic.
+  `GenError::Invalid` stops the run, naming the test and state. A panic ends the whole
+  run with its message and status 101 (`civ3_golden::panics`), so nothing recoverable
+  may panic.
 - **Tests are made sequentially,** as assembler-local labels (`templates::label`) count up
   globally. A stub's labels are local (`1f`).
 
