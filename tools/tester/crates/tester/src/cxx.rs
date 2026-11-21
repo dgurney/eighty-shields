@@ -32,6 +32,9 @@ pub struct HandWritten {
     pub headers: Vec<(String, String)>,
     pub source: String,
     pub files_header: String,
+    /// tester_clock.h: the clock and wait model of the tests of a function that
+    /// waits out a spin (gen-stubs' marks::waits).
+    pub clock_header: String,
 }
 
 pub fn write_if_changed(path: &Path, text: &str) -> PathBuf {
@@ -238,6 +241,7 @@ impl Build {
                 write_if_changed(&hand_dir.join(file), text);
             }
             write_if_changed(&hand_dir.join("tester_files.h"), &hand.files_header);
+            write_if_changed(&hand_dir.join("tester_clock.h"), &hand.clock_header);
             // As the game builds them (CMakeLists.txt), but each function in a
             // section of its own, and weak (Build.compile says why).
             let hw_of = |at: &Path| {

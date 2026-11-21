@@ -614,4 +614,14 @@ CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"#), fails: false },
     Plant { name: "sprite_blit_keyed_8_to_16", bug: r#"draws the sprite's index 0xfe in the colour too"#, code: File("jgl/sprite_blit_effects.cpp", &[(r#"if (rc::rd8(c.mem, from) < 0xfe) rc::wr16(c.mem, to, pixel);"#, r#"if (rc::rd8(c.mem, from) < 0xff) rc::wr16(c.mem, to, pixel);"#, 1)]), fails: true },
     Plant { name: "sprite_blit_translucent_555_8", bug: r#"blends a sixteenth less of the sprite's pixel"#, code: File("jgl/sprite_draw.cpp", &[(r#"blit::blend_555(Sixteenths, rc::rd16(c.mem, table + 2 * index), rc::rd16(c.mem, to))"#, r#"blit::blend_555(Sixteenths - 1, rc::rd16(c.mem, table + 2 * index), rc::rd16(c.mem, to))"#, 1)]), fails: true },
     Plant { name: "sprite_blit_masked", bug: r#"blends by the mask's value instead of one more"#, code: File("jgl/sprite_blit_more.cpp", &[(r#"const uint32_t a = m + 1, rest = 0x100 - a;"#, r#"const uint32_t a = m, rest = 0x100 - a;"#, 1)]), fails: true },
+    // The credits' run, which waits out the original's spin between its ticks (docs/ARCHITECTURE.md, "Spins
+    // waited out"): the jump model fails a due that is late or early, the early wake a tick without the
+    // original's test; the spin itself, the wait left out, is the original's.
+    Plant { name: "credits_run", bug: r#"waits a millisecond past the tick's time"#, code: File("ui/credits.cpp", &[(r#"self.ticked() + tick_ms + 1);"#, r#"self.ticked() + tick_ms + 2);"#, 1)]), fails: true },
+    Plant { name: "credits_run", bug: r#"waits a millisecond short of the tick's time"#, code: File("ui/credits.cpp", &[(r#"self.ticked() + tick_ms + 1);"#, r#"self.ticked() + tick_ms);"#, 1)]), fails: true },
+    Plant { name: "credits_run", bug: r#"ticks after the wait without the original's test"#, code: File("ui/credits.cpp", &[(r#"platform_at<platform::timer::wait_until>(c, 0, spins::Proven::credits_run_tick, self.ticked() + tick_ms + 1);"#, r#"platform_at<platform::timer::wait_until>(c, 0, spins::Proven::credits_run_tick, self.ticked() + tick_ms + 1);
+			self.ticked() = now();
+			virtual_at(c, 0, self.addr, Window::refresh);
+			drain();"#, 1)]), fails: true },
+    Plant { name: "credits_run", bug: r#"spins as the original does, without the wait"#, code: File("ui/credits.cpp", &[(r#"platform_at<platform::timer::wait_until>(c, 0, spins::Proven::credits_run_tick, self.ticked() + tick_ms + 1);"#, r#""#, 1)]), fails: false },
 ];

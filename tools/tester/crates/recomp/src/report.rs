@@ -329,6 +329,116 @@ pub fn check_needed_by(
     Ok(())
 }
 
+/// `text` without its comments, the literals' text kept, so that a comment that
+/// mentions a name is not a use of it.
+pub fn without_comments(text: &str) -> String {
+    let b = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut k = 0;
+    while k < b.len() {
+        match b[k] {
+            b'/' if b.get(k + 1) == Some(&b'/') => {
+                while k < b.len() && b[k] != b'\n' {
+                    k += 1;
+                }
+            }
+            b'/' if b.get(k + 1) == Some(&b'*') => {
+                k += 2;
+                while k < b.len() && !(b[k] == b'*' && b.get(k + 1) == Some(&b'/')) {
+                    if b[k] == b'\n' {
+                        out.push('\n');
+                    }
+                    k += 1;
+                }
+                k += 2;
+                out.push(' ');
+            }
+            q @ (b'"' | b'\'') => {
+                let start = k;
+                k += 1;
+                while k < b.len() && b[k] != q && b[k] != b'\n' {
+                    k += if b[k] == b'\\' { 2 } else { 1 };
+                }
+                k = (k + 1).min(b.len());
+                out.push_str(&text[start..k]);
+            }
+            _ => {
+                let start = k;
+                k += text[k..].chars().next().map_or(1, char::len_utf8);
+                out.push_str(&text[start..k]);
+            }
+        }
+    }
+    out
+}
+
+/// Refuses a use of the waits' tokens that the proof does not cover
+/// (overrides::check_waits; docs/ARCHITECTURE.md, "Spins waited out"), in the
+/// module's hand-written code under `src`, headers included: each token of
+/// `ovr`'s waits (`spins::Proven::<function>_<wait>`) is named exactly once, in
+/// the file that defines its function (`defs`, definitions_of), and none that
+/// `ovr` does not declare; every statement that names `wait_until` names a
+/// token; and nothing names `Spin`, the tokens' type, whose constructor only
+/// the proof's `Proven` may call.
+pub fn check_waits_named(toml_path: &str, src: &str, module: &Module, ovr: &Overrides, defs: &FxMap<String, String>) -> Res<()> {
+    let folder = module.folder;
+    let mut tokens: OrdMap<String, (String, usize)> = OrdMap::new();
+    for ov in ovr.values().filter(|ov| !ov.recompiled) {
+        for w in &ov.waits {
+            tokens.insert(w.token(&ov.name), (ov.name.clone(), 0));
+        }
+    }
+    let token = Regex::new(r"\bspins::Proven::(\w+)").unwrap();
+    let wait = Regex::new(r"\bwait_until\b").unwrap();
+    let spin = Regex::new(r"\bSpin\b").unwrap();
+    let mut problems = Vec::new();
+    for path in source_files(src, &[".cpp", ".h"]) {
+        let rel = relative(&path, src).replace(std::path::MAIN_SEPARATOR, "/");
+        let text = without_comments(&read_text(&path)?);
+        let line = |at: usize| text[..at].matches('\n').count() + 1;
+        for c in token.captures_iter(&text) {
+            let at = line(c.get(0).unwrap().start());
+            let n = &c[1];
+            let Some((function, count)) = tokens.get_mut(&n.to_string()) else {
+                problems.push(format!("{folder}/{rel}:{at} names spins::Proven::{n}, which no wait of {toml_path} is"));
+                continue;
+            };
+            *count += 1;
+            if defs.get(function.as_str()) != Some(&rel) {
+                problems.push(format!(
+                    "{folder}/{rel}:{at} names spins::Proven::{n}, which only the file that defines {function} may name"
+                ));
+            }
+        }
+        for m in wait.find_iter(&text) {
+            let end = text[m.end()..].find(';').map_or(text.len(), |e| m.end() + e);
+            if !token.is_match(&text[m.start()..end]) {
+                problems.push(format!(
+                    "{folder}/{rel}:{} names wait_until without a token of a proven wait in its statement",
+                    line(m.start())
+                ));
+            }
+        }
+        for m in spin.find_iter(&text) {
+            problems.push(format!(
+                "{folder}/{rel}:{} names Spin, the waits' tokens' type, which only the proof makes",
+                line(m.start())
+            ));
+        }
+    }
+    for (n, (function, count)) in tokens.iter() {
+        if *count != 1 {
+            problems.push(format!(
+                "spins::Proven::{n}, {function}'s wait, is named {count} times in {folder}/, not once"
+            ));
+        }
+    }
+    if !problems.is_empty() {
+        bail!("{toml_path}:\n  {}", problems.join("\n  "));
+    }
+    Ok(())
+}
+
 /// The imports that the hand-written code calls, by name, with the files of civ3/
 /// that call them.
 fn handwritten_imports(src: &str) -> Res<FxMap<String, Vec<String>>> {
@@ -817,6 +927,7 @@ pub fn report(
     check_needed_by(toml_path, src, module, &ovr, &defs, &|va| {
         refs.callers(va).iter().chain(refs.takers(va)).copied().collect()
     })?;
+    check_waits_named(toml_path, src, module, &ovr, &defs)?;
     let libs = libraries::libraries(prog, table, &by_name)?;
     let lib_of: FxMap<u32, &Library> = libs
         .iter()

@@ -699,7 +699,8 @@ an untested path or a value outside the record pass: `known::KNOWN`,
 reached.toml, heap-reads.toml, stack-reads.toml, reads.toml,
 dead-copies.toml, kept.toml's hand-written functions that keep something,
 the overrides.toml functions that keep the original's frame (`frame`,
-`keeps`), the areas' libraries' unreachable functions, waivers and unhashed
+`keeps`), the spins of the original that its functions wait out (`waits`),
+the areas' libraries' unreachable functions, waivers and unhashed
 output, the golden master's unset bytes of the saves
 (`crates/golden/src/save.rs`, `UNSET`), evidence-baseline.txt's lines of
 each table, and the stubs of hand-written functions by their reason
@@ -824,7 +825,11 @@ checks the tester itself, on tests with known outcomes:
   a call made from the entry esp while a local kept below it is live (which the
   call guard, `docs/ARCHITECTURE.md`, "What a hand-written function keeps",
   catches, and its harmless twin, whose local is written only after the call),
-  a global read as a byte or a word, an edge case's path dropped.
+  a global read as a byte or a word, an edge case's path dropped. A function that waits out
+  a spin of the original (`credits_run`) has a due a millisecond late, one a millisecond
+  early and a tick taken after the wait without the original's test, which the wait's
+  models must catch, and its harmless twin, the wait left out, which is the original's
+  spin.
 - The static checks below, on small programs with known answers
   (`assumptions::self_check`).
 
@@ -1239,6 +1244,25 @@ The calls through pointers that the stubbed functions reach are mostly virtual m
 bound (slot 0x18 holds 124 methods), and the callbacks stand for such code; the stack audit's runs reached none
 that reads a frame that matters. The new handler, the one pointer the heap's functions call, is never set
 (`_pnhHeap`, 0x00ccf484).
+
+A hand-written function that waits out a spin of the original (`docs/ARCHITECTURE.md`, "Spins
+waited out") calls `platform::timer::wait_until`, which the tester's platform layer
+(`tools/tester/platform/platform_timer.cpp`) works on the test's clock: the cell `CLOCK` of
+`gen-stubs`' `marks`, which the test's own timeGetTime stub moves on by the state's step
+(`marks::waits::WAIT_STEP`, a fixed number of milliseconds a read, so that where the spin
+leaves is determined) before each read, and which the comparison covers. The clock's reads
+are left out of the call log (`Guest::unrecorded`), as their number is what the wait changes.
+A dword of the state (`marks::waits::WAIT_MODEL`), which the generator draws, gives the wait's
+model: the jump, which moves the clock on to just before the read at which the original's
+spin leaves (the skip arithmetic of the game's deterministic clock,
+`platform::clock::queries_before`), and the early wake, which returns at once, as an
+interrupted sleep may. In both a due not ahead of the clock traps (`rc::trap`), which the
+original's run never does. Both must compare equal to the original on everything: the jump
+fails a due that is late or early, and the final clock equals the original's only if every
+query outside the spin is still made; the early wake fails a loop that ticks without testing
+the original's condition again, and anything that came to depend on the wait. The places
+and models reach the C++ as `tester_clock.h`. The credits' run is the one such function
+(`gen-ui`'s `credits_draw.rs`, the `credits-run` kind).
 
 ### The file system and the stdio world
 

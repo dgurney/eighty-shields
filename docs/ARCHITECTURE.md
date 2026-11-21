@@ -817,6 +817,80 @@ stream's open land elsewhere than the original's, which only a read of memory th
 object of its own set can see (`docs/re/departures.md`, "The culture of a player not
 started").
 
+### Spins waited out
+
+Where the original spins on the clock between the ticks of a loop, a hand-written
+function may wait instead (#58): the spin keeps a core busy and does nothing else. It
+is the one change of the original's timing that hand-written game code makes on
+purpose (the other departures, `docs/re/departures.md`, are reads of memory that
+nothing set), and it is allowed only on these terms:
+
+- **A cycle the recompiler proved.** The function's entry in `overrides.toml` declares
+  the wait: `waits.<name> = { spin = [<block>, ...], clock = "<import>", why = "..." }`,
+  the cycle's blocks in order, the import it polls, and what can change the memory the
+  cycle reads while it spins, with the addresses of that code. The recompiler proves
+  the cycle against the original's CFG (`overrides::check_waits`): the function is
+  hand-written, each block has an edge to the next and the last to the first, the
+  cycle's one call is of the clock's IAT slot (`call [slot]`, or a register whose every
+  write that reaches the call loads the slot), and nothing in it writes memory but that
+  call's return address, nor is a string, I/O, interrupt or x87 store instruction.
+  Nor does it carry anything from round to round in the registers or the flags: in
+  one round, walked in the declared order, no part of a register that the cycle
+  writes, nor any flag it writes, is read before the round has written it (the call
+  writes eax, ecx and edx); nothing but the call writes esp; and it uses no register
+  but the general-purpose ones and the flags (a memory operand's default segment
+  read) and leaves the x87 stack alone. One round is enough: what the cycle writes
+  is not live into its first block, so each round is a function of the clock's
+  answer alone, and a loop that counts its rounds (`inc ebx; cmp ebx, 400`) is
+  refused. It is strict on purpose: a cycle that needs more is a new decision. For each proven
+  wait it writes a token into `civ3_names.h`, `civ3::spins::Proven::<function>_<name>`,
+  which only `Proven` can make (`platform::timer::Spin`, `platform/timer.h`), and
+  `platform::timer::wait_until` takes one. A function without a proven wait has no
+  token, and its call does not compile. `recomp report --check` (ctest's
+  `areas_done`) fails where `civ3/` names a token other than once, or outside the file
+  that defines its function, where a statement names `wait_until` without a token, and
+  where anything names `Spin`. The check is of files, not of the function's body:
+  finding a native function's body in its file would need a parse of C++ that could
+  misfire, and the token's one naming and its file bound the misuse enough. jgl.dll's code has no tokens: the recompiler refuses a
+  wait of `jgl/overrides.toml`.
+- **Every other call unchanged, and the original's condition deciding each tick.** The
+  loop keeps the original's statements and every one of its clock queries, and adds
+  one call where the original goes round again at once:
+
+  ```cpp
+  last = timeGetTime();
+  while (!done) {
+      if (timeGetTime() - last > 50) { last = timeGetTime(); draw; drains; }
+      else wait_until(c, spins::Proven::credits_run_tick, last + 51);
+  }
+  ```
+
+  The wait may return at any time, and its caller tests the original's condition again
+  after it. It does nothing the guest sees: no guest memory, messages or timers. In
+  real time it sleeps until the clock reads the due. In deterministic mode it moves
+  the virtual clock on by what the spin's queries before its last would have
+  (`platform::clock::skip_queries_until_us`, of a clock at any microsecond), so that
+  the caller's next query reads what the original's last one does and the session
+  stays the same as `Civ3RemasterWithout`'s, which spins; a due not ahead of the
+  clock traps there, as it is not the condition's. `CIV3R_WAITS=spin` makes every
+  wait return at once ("Testing aids").
+- **The checks.** The token; the golden check, with no hash waivers, which the
+  deterministic clock's exact skip makes possible; the tester's two models of the wait,
+  a jump to the spin's last read and an early wake, against which the original is
+  compared on everything, the clock included (`tools/tester/README.md`, "Stubs,
+  callbacks and the call log"); the self-check's plants, a due a millisecond late or
+  early and a tick taken after the wait without the test; and the count of waits in
+  `tools/tester/data/waivers.txt`, so that a new one changes that file in the same
+  commit.
+
+It is not a licence to pace a loop that does work each round: a loop that redraws, or
+counts passes, changes what it does with its pace and needs an analysis of its own
+(#60's frame wait). `platform::timer::sleep` stays the original's `Sleep` and nothing
+else: the tester's call log fails a sleep the original does not make. The original
+itself sleeps out what is left of an interval, after measuring it with `timeGetTime`,
+in a button's release (`button_release`, 0x0060b58d) and a scroll bar arrow's repeat
+(`scroll_bar_arrow_repeat`, 0x0060df67).
+
 ### What a hand-written function keeps
 
 What a function leaves below its esp and in ecx and edx is read later: by
@@ -1253,6 +1327,10 @@ functions and sites of the game's exe.
   replays. `civ3-tester golden --watch[=<session>,...]` plays its sessions this way,
   one at a time, with `CIV3R_SETTINGS=<file>` (settings read from that file
   instead of `civ3remaster.ini`) holding the game at 1024x768.
+- `CIV3R_WAITS=spin`, read at the first wait, makes the waits that take the
+  place of the original's spins return at once, in every mode ("Spins waited
+  out"): the loops spin as the original's do, for bisecting a golden-master
+  difference and for comparing the processor time a screen takes.
 - The value hash: `hash` also logs a hash of the game's state by value
   (`civ3/state/value_hash.cpp`), which does not depend on where memory is,
   so that the golden master can check a change that leaves memory otherwise

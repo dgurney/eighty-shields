@@ -13,15 +13,18 @@ namespace civ3 {
 // starts them, 1 the pictures of the people one after another, each with its
 // two lines of text; 2 and 3 the lines of text scrolled up over the
 // background; 4 the background faded out (credits_draw has why the
-// original's 5 to 7 never come). The loading (0x004f77b0) and the stages'
-// start are still recompiled, so some parts are named by their offsets.
+// original's 5 to 7 never come). Its set-up (credits_set_up, 0x004f7670) and
+// its loading (credits_load, 0x004f77b0) are still recompiled, so some parts
+// are named by their offsets.
 struct CreditsLayout {
 	embed<Form> form;                  // 0x0000
-	// Sprites the loading makes (0x004f77b0), deleted by their slot 0; 0 when
+	// Sprites the loading makes (credits_load), deleted by their slot 0; 0 when
 	// made. The lines "$bink" and "$mss" draw the second and the third
 	// centred; nothing makes the fourth.
 	uint32_t sprites[4];               // 0x0574
-	uint8_t pad0[0x588 - 0x584];
+	// timeGetTime of the run's last tick: 0 at its set-up (0x004f76c3), then
+	// as the run starts (0x004f8a80) and at each tick (0x004f8aa9).
+	uint32_t ticked;                   // 0x0584
 	uint32_t step_time;                // 0x0588, timeGetTime of the fade's last step
 	int32_t stage;                     // 0x058c, 0 before they start, then 1 to 4
 	float alpha;                       // 0x0590, the fade's share of the background, by sixteenths
@@ -53,6 +56,7 @@ struct CreditsLayout {
 	uint8_t timer[0x30];               // 0x23c8, timer_construct's
 };
 static_assert(offsetof(CreditsLayout, sprites) == 0x574);
+static_assert(offsetof(CreditsLayout, ticked) == 0x584);
 static_assert(offsetof(CreditsLayout, step_time) == 0x588);
 static_assert(offsetof(CreditsLayout, stage) == 0x58c);
 static_assert(offsetof(CreditsLayout, alpha) == 0x590);
@@ -73,7 +77,7 @@ static_assert(sizeof(CreditsLayout) == 0x23f8);
 
 struct Credits : View<Credits, CreditsLayout> {
 	using View::View;
-	CIV3_FIELDS(form, sprites, step_time, stage, alpha, done, entries, button_59c, scrolled, count, stack, line_height, started,
+	CIV3_FIELDS(form, sprites, ticked, step_time, stage, alpha, done, entries, button_59c, scrolled, count, stack, line_height, started,
 	            entry_shown, sprite_1498, form_14c4, surface_1a3c, button_1cf4, timer)
 
 	// An entry's lines, picture and next.
@@ -106,6 +110,15 @@ uint32_t credits_key(rc::Cpu& c, Credits self, int32_t character, int32_t key);
 // (0x004f89a0, its slot 0xd4) A button: its button (0) ends the credits.
 // It gives back the id, as the original leaves it in eax.
 uint32_t credits_command(rc::Cpu& c, Credits self, int32_t id);
+// (0x004f8a00) The credits shown until they are done: set up, the window
+// shown with its sound, loaded, opened with its button, at the first stage
+// and the input drained; then a tick whenever more than 50 ms passed since
+// the last (the frame refreshed, the input drained), which is where a key,
+// the button or the fade's end makes them done, the time waited out between
+// them where the original spins on the clock; at the end the sound, the
+// window closed and its form reset, the main screen shown, and the pointer
+// shown again.
+void credits_run(rc::Cpu& c, Credits self);
 
 } // namespace ui
 } // namespace civ3
@@ -116,3 +129,4 @@ CIV3_NATIVE(thiscall, civ3::ui::credits_draw, credits_draw);
 CIV3_NATIVE(thiscall, civ3::ui::credits_paint, credits_paint);
 CIV3_NATIVE(thiscall, civ3::ui::credits_key, credits_key);
 CIV3_NATIVE(thiscall, civ3::ui::credits_command, credits_command);
+CIV3_NATIVE(thiscall, civ3::ui::credits_run, credits_run);

@@ -2166,8 +2166,10 @@ mod overrides_list {
             .collect(),
             sizes: OrdMap::new(),
             entries: [("_lock".to_string(), 0x66cf25u32)].into_iter().collect(),
+            spins: vec![("f_tick".to_string(), 0x401000)],
         };
         let text = header(&names, "test");
+        assert!(text.contains("namespace civ3::spins {\nstruct Proven {\n\tstatic constexpr platform::timer::Spin f_tick{0x00401000u};\n};\n}"));
         assert!(text.contains(
             "namespace civ3::entries {\ninline constexpr uint32_t _lock = 0x0066cf25u;\n}"
         ));
@@ -2181,6 +2183,7 @@ mod overrides_list {
             "namespace jgl::entries {\ninline constexpr uint32_t _lock = 0x0066cf25u;\n}"
         ));
         assert!(!text.contains("civ3::"));
+        assert!(!text.contains("platform/timer.h") && !text.contains("spins"));
     }
 
     #[test]
@@ -4677,5 +4680,169 @@ mod reached {
             let e = parse(text).unwrap_err();
             assert!(e.contains(error), "{text}: {e}");
         }
+    }
+}
+
+mod waits {
+    use super::*;
+    use civ3_recomp::overrides::{Wait, check_waits};
+    use civ3_recomp::report::{check_waits_named, definitions_of, without_comments};
+
+    const CLOCK2: u32 = DATA + 4;
+    const SPIN: u32 = TEXT + 6;
+
+    /// `mov edi, [IAT_SLOT]`, then the cycle at SPIN: `call edi`, `cmp eax, 32h`,
+    /// `jbe SPIN` with `body` before the compare; then `ret`.
+    fn spinner(body: &[u8]) -> Program {
+        let mut code = cat(&[b"\x8b\x3d", &le(&[IAT_SLOT as i64]), b"\xff\xd7", body, b"\x83\xf8\x32"]);
+        let back = (SPIN as i64 - (TEXT as i64 + code.len() as i64 + 2)) as i8;
+        code.extend_from_slice(&[0x76, back as u8, 0xc3]);
+        let mut img = image(&[(TEXT, code)]);
+        img.imports.push(Import::new("winmm.dll", "timeGetTime", CLOCK2));
+        let mut prog = Program::new(img, &Metadata::default()).unwrap();
+        prog.discover().unwrap();
+        prog
+    }
+
+    fn waiting(spin: &[u32], clock: &str, recompiled: bool) -> Override {
+        Override {
+            recompiled,
+            level: if recompiled { String::new() } else { "native".into() },
+            waits: vec![Wait { name: "tick".into(), spin: spin.to_vec(), clock: clock.into(), why: "nothing".into() }],
+            ..Override::new("helper", TEXT, "none")
+        }
+    }
+
+    #[track_caller]
+    fn refused(prog: &Program, ov: &Override, why: &str) {
+        assert_err(check_waits(prog, [ov]), &format!("override helper: its wait tick {why}"));
+    }
+
+    #[test]
+    fn a_pure_cycle_is_proven() {
+        let prog = spinner(b"");
+        assert_eq!(check_waits(&prog, [&waiting(&[SPIN], "GetTickCount", false)]).unwrap(), vec![("helper_tick".to_string(), SPIN)]);
+        // call [IAT_SLOT] too, and a cycle of two blocks: SPIN: call [slot]; cmp; ja OUT;
+        // jmp SPIN; OUT: ret.
+        let mut code = cat(&[b"\x90\x90\x90\x90\x90\x90", b"\xff\x15", &le(&[IAT_SLOT as i64]), b"\x83\xf8\x32\x77\x02"]);
+        code.extend_from_slice(&[0xeb, (SPIN as i64 - (TEXT as i64 + code.len() as i64 + 2)) as i8 as u8, 0xc3]);
+        let mut prog = program(&[(TEXT, code)]);
+        prog.discover().unwrap();
+        let second = TEXT + 0x11;
+        assert_eq!(check_waits(&prog, [&waiting(&[SPIN, second], "GetTickCount", false)]).unwrap()[0].1, SPIN);
+        refused(&prog, &waiting(&[second, SPIN, TEXT], "GetTickCount", false), &format!("has no edge from {SPIN:08x} to {TEXT:08x}"));
+        // The names header has its token, made by Proven alone.
+        let text = overrides::spins_section(&[("helper_tick".into(), SPIN)], "civ3");
+        assert!(text.contains(&format!("struct Proven {{\n\tstatic constexpr platform::timer::Spin helper_tick{{0x{SPIN:08x}u}};\n}};")), "{text}");
+    }
+
+    #[test]
+    fn a_second_call_is_refused() {
+        refused(&spinner(b"\xff\xd7"), &waiting(&[SPIN], "GetTickCount", false), "queries GetTickCount 2 times a round, not once");
+        // call [timeGetTime's slot]: another import.
+        let other = cat(&[b"\xff\x15", &le(&[CLOCK2 as i64])]);
+        refused(&spinner(&other), &waiting(&[SPIN], "GetTickCount", false), &format!("has {:08x} call, a call of other than GetTickCount's slot", SPIN + 2));
+        // The cycle's call is of GetTickCount, not of the clock it names.
+        refused(&spinner(b""), &waiting(&[SPIN], "timeGetTime", false), &format!("has {SPIN:08x} call, a call of other than timeGetTime's slot"));
+        refused(&spinner(b""), &waiting(&[SPIN], "Sleep", false), "polls Sleep, which the image imports 0 times, not once");
+    }
+
+    #[test]
+    fn a_memory_write_is_refused() {
+        // mov [NOT_CODE], eax
+        let store = cat(&[b"\xa3", &le(&[NOT_CODE as i64])]);
+        refused(&spinner(&store), &waiting(&[SPIN], "GetTickCount", false), &format!("has {:08x} mov, which writes memory", SPIN + 2));
+        // push eax: a write of the stack.
+        refused(&spinner(b"\x50"), &waiting(&[SPIN], "GetTickCount", false), &format!("has {:08x} push, which writes memory", SPIN + 2));
+        // lodsb, a string instruction; fstp st(1), an x87 store.
+        refused(&spinner(b"\xac"), &waiting(&[SPIN], "GetTickCount", false), &format!("has {:08x} lodsb, a string, I/O or x87 store instruction", SPIN + 2));
+        refused(&spinner(b"\xdd\xd9"), &waiting(&[SPIN], "GetTickCount", false), &format!("has {:08x} fstp, a string, I/O or x87 store instruction", SPIN + 2));
+    }
+
+    #[test]
+    fn a_missing_edge_is_refused() {
+        let prog = spinner(b"");
+        refused(&prog, &waiting(&[TEXT], "GetTickCount", false), &format!("has no edge from {TEXT:08x} to {TEXT:08x}"));
+        refused(&prog, &waiting(&[SPIN + 2], "GetTickCount", false), &format!("names {:08x}, which starts no block", SPIN + 2));
+        refused(&prog, &waiting(&[SPIN, SPIN], "GetTickCount", false), &format!("names {SPIN:08x} twice"));
+        refused(&prog, &waiting(&[SPIN], "GetTickCount", true), "is of a recompiled function");
+    }
+
+    #[test]
+    fn a_register_written_elsewhere_is_refused() {
+        // mov edi, [slot]; test esi, esi; jz L; mov edi, esi; L: call edi; cmp eax, 32h;
+        // jbe L; ret: another value of edi reaches the call.
+        let code = cat(&[b"\x8b\x3d", &le(&[IAT_SLOT as i64]), b"\x85\xf6\x74\x02\x8b\xfe\xff\xd7\x83\xf8\x32\x76\xf9\xc3"]);
+        let mut prog = program(&[(TEXT, code)]);
+        prog.discover().unwrap();
+        let call = TEXT + 0xc;
+        refused(&prog, &waiting(&[call], "GetTickCount", false), &format!("has {call:08x} call, a call of other than GetTickCount's slot"));
+        // L: call edi; cmp eax, 32h; jbe L; ret: the caller's edi.
+        let mut prog = program(&[(TEXT, b"\xff\xd7\x83\xf8\x32\x76\xf9\xc3".to_vec())]);
+        prog.discover().unwrap();
+        refused(&prog, &waiting(&[TEXT], "GetTickCount", false), &format!("has {TEXT:08x} call, a call of other than GetTickCount's slot"));
+        // mov eax, [slot]; L: call eax; ...: the call itself writes eax, as callees do.
+        let code = cat(&[b"\xa1", &le(&[IAT_SLOT as i64]), b"\xff\xd0\x83\xf8\x32\x76\xf9\xc3"]);
+        let mut prog = program(&[(TEXT, code)]);
+        prog.discover().unwrap();
+        refused(&prog, &waiting(&[TEXT + 5], "GetTickCount", false), &format!("has {:08x} call, a call of other than GetTickCount's slot", TEXT + 5));
+    }
+
+    #[test]
+    fn state_carried_in_registers_is_refused() {
+        let w = waiting(&[SPIN], "GetTickCount", false);
+        // SPIN: call edi; inc ebx; cmp ebx, 400; jae OUT; B: cmp eax, 32h; jbe SPIN;
+        // OUT: ret: a count of the rounds, which leaves at 400 whatever the clock says.
+        let code = cat(&[b"\x8b\x3d", &le(&[IAT_SLOT as i64]), b"\xff\xd7\x43\x81\xfb\x90\x01\x00\x00\x73\x05\x83\xf8\x32\x76\xf0\xc3"]);
+        let mut prog = program(&[(TEXT, code)]);
+        prog.discover().unwrap();
+        refused(&prog, &waiting(&[SPIN, TEXT + 0x11], "GetTickCount", false), &format!("has {:08x} inc, which reads ebx before the round writes it", SPIN + 2));
+        // adc ecx, 0: the carry that the round's compare left in the round before.
+        refused(&spinner(b"\x83\xd1\x00"), &w, &format!("has {:08x} adc, which reads cf before the round writes it", SPIN + 2));
+        // mov bl, 1; mov ecx, ebx; mov ebx, eax: the round writes bl alone before it
+        // reads ebx, whose upper bytes the round before wrote.
+        refused(&spinner(b"\xb3\x01\x8b\xcb\x8b\xd8"), &w, &format!("has {:08x} mov, which reads ebx before the round writes it", SPIN + 4));
+        // ... and with all of ebx written first it carries nothing: mov ebx, 1; mov ecx, ebx; mov ebx, eax.
+        check_waits(&spinner(b"\xbb\x01\x00\x00\x00\x8b\xcb\x8b\xd8"), [&w]).unwrap();
+        // fld1: the x87.
+        refused(&spinner(b"\xd9\xe8"), &w, &format!("has {:08x} fld1, which moves the x87 stack", SPIN + 2));
+        // lea esp, [esp]: esp written by other than the call.
+        refused(&spinner(b"\x8d\x24\x24"), &w, &format!("has {:08x} lea, which writes esp", SPIN + 2));
+        // mov eax, fs:[0]: a segment other than a memory operand's default.
+        refused(&spinner(b"\x64\xa1\x00\x00\x00\x00"), &w, &format!("has {:08x} mov, which uses fs", SPIN + 2));
+        // The jbe after the call and before the compare reads flags the round has not written.
+        let code = cat(&[b"\x8b\x3d", &le(&[IAT_SLOT as i64]), b"\xff\xd7\x76\x00\x83\xf8\x32\x76\xf7\xc3"]);
+        let mut prog = program(&[(TEXT, code)]);
+        prog.discover().unwrap();
+        refused(&prog, &waiting(&[SPIN, SPIN + 4], "GetTickCount", false), &format!("has {:08x} jbe, which reads cf, zf before the round writes it", SPIN + 2));
+    }
+
+    #[test]
+    fn tokens_are_named_once_where_their_function_is() {
+        use civ3_recomp::module::EXE;
+        let src = TempDir::new();
+        std::fs::create_dir_all(src.join("ui")).unwrap();
+        let write = |name: &str, text: &str| std::fs::write(src.join(name), text).unwrap();
+        let good = "CIV3_ADAPTER(helper, x);\nvoid f(rc::Cpu& c) {\n\t// wait_until's Spin, in a comment\n\tplatform_at<platform::timer::wait_until>(c, 0, civ3::spins::Proven::helper_tick,\n\t\tlast + 51);\n}\n";
+        write("ui/a.cpp", good);
+        write("ui/b.cpp", "CIV3_ADAPTER(other, y);\n");
+        let ovr: Overrides = [(TEXT, waiting(&[SPIN], "GetTickCount", false)), (TEXT + 0x10, Override { level: "native".into(), ..Override::new("other", TEXT + 0x10, "none") })]
+            .into_iter()
+            .collect();
+        let check = || check_waits_named("overrides.toml", src.path(), &EXE, &ovr, &definitions_of(src.path(), &EXE).unwrap());
+        check().unwrap();
+        write("ui/b.cpp", "CIV3_ADAPTER(other, y);\nauto t = civ3::spins::Proven::helper_tick;\n");
+        assert_err(check(), r"civ3/ui/b.cpp:2 names spins::Proven::helper_tick, which only the file that defines helper may name");
+        assert_err(check(), r"spins::Proven::helper_tick, helper's wait, is named 2 times in civ3/, not once");
+        write("ui/b.cpp", "CIV3_ADAPTER(other, y);\nvoid g(rc::Cpu& c) { platform::timer::wait_until(c, t, 5); }\n");
+        assert_err(check(), r"civ3/ui/b.cpp:2 names wait_until without a token of a proven wait in its statement");
+        write("ui/b.cpp", "CIV3_ADAPTER(other, y);\nconst auto s = platform::timer::Spin(5);\n");
+        assert_err(check(), r"civ3/ui/b.cpp:2 names Spin, the waits' tokens' type");
+        write("ui/b.cpp", "CIV3_ADAPTER(other, y);\nint k = civ3::spins::Proven::other_tick;\n");
+        assert_err(check(), r"names spins::Proven::other_tick, which no wait of overrides.toml is");
+        write("ui/b.cpp", "CIV3_ADAPTER(other, y);\n");
+        write("ui/a.cpp", "CIV3_ADAPTER(helper, x);\n");
+        assert_err(check(), r"is named 0 times in civ3/, not once");
+        assert_eq!(without_comments("a // b\nc /* d\ne */ f \"//\" '/'"), "a \nc \n  f \"//\" '/'");
     }
 }

@@ -92,6 +92,11 @@ void advance_us(uint64_t us) {
 	if (watching()) pace();
 }
 
+void skip_queries_until_us(uint64_t due_us) {
+	if (!deterministic()) return;
+	advance_us(queries_before(g_virtual_us.load(), due_us, kQueryStepUs) * kQueryStepUs);
+}
+
 int64_t unix_now_us() {
 	if (deterministic()) return kVirtualEpochUnixUs + static_cast<int64_t>(now_us());
 	return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();

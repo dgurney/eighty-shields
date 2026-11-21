@@ -5,10 +5,16 @@
 #include "platform/timer.h"
 #include "platform/host/timers.h"
 
+#include "rc/log.h"
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <ctime>
+#include <thread>
 
 namespace platform::host {
 
@@ -69,6 +75,34 @@ void local_time(rc::Cpu&, uint32_t dest) {
 uint32_t milliseconds(rc::Cpu&) {
 	platform::clock::on_query();
 	return platform::host::tick_count();
+}
+
+void wait_until(rc::Cpu& c, Spin spin, uint32_t due) {
+	// CIV3R_WAITS=spin: the original's spin, for bisecting a difference and
+	// for comparing the processor time.
+	static const bool spin_on = [] {
+		const char* v = std::getenv("CIV3R_WAITS");
+		const bool on = v && std::strcmp(v, "spin") == 0;
+		if (on) RC_INFO("CIV3R_WAITS=spin: the waits in place of the original's spins return at once");
+		return on;
+	}();
+	if (spin_on) return;
+	// What milliseconds() reads now, without a query (tick_count's, of one
+	// read of the clock), and how far ahead of it the due is.
+	const uint64_t now_us = platform::clock::now_us(), now_ms = now_us / 1000;
+	const uint32_t now = static_cast<uint32_t>(now_ms + platform::host::kTickBase);
+	const int32_t ahead = static_cast<int32_t>(due - now);
+	const uint64_t due_us = (now_ms + static_cast<uint64_t>(ahead)) * 1000;
+	if (platform::clock::deterministic()) {
+		if (ahead <= 0) {
+			char what[128];
+			std::snprintf(what, sizeof what, "wait_until: the due %08x is not ahead of the clock's %08x", due, now);
+			rc::trap(c, spin.address(), what);
+		}
+		platform::clock::skip_queries_until_us(due_us);
+		return;
+	}
+	if (ahead > 0) std::this_thread::sleep_for(std::chrono::microseconds(due_us - now_us));
 }
 
 } // namespace platform::timer

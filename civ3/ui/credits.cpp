@@ -33,6 +33,14 @@ CIV3_HAND_WRITTEN(timer_destruct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(credits_destruct);
 CIV3_HAND_WRITTEN(credits_delete);
+CIV3_HAND_WRITTEN(window_show);
+CIV3_HAND_WRITTEN(play_sound_effect);
+CIV3_HAND_WRITTEN(window_open);
+CIV3_HAND_WRITTEN(pump_mouse);
+CIV3_HAND_WRITTEN(pump_keyboard);
+CIV3_HAND_WRITTEN(flush_paint_messages);
+CIV3_RECOMPILED(credits_set_up);
+CIV3_RECOMPILED(credits_load);
 
 namespace civ3::ui {
 
@@ -311,6 +319,51 @@ uint32_t credits_command(rc::Cpu&, Credits self, int32_t id) {
 	return u32(id);
 }
 
+void credits_run(rc::Cpu& c, Credits self) {
+	// The sound of its opening and its close, and the time between ticks (ms):
+	// a tick comes once more than this passed since the last.
+	constexpr uint32_t whoosh = 0x15, tick_ms = 0x32;
+	const auto now = [&] { return platform_at<platform::timer::milliseconds>(c, 0); };
+	const auto drain = [&] {
+		call(c, civ3_pump_mouse);
+		call(c, civ3_pump_keyboard);
+		call(c, civ3_flush_paint_messages);
+	};
+	method_at(c, 0, civ3_credits_set_up, self.addr);
+	call(c, civ3_window_show, {self.addr});
+	call(c, civ3_play_sound_effect, {whoosh});
+	self.done() = 0;
+	method_at(c, 0, civ3_credits_load, self.addr);
+	self.stage() = 0;
+	self.alpha() = 1.0f;
+	direct<window_open>(c, self.form().window(), 0u);
+	virtual_at(c, 0, self.button_59c().addr, Window::open, {0});
+	self.stage() = pictures;
+	self.entry_shown() = 0;
+	drain();
+	const uint32_t started = now();
+	self.ticked() = started;
+	self.started() = started;
+	while (!self.done()) {
+		// The original's own test, after every wait too.
+		if (now() - self.ticked() > tick_ms) {
+			self.ticked() = now();
+			virtual_at(c, 0, self.addr, Window::refresh);
+			drain();
+		} else {
+			// The only change from the original, which spins on the clock
+			// here (0x004f8a96, 0x004f8ac4) until the test holds.
+			platform_at<platform::timer::wait_until>(c, 0, spins::Proven::credits_run_tick, self.ticked() + tick_ms + 1);
+		}
+	}
+	call(c, civ3_play_sound_effect, {whoosh});
+	virtual_at(c, 0, self.addr, Window::close);
+	method_at(c, 0, civ3_form_reset, self.addr);
+	call(c, civ3_window_show, {globals::main_screen});
+	while (platform_at<platform::input::show_cursor>(c, 0, true) < 0) {
+	}
+}
+
 void credits_entry_destruct(rc::Cpu& c, uint32_t entry) {
 	const uint32_t sprite = entry + entry_sprite;
 	rc::wr32(c.mem, sprite, globals::sprite_vtable);
@@ -325,6 +378,7 @@ CIV3_ADAPTER(credits_draw, civ3::ui::credits_draw);
 CIV3_ADAPTER(credits_paint, civ3::ui::credits_paint);
 CIV3_ADAPTER(credits_key, civ3::ui::credits_key);
 CIV3_ADAPTER(credits_command, civ3::ui::credits_command);
+CIV3_ADAPTER(credits_run, civ3::ui::credits_run);
 
 // Its destructor (0x004f8b20): its vtables, its form reset, then its
 // members' destructors, the last first, its buttons' and its sprite's

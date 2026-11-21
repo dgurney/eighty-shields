@@ -178,6 +178,7 @@ impl Tables {
         self.join_test_imports(&mut c, "ui.advisor_spaceship");
         self.join_callbacks(&mut c, "ui.end_screens");
         self.join_test_imports(&mut c, "ui.end_screens");
+        self.join_callbacks(&mut c, "ui.credits_draw");
         self.join_test_imports(&mut c, "ui.credits_draw");
         self.join_callbacks(&mut c, "ui.diplomacy_draw");
         self.join_callbacks(&mut c, "ui.engine_control_parts");

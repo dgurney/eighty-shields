@@ -494,6 +494,31 @@ pub mod spaceship {
     pub const CLOCK: i64 = DATA + 0x8;
 }
 
+/// The tests of a hand-written function that waits out a spin of the original
+/// (platform::timer::wait_until, tools/tester/platform/platform_timer.cpp): the
+/// clock is spaceship::CLOCK, which their timeGetTime's stub moves on by
+/// WAIT_STEP before each read, and WAIT_MODEL is the wait's, JUMP or EARLY_WAKE.
+pub mod waits {
+    use super::DATA;
+    pub const WAIT_STEP: i64 = DATA + 0xC0;
+    pub const WAIT_MODEL: i64 = DATA + 0xD0;
+    /// The clock moved on to just before the original's spin's last read.
+    pub const JUMP: i64 = 0;
+    /// Back at once.
+    pub const EARLY_WAKE: i64 = 1;
+
+    /// tester_clock.h: the places and models for the tester's wait_until.
+    pub fn header() -> String {
+        let consts = [("CLOCK", super::spaceship::CLOCK), ("WAIT_STEP", WAIT_STEP), ("WAIT_MODEL", WAIT_MODEL), ("JUMP", JUMP), ("EARLY_WAKE", EARLY_WAKE)];
+        let mut out = String::from("// Written by the tester.\n#pragma once\n#include <cstdint>\n\nnamespace tester_clock {\n");
+        for (k, v) in consts {
+            out.push_str(&format!("inline constexpr uint32_t {k} = {v:#x};\n"));
+        }
+        out.push_str("}\n");
+        out
+    }
+}
+
 /// The fixed slots of the data region (below harness::FIXED_SLOTS_END, which no placement takes) are
 /// constants spread over the crates, `const NAME: i64 = DATA + 0x..;`, a dword each. Two names at one
 /// place let one test's mark pass for another's (MEASURED_MARK and POINT_TILE, BIQ_WRITE_MARK with

@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "779bc59a5fb86007e16ec6c993fa763f790c217ceeb0898533f80da5982ca6d1" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "71802134d06cb4946bbf6821b21ea4c8250ec5af98e8e27336dd92e2e3a5b0e6" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -1005,6 +1005,7 @@ credits_free = { frame = [], registers = [] }
 credits_initialize = { frame = [], registers = [] }
 credits_key = { frame = [], registers = [] }
 credits_paint = { frame = [], registers = [] }
+credits_run = { frame = [], registers = [] }
 credits_sound_destroy = { frame = [], registers = [] }
 credits_sound_initialize = { frame = [], registers = [] }
 crt_exit = { frame = [], registers = [] }

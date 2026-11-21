@@ -739,6 +739,11 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x004aaa40, "campaign_chosen", Host, 0, true),
     (0x004e0520, "main_screen_preferences", Loop, 0, true),
     (0x004f8a00, "credits_run", Loop, 0, true),
+    // The credits' run's set-up and loading (civ3/ui/credits.cpp), still recompiled, of which the run
+    // reads nothing: the window's place, font, line height and button, and the art and lines that the
+    // loading reads from the install's files (credits_draw.rs has states of what they leave).
+    (0x004f7670, "credits_set_up", Output, 0, true),
+    (0x004f77b0, "credits_load", Host, 0, true),
     (0x005f9c50, "sound_open_device", Host, 2, false),
     (0x00537540, "sound_set_up", Host, 0, true),
     (0x004848a0, "mp_game_type_reset", Host, 1, true),

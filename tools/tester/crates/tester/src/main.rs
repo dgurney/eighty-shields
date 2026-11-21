@@ -424,6 +424,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
         headers,
         source,
         files_header: civ3_gen_stubs::files_stubs::header(civ3_gen_stubs::consts::LAST_ERROR),
+        clock_header: civ3_gen_stubs::marks::waits::header(),
     };
     let masked = if on_overrides { suite.masked() } else { Vec::new() };
     let copied_stores: Vec<_> = if on_overrides {

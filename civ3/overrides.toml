@@ -29144,11 +29144,6 @@ args = ["ecx=campaign-screen"]
 returns = "al"
 level = "native"
 
-# the credits' screen run.
-[credits_run]
-address = 0x004f8a00
-recompiled = true
-
 # GameSpy reached, on a LAN or not [guess].
 [gamespy_connect]
 address = 0x00497dc0
@@ -38629,6 +38624,45 @@ level = "native"
 address = 0x004f89a0
 args = ["ecx=credits-shown", "credits-button"]
 level = "native"
+
+# The screen run, which waits out the original's spin between its ticks
+# (docs/ARCHITECTURE.md, "Spins waited out"). The cycle reads the clock, the
+# last tick's time (+0x584) and done (+0x594). Only the main thread's code of
+# the run writes them: the tick's time at the set-up (0x004f76c3), the run's
+# start (0x004f8a80) and each tick (0x004f8aa9); done at the run's start
+# (0x004f8a1b) and under the tick's calls, the refresh (slot 0x124) that paints
+# the frame (credits_draw at the fade's end, 0x004f8609) and the drains
+# (0x004f8ab5 to 0x004f8abf), whose window procedure gives keys and the
+# button to credits_key (0x004f8983) and credits_command (0x004f89a8). The
+# only guest code off the main thread is the callback timers'
+# (platform/src/callback_timer.cpp), timer_callback_tick (0x00620830), which
+# posts message 0x401 to the window (0x0062086e) or calls the timer's direct
+# callback (+4, 0x00620840). timer_construct clears that callback (0x0062052c),
+# and neither the timer's functions nor the hand-written code set it; a write
+# of it through a pointer elsewhere in recompiled code is not ruled out. Either
+# way a write of done or of the tick's time from another thread during a wait
+# is seen at the wait's end, at most one tick's interval later, by the same
+# tests that the original's spin makes.
+[credits_run]
+address = 0x004f8a00
+args = ["ecx=credits-run"]
+returns = "none"
+level = "native"
+waits.tick = { spin = [0x004f8a96, 0x004f8ac4], clock = "timeGetTime", why = "only the tick, which the cycle leaves for, and the main thread's code under it change the tick's time and done (above); the cycle calls nothing but the clock. A write of either from another thread (a timer's direct callback, not ruled out) during a wait is seen at the wait's end, at most one tick's interval later, by the tests the original's spin makes" }
+
+# Its set-up: the window placed in the middle of the screen, the scroll and
+# the tick's time cleared, its font and line height, its button made and its
+# text set.
+[credits_set_up]
+address = 0x004f7670
+recompiled = true
+
+# Its art and text loaded: what credits_free lets go of, the background's,
+# the logos' and the entries' sprites, and the lines of Text/credits.txt's
+# #XCREDIT or #CREDITS.
+[credits_load]
+address = 0x004f77b0
+recompiled = true
 
 [command_button_construct]
 address = 0x00558c10

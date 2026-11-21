@@ -39,6 +39,9 @@ const TABLES: &[(&str, Count)] = &[
     ("civ3/overrides.toml:keeps", |_| frames(&civ3_recomp::module::EXE, false)),
     ("jgl/overrides.toml:frame", |_| frames(&civ3_recomp::module::JGL, true)),
     ("jgl/overrides.toml:keeps", |_| frames(&civ3_recomp::module::JGL, false)),
+    // The spins of the original that hand-written code waits out (docs/ARCHITECTURE.md,
+    // "Spins waited out"), a deviation each; jgl.dll's code has none (platform/timer.h).
+    ("civ3/overrides.toml:waits", |_| waits(&civ3_recomp::module::EXE)),
     ("data/areas.toml:unreachable", |_| library_entries("areas.toml", "unreachable")),
     ("data/areas.toml:waivers", |_| library_entries("areas.toml", "waivers")),
     ("data/areas.toml:output", |_| library_entries("areas.toml", "output")),
@@ -79,6 +82,12 @@ fn frames(module: &civ3_recomp::module::Module, whole: bool) -> Result<usize, St
     let path = module.overrides();
     let table = overrides::load(&path).map_err(|e| e.0)?;
     Ok(table.values().filter(|ov| if whole { ov.frame } else { !ov.keeps_frame.is_empty() || !ov.keeps_registers.is_empty() }).count())
+}
+
+/// The waits of a module's overrides.toml, each a spin of the original waited out.
+fn waits(module: &civ3_recomp::module::Module) -> Result<usize, String> {
+    let table = overrides::load(&module.overrides()).map_err(|e| e.0)?;
+    Ok(table.values().map(|ov| ov.waits.len()).sum())
 }
 
 /// The libraries' `unreachable` addresses, `waivers`' addresses or `output` ranges

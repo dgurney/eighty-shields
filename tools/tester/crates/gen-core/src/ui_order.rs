@@ -433,6 +433,7 @@ pub const UI_ORDER: &[&str] = &[
     "credits-shown",
     "credits-button",
     "credits-key",
+    "credits-run",
     "grid-object",
     "tech-picture-sprite",
     "tint-view",

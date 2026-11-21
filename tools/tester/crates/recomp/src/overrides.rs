@@ -28,7 +28,7 @@
 //! handwritten-sources`, CMakeLists.txt) and the tester's.
 
 use crate::bail;
-use crate::cfg::{Function, Insn, Kind, Program};
+use crate::cfg::{Function, Insn, Kind, Program, full32, is_write_access, with_info};
 use crate::frame;
 use crate::pe::Image;
 use crate::registers::{self, Analysis, How};
@@ -132,6 +132,30 @@ pub struct Override {
     /// For a hand-written function of the C runtime, what needs it
     /// (report::check_needed_by).
     pub needed_by: NeededBy,
+    /// The spins of the original that it waits out (check_waits), by name.
+    pub waits: Vec<Wait>,
+}
+
+/// A spin of the original that a hand-written function waits out in its place
+/// (platform::timer::wait_until; docs/ARCHITECTURE.md, "Spins waited out"):
+/// `waits.<name> = { spin = [<block>, ...], clock = "<import>", why = "..." }`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Wait {
+    pub name: String,
+    /// The cycle's blocks, in its order: each has an edge to the next, the last
+    /// to the first.
+    pub spin: Vec<u32>,
+    /// The import that the cycle polls, by its exported name.
+    pub clock: String,
+    /// What can change the memory that the cycle reads while it spins.
+    pub why: String,
+}
+
+impl Wait {
+    /// Its token's name in `<prefix>::spins::Proven`.
+    pub fn token(&self, function: &str) -> String {
+        format!("{function}_{}", self.name)
+    }
 }
 
 /// What needs a hand-written function of the C runtime, which AGENTS.md allows
@@ -174,6 +198,7 @@ impl Override {
             heap: 0,
             evidence: Vec::new(),
             needed_by: NeededBy::Nothing,
+            waits: Vec::new(),
         }
     }
 }
@@ -192,6 +217,9 @@ pub struct Names {
     /// recompiled: the hand-written ones compute the original's return
     /// addresses from theirs, and push the others' as the original does.
     pub entries: OrdMap<String, u32>,
+    /// The tokens of the proven waits (check_waits), by name, with the address of
+    /// each cycle's first block.
+    pub spins: Vec<(String, u32)>,
 }
 
 /// A TOML value as the recompiler's messages print it.
@@ -688,6 +716,33 @@ fn needed_by_of(path: &str, name: &str, v: Option<&Value>) -> Res<NeededBy> {
     )
 }
 
+/// An override's `waits`: `{ <name> = { spin = [<block>, ...], clock = "<import>", why = "..." } }`.
+fn waits_of(path: &str, name: &str, v: Option<&Value>) -> Res<Vec<Wait>> {
+    let Some(v) = v else {
+        return Ok(Vec::new());
+    };
+    let Some(table) = v.as_table() else {
+        bail!("{path}: [{name}] has waits = {}, not a table of waits by name", toml_text(v));
+    };
+    let mut out = Vec::new();
+    for (wait, spec) in table {
+        let shape = "not { spin = [<block>, ...], clock = \"<import>\", why = \"<what can change what it reads>\" }";
+        let Some(t) = spec.as_table().filter(|t| is_c_name(wait) && t.keys().all(|k| matches!(k.as_str(), "spin" | "clock" | "why"))) else {
+            bail!("{path}: [{name}] has waits.{wait} = {}, {shape}", toml_text(spec));
+        };
+        let spin: Option<Vec<u32>> = t.get("spin").and_then(Value::as_array).filter(|a| !a.is_empty()).and_then(|a| {
+            a.iter().map(|v| v.as_integer().filter(|n| 0 < *n && *n < 1 << 32).map(|n| n as u32)).collect()
+        });
+        let clock = t.get("clock").and_then(Value::as_str).filter(|s| !s.is_empty());
+        let why = t.get("why").and_then(Value::as_str).filter(|s| !s.trim().is_empty());
+        let (Some(spin), Some(clock), Some(why)) = (spin, clock, why) else {
+            bail!("{path}: [{name}] has waits.{wait} = {}, {shape}", toml_text(spec));
+        };
+        out.push(Wait { name: wait.clone(), spin, clock: clock.to_string(), why: why.to_string() });
+    }
+    Ok(out)
+}
+
 fn flag_of(path: &str, name: &str, spec: &Table, key: &str) -> Res<bool> {
     match spec.get(key) {
         None => Ok(false),
@@ -767,6 +822,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 "heap",
                 "evidence",
                 "needed_by",
+                "waits",
             ]
         };
         let mut unknown: Vec<&str> = spec
@@ -918,6 +974,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
             }
         };
         let needed_by = needed_by_of(path, name, spec.get("needed_by"))?;
+        let waits = waits_of(path, name, spec.get("waits"))?;
         let states = count("states", "states")?;
         let heap = count("heap", "bytes")?;
         let evidence_value = spec.get("evidence").unwrap_or(&no_table);
@@ -992,6 +1049,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 heap,
                 evidence,
                 needed_by,
+                waits,
             },
         );
     }
@@ -1110,6 +1168,7 @@ pub fn names(path: &str, img: &Image) -> Res<Names> {
             .map(|(n, (_, s))| (n.clone(), *s as u32))
             .collect(),
         entries,
+        spins: Vec::new(),
     })
 }
 
@@ -1133,8 +1192,12 @@ pub fn header_in(names: &Names, what: &str, ns: &str) -> String {
         String::new(),
         "#include <cstdint>".into(),
         String::new(),
-        format!("namespace {ns}::globals {{"),
     ];
+    // The waits' tokens' type (spins_section), of the exe's code alone.
+    if ns == "civ3" {
+        out.extend(["#include \"platform/timer.h\"".into(), String::new()]);
+    }
+    out.push(format!("namespace {ns}::globals {{"));
     out.extend(
         sorted(&names.globals)
             .iter()
@@ -1163,6 +1226,23 @@ pub fn header_in(names: &Names, what: &str, ns: &str) -> String {
             .map(|(n, a)| format!("inline constexpr uint32_t {n} = 0x{a:08x}u;")),
     );
     out.extend([format!("}} // namespace {ns}::entries"), String::new()]);
+    if ns == "civ3" {
+        out.push(spins_section(&names.spins, ns));
+    }
+    out.join("\n")
+}
+
+/// The proven waits' tokens (check_waits), which only `<ns>::spins::Proven` can
+/// make (platform::timer::Spin), for names.h.
+pub fn spins_section(spins: &[(String, u32)], ns: &str) -> String {
+    let mut out = vec![
+        "// The tokens of the spins of the original that hand-written code waits out".to_string(),
+        "// (platform::timer::wait_until), each proven against the original's code.".to_string(),
+        format!("namespace {ns}::spins {{"),
+        "struct Proven {".to_string(),
+    ];
+    out.extend(spins.iter().map(|(n, a)| format!("\tstatic constexpr platform::timer::Spin {n}{{0x{a:08x}u}};")));
+    out.extend(["};".to_string(), format!("}} // namespace {ns}::spins"), String::new()]);
     out.join("\n")
 }
 
@@ -1800,4 +1880,300 @@ pub fn check_returns(overrides: &Overrides, res: &Analysis) -> Res<()> {
         }
     }
     Ok(())
+}
+
+/// The tokens of the waits that `overrides` declare (Wait), each proven against the
+/// original's code: (`<function>_<wait>`, the address of its cycle's first block),
+/// sorted by name. The build refuses a wait that is not proven
+/// (docs/ARCHITECTURE.md, "Spins waited out"). The cycle is strict on purpose:
+///
+/// - its function is hand-written, each of its addresses starts a block of the
+///   function, and each block has an edge to the next, the last to the first;
+/// - it queries the clock once a round: its one call is of the `clock` import's IAT
+///   slot, `call [slot]` or `call r` with every write of r that reaches the call a
+///   `mov r, [slot]` (a call between them writes eax, ecx and edx), and it calls
+///   nothing else;
+/// - nothing in it writes memory but that call's push of its return address, and
+///   none of it is a string, I/O, interrupt or x87 store instruction, or jumps
+///   through a pointer or out of the function;
+/// - it carries nothing from round to round in the registers or the flags
+///   (carried): walking one round in the declared order from its first block, no
+///   part of a register that the cycle writes anywhere is read before the round
+///   has written that part, and no flag that it writes before the round has
+///   written it; the call writes eax, ecx and edx; nothing but the call writes
+///   esp, which a call of a stdcall import without arguments leaves where it was;
+///   and it uses no register but the general-purpose ones and the flags (a
+///   memory operand's default segment, ds or ss, read only), nor moves the x87
+///   stack.
+///
+/// One rotation is enough: what the cycle writes is not live into its first
+/// block, so every round starts from the same registers and flags as the one
+/// before, and reads the same memory, as the cycle writes none. So each round is
+/// a function of the clock's answer alone, and a wait that moves the clock on to
+/// where the cycle's last round reads it skips only rounds that do nothing.
+pub fn check_waits<'a>(prog: &Program, overrides: impl IntoIterator<Item = &'a Override>) -> Res<Vec<(String, u32)>> {
+    let mut out = Vec::new();
+    for ov in overrides {
+        for w in &ov.waits {
+            let refuse = |why: String| RecompileError(format!("override {}: its wait {} {why}", ov.name, w.name));
+            if ov.recompiled {
+                return Err(refuse("is of a recompiled function: only a hand-written one waits".into()));
+            }
+            let Some(f) = prog.functions.get(&ov.entry) else {
+                return Err(refuse(format!("is of {:08x}, which is not the entry of a function", ov.entry)));
+            };
+            let slots: Vec<u32> = prog.img.imports.iter().filter(|i| i.name == w.clock).map(|i| i.iat).collect();
+            let [slot] = slots[..] else {
+                return Err(refuse(format!("polls {}, which the image imports {} times, not once", w.clock, slots.len())));
+            };
+            let mut blocks = Vec::new();
+            for (k, va) in w.spin.iter().enumerate() {
+                if w.spin[..k].contains(va) {
+                    return Err(refuse(format!("names {va:08x} twice")));
+                }
+                let Some(b) = f.block(*va) else {
+                    return Err(refuse(format!("names {va:08x}, which starts no block of {:08x}", ov.entry)));
+                };
+                blocks.push(b);
+            }
+            for (k, b) in blocks.iter().enumerate() {
+                let next = w.spin[(k + 1) % w.spin.len()];
+                if !matches!(b.kind, Kind::Fall | Kind::Jmp | Kind::Jcc) || !b.succs.contains(&next) {
+                    return Err(refuse(format!("has no edge from {:08x} to {next:08x}", b.start)));
+                }
+            }
+            let mut queries = 0;
+            for b in &blocks {
+                for (k, ins) in b.insns.iter().enumerate() {
+                    let i = &ins.i;
+                    let at = ins.ip();
+                    let name = ins.mn_name();
+                    let x87_store = ["fst", "fist", "fbstp", "fnst", "fsave", "fnsave", "fxsave"].iter().any(|p| name.starts_with(p));
+                    let io = matches!(i.mnemonic(), M::In | M::Out | M::Insb | M::Insw | M::Insd | M::Outsb | M::Outsw | M::Outsd);
+                    if i.is_string_instruction() || io || x87_store {
+                        return Err(refuse(format!("has {at:08x} {name}, a string, I/O or x87 store instruction")));
+                    }
+                    let call = match i.flow_control() {
+                        F::Next | F::ConditionalBranch | F::UnconditionalBranch => false,
+                        F::IndirectCall => true,
+                        _ => return Err(refuse(format!("has {at:08x} {name}, which calls or jumps away"))),
+                    };
+                    if call {
+                        let clock = absolute(i, slot)
+                            || (i.op0_kind() == OK::Register
+                                && i.op0_register().size() == 4
+                                && loads_only(f, b, k, i.op0_register(), &|d| {
+                                    d.mnemonic() == M::Mov
+                                        && d.op0_kind() == OK::Register
+                                        && d.op0_register() == i.op0_register()
+                                        && d.op1_kind() == OK::Memory
+                                        && absolute(d, slot)
+                                }));
+                        if !clock {
+                            return Err(refuse(format!("has {at:08x} {name}, a call of other than {}'s slot {slot:08x}", w.clock)));
+                        }
+                        queries += 1;
+                    }
+                    let writes = with_info(i, |info| {
+                        info.used_memory()
+                            .iter()
+                            .filter(|m| is_write_access(m.access()))
+                            .any(|m| {
+                                // The call's push of its return address.
+                                !(call
+                                    && m.base() == R::ESP
+                                    && m.index() == R::None
+                                    && m.displacement() as u32 == 0xFFFF_FFFC
+                                    && m.memory_size().size() == 4)
+                            })
+                    });
+                    if writes {
+                        return Err(refuse(format!("has {at:08x} {name}, which writes memory")));
+                    }
+                }
+            }
+            if queries != 1 {
+                return Err(refuse(format!("queries {} {queries} times a round, not once", w.clock)));
+            }
+            if let Some(why) = carried(&blocks) {
+                return Err(refuse(why));
+            }
+            out.push((w.token(&ov.name), w.spin[0]));
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+/// The parts of a general-purpose register that `r` is: its full 32-bit
+/// register and a mask of its low byte (1), its second byte (2) and its upper
+/// half (4).
+fn gpr_part(r: R) -> (R, u8) {
+    let mask = if r.is_gpr32() {
+        7
+    } else if r.is_gpr16() {
+        3
+    } else if matches!(r, R::AH | R::CH | R::DH | R::BH) {
+        2
+    } else {
+        1
+    };
+    (full32(r), mask)
+}
+
+/// Why a round of the cycle `blocks` (the declared order, its one call the clock's)
+/// would see what an earlier round left in the registers or the flags, or uses
+/// what check_waits does not reason about; None if it cannot.
+fn carried(blocks: &[&crate::cfg::Block]) -> Option<String> {
+    use iced_x86::OpAccess as A;
+    let reads = |a: A| matches!(a, A::Read | A::CondRead | A::ReadWrite | A::ReadCondWrite);
+    let covers = |a: A| matches!(a, A::Write | A::ReadWrite);
+    let scratch = [R::EAX, R::ECX, R::EDX];
+    // What the cycle writes anywhere, and the other checks first.
+    let mut written: FxMap<R, u8> = FxMap::default();
+    let mut flags_written = 0u32;
+    for b in blocks {
+        for ins in &b.insns {
+            let i = &ins.i;
+            let (at, name) = (ins.ip(), ins.mn_name());
+            let call = i.flow_control() == F::IndirectCall;
+            if i.fpu_stack_increment_info().increment() != 0 || i.fpu_stack_increment_info().conditional() {
+                return Some(format!("has {at:08x} {name}, which moves the x87 stack"));
+            }
+            let problem = with_info(i, |info| {
+                for u in info.used_registers() {
+                    let r = u.register();
+                    if r.is_gpr() {
+                        let (full, mask) = gpr_part(r);
+                        if full == R::ESP {
+                            if is_write_access(u.access()) && !call {
+                                return Some(format!("has {at:08x} {name}, which writes esp"));
+                            }
+                            continue;
+                        }
+                        if is_write_access(u.access()) {
+                            *written.entry(full).or_default() |= mask;
+                        }
+                        continue;
+                    }
+                    // A memory operand's or the stack's default segment, read: the
+                    // flat model's, which nothing here writes.
+                    let segment = matches!(r, R::DS | R::SS)
+                        && u.access() == A::Read
+                        && info.used_memory().iter().any(|m| m.segment() == r);
+                    if !segment {
+                        return Some(format!("has {at:08x} {name}, which uses {}", crate::cfg::register_name(r)));
+                    }
+                }
+                None
+            });
+            if problem.is_some() {
+                return problem;
+            }
+            if call {
+                for r in scratch {
+                    *written.entry(r).or_default() |= 7;
+                }
+            }
+            flags_written |= i.rflags_modified();
+        }
+    }
+    // One round, in order: a read of what the cycle writes must follow the round's
+    // own write of it.
+    let mut covered: FxMap<R, u8> = FxMap::default();
+    let mut flags_covered = 0u32;
+    for b in blocks {
+        for ins in &b.insns {
+            let i = &ins.i;
+            let (at, name) = (ins.ip(), ins.mn_name());
+            let early = i.rflags_read() & flags_written & !flags_covered;
+            if early != 0 {
+                use iced_x86::RflagsBits as B;
+                let names: Vec<&str> = [(B::CF, "cf"), (B::PF, "pf"), (B::AF, "af"), (B::ZF, "zf"), (B::SF, "sf"), (B::OF, "of"), (B::DF, "df")]
+                    .iter()
+                    .filter(|(bit, _)| early & bit != 0)
+                    .map(|(_, n)| *n)
+                    .collect();
+                return Some(format!("has {at:08x} {name}, which reads {} before the round writes it", names.join(", ")));
+            }
+            let read = with_info(i, |info| {
+                info.used_registers()
+                    .iter()
+                    .filter(|u| u.register().is_gpr() && reads(u.access()))
+                    .map(|u| gpr_part(u.register()))
+                    .find(|(full, mask)| *full != R::ESP && written.get(full).copied().unwrap_or(0) & mask & !covered.get(full).copied().unwrap_or(0) != 0)
+            });
+            if let Some((full, _)) = read {
+                return Some(format!(
+                    "has {at:08x} {name}, which reads {} before the round writes it",
+                    crate::cfg::register_name(full)
+                ));
+            }
+            with_info(i, |info| {
+                for u in info.used_registers().iter().filter(|u| u.register().is_gpr() && covers(u.access())) {
+                    let (full, mask) = gpr_part(u.register());
+                    *covered.entry(full).or_default() |= mask;
+                }
+            });
+            if i.flow_control() == F::IndirectCall {
+                for r in scratch {
+                    *covered.entry(r).or_default() |= 7;
+                }
+            }
+            flags_covered |= i.rflags_written() | i.rflags_cleared() | i.rflags_set() | i.rflags_undefined();
+        }
+    }
+    None
+}
+
+/// Whether the memory operand of `i` is the dword at `slot`, absolute.
+fn absolute(i: &iced_x86::Instruction, slot: u32) -> bool {
+    (0..i.op_count()).any(|n| i.op_kind(n) == OK::Memory)
+        && i.memory_base() == R::None
+        && i.memory_index() == R::None
+        && i.memory_displacement64() == u64::from(slot)
+        && i.memory_size().size() == 4
+}
+
+/// Whether every write of `r` that reaches instruction `k` of block `b` of `f` is one
+/// that `load` accepts: none reaches it from the function's entry or a resume point,
+/// and a call on the way writes eax, ecx and edx, as callees do.
+fn loads_only(f: &Function, b: &crate::cfg::Block, k: usize, r: R, load: &dyn Fn(&iced_x86::Instruction) -> bool) -> bool {
+    let mut preds: FxMap<u32, Vec<u32>> = FxMap::default();
+    for x in &f.blocks {
+        for s in &x.succs {
+            preds.entry(*s).or_default().push(x.start);
+        }
+    }
+    let scratch = matches!(r, R::EAX | R::ECX | R::EDX);
+    // The write of r that a backward walk over these instructions finds first, if any.
+    let first_write = |insns: &[Insn]| -> Option<iced_x86::Instruction> {
+        insns.iter().rev().map(|ins| ins.i).find(|i| {
+            (scratch && matches!(i.flow_control(), F::Call | F::IndirectCall))
+                || with_info(i, |info| info.used_registers().iter().any(|u| is_write_access(u.access()) && full32(u.register()) == r))
+        })
+    };
+    if let Some(i) = first_write(&b.insns[..k]) {
+        return load(&i);
+    }
+    let mut seen: FxSet<u32> = FxSet::default();
+    let mut work: Vec<u32> = vec![b.start];
+    while let Some(start) = work.pop() {
+        if !seen.insert(start) {
+            continue;
+        }
+        if start == f.entry || f.resumes.contains(&start) {
+            return false;
+        }
+        let Some(ps) = preds.get(&start) else { return false };
+        for p in ps {
+            let pb = f.block(*p).unwrap();
+            match first_write(&pb.insns) {
+                Some(i) if !load(&i) => return false,
+                Some(_) => {}
+                None => work.push(pb.start),
+            }
+        }
+    }
+    true
 }

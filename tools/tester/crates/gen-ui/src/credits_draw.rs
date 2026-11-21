@@ -14,6 +14,14 @@
 //! - credits-button: the id of a button its slot 0xd4 is called with: its one button's, 0 (button_create,
 //!   0x004f7703).
 //! - credits-key: a key its slot 0x8c is called with: Escape and Return often, as the credits end at them.
+//! - credits-run: the global credits as its run (credits_run) finds it: as its constructor leaves it, or
+//!   another run before (what the run writes first is left to the fill), with its vtable's close (8) and refresh (0x124),
+//!   its button's open (4); and the test's clock (marks::spaceship::CLOCK), its step a read (WAIT_STEP),
+//!   and the wait's model (WAIT_MODEL: the jump or the early wake, marks::waits), as the run waits out the
+//!   original's spin between its ticks (docs/ARCHITECTURE.md, "Spins waited out"). The set-up and the
+//!   loading are stubs (credits_set_up, credits_load), and so are the drains; the refresh, which paints the
+//!   frame and so ends the fade in the original (credits_draw, 0x004f8609), makes the credits done now and
+//!   then (credits_refresh), which ends the run.
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::state::Sparse;
@@ -23,8 +31,9 @@ use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_engine::drawing;
 use civ3_gen_stubs::answers;
-use civ3_gen_stubs::guest::{g, rl};
+use civ3_gen_stubs::guest::{g, l, rl, Guest};
 use civ3_gen_stubs::marks::spaceship::CLOCK;
+use civ3_gen_stubs::marks::waits::{EARLY_WAKE, JUMP, WAIT_MODEL, WAIT_STEP};
 use civ3_gen_stubs::tables::{Contribution, ImportStub};
 use civ3_gen_world::cx::Cx;
 
@@ -224,9 +233,37 @@ fn shown(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(at)
 }
 
+/// The credits as their run finds them, and the test's clock, step and wait.
+fn run(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let at = cx.places["credits"];
+    let mut data = Sparse::new(SIZE);
+    data.put(0, &d(table(cx, &[(0x8, "thiscall0"), (0x124, "credits_refresh")])?));
+    data.put(BUTTON, &d(table(cx, &[(0x4, "thiscall1")])?));
+    // Done and the last tick's time are the fill's: the run writes them before it reads them (0x004f8a1b,
+    // 0x004f8a80).
+    cx.st.write_sparse(at, &data);
+    clock(cx);
+    // The clock's step a read: 1 ms mostly, as a polling loop reads it; now and then more, as a slower
+    // machine or a stall between two reads gives, up to past the tick's 50 ms, where the first read after
+    // a tick already gives the next.
+    let step = match edge {
+        Some(e) => [1, 1, 7, 0x33][e],
+        None if cx.rng.random() < 0.5 => 1,
+        None => cx.rng.choice(&[2, 3, 5, 7, 13, 17, 25, 49, 50, 51, 52, 0x80]),
+    };
+    cx.st.write(WAIT_STEP, &d(step));
+    let model = match edge {
+        Some(e) => [JUMP, EARLY_WAKE, EARLY_WAKE, JUMP][e],
+        None => cx.rng.choice(&[JUMP, EARLY_WAKE]),
+    };
+    cx.st.write(WAIT_MODEL, &d(model));
+    Ok(at)
+}
+
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "credits-shown" => int(shown(cx, edge)?),
+        "credits-run" => int(run(cx, edge)?),
         "credits-button" => int(0),
         "credits-key" => {
             // Escape and Return, which end the credits, often; else any key, now and then with a modifier's bits
@@ -253,15 +290,34 @@ fn imports() -> Vec<(String, Vec<(String, ImportStub)>)> {
             g(1, rl(&["and eax, 1", "dec eax", "ret 4"])).returns(answers::span(-1, 0, "ShowCursor(FALSE): the display count after it, which the draw hides to below 0")),
         )
     };
-    ["credits_draw", "credits_paint"]
+    let mut out: Vec<(String, Vec<(String, ImportStub)>)> = ["credits_draw", "credits_paint"]
         .iter()
         .map(|f| (f.to_string(), vec![("timeGetTime".to_owned(), ImportStub::Fixed(g(0, rl(&clock)))), ("ShowCursor".to_owned(), cursor())]))
-        .collect()
+        .collect();
+    // The run's: a clock that each read moves on by the state's step, left out of the call log, as the
+    // number of reads is what the wait changes (the clock's cell is compared); and the pointer shown at
+    // its end, whose count after it is 0 where the fade hid it (to -1, credits_draw's loop) and 1 where a
+    // key or the button ended the credits first, so the loop shows it once.
+    let stepped = [format!("mov eax, dword ptr [{CLOCK:#x}]"), format!("add eax, dword ptr [{WAIT_STEP:#x}]"), format!("mov dword ptr [{CLOCK:#x}], eax"), "ret".to_owned()];
+    let stepped: Vec<&str> = stepped.iter().map(String::as_str).collect();
+    let shown = ImportStub::Fixed(
+        g(1, rl(&["and eax, 1", "ret 4"])).returns(answers::span(0, 1, "ShowCursor(TRUE): the display count after it, from -1 (hidden by the fade) or 0")),
+    );
+    out.push(("credits_run".to_owned(), vec![("timeGetTime".to_owned(), ImportStub::Fixed(g(0, l(&stepped)).unrecorded())), ("ShowCursor".to_owned(), shown)]));
+    out
+}
+
+/// The refresh (slot 0x124) in the run's ticks: the frame painted, where the fade's end makes the credits
+/// done (credits_draw, 0x004f8609), as do a key and the button under the drains after it; here a quarter
+/// of the refreshes, by the queue.
+fn callbacks() -> Vec<(String, Guest)> {
+    vec![("credits_refresh".to_owned(), g(0, rl(&["test al, 3", "jnz 1f", "mov byte ptr [ecx+0x594], 1", "1:", "ret"])).this())]
 }
 
 fn kinds() -> Vec<KindDecl> {
     let names = common::distinct(&[&["thiscall0", "thiscall1"][..], drawing::GUEST_NAMES].concat());
-    vec![kind("credits-shown", 5, &names).wide(), KindDecl::new("credits-button", 1), KindDecl::new("credits-key", 4)]
+    let run = common::distinct(&[&["thiscall0", "thiscall1", "credits_refresh"][..], drawing::GUEST_NAMES].concat());
+    vec![kind("credits-shown", 5, &names).wide(), KindDecl::new("credits-button", 1), KindDecl::new("credits-key", 4), kind("credits-run", 4, &run)]
 }
 
 pub fn module() -> Module {
@@ -269,6 +325,6 @@ pub fn module() -> Module {
         begin(cx, k);
         value(cx, k.base, edge)
     });
-    m.stubs = Some(|| Contribution { module: "ui.credits_draw", test_import_stubs: imports(), ..Contribution::default() });
+    m.stubs = Some(|| Contribution { module: "ui.credits_draw", test_import_stubs: imports(), callbacks: callbacks(), ..Contribution::default() });
     m
 }

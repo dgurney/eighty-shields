@@ -477,7 +477,7 @@ impl Builder {
         let snippets = h::snippets_of(tests.iter());
         let (assembled, mut lifted) = self.lift(&snippets, bug).unwrap_or_else(|e| crate::die(&e));
         edit(&mut lifted.funcs);
-        let hand = HandWritten { names: Vec::new(), named: Vec::new(), headers: Vec::new(), source: String::new(), files_header: String::new() };
+        let hand = HandWritten { names: Vec::new(), named: Vec::new(), headers: Vec::new(), source: String::new(), files_header: String::new(), clock_header: String::new() };
         let compiled = self.build().compile(&lifted.funcs, &hand, &[]).unwrap_or_else(|e| crate::die(&e));
         let opened = cxx::open(&compiled.so, false);
         let (code_fd, code_size) = civ3_engine::driver::code_file(&assembled.code);
