@@ -2,7 +2,8 @@
 // (civ3/include/civ3/game/replay.h) on its map view: each entry of the turn
 // at the log's cursor marked on the view and handed to the screen, and the
 // tiles of the cities founded in the turn kept in a vector, so that a
-// territory's change redraws their marks over it and a city razed drops its.
+// territory's change redraws their marks over it and a city razed drops its;
+// and its undoing, as the screen steps back.
 
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/int_vector.h"
@@ -10,13 +11,16 @@
 #include "civ3/game/replay.h"
 #include "civ3/override.h"
 #include "civ3/ui/map_view.h"
+#include "civ3/ui/replay_screen.h"
 
 CIV3_HAND_WRITTEN(lava_resize);
 CIV3_HAND_WRITTEN(player_civ_color);
-CIV3_RECOMPILED(replay_mark_razed_city);
-CIV3_RECOMPILED(replay_clear_tile_territory);
-CIV3_RECOMPILED(replay_paint_tile_territory);
-CIV3_RECOMPILED(replay_screen_show_entry);
+CIV3_HAND_WRITTEN(replay_mark_city);
+CIV3_HAND_WRITTEN(replay_mark_razed_city);
+CIV3_HAND_WRITTEN(replay_clear_tile_territory);
+CIV3_HAND_WRITTEN(replay_paint_tile_territory);
+CIV3_HAND_WRITTEN(replay_screen_show_entry);
+CIV3_HAND_WRITTEN(map_view_redraw_tiles);
 
 namespace {
 
@@ -86,9 +90,11 @@ uint32_t find(Cpu& c, uint32_t x, uint32_t y) {
 	return 0;
 }
 
-uint32_t colour_of(Cpu& c, uint8_t player) {
-	return civ3::method_at(c, depth, civ3_player_civ_color, civ3::player(c, player).addr);
+uint32_t colour_of(Cpu& c, uint8_t player, uint32_t at = depth) {
+	return civ3::method_at(c, at, civ3_player_civ_color, civ3::player(c, player).addr);
 }
+
+civ3::ReplayScreen the_screen(Cpu& c) { return civ3::ReplayScreen(c, civ3::globals::replay_screen); }
 
 } // namespace
 
@@ -120,10 +126,10 @@ void replay_draw_turn(rc::Cpu& c, Replay self, uint32_t view) {
 		case Replay::city_razed_own: {
 			if (entry().kind() == Replay::city_razed) {
 				virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_is_rgb565);
-				method_at(c, depth, civ3_replay_mark_razed_city, view, {x(), y(), no_colour});
+				direct_at<replay_mark_razed_city>(c, depth, MapView(c, view), int32_t(x()), int32_t(y()), no_colour);
 			} else {
 				const uint32_t colour = colour_of(c, entry().player());
-				method_at(c, depth, civ3_replay_mark_razed_city, view, {x(), y(), colour});
+				direct_at<replay_mark_razed_city>(c, depth, MapView(c, view), int32_t(x()), int32_t(y()), colour);
 			}
 			if (const uint32_t at = find(c, x(), y())) {
 				rc::wr32(c.mem, at + 4, free_slot);
@@ -135,22 +141,60 @@ void replay_draw_turn(rc::Cpu& c, Replay self, uint32_t view) {
 		case Replay::territory:
 			if (entry().player()) {
 				const uint32_t colour = colour_of(c, entry().player());
-				method_at(c, depth, civ3_replay_paint_tile_territory, view, {x(), y(), colour});
+				direct_at<replay_paint_tile_territory>(c, depth, MapView(c, view), int32_t(x()), int32_t(y()), colour);
 			} else {
-				method_at(c, depth, civ3_replay_clear_tile_territory, view, {x(), y()});
+				direct_at<replay_clear_tile_territory>(c, depth, MapView(c, view), int32_t(x()), int32_t(y()));
 			}
 			if (find(c, x(), y())) mark();
 			break;
 		default: break;
 		}
 		const int32_t turn = ReplayTurn(c, ListNode(c, self.cursor()).value()).turn();
-		method_at(c, depth, civ3_replay_screen_show_entry, globals::replay_screen, {entry().addr, u32(turn), 0});
+		direct_at<replay_screen_show_entry>(c, depth, the_screen(c), entry(), turn, uint8_t{0});
+	}
+}
+
+// The turn at the log's cursor undone on `view`, entry by entry: a city
+// founded greyed as a razed one is, a city razed or taken marked again, a
+// territory's change painted in its old owner's colour, or cleared where it
+// had none; the view's dirty tiles drawn, and unless `quiet` the entry handed
+// to the screen to take its row off, with the turn's number.
+void replay_undraw_turn(rc::Cpu& c, Replay self, MapView view, uint8_t quiet) {
+	// The calls go below the original's four saved registers.
+	constexpr uint32_t at = 0x10;
+	const auto entries = [&] { return ReplayTurn(c, ListNode(c, self.cursor()).value()).entries(); };
+	for (uint32_t node = ListNode(c, entries()).next(); node != entries(); node = ListNode(c, node).next()) {
+		const auto entry = [&] { return ReplayEntry(c, ListNode(c, node).value()); };
+		const auto x = [&] { return int32_t(uint16_t(entry().x())); };
+		const auto y = [&] { return int32_t(uint16_t(entry().y())); };
+		switch (uint8_t{entry().kind()}) {
+		case Replay::city_founded_0:
+		case Replay::city_founded:
+			virtual_at(c, at, rc::rd32(c.mem, globals::jgl), jgl_is_rgb565);
+			direct_at<replay_mark_razed_city>(c, at, view, x(), y(), no_colour);
+			break;
+		case Replay::city_razed:
+		case Replay::city_razed_own:
+		case Replay::city_taken: direct_at<replay_mark_city>(c, at, view, x(), y()); break;
+		case Replay::territory:
+			if (const uint8_t old = entry().other()) {
+				const uint32_t colour = colour_of(c, old, at);
+				direct_at<replay_paint_tile_territory>(c, at, view, x(), y(), colour);
+			} else {
+				direct_at<replay_clear_tile_territory>(c, at, view, x(), y());
+			}
+			break;
+		default: break;
+		}
+		direct_at<map_view_redraw_tiles>(c, at, view, uint8_t{0});
+		if (!quiet) {
+			const int32_t turn = ReplayTurn(c, ListNode(c, self.cursor()).value()).turn();
+			direct_at<replay_screen_show_entry>(c, at, the_screen(c), entry(), turn, uint8_t{1});
+		}
 	}
 }
 
 } // namespace civ3::ui
 
-CIV3_THISCALL(replay_draw_turn, 1) {
-	civ3::ui::replay_draw_turn(c, civ3::Replay(c, c.ecx), A(0));
-	return c.eax;
-}
+CIV3_ADAPTER(replay_draw_turn, civ3::ui::replay_draw_turn);
+CIV3_ADAPTER(replay_undraw_turn, civ3::ui::replay_undraw_turn);

@@ -295,6 +295,8 @@ CIV3_HAND_WRITTEN(picker_selected_text);
 CIV3_HAND_WRITTEN(picker_chosen_id);
 CIV3_HAND_WRITTEN(picker_field_width);
 CIV3_HAND_WRITTEN(picker_select);
+CIV3_HAND_WRITTEN(picker_open);
+CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(picker_draw);
 CIV3_HAND_WRITTEN(picker_draw_field);
 CIV3_HAND_WRITTEN(picker_place);
@@ -574,6 +576,16 @@ CIV3_THISCALL(picker_open, 0) {
 	const uint8_t flags = p.flags() | Picker::open;
 	p.flags() = flags;
 	return (result & ~0xffu) | flags;
+}
+
+// The open of the pickers that put it first in their vtables (0x0047d760):
+// the replay screen's (replay_picker_vtable), picker_vtable's of the city's
+// production done and the research's choice, and that at 0x00666e50: the
+// click's sound, then the picker's own open.
+CIV3_THISCALL(picker_open_with_sound, 0) {
+	const uint32_t self = c.ecx;
+	civ3::call(c, civ3_play_sound_effect, {0x27});
+	return civ3::call_method(c, civ3_picker_open, self);
 }
 
 // The choice of `id` (0x00621610), -1 none: the cursor of its list put on

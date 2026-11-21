@@ -219,4 +219,39 @@ inline constexpr uint32_t seconds = 0x1c;
 // The governor's check box: "Default Setting for New Cities".
 inline constexpr uint32_t default_setting_for_new_cities = 0xab8;
 
+// The replay screen's (civ3/ui/replay_screen.cpp): its buttons' tips, its
+// title ("SUMMARY REPLAY"), its date ("Current Date:"), the headings of its
+// histograph's picker ("View Histograph by") and of its check box ("Show
+// event location"), the picker's measures ("Culture" is culture's) and the
+// Exit button's tip.
+inline constexpr uint32_t replay_rewind = 0x268;            // "Rewind"
+inline constexpr uint32_t replay_back = 0x26c;              // "Back One Turn"
+inline constexpr uint32_t replay_stop = 0x270;              // "Stop"
+inline constexpr uint32_t replay_play = 0x274;              // "Play"
+inline constexpr uint32_t replay_forward = 0x278;           // "Forward One Turn"
+inline constexpr uint32_t replay_title = 0x2e4;             // "SUMMARY REPLAY"
+inline constexpr uint32_t replay_date = 0x2e8;              // "Current Date:"
+inline constexpr uint32_t replay_histograph_by = 0x2dc;     // "View Histograph by"
+inline constexpr uint32_t replay_show_location = 0x2c8;     // "Show event location"
+inline constexpr uint32_t power = 0x744;                    // "Power"
+inline constexpr uint32_t score = 0x748;                    // "Score"
+inline constexpr uint32_t victory_points = 0x74c;           // "Victory Points"
+inline constexpr uint32_t exit_word = 0x6f0;                // "Exit"
+// The replay's events' rows, by the log's kinds (game/replay.h's
+// Replay::Kind): "$CITY0 founded in $DATE1" and the others of a city and a
+// wonder; a king killed; a princess captured, picked up and rescued; a
+// victory point location secured and lost; a great leader; a golden age.
+inline constexpr uint32_t replay_wonder = 0x2cc;            // "$WONDER0 created in $DATE1"
+inline constexpr uint32_t replay_captured = 0x2d0;          // "$CITY0 captured in $DATE1"
+inline constexpr uint32_t replay_destroyed = 0x2d4;         // "$CITY0 destroyed in $DATE1"
+inline constexpr uint32_t replay_founded = 0x2d8;           // "$CITY0 founded in $DATE1"
+inline constexpr uint32_t replay_king_killed = 0xc80;
+inline constexpr uint32_t replay_princess_captured = 0xc84;
+inline constexpr uint32_t replay_princess_rescued = 0xc88;
+inline constexpr uint32_t replay_princess_picked_up = 0xc8c;
+inline constexpr uint32_t replay_location_secured = 0xc90;
+inline constexpr uint32_t replay_location_lost = 0xc94;
+inline constexpr uint32_t replay_great_leader = 0xc98;
+inline constexpr uint32_t replay_golden_age = 0xc9c;
+
 } // namespace civ3::labels

@@ -1173,6 +1173,21 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the RGB565 channels and pixel, where jgl's IsRGB565 (slot 0xb4, 0x00578cf4 to 0x00578e0b) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
     },
     Unreachable {
+        name: "replay_paint_tile_territory",
+        blocks: &[0x00579413, 0x00579440, 0x00579476, 0x005794A3, 0x0057954F],
+        reason: "the RGB565 channels and pixel, where jgl's IsRGB565 (slot 0xb4, 0x00579408 to 0x00579529) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
+    Unreachable {
+        name: "replay_clear_tile_territory",
+        blocks: &[0x005796A2, 0x005796D7, 0x0057970A, 0x00579737, 0x005797D4],
+        reason: "the RGB565 channels and pixel, where jgl's IsRGB565 (slot 0xb4, 0x00579697 to 0x005797ae) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
+    Unreachable {
+        name: "replay_mark_razed_city",
+        blocks: &[0x00579C0F, 0x00579C46, 0x00579C79, 0x00579CA6, 0x00579D45],
+        reason: "the RGB565 channels and pixel, where jgl's IsRGB565 (slot 0xb4, 0x00579c04 to 0x00579d1f) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
+    Unreachable {
         name: "dotted_hline16",
         blocks: &[0x0062F73F, 0x0062F746, 0x0062F74D],
         reason: "the colour's conversion for a surface format other than RGB555: its +4 (the slot 0xe4 at 0x0062f72d) 1, whose palette's RGB565 table (slot 0x1c) it takes, or another value, which returns: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",

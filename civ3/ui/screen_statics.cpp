@@ -57,7 +57,7 @@ CIV3_HAND_WRITTEN(credits_construct);
 CIV3_HAND_WRITTEN(campaign_screen_destruct);
 CIV3_RECOMPILED(credits_destruct);
 CIV3_HAND_WRITTEN(game_menu_destruct);
-CIV3_RECOMPILED(replay_screen_destruct);
+CIV3_HAND_WRITTEN(replay_screen_destruct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(espionage_screen_destruct);
 CIV3_HAND_WRITTEN(culture_advisor_construct);
@@ -243,28 +243,29 @@ CIV3_THISCALL(credits_construct, 0) {
 	return credits.addr;
 }
 
-// The replay screen (globals::replay_screen): its form, its sprites (one,
-// five arrays of three, one more), its picker with the screen's picker
-// vtable, its list box, button and check box, its minimap; its own vtables,
-// the popup form and its flag.
+// The replay screen (globals::replay_screen): its form, its background
+// sprite, its buttons' five arrays of three sprites, its progress bar's,
+// its picker with the screen's picker vtable, its event list, Exit button,
+// location check box and map view; its own vtables, the popup form and
+// its popup not shown.
 CIV3_THISCALL(replay_screen_construct, 0) {
 	const civ3::ReplayScreen screen(c, c.ecx);
 	civ3::call_method(c, civ3_form_construct, screen.addr);
-	civ3::call_method(c, civ3_sprite_construct, screen.sprite_574().addr);
+	civ3::call_method(c, civ3_sprite_construct, screen.background().addr);
 	for (uint32_t k = 0; k < 5; ++k)
-		civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, gaddr<void>(screen.sprites_5a0()[3 * k].addr), Sprite::size, 3,
+		civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, gaddr<void>(screen.buttons()[3 * k].addr), Sprite::size, 3,
 		                                                        civ3::entries::sprite_construct, civ3::entries::sprite_destruct);
-	civ3::call_method(c, civ3_sprite_construct, screen.sprite_834().addr);
+	civ3::call_method(c, civ3_sprite_construct, screen.progress().addr);
 	civ3::call_method(c, civ3_picker_construct, screen.picker().addr);
-	rc::wr32(c.mem, screen.picker().addr, globals::replay_picker_vtable);
-	civ3::call_method(c, civ3_list_box_construct, screen.list_box().addr, {1});
-	civ3::direct<civ3::ui::button_construct>(c, civ3::Button(c, screen.button().addr));
-	civ3::direct<civ3::ui::check_box_construct>(c, civ3::CheckBox(c, screen.check_box().addr), 1u);
-	civ3::call_method(c, civ3_map_view_construct, screen.minimap().addr);
+	screen.the_picker().vtable() = globals::replay_picker_vtable;
+	civ3::call_method(c, civ3_list_box_construct, screen.events().addr, {1});
+	civ3::direct<civ3::ui::button_construct>(c, screen.exit());
+	civ3::direct<civ3::ui::check_box_construct>(c, screen.locate(), 1u);
+	civ3::call_method(c, civ3_map_view_construct, screen.view().addr);
 	screen.form().window().vtable() = globals::replay_screen_vtable;
 	screen.form().surface().vtable() = globals::replay_screen_part_vtable;
 	screen.popup_form() = civ3::call(c, civ3_get_popup_form);
-	screen.flag_51dc() = 0;
+	screen.popup_open() = 0;
 	return screen.addr;
 }
 

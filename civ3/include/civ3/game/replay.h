@@ -107,7 +107,8 @@ struct Replay : View<Replay, ReplayLayout> {
 	// The kinds of entry, as the adders' callers give them.
 	enum Kind : uint32_t {
 		city_founded_0 = 0, city_founded = 1, city_razed = 2, city_razed_own = 3, city_taken = 4, wonder = 5,
-		territory = 6, king = 7, flag_8 = 8, flag = 10, location_taken = 0xb, location_lost = 0xc,
+		territory = 6, king = 7, princess_captured = 8, princess_picked_up = 9, princess_rescued = 10,
+		location_taken = 0xb, location_lost = 0xc,
 		leader = 0xd, golden_age = 0xe, scenario_placed = 0xf,
 	};
 };
@@ -141,6 +142,14 @@ void add_first_turn(rc::Cpu& c, Replay r);
 // first turn, whose turn it returns.
 void catch_up(rc::Cpu& c, Replay r);
 uint32_t first_turn_caught_up(rc::Cpu& c, Replay r, uint32_t unused);
+// The cursor's moves through the turns, which the replay screen steps by:
+// on to the next turn and back to the previous (each that turn, or none
+// past the last or at the first), the number of the cursor's turn, and the
+// turns caught up to the game's with the last one's number.
+uint32_t next_turn(rc::Cpu& c, Replay r);
+uint32_t previous_turn(rc::Cpu& c, Replay r);
+int32_t cursor_turn_number(rc::Cpu& c, Replay r);
+int32_t last_turn_number(rc::Cpu& c, Replay r);
 void destruct_turn(rc::Cpu& c, ReplayTurn t);
 void destruct_entry(rc::Cpu& c, ReplayEntry e);
 
@@ -157,6 +166,10 @@ CIV3_NATIVE(thiscall, civ3::replay::destruct_entry, replay_entry_destruct);
 CIV3_NATIVE(thiscall, civ3::replay::add, replay_add);
 CIV3_NATIVE(thiscall, civ3::replay::catch_up, replay_catch_up);
 CIV3_NATIVE(thiscall, civ3::replay::first_turn_caught_up, replay_first_turn_caught_up);
+CIV3_NATIVE(thiscall, civ3::replay::next_turn, replay_next_turn);
+CIV3_NATIVE(thiscall, civ3::replay::previous_turn, replay_previous_turn);
+CIV3_NATIVE(thiscall, civ3::replay::cursor_turn_number, replay_cursor_turn_number);
+CIV3_NATIVE(thiscall, civ3::replay::last_turn_number, replay_last_turn_number);
 CIV3_NATIVE(thiscall, civ3::replay::write, replay_write);
 CIV3_NATIVE(thiscall, civ3::replay::read, replay_read);
 CIV3_NATIVE(thiscall, civ3::replay::size, replay_record_size);

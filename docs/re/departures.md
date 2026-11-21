@@ -742,7 +742,8 @@ reasons cite these sections by title, so a renamed section means updating them t
 ## The replay's new slots for founded cities
 
 - **Where:** `replay_draw_turn`, 0x0058b900, the replay screen's drawing of a turn on its map
-  view, which its tick (0x0058d1d0) calls as the replay plays.
+  view, which its forward button (`replay_screen_mouse_down`, 0x0058d1d0) and its play
+  (`replay_screen_tick`, 0x0058dbc0) call.
 - **When:** an entry of a city founded (kinds 0 and 1) finds no free slot among the tiles'
   (`replay_city_tiles`, which the draw empties first) and their count of tiles
   (`replay_city_tile_count`, 0x00c885c4) has reached their count of slots, as at the first
@@ -764,7 +765,10 @@ reasons cite these sections by title, so a renamed section means updating them t
   does, and the sessions play the same with it (docs/re/stack.md, "What the reads change").
 - **Known:** the tester's replay worlds give the original's frame the rewrite's pairs
   (tools/tester/crates/gen-files/src/replay.rs, `DRAW_FILLS`), and so do the shadow check's
-  frame sets for the original's run of the draw (civ3/state/shadow_known.cpp).
+  frame sets for the original's run of the draw (civ3/state/shadow_known.cpp). In the tests of
+  the screen's button and play, the pair is what their earlier calls left there, and a
+  `known::ALSO` entry allows the city tiles' slots in the states whose draw grew them
+  (tools/tester/crates/gen/src/known/table.rs).
 
 ## An INI's number that is no number
 

@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "5e8168544684b930657608593c0632523befbc694678182d35c764b123fff7a6" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "b3ab09509c77c7628cc7b3b321eae5198f44034be4bc8c1f359ce6d9fc5434fe" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -2642,6 +2642,7 @@ name_list_construct = { frame = [], registers = [] }
 name_list_fill_item = { frame = [], registers = [] }
 name_list_free_item = { frame = [], registers = [] }
 name_list_next = { frame = [], registers = [] }
+name_list_remove_cursor = { frame = [], registers = [] }
 name_list_seek = { frame = [], registers = [] }
 name_list_sort = { frame = [], registers = [] }
 name_list_vbase_delete = { frame = [], registers = [] }
@@ -2790,6 +2791,7 @@ picker_field_surface_delete = { frame = [], registers = [] }
 picker_field_toggle = { frame = [], registers = [] }
 picker_field_width = { frame = [], registers = [] }
 picker_open = { frame = [], registers = [] }
+picker_open_with_sound = { frame = [], registers = [] }
 picker_place = { frame = [], registers = [] }
 picker_popup_chosen = { frame = [], registers = [] }
 picker_popup_delete = { frame = [], registers = [] }
@@ -3418,7 +3420,9 @@ replay_catch_up = { frame = [], registers = [] }
 replay_city_tiles_destroy = { frame = [], registers = [] }
 replay_city_tiles_initialize = { frame = [], registers = [] }
 replay_clear = { frame = [], registers = [] }
+replay_clear_tile_territory = { frame = [], registers = [] }
 replay_construct = { frame = [], registers = [] }
+replay_cursor_turn_number = { frame = [], registers = [] }
 replay_delete = { frame = [], registers = [] }
 replay_destroy = { frame = [], registers = [] }
 replay_destruct = { frame = [], registers = [] }
@@ -3430,17 +3434,39 @@ replay_entry_size = { frame = [], registers = [] }
 replay_entry_write = { frame = [], registers = [] }
 replay_first_turn_caught_up = { frame = [], registers = [] }
 replay_initialize = { frame = [], registers = [] }
+replay_last_turn_number = { frame = [], registers = [] }
 replay_mark_city = { frame = [], registers = [] }
+replay_mark_razed_city = { frame = [], registers = [] }
+replay_next_turn = { frame = [], registers = [] }
+replay_paint_tile_territory = { frame = [], registers = [] }
+replay_picker_choose = { frame = [], registers = [] }
+replay_previous_turn = { frame = [], registers = [] }
 replay_read = { frame = [], registers = [] }
 replay_record_size = { frame = [], registers = [] }
+replay_screen_add_date = { frame = [], registers = [] }
+replay_screen_command = { frame = [], registers = [] }
 replay_screen_construct = { frame = [], registers = [] }
+replay_screen_delete = { frame = [], registers = [] }
 replay_screen_destroy = { frame = [], registers = [] }
+replay_screen_destruct = { frame = [], registers = [] }
+replay_screen_draw = { frame = [], registers = [] }
 replay_screen_initialize = { frame = [], registers = [] }
+replay_screen_key = { frame = [], registers = [] }
+replay_screen_list_entry = { frame = [], registers = [] }
+replay_screen_mouse_down = { frame = [], registers = [] }
+replay_screen_mouse_move = { frame = [], registers = [] }
+replay_screen_popup_tick = { frame = [], registers = [] }
+replay_screen_set_up = { frame = [], registers = [] }
+replay_screen_show = { frame = [], registers = [] }
+replay_screen_show_entry = { frame = [], registers = [] }
+replay_screen_surface_delete = { frame = [], registers = [] }
+replay_screen_tick = { frame = [], registers = [] }
 replay_turn_delete = { frame = [], registers = [] }
 replay_turn_destruct = { frame = [], registers = [] }
 replay_turn_read = { frame = [], registers = [] }
 replay_turn_size = { frame = [], registers = [] }
 replay_turn_write = { frame = [], registers = [] }
+replay_undraw_turn = { frame = [], registers = [] }
 replay_write = { frame = [], registers = [] }
 request_redraw = { frame = [], registers = [] }
 reset_screens = { frame = [], registers = [] }

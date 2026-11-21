@@ -71,8 +71,14 @@ fn surface(cx: &mut Cx) -> R<i64> {
 }
 
 pub fn picker(cx: &mut Cx, edge: Option<usize>, chosen: bool) -> R<i64> {
-    let (uform, upopup) = (DROP_FORM as usize, POPUP as usize);
     let a = place(cx, SIZE)?;
+    picker_at(cx, a, edge, chosen, None)
+}
+
+/// `picker`'s, made at `a`, a screen's member: its choices' ids `ids` where given (the screen's own,
+/// which its set-up adds), else as many as `picker` draws.
+pub fn picker_at(cx: &mut Cx, a: i64, edge: Option<usize>, chosen: bool, ids: Option<&[i64]>) -> R<i64> {
+    let (uform, upopup) = (DROP_FORM as usize, POPUP as usize);
     let mut obj = Sparse::new(SIZE as usize);
     let e = edge_or_randrange(cx, edge, 8);
     let with_popup = match edge {
@@ -103,7 +109,10 @@ pub fn picker(cx: &mut Cx, edge: Option<usize>, chosen: bool) -> R<i64> {
         // A picker that is drawn has its choices: its screen adds them before it shows it.
         n = n.max(1);
     }
-    let ids = sample_ids(cx, n);
+    let ids = match ids {
+        Some(ids) => ids.to_vec(),
+        None => sample_ids(cx, n),
+    };
     let rows = named_rows(cx, &ids, &NAMES)?;
     let empty = named_rows(cx, &[], &NAMES)?;
     obj.put((CHOICES_PART + ROWS) as usize, if with_popup { &rows } else { &empty });

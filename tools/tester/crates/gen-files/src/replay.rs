@@ -15,6 +15,8 @@
 //!   turns, whose entries are of the kinds the game adds, of players 0 to 31 and of a few tiles, so
 //!   that tiles repeat; now and then more than ten cities founded in the turn, which grow the city
 //!   tiles past their first ten slots;
+//! - replay-undrawn: such a log as the screen's step back undoes it (replay_undraw_turn): the same,
+//!   each entry with its second player too, a territory's old owner (0x22), none or a player;
 //! - replay-city-tiles: the replay's vector of the tiles of a turn's cities (replay_city_tiles), as a
 //!   draw leaves it: storage with room for a turn's tiles, which the resize's stub grows into, and
 //!   some of it in use;
@@ -202,6 +204,9 @@ fn read_bytes(rng: &mut Random, base: &str, fourcc: &[u8; 4], edge: Option<usize
 
 // The kinds of the entries the game adds (replay.h's Replay::Kind), and the tiles they are of.
 const KINDS: &[i64] = &[0, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 10, 0xB, 0xC, 0xD, 0xE, 0xF];
+// The kinds of the screen's log: every kind the game adds, the princess's pick-up (9,
+// unit_commands.cpp) too, whose row the screen lists.
+const SCREEN_KINDS: &[i64] = &[0, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 0xB, 0xC, 0xD, 0xE, 0xF];
 const XS: &[i64] = &[0, 5, 40, 135];
 const YS: &[i64] = &[0, 3, 50, 136];
 // The city tiles' slots: room for the most cities a drawn turn founds, and their pairs' x and y.
@@ -213,25 +218,31 @@ const CITY_TILE_ROOM: i64 = 40;
 // original's frame too.
 const DRAW_FILLS: i64 = ESP0 - ESP_SHIFT - 0x10;
 
-fn drawn_entry(rng: &mut Random, lay: &mut Layout, st: &mut State, vtable: i64, kind: i64) -> Result<i64, GenError> {
+fn drawn_entry(rng: &mut Random, lay: &mut Layout, st: &mut State, vtable: i64, kind: i64, undrawn: bool) -> Result<i64, GenError> {
     let a = entry(rng, lay, st, vtable)?;
     // Its player: a city's owner, a territory's new one, or none (0), which a territory lost to no one has.
     let player = if rng.random() < 0.3 { 0 } else { rng.randrange_to(32) };
     st.write(a + 0x1C, &[kind as u8, player as u8]);
     st.write(a + 0x1E, &(rng.choice(XS) as u16).to_le_bytes());
     st.write(a + 0x20, &(rng.choice(YS) as u16).to_le_bytes());
+    if undrawn {
+        // Its second player (replay_add's `other`): a territory's old owner, none (0) or a player; 0 for
+        // the other kinds, as their adders give it.
+        let other = if kind != 6 || rng.random() < 0.3 { 0 } else { rng.randrange(1, 32) };
+        st.write(a + 0x22, &[other as u8]);
+    }
     Ok(a)
 }
 
 /// A turn's entries for the draw: `n` of the game's kinds, or with `founded`, twelve to twenty cities
 /// founded among them.
-fn drawn_turn(rng: &mut Random, lay: &mut Layout, st: &mut State, vtable: i64, n: i64, founded: bool) -> Result<i64, GenError> {
+fn drawn_turn(rng: &mut Random, lay: &mut Layout, st: &mut State, vtable: i64, n: i64, founded: bool, undrawn: bool) -> Result<i64, GenError> {
     let a = turn(rng, lay, st, vtable, 0)?;
     let mut items = Vec::new();
     let cities = if founded { rng.randrange(12, 21) } else { 0 };
     for _ in 0..n + cities {
         let kind = if items.len() < cities as usize && rng.random() < 0.7 { 1 } else { rng.choice(KINDS) };
-        items.push(drawn_entry(rng, lay, st, vtable, kind)?);
+        items.push(drawn_entry(rng, lay, st, vtable, kind, undrawn)?);
     }
     let head = place_list(rng, lay, st, &items)?;
     st.write(a + 0x28, &d(head));
@@ -240,7 +251,7 @@ fn drawn_turn(rng: &mut Random, lay: &mut Layout, st: &mut State, vtable: i64, n
 }
 
 /// The log for the draw: one to three turns, the cursor at one of their nodes.
-fn drawn(cx: &mut Cx, vtable: i64, edge: Option<usize>) -> Result<i64, GenError> {
+fn drawn(cx: &mut Cx, vtable: i64, edge: Option<usize>, undrawn: bool) -> Result<i64, GenError> {
     let (n, founded) = match edge {
         Some(e) => ([0, 1, 4][e], false),
         None => (cx.rng.randrange_to(12), cx.rng.random() < 0.3),
@@ -251,7 +262,7 @@ fn drawn(cx: &mut Cx, vtable: i64, edge: Option<usize>) -> Result<i64, GenError>
     let at = cx.rng.randrange_to(count);
     let mut turns = Vec::new();
     for i in 0..count {
-        turns.push(if i == at { drawn_turn(cx.rng, cx.lay, cx.st, vtable, n, founded)? } else { turn(cx.rng, cx.lay, cx.st, vtable, 0)? });
+        turns.push(if i == at { drawn_turn(cx.rng, cx.lay, cx.st, vtable, n, founded, undrawn)? } else { turn(cx.rng, cx.lay, cx.st, vtable, 0)? });
     }
     let nodes = place_list_nodes(cx.rng, cx.lay, cx.st, &turns)?;
     data.put_u32(0x20, nodes[0]);
@@ -276,6 +287,94 @@ fn city_tiles(cx: &mut Cx) -> Result<Sparse, GenError> {
     Ok(data)
 }
 
+/// An entry of `kind` as the game adds it for the screen's log (replay-undrawn's, with its second
+/// player): the kinds of a city, a wonder, a king and a great leader with their name, which their adders
+/// pass (city_founding.cpp, city_raze.cpp, city_capture.cpp, city_production.cpp, unit_life.cpp,
+/// player_techs.cpp); and where the state has a world's map, at a tile of it: replay_add's callers pass
+/// a city's or a unit's tile (also territory.cpp, unit_move.cpp, unit_finds.cpp, unit_commands.cpp,
+/// combat_credit.cpp, player_government.cpp's capital, score.cpp's), whose x + y is even.
+pub fn screen_entry(cx: &mut Cx, vtable: i64, kind: i64) -> Result<i64, GenError> {
+    let e = drawn_entry(cx.rng, cx.lay, cx.st, vtable, kind, true)?;
+    let named = matches!(kind, 0..=5 | 7 | 0xD);
+    if named && cx.st.read_word32(e + 0x24) == Some(0) {
+        let s = printable(cx.rng);
+        let a = cx.lay.place(cx.rng, s.len() as i64 + 1, 0)?;
+        cx.st.reserve(a, s.len() + 1)[..s.len()].copy_from_slice(&s);
+        cx.st.write(e + 0x24, &d(a));
+        cx.st.mark_reached(Where::Address(e + 0x24), Placed("replay-entry-text"), 4);
+    }
+    if let Some(m) = &cx.ctx.world_map {
+        let (w, h) = (m.width, m.height);
+        let y = cx.rng.randrange_to(h);
+        let x = (cx.rng.randrange_to(w) & !1) | (y & 1);
+        let x = if x >= w { x - 2 } else { x };
+        cx.st.write(e + 0x1E, &(x as u16).to_le_bytes());
+        cx.st.write(e + 0x20, &(y as u16).to_le_bytes());
+    }
+    Ok(e)
+}
+
+/// A log as the replay screen steps through it (civ3/ui/replay_screen.cpp), at the game's global
+/// `replay`: one to four turns, numbered from 0 as replay_catch_up adds them, each of up to five
+/// entries of the kinds the game adds, with their second players (replay-undrawn's); the cursor at
+/// one of them; and the game's turn (Game::turn) the last's, or one past it, for which the screen's
+/// catch-up adds one turn. Its turns' and entries' vtable is `vtable`, of LOG_GUESTS.
+#[derive(Clone)]
+pub struct ScreenLog {
+    pub turns: Vec<i64>,
+    pub nodes: Vec<i64>,
+    pub cursor: usize,
+}
+
+pub fn screen_log(cx: &mut Cx, vtable: i64) -> Result<ScreenLog, GenError> {
+    let count = cx.rng.randrange(1, 5);
+    let mut turns = Vec::new();
+    for number in 0..count {
+        let a = turn(cx.rng, cx.lay, cx.st, vtable, 0)?;
+        cx.st.write(a + 0x1C, &d(number));
+        let n = cx.rng.randrange_to(6);
+        let mut items = Vec::new();
+        for _ in 0..n {
+            let kind = cx.rng.choice(SCREEN_KINDS);
+            items.push(screen_entry(cx, vtable, kind)?);
+        }
+        let head = place_list(cx.rng, cx.lay, cx.st, &items)?;
+        cx.st.write(a + 0x28, &d(head));
+        cx.st.write(a + 0x2C, &d(items.len() as i64));
+        turns.push(a);
+    }
+    let nodes = place_list_nodes(cx.rng, cx.lay, cx.st, &turns)?;
+    let cursor = cx.rng.randrange_to(count) as usize;
+    let mut data = Sparse::new(LOG_SIZE as usize);
+    dataio(cx.rng, &mut data, fourcc("replay"), vtable);
+    data.put_u32(0x20, nodes[0]);
+    data.put_u32(0x24, count);
+    data.put_u32(0x28, nodes[cursor + 1]);
+    let at = cx.places["replay"];
+    cx.st.write_sparse(at, &data);
+    let game_turn = count - 1 + cx.rng.randrange_to(2);
+    cx.st.write(cx.places["game"] + 0x54, &d(game_turn));
+    Ok(ScreenLog { turns, nodes, cursor })
+}
+
+/// The guests of the vtable of the log, its turns and its entries.
+pub const LOG_GUESTS: &[(&str, Option<i64>)] = VTABLE;
+
+/// That vtable: the callbacks at their slots, the rest of it any.
+pub fn log_vtable(cx: &mut Cx) -> Result<i64, GenError> {
+    let mut words = [0i64; 5];
+    for w in &mut words {
+        *w = cx.rng.getrandbits(32);
+    }
+    for (g, o) in VTABLE {
+        words[o.unwrap() as usize / 4] = cx.guests[*g].entry();
+    }
+    let vtable = cx.lay.place(cx.rng, 4 * words.len() as i64, 0)?;
+    let out: Vec<u8> = words.iter().flat_map(|w| d(*w)).collect();
+    cx.st.write(vtable, &out);
+    Ok(vtable)
+}
+
 /// "replay-object": the base of the object the bytes are made for.
 struct Object(&'static str);
 
@@ -296,16 +395,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         cx.st.write(a, &data);
         return Ok(Val::Int(a));
     }
-    let mut words = [0i64; 5];
-    for w in &mut words {
-        *w = cx.rng.getrandbits(32);
-    }
-    for (g, o) in VTABLE {
-        words[o.unwrap() as usize / 4] = cx.guests[*g].entry();
-    }
-    let vtable = cx.lay.place(cx.rng, 4 * words.len() as i64, 0)?;
-    let out: Vec<u8> = words.iter().flat_map(|w| d(*w)).collect();
-    cx.st.write(vtable, &out);
+    let vtable = log_vtable(cx)?;
     cx.ctx.set(Object(k.base));
     let n = match edge {
         Some(e) => EDGE_COUNTS[e],
@@ -332,7 +422,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             cx.st.write_sparse(a, &data);
             a
         }
-        "replay-drawn" => drawn(cx, vtable, edge)?,
+        "replay-drawn" => drawn(cx, vtable, edge, false)?,
+        "replay-undrawn" => drawn(cx, vtable, edge, true)?,
         "replay-turn" => turn(cx.rng, cx.lay, cx.st, vtable, n)?,
         _ => entry(cx.rng, cx.lay, cx.st, vtable)?,
     }))
@@ -349,10 +440,11 @@ pub fn module() -> Module {
             KindDecl::new("replay-bytes", EDGES),
             KindDecl::new("replay-room", 1),
             KindDecl::new("replay-drawn", EDGES).guests(VTABLE),
+            KindDecl::new("replay-undrawn", EDGES).guests(VTABLE),
             KindDecl::new("replay-city-tiles", 1),
         ],
         // The objects first: the bytes are made for the object.
-        looping: Some(Loop::Order(&["replay", "replay-global", "replay-turn", "replay-entry", "replay-bytes", "replay-room", "replay-drawn", "replay-city-tiles"])),
+        looping: Some(Loop::Order(&["replay", "replay-global", "replay-turn", "replay-entry", "replay-bytes", "replay-room", "replay-drawn", "replay-undrawn", "replay-city-tiles"])),
         value: Some(value),
         ..Module::default()
     }

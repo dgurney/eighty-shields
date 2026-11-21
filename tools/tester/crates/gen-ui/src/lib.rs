@@ -33,6 +33,7 @@ pub mod leader_art;
 pub mod map_view;
 pub mod pedia_entries;
 pub mod pedia_records;
+pub mod replay_screen;
 pub mod date_texts;
 pub mod object_ends;
 pub mod tile_effects;
@@ -89,5 +90,6 @@ pub fn modules() -> Vec<Module> {
         date_texts::module(),
         era_splash::module(),
         screen_statics::module(),
+        replay_screen::module(),
     ]
 }

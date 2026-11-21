@@ -10,6 +10,12 @@ pub static KNOWN: &[Known] = &[
         states: Count::Recorded(81),
     },
     Known {
+        pattern: "^override replay_(last_turn_number|screen_(show|set_up|mouse_down|tick|draw|popup_tick|add_date|show_entry)) \\| civ3_replay_(last_turn_number|screen_(show|set_up|mouse_down|tick|draw|popup_tick|add_date|show_entry)) against ",
+        reason: "the turns that the replay's catch-up adds where the game's turn is past the log's last (0x0058b7b0), which the replay screen reaches through the log's last turn's number (0x0058be80) and its first turn (0x0058b8e0): its set-up (0x0058cbe9, through its show), its buttons (0x0058d23e, 0x0058d3b7, 0x0058d46a, 0x0058d56f), its play (0x0058dc25, 0x0058dcd8), its drawings (0x0058e248, 0x0058e2eb, 0x0058fded, 0x0058fe91, 0x0058e791, 0x0058e835) and its date (0x0058e3f9): each takes a byte of the original's frame that nothing set at its 0x24 ([esp+13h], 0x0058b81f, stored at 0x0058b82a, dead-copies.toml), which neither the game nor a save reads (replay_write and replay_turn_write, 0x0058b3a0 and 0x0058ade0, save neither); the hand-written catch-up writes 0: that byte of each new turn only",
+        allow: Allow { ranges: &[Range { base: Base::Vtable("replay_turn_vtable"), offset: 0x24, size: 0x1 }], ..NONE },
+        states: Count::Recorded(132),
+    },
+    Known {
         pattern: "^override (int_vector_construct_empty|lava_initialize|replay_city_tiles_initialize) \\| civ3_(int_vector_construct_empty|lava_initialize|replay_city_tiles_initialize) against ",
         reason: "an int vector made empty (int_vector_construct_empty, 0x004f4360, and the lava's and the replay's static vectors that it makes, 0x004f4330, 0x0058ac50): its allocator, an empty class's byte (std::allocator<int>), which the original copies from the top byte of the dword that its `push ecx` reserves (0x004f4363, dead-copies.toml) and the rewrite writes 0; the vectors' code never reads it (civ3/game/int_vector.cpp's methods take only the pointers): that byte only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x0, size: 0x1 }, Range { base: Base::Zero, offset: 0x216283cc, size: 0x1 }, Range { base: Base::Zero, offset: 0x218885b4, size: 0x1 }], ..NONE },
@@ -703,6 +709,16 @@ pub static KNOWN: &[Known] = &[
 /// The known differences that hold besides a test's own entry, each where its conditions hold: the bytes of an object
 /// that the functions of many tests make, whichever entry each test has (known.rs, also).
 pub static ALSO: &[Known] = &[
+    Known {
+        pattern: "^override replay_screen_(mouse_down|tick) \\| civ3_replay_screen_(mouse_down|tick) against ",
+        reason: "the replay screen's forward button and its play (0x0058d496, 0x0058dcfc), which draw the turn shown (replay_draw_turn, 0x0058b900): where a city founded finds the city tiles' slots full, the draw grows them by ten (lava_resize at 0x0058b9cf and 0x0058ba89) with the pair at its esp+0x14 or esp+0x1c (0x0058b9b7, 0x0058ba71), which nothing sets and here hold what the screen's earlier calls left below its frame; the rewrite takes them free, (-1, -1) (docs/re/departures.md, \"The replay's new slots for founded cities\"): the city tiles' slots (replay_city_tiles' elements), in the states whose draw grew them only",
+        allow: Allow {
+            ranges: &[Range { base: Base::Elements("replay_city_tiles", 0x8), offset: 0x0, size: 0x8 }],
+            when: &[Ran { all: &[0x58b9cf], none: &[], starts: &[] }, Ran { all: &[0x58ba89], none: &[], starts: &[] }],
+            ..NONE
+        },
+        states: Count::Unset { recorded: 0, why: "the original's pair is what the screen's earlier calls left below its frame, which can already be free" },
+    },
     Known {
         pattern: "^override [a-z0-9_]+ \\| civ3_[a-z0-9_]+ against ",
         reason: "a city that the test's functions make (city_construct, player_create_city: the base constructor's store at 0x004ac748 run), of the game's city vtable (city_vtable, 0x0066dc78), listed still or gone again: its teleports this turn (0x36c), which neither the original's constructors nor its set-up set and the rewrite's set-up sets to 0 (docs/re/departures.md, \"A new city's teleports\"), and its timers' vector's allocator (0x378), an empty class's byte that nothing reads, which the original copies from a byte of its frame that nothing set and the rewrite writes 0 (dead-copies.toml, 0x004ac748): those five bytes of those cities only",

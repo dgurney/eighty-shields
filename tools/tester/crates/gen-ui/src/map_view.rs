@@ -945,10 +945,17 @@ fn lay_out_size(cx: &mut Cx, edge: Option<usize>) -> LayOutSize {
 /// A map view as its constructor (map_view_construct, 0x00577f80) and earlier lay-outs leave it for
 /// another (map-view-unlaid), or laid out (map-view-world).
 fn map_view_world(cx: &mut Cx) -> R<i64> {
-    map_view_of(cx, false)
+    map_view_of(cx, false, false)
 }
 
-fn map_view_of(cx: &mut Cx, unlaid: bool) -> R<i64> {
+/// A map view-world as the replay screen's view is (replay_screen.rs's replay-map-view): about the
+/// map's size, its tile's pixels of the replay's range, and each record's vector of room for its
+/// own points.
+pub(crate) fn replay_map_view(cx: &mut Cx) -> R<i64> {
+    map_view_of(cx, false, true)
+}
+
+fn map_view_of(cx: &mut Cx, unlaid: bool, replay: bool) -> R<i64> {
     const SIZE: usize = 0xB18;
     if unlaid {
         // The lay-out allocates its points and records unchecked (operator_new's).
@@ -961,7 +968,13 @@ fn map_view_of(cx: &mut Cx, unlaid: bool) -> R<i64> {
         cx.ctx.view_jgl = vtable;
     }
     let m = world_map(cx, "map-view-world");
-    let (w, h) = (cx.rng.randrange(2, 9), cx.rng.randrange(2, 7));
+    // The replay's view is 426 by 202 in the map's shape (0x0058cbd1, map_view_lay_out), its tiles a few
+    // pixels each: about the map's own size here, which keeps its marks on it.
+    let (w, h) = if replay {
+        (cx.rng.randrange(m.width, 2 * m.width + 1) & !1, cx.rng.randrange(m.height / 2, m.height + 1))
+    } else {
+        (cx.rng.randrange(2, 9), cx.rng.randrange(2, 7))
+    };
     let mut data = Sparse::new(SIZE);
     for at in [0x18usize, 0x2D0, 0x588, 0x858] {
         let pixels: Vec<u8> = (0..2 * w * h).map(|_| cx.rng.randrange_to(256) as u8).collect();
@@ -977,7 +990,7 @@ fn map_view_of(cx: &mut Cx, unlaid: bool) -> R<i64> {
         }
     }
     let points = place_bytes(cx, &points)?;
-    let room = (w * h + 4) as usize;
+    let room = if replay { 4 } else { (w * h + 4) as usize };
     let mut records = Vec::with_capacity((m.width * m.height) as usize * 0x18);
     for ty in 0..m.height {
         for tx in 0..m.width {
@@ -1007,7 +1020,10 @@ fn map_view_of(cx: &mut Cx, unlaid: bool) -> R<i64> {
     } else {
         (points, place_bytes(cx, &records)?)
     };
-    data.put(0x840, &words(&[points, tiles, cx.rng.randrange(4, 17)]));
+    // Its tile's pixels: its width over the map's (map_view_lay_out), from 0 over a map wider than the
+    // view to 426 over the narrowest map's 16 for the replay's.
+    let tile_pixels = if replay { cx.rng.randrange(0, 27) } else { cx.rng.randrange(4, 17) };
+    data.put(0x840, &words(&[points, tiles, tile_pixels]));
     cx.ctx.set(ViewRecords(tiles, m.width * m.height));
     data.put(0xB10, &words(&[w, h]));
     for t in m.pool.iter().chain([&m.dummy]) {
@@ -1246,7 +1262,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "framed-army" => int(framed_unit(cx, true)?),
         "site-screen" => int(site_screen(cx)?),
         "map-view-world" => int(map_view_world(cx)?),
-        "map-view-unlaid" => int(map_view_of(cx, true)?),
+        "map-view-unlaid" => int(map_view_of(cx, true, false)?),
         // One of the view's tile records: its callers pass a record of the view (map_view_redraw_tiles'
         // and map_view_refresh's present, map_view_draw at 0x0057aecd), never none.
         "map-view-record" => {

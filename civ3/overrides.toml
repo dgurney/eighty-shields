@@ -2351,8 +2351,18 @@ replay_screen = { address = 0x00c885c8 }
 replay_screen_vtable = { address = 0x0066e838 }
 replay_screen_part_vtable = { address = 0x0066e820 }
 replay_picker_vtable = { address = 0x0066e9a8 }
+# The replay screen's pictures and its popup's key in the script
+# (civ3/ui/replay_screen.cpp).
+str_replay_background = { address = 0x0072d814, size = 33 }
+str_replay_nav = { address = 0x0072d7f8, size = 26 }
+str_replay_progressbar = { address = 0x0072d7d4, size = 34 }
+str_replay_win = { address = 0x0072d838, size = 11 }
 demographics = { address = 0x00a32bd0 }
-victory_status = { address = 0x00b30248, size = 0x8a18 }
+victory_status = { address = 0x00b30248, size = 0x8a18, container = true }
+# The histograph's measure, a field of the victory status (its 0x5e4), which
+# the replay screen's picker sets and shows: 1 power, 2 score, 3 culture, 4
+# victory points (civ3/ui/replay_screen.cpp).
+histograph_measure = { address = 0x00b3082c, size = 4 }
 hall_of_fame = { address = 0x00b2c678 }
 campaign_screen = { address = 0x009b9c40 }
 campaign_screen_vtable = { address = 0x00668dd8 }
@@ -3972,6 +3982,7 @@ needed_by = [
 	"ok_button_sprites_destroy", "palaces_destroy", "plane_sprites_destroy",
 	"player_base_destruct", "player_destruct", "player_setup_screen_destruct",
 	"players_destroy", "preferences_destruct", "region_entry_delete",
+	"replay_screen_destruct",
 	"round_button_sprites_destroy", "scenario_add_start_location",
 	"scenario_read_civilizations", "scenario_resize_civilizations",
 	"scenario_set_up_leaders", "scenario_start_locations_from_tiles",
@@ -9634,17 +9645,14 @@ level = "native"
 address = 0x005ce750
 recompiled = true
 
+# The replay screen (civ3/ui/replay_screen.cpp), which the end of the game
+# shows (0x004f0e60's game_end): set up, opened and run.
 [replay_screen_show]
 address = 0x0058c7d0
-recompiled = true
-
-# The replay screen's handling of an entry it draws (replay_draw_turn), with
-# the turn's number: nothing for kinds 0 and 6, its slot 0x124 for 0xf,
-# else 0x0058e900 with the entry and, where the screen is set to, the
-# REPLAY_WIN popup at the entry's tile.
-[replay_screen_show_entry]
-address = 0x0058e560
-recompiled = true
+args = ["ecx=replay-screen"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text_buffer = "text-buffer", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0" }
+returns = "none"
+level = "native"
 
 [demographics_key]
 address = 0x004fd2d0
@@ -11514,8 +11522,8 @@ returns = "none"
 level = "native"
 
 # The replay screen's drawing of the turn at the log's cursor on its map
-# view (civ3/ui/replay_draw.cpp), which its tick (0x0058d1d0) calls with the
-# screen's view. The draw sets the city tiles' count to 0 before it reads
+# view (civ3/ui/replay_draw.cpp), which its forward button (0x0058d1d0) and
+# its play (0x0058dbc0) call with the screen's view. The draw sets the city tiles' count to 0 before it reads
 # it, so the count it is given decides nothing: a few of real games'.
 [replay_draw_turn]
 address = 0x0058b900
@@ -11523,6 +11531,169 @@ args = ["ecx=replay-drawn", "buffer:0x18"]
 globals = { replay_city_tiles = "replay-city-tiles", replay_city_tile_count = "only-of:0,1,3", jgl = "object:jgl_is_rgb565@0xb4", replay_screen = "image" }
 returns = "none"
 level = "native"
+
+# The replay screen's set-up (civ3/ui/replay_screen.cpp), which its show
+# calls, its slots, its destructors and its picker's choice; and its
+# drawing (civ3/ui/replay_screen_draw.cpp): of the whole, of an entry the
+# log's drawing of a turn and its undoing hand it with the turn's number
+# (replay_draw_turn, replay_undraw_turn), of the entry's row, of the
+# screen under its popup, and of the date. Their states are the screen as
+# its set-up leaves it and the log at its global as the screen steps
+# through it (tools/tester/crates/gen-ui/src/replay_screen.rs).
+[replay_screen_set_up]
+address = 0x0058c8f0
+args = ["ecx=replay-screen"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text_buffer = "text-buffer", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0" }
+returns = "none"
+level = "native"
+
+[replay_screen_mouse_move]
+address = 0x0058d640
+args = ["ecx=replay-screen", "replay-screen-x", "replay-screen-y"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text_buffer = "text-buffer", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0" }
+returns = "none"
+level = "native"
+
+[replay_screen_mouse_down]
+address = 0x0058d1d0
+args = ["ecx=replay-screen", "replay-screen-x", "replay-screen-y"]
+globals = { map = "map-world", replay_city_tiles = "replay-city-tiles", replay_city_tile_count = "only-of:0,1,3", jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text_buffer = "text-buffer", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0" }
+# The draw stores 0 in the tiles' count before it reads it (0x0058b915).
+evidence = { "g:replay_city_tile_count" = [0x0058b915] }
+returns = "none"
+level = "native"
+
+[replay_screen_key]
+address = 0x0058d1a0
+args = ["ecx=replay-screen", "int32", "key-code"]
+level = "native"
+
+[replay_screen_command]
+address = 0x0058fa30
+args = ["ecx=replay-screen", "int32"]
+returns = "none"
+level = "native"
+
+[replay_screen_tick]
+address = 0x0058dbc0
+args = ["ecx=replay-screen"]
+globals = { map = "map-world", replay_city_tiles = "replay-city-tiles", replay_city_tile_count = "only-of:0,1,3", jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text_buffer = "text-buffer", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0" }
+# The draw stores 0 in the tiles' count before it reads it (0x0058b915).
+evidence = { "g:replay_city_tile_count" = [0x0058b915] }
+level = "native"
+
+[replay_screen_draw]
+address = 0x0058de50
+args = ["ecx=replay-screen"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text_buffer = "text-buffer", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", game_setup_time_unit = "date-time-unit", str_date = "image" }
+returns = "none"
+level = "native"
+
+[replay_screen_popup_tick]
+address = 0x0058fa50
+args = ["ecx=replay-screen"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text_buffer = "text-buffer", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", game_setup_time_unit = "date-time-unit", str_date = "image" }
+returns = "none"
+level = "native"
+
+[replay_screen_add_date]
+address = 0x0058e3c0
+args = ["ecx=replay-screen"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text_buffer = "text-buffer", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", game_setup_time_unit = "date-time-unit", str_date = "image" }
+returns = "none"
+level = "native"
+
+[replay_screen_show_entry]
+address = 0x0058e560
+args = ["ecx=replay-screen", "replay-shown-entry", "replay-shown-turn", "bool"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text_buffer = "text-buffer", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", game_setup_time_unit = "date-time-unit", str_date = "image", map = "map-world" }
+returns = "none"
+level = "native"
+
+[replay_screen_list_entry]
+address = 0x0058e900
+args = ["ecx=replay-screen", "replay-shown-entry", "replay-shown-turn", "bool"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text_buffer = "text-buffer", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", game_setup_time_unit = "date-time-unit", str_date = "image" }
+# Each kind it lists has its own copy of the row's removal and of the seek
+# to it (0x0058e977 to 0x0058f940), which a few rows' counts reach.
+states = 1024
+returns = "none"
+level = "native"
+
+[replay_screen_destruct]
+address = 0x0058c630
+args = ["ecx=replay-screen"]
+returns = "none"
+level = "native"
+
+[replay_screen_delete]
+address = 0x0058c610
+args = ["ecx=replay-screen", "bool"]
+level = "native"
+
+[replay_screen_surface_delete]
+address = 0x0058ff40
+args = ["ecx=replay-screen-surface", "bool"]
+level = "native"
+
+[replay_picker_choose]
+address = 0x0058e530
+args = ["ecx=replay-picker"]
+returns = "none"
+level = "native"
+
+# The pickers' open with the click's sound (civ3/ui/picker.cpp), the first
+# slot of the replay screen's, picker_vtable's and 0x00666e50's.
+[picker_open_with_sound]
+address = 0x0047d760
+args = ["ecx=picker"]
+level = "readable"
+
+# The cursor's moves through the replay log's turns (civ3/game/replay.cpp),
+# which the replay screen steps by: the log at its global as the screen
+# steps through it, its cursor at one of its turns, as
+# replay_first_turn_caught_up and these moves leave it, and the game's turn
+# its last's or the next (gen-ui/src/replay_screen.rs).
+[replay_next_turn]
+address = 0x0058be30
+args = ["ecx=replay-screen-log"]
+level = "native"
+
+[replay_previous_turn]
+address = 0x0058be50
+args = ["ecx=replay-screen-log"]
+level = "native"
+
+[replay_cursor_turn_number]
+address = 0x0058be70
+args = ["ecx=replay-screen-log"]
+level = "native"
+
+[replay_last_turn_number]
+address = 0x0058be80
+args = ["ecx=replay-screen-log"]
+globals = { replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+level = "native"
+
+# The undoing of the turn at the log's cursor on the replay screen's view
+# (civ3/ui/replay_draw.cpp), which its back and rewind buttons call
+# (0x0058d2b9, 0x0058d556), quiet for the rewind's.
+[replay_undraw_turn]
+address = 0x0058bcf0
+args = ["ecx=replay-undrawn", "buffer:0x18", "bool"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", replay_screen = "image" }
+returns = "none"
+level = "native"
+
+# The victory status's histograph and its set-up, which the replay screen
+# shares (#320, the victory status's).
+[sub_005426c0]
+address = 0x005426c0
+recompiled = true
+
+[sub_005479f0]
+address = 0x005479f0
+recompiled = true
 
 # a player's buildings' maintenance (C3X's Leader_recompute_buildings_maintenance).
 [player_recompute_maintenance]
@@ -14434,6 +14605,15 @@ recompiled = true
 # their offsets in the popup.
 [name_list_clear]
 address = 0x004015d0
+args = ["ecx=name-list"]
+globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0" }
+returns = "none"
+level = "native"
+
+# The cursor's node taken out of the list (the replay screen's taking off
+# of its last row, 0x0058f950).
+[name_list_remove_cursor]
+address = 0x00401540
 args = ["ecx=name-list"]
 globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0" }
 returns = "none"
@@ -38007,9 +38187,6 @@ recompiled = true
 address = 0x00541ac0
 recompiled = true
 
-[replay_screen_destruct]
-address = 0x0058c630
-recompiled = true
 
 [game_allocate_kind_arrays]
 address = 0x00539200
@@ -39181,17 +39358,34 @@ globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4" }
 returns = "none"
 level = "native"
 
+# Their colour, the player's civilization colour, or no one's (0x80000000)
+# for a razed city: player_civ_color's (0x0058bb7c, 0x0058bc17, 0x0058bd9e,
+# scheme_pixel's mask of an RGB555 pixel with bit 31 set, as for
+# map_view_tint_land), which the razed city's mark does not read. Their view
+# is a map view-world's, its tile's pixels of the replay's view's range: its
+# width over the map's, 426 over 16 to 362 (0x0058cbd1, 0x0057843c).
 [replay_mark_razed_city]
 address = 0x00579a40
-recompiled = true
+args = ["ecx=replay-map-view", "view-x", "view-y", "one-of:0x80000000,0x80000092,0x80001234,0x80007f1f,0x80007fff"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4" }
+evidence = { s2 = [0x0058bb07, 0x0058bb94, 0x0058bd4b] }
+returns = "none"
+level = "native"
 
 [replay_clear_tile_territory]
 address = 0x005795a0
-recompiled = true
+args = ["ecx=replay-map-view", "view-x", "view-y"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
 
 [replay_paint_tile_territory]
 address = 0x00579320
-recompiled = true
+args = ["ecx=replay-map-view", "view-x", "view-y", "one-of:0x80000000,0x80000092,0x80001234,0x80007f1f,0x80007fff"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4" }
+evidence = { s2 = [0x0058bc17, 0x0058bc2f, 0x0058bd9e, 0x0058bdb4] }
+returns = "none"
+level = "native"
 
 [map_view_draw_territory]
 address = 0x00579e20

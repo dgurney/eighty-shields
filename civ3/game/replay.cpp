@@ -274,6 +274,33 @@ uint32_t first_turn_caught_up(Cpu& c, Replay r, uint32_t) {
 	return Field<uint32_t>(c.mem, node + 8);
 }
 
+// The cursor on to the next turn (0x0058be30): that turn, or none past the
+// last, where the cursor is then the list's head.
+uint32_t next_turn(Cpu& c, Replay r) {
+	const uint32_t node = ListNode(c, r.cursor()).next();
+	r.cursor() = node;
+	if (node == r.turns()) return 0;
+	return ListNode(c, node).value();
+}
+
+// The cursor back to the previous turn (0x0058be50): that turn, or none at
+// the first, where the cursor stays.
+uint32_t previous_turn(Cpu& c, Replay r) {
+	if (r.cursor() == ListNode(c, r.turns()).next()) return 0;
+	const uint32_t node = ListNode(c, r.cursor()).prev();
+	r.cursor() = node;
+	return ListNode(c, node).value();
+}
+
+// The number of the cursor's turn (0x0058be70).
+int32_t cursor_turn_number(Cpu& c, Replay r) { return ReplayTurn(c, ListNode(c, r.cursor()).value()).turn(); }
+
+// The turns caught up to the game's, then the last turn's number (0x0058be80).
+int32_t last_turn_number(Cpu& c, Replay r) {
+	direct<catch_up>(c, r);
+	return ReplayTurn(c, ListNode(c, ListNode(c, r.turns()).prev()).value()).turn();
+}
+
 void add(Cpu& c, Replay r, uint8_t kind, uint8_t player, int16_t x, int16_t y, gaddr<const char> text,
          uint8_t other) {
 	catch_up(c, r);
@@ -432,6 +459,10 @@ CIV3_ADAPTER(replay_destruct, civ3::replay::destruct);
 CIV3_ADAPTER(replay_add, civ3::replay::add);
 CIV3_ADAPTER(replay_catch_up, civ3::replay::catch_up);
 CIV3_ADAPTER(replay_first_turn_caught_up, civ3::replay::first_turn_caught_up);
+CIV3_ADAPTER(replay_next_turn, civ3::replay::next_turn);
+CIV3_ADAPTER(replay_previous_turn, civ3::replay::previous_turn);
+CIV3_ADAPTER(replay_cursor_turn_number, civ3::replay::cursor_turn_number);
+CIV3_ADAPTER(replay_last_turn_number, civ3::replay::last_turn_number);
 CIV3_ADAPTER(replay_write, civ3::replay::write);
 CIV3_ADAPTER(replay_read, civ3::replay::read);
 CIV3_ADAPTER(replay_record_size, civ3::replay::size);

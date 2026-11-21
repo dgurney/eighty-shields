@@ -128,6 +128,10 @@ NameList name_list_construct(rc::Cpu& c, NameList self, int32_t complete);
 // empty. A list with no first node is left as it is.
 void name_list_clear(rc::Cpu& c, NameList self);
 
+// The cursor's node taken out: its item given to the list's slot 4 and
+// deleted, the node deleted, the cursor on to the next node.
+void name_list_remove_cursor(rc::Cpu& c, NameList self);
+
 // The base class's constructor (the list's fields but the staged ones,
 // and the base's vtables), with `complete` set for a complete object: then
 // also its vbtable and the arena object of its virtual base (at base_size),
@@ -180,6 +184,7 @@ void name_list_free_item(rc::Cpu& c, NameList self, NameItem item);
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::ui::name_list_clear, name_list_clear);
+CIV3_NATIVE(thiscall, civ3::ui::name_list_remove_cursor, name_list_remove_cursor);
 CIV3_NATIVE(thiscall, civ3::ui::name_list_base_construct, name_list_base_construct);
 CIV3_NATIVE(thiscall, civ3::ui::name_list_construct, name_list_construct);
 CIV3_NATIVE(thiscall, civ3::ui::name_list_destruct_base, popup_list_destruct);

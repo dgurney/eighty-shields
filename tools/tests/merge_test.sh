@@ -60,14 +60,15 @@ check "the base lacks the two functions" [ "$(grep -c '^\[year_to_turn\]$\|^\[ci
 
 # The stack audit's logs: none read, or one read of a register that
 # city_is_city_or_larger leaves, written at 0x0056bda6 (xor ecx, ecx) or 0x0056bd95
-# (xor edx, edx), as a stale slot of 0x00401540 (rc/audit.h's columns).
+# (xor edx, edx), as a stale slot of 0x0064a3c0 (strrchr: the recompiled C runtime stays
+# recompiled), in rc/audit.h's columns.
 logs() {
 	mkdir -p "$tmp/logs-$1"
 	{
 		echo '# stack'
 		case $1 in
-		ecx) echo $'stack\tstale\t00401540\t00401540\t-4\t4\t4\t00401540\t0\t-4\t8056bda6\t1' ;;
-		edx) echo $'stack\tstale\t00401540\t00401540\t-4\t4\t4\t00401540\t0\t-4\tc056bd95\t1' ;;
+		ecx) echo $'stack\tstale\t0064a3c0\t0064a3c0\t-4\t4\t4\t0064a3c0\t0\t-4\t8056bda6\t1' ;;
+		edx) echo $'stack\tstale\t0064a3c0\t0064a3c0\t-4\t4\t4\t0064a3c0\t0\t-4\tc056bd95\t1' ;;
 		esac
 	} >"$tmp/logs-$1/benchmark.tsv"
 	echo "$tmp/logs-$1"

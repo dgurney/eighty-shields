@@ -97,6 +97,29 @@ void name_list_clear(rc::Cpu& c, NameList self) {
 	self.count() = 0;
 }
 
+// (0x00401540) The node at the cursor taken out of the circle, the first
+// moved on where it was the first, the cursor on to its next; its item
+// given to slot 4 and deleted, the node deleted; the count one less, the
+// list emptied at none, and the index kept below the count.
+void name_list_remove_cursor(rc::Cpu& c, NameList self) {
+	if (!self.first()) return;
+	const NameNode at = self.at_cursor();
+	NameNode(c, at.next().get()).prev() = at.prev().get();
+	NameNode(c, at.prev().get()).next() = at.next().get();
+	const NameNode node = self.at_cursor();
+	if (node.addr == self.first()) self.first() = node.next().get();
+	self.cursor() = node.next().get();
+	const uint32_t item = node.item().get();
+	call_virtual(c, self.addr, 4, {item});
+	if (item) delete_through_base(c, item);
+	node.item() = nullptr;
+	delete_through_base(c, node.addr);
+	const int32_t count = self.count() - 1;
+	self.count() = count;
+	if (count == 0) self.first() = 0;
+	if (self.index() > count - 1) self.index() = count - 1;
+}
+
 NameList name_list_base_construct(rc::Cpu& c, NameList self, int32_t complete) {
 	if (complete) {
 		self.vbtable() = globals::name_list_base_vbtable;
@@ -286,6 +309,7 @@ CIV3_THISCALL(palette_item_delete, 1) {
 CIV3_THISCALL(picture_item_delete, 1) { return civ3::ui::delete_arena_object(c, c.ecx - 0x18, c.ecx, A(0), true); }
 
 CIV3_ADAPTER(name_list_clear, civ3::ui::name_list_clear);
+CIV3_ADAPTER(name_list_remove_cursor, civ3::ui::name_list_remove_cursor);
 CIV3_ADAPTER(name_list_base_construct, civ3::ui::name_list_base_construct);
 
 // The destructor of a list's arena part (its virtual base, `this`): the

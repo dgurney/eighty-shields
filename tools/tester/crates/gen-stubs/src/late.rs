@@ -229,6 +229,11 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x005795a0, "replay_clear_tile_territory", Output, 2, true),
     (0x00579320, "replay_paint_tile_territory", Output, 3, true),
     (0x0058e560, "replay_screen_show_entry", Output, 3, true),
+    // And the replay screen's histograph (civ3/ui/replay_screen_draw.cpp), the victory status's graph of a
+    // measure up to a turn on its surface, and its set-up of the victory status's columns, which its own
+    // set-up calls (the victory status's, #320); both read the players' history and the victory status.
+    (0x005479f0, "sub_005479f0", Output, 8, true),
+    (0x005426c0, "sub_005426c0", World, 1, true),
     // And the panel's clearing's setting up of its command buttons.
     (0x00550bb0, "main_gui_set_up_command_buttons", Output, 0, true),
     (0x005cca00, "unit_draw_still", Output, 2, true),
