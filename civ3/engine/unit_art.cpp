@@ -12,6 +12,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "platform/process.h"
 #include "civ3/ui/animator.h"
 
 #include <bit>
@@ -683,8 +684,8 @@ CIV3_THISCALL(unit_type_art_load_flc, 2) {
 		civ3::call_virtual(c, flc.addr, 0, {1});
 		push(c, art.flcs(), 0);
 		push(c, art.flcs2(), 0);
-		civ3::call_import(c, civ3::imports::OutputDebugStringA, {path});
-		civ3::call_import(c, civ3::imports::OutputDebugStringA, {civ3::globals::str_animation_not_found});
+		platform::process::debug_output(c, path);
+		platform::process::debug_output(c, civ3::globals::str_animation_not_found);
 		return 0x16;
 	}
 	push(c, art.flcs(), flc.addr);

@@ -17,6 +17,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "platform/process.h"
 
 CIV3_HAND_WRITTEN(animation_play);
 CIV3_HAND_WRITTEN(animation_step_move);
@@ -438,9 +439,8 @@ CIV3_THISCALL(animation_update, 1) {
 		civ3::call_method(c, civ3_animation_run, a.addr);
 		return 0;
 	}
-	civ3::call_import(c, civ3::imports::OutputDebugStringA,
-	                  {rc::rd32(c.mem, civ3::globals::animation_kind_names + 4 * u32(a.kind().get()))});
-	civ3::call_import(c, civ3::imports::OutputDebugStringA, {civ3::globals::str_animation_missing});
+	platform::process::debug_output(c, rc::rd32(c.mem, civ3::globals::animation_kind_names + 4 * u32(a.kind().get())));
+	platform::process::debug_output(c, civ3::globals::str_animation_missing);
 	a.kind() = art_has(c, a, a.queued_kind()) ? a.queued_kind().get() : int32_t{Animation::idle};
 	return 0;
 }
@@ -458,7 +458,7 @@ CIV3_THISCALL(animation_decode_frame, 2) {
 	const UnitTypeArt art = art_of(c, a);
 	if (civ3::call_method(c, civ3_flc_player_attach, player, {art.flcs().array()[u32(a.kind().get())].get(), 0})) {
 		civ3::call_method(c, civ3_flc_player_attach, player, {art_of(c, a).flcs().array()[1].get(), 0});
-		civ3::call_import(c, civ3::imports::OutputDebugStringA, {civ3::globals::str_draw_init_failed});
+		platform::process::debug_output(c, civ3::globals::str_draw_init_failed);
 	}
 	return civ3::call_method(c, civ3_flc_player_decode, player,
 	                         {rc::rd32(c.mem, civ3::globals::unit_art_mirror + 4 * (direction - 1)), frame, 0});
