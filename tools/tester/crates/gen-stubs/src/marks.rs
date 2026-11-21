@@ -490,8 +490,7 @@ pub mod spaceship {
     use super::DATA;
     // The milliseconds that timeGetTime's stub gives in the spaceship screen's update's test, which each read
     // moves on by 0 to 63 of the queue's: the screen's loop refreshes it each 32; and in the end screens' draws
-    // (gen-ui's end_screens). Below TLS, out of the font that font_get's stub writes at consts::FONT (0x24
-    // bytes from DATA + 0xC0), which the draws ask for before the time.
+    // (gen-ui's end_screens).
     pub const CLOCK: i64 = DATA + 0x8;
 }
 
@@ -499,7 +498,8 @@ pub mod spaceship {
 /// constants spread over the crates, `const NAME: i64 = DATA + 0x..;`, a dword each. Two names at one
 /// place let one test's mark pass for another's (MEASURED_MARK and POINT_TILE, BIQ_WRITE_MARK with
 /// EFFECTS_MARK and CLOCK, BIQ_WRITE_RULES and PUMP_CLEARS, BATTLE_PREFS_MARK and FIRST_CELL, POOL and
-/// ENGINE_START_JGL shared places); a name that two crates share is one slot and must have one place.
+/// ENGINE_START_JGL shared places); a name that two crates share is one slot and must have one place;
+/// and data of more than a dword runs over the slots after it (font_get's font once ran over seven).
 #[cfg(test)]
 mod fixed_slots {
     use std::collections::BTreeMap;
@@ -546,5 +546,66 @@ mod fixed_slots {
             .map(|(place, names)| format!("DATA + {place:#x}: {:?}", names))
             .collect();
         assert!(shared.is_empty(), "fixed slots shared: {shared:#?}");
+    }
+
+    /// The names of the fixed slots, and each source file's text.
+    fn slots_and_sources() -> (Vec<String>, Vec<(String, String)>) {
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut files = Vec::new();
+        sources(&crates, &mut files);
+        let mut names = Vec::new();
+        let mut texts = Vec::new();
+        for f in files {
+            let text = std::fs::read_to_string(&f).expect("a source");
+            for line in text.lines() {
+                let Some(rest) = line.trim().trim_start_matches("pub ").strip_prefix("const ") else { continue };
+                if let Some((name, _)) = rest.split_once(": i64 = DATA + 0x") {
+                    names.push(name.to_owned());
+                }
+            }
+            texts.push((f.display().to_string(), text));
+        }
+        names.sort();
+        names.dedup();
+        (names, texts)
+    }
+
+    /// A fixed slot is one dword. A slot's name used with an offset (`NAME + 4`) holds more than its dword
+    /// and runs over the slots after it, as font_get's font of 0x24 bytes once ran over seven: such data
+    /// takes room of its own (OUT's, or a placement). A file's own constant of the same name, of another
+    /// place, is not the slot.
+    #[test]
+    fn no_slot_is_wider_than_a_dword() {
+        let (names, texts) = slots_and_sources();
+        let mut wide = Vec::new();
+        for (path, text) in &texts {
+            let own = |name: &str| {
+                text.lines().any(|l| {
+                    let l = l.trim().trim_start_matches("pub ");
+                    l.strip_prefix("const ")
+                        .and_then(|r| r.strip_prefix(name))
+                        .is_some_and(|r| r.starts_with(':') && !r.contains("= DATA + 0x"))
+                })
+            };
+            for (n, line) in text.lines().enumerate() {
+                let code = line.split("//").next().unwrap_or("");
+                for name in &names {
+                    let mut from = 0;
+                    while let Some(i) = code[from..].find(name.as_str()) {
+                        let at = from + i;
+                        from = at + name.len();
+                        let before = code[..at].chars().next_back();
+                        if before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') {
+                            continue;
+                        }
+                        let after = &code[from..];
+                        if after.starts_with(" + ") && after[3..].starts_with(|c: char| c.is_ascii_digit()) && !own(name) {
+                            wide.push(format!("{path}:{}: {name}{}", n + 1, &after[..after.len().min(12)]));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(wide.is_empty(), "fixed slots used as more than a dword: {wide:#?}");
     }
 }

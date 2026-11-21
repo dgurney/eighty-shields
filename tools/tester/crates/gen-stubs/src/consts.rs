@@ -83,10 +83,14 @@ pub const FNV_BASIS: i64 = 0x811C9DC5;
 pub const FNV_PRIME: i64 = 0x01000193;
 // Results that the queue starts with in the first states, in turn.
 pub const RESULT_EDGES: [i64; 6] = [0, 1, 10, 0xFFFF, M32, 0x80000000];
-// Where font_get's stub keeps the font it gives (0x24 bytes, its jgl font itself),
-// and the hash of the texts of the context menu's items that its stubs add, which
+// Where font_get's and font_table_get's stubs keep the font they give (0x24 bytes,
+// its jgl font itself), which city_form_building_icon's stub gives as a sprite too,
+// its size at +0x18 (pedia_records.rs): in room of OUT that no slot has, after
+// ANIMATION_INFO's, not among the data region's fixed slots, each a dword, which
+// it ran over.
+pub const FONT: i64 = OUT + 0xFC0;
+// The hash of the texts of the context menu's items that its stubs add, which
 // memory compares.
-pub const FONT: i64 = DATA + 0xC0;
 pub const MENU_TEXT_HASH: i64 = DATA + 0xE8;
 // The table of the return addresses of the indirect calls in an overrides test's
 // copies whose callers read the result (answer_sites_table), and its mark: a
