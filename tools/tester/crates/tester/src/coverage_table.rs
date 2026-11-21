@@ -1198,11 +1198,6 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the RGB565 channels and pixel, where jgl's IsRGB565 (slot 0xb4, 0x00579697 to 0x005797ae) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
     },
     Unreachable {
-        name: "replay_mark_razed_city",
-        blocks: &[0x00579C0F, 0x00579C46, 0x00579C79, 0x00579CA6, 0x00579D45],
-        reason: "the RGB565 channels and pixel, where jgl's IsRGB565 (slot 0xb4, 0x00579c04 to 0x00579d1f) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
-    },
-    Unreachable {
         name: "credits_draw",
         blocks: &[
             0x004F7F4C, 0x004F81F1, 0x004F839B, 0x004F8617, 0x004F8620, 0x004F8637, 0x004F864A, 0x004F86BD, 0x004F86D7, 0x004F86DC,
