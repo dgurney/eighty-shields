@@ -28,6 +28,10 @@ as GitHub issues (`gh issue list`), not notes in docs.
   `platform::window::frame_wait` call at the round's end, with a recompiler-proved round
   token and a still from the draw's own compares (`docs/ARCHITECTURE.md`, "Repeated
   rounds waited out"). This is decided and strict; loops that count passes are not covered.
+- **Map animation loops stay the original's.** The animator's plays, the waits for
+  pending moves, and the battle's slide keep every pass and are paced only by the blit
+  charge (#427): their pass rate decides how long moves and animations last. Pace one
+  only by a new rule of the two above's strength, decided on its own issue.
 - **The game, not its memory.** Don't reproduce original memory layout, stack frames,
   registers, padding, or unset bytes that decide nothing. Before keeping anything that
   complicates rewritten code, check whether the game reads it; keep original layout only

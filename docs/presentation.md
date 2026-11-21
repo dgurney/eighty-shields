@@ -138,10 +138,21 @@ Effects measured on the benchmark save (macOS, offscreen):
 - Loading is unchanged (2.1 to 2.3 s).
 - The AI turn takes 18.4 to 19.0 s instead of 15.5 to 15.9 s. Nearly all of
   its drawing is the loop that waits for pending unit moves
-  (`0x005bae60`): 41 moves, each about 100 to 300 ms longer than before. A
-  move's length depends on the pass rate in a way not worked out yet;
+  (`0x005bae60`): 41 moves, each about 100 to 300 ms longer than before.
   `UpdateRate=120` makes the turn longer still (20.3 to 20.6 s), not
   shorter. One of the player's Settler moves takes 0.70 s instead of 0.60 s.
+- A move's length depends on the pass rate because each pass moves a whole
+  number of pixels and drops the rest (`animation_step_move`, `0x00402990`,
+  `civ3/engine/animation_step.cpp`): an axis adds the pass's seconds to its
+  own count, moves the truncated share of the distance those seconds cover,
+  and clears the count whenever that share is not 0. At the benchmark's 225
+  pixels a second a tile east (128 pixels, 569 ms at full pace) moves 3
+  pixels of the 3.75 a 1/60 s pass covers and takes 0.72 s; at 1/120 s it
+  moves 1 of 1.9 and takes 1.07 s; a tile north (64 pixels of half the
+  pace) takes 1.07 s at either rate. Passes of under a millisecond lose
+  little: without the charge the same moves take 0.58 s (Linux, measured for
+  #427). So the pass rate is part of how the map's animations look, and the
+  loops that play them stay as the original's, paced by the charge (#427).
 - In the unit animation loop, input is pumped every 10th pass, about every
   167 ms. In multiplayer the pass caps of #59 (200, 500 and 400 passes)
   become timeouts of 3.3 to 8.3 s.

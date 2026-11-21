@@ -1017,9 +1017,21 @@ rounds, and only them, on these terms:
   rounds fall in it.
 
 It does not cover loops that count their passes, pump input every Nth pass or scroll
-in fixed steps (the map's loops of #59, which the proof refuses and which need their
-own analysis), nor rounds whose picture depends on the time continuously (the
+in fixed steps, nor rounds whose picture depends on the time continuously (the
 remark's fade, the ranking's bulbs, strike and blink's fade), which run as before.
+
+The map's animation loops are the first kind, and each was analysed and left as the
+original's, paced by the blit charge (#427, where each loop's decision is): the
+animator's plays (`animator_run`, `animator_wait`, `animator_play_unit`), the waits for
+pending moves (`unit_animate_move`, `unit_animate_moves_together`,
+`unit_animate_strike_flight`, `main_screen_end_human_turn`) and the battle's slide
+(`unit_animate_battle_move`). None of their passes repeats another: each steps the
+animations by the time since the pass before, and a move's pixels are cut to whole
+ones each pass (docs/presentation.md, "The cost of a blit to the window"), so dropping
+or delaying a pass changes how long a move and an animation last, where the 400-pass
+cap cuts an animation off, and when the input is pumped. With the charge they already
+sleep between passes. Neither rule above may be stretched to them; a loop of theirs is
+paced only by a new rule of the same strength, decided on its own issue.
 
 ### What a hand-written function keeps
 
