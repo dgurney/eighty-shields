@@ -442,6 +442,7 @@ CIV3_THISCALL(civilization_get_free_tech, 1) {
 // class's, and its names' addresses without the grammar's gender and
 // plurality. Its traits' slot is civilization_get_traits, both classes',
 // and its adjective's a folded method (method_address_of_0x74).
+CIV3_THISCALL(civilization_get_traits, 0) { return civ3::biq::Civilization(c, c.ecx).traits(); }
 CIV3_THISCALL(civilization_base_has_trait, 1) {
 	return (civ3::biq::Civilization(c, c.ecx).traits() & (1u << (A(0) & 31))) != 0 ? 1u : 0u;
 }

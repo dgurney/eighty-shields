@@ -597,7 +597,7 @@ pub fn make_args(reg: &'static Registry, s: Spec) -> (IndexedCon, i64) {
     // The kinds that make a unit's world first, which the zone of control's
     // kinds make otherwise (unit_queries::zoc).
     let mut unit_kinds: HashSet<&'static str> = bases.iter().copied().collect();
-    if unit_kinds.contains("strike-order-unit") || unit_kinds.contains("credit-unit") {
+    if unit_kinds.contains("strike-order-unit") || unit_kinds.contains("credit-unit") || unit_kinds.contains("moves-animator") {
         unit_kinds.insert("move-unit");
     }
     if unit_kinds.contains("main-gui") || COMMAND_WORLDS.contains(&s.name.as_str()) {

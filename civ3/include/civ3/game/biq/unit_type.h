@@ -180,6 +180,11 @@ struct UnitType : View<UnitType, UnitTypeLayout> {
 	static constexpr uint32_t detects_invisible = 0x16;
 	static constexpr uint32_t tactical_missile = 0x17;
 	static constexpr uint32_t carries_only_tactical_missiles = 0x18;
+	// The editor's names: a battle of two of them shows their attacks from
+	// their tiles (fight_animations.cpp's animate_start), and one turns to
+	// face its target first (animate_face, play_attack_animation).
+	static constexpr uint32_t ranged_attack_animations = 0x19;
+	static constexpr uint32_t rotate_before_attack = 0x1a;
 	static constexpr uint32_t lethal_land = 0x1b;
 	static constexpr uint32_t lethal_sea = 0x1c;
 	static constexpr uint32_t king = 0x1d;

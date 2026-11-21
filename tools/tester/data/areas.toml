@@ -800,7 +800,7 @@ addresses = [0x00437970, 0x00441ed0, 0x004378d0, 0x00426c80, 0x0056d2c0, 0x005ea
 [subsystems.units]
 title = "units"
 issue = 108
-rest = [280, 283]
+rest = [283]
 # The unit object, its records and escorters, and its queries; what a unit
 # does is the unit actions' below.
 entries = ["unit_owner_seen_by", "unit_base_construct", "unit_construct", "unit_record_size", "unit_write",
@@ -825,7 +825,7 @@ addresses = [0x005bc8b0, 0x005bc830, 0x005bc6d0, 0x005bca90, 0x005b3030, 0x005be
 [subsystems.unit_actions]
 title = "unit actions"
 issue = 176
-rest = [280, 283]
+rest = [283]
 entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simple_job", "unit_load",
            "unit_disembark_passengers", "unit_airdrop", "unit_rebase", "unit_upgrade", "unit_disband",
            "unit_join_city", "unit_start_turn", "unit_destroy_tile_improvements", "unit_rescue_captive",
@@ -834,7 +834,7 @@ entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simp
 [subsystems.players]
 title = "players"
 issue = 108
-rest = [280, 283]
+rest = [283]
 entries = ["player_*", "race_player", "race_in_play", "government_leader_title", "palace_add_levels"]
 # The player's, but the AI's slots 0x1c, 0x54 and 0x58, and its base's.
 # The player setup screen's.
@@ -887,7 +887,7 @@ entries = ["unit_found_city", "player_create_city", "player_next_city_name", "ci
 [subsystems.turn]
 title = "the player's turn"
 issue = 190
-rest = [59, 279, 280, 283]
+rest = [59, 279, 283]
 entries = ["game_loop", "game_people_turns", "perform_interturn", "player_begin_turn", "player_review_units",
            "player_compute_income", "player_pay_unit_maintenance", "player_advance_research",
            "player_unlock_technology", "player_enter_new_era", "player_start_revolution",
@@ -926,7 +926,7 @@ addresses = [0x00580540, 0x0057f360, 0x005b3240, 0x0057f0a0, 0x0057d980, 0x0057d
 [subsystems.combat]
 title = "combat"
 issue = 110
-rest = [59, 236, 280, 283, 326]
+rest = [59, 236, 283]
 # The battle, the choice of defender, bombardment and zones of control
 # (#123 to #126), and the unit's automatic bombardment.
 addresses = [0x004a47c0, 0x004a53a0, 0x004a12d0, 0x004a0ed0, 0x004a1590, 0x004a1ae0, 0x004a1cd0, 0x004a2460,
@@ -1054,7 +1054,7 @@ vtables = [[0x00670194, 4]]
 [subsystems.interface]
 title = "the interface: the game's screens"
 issue = 239
-rest = [58, 234, 236, 238, 279, 280, 283]
+rest = [58, 234, 236, 238, 279, 283]
 entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button_press",
            "main_screen_right_click_tile", "animator_update", "city_form_show", "diplomacy_form_do_diplomacy",
            "popup_show", "game_start", "civilopedia_open",
@@ -1115,7 +1115,17 @@ entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button
            "animation_hold_position", "animation_complete", "unit_type_art_has", "unit_type_art_stop_sound",
            "animations_step", "unit_art_load_animation", "unit_art_refresh", "unit_animation_release",
            "unit_set_worker_animation", "unit_clear_worker_animation", "unit_refresh_art",
-           "player_fortify_unit_animations", "player_reset_unit_animations", "units_set_animations"]
+           "player_fortify_unit_animations", "player_reset_unit_animations", "units_set_animations",
+           # And the unit INI's reader, the animations of what a unit does
+           # (#325, #326): a step's and a battle's moves, the marks drawn
+           # beside a unit, the strikes', the bombardment's and the
+           # interception's, the strike's sight taken back and the
+           # animator's end of the moves; not air combat's, which counts in
+           # combat with the battle's own animations.
+           "unit_type_art_read_ini", "unit_animate_move", "unit_animate_battle_move", "animator_end_moves",
+           "unit_draw_health_bar", "unit_draw_moves_led", "unit_update_strike_sight", "unit_animate_strike",
+           "unit_animate_strike_flight", "unit_bombard_animation", "unit_animate_nuke_blast",
+           "unit_animate_interception", "unit_play_attack_animation"]
 # A window class has two vtables, of 5 slots and of 92 or 108, the
 # second right after the first; its own methods are among the engine's
 # and the stubs that other classes share, which are no subsystem's seeds.
@@ -1266,7 +1276,7 @@ addresses = [0x00538960, 0x00538d30, 0x00542330, 0x00542450]
 # The report's rows of the game's code that no subsystem's seeds dominate:
 # what only the subsystems' code reaches, and the rest.
 [shared]
-rest = [234, 236, 279, 280, 283, 322, 325, 326]
+rest = [234, 236, 279, 283, 322]
 
 [none]
-rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 325, 326]
+rest = [59, 234, 236, 237, 238, 279, 283, 320, 321, 322]

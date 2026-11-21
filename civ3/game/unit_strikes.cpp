@@ -20,8 +20,6 @@ CIV3_HAND_WRITTEN(path_finder_tile_defended);
 CIV3_HAND_WRITTEN(main_screen_redraw_explored_tile);
 CIV3_HAND_WRITTEN(main_screen_show_tile);
 CIV3_HAND_WRITTEN(main_screen_watches_unit_at);
-CIV3_RECOMPILED(unit_animate_strike);
-CIV3_RECOMPILED(unit_play_attack_animation);
 CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(map_direction);
 CIV3_HAND_WRITTEN(game_preferences_for);
@@ -135,7 +133,7 @@ int32_t bombard_direction(Cpu& c, Unit u, int32_t x, int32_t y) {
 	const int32_t screen = Field<int32_t>(c.mem, globals::screen_player);
 	if (type.unit_class() == UnitType::air) {
 		if (static_cast<uint8_t>(call_method(c, civ3_main_screen_watches_unit_at, globals::main_screen, {u32(x), u32(y), u.addr})))
-			call_method(c, civ3_unit_animate_strike, u.addr, {u32(x), u32(y)});
+			direct<animate_strike>(c, u, x, y);
 		if (multiplayer(c)) {
 			if (static_cast<uint8_t>(call(c, civ3_is_multiplayer_host)))
 				call_method(c, civ3_mp_send_air_bombard, globals::mp_object, {u32(u.id()), u32(x), u32(y), u32(direction)});
@@ -152,7 +150,7 @@ int32_t bombard_direction(Cpu& c, Unit u, int32_t x, int32_t y) {
 			call_method(c, civ3_main_screen_show_tile, globals::main_screen, {u32(x), u32(y)});
 			u.unknown_1dc() = 1;
 			const uint32_t facing = call_method(c, civ3_map_direction, globals::unit_art, {u32(x) - u32(u.x()), u32(y) - u32(u.y())});
-			call_method(c, civ3_unit_play_attack_animation, u.addr, {facing});
+			direct<play_attack_animation>(c, u, static_cast<int32_t>(facing));
 			u.unknown_1dc() = 0;
 		}
 	}

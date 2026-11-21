@@ -26,7 +26,6 @@ CIV3_HAND_WRITTEN(unit_moves_left);
 CIV3_HAND_WRITTEN(neighbor_direction);
 CIV3_HAND_WRITTEN(path_finder_find);
 CIV3_HAND_WRITTEN(unit_owner_on_military_map_of);
-CIV3_RECOMPILED(unit_animate_move);
 CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_HAND_WRITTEN(unit_move);
 CIV3_HAND_WRITTEN(map_neighbor_index);
@@ -264,9 +263,7 @@ bool retreat(rc::Cpu& c, Unit u, int32_t direction) {
 			const uint32_t now = platform::timer::milliseconds(c);
 			mp::queue_move(c, u.id(), from_x, from_y, step(), facing, now);
 		} else {
-			call_method(c, civ3_unit_animate_move, u.addr,
-			            {static_cast<uint32_t>(from_x), static_cast<uint32_t>(from_y), static_cast<uint32_t>(step()),
-			             facing, 0});
+			direct<units::animate_move>(c, u, from_x, from_y, step(), facing != 0, false);
 		}
 	}
 	call_method(c, civ3_unit_set_state, u.addr, {0});

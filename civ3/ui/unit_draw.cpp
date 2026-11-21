@@ -41,8 +41,8 @@ CIV3_HAND_WRITTEN(unit_draw_army);
 CIV3_HAND_WRITTEN(unit_draw_still);
 CIV3_HAND_WRITTEN(flc_player_attach);
 CIV3_HAND_WRITTEN(flc_player_decode);
-CIV3_RECOMPILED(unit_draw_health_bar);
 CIV3_HAND_WRITTEN(main_screen_draw_city_site);
+CIV3_HAND_WRITTEN(unit_draw_health_bar);
 
 namespace civ3::ui {
 
@@ -250,9 +250,11 @@ void unit_draw(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t dy, 
 	else
 		method_at(c, depth, civ3_sprite_draw_blended_scaled, sprite(depth + 0x24).addr,
 		          {screen, surface, u32(x - w / 4), u32(y - h / 4), 1, 1, 2, shades, palette});
-	// The health bar, framed for a unit asked to be whose move is not being
-	// animated (Unit::moving, 0x005cc3b1) and that is not 0x24e's: the flag in the low byte of the frame's dword that
-	// holds the palette, the rest of it pushed with it.
+	// The health bar, with its stack's lines for a unit asked to be whose
+	// move is not being animated (Unit::moving, 0x005cc3b1) and that is not
+	// 0x24e's: the flag in the low byte of the frame's dword that holds the
+	// palette, the rest of it pushed with it, as the original's call passes
+	// it, though the bar reads only the flag.
 	const bool framed = (rest & 0xff) && !self.moving() && !self.unknown_24e();
 	const auto tile_size = [&](uint32_t at, bool width) {
 		const bool z = static_cast<uint8_t>(virtual_at(c, at, globals::map, Map::zoomed_slot)) != 0;

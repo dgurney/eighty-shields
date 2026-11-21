@@ -49,7 +49,6 @@ pub const STRIKE_STUBS: &[(i64, &str, Why, i64, bool, &[i64])] = &[
     (0x004023a0, "animation_destruct", Paired, 0, true, &[]),
     (0x00403c70, "animation_complete", Output, 0, true, &[]),
     (0x004059b0, "unit_type_art_stop_sound", Output, 2, true, &[]),
-    (0x005c7e90, "unit_update_strike_sight", World, 2, true, &[]),
     (0x00440b60, "player_roll_to_declare_war", World, 1, true, &[]),
 ];
 pub const SCENARIO_STUBS: &[(i64, &str, Why, i64, bool)] = &[
@@ -914,7 +913,7 @@ fn late_0(t: &mut Tables) {
         (0x005540d0, "message_log_add", Output),
         (0x00537700, "play_sound_effect", Output), (0x0046b9f0, "mp_send_unit_animation", Host),
         (0x005c8180, "unit_play_attack_animation", Output), (0x005babb0, "unit_animate_battle_move", Output),
-        (0x005cd490, "unit_send_animation", Output), (0x004a4b30, "fighter_animate_end", Output),
+        (0x005cd490, "unit_set_network_ready", Output), (0x004a4b30, "fighter_animate_end", Output),
         (0x004a8240, "fighter_animate_start", Output), (0x0056d040, "find_nearest_city", Answer), (0x00471180, "mp_send_battle", Host),
         (0x004748c0, "mp_send_defensive_bombard", Host), (0x005fc420, "surface_construct", Output),
         (0x005fc580, "surface_destruct", Output), (0x005cd300, "unit_leave_group", Model),
@@ -1199,6 +1198,10 @@ fn late_0(t: &mut Tables) {
         (0x00605010, "window_open", Output),
         (0x005564b0, "main_gui_close", Output),
         (0x004f0550, "animator_end_messages", Output),
+        // The animator's frame (animator.cpp): its views, the map renderer's drawing and the screen's
+        // surfaces, which the move's and the battle's slides call between their steps and whose worlds hold
+        // none of; the other callers are the animator's run, wait and play, whose stubs stand for it.
+        (0x004eec40, "animator_update", Output),
         (0x0055a340, "player_civ_formal_name", Answer),
         (0x00610b30, "popup_add_text", Output),
         (0x0061faa0, "text_field_init", Output),

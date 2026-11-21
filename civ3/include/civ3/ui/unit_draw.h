@@ -20,9 +20,18 @@ void unit_draw_army(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t
 // The unit drawn still, centred in `box`.
 void unit_draw_still(rc::Cpu& c, Unit self, uint32_t surface, gaddr<int32_t> box);
 
+// The light of the unit's moves left at (x, y), for the screen's player's.
+void unit_draw_moves_led(rc::Cpu& c, Unit self, uint32_t surface, int32_t x, int32_t y);
+
+// The unit's strength bar at (x, y), its moves' light, and with `stack` the
+// lines of the units stacked with it.
+void unit_draw_health_bar(rc::Cpu& c, Unit self, uint32_t surface, int32_t x, int32_t y, bool stack);
+
 } // namespace civ3::ui
 
 CIV3_NATIVE(thiscall, civ3::ui::unit_frame_rect, unit_frame_rect);
 CIV3_NATIVE(thiscall, civ3::ui::unit_draw, unit_draw);
 CIV3_NATIVE(thiscall, civ3::ui::unit_draw_army, unit_draw_army);
 CIV3_NATIVE(thiscall, civ3::ui::unit_draw_still, unit_draw_still);
+CIV3_NATIVE(thiscall, civ3::ui::unit_draw_moves_led, unit_draw_moves_led);
+CIV3_NATIVE(thiscall, civ3::ui::unit_draw_health_bar, unit_draw_health_bar);

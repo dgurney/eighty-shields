@@ -566,7 +566,7 @@ why = "a worker's job, the map's index of it of the 13 TFRM records, or -1 for n
 lo = 0
 hi = 1
 evidence = [0x005c12db, 0x005cd4a1, 0x005bb9e0, 0x005cd490]
-why = "the network game's flag that the unit may act: unit_init sets 1 (civ3/game/unit.cpp), the sending of an air strike clears it (civ3/game/unit_strikes.cpp, 0x005c12db), unit_send_animation sets its bool argument (0x005cd4a1); nothing else writes it but through the whole unit's copy"
+why = "the network game's flag that the unit may act: unit_init sets 1 (civ3/game/unit.cpp), the sending of an air strike clears it (civ3/game/unit_strikes.cpp, 0x005c12db), unit_set_network_ready sets its bool argument (0x005cd4a1); nothing else writes it but through the whole unit's copy"
 
 ["units[]|spent"]
 lo = 0
@@ -6714,6 +6714,120 @@ why = "the view's x, the animator's view of the unit's tile (animator_place, civ
 lo = -50624
 hi = 46560
 why = "the view's y, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's height in pixels back where the map wraps (animator_update), so main_screen_scroll_to's -39040 to 46560 (its limit) less up to 32 times 362"
+
+["unit_animate_moves_together:s1"]
+lo = -2
+hi = 363
+evidence = [0x005ca47c, 0x005ca5a1, 0x005c9f10]
+why = "a tile of an air combat's flier: unit_animate_air_combat (0x005c9f10, its calls 0x005ca47c and 0x005ca5a1) passes the tiles two back from the combat's (map_wrap_x and map_wrap_y of x and y less twice a neighbour's offset) and those a step on, which a map that does not wrap leaves up to two off either edge of its 16 to 362"
+
+["unit_animate_moves_together:s2"]
+lo = -2
+hi = 363
+evidence = [0x005ca47c, 0x005ca5a1, 0x005c9f10]
+why = "a tile of an air combat's flier: unit_animate_air_combat (0x005c9f10, its calls 0x005ca47c and 0x005ca5a1) passes the tiles two back from the combat's (map_wrap_x and map_wrap_y of x and y less twice a neighbour's offset) and those a step on, which a map that does not wrap leaves up to two off either edge of its 16 to 362"
+
+["unit_animate_moves_together:s3"]
+lo = -2
+hi = 363
+evidence = [0x005ca47c, 0x005ca5a1, 0x005c9f10]
+why = "a tile of an air combat's flier: unit_animate_air_combat (0x005c9f10, its calls 0x005ca47c and 0x005ca5a1) passes the tiles two back from the combat's (map_wrap_x and map_wrap_y of x and y less twice a neighbour's offset) and those a step on, which a map that does not wrap leaves up to two off either edge of its 16 to 362"
+
+["unit_animate_moves_together:s4"]
+lo = -2
+hi = 363
+evidence = [0x005ca47c, 0x005ca5a1, 0x005c9f10]
+why = "a tile of an air combat's flier: unit_animate_air_combat (0x005c9f10, its calls 0x005ca47c and 0x005ca5a1) passes the tiles two back from the combat's (map_wrap_x and map_wrap_y of x and y less twice a neighbour's offset) and those a step on, which a map that does not wrap leaves up to two off either edge of its 16 to 362"
+
+["unit_animate_moves_together:s5"]
+lo = 1
+hi = 8
+evidence = [0x005ca47c, 0x005ca5a1, 0x005ca0d0]
+why = "the fliers' directions: unit_animate_air_combat passes map_direction (0x004066e0) gives neighbor_offset's 1 to 8 of the unit's way, or that less 2 taken round 1 to 8 for the interceptor (0x005ca122)"
+
+["unit_animate_moves_together:s6"]
+lo = 1
+hi = 8
+evidence = [0x005ca47c, 0x005ca5a1, 0x005ca0d0]
+why = "the fliers' directions: unit_animate_air_combat passes map_direction (0x004066e0) gives neighbor_offset's 1 to 8 of the unit's way, or that less 2 taken round 1 to 8 for the interceptor (0x005ca122)"
+
+["unit_animate_moves_together:s7"]
+values = [0, 1]
+evidence = [0x005ca47c, 0x005ca5a1]
+why = "whether each flier follows its step: unit_animate_air_combat passes its animation's holds_art byte (0x005ca45a, 0x005ca57f), which only 0 and 1 are written to"
+
+["unit_animate_moves_together:s8"]
+values = [0, 1]
+evidence = [0x005ca47c, 0x005ca5a1]
+why = "whether each flier follows its step: unit_animate_air_combat passes its animation's holds_art byte (0x005ca454, 0x005ca579), which only 0 and 1 are written to"
+
+["unit_animate_battle_move:s2"]
+values = [1, 9]
+evidence = [0x004a55a9, 0x004a55c1, 0x0046cd74, 0x005bb15d]
+why = "the slide's steps: fighter_fight (0x004a55a9, 0x004a55c1) and the network's queued battle (0x0046cd74) pass 1, unit_animate_move 9 (0x005bb15d)"
+
+["unit_animate_battle_move:s3"]
+values = [1, 100]
+evidence = [0x004a55a9, 0x004a55c1, 0x0046cd74, 0x005bb15d]
+why = "the steps' milliseconds: fighter_fight and the network's queued battle pass 1, unit_animate_move 100, as its fast argument is always 0 (unit_animate_move:s4)"
+
+["unit_animate_strike_flight:s2"]
+lo = 1
+hi = 8
+evidence = [0x005cad08, 0x005caa36]
+why = "the strike's direction: unit_animate_strike (0x005cad08) passes map_direction (0x004066e0) gives neighbor_offset's 1 to 8 of its way (0x005caa36)"
+
+["unit_animate_strike_flight:s4"]
+values = [0, 1]
+evidence = [0x005cad08, 0x005caced]
+why = "whether the unit follows its flight: unit_animate_strike passes its animation's holds_art byte (0x005caced), which only 0 and 1 are written to"
+
+["fighter_animate_face:s2"]
+lo = 1
+hi = 8
+evidence = [0x004a8276, 0x004a826e]
+why = "its one caller, fighter_animate_start (0x004a8276), passes the battle's attack direction (0x004a826e), neighbor_offset's 1 to 8 from the battle's set-up"
+
+["fighter_animate_turn:s2"]
+lo = 1
+hi = 8
+evidence = [0x004a4f3f, 0x004a4f5b, 0x004a4f91, 0x005c8206]
+why = "the direction to face: fighter_animate_face passes the battle's attack and defence directions (0x004a4f3f, 0x004a4f5b, 0x004a4f91), neighbor_offset's 1 to 8, and unit_play_attack_animation its own (0x005c8206, unit_play_attack_animation:s0)"
+
+["unit_play_attack_animation:s0"]
+lo = 1
+hi = 8
+evidence = [0x0046c171, 0x0046c1e6, 0x004a5791, 0x005b550e, 0x005c13c4]
+why = "a bombarder's direction toward its target: its callers pass map_direction (0x004066e0) gives neighbor_offset's 1 to 8 or the battle's defence direction, 1 to 8"
+
+["unit_animate_air_combat:s3"]
+values = [0, 1]
+evidence = [0x004a467a]
+why = "whether the interceptor won: fighter_air_combat (0x004a467a, air_combat.cpp) passes its bool"
+
+["unit_draw_health_bar:s1"]
+lo = -93216
+hi = 120448
+evidence = [0x004c0a43, 0x005cc41d, 0x005cc9eb]
+why = "the bar's x: unit_draw and unit_draw_army (civ3/ui/unit_draw.cpp, 0x005cc41d, 0x005cc9eb) pass the unit's animation's x, halved zoomed out, less the view's x (unit_draw:s1's -97152 to 93120) and a quarter of a tile (32), and the animation's x is a tile's centre, 64 to 362 times 64 plus 64, or up to a tile past either end in a move across the map's seam; city_draw_units (0x004c0a43) passes its icon's place on the screen less 6"
+
+["unit_draw_health_bar:s2"]
+lo = -46624
+hi = 62272
+evidence = [0x004c0a43, 0x005cc41d, 0x005cc9eb]
+why = "the bar's y: unit_draw and unit_draw_army (civ3/ui/unit_draw.cpp, 0x005cc41d, 0x005cc9eb) pass the unit's animation's y, halved zoomed out, less the view's y (unit_draw:s2's -50624 to 46560) and half a tile (32), and the animation's y is a tile's centre, 32 to 362 times 32 plus 32, or up to a tile past either end in a move across the map's seam; city_draw_units (0x004c0a43) passes its icon's place on the screen"
+
+["unit_draw_moves_led:s1"]
+lo = -93220
+hi = 120448
+evidence = [0x005baa52]
+why = "the light's x: unit_draw_health_bar (0x005baa52) passes the middle of its bar, which is its x (unit_draw_health_bar:s1) less 4 for mechanised infantry, plus 6 to 8, less half the light's trimmed width, 6 (interface_art.cpp cuts the lights 6 wide)"
+
+["unit_draw_moves_led:s2"]
+lo = -46676
+hi = 62272
+evidence = [0x005baa52]
+why = "the light's y: unit_draw_health_bar (0x005baa52) passes its bar's top less the light's height, 6 (interface_art.cpp cuts the lights 6 high): its y (unit_draw_health_bar:s2) plus 0x18 less the bar's height, 0x28 at most"
 
 ["unit_draw_army:s1"]
 lo = -97152

@@ -43,6 +43,12 @@
 
 # The inputs' marks, which make_args applies to each state (gen-core's reached.rs).
 
+["fighter_animate_turn:s1"]
+lo = 0
+hi = 0xffffffff
+evidence = [0x004a4f3f, 0x004a4f3b]
+why = "the second unit to turn: fighter_animate_face passes the defender (0x004a4f3b, its call 0x004a4f3f) where both units' types rotate before an attack, else none"
+
 ["text_param_int:s0"]
 values = [0xe]
 evidence = [0x00491f53, 0x00491f55]

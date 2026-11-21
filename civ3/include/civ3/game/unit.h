@@ -119,7 +119,7 @@ struct UnitLayout {
 	uint8_t unknown_250;               // 0x250, 0
 	uint8_t pad6[0x254 - 0x251];
 	int32_t unknown_254;               // 0x254, -1
-	uint8_t network_ready;             // 0x258, a network game's: it may act (unit_orders.cpp) and its attack is animated (animator_draw_units); 1 from init, cleared as its air strike is sent to the others (unit_strikes.cpp), set by unit_send_animation's argument (0x005cd490)
+	uint8_t network_ready;             // 0x258, a network game's: it may act (unit_orders.cpp) and its attack is animated (animator_draw_units); 1 from init, cleared as its air strike is sent to the others (unit_strikes.cpp), set by unit_set_network_ready (0x005cd490)
 	uint8_t spent;                     // 0x259, a cruise missile whose death has played (strike_animations.cpp, 0x005c928e), which the animator no longer gathers (animator_collect_units); 0 from init and spawn
 	uint8_t pad7[0x25c - 0x25a];
 	int32_t screen_rect[4];            // 0x25c, nothing of the constructor's [guess: where it was last drawn]
@@ -680,11 +680,44 @@ void nuke(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 void nuke_intercepted(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t sdi, gaddr<uint8_t> victims);
 void nuke_blast(rc::Cpu& c, Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims);
 void score_kill(rc::Cpu& c, Unit u, Unit loser, bool advancing);
+// The strike's unit's sight taken back from around (x, y), where no unit
+// of its owner's sees the tiles any more (civ3/game/strike_animations.cpp).
+void update_strike_sight(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+// A strike's flight's step toward `direction`, which queues the effect's hit
+// on the way, and a strike's animation on (x, y): its effect, the unit's
+// flight in, and its sight taken back (civ3/game/strike_animations.cpp).
+void animate_strike_flight(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t direction, Animation effect, bool follow);
+void animate_strike(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+// A bombardment's effect on (x, y), a hit's or a miss's.
+void bombard_animation(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool hit);
+// A nuke's blast on (x, y): its drop and death, or a strike's animation.
+void animate_nuke_blast(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+// An interception's animation on (x, y): the SAM's effect and the unit's
+// flight in to its death.
+void animate_interception(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+// Air combat's animation on (x, y) of the unit and its interceptor, which
+// won where `won`.
+void animate_air_combat(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit interceptor, bool won);
 void animate_nuke_launch(rc::Cpu& c, Unit u);
+// A bombarder's attack facing a direction, and the unit's readiness in a
+// network game, which queues a fortified unit's fortifying
+// (civ3/game/fight_animations.cpp).
+void play_attack_animation(rc::Cpu& c, Unit u, int32_t direction);
+void set_network_ready(rc::Cpu& c, Unit u, bool ready);
 void animate_cruise_missile(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 void animate_sdi(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 void animate_air_drop(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 void animate_paradrop(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+// A battle's slide to the tile (x, y) in `steps` steps of `ms` milliseconds,
+// and a step's animation from (x, y) toward `direction`: the animator's
+// with `follow`, else the slide's, quicker where `fast`
+// (civ3/game/move_animations.cpp).
+void animate_battle_move(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t steps, int32_t ms);
+void animate_move(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t direction, bool follow, bool fast);
+// Two units' steps together, each from its (x, y) toward its direction with
+// its follow, the air combat's.
+void animate_moves_together(rc::Cpu& c, Unit u, Unit other, int32_t x, int32_t y, int32_t other_x, int32_t other_y,
+                            int32_t direction, int32_t other_direction, bool follow, bool other_follow);
 int32_t after_win(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t victim);
 // Its owner's sight of the 49 tiles within 3 of it, by what it sees
 // (can_see_tile): added around it, outside a transport, and for each tile
@@ -1033,11 +1066,23 @@ CIV3_NATIVE(thiscall, civ3::units::nuke, unit_nuke);
 CIV3_NATIVE(thiscall, civ3::units::nuke_intercepted, unit_nuke_intercepted);
 CIV3_NATIVE(thiscall, civ3::units::nuke_blast, unit_nuke_blast);
 CIV3_NATIVE(thiscall, civ3::units::score_kill, unit_score_kill);
+CIV3_NATIVE(thiscall, civ3::units::update_strike_sight, unit_update_strike_sight);
+CIV3_NATIVE(thiscall, civ3::units::animate_strike_flight, unit_animate_strike_flight);
+CIV3_NATIVE(thiscall, civ3::units::animate_strike, unit_animate_strike);
+CIV3_NATIVE(thiscall, civ3::units::bombard_animation, unit_bombard_animation);
+CIV3_NATIVE(thiscall, civ3::units::animate_nuke_blast, unit_animate_nuke_blast);
+CIV3_NATIVE(thiscall, civ3::units::animate_interception, unit_animate_interception);
+CIV3_NATIVE(thiscall, civ3::units::animate_air_combat, unit_animate_air_combat);
 CIV3_NATIVE(thiscall, civ3::units::animate_nuke_launch, unit_animate_nuke_launch);
+CIV3_NATIVE(thiscall, civ3::units::play_attack_animation, unit_play_attack_animation);
+CIV3_NATIVE(thiscall, civ3::units::set_network_ready, unit_set_network_ready);
 CIV3_NATIVE(thiscall, civ3::units::animate_cruise_missile, unit_animate_cruise_missile);
 CIV3_NATIVE(thiscall, civ3::units::animate_sdi, unit_animate_sdi);
 CIV3_NATIVE(thiscall, civ3::units::animate_air_drop, unit_animate_air_drop);
 CIV3_NATIVE(thiscall, civ3::units::animate_paradrop, unit_animate_paradrop);
+CIV3_NATIVE(thiscall, civ3::units::animate_battle_move, unit_animate_battle_move);
+CIV3_NATIVE(thiscall, civ3::units::animate_move, unit_animate_move);
+CIV3_NATIVE(thiscall, civ3::units::animate_moves_together, unit_animate_moves_together);
 CIV3_NATIVE(thiscall, civ3::units::after_win, unit_after_win);
 CIV3_NATIVE(thiscall, civ3::units::update_sight, unit_update_sight);
 CIV3_NATIVE(thiscall, civ3::units::attack, unit_attack);

@@ -12,7 +12,6 @@ CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_HAND_WRITTEN(main_screen_watches_unit_at);
-CIV3_RECOMPILED(unit_animate_air_combat);
 CIV3_RECOMPILED(mp_send_unit_action);
 CIV3_RECOMPILED(mp_despawn);
 
@@ -78,7 +77,7 @@ void air_combat(Cpu& c, Fighter f, Unit interceptor, Unit bomber, int32_t x, int
 	if (!multiplayer(c)) {
 		if (static_cast<uint8_t>(call_method(c, civ3_main_screen_watches_unit_at, globals::main_screen,
 		                                           {u32(x), u32(y), bomber.addr})))
-			call_method(c, civ3_unit_animate_air_combat, bomber.addr, {u32(x), u32(y), interceptor.addr, won});
+			direct<units::animate_air_combat>(c, bomber, x, y, interceptor, won);
 		direct<finish_air_combat>(c, f, interceptor, bomber, x, y, won);
 		return;
 	}

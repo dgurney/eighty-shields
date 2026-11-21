@@ -103,6 +103,10 @@ uint32_t animator_message_over(rc::Cpu& c, Animator self, gaddr<const int32_t> r
 // A unit whose move has been animated taken out of `moving`, the later ones
 // moved up (0x004f02c0); its eax as the original leaves it.
 uint32_t animator_drop_unit(rc::Cpu& c, Animator self, uint32_t unit);
+// The moving units' ends at a frame: those whose animations are complete
+// stop moving, the others are put at their targets (0x004eeb60,
+// civ3/game/move_animations.cpp).
+void animator_end_moves(rc::Cpu& c, Animator self);
 // Where an animation's frame goes on the screen, the view's corner at
 // (x, y): its rectangle into `rect` (0x004f0320); its eax, the frame's
 // trimmed height, as the original leaves it.
@@ -176,6 +180,7 @@ CIV3_NATIVE(thiscall, civ3::ui::animator_add_message, animator_add_message);
 CIV3_NATIVE(thiscall, civ3::ui::animator_end_message, animator_end_message);
 CIV3_NATIVE(thiscall, civ3::ui::animator_message_over, animator_message_over);
 CIV3_NATIVE(thiscall, civ3::ui::animator_drop_unit, animator_drop_unit);
+CIV3_NATIVE(thiscall, civ3::ui::animator_end_moves, animator_end_moves);
 CIV3_NATIVE(thiscall, civ3::ui::animator_draw_animation, animator_draw_animation);
 CIV3_NATIVE(thiscall, civ3::ui::map_list_erase, map_list_erase);
 CIV3_NATIVE(thiscall, civ3::ui::animator_place, animator_place);

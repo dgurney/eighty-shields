@@ -17,9 +17,10 @@ namespace civ3::mp {
 // next array's first, as the original's does.
 // The capture's death of the last unit has the entry's dword apart, the
 // attacker's id and the direction it faces set (2, the id, the direction):
-// the others leave all three -1.
+// the others leave all three -1. The attacker's advance's fortifying of the
+// defender sets the entry's byte at 0x1e268 (flag_b), the others clear it.
 void queue_animation(rc::Cpu& c, int32_t unit, int32_t kind, int32_t player, uint32_t time, uint32_t apart = ~0u,
-                     uint32_t by = ~0u, uint32_t facing = ~0u);
+                     uint32_t by = ~0u, uint32_t facing = ~0u, uint8_t flag_b = 0);
 // Queues a unit's move from (x, y) to the neighbour `step` (map_neighbor_index's)
 // facing `direction`, at a time, in the queue of moves, arrays of 0x2000 after
 // the animations': before the first entry with a later time, the entries up to
@@ -27,7 +28,9 @@ void queue_animation(rc::Cpu& c, int32_t unit, int32_t kind, int32_t player, uin
 // queue as changed.
 void queue_move(rc::Cpu& c, int32_t unit, int32_t x, int32_t y, int32_t step, uint8_t direction, uint32_t time);
 // Whether the queue of moves holds an entry of the unit of an id, as the
-// unit's move asks: all of its 0x2000 entries, used or not.
+// unit's move asks: all of its 0x2000 entries, used or not; and the same of
+// the queue of animations.
 bool move_queued(const rc::Cpu& c, int32_t unit);
+bool animation_queued(const rc::Cpu& c, int32_t unit);
 
 } // namespace civ3::mp

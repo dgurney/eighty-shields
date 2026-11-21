@@ -93,6 +93,15 @@ Unit defensive_bombarder(rc::Cpu& c, Fighter f, Unit attacker, Unit defender);
 // preferences show no battles of a unit's class. The debug bits that reveal
 // the map are cleared first in a network game.
 bool shows_battle(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, bool always);
+// A battle's animations (civ3/game/fight_animations.cpp): two units' turn
+// toward a direction, one of them none; the two facing each other; the
+// attacker's advance toward the defender; the battle's start of either; and
+// the attacker's return to its tile.
+void animate_turn(rc::Cpu& c, Fighter f, Unit first, Unit second, int32_t direction);
+void animate_face(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, int32_t direction);
+void animate_advance(rc::Cpu& c, Fighter f, Unit attacker, Unit defender);
+void animate_start(rc::Cpu& c, Fighter f, Unit attacker, Unit defender);
+void animate_end(rc::Cpu& c, Fighter f, Unit u);
 // The zone of control's free attack on a unit that moves from one tile to a
 // neighbouring one (civ3/game/zone_of_control.cpp): of the enemy units it
 // sees next to both tiles, of its own class, the strongest that exerts a
@@ -191,6 +200,11 @@ CIV3_NATIVE(thiscall, civ3::fighter::odds, fighter_odds);
 CIV3_NATIVE(thiscall, civ3::fighter::can_defend, fighter_can_defend);
 CIV3_NATIVE(thiscall, civ3::fighter::defensive_bombarder, fighter_defensive_bombarder);
 CIV3_NATIVE(thiscall, civ3::fighter::shows_battle, fighter_shows_battle);
+CIV3_NATIVE(thiscall, civ3::fighter::animate_turn, fighter_animate_turn);
+CIV3_NATIVE(thiscall, civ3::fighter::animate_face, fighter_animate_face);
+CIV3_NATIVE(thiscall, civ3::fighter::animate_advance, fighter_animate_advance);
+CIV3_NATIVE(thiscall, civ3::fighter::animate_start, fighter_animate_start);
+CIV3_NATIVE(thiscall, civ3::fighter::animate_end, fighter_animate_end);
 CIV3_NATIVE(thiscall, civ3::fighter::choose_defender, fighter_choose_defender);
 CIV3_NATIVE(thiscall, civ3::fighter::bombard_defender, fighter_bombard_defender);
 CIV3_NATIVE(thiscall, civ3::fighter::air_bombard_targets, fighter_air_bombard_targets);

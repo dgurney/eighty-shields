@@ -20,7 +20,6 @@ CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(popup_show);
-CIV3_RECOMPILED(unit_animate_nuke_blast);
 CIV3_HAND_WRITTEN(main_screen_watches_unit_at);
 CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
 CIV3_HAND_WRITTEN(unit_despawn);
@@ -169,7 +168,7 @@ void nuke(Cpu& c, Unit u, int32_t x, int32_t y) {
 	detach(c, u);
 	if (watches(c, u, x, y)) {
 		if (intercepted) direct<animate_sdi>(c, u, x, y);
-		else call_method(c, civ3_unit_animate_nuke_blast, u.addr, {u32(x), u32(y)});
+		else direct<animate_nuke_blast>(c, u, x, y);
 	}
 	if (ours_to_send(c, u))
 		call_method(c, civ3_mp_send_nuke, globals::mp_object, {u32(u.id()), u32(x), u32(y), u32(sdi), globals::nuke_victims, u32(roll)});
@@ -205,7 +204,7 @@ void nuke_intercepted(Cpu& c, Unit u, int32_t x, int32_t y, int32_t sdi, gaddr<u
 void nuke_blast(Cpu& c, Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
 	if (!multiplayer(c)) {
 		detach(c, u);
-		if (watches(c, u, x, y)) call_method(c, civ3_unit_animate_nuke_blast, u.addr, {u32(x), u32(y)});
+		if (watches(c, u, x, y)) direct<animate_nuke_blast>(c, u, x, y);
 		remove_unit(c, u);
 	} else if (ours_to_send(c, u)) {
 		remove_unit(c, u);

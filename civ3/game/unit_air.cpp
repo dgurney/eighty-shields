@@ -49,8 +49,6 @@ CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(city_air_defence);
 CIV3_HAND_WRITTEN(city_has_improvements);
 CIV3_HAND_WRITTEN(path_finder_in_range);
-CIV3_RECOMPILED(unit_animate_interception);
-CIV3_RECOMPILED(unit_animate_strike);
 CIV3_HAND_WRITTEN(unit_animate_air_drop);
 CIV3_HAND_WRITTEN(unit_animate_paradrop);
 CIV3_HAND_WRITTEN(int_vector_resize);
@@ -530,7 +528,7 @@ void precision_strike(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	if (direct_at<try_flying_over_tile>(c, depth, u, x, y)) return;
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_main_screen_watches_unit_at, globals::main_screen,
 	                                  {u32(x), u32(y), u.addr})))
-		method_at(c, depth, civ3_unit_animate_strike, u.addr, {u32(x), u32(y)});
+		direct_at<animate_strike>(c, depth, u, x, y);
 	const auto bombard = [&] {
 		const bool buildings = static_cast<uint8_t>(method_at(c, depth, civ3_city_has_improvements, city.addr)) != 0;
 		direct_at<fighter::bombard_city>(c, depth, the_fighter(c), u, city, buildings ? 1 : 0, 0);
@@ -566,7 +564,7 @@ bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		}
 		const bool seen = screen_sees(c, depth, x, y) &&
 		                  direct_at<is_visible_to>(c, depth, u, screen_player(c), 1);
-		if (seen || shows_all(c, depth)) method_at(c, depth, civ3_unit_animate_interception, u.addr, {u32(x), u32(y)});
+		if (seen || shows_all(c, depth)) direct_at<animate_interception>(c, depth, u, x, y);
 		if (u.owner() == screen_player(c))
 			method_at(c, depth, civ3_main_screen_map_message, globals::main_screen, {u32(x), u32(y), key, 0});
 		if (multiplayer(c, depth))

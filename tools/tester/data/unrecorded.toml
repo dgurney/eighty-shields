@@ -29,6 +29,14 @@
 
 # Network games: the sends of a move to the other players.
 
+[unit_set_network_ready]
+why = "the unit's readiness in a network game: fighter_fight calls it only in a network game's battle (is_multiplayer, 0x00499fe0: its battles of a player's own units, its rounds and its deaths, fight.cpp), unit_attack only in one (unit_move.cpp's attack, 0x005b62ef), and the rest are the network layer's handlers of the other players' messages (0x00469b70, 0x00478ac0, 0x0047a440); no session plays a network game"
+evidence = [0x00469f32, 0x00469f51, 0x0046a072, 0x0046a083, 0x0046a0b6, 0x0046a0f1, 0x00478b1e, 0x0047a49e, 0x004a566e, 0x004a5921, 0x004a592b, 0x004a5f54, 0x004a5f5e, 0x004a6676, 0x004a6680, 0x004a69eb, 0x004a69f5, 0x004a716a, 0x004a7174, 0x005b62ef, 0x00499fe0]
+
+[civilization_get_traits]
+why = "slot 0x04 of both civilizations' vtables (the base's, 0x00665460, and the scenario's, 0x0066ea28), its only ways in: the game's readers of a civilization's traits take its field or its has_trait (slot 0x00), and none of the game's code calls slot 0x04"
+evidence = [0x00665460, 0x0066ea28]
+
 [mp_send_accept_deal]
 why = "sends the player's move to the other players of a network game: diplomacy_form_handle_left_click calls it only where is_multiplayer (0x00499fe0) says the game is one, for an accepted deal with a human player (diplomacy_form_other_is_person, 0x0051cad0) in a game that is not hot-seat (game_is_offline_mp, 0x0051c7f0); no session plays a network game"
 evidence = [0x0050b6ab, 0x0051c7f0, 0x0051cad0]

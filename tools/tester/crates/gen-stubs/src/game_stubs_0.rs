@@ -452,7 +452,7 @@ fn game_stubs_0_2(t: &mut Tables) {
     // constructs on its stack, whose address the log has as a stack's.
     t.game("unit_play_attack_animation", g(1, rl(&["ret 4"])).this().game());
     t.game("unit_animate_battle_move", g(4, rl(&["ret 16"])).this().game());
-    t.game("unit_send_animation", g(1, rl(&["ret 4"])).this().game());
+    t.game("unit_set_network_ready", g(1, rl(&["ret 4"])).this().game());
     t.game("fighter_animate_end", g(1, rl(&["ret 4"])).this().game());
     t.game("fighter_animate_start", g(2, rl(&["ret 8"])).this().game());
     // The nearest city: none, or the world's (NEAREST_CITY), as the queue's

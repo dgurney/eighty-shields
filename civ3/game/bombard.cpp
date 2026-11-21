@@ -22,7 +22,6 @@
 
 CIV3_HAND_WRITTEN(map_river_defence_bonus);
 CIV3_HAND_WRITTEN(player_count_aggression);
-CIV3_RECOMPILED(unit_bombard_animation);
 CIV3_HAND_WRITTEN(unit_fortification_bonus);
 CIV3_HAND_WRITTEN(unit_can_pillage);
 CIV3_HAND_WRITTEN(unit_destroy_tile_improvements);
@@ -122,8 +121,7 @@ void aggression(Cpu& c, int32_t attacker, int32_t victim) {
 	civ3::call_method(c, civ3_player_count_aggression, player_of(attacker), {static_cast<uint32_t>(victim), 1});
 }
 void animate(Cpu& c, const Unit& u, int32_t x, int32_t y, bool hit) {
-	civ3::call_method(c, civ3_unit_bombard_animation, u.addr,
-	                  {static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(hit)});
+	civ3::direct<civ3::units::bombard_animation>(c, u, x, y, hit);
 }
 void message(Cpu& c, int32_t x, int32_t y, uint32_t key) {
 	civ3::call_method(c, civ3_main_screen_map_message, civ3::globals::main_screen,

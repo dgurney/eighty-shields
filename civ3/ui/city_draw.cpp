@@ -15,12 +15,12 @@
 #include "civ3/override.h"
 #include "civ3/ui/advisor_military_text.h"
 #include "civ3/ui/city_form.h"
+#include "civ3/ui/unit_draw.h"
 
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(citizen_head_sprite);
 CIV3_HAND_WRITTEN(race_player);
 CIV3_HAND_WRITTEN(unit_is_leader);
-CIV3_RECOMPILED(unit_draw_health_bar);
 
 namespace civ3::ui {
 
@@ -201,7 +201,7 @@ bool city_draw_units(rc::Cpu& c, City self, uint32_t surface, UiRect rect, int32
 				if (polices) method_at(c, depth, civ3_sprite_draw, globals::happy_icon, {surface, u32(left + 10), u32(top - 10), 0});
 				recolour_icon(c, depth, player_palette(c, player(c, self.owner()).colour()), icon, colours);
 				method_at(c, depth, civ3_sprite_draw, icon.addr, {surface, u32(left), u32(top), 0});
-				if (!compact) method_at(c, depth, civ3_unit_draw_health_bar, unit.addr, {surface, u32(left - 6), u32(top), 0});
+				if (!compact) direct_at<unit_draw_health_bar>(c, depth, unit, surface, left - 6, top, false);
 				Field<uint8_t>(c.mem, globals::temp_str) = 0;
 				at += 0x20;
 			}

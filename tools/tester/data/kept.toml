@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "6e30cc05741aa9ad54131321a94731adfa94d853a7c30a64c4cd04f2d7e4e989" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "5e8168544684b930657608593c0632523befbc694678182d35c764b123fff7a6" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -177,6 +177,7 @@ animator_draw_units = { frame = [], registers = [] }
 animator_drop_unit = { frame = [], registers = [] }
 animator_end_message = { frame = [], registers = [] }
 animator_end_messages = { frame = [], registers = [] }
+animator_end_moves = { frame = [], registers = [] }
 animator_forget_unit = { frame = [], registers = [] }
 animator_init = { frame = [], registers = [] }
 animator_load_cursor = { frame = [], registers = [] }
@@ -783,6 +784,7 @@ civilization_get_leader_name = { frame = [], registers = [] }
 civilization_get_leader_title = { frame = [], registers = [] }
 civilization_get_name = { frame = [], registers = [] }
 civilization_get_noun = { frame = [], registers = [] }
+civilization_get_traits = { frame = [], registers = [] }
 civilization_has_trait = { frame = [], registers = [] }
 civilization_text_color = { frame = [], registers = [] }
 civilopedia_building_construct = { frame = [], registers = [] }
@@ -1408,6 +1410,11 @@ fflush = { frame = [], registers = [] }
 fgets = { frame = [], registers = [] }
 fighter_air_bombard_targets = { frame = [], registers = [] }
 fighter_air_combat = { frame = [], registers = [] }
+fighter_animate_advance = { frame = [], registers = [] }
+fighter_animate_end = { frame = [], registers = [] }
+fighter_animate_face = { frame = [], registers = [] }
+fighter_animate_start = { frame = [], registers = [] }
+fighter_animate_turn = { frame = [], registers = [] }
 fighter_apply_zone_of_control = { frame = [], registers = [] }
 fighter_begin = { frame = [], registers = [] }
 fighter_begin_against = { frame = [], registers = [] }
@@ -2505,7 +2512,7 @@ map_world_read = { frame = [], registers = [] }
 map_world_record_size = { frame = [], registers = [] }
 map_world_write = { frame = [], registers = [] }
 map_wrap_x = { frame = [], registers = [] }
-map_wrap_y = { frame = [], registers = ["ecx[16:31]", "edx[16:31]"] }
+map_wrap_y = { frame = [], registers = ["ecx[16:31]"] }
 map_zoomed_slot = { frame = [], registers = [] }
 mapped_file_close = { frame = [], registers = [] }
 mapped_file_construct = { frame = [], registers = [] }
@@ -4567,11 +4574,19 @@ unit_air_recon = { frame = [], registers = [] }
 unit_airdrop = { frame = [], registers = [] }
 unit_airdrop_passengers = { frame = [], registers = [] }
 unit_airlift = { frame = [], registers = [] }
+unit_animate_air_combat = { frame = [], registers = [] }
 unit_animate_air_drop = { frame = [], registers = [] }
+unit_animate_battle_move = { frame = [], registers = [] }
 unit_animate_cruise_missile = { frame = [], registers = [] }
+unit_animate_interception = { frame = [], registers = [] }
+unit_animate_move = { frame = [], registers = [] }
+unit_animate_moves_together = { frame = [], registers = [] }
+unit_animate_nuke_blast = { frame = [], registers = [] }
 unit_animate_nuke_launch = { frame = [], registers = [] }
 unit_animate_paradrop = { frame = [], registers = [] }
 unit_animate_sdi = { frame = [], registers = [] }
+unit_animate_strike = { frame = [], registers = [] }
+unit_animate_strike_flight = { frame = [], registers = [] }
 unit_animation_path = { frame = [], registers = [] }
 unit_animation_release = { frame = [], registers = [] }
 unit_army_bonus = { frame = [], registers = [] }
@@ -4612,6 +4627,7 @@ unit_base_construct = { frame = [], registers = [] }
 unit_base_delete = { frame = [], registers = [] }
 unit_base_delete_from_item = { frame = [], registers = [] }
 unit_base_destruct = { frame = [], registers = [] }
+unit_bombard_animation = { frame = [], registers = [] }
 unit_bombard_direction = { frame = [], registers = [] }
 unit_bombard_may_hit = { frame = [], registers = [] }
 unit_bombard_tile = { frame = [], registers = [] }
@@ -4668,6 +4684,8 @@ unit_disembark = { frame = [], registers = [] }
 unit_disembark_passengers = { frame = [], registers = [] }
 unit_draw = { frame = [], registers = [] }
 unit_draw_army = { frame = [], registers = [] }
+unit_draw_health_bar = { frame = [], registers = [] }
+unit_draw_moves_led = { frame = [], registers = [] }
 unit_draw_still = { frame = [], registers = [] }
 unit_escort_released = { frame = [], registers = [] }
 unit_escort_strength = { frame = [], registers = [] }
@@ -4751,6 +4769,7 @@ unit_oval_zoomed_out_sprite_destroy = { frame = [], registers = [] }
 unit_oval_zoomed_out_sprite_initialize = { frame = [], registers = [] }
 unit_owner_on_military_map_of = { frame = [], registers = [] }
 unit_owner_seen_by = { frame = [], registers = [] }
+unit_play_attack_animation = { frame = [], registers = [] }
 unit_pop_next_move = { frame = [], registers = [] }
 unit_precision_strike = { frame = [], registers = [] }
 unit_prepare_bombard = { frame = [], registers = [] }
@@ -4791,6 +4810,7 @@ unit_select_transport = { frame = [], registers = [] }
 unit_set_escortee = { frame = [], registers = [] }
 unit_set_leader_kind = { frame = [], registers = [] }
 unit_set_moving = { frame = [], registers = [] }
+unit_set_network_ready = { frame = [], registers = [] }
 unit_set_state = { frame = [], registers = [] }
 unit_set_target = { frame = [], registers = [] }
 unit_set_worker_animation = { frame = [], registers = [] }
@@ -4837,6 +4857,7 @@ unit_type_write = { frame = [], registers = [] }
 unit_types_read = { frame = [], registers = [] }
 unit_types_resize = { frame = [], registers = [] }
 unit_update_sight = { frame = [], registers = [] }
+unit_update_strike_sight = { frame = [], registers = [] }
 unit_upgrade = { frame = [], registers = [] }
 unit_upgrade_cost = { frame = [], registers = [] }
 unit_upgrade_type = { frame = [], registers = [] }

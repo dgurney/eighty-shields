@@ -26,11 +26,6 @@
 CIV3_HAND_WRITTEN(player_count_aggression);
 CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_HAND_WRITTEN(unit_despawn);
-CIV3_RECOMPILED(unit_play_attack_animation);
-CIV3_RECOMPILED(unit_animate_battle_move);
-CIV3_RECOMPILED(unit_send_animation);
-CIV3_RECOMPILED(fighter_animate_end);
-CIV3_RECOMPILED(fighter_animate_start);
 CIV3_HAND_WRITTEN(main_screen_unit_on_screen);
 CIV3_HAND_WRITTEN(main_screen_show_tile);
 CIV3_HAND_WRITTEN(animator_collect_units);
@@ -126,10 +121,8 @@ struct Battle {
 	// The animation's next kind (set through a function that the tile's
 	// set_resource shares, which writes the field).
 	static void set_kind(const Unit& u, int32_t kind) { u.animation().queued_kind() = kind; }
-	void animate_end(const Unit& u) { civ3::method_at(c, depth, civ3_fighter_animate_end, f.addr, {u.addr}); }
-	void send_animation(const Unit& u, bool now) {
-		civ3::method_at(c, depth, civ3_unit_send_animation, u.addr, {static_cast<uint32_t>(now)});
-	}
+	void animate_end(const Unit& u) { civ3::direct_at<civ3::fighter::animate_end>(c, depth, f, u); }
+	void set_ready(const Unit& u, bool ready) { civ3::direct_at<civ3::units::set_network_ready>(c, depth, u, ready); }
 	// The unit a network game's battle pairs with another [guess], by its id
 	// at 0x248, which the original keeps in an object of the unit's at 0x22c.
 	static void set_opponent(const Unit& u, const Unit& other) { u.opponent() = other ? other.id().get() : -1; }
@@ -212,8 +205,8 @@ struct Battle {
 	void forget(const Unit& a, const Unit& d) {
 		set_opponent(a, Unit{c, 0});
 		set_opponent(d, Unit{c, 0});
-		send_animation(a, true);
-		send_animation(d, true);
+		set_ready(a, true);
+		set_ready(d, true);
 	}
 	// The animation's end of the winner of an army's member's death, where
 	// the loser's tile still has units of the kind the battle counts.
@@ -271,12 +264,8 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 			call_at(c, depth, civ3_play_sound_effect, {battle_sound});
 		}
 		if (b.multiplayer()) {
-			method_at(c, depth, civ3_unit_animate_battle_move, b.att().addr,
-			          {static_cast<uint32_t>(f.attacker_x().get()), static_cast<uint32_t>(f.attacker_y().get()), 1, 1});
-			if (b.def())
-				method_at(c, depth, civ3_unit_animate_battle_move, b.def().addr,
-				          {static_cast<uint32_t>(f.defender_x().get()), static_cast<uint32_t>(f.defender_y().get()), 1,
-				           1});
+			direct_at<units::animate_battle_move>(c, depth, b.att(), f.attacker_x().get(), f.attacker_y().get(), 1, 1);
+			if (b.def()) direct_at<units::animate_battle_move>(c, depth, b.def(), f.defender_x().get(), f.defender_y().get(), 1, 1);
 		}
 	}
 
@@ -292,7 +281,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 			    owner == b.def().owner() && static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer_host)))
 				method_at(c, depth, civ3_mp_send_battle, globals::mp_object,
 				          {b.att().addr, static_cast<uint32_t>(direction)});
-			b.send_animation(b.att(), true);
+			b.set_ready(b.att(), true);
 			return end(false);
 		}
 	}
@@ -325,8 +314,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 				bombarder.unknown_1dc() = 1;
 				b.collect_units();
 				if (b.sees(b.att(), b.def()))
-					method_at(c, depth, civ3_unit_play_attack_animation, bombarder.addr,
-					          {static_cast<uint32_t>(f.defence_direction().get())});
+					direct_at<units::play_attack_animation>(c, depth, bombarder, f.defence_direction().get());
 				else
 					b.sleep(no_animation);
 				bombarder.unknown_1dc() = 0;
@@ -373,8 +361,8 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 			done = true;
 			Battle::set_opponent(b.att(), b.def());
 			Battle::set_opponent(b.def(), b.att());
-			b.send_animation(b.att(), false);
-			b.send_animation(b.def(), false);
+			b.set_ready(b.att(), false);
+			b.set_ready(b.def(), false);
 		}
 		bool changed = false;
 		const Unit next_fighting = direct_at<units::army_fighter>(c, depth, b.att(), attacker_hit_points, 1u);
@@ -412,7 +400,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 				fighting = next_fighting;
 			}
 			if (b.shows() && began) {
-				method_at(c, depth, civ3_fighter_animate_start, f.addr, {fighting.addr, defending.addr});
+				direct_at<animate_start>(c, depth, f, fighting, defending);
 				started = true;
 			}
 			odds_ = direct_at<odds>(c, depth, f, fighting, defending, false, false);

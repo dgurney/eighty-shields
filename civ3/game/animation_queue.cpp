@@ -48,7 +48,7 @@ void put(rc::Cpu& c, const Array a, uint32_t i, uint32_t v) {
 } // namespace
 
 void queue_animation(rc::Cpu& c, int32_t unit, int32_t kind, int32_t player, uint32_t now, uint32_t apart, uint32_t by,
-                     uint32_t facing) {
+                     uint32_t facing, uint8_t flag_b_value) {
 	uint32_t count = 0;
 	for (uint32_t i = 0; i < entries; ++i)
 		if (rc::rd32(c.mem, at(times, i, 4))) count = i + 1;
@@ -59,7 +59,7 @@ void queue_animation(rc::Cpu& c, int32_t unit, int32_t kind, int32_t player, uin
 			for (const Array a : moved) move_up(c, a, j);
 	}
 	const uint32_t values[] = {static_cast<uint32_t>(unit), static_cast<uint32_t>(kind), static_cast<uint32_t>(player),
-	                           0, 0, by, facing, 0, now, ~0u};
+	                           0, flag_b_value, by, facing, 0, now, ~0u};
 	for (size_t k = 0; k < std::size(moved); ++k) {
 		put(c, moved[k], i, values[k]);
 		if (moved[k].offset == flag_b) rc::wr32(c.mem, at(unmoved, i, 4), apart);
@@ -92,6 +92,12 @@ void queue_move(rc::Cpu& c, int32_t unit, int32_t x, int32_t y, int32_t step, ui
 bool move_queued(const rc::Cpu& c, int32_t unit) {
 	for (uint32_t i = 0; i < entries; ++i)
 		if (rc::rd32(c.mem, at(moves[0].offset, i, 4)) == static_cast<uint32_t>(unit)) return true;
+	return false;
+}
+
+bool animation_queued(const rc::Cpu& c, int32_t unit) {
+	for (uint32_t i = 0; i < entries; ++i)
+		if (rc::rd32(c.mem, at(moved[0].offset, i, 4)) == static_cast<uint32_t>(unit)) return true;
 	return false;
 }
 

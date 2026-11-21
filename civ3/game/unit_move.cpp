@@ -41,12 +41,10 @@ CIV3_HAND_WRITTEN(unit_escorters_next);
 CIV3_HAND_WRITTEN(unit_next_escorter);
 CIV3_HAND_WRITTEN(unit_holders_toward);
 CIV3_HAND_WRITTEN(unit_leave_group);
-CIV3_RECOMPILED(unit_send_animation);
 CIV3_HAND_WRITTEN(unit_choose_stealth_target);
 CIV3_HAND_WRITTEN(unit_disembark);
 CIV3_HAND_WRITTEN(unit_disembark_passengers);
 CIV3_HAND_WRITTEN(unit_add_to_army);
-CIV3_RECOMPILED(unit_animate_move);
 CIV3_HAND_WRITTEN(unit_owner_on_military_map_of);
 CIV3_RECOMPILED(mp_send_leave_group);
 CIV3_RECOMPILED(mp_send_war);
@@ -559,7 +557,7 @@ int32_t attack(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player, int32_t
 		u.unknown_234() = x;
 		u.unknown_238() = y;
 		u.unknown_254() = player;
-		method_at(c, depth, civ3_unit_send_animation, u.addr, {0});
+		direct_at<set_network_ready>(c, depth, u, false);
 		if (human(c, u.owner()))
 			method_at(c, depth, civ3_unit_id_list_append, globals::mp_attacks, {u32(u.id())});
 		else if (static_cast<uint8_t>(method_at(c, depth, civ3_is_multiplayer_host, globals::mp_host)))
@@ -921,7 +919,7 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 			method_at(c, depth, civ3_animator_collect_units, globals::animator);
 			if (!free) {
 				if (!multiplayer(c, depth))
-					method_at(c, depth, civ3_unit_animate_move, u.addr, {u32(x), u32(y), u32(direction), follow, 0});
+					direct_at<units::animate_move>(c, depth, u, x, y, direction, (follow & 0xff) != 0, false);
 				else
 					mp::queue_move(c, u.id(), x, y, direction, static_cast<uint8_t>(follow),
 					               civ3::platform_at<platform::timer::milliseconds>(c, depth));

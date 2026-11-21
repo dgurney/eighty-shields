@@ -48,7 +48,6 @@ CIV3_RECOMPILED(mp_send_city);
 CIV3_RECOMPILED(mp_send_city_owner);
 CIV3_RECOMPILED(mp_send_city_name);
 CIV3_RECOMPILED(mp_unlock_technology);
-CIV3_RECOMPILED(unit_bombard_animation);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(race_player);
 CIV3_HAND_WRITTEN(replay_add);
@@ -63,7 +62,6 @@ CIV3_RECOMPILED(mp_send_capture);
 CIV3_RECOMPILED(mp_send_pillage);
 CIV3_HAND_WRITTEN(map_territory_near);
 CIV3_HAND_WRITTEN(main_screen_watches_unit_at);
-CIV3_RECOMPILED(unit_animate_strike);
 CIV3_RECOMPILED(unit_play_attack_animation);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(player_spawn_at_capital);
@@ -592,7 +590,7 @@ void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int3
 		method_at(c, depth, civ3_main_screen_map_message, globals::main_screen, {u32(x), u32(y), key, 1});
 	};
 	if (bombard && !direct_at<fighter::bombard_roll>(c, depth, the_fighter(c), u, x, y)) {
-		method_at(c, depth, civ3_unit_bombard_animation, u.addr, {u32(x), u32(y), 0});
+		direct_at<bombard_animation>(c, depth, u, x, y, false);
 		if (u.owner() != screen_player(c) && player != screen_player(c)) return;
 		const bool own = u.owner() == screen_player(c);
 		if (type_of(c, u.type()).unit_class() == air)
@@ -628,7 +626,7 @@ void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int3
 	const int32_t owner_id = of_player<int32_t>(c, globals::players_id, u.owner());
 	if (tile_there(c, depth, x, y).explored() & bit(owner_id))
 		direct_at<players::reveal_tile>(c, depth, player_of(c, u.owner()), x, y);
-	method_at(c, depth, civ3_unit_bombard_animation, u.addr, {u32(x), u32(y), 1});
+	direct_at<bombard_animation>(c, depth, u, x, y, true);
 	if ((u.owner() == screen_player(c) || player == screen_player(c)) && bombard) {
 		const bool own = u.owner() == screen_player(c);
 		if (type_of(c, u.type()).unit_class() == air)
@@ -675,7 +673,7 @@ void attack_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool bombard) {
 	if (kind == air && direct_at<try_flying_over_tile>(c, depth, u, x, y)) return;
 	if (kind == air) {
 		if (static_cast<uint8_t>(method_at(c, depth, civ3_main_screen_watches_unit_at, globals::main_screen, {u32(x), u32(y), u.addr})))
-			method_at(c, depth, civ3_unit_animate_strike, u.addr, {u32(x), u32(y)});
+			direct_at<animate_strike>(c, depth, u, x, y);
 	} else {
 		const int32_t screen = screen_player(c);
 		const Game game = the_game(c);
@@ -702,7 +700,7 @@ void attack_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool bombard) {
 			u.moves_used() = plus(u.moves_used(), Field<int32_t>(c.mem, globals::scenario_road_movement_rate));
 	}
 	if (!(tile_call(c, depth, t, Tile::get_overlays, {0}) & pillaged)) {
-		method_at(c, depth, civ3_unit_bombard_animation, u.addr, {u32(x), u32(y), 0});
+		direct_at<bombard_animation>(c, depth, u, x, y, false);
 		return;
 	}
 	if (!multiplayer(c, depth)) {

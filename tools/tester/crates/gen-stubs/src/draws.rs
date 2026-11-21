@@ -101,16 +101,20 @@ const AI_RAND: &str = "a unit's AI's move by its strategy (ai_units.cpp): the an
 /// The rand draws of an animation that only runs the animator and polls the network: its run's and wait's screen
 /// shake (SHAKE) and the network's poll (POLL).
 const SHAKE_OR_POLL: &str = "rand only through the animator's screen_shake (0x004f0660), behind the animator's shaking \
-                             byte that only 0 is written to (0x004ee88a, 0x004eeaf1), and the network's poll (mp_poll, \
-                             0x00495a70), which draws only while it applies another player's message";
+                             byte, which only a nuke's blast sets, around its unit's death (0x005c97ee to 0x005c981c), and \
+                             the network's poll (mp_poll, 0x00495a70), which draws only while it applies another player's \
+                             message";
 
 /// The draws that the animator's shake would make: screen_shake (0x004f0660) runs only where
 /// the animator's `shaking` byte (0x1919) is set (animator_update, 0x004ef370 and 0x004ef388),
-/// which nothing sets: its only writes store 0 (0x004ee88a, the constructor's, and 0x004eeaf1,
-/// animator_reset's), and the animator is a global (0x00a268b8) that no other code writes
-/// through.
+/// which only a nuke's blast sets, toggling it before its unit's death plays and back after
+/// (0x005c97ee, 0x005c981c, strike_animations.cpp's animate_nuke_blast); its other writes
+/// store 0 (0x004ee88a, the constructor's, and 0x004eeaf1, animator_reset's), and the animator
+/// is a global (0x00a268b8) that no other code writes through. None of these stubs runs
+/// within the blast's.
 const SHAKE: &str = "rand only through screen_shake (0x004f0660), behind the animator's shaking byte (+0x1919: \
-                     0x004ef370, 0x004ef388), whose only writes store 0 (0x004ee88a, 0x004eeaf1)";
+                     0x004ef370, 0x004ef388), which only a nuke's blast sets, around its unit's death (0x005c97ee to \
+                     0x005c981c), and none of these runs within it; its other writes store 0 (0x004ee88a, 0x004eeaf1)";
 
 pub const DRAWS: &[Draw] = &[
     // The diplomacy screen and the AI's meetings, which open it.
@@ -285,6 +289,10 @@ pub const DRAWS: &[Draw] = &[
     d("animator_run", "rand", Never, SHAKE_OR_POLL),
     d("animator_wait", "rand", Never, SHAKE_OR_POLL),
     d("unit_animate_battle_move", "rand", Never, SHAKE_OR_POLL),
+    // The network's poll itself, which the step's animation calls while it waits for the animator in a network game.
+    d("mp_poll", "rand", Never,
+        "rand only while it applies a message of another player's from the session (0x00468b70's loop on 0x0047b470, \
+         a war's leader's title through 0x0046cf40): the platform's, and none arriving is a state a game reaches"),
     d("unit_animate_move", "rand", Never, SHAKE_OR_POLL),
     d("unit_load", "rand", Never, SHAKE_OR_POLL),
     d("unit_disembark_passengers", "rand", Never, SHAKE_OR_POLL),
@@ -304,7 +312,10 @@ pub const DRAWS: &[Draw] = &[
          the animator"),
     d("unit_animate_nuke_blast", "rand", Bit(RAND_BIT, 1),
         "the strike's animation (unit_animate_strike, 0x005c94da: animation_construct's one draw) where the unit's \
-         art has no launch (animation_has_launch, 0x004033f0), the art's, which no world loads"),
+         art has no drop (animation_has_drop, 0x00403410, asked at 0x005c94c5); with one, the screen's shake while \
+         the unit's death plays (screen_shake, 0x004f0660, behind the shaking byte it sets at 0x005c97ee), where the \
+         preferences show strikes (game_preferences_for's 0x400, an answer) and the art is loaded: the art's, which \
+         no world loads"),
     d("unit_bombard_animation", "rand", Bit(RAND_BIT, 4),
         "four draws where it shows the bombard (0x005cb0cc to 0x005cb0ff: its animation's constructor, \
          animation_construct's, and three of its own): where the player's preferences show the animation \

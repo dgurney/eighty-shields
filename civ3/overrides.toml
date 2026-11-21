@@ -141,6 +141,11 @@ str_new_military_leader = { address = 0x0072f070, size = 13 }
 str_prince_enslave = { address = 0x0072f060, size = 15 }
 str_normal_enslave = { address = 0x0072f050, size = 13 }
 str_sdi_animation = { address = 0x0072f138, size = 27 }
+# The INI of the SAM's interception's art, which unit_animate_interception loads.
+str_sam_animation = { address = 0x0072f154, size = 27 }
+# The debug message of a moving unit put at its target without its move's
+# end (animator_end_moves).
+str_draw_focus_lost = { address = 0x00729610, size = 39 }
 str_air_intercept_success = { address = 0x00686034, size = 20 }
 str_air_intercept_failure = { address = 0x00686010, size = 20 }
 str_air_intercepted = { address = 0x00686024, size = 15 }
@@ -5936,25 +5941,71 @@ level = "native"
 # distance in nearest_city_steps), and the network game's forgetting of a
 # unit's queued animations, its message of a battle not fought here and of
 # a defensive bombard [guess].
+# A bombarder's attack: its callers pass the direction toward its target,
+# map_direction's or the battle's defence direction, 1 to 8.
 [unit_play_attack_animation]
 address = 0x005c8180
-recompiled = true
+args = ["ecx=strike-order-unit", "span:1,8"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+evidence = { s0 = [0x0046c171, 0x0046c1e6, 0x004a5791, 0x005b550e, 0x005c13c4], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [unit_animate_battle_move]
 address = 0x005babb0
-recompiled = true
+args = ["ecx=strike-order-unit", "strike-x", "strike-y", "only-of:1,9", "only-of:1,100"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+evidence = { s2 = [0x004a55a9, 0x004a55c1, 0x005bb15d, 0x0046cd74], s3 = [0x004a55a9, 0x004a55c1, 0x005bb15d, 0x0046cd74], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
-[unit_send_animation]
+[unit_set_network_ready]
 address = 0x005cd490
-recompiled = true
+args = ["ecx=strike-order-unit", "bool"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "mp_object+0x3a268" = "mp-queue" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [fighter_animate_end]
 address = 0x004a4b30
-recompiled = true
+args = ["ecx=fighter", "strike-order-unit"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [fighter_animate_start]
 address = 0x004a8240
-recompiled = true
+args = ["ecx=fighter", "strike-order-unit", "strike-rival"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "mp_object+0x3a268" = "mp-queue" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[fighter_animate_advance]
+address = 0x004a4be0
+args = ["ecx=fighter", "strike-order-unit", "strike-rival"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "mp_object+0x3a268" = "mp-queue" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[fighter_animate_face]
+address = 0x004a4ee0
+args = ["ecx=fighter", "strike-order-unit", "strike-rival", "span:1,8"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "mp_object+0x3a268" = "mp-queue" }
+evidence = { s2 = [0x004a8276, 0x004a8273], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[fighter_animate_turn]
+address = 0x004a51e0
+args = ["ecx=fighter", "strike-order-unit", "strike-rival-or-null", "span:1,8"]
+globals = { map = "map-world" }
+evidence = { s2 = [0x004a4f3f, 0x004a4f5b, 0x004a4f91, 0x005c8206] }
+returns = "none"
+level = "native"
 
 # A unit on the screen: all its callers pass margins of 0.
 [main_screen_unit_on_screen]
@@ -6077,7 +6128,11 @@ level = "native"
 
 [unit_bombard_animation]
 address = 0x005caf80
-recompiled = true
+args = ["ecx=strike-order-unit", "strike-x", "strike-y", "bool"]
+globals = { map = "map-world", multiplayer_state = "enum:7", tile_effects = "effect-list" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 
 
@@ -7596,6 +7651,17 @@ level = "native"
 address = 0x004eeb20
 recompiled = true
 
+# The animator's moving units whose animations are complete taken out of
+# its list (unit_set_moving) and their tiles redrawn, the others put at
+# their targets (animation_arrive) but in an army's or a network battle's.
+[animator_end_moves]
+address = 0x004eeb60
+args = ["ecx=moves-animator"]
+globals = { map = "map-world", multiplayer_state = "enum:7", str_draw_focus_lost = "image" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
 [animator_wait]
 address = 0x004f0010
 recompiled = true
@@ -7753,7 +7819,11 @@ level = "native"
 
 [unit_animate_move]
 address = 0x005bae60
-recompiled = true
+args = ["ecx=strike-order-unit", "strike-x", "strike-y", "span:1,8", "bool", "only-of:0"]
+globals = { map = "map-world", multiplayer_state = "strike-network", jgl = "object:engine_pump@0x13c" }
+evidence = { s4 = [0x0046cb35, 0x005b9d1b, 0x005c0069, 0x005c86db, 0x005c8819, 0x005c9052, 0x005c91e4, 0x005ca427, 0x005ca6b9, 0x005cace8, 0x005cad7c, 0x005cae06, 0x005cb715, 0x005cb79c, 0x005cb7c2], s2 = [0x0046cb69, 0x005b9d1b, 0x005c0069, 0x005c86db, 0x005c8819, 0x005c9052, 0x005c91e4, 0x005ca427, 0x005ca6b9, 0x005cace8, 0x005cad7c, 0x005cae06, 0x005cb715, 0x005cb79c, 0x005cb7c2] }
+returns = "none"
+level = "native"
 
 
 # Moving between tiles and transport (civ3/game/unit_moves.cpp). The worlds are
@@ -8327,7 +8397,8 @@ level = "readable"
 # [ecx+0x948]).
 [civilization_get_traits]
 address = 0x00403620
-recompiled = true
+args = ["ecx=biq-civilization"]
+level = "readable"
 
 # The base class's slots (civ3/game/biq/civilization.cpp): any int for the
 # trait, as civilization_has_trait's, and the free techs' indexes that
@@ -8920,15 +8991,43 @@ level = "native"
 
 [unit_animate_air_combat]
 address = 0x005c9f10
-recompiled = true
+args = ["ecx=strike-order-unit", "strike-x", "strike-y", "strike-rival", "bool"]
+globals = { map = "map-world", multiplayer_state = "strike-network" }
+returns = "none"
+level = "native"
+
+# Two units' steps together, the air combat's: this one's from (x, y) and
+# the other's from its (x, y), each toward its direction.
+[unit_animate_moves_together]
+address = 0x005bb210
+args = ["ecx=strike-order-unit", "strike-rival", "strike-x", "strike-y", "strike-x", "strike-y", "span:1,8", "span:1,8", "bool", "bool"]
+globals = { map = "map-world", multiplayer_state = "strike-network" }
+evidence = { s5 = [0x005ca47c, 0x005ca5a1], s6 = [0x005ca47c, 0x005ca5a1] }
+returns = "none"
+level = "native"
 
 [unit_animate_interception]
 address = 0x005cb2a0
-recompiled = true
+args = ["ecx=strike-order-unit", "strike-x", "strike-y"]
+globals = { map = "map-world", multiplayer_state = "enum:7", str_sam_animation = "image" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [unit_animate_strike]
 address = 0x005ca860
-recompiled = true
+args = ["ecx=strike-order-unit", "strike-x", "strike-y"]
+globals = { map = "map-world", multiplayer_state = "strike-network" }
+returns = "none"
+level = "native"
+
+[unit_animate_strike_flight]
+address = 0x005cb990
+args = ["ecx=strike-order-unit", "strike-x", "strike-y", "span:1,8", "pointer:0x188", "bool"]
+globals = { map = "map-world", multiplayer_state = "strike-network" }
+evidence = { s2 = [0x005cad08, 0x005caa36] }
+returns = "none"
+level = "native"
 
 [unit_animate_air_drop]
 address = 0x005c8280
@@ -26112,9 +26211,27 @@ level = "native"
 
 # A unit's health bar beside its icon (surface, x, y, a flag), which
 # city_draw_units draws for the city screen.
+# The unit's marks beside its picture. Its callers pass a unit they draw:
+# unit_draw and unit_draw_army their surface and the place left and above
+# the unit's of a quarter and a half of a tile, city_draw_units its icon's
+# place less 6 and a `stack` of 0.
 [unit_draw_health_bar]
 address = 0x005ba750
-recompiled = true
+args = ["ecx=framed-unit", "drawing-surface", "span:-93216,120448", "span:-46624,62272", "bool"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4" }
+evidence = { s1 = [0x004c0a43, 0x005cc41d, 0x005cc9eb], s2 = [0x004c0a43, 0x005cc41d, 0x005cc9eb] }
+returns = "none"
+level = "native"
+
+# The light of a unit's moves left, whose one caller, unit_draw_health_bar,
+# passes its surface and the place above its bar.
+[unit_draw_moves_led]
+address = 0x005ba670
+args = ["ecx=framed-unit", "drawing-surface", "span:-93220,120448", "span:-46676,62272"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+evidence = { s1 = [0x005baa52], s2 = [0x005baa52] }
+returns = "none"
+level = "native"
 
 # The head of a citizen (citizen_art's sprite) by its owner's era, its
 # worker type, its mood, its 0x12c and its race's culture group.
@@ -28690,7 +28807,11 @@ level = "native"
 
 [unit_animate_nuke_blast]
 address = 0x005c9460
-recompiled = true
+args = ["ecx=strike-order-unit", "strike-x", "strike-y"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [unit_animate_sdi]
 address = 0x005c98d0
@@ -28720,7 +28841,10 @@ level = "native"
 
 [unit_update_strike_sight]
 address = 0x005c7e90
-recompiled = true
+args = ["ecx=strike-order-unit", "strike-x", "strike-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [timer_construct]
 address = 0x00620500

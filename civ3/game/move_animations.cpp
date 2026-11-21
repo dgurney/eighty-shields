@@ -1,0 +1,341 @@
+// The animations of a unit's move to the next tile: a step that the
+// animator plays, and a battle's slide, timed against the clock.
+
+#include "civ3/engine/animation.h"
+#include "civ3/game/biq/unit_type.h"
+#include "civ3/game/map.h"
+#include "civ3/game/unit.h"
+#include "civ3/override.h"
+#include "civ3/ui/animator.h"
+#include "civ3/ui/main_screen.h"
+#include "platform/process.h"
+#include "platform/input.h"
+#include "platform/timer.h"
+
+CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(map_direction);
+CIV3_HAND_WRITTEN(animation_set_position);
+CIV3_HAND_WRITTEN(animation_complete);
+CIV3_HAND_WRITTEN(animation_arrive);
+CIV3_HAND_WRITTEN(animator_add_moving);
+CIV3_HAND_WRITTEN(neighbor_direction);
+CIV3_HAND_WRITTEN(pump_mouse_step);
+CIV3_HAND_WRITTEN(pump_keyboard);
+CIV3_RECOMPILED(animator_run);
+CIV3_HAND_WRITTEN(unit_set_moving);
+CIV3_HAND_WRITTEN(pump_mouse);
+CIV3_RECOMPILED(mp_poll);
+
+namespace civ3::units {
+
+namespace {
+
+using rc::Cpu;
+
+uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+// The map's pixels of a tile's x and y, before the animation's setters
+// add half a tile: the original's signed division of the shifted value.
+int32_t pixel_x(int32_t x) { return static_cast<int32_t>(u32(x) << 7) / 2; }
+int32_t pixel_y(int32_t y) { return static_cast<int32_t>(u32(y) << 6) / 2; }
+
+Animator animator(const Cpu& c) { return Animator(c, globals::animator); }
+
+bool multiplayer(Cpu& c, uint32_t depth) { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0; }
+
+void position(Cpu& c, uint32_t depth, Animation a, int32_t x, int32_t y) {
+	method_at(c, depth, civ3_animation_set_position, a.addr, {u32(x), u32(y)});
+}
+
+int32_t facing(Cpu& c, uint32_t depth, int32_t dx, int32_t dy) {
+	return static_cast<int32_t>(method_at(c, depth, civ3_map_direction, globals::unit_art, {u32(dx), u32(dy)}));
+}
+
+bool is_army(Cpu& c, uint32_t depth, Unit u) {
+	const biq::UnitType type = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(u.type())];
+	return direct_at<biq::unit_type::has_ability>(c, depth, type, biq::UnitType::army);
+}
+
+// Its animator's list of the units whose moves it animates: in it, the
+// unit's `moving` set.
+void start_moving(Cpu& c, uint32_t depth, Unit u) {
+	if (!u.moving()) method_at(c, depth, civ3_animator_add_moving, globals::animator, {u.addr});
+	u.moving() = 1;
+}
+void stop_moving(Cpu& c, uint32_t depth, Unit u) {
+	if (u.moving()) direct_at<ui::animator_drop_unit>(c, depth, animator(c), u.addr);
+	u.moving() = 0;
+}
+
+// The kind an animation queues: animation 4's folded setter of its dword at
+// 8 (method_set_dword_at_8, 0x00403cc0), on its summary.
+constexpr int32_t walk = 1, army_walk = 2;
+
+// The C runtime's signed 64-bit division (__alldiv, 0x0064b920): the
+// quotient of the magnitudes, negated where the signs differ, wrapping as
+// it does for the least value by -1, and its divide error for 0.
+int64_t alldiv(Cpu& c, int64_t a, int64_t b) {
+	if (b == 0) divide_error(c, "__alldiv");
+	const uint64_t ua = a < 0 ? 0 - static_cast<uint64_t>(a) : static_cast<uint64_t>(a);
+	const uint64_t ub = b < 0 ? 0 - static_cast<uint64_t>(b) : static_cast<uint64_t>(b);
+	const uint64_t q = ua / ub;
+	return static_cast<int64_t>((a < 0) != (b < 0) ? 0 - q : q);
+}
+
+// The virtual keys of Caps Lock and Shift.
+constexpr uint32_t vk_capital = 0x14, vk_shift = 0x10;
+
+} // namespace
+
+// A battle's slide (0x005babb0) to the tile (x, y) in `steps` steps of the
+// map's pixels, ms milliseconds each (a tenth of that where Shift is held
+// against Caps Lock), each first shown as soon as the clock is past its
+// time: the unit among the animator's moving units, facing (x, y), at each
+// step (an army's top defender with it), and then put at (x, y) and the
+// animator run once.
+void animate_battle_move(Cpu& c, Unit u, int32_t x, int32_t y, int32_t steps, int32_t ms) {
+	// The clock's frequency and its counts at the start and at each step,
+	// where the original's frame has them, as their addresses are passed on.
+	constexpr uint32_t depth = 0x20;
+	const uint32_t frequency = c.esp - 0x10, start = c.esp - 0x18, now = c.esp - 0x20;
+	const int32_t from_x = pixel_x(u.x()), from_y = pixel_y(u.y());
+	const int32_t to_x = pixel_x(x), to_y = pixel_y(y);
+	const int32_t dx = to_x - from_x, dy = to_y - from_y;
+	const bool caps = (platform_at<platform::input::key_state>(c, depth, vk_capital) & 1) != 0;
+	const bool shift = (platform_at<platform::input::asynchronous_key_state>(c, depth, vk_shift) >> 8 & 0xff) != 0;
+	if (shift != caps) ms /= 10;
+	platform_at<platform::timer::frequency>(c, depth, frequency);
+	start_moving(c, depth, u);
+	const Animation a = u.animation();
+	a.queued_kind() = walk;
+	a.direction() = facing(c, depth, x - u.x(), y - u.y());
+	platform_at<platform::timer::counter>(c, depth, start);
+	if (steps > 1) {
+		const IdList units = the_unit_list(c);
+		const int32_t step_x = dx / steps, step_y = dy / steps;
+		int32_t px = step_x + from_x, py = step_y + from_y, due = ms;
+		for (int32_t left = steps - 1; left != 0; --left) {
+			platform_at<platform::timer::counter>(c, depth, now);
+			position(c, depth, a, px, py);
+			direct_at<animations::set_target>(c, depth, a, px, py);
+			if (is_army(c, depth, u) && u.army_top_defender() != -1) {
+				// The original takes the defender's animation at 0x27c of
+				// whatever the list gives, a null defender's too.
+				position(c, depth, Unit(c, units.object(u.army_top_defender())).animation(), px, py);
+				direct_at<animations::set_target>(c, depth, Unit(c, units.object(u.army_top_defender())).animation(), px, py);
+			}
+			const auto count = [&](uint32_t at) { return static_cast<int64_t>(rc::rd64(c.mem, at)); };
+			const auto ticks = static_cast<uint64_t>(count(now)) - static_cast<uint64_t>(count(start));
+			const int64_t elapsed = alldiv(c, static_cast<int64_t>(ticks * 1000u), count(frequency));
+			if (elapsed < static_cast<int64_t>(due / steps)) direct_at<ui::animator_update>(c, depth, animator(c));
+			px += step_x;
+			py += step_y;
+			due += ms;
+		}
+	}
+	stop_moving(c, depth, u);
+	position(c, depth, a, to_x, to_y);
+	direct_at<animations::set_target>(c, depth, a, to_x, to_y);
+	Field<uint8_t>(c.mem, globals::animating) = 1;
+	method_at(c, depth, civ3_animator_run, globals::animator);
+	Field<uint8_t>(c.mem, globals::animating) = 0;
+}
+
+// A step's animation (0x005bae60) from (x, y) toward the tile in
+// `direction` (one of 9 and up taken as neighbor_direction's), nothing for
+// a unit that moves with escorters that has some: the battle's slide in 9
+// steps of 100 or (fast) 50 milliseconds, or with `follow` the animator
+// played until no unit moves (at most 200 times in a network game, where
+// each turn of it also pumps the input and polls the network), facing the
+// tile, an army's top defender with it. Across the map's seam, where the
+// step is more than two tiles the other way, the unit goes to the tile
+// beyond the edge and is put at the real one after.
+void animate_move(Cpu& c, Unit u, int32_t x, int32_t y, int32_t direction, bool follow, bool fast) {
+	// The neighbour's offsets, where the original's frame has them, as their
+	// addresses are passed on.
+	constexpr uint32_t depth = 8;
+	const uint32_t offset_x = c.esp - 8, offset_y = c.esp - 4;
+	if (u.group_move() && direct_at<escorters_any>(c, depth, u.escorters())) return;
+	if (direction >= 9) direction = static_cast<int32_t>(call_at(c, depth, civ3_neighbor_direction, {u32(direction)}));
+	direct_at<map::neighbor_offset>(c, depth, direction, gaddr<int32_t>{offset_x}, gaddr<int32_t>{offset_y});
+	const Map map = the_map(c);
+	int32_t to_x = direct_at<map::wrap_x>(c, depth, map, Field<int32_t>(c.mem, offset_x) + x);
+	int32_t to_y = direct_at<map::wrap_y>(c, depth, map, Field<int32_t>(c.mem, offset_y) + y);
+	// Where it would land across the seam, and that it would.
+	int32_t real_x = 0, real_y = 0;
+	bool x_wrap = false, y_wrap = false;
+	const int32_t width = map.width(), half_width = width / 2;
+	if (to_x >= half_width ? x < half_width && to_x - x > 2 : x >= half_width && x - to_x > 2) {
+		real_x = to_x;
+		to_x = to_x >= half_width ? to_x - width : to_x + width;
+		x_wrap = true;
+	}
+	const int32_t height = map.height(), half_height = height / 2;
+	if (to_y >= half_height ? y < half_height && to_y - y > 2 : y >= half_height && y - to_y > 2) {
+		real_y = to_y;
+		to_y = to_y >= half_height ? to_y - height : to_y + height;
+		y_wrap = true;
+	}
+	const IdList units = the_unit_list(c);
+	const Animation a = u.animation();
+	if (!follow) {
+		direct_at<animate_battle_move>(c, depth, u, to_x, to_y, 9, fast ? 50 : 100);
+	} else {
+		start_moving(c, depth, u);
+		const int32_t px = pixel_x(to_x), py = pixel_y(to_y);
+		direct_at<animations::set_target>(c, depth, a, px, py);
+		const int32_t dx = to_x - x, dy = to_y - y;
+		a.direction() = facing(c, depth, dx, dy);
+		if (is_army(c, depth, u)) {
+			if (const Unit top = Unit(c, units.object(u.army_top_defender()))) {
+				direct_at<animations::set_target>(c, depth, top.animation(), px, py);
+				top.animation().direction() = facing(c, depth, dx, dy);
+				top.animation().queued_kind() = army_walk;
+			}
+		}
+		const Animator an = animator(c);
+		for (int32_t turns = 0; an.moving_count() > 0;) {
+			if (multiplayer(c, depth) && turns >= 200) break;
+			++turns;
+			direct_at<ui::animator_collect_units>(c, depth, an);
+			const Unit holder(c, a.object().get());
+			if (!holder.unknown_24d() && multiplayer(c, depth)) {
+				stop_moving(c, depth, holder);
+				method_at(c, depth, civ3_animation_arrive, a.addr + Animation::summary_at);
+			}
+			direct_at<ui::animator_end_moves>(c, depth, an);
+			if (!static_cast<uint8_t>(method_at(c, depth, civ3_animation_complete, a.addr + Animation::summary_at))) {
+				direct_at<ui::animator_update>(c, depth, an);
+				if (multiplayer(c, depth)) {
+					call_at(c, depth, civ3_pump_mouse_step);
+					call_at(c, depth, civ3_pump_keyboard);
+					call_at(c, depth, civ3_mp_poll);
+				}
+			}
+		}
+	}
+	if (!x_wrap && !y_wrap) return;
+	const int32_t px = pixel_x(x_wrap ? real_x : to_x), py = pixel_y(y_wrap ? real_y : to_y);
+	direct_at<animations::set_target>(c, depth, a, px, py);
+	position(c, depth, a, px, py);
+	if (is_army(c, depth, u)) {
+		if (const Unit top = Unit(c, units.object(u.army_top_defender()))) {
+			position(c, depth, top.animation(), px, py);
+			direct_at<animations::set_target>(c, depth, top.animation(), px, py);
+		}
+	}
+}
+
+// Two units' steps together (0x005bb210), the air combat's: each with its
+// follow from its (x, y) toward its direction, as a step's animation does
+// it (animate_move, across the map's seam too), then the animator run until
+// no unit moves (at most 500 times in a network game, where each turn also
+// pumps the input and ends the move of the unit's animation's holder unless
+// it is in a battle of its own still alive); nothing for a unit that moves
+// with escorters that has some.
+void animate_moves_together(Cpu& c, Unit u, Unit other, int32_t x, int32_t y, int32_t other_x, int32_t other_y,
+                            int32_t direction, int32_t other_direction, bool follow, bool other_follow) {
+	// The neighbour's offsets, where the original has them, as their
+	// addresses are passed on: x in the slot of the unit's direction.
+	constexpr uint32_t depth = 0x20;
+	const uint32_t offset_x = c.esp + 0x18, offset_y = c.esp - 0x20;
+	if (u.group_move() && direct_at<escorters_any>(c, depth, u.escorters())) return;
+	const Map map = the_map(c);
+	direct_at<map::neighbor_offset>(c, depth, direction, gaddr<int32_t>{offset_x}, gaddr<int32_t>{offset_y});
+	int32_t to_x = direct_at<map::wrap_x>(c, depth, map, x + Field<int32_t>(c.mem, offset_x));
+	int32_t to_y = direct_at<map::wrap_y>(c, depth, map, Field<int32_t>(c.mem, offset_y) + y);
+	direct_at<map::neighbor_offset>(c, depth, other_direction, gaddr<int32_t>{offset_x}, gaddr<int32_t>{offset_y});
+	int32_t other_to_x = direct_at<map::wrap_x>(c, depth, map, Field<int32_t>(c.mem, offset_x) + other_x);
+	int32_t other_to_y = direct_at<map::wrap_y>(c, depth, map, other_y + Field<int32_t>(c.mem, offset_y));
+	// A step across the seam: where it lands beyond the edge, and that it does.
+	struct Wrap {
+		int32_t real = 0;
+		bool wrapped = false;
+	};
+	const auto across = [](int32_t& to, int32_t from, int32_t size, Wrap& w) {
+		const int32_t half = size / 2;
+		if (to >= half ? from < half && to - from > 2 : from >= half && from - to > 2) {
+			w.real = to;
+			to = to >= half ? to - size : to + size;
+			w.wrapped = true;
+		}
+	};
+	Wrap wrap_x, wrap_y, other_wrap_x, other_wrap_y;
+	if (follow) {
+		start_moving(c, depth, u);
+		across(to_x, x, map.width(), wrap_x);
+		across(to_y, y, map.height(), wrap_y);
+		direct_at<animations::set_target>(c, depth, u.animation(), pixel_x(to_x), pixel_y(to_y));
+		u.animation().direction() = direction;
+	}
+	if (other_follow) {
+		start_moving(c, depth, other);
+		across(other_to_x, other_x, map.width(), other_wrap_x);
+		across(other_to_y, other_y, map.height(), other_wrap_y);
+		direct_at<animations::set_target>(c, depth, other.animation(), pixel_x(other_to_x), pixel_y(other_to_y));
+		other.animation().direction() = other_direction;
+	}
+	const Animator an = animator(c);
+	for (int32_t turns = 0; an.moving_count() > 0; ++turns) {
+		if (multiplayer(c, depth) && turns >= 500) break;
+		method_at(c, depth, civ3_animator_run, globals::animator);
+		if (!multiplayer(c, depth)) continue;
+		call_at(c, depth, civ3_pump_keyboard);
+		call_at(c, depth, civ3_pump_mouse);
+		const Unit holder(c, u.animation().object().get());
+		const auto dead = [&] {
+			return static_cast<int32_t>(u32(direct_at<max_hit_points>(c, depth, holder)) - u32(holder.damage())) <= 0;
+		};
+		if (!holder.unknown_24d() || (holder.unknown_24e() && dead())) {
+			stop_moving(c, depth, holder);
+			method_at(c, depth, civ3_animation_arrive, u.animation().addr + Animation::summary_at);
+		}
+	}
+	// Each one put at the real tile after a step across the seam.
+	const auto settle = [&](Unit w, const Wrap& wx, const Wrap& wy, int32_t tx, int32_t ty) {
+		if (!wx.wrapped && !wy.wrapped) return;
+		const int32_t px = pixel_x(wx.wrapped ? wx.real : tx), py = pixel_y(wy.wrapped ? wy.real : ty);
+		direct_at<animations::set_target>(c, depth, w.animation(), px, py);
+		position(c, depth, w.animation(), px, py);
+	};
+	settle(u, wrap_x, wrap_y, to_x, to_y);
+	settle(other, other_wrap_x, other_wrap_y, other_to_x, other_to_y);
+}
+
+} // namespace civ3::units
+
+namespace civ3::ui {
+
+// The animator's units whose moves are being animated, at the end of a
+// frame (0x004eeb60): one whose animation is complete stops moving and has
+// the unit the screen shows on its tile drawn again; the others are put at
+// their targets (animation_arrive, with the debug message of a focus lost)
+// but a unit in a battle of its own, one fighting where the game is not a
+// network game, and one in an army in a battle of its own. The list is
+// walked by its places as it shrinks, as the original walks it.
+void animator_end_moves(rc::Cpu& c, Animator self) {
+	constexpr uint32_t depth = 0;
+	for (int32_t i = 0; i < self.moving_count(); ++i) {
+		const Unit u(c, self.moving()[static_cast<uint32_t>(i)]);
+		const Animation a = u.animation();
+		if (static_cast<uint8_t>(method_at(c, depth, civ3_animation_complete, a.addr + Animation::summary_at))) {
+			method_at(c, depth, civ3_unit_set_moving, u.addr, {0});
+			const MainScreen screen(c, globals::main_screen);
+			if (const Unit shown{c, direct_at<main_screen_unit_at>(c, depth, screen, u.x(), u.y(), 0)})
+				shown.animation().unknown_12c() |= 1;
+		} else if (!u.unknown_24d() && (!u.unknown_24e() || units::multiplayer(c, depth))) {
+			const Unit army = direct_at<units::containing_army>(c, depth, u);
+			if (!army || !army.unknown_24d()) {
+				method_at(c, depth, civ3_animation_arrive, a.addr + Animation::summary_at);
+				platform::process::debug_output(c, globals::str_draw_focus_lost);
+			}
+		}
+	}
+}
+
+} // namespace civ3::ui
+
+CIV3_ADAPTER(animator_end_moves, civ3::ui::animator_end_moves);
+CIV3_ADAPTER(unit_animate_moves_together, civ3::units::animate_moves_together);
+CIV3_ADAPTER(unit_animate_battle_move, civ3::units::animate_battle_move);
+CIV3_ADAPTER(unit_animate_move, civ3::units::animate_move);

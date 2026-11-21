@@ -28,7 +28,7 @@ const UNIT_X: i64 = 0x24;
 const UNIT_DAMAGE: i64 = 0x4C;
 const UNIT_BOMBARD_TARGET: i64 = 0x1E0;
 const NEIGHBOUR: i64 = -500 & M32;
-const FIRST: &[&str] = &["bombard-unit", "air-unit", "strike-order-unit", "credit-unit"];
+const FIRST: &[&str] = &["bombard-unit", "air-unit", "strike-order-unit", "credit-unit", "moves-animator"];
 // The queue's arrays (bombard.cpp's queue), by their offsets in mp_object: the times and the started flags, and
 // the entries' other dwords and bytes, which an insertion moves up with them. 0x2000 entries each.
 const QUEUE_ENTRIES: usize = 0x2000;
@@ -230,6 +230,15 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             target.0 & M32
         }
         "strike-y" => cx.ctx.get::<StrikeTarget>().expect("a strike-x before it").0 .1 & M32,
+        "strike-network" => strike_network(cx, edge),
+        "strike-rival" => strike_rival(cx),
+        // The second unit of a turn toward a battle (fighter_animate_turn), none where only one turns: animate_face's
+        // and play_attack_animation's calls pass 0 (0x004a4f8e, 0x004a4f52, 0x005c81fe).
+        "strike-rival-or-null" => {
+            let rival = strike_rival(cx);
+            if cx.rng.random() < 0.3 { 0 } else { rival }
+        }
+        "moves-animator" => moves_animator(cx, edge)?,
         "air-unit" => air_world(cx, edge)?,
         "air-rival" | "air-x" | "air-y" => {
             if base != "air-rival" {
@@ -305,6 +314,13 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
     Ok(Val::Int(v))
 }
 
+/// The functions whose strike's world gives the units' animations their art and places (animation_world).
+fn animated(name: &str) -> bool {
+    name.starts_with("unit_animate_")
+        || name.starts_with("fighter_animate_")
+        || ["unit_bombard_animation", "unit_play_attack_animation", "animator_end_moves"].contains(&name)
+}
+
 fn strike_order_unit(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let unit = make_world(cx, edge, true)?;
     let q = query(cx.ctx);
@@ -327,8 +343,32 @@ fn strike_order_unit(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let v = read32(cx.st, own + 0xAC) | 0x20000;
         cx.st.write32(own + 0xAC, v);
     }
-    if name.starts_with("unit_animate_") {
+    if animated(name) {
         animation_world(cx)?;
+    }
+    if name.starts_with("fighter_animate_") || name == "unit_play_attack_animation" {
+        // The types' battle animations (PRTO's abilities 0x19 and 0x1a, ranged attack animations and rotate before
+        // attack), which the scenario's records set for some types.
+        for t in 0..rules.n {
+            let at = rules.types + TYPE_SIZE * t + ABILITIES;
+            let mut bits = read32(cx.st, at) & !(3 << 0x19);
+            for bit in [0x19, 0x1A] {
+                if cx.rng.random() < 0.5 {
+                    bits |= 1 << bit;
+                }
+            }
+            cx.st.write32(at, bits);
+        }
+    }
+    if name == "unit_set_network_ready" {
+        return network_ready_unit(cx, unit);
+    }
+    if name == "unit_bombard_animation" {
+        // Its type's bombardment effects (PRTO's dword at 0xbc), which decide whether a bombardment is animated: a flag
+        // the scenario's records give 0 or 1.
+        let unit_type = read32(cx.st, q.unit + 0x40);
+        let flag = i64::from(cx.rng.random() < 0.8);
+        cx.st.write32(rules.types + TYPE_SIZE * unit_type + 0xBC, flag);
     }
     if ["unit_prepare_nuke", "unit_nuke", "unit_nuke_blast", "unit_nuke_intercepted"].contains(&name) {
         let game = cx.places["game"];
@@ -512,14 +552,131 @@ fn animation_world(cx: &mut Cx) -> R<()> {
     for (name, v) in [("screen_tile_left", 0), ("screen_tile_right", m.width - 2), ("screen_tile_top", top), ("screen_tile_bottom", m.height - 1)] {
         cx.st.write32(cx.places[name], v);
     }
-    // The art's launch and death slots are populated or absent. These are art pointers used only by the two presence
-    // queries, never dereferenced.
+    // The art's launch, drop and death slots are populated or absent. These are art pointers used only by the three
+    // presence queries (animation_has_launch, animation_has_drop, animation_show_attack_once), never dereferenced.
     let art = place(cx, &[0; 0x224])?;
-    for offset in [0x214, 0x21C] {
+    for offset in [0x214, 0x218, 0x21C] {
         cx.st.write32(art + offset, if cx.rng.random() < 0.7 { art } else { 0 });
     }
+    // Its FLCs by kind (UnitTypeArt::flcs's array, at 0x13c), each loaded or not, which unit_type_art_has asks of: a
+    // loaded one a header of zeros, as no animation here decodes a frame of it.
+    let flc = place(cx, &[0; 0x100])?;
+    let flcs: Vec<i64> = (0..20).map(|_| if cx.rng.random() < 0.6 { flc } else { 0 }).collect();
+    let table = place(cx, &le_words(flcs))?;
+    cx.st.write32(art + 0x13C, table);
     cx.st.write32(q.unit + 0x360, art);
+    hold_animation(cx, q.unit, q.x, q.y);
     Ok(())
+}
+
+/// A unit's animation as a unit placed on its tile (x, y) has it: held by the unit (Animation::object, set as a unit is
+/// made, 0x00569a06), drawn at the tile's centre and going nowhere (animation_set_position and animation_set_target of
+/// the tile's pixels: x * 64 + 64, y * 32 + 32), its marks of what to draw (0x12c) as the animator's reset at a load
+/// leaves them, none.
+fn hold_animation(cx: &mut Cx, unit: i64, x: i64, y: i64) {
+    let animation = unit + 0x27C;
+    cx.st.write32(animation + 0x134, unit);
+    cx.st.write32(animation + 0x12C, 0);
+    // The direction its kind plays in (0x20), one of neighbor_offset's 1 to 8, as its last move or turn left it.
+    let facing = cx.rng.randrange(1, 9);
+    cx.st.write32(animation + 0x20, facing);
+    let (px, py) = (x * 64 + 64, y * 32 + 32);
+    for (offset, v) in [(0x18, px), (0x1C, py), (0x28, px), (0x2C, py)] {
+        cx.st.write32(animation + offset, v & M32);
+    }
+}
+
+/// A unit whose readiness a network game's battle sets (unit_set_network_ready): the strike's unit or another of its
+/// world, mostly fortified (Unit::State 1), whose readiness queues its fortifying unless the queues of animations and of
+/// moves hold its id. The network object starts cleared (the queues' ids 0, which a unit of id 0 is always found in),
+/// and an entry once used keeps its unit's id: now and then the unit's.
+fn network_ready_unit(cx: &mut Cx, unit: i64) -> R<i64> {
+    let q = query(cx.ctx);
+    let others: Vec<i64> = q.near_units.iter().map(|n| n.0).filter(|&u| u != unit).collect();
+    let u = if !others.is_empty() && cx.rng.random() < 0.6 { cx.rng.choice(&others) } else { unit };
+    if cx.rng.random() < 0.8 {
+        cx.st.write32(u + 0x64, 1);
+    }
+    let base = cx.places["mp_object"];
+    let path = ZEROS_PATH.get().expect("generate() names the queue's zeros first");
+    for ids in [QUEUE_DWORDS[0], MOVE_DWORDS[0]] {
+        cx.st.write_file_shared(base + ids, path, ZEROS.clone());
+    }
+    if cx.rng.random() < 0.3 {
+        let id = read32(cx.st, u + 0x20);
+        let ids = if cx.rng.random() < 0.5 { QUEUE_DWORDS[0] } else { MOVE_DWORDS[0] };
+        let at = cx.rng.randrange_to(QUEUE_ENTRIES as i64);
+        cx.st.write32(base + ids + 4 * at, id);
+    }
+    Ok(u)
+}
+
+/// The animator as a frame's end of the moves finds it (animator_end_moves, 0x004eeb60): the units whose moves it
+/// animates, of the strike's world, each moving (Unit::moving) as animator_add_moving left it, the screen's unit on
+/// a tile one of them or none (main_screen_unit_at's stub's answer).
+fn moves_animator(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let unit = strike_order_unit(cx, edge)?;
+    animation_world(cx)?;
+    let q = query(cx.ctx);
+    let mut moving = vec![unit];
+    for n in q.near_units.iter().filter(|n| n.0 != unit) {
+        if moving.len() < 4 && cx.rng.random() < 0.5 {
+            let art = read32(cx.st, unit + 0x360);
+            cx.st.write32(n.0 + 0x360, art);
+            hold_animation(cx, n.0, n.1, n.2);
+            moving.push(n.0);
+        }
+    }
+    let animator = cx.places["animator"];
+    for (k, u) in moving.iter().enumerate() {
+        cx.st.write32(animator + 0x100C + 4 * k as i64, *u);
+        cx.st.write(u + 0x5D, &[1]);
+        for at in [0x24D, 0x24E] {
+            let v = u8::from(cx.rng.random() < 0.3);
+            cx.st.write(u + at, &[v]);
+        }
+    }
+    cx.st.write32(animator + 0x180C, moving.len() as i64);
+    let shown = if cx.rng.random() < 0.7 { cx.rng.choice(&moving) } else { 0 };
+    cx.st.write32(cx.places["main_screen"] + 0x5000, shown);
+    Ok(animator)
+}
+
+/// Air combat's interceptor (unit_animate_air_combat): another unit of the strike's world, with the strike's unit's art,
+/// its animation on its tile, or the strike's unit itself where the world has no other.
+fn strike_rival(cx: &mut Cx) -> i64 {
+    let q = query(cx.ctx);
+    let others: Vec<(i64, i64, i64)> =
+        q.near_units.iter().map(|n| (n.0, n.1, n.2)).filter(|n| n.0 != q.unit).collect();
+    let Some(&(rival, x, y)) = (!others.is_empty()).then(|| cx.rng.choice_ref(&others)) else {
+        return q.unit;
+    };
+    let art = read32(cx.st, q.unit + 0x360);
+    cx.st.write32(rival + 0x360, art);
+    hold_animation(cx, rival, x, y);
+    rival
+}
+
+/// The network layer's state in a game (multiplayer.cpp's State: 0 single player, 4 the session's host, 5 a client's;
+/// the others are its set-up and shut-down, outside a game), and the animator's units whose moves it animates: the
+/// strike's unit, as its move's start puts it there (animator_add_moving), in a network game now and then. A move's
+/// and a flight's waits for the animator (move_animations.cpp, strike_animations.cpp) end once the animator's run has
+/// ended the moves, which its stub does not do, or after their 200 or 400 turns in a network game; so a single
+/// player's world has no unit moving.
+fn strike_network(cx: &mut Cx, edge: Option<usize>) -> i64 {
+    let state = [0, 4, 5][edge.unwrap_or_else(|| pick(cx.rng, &[4.0, 1.0, 1.0]))];
+    let animator = cx.places["animator"];
+    let moving = state != 0 && cx.rng.random() < 0.7;
+    if moving {
+        let unit = query(cx.ctx).unit;
+        cx.st.write32(animator + 0x100C, unit);
+        // The unit the screen shows on its tile (main_screen_unit_at's stub's answer, at the screen's 0x5000), which
+        // the animator's end of the moves marks to be drawn (animator_end_moves, 0x004eebb1): the moving unit or none.
+        let shown = if cx.rng.random() < 0.5 { unit } else { 0 };
+        cx.st.write32(cx.places["main_screen"] + 0x5000, shown);
+    }
+    cx.st.write32(animator + 0x180C, i64::from(moving));
+    state
 }
 
 /// The affected players of the strike's nine tiles, as prepare_nuke records them: territory and holder, whose world-tile city
@@ -778,6 +935,10 @@ pub fn module() -> Module {
             KindDecl::new("strike-order-unit", 4).guests(&STRIKE_GUESTS).wide(),
             KindDecl::new("strike-x", 4),
             KindDecl::new("strike-y", 1),
+            KindDecl::new("strike-network", 3),
+            KindDecl::new("strike-rival", 1),
+            KindDecl::new("strike-rival-or-null", 1),
+            KindDecl::new("moves-animator", 4).guests(&STRIKE_GUESTS).wide(),
             KindDecl::new("credit-unit", 4).guests(&MOVE_GUESTS).wide(),
             KindDecl::new("credit-loser", 3),
             KindDecl::new("nuke-victims", 1),
@@ -787,7 +948,7 @@ pub fn module() -> Module {
         looping: Some(Loop::First(FIRST)),
         value: Some(value),
         // A strike's and a credit's worlds are the moves': their terrain changes ask the territory's map's lookups.
-        copies: vec![CopyRule { slot: "territory", names: &[], bases: &["strike-order-unit", "credit-unit"] }],
+        copies: vec![CopyRule { slot: "territory", names: &[], bases: &["strike-order-unit", "credit-unit", "moves-animator"] }],
         init: Some(keep_zeros),
         ..Module::default()
     }
