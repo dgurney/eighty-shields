@@ -37,7 +37,7 @@ void culture_advisor_draw_total(rc::Cpu& c, Form self);
 void culture_advisor_draw_buildings(rc::Cpu& c, Form self);
 void culture_advisor_draw_map(rc::Cpu& c, Form self, bool redraw, int32_t x, int32_t y);
 
-void culture_advisor_left_down(rc::Cpu& c, Form self, int32_t x, int32_t y);
+void culture_advisor_left_up(rc::Cpu& c, Form self, int32_t x, int32_t y);
 void culture_advisor_scrolled(rc::Cpu& c, Form self, int32_t which, int32_t position);
 void culture_advisor_select_city(rc::Cpu& c, Form self, uint32_t city);
 void culture_advisor_right_up(rc::Cpu& c, Form self, int32_t x, int32_t y);
@@ -80,7 +80,7 @@ CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_draw_row, culture_advisor_draw_r
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_draw_total, culture_advisor_draw_total);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_draw_buildings, culture_advisor_draw_buildings);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_draw_map, culture_advisor_draw_map);
-CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_left_down, culture_advisor_left_down);
+CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_left_up, culture_advisor_left_up);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_scrolled, culture_advisor_scrolled);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_select_city, culture_advisor_select_city);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_right_up, culture_advisor_right_up);

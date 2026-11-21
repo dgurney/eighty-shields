@@ -118,11 +118,11 @@ void replay_screen_show(rc::Cpu& c, ReplayScreen self);
 // picker, its event list, check box and Exit button made.
 void replay_screen_set_up(rc::Cpu& c, ReplayScreen self);
 // Its slots: the mouse's move over its buttons (0x6c, their tips), a
-// press of the left button (0x74), a key (0x8c, Escape and Return close
+// release of the left button (0x74), a key (0x8c, Escape and Return close
 // it), a control's command (0xd4, Exit closes it), its timer (0x118: play
 // steps on, and a close asked for closes it) and its drawing (0x58).
 void replay_screen_mouse_move(rc::Cpu& c, ReplayScreen self, int32_t x, int32_t y);
-void replay_screen_mouse_down(rc::Cpu& c, ReplayScreen self, int32_t x, int32_t y);
+void replay_screen_left_up(rc::Cpu& c, ReplayScreen self, int32_t x, int32_t y);
 uint32_t replay_screen_key(rc::Cpu& c, ReplayScreen self, int32_t character, int32_t key);
 void replay_screen_command(rc::Cpu& c, ReplayScreen self, int32_t id);
 uint32_t replay_screen_tick(rc::Cpu& c, ReplayScreen self);
@@ -175,7 +175,7 @@ CIV3_NATIVE(thiscall, civ3::ui::replay_screen_surface_delete, replay_screen_surf
 CIV3_NATIVE(thiscall, civ3::ui::replay_screen_show, replay_screen_show);
 CIV3_NATIVE(thiscall, civ3::ui::replay_screen_set_up, replay_screen_set_up);
 CIV3_NATIVE(thiscall, civ3::ui::replay_screen_mouse_move, replay_screen_mouse_move);
-CIV3_NATIVE(thiscall, civ3::ui::replay_screen_mouse_down, replay_screen_mouse_down);
+CIV3_NATIVE(thiscall, civ3::ui::replay_screen_left_up, replay_screen_left_up);
 CIV3_NATIVE(thiscall, civ3::ui::replay_screen_key, replay_screen_key);
 CIV3_NATIVE(thiscall, civ3::ui::replay_screen_command, replay_screen_command);
 CIV3_NATIVE(thiscall, civ3::ui::replay_screen_tick, replay_screen_tick);

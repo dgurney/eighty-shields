@@ -250,7 +250,7 @@ why = "sends the palace's new part to the other players of a network game: palac
 evidence = [0x0057ca4c, 0x0057ca1b, 0x00499fe0]
 
 [name_list_remove_cursor]
-why = "a golden age's row taken off the events of a replay screen: replay_screen_list_entry calls it (0x0058f950) only for a golden age's entry with its remove flag set, which only replay_undraw_turn passes (0x0058bde4, its call 0x0058bdf6), on the screen's Back and Rewind buttons (replay_screen_mouse_down, 0x0058d2b9, 0x0058d556); the other kinds' rows it takes off inline; the sessions never press Back or Rewind over a golden age"
+why = "a golden age's row taken off the events of a replay screen: replay_screen_list_entry calls it (0x0058f950) only for a golden age's entry with its remove flag set, which only replay_undraw_turn passes (0x0058bde4, its call 0x0058bdf6), on the screen's Back and Rewind buttons (replay_screen_left_up, 0x0058d2b9, 0x0058d556); the other kinds' rows it takes off inline; the sessions never press Back or Rewind over a golden age"
 evidence = [0x0058f950, 0x0058bde4, 0x0058bdf6, 0x0058d2b9, 0x0058d556]
 
 [navigator_toggle]

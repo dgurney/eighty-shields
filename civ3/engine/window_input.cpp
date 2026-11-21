@@ -107,7 +107,11 @@ CIV3_THISCALL(window_left_up, 3) {
 CIV3_THISCALL(window_left_down, 3) {
 	pointer_event(c, civ3::Window(c, c.ecx), A(0), A(1), A(2), 3, 0x40, 0x78, 0xa8, 4, 17); return 0;
 }
-CIV3_THISCALL(window_middle_up, 3) {
+// A button's release that a shown window gets wherever it is let go, after
+// the window that held the pointer had its release inside it
+// (window_route_left_up and window_route_right_up): the left's (slot 0x7c)
+// and the right's (0x88). Nothing routes the middle button.
+CIV3_THISCALL(window_left_released, 3) {
 	pointer_event(c, civ3::Window(c, c.ecx), A(0), A(1), A(2), 4, 0x48, 0x7c, 0xac, 5, 18); return 0;
 }
 CIV3_THISCALL(window_right_up, 3) {
@@ -116,7 +120,7 @@ CIV3_THISCALL(window_right_up, 3) {
 CIV3_THISCALL(window_right_down, 3) {
 	pointer_event(c, civ3::Window(c, c.ecx), A(0), A(1), A(2), 6, 0x44, 0x84, 0xb4, 7, 20); return 0;
 }
-CIV3_THISCALL(window_middle_down, 3) {
+CIV3_THISCALL(window_right_released, 3) {
 	pointer_event(c, civ3::Window(c, c.ecx), A(0), A(1), A(2), 7, 0x4c, 0x88, 0xb8, 8, 21); return 0;
 }
 

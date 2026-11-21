@@ -337,7 +337,7 @@ void domestic_advisor_paint(rc::Cpu& c, Form self) {
 	call_method(c, civ3_domestic_advisor_draw_government, self.addr);
 }
 
-void domestic_advisor_left_down(rc::Cpu& c, Form self, int32_t x, int32_t y) {
+void domestic_advisor_left_up(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	call_method(c, civ3_advisor_click, self.addr, {u32(x), u32(y)});
 	rc::wr16(c.mem, self.addr + dragging_at, 0);
 	if (in_box(c, self, government_box_at, x, y)) {
@@ -1485,7 +1485,7 @@ CIV3_ADAPTER(domestic_advisor_draw_income, civ3::ui::domestic_advisor_draw_incom
 CIV3_ADAPTER(domestic_advisor_init, civ3::ui::domestic_advisor_init);
 CIV3_ADAPTER(domestic_advisor_key, civ3::ui::domestic_advisor_key);
 CIV3_ADAPTER(domestic_advisor_paint, civ3::ui::domestic_advisor_paint);
-CIV3_ADAPTER(domestic_advisor_left_down, civ3::ui::domestic_advisor_left_down);
+CIV3_ADAPTER(domestic_advisor_left_up, civ3::ui::domestic_advisor_left_up);
 CIV3_ADAPTER(domestic_advisor_right_up, civ3::ui::domestic_advisor_right_up);
 CIV3_ADAPTER(domestic_advisor_mouse_move, civ3::ui::domestic_advisor_mouse_move);
 CIV3_ADAPTER(domestic_advisor_draw_icons, civ3::ui::domestic_advisor_draw_icons);

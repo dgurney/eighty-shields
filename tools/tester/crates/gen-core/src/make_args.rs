@@ -154,7 +154,7 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "menu_unit_items_destroy",
     "menu_unit_items_erase",
     "menu_unit_items_resize",
-    "main_screen_middle_up",
+    "main_screen_left_released",
     "main_screen_left_down",
     "main_screen_left_up",
     "main_screen_right_up",

@@ -621,7 +621,7 @@ void culture_advisor_draw_map(rc::Cpu& c, Form self, bool redraw, int32_t x, int
 	}
 }
 
-void culture_advisor_left_down(rc::Cpu& c, Form self, int32_t x, int32_t y) {
+void culture_advisor_left_up(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	call_method(c, civ3_advisor_click, self.addr, {u32(x), u32(y)});
 	const bool shift = (platform::input::asynchronous_key_state(c, 0x10) >> 8 & 0xff) != 0;
 	direct<culture_advisor_header_click>(c, self, x, y, shift);
@@ -1024,7 +1024,7 @@ CIV3_ADAPTER(culture_advisor_draw_row, civ3::ui::culture_advisor_draw_row);
 CIV3_ADAPTER(culture_advisor_draw_total, civ3::ui::culture_advisor_draw_total);
 CIV3_ADAPTER(culture_advisor_draw_buildings, civ3::ui::culture_advisor_draw_buildings);
 CIV3_ADAPTER(culture_advisor_draw_map, civ3::ui::culture_advisor_draw_map);
-CIV3_ADAPTER(culture_advisor_left_down, civ3::ui::culture_advisor_left_down);
+CIV3_ADAPTER(culture_advisor_left_up, civ3::ui::culture_advisor_left_up);
 CIV3_ADAPTER(culture_advisor_scrolled, civ3::ui::culture_advisor_scrolled);
 CIV3_ADAPTER(culture_advisor_select_city, civ3::ui::culture_advisor_select_city);
 CIV3_ADAPTER(culture_advisor_right_up, civ3::ui::culture_advisor_right_up);

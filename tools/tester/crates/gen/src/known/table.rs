@@ -10,7 +10,7 @@ pub static KNOWN: &[Known] = &[
         states: Count::Recorded(81),
     },
     Known {
-        pattern: "^override replay_(last_turn_number|screen_(show|set_up|mouse_down|tick|draw|popup_tick|add_date|show_entry)) \\| civ3_replay_(last_turn_number|screen_(show|set_up|mouse_down|tick|draw|popup_tick|add_date|show_entry)) against ",
+        pattern: "^override replay_(last_turn_number|screen_(show|set_up|left_up|tick|draw|popup_tick|add_date|show_entry)) \\| civ3_replay_(last_turn_number|screen_(show|set_up|left_up|tick|draw|popup_tick|add_date|show_entry)) against ",
         reason: "the turns that the replay's catch-up adds where the game's turn is past the log's last (0x0058b7b0), which the replay screen reaches through the log's last turn's number (0x0058be80) and its first turn (0x0058b8e0): its set-up (0x0058cbe9, through its show), its buttons (0x0058d23e, 0x0058d3b7, 0x0058d46a, 0x0058d56f), its play (0x0058dc25, 0x0058dcd8), its drawings (0x0058e248, 0x0058e2eb, 0x0058fded, 0x0058fe91, 0x0058e791, 0x0058e835) and its date (0x0058e3f9): each takes a byte of the original's frame that nothing set at its 0x24 ([esp+13h], 0x0058b81f, stored at 0x0058b82a, dead-copies.toml), which neither the game nor a save reads (replay_write and replay_turn_write, 0x0058b3a0 and 0x0058ade0, save neither); the hand-written catch-up writes 0: that byte of each new turn only",
         allow: Allow { ranges: &[Range { base: Base::Vtable("replay_turn_vtable"), offset: 0x24, size: 0x1 }], ..NONE },
         states: Count::Recorded(132),
@@ -716,7 +716,7 @@ pub static KNOWN: &[Known] = &[
 /// that the functions of many tests make, whichever entry each test has (known.rs, also).
 pub static ALSO: &[Known] = &[
     Known {
-        pattern: "^override replay_screen_(mouse_down|tick) \\| civ3_replay_screen_(mouse_down|tick) against ",
+        pattern: "^override replay_screen_(left_up|tick) \\| civ3_replay_screen_(left_up|tick) against ",
         reason: "the replay screen's forward button and its play (0x0058d496, 0x0058dcfc), which draw the turn shown (replay_draw_turn, 0x0058b900): where a city founded finds the city tiles' slots full, the draw grows them by ten (lava_resize at 0x0058b9cf and 0x0058ba89) with the pair at its esp+0x14 or esp+0x1c (0x0058b9b7, 0x0058ba71), which nothing sets and here hold what the screen's earlier calls left below its frame; the rewrite takes them free, (-1, -1) (docs/re/departures.md, \"The replay's new slots for founded cities\"): the city tiles' slots (replay_city_tiles' elements), in the states whose draw grew them only",
         allow: Allow {
             ranges: &[Range { base: Base::Elements("replay_city_tiles", 0x8), offset: 0x0, size: 0x8 }],

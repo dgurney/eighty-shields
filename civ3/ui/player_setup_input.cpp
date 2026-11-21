@@ -144,7 +144,7 @@ void player_setup_mouse_move(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y)
 	refresh(c, depth, self);
 }
 
-void player_setup_left_down(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y) {
+void player_setup_left_up(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x10;
 	self.hovered() = spot_at(c, depth, self, x, y);
 	close_open_picker(c, depth, self);
@@ -211,7 +211,7 @@ void player_setup_left_down(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y) 
 	refresh(c, depth, self);
 }
 
-void player_setup_right_down(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y) {
+void player_setup_right_up(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 4;
 	self.hovered() = spot_at(c, depth, self, x, y);
 	close_open_picker(c, depth, self);
@@ -487,8 +487,8 @@ void player_setup_picker_chosen(rc::Cpu& c, PlayerSetupPicker self) {
 } // namespace civ3::ui
 
 CIV3_ADAPTER(player_setup_mouse_move, civ3::ui::player_setup_mouse_move);
-CIV3_ADAPTER(player_setup_left_down, civ3::ui::player_setup_left_down);
-CIV3_ADAPTER(player_setup_right_down, civ3::ui::player_setup_right_down);
+CIV3_ADAPTER(player_setup_left_up, civ3::ui::player_setup_left_up);
+CIV3_ADAPTER(player_setup_right_up, civ3::ui::player_setup_right_up);
 CIV3_ADAPTER(player_setup_key_down, civ3::ui::player_setup_key_down);
 CIV3_ADAPTER(player_setup_command, civ3::ui::player_setup_command);
 CIV3_ADAPTER(player_setup_name_leader, civ3::ui::player_setup_name_leader);

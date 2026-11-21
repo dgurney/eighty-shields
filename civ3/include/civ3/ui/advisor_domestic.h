@@ -58,7 +58,7 @@ void domestic_advisor_draw_income(rc::Cpu& c, Form self);
 void domestic_advisor_draw_title(rc::Cpu& c, Form self);
 void domestic_advisor_draw_icons(rc::Cpu& c, Form self);
 void domestic_advisor_draw_sliders(rc::Cpu& c, Form self);
-void domestic_advisor_left_down(rc::Cpu& c, Form self, int32_t x, int32_t y);
+void domestic_advisor_left_up(rc::Cpu& c, Form self, int32_t x, int32_t y);
 void domestic_advisor_right_up(rc::Cpu& c, Form self, int32_t x, int32_t y);
 void domestic_advisor_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y);
 // The tip of the column under the mouse, shown once: its index, or 8 for none.
@@ -99,7 +99,7 @@ CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_draw_income, domestic_advisor_d
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_draw_title, domestic_advisor_draw_title);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_draw_icons, domestic_advisor_draw_icons);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_draw_sliders, domestic_advisor_draw_sliders);
-CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_left_down, domestic_advisor_left_down);
+CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_left_up, domestic_advisor_left_up);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_right_up, domestic_advisor_right_up);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_mouse_move, domestic_advisor_mouse_move);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_column_tip, domestic_advisor_column_tip);

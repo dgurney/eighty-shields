@@ -646,7 +646,7 @@ CIV3_ADAPTER(hall_of_fame_fill_shown, civ3::hall_of_fame::hall_fill_shown);
 CIV3_ADAPTER(hall_of_fame_tick, civ3::hall_of_fame::hall_tick);
 CIV3_ADAPTER(hall_of_fame_command, civ3::hall_of_fame::hall_command);
 CIV3_ADAPTER(hall_of_fame_mouse_move, civ3::hall_of_fame::hall_mouse_move);
-CIV3_ADAPTER(hall_of_fame_left_down, civ3::hall_of_fame::hall_left_down);
+CIV3_ADAPTER(hall_of_fame_left_up, civ3::hall_of_fame::hall_left_down);
 CIV3_ADAPTER(high_scores_insert, civ3::hall_of_fame::scores_insert);
 CIV3_ADAPTER(high_scores_sort, civ3::hall_of_fame::scores_sort);
 CIV3_ADAPTER(high_score_delete, civ3::hall_of_fame::score_delete);

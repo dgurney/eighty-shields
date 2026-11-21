@@ -194,7 +194,7 @@ void world_setup_draw_age(rc::Cpu& c, WorldSetup self);
 // accepts (0) and Escape cancels (-1), as do the Continue (0) and Back (-1)
 // buttons, each with its sound, closing the screen.
 void world_setup_mouse_move(rc::Cpu& c, WorldSetup self, int32_t x, int32_t y);
-void world_setup_left_down(rc::Cpu& c, WorldSetup self, int32_t x, int32_t y);
+void world_setup_left_up(rc::Cpu& c, WorldSetup self, int32_t x, int32_t y);
 uint32_t world_setup_key(rc::Cpu& c, WorldSetup self, int32_t character, int32_t key);
 void world_setup_command(rc::Cpu& c, WorldSetup self, int32_t id);
 
@@ -225,7 +225,7 @@ CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw_climate, world_setup_draw_clima
 CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw_temperature, world_setup_draw_temperature);
 CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw_age, world_setup_draw_age);
 CIV3_NATIVE(thiscall, civ3::ui::world_setup_mouse_move, world_setup_mouse_move);
-CIV3_NATIVE(thiscall, civ3::ui::world_setup_left_down, world_setup_left_down);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_left_up, world_setup_left_up);
 CIV3_NATIVE(thiscall, civ3::ui::world_setup_key, world_setup_key);
 CIV3_NATIVE(thiscall, civ3::ui::world_setup_command, world_setup_command);
 CIV3_NATIVE(cdecl, civ3::ui::main_menu_new_game, main_menu_new_game);

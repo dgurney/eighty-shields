@@ -7469,7 +7469,7 @@ address = 0x0049d330
 args = ["ecx=advisors-window", "span:0,127", "only-of:0xd,0x1b,0x41,0x70,0x71,0x72,0x73,0x74,0x75,0x76,0x77,0x78,0x79,0x7a,0x7b"]
 level = "native"
 
-[advisors_mouse_down]
+[advisors_left_up]
 address = 0x0049d640
 args = ["ecx=advisors-window", "tab-x", "tab-y"]
 globals = { map_redraw = "bool", screen_width = "one-of:1024,1280" }
@@ -7483,7 +7483,7 @@ globals = { screen_width = "one-of:1024,1280" }
 returns = "none"
 level = "native"
 
-[advisors_mouse_up]
+[advisors_right_up]
 address = 0x0049d850
 args = ["ecx=advisors-window", "tab-x", "tab-y"]
 globals = { screen_width = "one-of:1024,1280" }
@@ -11733,7 +11733,7 @@ globals = { jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text
 returns = "none"
 level = "native"
 
-[replay_screen_mouse_down]
+[replay_screen_left_up]
 address = 0x0058d1d0
 args = ["ecx=replay-screen", "replay-screen-x", "replay-screen-y"]
 globals = { map = "map-world", replay_city_tiles = "replay-city-tiles", replay_city_tile_count = "only-of:0,1,3", jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text_buffer = "text-buffer", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0" }
@@ -18901,7 +18901,7 @@ args = ["ecx=hall-form", "hall-x", "hall-y"]
 returns = "none"
 level = "native"
 
-[hall_of_fame_left_down]
+[hall_of_fame_left_up]
 address = 0x0053fdd0
 args = ["ecx=hall-form", "hall-x", "hall-y"]
 returns = "none"
@@ -25248,7 +25248,7 @@ globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enu
 returns = "al"
 level = "native"
 
-[city_form_mouse_down]
+[city_form_left_up]
 address = 0x0041fdf0
 args = ["ecx=city-form-lists", "city-form-x", "city-form-y"]
 globals = { jgl = "object:jgl_is_rgb565@0xb4,pointer_cursor_pos@0x2c,window_host_rect@0x38", window_host = "pointer", window_tooltip_text = "window-tooltip-text", map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xd", screen_player = "only-of:1,2" }
@@ -26441,7 +26441,7 @@ globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is
 returns = "none"
 level = "native"
 
-[culture_advisor_left_down]
+[culture_advisor_left_up]
 address = 0x004fa440
 args = ["ecx=culture-form", "culture-x", "culture-y"]
 globals = { map = "map-world" }
@@ -26655,7 +26655,7 @@ globals = { "game+0x68" = "one-of:0,0xffffffff,0x7,0x16", map = "map-world", tex
 returns = "none"
 level = "native"
 
-[domestic_advisor_left_down]
+[domestic_advisor_left_up]
 address = 0x0051f7b0
 args = ["ecx=domestic-form", "domestic-x", "domestic-y"]
 globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4" }
@@ -28944,7 +28944,7 @@ args = ["ecx=world-setup", "setup-point-x", "setup-point-y"]
 returns = "none"
 level = "native"
 
-[world_setup_left_down]
+[world_setup_left_up]
 address = 0x005deb50
 args = ["ecx=world-setup", "setup-point-x", "setup-point-y"]
 returns = "none"
@@ -29076,14 +29076,14 @@ globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "se
 returns = "none"
 level = "native"
 
-[player_setup_left_down]
+[player_setup_left_up]
 address = 0x005838b0
 args = ["ecx=player-setup", "setup-point-x", "setup-point-y"]
 globals = { entered_text = "setup-entered-names", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer", game_setup = "setup-game-rules" }
 returns = "none"
 level = "native"
 
-[player_setup_right_down]
+[player_setup_right_up]
 address = 0x00583cb0
 args = ["ecx=player-setup", "span:0,7", "span:0,7"]
 globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer" }
@@ -30750,7 +30750,7 @@ globals = { window_handling = "window-dispatch-initial", engine_left_down_callba
 returns = "none"
 level = "readable"
 
-[window_middle_up]
+[window_left_released]
 address = 0x00605bd0
 args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "window-pointer-alternate"]
 globals = { window_handling = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
@@ -30771,7 +30771,7 @@ globals = { window_handling = "window-dispatch-initial", region_map_vtable = "im
 returns = "none"
 level = "readable"
 
-[window_middle_down]
+[window_right_released]
 address = 0x00605e40
 args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "window-pointer-alternate"]
 globals = { window_handling = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
@@ -34402,7 +34402,7 @@ level = "readable"
 # A window's slot 0x74, whose result no caller reads. Of the exe's calls
 # through a slot 0x74, those of windows are window_left_up's (0x00605abc)
 # and player_begin_turn's (0x00447107), which read no result,
-# advisors_mouse_down's (0x0049d7be), which hands it to its own callers,
+# advisors_left_up's (0x0049d7be), which hands it to its own callers,
 # the same, and the tail jumps of list_box_parent_slot_74 (0x006188b3) and
 # 0x005fa589, which nothing reaches; the others call the map, the fonts and
 # the sound's objects.
@@ -35513,7 +35513,7 @@ globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "ar
 returns = "none"
 level = "native"
 
-[aerial_view_left_down]
+[aerial_view_left_up]
 address = 0x00414f30
 args = ["ecx=aerial-view", "aerial-x", "aerial-y"]
 globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
@@ -35548,7 +35548,7 @@ globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "ar
 returns = "none"
 level = "native"
 
-[aerial_view_right_down]
+[aerial_view_right_up]
 address = 0x00415680
 args = ["ecx=aerial-view", "aerial-x", "aerial-y"]
 globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
@@ -39802,7 +39802,7 @@ globals = { quit_game = "one-of:0,0,1" }
 returns = "none"
 level = "native"
 
-[main_screen_middle_up]
+[main_screen_left_released]
 address = 0x004eb090
 args = ["ecx=main-screen-keys", "span:0,1023", "span:0,767"]
 globals = { map = "map-world", map_zoomed = "map-view", keys_off = "one-of:0,0,0,1", main_menu_shown = "one-of:0,0,0,1", key_swallowed = "one-of:0,0,0,1", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,8,0xc" }
@@ -40331,7 +40331,7 @@ globals = { name_list_vbtable = "image" }
 returns = "eax"
 level = "native"
 
-[main_gui_middle_up]
+[main_gui_left_released]
 address = 0x004ee3f0
 args = ["ecx=main-gui", "span:0,1023", "span:0,767"]
 globals = { map = "map-world" }

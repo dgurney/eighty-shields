@@ -159,7 +159,7 @@ void end_mode(rc::Cpu& c, uint32_t set_depth, uint32_t depth, MainScreen self) {
 
 } // namespace
 
-void main_screen_middle_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy) {
+void main_screen_left_released(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy) {
 	// The tile under the point, written in the arguments' slots as the
 	// original has it.
 	constexpr uint32_t depth = 0xc;
@@ -465,7 +465,7 @@ int32_t main_screen_city_box_at(rc::Cpu& c, MainScreen self, int32_t sx, int32_t
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(main_screen_middle_up, civ3::ui::main_screen_middle_up);
+CIV3_ADAPTER(main_screen_left_released, civ3::ui::main_screen_left_released);
 CIV3_ADAPTER(main_screen_city_box_at, civ3::ui::main_screen_city_box_at);
 CIV3_ADAPTER(main_screen_left_down, civ3::ui::main_screen_left_down);
 CIV3_ADAPTER(main_screen_hold_timer, civ3::ui::main_screen_hold_timer);

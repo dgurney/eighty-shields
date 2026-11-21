@@ -44,9 +44,9 @@ civ3/overrides.toml	advisors_key:s0	span:0,127
 civ3/overrides.toml	advisors_key:s1	only-of:0xd,0x1b,0x41,0x70,0x71,0x72,0x73,0x74,0x75,0x76,0x77,0x78,0x79,0x7a,0x7b
 civ3/overrides.toml	advisors_load:g:save_minor	one-of:9,10,12
 civ3/overrides.toml	advisors_load_all:g:save_minor	one-of:9,10,12
-civ3/overrides.toml	advisors_mouse_down:g:screen_width	one-of:1024,1280
+civ3/overrides.toml	advisors_left_up:g:screen_width	one-of:1024,1280
 civ3/overrides.toml	advisors_mouse_move:g:screen_width	one-of:1024,1280
-civ3/overrides.toml	advisors_mouse_up:g:screen_width	one-of:1024,1280
+civ3/overrides.toml	advisors_right_up:g:screen_width	one-of:1024,1280
 civ3/overrides.toml	advisors_open:g:multiplayer_state	only-of:0
 civ3/overrides.toml	advisors_open:s0	only-of:0,1,2,3,4,5
 civ3/overrides.toml	advisors_pass_on:s0	only-of:-120,120
@@ -145,10 +145,10 @@ civ3/overrides.toml	aerial_view_key:g:game+0x20	one-of:0,0x80000
 civ3/overrides.toml	aerial_view_key:g:game_setup_unknown_1a72	only-of:0
 civ3/overrides.toml	aerial_view_key:g:screen_height	only-of:768
 civ3/overrides.toml	aerial_view_key:g:screen_width	only-of:1024
-civ3/overrides.toml	aerial_view_left_down:g:game+0x20	one-of:0,0x80000
-civ3/overrides.toml	aerial_view_left_down:g:game_setup_unknown_1a72	only-of:0
-civ3/overrides.toml	aerial_view_left_down:g:screen_height	only-of:768
-civ3/overrides.toml	aerial_view_left_down:g:screen_width	only-of:1024
+civ3/overrides.toml	aerial_view_left_up:g:game+0x20	one-of:0,0x80000
+civ3/overrides.toml	aerial_view_left_up:g:game_setup_unknown_1a72	only-of:0
+civ3/overrides.toml	aerial_view_left_up:g:screen_height	only-of:768
+civ3/overrides.toml	aerial_view_left_up:g:screen_width	only-of:1024
 civ3/overrides.toml	aerial_view_load_background:g:game+0x20	one-of:0,0x80000
 civ3/overrides.toml	aerial_view_load_background:g:game_setup_unknown_1a72	only-of:0
 civ3/overrides.toml	aerial_view_load_background:g:screen_height	only-of:768
@@ -228,10 +228,10 @@ civ3/overrides.toml	aerial_view_resolve:g:game_setup_unknown_1a72	only-of:0
 civ3/overrides.toml	aerial_view_resolve:g:screen_height	only-of:768
 civ3/overrides.toml	aerial_view_resolve:g:screen_width	only-of:1024
 civ3/overrides.toml	aerial_view_resolve:s1	only-of:0
-civ3/overrides.toml	aerial_view_right_down:g:game+0x20	one-of:0,0x80000
-civ3/overrides.toml	aerial_view_right_down:g:game_setup_unknown_1a72	only-of:0
-civ3/overrides.toml	aerial_view_right_down:g:screen_height	only-of:768
-civ3/overrides.toml	aerial_view_right_down:g:screen_width	only-of:1024
+civ3/overrides.toml	aerial_view_right_up:g:game+0x20	one-of:0,0x80000
+civ3/overrides.toml	aerial_view_right_up:g:game_setup_unknown_1a72	only-of:0
+civ3/overrides.toml	aerial_view_right_up:g:screen_height	only-of:768
+civ3/overrides.toml	aerial_view_right_up:g:screen_width	only-of:1024
 civ3/overrides.toml	aerial_view_road_to:g:game+0x20	one-of:0,0x80000
 civ3/overrides.toml	aerial_view_road_to:g:game_setup_unknown_1a72	only-of:0
 civ3/overrides.toml	aerial_view_road_to:g:screen_height	only-of:768
@@ -735,9 +735,9 @@ civ3/overrides.toml	city_form_key_up_down:g:screen_player	only-of:1,2
 civ3/overrides.toml	city_form_key_up_down:s1	only-of:0,1
 civ3/overrides.toml	city_form_load_art:g:screen_height	one-of:768,864
 civ3/overrides.toml	city_form_load_art:g:screen_width	one-of:1024,1152
-civ3/overrides.toml	city_form_mouse_down:g:game+0x28	one-of:0,1,4,8,0xc,0xd
-civ3/overrides.toml	city_form_mouse_down:g:multiplayer_state	enum:7
-civ3/overrides.toml	city_form_mouse_down:g:screen_player	only-of:1,2
+civ3/overrides.toml	city_form_left_up:g:game+0x28	one-of:0,1,4,8,0xc,0xd
+civ3/overrides.toml	city_form_left_up:g:multiplayer_state	enum:7
+civ3/overrides.toml	city_form_left_up:g:screen_player	only-of:1,2
 civ3/overrides.toml	city_form_mouse_move:g:game+0x20	only-of:0x198a7fe,0x190a7fe
 civ3/overrides.toml	city_form_mouse_move:g:game+0x28	one-of:0,1,0xc,0xd
 civ3/overrides.toml	city_form_mouse_move:g:multiplayer_state	enum:7
@@ -1879,8 +1879,8 @@ civ3/overrides.toml	main_gui_left_down:s0	span:0,1023
 civ3/overrides.toml	main_gui_left_down:s1	span:0,767
 civ3/overrides.toml	main_gui_left_up:s0	span:0,1023
 civ3/overrides.toml	main_gui_left_up:s1	span:0,767
-civ3/overrides.toml	main_gui_middle_up:s0	span:0,1023
-civ3/overrides.toml	main_gui_middle_up:s1	span:0,767
+civ3/overrides.toml	main_gui_left_released:s0	span:0,1023
+civ3/overrides.toml	main_gui_left_released:s1	span:0,767
 civ3/overrides.toml	main_gui_mouse_move:g:screen_player	span:1,8
 civ3/overrides.toml	main_gui_open_progress:g:screen_height	one-of:768,1024
 civ3/overrides.toml	main_gui_open_progress:g:screen_width	one-of:1024,1280
@@ -2147,13 +2147,13 @@ civ3/overrides.toml	main_screen_m_key:g:quit_game	only-of:0
 civ3/overrides.toml	main_screen_map_message:s0	span:1,115
 civ3/overrides.toml	main_screen_map_message:s1	span:12,114
 civ3/overrides.toml	main_screen_map_message:s3	one-of:0,1
-civ3/overrides.toml	main_screen_middle_up:g:game+0x28	one-of:0,8,0xc
-civ3/overrides.toml	main_screen_middle_up:g:key_swallowed	one-of:0,0,0,1
-civ3/overrides.toml	main_screen_middle_up:g:keys_off	one-of:0,0,0,1
-civ3/overrides.toml	main_screen_middle_up:g:main_menu_shown	one-of:0,0,0,1
-civ3/overrides.toml	main_screen_middle_up:g:multiplayer_state	enum:7
-civ3/overrides.toml	main_screen_middle_up:s0	span:0,1023
-civ3/overrides.toml	main_screen_middle_up:s1	span:0,767
+civ3/overrides.toml	main_screen_left_released:g:game+0x28	one-of:0,8,0xc
+civ3/overrides.toml	main_screen_left_released:g:key_swallowed	one-of:0,0,0,1
+civ3/overrides.toml	main_screen_left_released:g:keys_off	one-of:0,0,0,1
+civ3/overrides.toml	main_screen_left_released:g:main_menu_shown	one-of:0,0,0,1
+civ3/overrides.toml	main_screen_left_released:g:multiplayer_state	enum:7
+civ3/overrides.toml	main_screen_left_released:s0	span:0,1023
+civ3/overrides.toml	main_screen_left_released:s1	span:0,767
 civ3/overrides.toml	main_screen_mode_cursor:g:game+0x28	one-of:0,1,0xc,0xf
 civ3/overrides.toml	main_screen_mode_cursor:g:multiplayer_state	enum:7
 civ3/overrides.toml	main_screen_mode_cursor:g:tutorial_on	one-of:0,1
@@ -2982,8 +2982,8 @@ civ3/overrides.toml	player_setup_load_art:g:scenario_leader_count	only-of:0,0,1
 civ3/overrides.toml	player_setup_load_art:g:screen_height	one-of:768,1024
 civ3/overrides.toml	player_setup_load_art:g:screen_width	one-of:1024,1280
 civ3/overrides.toml	player_setup_load_art:s0	only-of:0
-civ3/overrides.toml	player_setup_right_down:s0	span:0,7
-civ3/overrides.toml	player_setup_right_down:s1	span:0,7
+civ3/overrides.toml	player_setup_right_up:s0	span:0,7
+civ3/overrides.toml	player_setup_right_up:s1	span:0,7
 civ3/overrides.toml	player_spawn_unit:g:screen_player	one-of:1,2,3,7
 civ3/overrides.toml	player_spawn_unit:s3	one-of:0xffffffff,0,0x4b
 civ3/overrides.toml	player_spawn_unit:s4	only-of:0xffffffff
@@ -5053,8 +5053,8 @@ tools/tester/data/limits.toml	main_gui_left_down:s0	lo=0 hi=8191
 tools/tester/data/limits.toml	main_gui_left_down:s1	lo=0 hi=8191
 tools/tester/data/limits.toml	main_gui_left_up:s0	lo=0 hi=8191
 tools/tester/data/limits.toml	main_gui_left_up:s1	lo=0 hi=8191
-tools/tester/data/limits.toml	main_gui_middle_up:s0	lo=0 hi=8191
-tools/tester/data/limits.toml	main_gui_middle_up:s1	lo=0 hi=8191
+tools/tester/data/limits.toml	main_gui_left_released:s0	lo=0 hi=8191
+tools/tester/data/limits.toml	main_gui_left_released:s1	lo=0 hi=8191
 tools/tester/data/limits.toml	main_gui_mouse_move:s0	lo=0 hi=8191
 tools/tester/data/limits.toml	main_gui_mouse_move:s1	lo=0 hi=8191
 tools/tester/data/limits.toml	main_screen_city_box_at:s0	lo=0 hi=8191
@@ -5069,8 +5069,8 @@ tools/tester/data/limits.toml	main_screen_left_down:s0	lo=0 hi=8191
 tools/tester/data/limits.toml	main_screen_left_down:s1	lo=0 hi=8191
 tools/tester/data/limits.toml	main_screen_left_up:s0	lo=0 hi=8191
 tools/tester/data/limits.toml	main_screen_left_up:s1	lo=0 hi=8191
-tools/tester/data/limits.toml	main_screen_middle_up:s0	lo=0 hi=8191
-tools/tester/data/limits.toml	main_screen_middle_up:s1	lo=0 hi=8191
+tools/tester/data/limits.toml	main_screen_left_released:s0	lo=0 hi=8191
+tools/tester/data/limits.toml	main_screen_left_released:s1	lo=0 hi=8191
 tools/tester/data/limits.toml	main_screen_mouse_move:s0	lo=0 hi=8191
 tools/tester/data/limits.toml	main_screen_mouse_move:s1	lo=0 hi=8191
 tools/tester/data/limits.toml	main_screen_right_up:s0	lo=0 hi=8191
@@ -5113,8 +5113,8 @@ tools/tester/data/limits.toml	player_cancel_pact:s2	lo=0 hi=31
 tools/tester/data/limits.toml	player_check_elimination:s2	values=0,1
 tools/tester/data/limits.toml	player_deal_holds:s2	lo=0 hi=31
 tools/tester/data/limits.toml	player_hold_meeting:s1	values=0,1
-tools/tester/data/limits.toml	player_setup_left_down:s0	lo=0 hi=65535
-tools/tester/data/limits.toml	player_setup_left_down:s1	lo=0 hi=65535
+tools/tester/data/limits.toml	player_setup_left_up:s0	lo=0 hi=65535
+tools/tester/data/limits.toml	player_setup_left_up:s1	lo=0 hi=65535
 tools/tester/data/limits.toml	player_setup_mouse_move:s0	lo=0 hi=65535
 tools/tester/data/limits.toml	player_setup_mouse_move:s1	lo=0 hi=65535
 tools/tester/data/limits.toml	players[].spaceship_parts[]|	lo=-32768 hi=32767
@@ -5260,8 +5260,8 @@ tools/tester/data/limits.toml	window_set_font:s0	values=0
 tools/tester/data/limits.toml	world_setup_command:s0	values=-1,0
 tools/tester/data/limits.toml	world_setup_key:s0	lo=0 hi=255
 tools/tester/data/limits.toml	world_setup_key:s1	mask=0x700ff
-tools/tester/data/limits.toml	world_setup_left_down:s0	lo=0 hi=65535
-tools/tester/data/limits.toml	world_setup_left_down:s1	lo=0 hi=65535
+tools/tester/data/limits.toml	world_setup_left_up:s0	lo=0 hi=65535
+tools/tester/data/limits.toml	world_setup_left_up:s1	lo=0 hi=65535
 tools/tester/data/limits.toml	world_setup_mouse_move:s0	lo=0 hi=65535
 tools/tester/data/limits.toml	world_setup_mouse_move:s1	lo=0 hi=65535
 tools/tester/data/unrecorded.toml	advisor_delete	unreached
@@ -5270,7 +5270,7 @@ tools/tester/data/unrecorded.toml	advisor_may_close	unreached
 tools/tester/data/unrecorded.toml	advisor_reset	unreached
 tools/tester/data/unrecorded.toml	advisors_delete	unreached
 tools/tester/data/unrecorded.toml	advisor_shows_itself	unreached
-tools/tester/data/unrecorded.toml	advisors_mouse_up	unreached
+tools/tester/data/unrecorded.toml	advisors_right_up	unreached
 tools/tester/data/unrecorded.toml	advisors_refresh	unreached
 tools/tester/data/unrecorded.toml	advisors_surface_delete	unreached
 tools/tester/data/unrecorded.toml	advisor_surface_delete	unreached

@@ -1450,12 +1450,12 @@ lo = 0
 hi = 8191
 why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
-["main_screen_middle_up:s0"]
+["main_screen_left_released:s0"]
 lo = 0
 hi = 8191
 why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
-["main_screen_middle_up:s1"]
+["main_screen_left_released:s1"]
 lo = 0
 hi = 8191
 why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
@@ -4702,48 +4702,48 @@ why = "the wheel's turn: the window manager's wheel slot passes WM_MOUSEWHEEL's 
 ["city_citizen_menu:s0"]
 lo = -32768
 hi = 32767
-why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
+why = "the pointer's place that the city screen's mouse slots (city_form_left_up, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
 
 ["city_citizen_menu:s1"]
 lo = -32768
 hi = 32767
-why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
+why = "the pointer's place that the city screen's mouse slots (city_form_left_up, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
 
 ["city_form_unit_menu:s0"]
 lo = -32768
 hi = 32767
 evidence = [0x0041fdf0, 0x0041ffb0, 0x0041e2c0, 0x0041f030]
-why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
+why = "the pointer's place that the city screen's mouse slots (city_form_left_up, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
 
 ["city_form_unit_menu:s1"]
 lo = -32768
 hi = 32767
 evidence = [0x0041fdf0, 0x0041ffb0, 0x0041e2c0, 0x0041f030]
-why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
+why = "the pointer's place that the city screen's mouse slots (city_form_left_up, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
 
 ["city_cycle_specialist_type:s0"]
 lo = -32768
 hi = 32767
 evidence = [0x0041fdf0, 0x0041ffb0, 0x0041e2c0, 0x0041f030]
-why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
+why = "the pointer's place that the city screen's mouse slots (city_form_left_up, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
 
 ["city_cycle_specialist_type:s1"]
 lo = -32768
 hi = 32767
 evidence = [0x0041fdf0, 0x0041ffb0, 0x0041e2c0, 0x0041f030]
-why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
+why = "the pointer's place that the city screen's mouse slots (city_form_left_up, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
 
 ["kind:city-draw-x"]
 lo = -32768
 hi = 32767
 evidence = [0x0041fdf0, 0x0041ffb0, 0x0041e2c0, 0x0041f030, 0x004bec50]
-why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped; city_citizen_at's callers test it against no box first but the citizens' own"
+why = "the pointer's place that the city screen's mouse slots (city_form_left_up, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped; city_citizen_at's callers test it against no box first but the citizens' own"
 
 ["kind:city-draw-y"]
 lo = -32768
 hi = 32767
 evidence = [0x0041fdf0, 0x0041ffb0, 0x0041e2c0, 0x0041f030, 0x004bec50]
-why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped; city_citizen_at's callers test it against no box first but the citizens' own"
+why = "the pointer's place that the city screen's mouse slots (city_form_left_up, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped; city_citizen_at's callers test it against no box first but the citizens' own"
 
 ["city_form_draw_header:s0"]
 lo = -2147483648
@@ -5496,12 +5496,12 @@ lo = 0
 hi = 65535
 why = "the mouse's y in the screen's window, from 0 at its top edge, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): below the window's height, its background's (world_setup_load_art, civ3/ui/front_end.cpp, whose picture scenario_resolve may take from a scenario's folder), a PCX's of at most 65536 (pcx.cpp's width_of and height_of of its 16-bit bounds; the install's, a sample, are 1024 by 768)"
 
-["world_setup_left_down:s0"]
+["world_setup_left_up:s0"]
 lo = 0
 hi = 65535
 why = "the click's x in the screen's window, from 0 at its left edge, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): below the window's width, its background's (world_setup_load_art, civ3/ui/front_end.cpp, whose picture scenario_resolve may take from a scenario's folder), a PCX's of at most 65536 (pcx.cpp's width_of and height_of of its 16-bit bounds; the install's, a sample, are 1024 by 768)"
 
-["world_setup_left_down:s1"]
+["world_setup_left_up:s1"]
 lo = 0
 hi = 65535
 why = "the click's y in the screen's window, from 0 at its top edge, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): below the window's height, its background's (world_setup_load_art, civ3/ui/front_end.cpp, whose picture scenario_resolve may take from a scenario's folder), a PCX's of at most 65536 (pcx.cpp's width_of and height_of of its 16-bit bounds; the install's, a sample, are 1024 by 768)"
@@ -5516,12 +5516,12 @@ lo = 0
 hi = 65535
 why = "the mouse's y in the screen's window, from 0 at its top edge, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): below the window's height, its background's (player_setup_load_art, civ3/ui/front_end.cpp, whose picture scenario_resolve may take from a scenario's folder), a PCX's of at most 65536 (pcx.cpp's width_of and height_of of its 16-bit bounds; the install's, a sample, are 1024 by 768)"
 
-["player_setup_left_down:s0"]
+["player_setup_left_up:s0"]
 lo = 0
 hi = 65535
 why = "the click's x in the screen's window, from 0 at its left edge, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): below the window's width, its background's (player_setup_load_art, civ3/ui/front_end.cpp, whose picture scenario_resolve may take from a scenario's folder), a PCX's of at most 65536 (pcx.cpp's width_of and height_of of its 16-bit bounds; the install's, a sample, are 1024 by 768)"
 
-["player_setup_left_down:s1"]
+["player_setup_left_up:s1"]
 lo = 0
 hi = 65535
 why = "the click's y in the screen's window, from 0 at its top edge, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): below the window's height, its background's (player_setup_load_art, civ3/ui/front_end.cpp, whose picture scenario_resolve may take from a scenario's folder), a PCX's of at most 65536 (pcx.cpp's width_of and height_of of its 16-bit bounds; the install's, a sample, are 1024 by 768)"
@@ -6883,12 +6883,12 @@ lo = 0
 hi = 8191
 why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
 
-["main_gui_middle_up:s0"]
+["main_gui_left_released:s0"]
 lo = 0
 hi = 8191
 why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
 
-["main_gui_middle_up:s1"]
+["main_gui_left_released:s1"]
 lo = 0
 hi = 8191
 why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (platform/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
@@ -7402,7 +7402,7 @@ why = "an entry's second player: replay_add stores its last argument's byte (0x0
 lo = 0
 hi = 1
 evidence = [0x0058bc98, 0x0058bcad, 0x0058bde4, 0x0058bdf6]
-why = "whether the entry is taken back: replay_draw_turn passes 0 (0x0058bc98, its call 0x0058bcad) and replay_undraw_turn 1 (0x0058bde4, its call 0x0058bdf6), which the screen's Back and Rewind buttons call (replay_screen_mouse_down, 0x0058d2b9, 0x0058d556)"
+why = "whether the entry is taken back: replay_draw_turn passes 0 (0x0058bc98, its call 0x0058bcad) and replay_undraw_turn 1 (0x0058bde4, its call 0x0058bdf6), which the screen's Back and Rewind buttons call (replay_screen_left_up, 0x0058d2b9, 0x0058d556)"
 
 ["replay_screen_list_entry:s2"]
 lo = 0

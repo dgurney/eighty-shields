@@ -175,7 +175,7 @@ bool city_form_click_tile(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	return true;
 }
 
-void city_form_mouse_down(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
+void city_form_left_up(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	// The pointer's place on the screen, locals whose addresses the
 	// original passes on (and whose results it does not read).
 	constexpr uint32_t depth = 0x18;
@@ -551,7 +551,7 @@ CIV3_ADAPTER(mp_send_work_tile, civ3::ui::mp_send_work_tile);
 CIV3_ADAPTER(mp_send_sell_improvement, civ3::ui::mp_send_sell_improvement);
 CIV3_ADAPTER(mp_send_clear_queue, civ3::ui::mp_send_clear_queue);
 CIV3_ADAPTER(city_form_click_tile, civ3::ui::city_form_click_tile);
-CIV3_ADAPTER(city_form_mouse_down, civ3::ui::city_form_mouse_down);
+CIV3_ADAPTER(city_form_left_up, civ3::ui::city_form_left_up);
 CIV3_ADAPTER(city_form_right_click, civ3::ui::city_form_right_click);
 CIV3_ADAPTER(city_form_unit_menu, civ3::ui::city_form_unit_menu);
 CIV3_ADAPTER(city_form_improvement_popup, civ3::ui::city_form_improvement_popup);

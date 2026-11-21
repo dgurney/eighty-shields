@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "46b35652e7db7de6535bc33238f77c6d2df70426b50e948e917cbdaa966c7cf5" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "779bc59a5fb86007e16ec6c993fa763f790c217ceeb0898533f80da5982ca6d1" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -55,16 +55,16 @@ advisors_free_art = { frame = [], registers = [] }
 advisors_hover_tabs = { frame = [], registers = [] }
 advisors_init = { frame = [], registers = [] }
 advisors_key = { frame = [], registers = [] }
+advisors_left_up = { frame = [], registers = [] }
 advisors_load = { frame = [], registers = [] }
 advisors_load_all = { frame = [], registers = [] }
 advisors_load_texts = { frame = [], registers = [] }
-advisors_mouse_down = { frame = [], registers = [] }
 advisors_mouse_move = { frame = [], registers = [] }
-advisors_mouse_up = { frame = [], registers = [] }
 advisors_open = { frame = [], registers = [] }
 advisors_pass_on = { frame = [], registers = [] }
 advisors_poll = { frame = [], registers = [] }
 advisors_refresh = { frame = [], registers = [] }
+advisors_right_up = { frame = [], registers = [] }
 advisors_surface_delete = { frame = [], registers = [] }
 aerial_view_art_key = { frame = [], registers = [] }
 aerial_view_art_of = { frame = [], registers = [] }
@@ -91,7 +91,7 @@ aerial_view_free_art = { frame = [], registers = [] }
 aerial_view_has_art = { frame = [], registers = [] }
 aerial_view_init = { frame = [], registers = [] }
 aerial_view_key = { frame = [], registers = [] }
-aerial_view_left_down = { frame = [], registers = [] }
+aerial_view_left_up = { frame = [], registers = [] }
 aerial_view_load_background = { frame = [], registers = [] }
 aerial_view_load_buildings = { frame = [], registers = [] }
 aerial_view_load_cultures = { frame = [], registers = [] }
@@ -110,7 +110,7 @@ aerial_view_plan_roads = { frame = [], registers = [] }
 aerial_view_read_site = { frame = [], registers = [] }
 aerial_view_release = { frame = [], registers = [] }
 aerial_view_resolve = { frame = [], registers = [] }
-aerial_view_right_down = { frame = [], registers = [] }
+aerial_view_right_up = { frame = [], registers = [] }
 aerial_view_road_to = { frame = [], registers = [] }
 aerial_view_route = { frame = [], registers = [] }
 aerial_view_set_city = { frame = [], registers = [] }
@@ -607,11 +607,11 @@ city_form_init = { frame = [], registers = [] }
 city_form_key_down = { frame = [], registers = [] }
 city_form_key_up_down = { frame = [], registers = [] }
 city_form_lay_out_production = { frame = [], registers = [] }
+city_form_left_up = { frame = [], registers = [] }
 city_form_list_refresh = { frame = [], registers = [] }
 city_form_load_art = { frame = [], registers = [] }
 city_form_load_improvement_art = { frame = [], registers = [] }
 city_form_load_unit_art = { frame = [], registers = [] }
-city_form_mouse_down = { frame = [], registers = [] }
 city_form_mouse_move = { frame = [], registers = [] }
 city_form_next_city = { frame = [], registers = [] }
 city_form_order_text = { frame = [], registers = [] }
@@ -1034,7 +1034,7 @@ culture_advisor_init = { frame = [], registers = [] }
 culture_advisor_initialize = { frame = [], registers = [] }
 culture_advisor_keeps_art = { frame = [], registers = [] }
 culture_advisor_kind = { frame = [], registers = [] }
-culture_advisor_left_down = { frame = [], registers = [] }
+culture_advisor_left_up = { frame = [], registers = [] }
 culture_advisor_list_cities = { frame = [], registers = [] }
 culture_advisor_mouse_move = { frame = [], registers = [] }
 culture_advisor_opinion_advice = { frame = [], registers = [] }
@@ -1222,7 +1222,7 @@ domestic_advisor_init = { frame = [], registers = [] }
 domestic_advisor_initialize = { frame = [], registers = [] }
 domestic_advisor_keeps_art = { frame = [], registers = [] }
 domestic_advisor_key = { frame = [], registers = [] }
-domestic_advisor_left_down = { frame = [], registers = [] }
+domestic_advisor_left_up = { frame = [], registers = [] }
 domestic_advisor_list_cities = { frame = [], registers = [] }
 domestic_advisor_mouse_move = { frame = [], registers = [] }
 domestic_advisor_paint = { frame = [], registers = [] }
@@ -1857,7 +1857,7 @@ hall_of_fame_draw_table = { frame = [], registers = [] }
 hall_of_fame_draw_title = { frame = [], registers = [] }
 hall_of_fame_fill_shown = { frame = [], registers = [] }
 hall_of_fame_initialize = { frame = [], registers = [] }
-hall_of_fame_left_down = { frame = [], registers = [] }
+hall_of_fame_left_up = { frame = [], registers = [] }
 hall_of_fame_mouse_move = { frame = [], registers = [] }
 hall_of_fame_set_up = { frame = [], registers = [] }
 hall_of_fame_show = { frame = [], registers = [] }
@@ -2165,11 +2165,11 @@ main_gui_drop_hand_cursor = { frame = [], registers = [] }
 main_gui_job_icon = { frame = [], registers = [] }
 main_gui_lay_out_players_panel = { frame = [], registers = [] }
 main_gui_left_down = { frame = [], registers = [] }
+main_gui_left_released = { frame = [], registers = [] }
 main_gui_left_up = { frame = [], registers = [] }
 main_gui_load_art = { frame = [], registers = [] }
 main_gui_make_menu_buttons = { frame = [], registers = [] }
 main_gui_make_navigator_buttons = { frame = [], registers = [] }
-main_gui_middle_up = { frame = [], registers = [] }
 main_gui_mouse_move = { frame = [], registers = [] }
 main_gui_open_buttons = { frame = [], registers = [] }
 main_gui_open_menu_buttons = { frame = [], registers = [] }
@@ -2265,13 +2265,13 @@ main_screen_key_down = { frame = [], registers = [] }
 main_screen_leave = { frame = [], registers = [] }
 main_screen_left_double_click = { frame = [], registers = [] }
 main_screen_left_down = { frame = [], registers = [] }
+main_screen_left_released = { frame = [], registers = [] }
 main_screen_left_up = { frame = [], registers = [] }
 main_screen_load = { frame = [], registers = [] }
 main_screen_load_game = { frame = [], registers = [] }
 main_screen_load_leaders = { frame = [], registers = [] }
 main_screen_m_key = { frame = [], registers = [] }
 main_screen_map_message = { frame = [], registers = [] }
-main_screen_middle_up = { frame = [], registers = [] }
 main_screen_mode_cursor = { frame = [], registers = [] }
 main_screen_mode_path = { frame = [], registers = [] }
 main_screen_mode_reset = { frame = [], registers = [] }
@@ -3158,7 +3158,7 @@ player_setup_draw_leader_title = { frame = [], registers = [] }
 player_setup_draw_rules = { frame = [], registers = [] }
 player_setup_fill_lists = { frame = [], registers = [] }
 player_setup_key_down = { frame = [], registers = [] }
-player_setup_left_down = { frame = [], registers = [] }
+player_setup_left_up = { frame = [], registers = [] }
 player_setup_list_civs = { frame = [], registers = [] }
 player_setup_load_art = { frame = [], registers = [] }
 player_setup_make_civ_list = { frame = [], registers = [] }
@@ -3169,7 +3169,7 @@ player_setup_picker_construct = { frame = [], registers = [] }
 player_setup_picker_open = { frame = [], registers = [] }
 player_setup_place_players = { frame = [], registers = [] }
 player_setup_read_rules = { frame = [], registers = [] }
-player_setup_right_down = { frame = [], registers = [] }
+player_setup_right_up = { frame = [], registers = [] }
 player_setup_screen_construct = { frame = [], registers = [] }
 player_setup_screen_destruct = { frame = [], registers = [] }
 player_setup_screen_run = { frame = [], registers = [] }
@@ -3541,8 +3541,8 @@ replay_screen_destruct = { frame = [], registers = [] }
 replay_screen_draw = { frame = [], registers = [] }
 replay_screen_initialize = { frame = [], registers = [] }
 replay_screen_key = { frame = [], registers = [] }
+replay_screen_left_up = { frame = [], registers = [] }
 replay_screen_list_entry = { frame = [], registers = [] }
-replay_screen_mouse_down = { frame = [], registers = [] }
 replay_screen_mouse_move = { frame = [], registers = [] }
 replay_screen_popup_tick = { frame = [], registers = [] }
 replay_screen_set_up = { frame = [], registers = [] }
@@ -5132,9 +5132,8 @@ window_key_down = { frame = [], registers = [] }
 window_key_up = { frame = [], registers = [] }
 window_left_double_click = { frame = [], registers = [] }
 window_left_down = { frame = [], registers = [] }
+window_left_released = { frame = [], registers = [] }
 window_left_up = { frame = [], registers = [] }
-window_middle_down = { frame = [], registers = [] }
-window_middle_up = { frame = [], registers = [] }
 window_move = { frame = [], registers = [] }
 window_open = { frame = [], registers = [] }
 window_origin_from_screen = { frame = [], registers = [] }
@@ -5161,6 +5160,7 @@ window_resize = { frame = [], registers = [] }
 window_resize_base = { frame = [], registers = [] }
 window_right_double_click = { frame = [], registers = [] }
 window_right_down = { frame = [], registers = [] }
+window_right_released = { frame = [], registers = [] }
 window_right_up = { frame = [], registers = [] }
 window_route_key = { frame = [], registers = [] }
 window_route_left_down = { frame = [], registers = [] }
@@ -5254,7 +5254,7 @@ world_setup_draw_landmass = { frame = [], registers = [] }
 world_setup_draw_sizes = { frame = [], registers = [] }
 world_setup_draw_temperature = { frame = [], registers = [] }
 world_setup_key = { frame = [], registers = [] }
-world_setup_left_down = { frame = [], registers = [] }
+world_setup_left_up = { frame = [], registers = [] }
 world_setup_load_art = { frame = [], registers = [] }
 world_setup_mouse_move = { frame = [], registers = [] }
 world_setup_release_art = { frame = [], registers = [] }

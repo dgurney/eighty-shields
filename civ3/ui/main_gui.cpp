@@ -2157,9 +2157,9 @@ CIV3_THISCALL(main_gui_open_menu_buttons, 0) {
 	return c.eax;
 }
 
-// Its vtable's (0x0066b570) slot 0x7c, the middle button let go at (x, y):
-// unknown_587 cleared.
-CIV3_THISCALL(main_gui_middle_up, 2) {
+// Its vtable's (0x0066b570) slot 0x7c, the left button let go at (x, y),
+// wherever it was pressed: unknown_587 cleared.
+CIV3_THISCALL(main_gui_left_released, 2) {
 	civ3::MainGui(c, c.ecx).unknown_587() = 0;
 	return c.eax;
 }

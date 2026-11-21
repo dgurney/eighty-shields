@@ -396,7 +396,7 @@ void replay_screen_mouse_move(rc::Cpu& c, B self, int32_t x, int32_t y) {
 	call_at(c, depth, civ3_tooltip_hide);
 }
 
-void replay_screen_mouse_down(rc::Cpu& c, B self, int32_t x, int32_t y) {
+void replay_screen_left_up(rc::Cpu& c, B self, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x10;
 	call_at(c, depth, civ3_tooltip_hide);
 	method_at(c, depth, civ3_picker_close, self.picker().addr);
@@ -525,7 +525,7 @@ CIV3_ADAPTER(replay_screen_surface_delete, civ3::ui::replay_screen_surface_delet
 CIV3_ADAPTER(replay_screen_show, civ3::ui::replay_screen_show);
 CIV3_ADAPTER(replay_screen_set_up, civ3::ui::replay_screen_set_up);
 CIV3_ADAPTER(replay_screen_mouse_move, civ3::ui::replay_screen_mouse_move);
-CIV3_ADAPTER(replay_screen_mouse_down, civ3::ui::replay_screen_mouse_down);
+CIV3_ADAPTER(replay_screen_left_up, civ3::ui::replay_screen_left_up);
 CIV3_ADAPTER(replay_screen_key, civ3::ui::replay_screen_key);
 CIV3_ADAPTER(replay_screen_command, civ3::ui::replay_screen_command);
 CIV3_ADAPTER(replay_screen_tick, civ3::ui::replay_screen_tick);

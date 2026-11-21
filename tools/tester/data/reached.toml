@@ -748,21 +748,21 @@ values = [0x1]
 evidence = [0x004d9c40, 0x005bef00]
 why = "whether the unit is a leader: unit_score_kill (0x005bef00) passes 1 for the great leader a victory makes outside a network game (civ3/game/combat_credit.cpp), main_screen_rename_unit (0x004d9c40) 0"
 
-["player_setup_right_down:s0"]
+["player_setup_right_up:s0"]
 signed = true
 lo = -32768
 hi = 32767
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x00609110, 0x0060f2f6, 0x00630320]
 why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, in the 16-bit signed words of the mouse messages; the function is a window's mouse slot, called only through its vtable"
 
-["player_setup_right_down:s1"]
+["player_setup_right_up:s1"]
 signed = true
 lo = -32768
 hi = 32767
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x00609110, 0x0060f2f6, 0x00630320]
 why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, in the 16-bit signed words of the mouse messages; the function is a window's mouse slot, called only through its vtable"
 
-["player_setup_right_down:g:scenario_leaders"]
+["player_setup_right_up:g:scenario_leaders"]
 except = [0x0]
 evidence = [0x00582113, 0x00584b4a]
 why = "a scenario's LEAD records, which its sections' reader allocates (civ3/game/biq/sections.cpp, biq/resize.cpp) for a file with players, as Conquests' scenarios have, and the Player Setup reads (player_setup_load_art, 0x00582113; player_setup_place_players, 0x00584b4a)"
@@ -1238,14 +1238,14 @@ signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["button_show_tip_now:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["button_show_tip_now:g:scroll_bar_width"]
 values = [0x14]
@@ -1335,42 +1335,42 @@ signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["rect_contains:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["region_map_at:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["region_map_at:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["region_map_at_rect:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["region_map_at_rect:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["city_queue_set:s2"]
 lo = 0
@@ -1603,355 +1603,355 @@ values = [0x0]
 evidence = [0x004f93e0, 0x004f941b, 0x004f9446, 0x004f945f]
 why = "the culture advisor's command (culture_advisor_command, 0x004f93e0) passes the city its row's id looks up (0x004f941b..0x004f9446), none for an id that is no city's, unchecked (0x004f945f); the open returns for none"
 
-["advisors_mouse_down:s0"]
+["advisors_left_up:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
-["advisors_mouse_down:s1"]
+["advisors_left_up:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["advisors_mouse_move:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["advisors_mouse_move:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
-["culture_advisor_left_down:s0"]
+["culture_advisor_left_up:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
-["culture_advisor_left_down:s1"]
+["culture_advisor_left_up:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["culture_advisor_mouse_move:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["culture_advisor_mouse_move:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
-["domestic_advisor_left_down:s0"]
+["domestic_advisor_left_up:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
-["domestic_advisor_left_down:s1"]
+["domestic_advisor_left_up:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["domestic_advisor_mouse_move:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["domestic_advisor_mouse_move:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["domestic_advisor_press:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["domestic_advisor_press:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["domestic_advisor_release_drag:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["domestic_advisor_release_drag:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["espionage_screen_on_left:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["espionage_screen_on_left:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["espionage_screen_on_move:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["espionage_screen_on_move:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["foreign_advisor_on_left:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["foreign_advisor_on_left:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["foreign_advisor_on_move:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["foreign_advisor_on_move:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["foreign_advisor_on_right:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["foreign_advisor_on_right:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["military_advisor_left_click:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["military_advisor_left_click:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["military_advisor_mouse_move:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["military_advisor_mouse_move:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["military_advisor_right_click:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["military_advisor_right_click:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["spaceship_screen_click:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["spaceship_screen_click:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["spaceship_screen_mouse_move:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["spaceship_screen_mouse_move:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["tech_tree_click:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["tech_tree_click:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["tech_tree_move:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["tech_tree_move:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["tech_tree_right_click:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["tech_tree_right_click:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["trade_click:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["trade_click:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["trade_move:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["trade_move:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["wonders_screen_click:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["wonders_screen_click:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["wonders_screen_mouse_move:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["wonders_screen_mouse_move:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["advisor_click:s0"]
 signed = true
@@ -2000,14 +2000,14 @@ signed = true
 lo = -257
 hi = 1280
 evidence = [0x004fa46a]
-why = "culture_advisor_left_down passes its position on (0x004fa46a), as a window message's position is any on the screen"
+why = "culture_advisor_left_up passes its position on (0x004fa46a), as a window message's position is any on the screen"
 
 ["culture_advisor_header_click:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004fa46a]
-why = "culture_advisor_left_down passes its position on (0x004fa46a), as a window message's position is any on the screen"
+why = "culture_advisor_left_up passes its position on (0x004fa46a), as a window message's position is any on the screen"
 
 ["domestic_advisor_column_tip:s0"]
 signed = true
@@ -2028,14 +2028,14 @@ signed = true
 lo = -257
 hi = 1280
 evidence = [0x0051fc42]
-why = "domestic_advisor_left_down passes its position on (0x0051fc42), as a window message's position is any on the screen"
+why = "domestic_advisor_left_up passes its position on (0x0051fc42), as a window message's position is any on the screen"
 
 ["domestic_advisor_header_click:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x0051fc42]
-why = "domestic_advisor_left_down passes its position on (0x0051fc42), as a window message's position is any on the screen"
+why = "domestic_advisor_left_up passes its position on (0x0051fc42), as a window message's position is any on the screen"
 
 ["military_advisor_unit_menu:s0"]
 signed = true
@@ -2475,28 +2475,28 @@ signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["civilopedia_click:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["civilopedia_move:s0"]
 signed = true
 lo = -257
 hi = 1280
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["civilopedia_move:s1"]
 signed = true
 lo = -257
 hi = 1024
 evidence = [0x004ccc27, 0x0060583d, 0x00605890, 0x00605abc, 0x00605b79, 0x00605ba2, 0x00605c5c, 0x00605d2c, 0x00605e40, 0x00608b93, 0x00608cc3, 0x0060f2f6]
-why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_middle_up's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
+why = "a window's mouse slots get the pointer's place translated to the window, unclipped, positions outside its rectangle among them: window_route_move's call of slot 0x6c (0x0060583d), window_left_up's of 0x74 (0x00605abc), window_left_down's of 0x78 (0x00605ba2), window_left_released's of 0x7c (0x00605c5c) and window_right_up's of 0x80 (0x00605d2c), which pass the hit tests on (window_route_left_up, 0x00608b93; window_route_right_up, 0x00608cc3; window_left_down, 0x00605b79; region_map_at_rect, 0x0060f2f6; civilopedia_move, 0x004ccc27)"
 
 ["civilopedia_concept_icon:s0"]
 signed = true

@@ -340,7 +340,7 @@ struct MainGuiLayout {
 	uint8_t unknown_584;               // 0x00584, the status panel's end of the turn is shown [guess]
 	uint8_t open;                      // 0x00585, set once it opened (C3X's is_enabled)
 	uint8_t notice_shown;              // 0x00586
-	uint8_t unknown_587;               // 0x00587, which the middle button's release clears (the screen's and its own, main_gui_middle_up), and the message log's code sets [what: not known]
+	uint8_t unknown_587;               // 0x00587, which the left button's release anywhere clears (the screen's and its own, main_gui_left_released), and the message log's code sets [what: not known]
 	uint8_t mark_hovered;              // 0x00588, the pointer is on a mark of the players' panel (its mouse's move)
 	uint8_t pad1b[0x58c - 0x589];
 	// How its command buttons are laid out, which Backspace toggles
@@ -973,14 +973,14 @@ void main_screen_box_action(rc::Cpu& c, MainScreen self, City city, int32_t icon
 void city_espionage_menu(rc::Cpu& c, City self);
 
 // The screen's mouse (civ3/ui/main_screen_mouse.cpp), its window's slots at
-// (sx, sy) on the screen: the middle button's release (0x7c, 0x004eb090),
+// (sx, sy) on the screen: the left button's release anywhere (0x7c, 0x004eb090),
 // the left's press (0x78, 0x004eb630) and release (0x74, 0x004eb1d0), the
 // right's release (0x80, 0x004eb480), the move (0x6c, 0x004eb710) and the
 // left's double click (0x98, 0x004eada0); the timers' callbacks of a held
 // press (0x004ee6b0) and of a click's wait for a double click
 // (0x004ee590), with the screen and the packed tile; and whether `self`
 // has explored the tile (x, y) (0x004eded0).
-void main_screen_middle_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
+void main_screen_left_released(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
 // The part of a city's box under a point on the screen, and its city
 // (0x004eab10): -1 and none for no box.
 int32_t main_screen_city_box_at(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy, gaddr<uint32_t> city);
@@ -1226,7 +1226,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_fortify_all, main_screen_fortify_all
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_abandon_city, main_screen_abandon_city);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_box_action, main_screen_box_action);
 CIV3_NATIVE(thiscall, civ3::ui::city_espionage_menu, city_espionage_menu);
-CIV3_NATIVE(thiscall, civ3::ui::main_screen_middle_up, main_screen_middle_up);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_left_released, main_screen_left_released);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_city_box_at, main_screen_city_box_at);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_left_down, main_screen_left_down);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_left_up, main_screen_left_up);

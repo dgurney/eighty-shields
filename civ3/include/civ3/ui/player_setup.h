@@ -211,8 +211,8 @@ uint32_t player_setup_all_rules(rc::Cpu& c);
 // (-1), Description (1), the Civilopedia's page of the chosen civilization,
 // and Game Limits (2), the limits' popup and each limit's entry.
 void player_setup_mouse_move(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y);
-void player_setup_left_down(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y);
-void player_setup_right_down(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y);
+void player_setup_left_up(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y);
+void player_setup_right_up(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y);
 uint32_t player_setup_key_down(rc::Cpu& c, PlayerSetup self, int32_t character, int32_t key);
 void player_setup_command(rc::Cpu& c, PlayerSetup self, int32_t id);
 // The custom leader's names and gender in the game's popup, from the
@@ -250,8 +250,8 @@ CIV3_NATIVE(thiscall, civ3::ui::player_setup_draw_all_random, player_setup_draw_
 CIV3_NATIVE(thiscall, civ3::ui::player_setup_draw_rules, player_setup_draw_rules);
 CIV3_NATIVE(cdecl, civ3::ui::player_setup_all_rules, player_setup_all_rules);
 CIV3_NATIVE(thiscall, civ3::ui::player_setup_mouse_move, player_setup_mouse_move);
-CIV3_NATIVE(thiscall, civ3::ui::player_setup_left_down, player_setup_left_down);
-CIV3_NATIVE(thiscall, civ3::ui::player_setup_right_down, player_setup_right_down);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_left_up, player_setup_left_up);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_right_up, player_setup_right_up);
 CIV3_NATIVE(thiscall, civ3::ui::player_setup_key_down, player_setup_key_down);
 CIV3_NATIVE(thiscall, civ3::ui::player_setup_command, player_setup_command);
 CIV3_NATIVE(thiscall, civ3::ui::player_setup_name_leader, player_setup_name_leader);

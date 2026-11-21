@@ -1143,7 +1143,7 @@ fn bombard_defence(cx: &mut Cx, unit: i64, rules: UnitRules) {
 
 /// The screen's mouse's handlers and timers (civ3/ui/main_screen_mouse.cpp).
 const MOUSE: [&str; 8] = [
-    "main_screen_middle_up", "main_screen_left_down", "main_screen_left_up", "main_screen_right_up",
+    "main_screen_left_released", "main_screen_left_down", "main_screen_left_up", "main_screen_right_up",
     "main_screen_mouse_move", "main_screen_left_double_click", "main_screen_hold_timer", "main_screen_click_timer",
 ];
 

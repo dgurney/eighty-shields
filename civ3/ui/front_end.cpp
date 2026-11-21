@@ -486,7 +486,7 @@ void world_setup_mouse_move(rc::Cpu& c, WorldSetup self, int32_t x, int32_t y) {
 	refresh(c, depth, self);
 }
 
-void world_setup_left_down(rc::Cpu& c, WorldSetup self, int32_t x, int32_t y) {
+void world_setup_left_up(rc::Cpu& c, WorldSetup self, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 8;
 	using S = WorldSetup;
 	const auto sound = [&](uint32_t s) { call_at(c, depth, civ3_play_sound_effect, {s}); };
@@ -1069,7 +1069,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 CIV3_ADAPTER(world_setup_load_art, civ3::ui::world_setup_load_art);
 CIV3_ADAPTER(world_setup_run, civ3::ui::world_setup_run);
 CIV3_ADAPTER(world_setup_mouse_move, civ3::ui::world_setup_mouse_move);
-CIV3_ADAPTER(world_setup_left_down, civ3::ui::world_setup_left_down);
+CIV3_ADAPTER(world_setup_left_up, civ3::ui::world_setup_left_up);
 CIV3_ADAPTER(world_setup_key, civ3::ui::world_setup_key);
 CIV3_ADAPTER(world_setup_command, civ3::ui::world_setup_command);
 CIV3_ADAPTER(main_menu_new_game, civ3::ui::main_menu_new_game);

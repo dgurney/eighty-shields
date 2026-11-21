@@ -467,7 +467,7 @@ CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_fill_shown, hall_of_fame_fill_sho
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_tick, hall_of_fame_tick);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_command, hall_of_fame_command);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_mouse_move, hall_of_fame_mouse_move);
-CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_left_down, hall_of_fame_left_down);
+CIV3_NATIVE(thiscall, civ3::hall_of_fame::hall_left_down, hall_of_fame_left_up);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::scores_insert, high_scores_insert);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::scores_sort, high_scores_sort);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::score_delete, high_score_delete);

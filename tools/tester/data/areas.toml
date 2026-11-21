@@ -1082,7 +1082,7 @@ entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button
            "city_form_production_open", "city_form_close_production", "city_form_queue_fill",
            "city_form_queue_open", "city_form_close_queue", "city_form_draw_stock", "city_form_mouse_move",
            "city_form_citizen_tip", "city_form_citizen_place", "city_form_key_up_down", "city_form_key_down",
-           "city_form_mouse_down", "city_form_right_click", "city_form_click_tile", "city_form_hover_tile",
+           "city_form_left_up", "city_form_right_click", "city_form_click_tile", "city_form_hover_tile",
            "city_form_draw_highlighted_yields", "city_form_unit_row_at", "city_form_draw_yields",
            "city_form_draw_border", "city_form_draw_improvement_text", "city_form_draw_improvement_icons",
            "city_form_show", "city_form_close", "city_form_fill_improvements", "city_form_unit_menu",

@@ -92,11 +92,11 @@ int32_t advisors_poll(rc::Cpu& c, AdvisorsForm self);
 // to the main screen. Always 1.
 int32_t advisors_key(rc::Cpu& c, AdvisorsForm self, int32_t character, int32_t key);
 
-// The mouse (slots 0x74, 0x6c and 0x80): a press chooses the tab under it,
+// The mouse (slots 0x74, 0x6c and 0x80): a left release chooses the tab under it,
 // a move lights it, and each goes on to the screen, in its coordinates.
-void advisors_mouse_down(rc::Cpu& c, AdvisorsForm self, int32_t x, int32_t y);
+void advisors_left_up(rc::Cpu& c, AdvisorsForm self, int32_t x, int32_t y);
 void advisors_mouse_move(rc::Cpu& c, AdvisorsForm self, int32_t x, int32_t y);
-void advisors_mouse_up(rc::Cpu& c, AdvisorsForm self, int32_t x, int32_t y);
+void advisors_right_up(rc::Cpu& c, AdvisorsForm self, int32_t x, int32_t y);
 
 // The tab under the mouse lit with its tooltip, the last one put back.
 // Whether there is one.
@@ -132,9 +132,9 @@ CIV3_NATIVE(thiscall, civ3::ui::advisors_refresh, advisors_refresh);
 CIV3_NATIVE(thiscall, civ3::ui::advisors_can_close, advisors_can_close);
 CIV3_NATIVE(thiscall, civ3::ui::advisors_poll, advisors_poll);
 CIV3_NATIVE(thiscall, civ3::ui::advisors_key, advisors_key);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_mouse_down, advisors_mouse_down);
+CIV3_NATIVE(thiscall, civ3::ui::advisors_left_up, advisors_left_up);
 CIV3_NATIVE(thiscall, civ3::ui::advisors_mouse_move, advisors_mouse_move);
-CIV3_NATIVE(thiscall, civ3::ui::advisors_mouse_up, advisors_mouse_up);
+CIV3_NATIVE(thiscall, civ3::ui::advisors_right_up, advisors_right_up);
 CIV3_NATIVE(thiscall, civ3::ui::advisors_hover_tabs, advisors_hover_tabs);
 CIV3_NATIVE(thiscall, civ3::ui::advisors_draw, advisors_draw);
 CIV3_NATIVE(thiscall, civ3::ui::advisors_button, advisors_button);

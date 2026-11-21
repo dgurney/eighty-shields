@@ -155,7 +155,7 @@ int32_t advisors_key(rc::Cpu& c, F self, int32_t character, int32_t key) {
 	return 1;
 }
 
-void advisors_mouse_down(rc::Cpu& c, F self, int32_t x, int32_t y) {
+void advisors_left_up(rc::Cpu& c, F self, int32_t x, int32_t y) {
 	call(c, civ3_tooltip_hide);
 	const int32_t tab = tab_at(x, y);
 	if (tab != no_tab) choose(c, self, tab);
@@ -167,7 +167,7 @@ void advisors_mouse_move(rc::Cpu& c, F self, int32_t x, int32_t y) {
 	pass_mouse(c, self, F::mouse_move, x, x, y);
 }
 
-void advisors_mouse_up(rc::Cpu& c, F self, int32_t x, int32_t y) { pass_mouse(c, self, F::mouse_up, x, x, y); }
+void advisors_right_up(rc::Cpu& c, F self, int32_t x, int32_t y) { pass_mouse(c, self, F::mouse_up, x, x, y); }
 
 bool advisors_hover_tabs(rc::Cpu& c, F self, int32_t x, int32_t y) {
 	// The tooltip's rectangle and text, on the stack as the callees read
@@ -302,9 +302,9 @@ CIV3_ADAPTER(advisors_refresh, civ3::ui::advisors_refresh);
 CIV3_ADAPTER(advisors_can_close, civ3::ui::advisors_can_close);
 CIV3_ADAPTER(advisors_poll, civ3::ui::advisors_poll);
 CIV3_ADAPTER(advisors_key, civ3::ui::advisors_key);
-CIV3_ADAPTER(advisors_mouse_down, civ3::ui::advisors_mouse_down);
+CIV3_ADAPTER(advisors_left_up, civ3::ui::advisors_left_up);
 CIV3_ADAPTER(advisors_mouse_move, civ3::ui::advisors_mouse_move);
-CIV3_ADAPTER(advisors_mouse_up, civ3::ui::advisors_mouse_up);
+CIV3_ADAPTER(advisors_right_up, civ3::ui::advisors_right_up);
 CIV3_ADAPTER(advisors_hover_tabs, civ3::ui::advisors_hover_tabs);
 CIV3_ADAPTER(advisors_draw, civ3::ui::advisors_draw);
 CIV3_ADAPTER(advisors_button, civ3::ui::advisors_button);

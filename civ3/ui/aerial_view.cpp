@@ -416,7 +416,7 @@ void aerial_view_mouse_move(rc::Cpu& c, AerialView self, int32_t x, int32_t y) {
 	self.last_hovered() = self.hovered();
 }
 
-void aerial_view_left_down(rc::Cpu& c, AerialView self, int32_t x, int32_t y) {
+void aerial_view_left_up(rc::Cpu& c, AerialView self, int32_t x, int32_t y) {
 	call(c, civ3_tooltip_hide);
 	const int32_t b = s32(pixel_under(c, self, x, y));
 	if (b == 0xff) return;
@@ -429,7 +429,7 @@ void aerial_view_left_down(rc::Cpu& c, AerialView self, int32_t x, int32_t y) {
 	open_page(c, b);
 }
 
-void aerial_view_right_down(rc::Cpu& c, AerialView self, int32_t x, int32_t y) {
+void aerial_view_right_up(rc::Cpu& c, AerialView self, int32_t x, int32_t y) {
 	call(c, civ3_tooltip_hide);
 	const int32_t b = s32(pixel_under(c, self, x, y));
 	if (b == 0xff || b < 0 || b >= building_count(c)) return;
@@ -484,7 +484,7 @@ CIV3_ADAPTER(aerial_view_set_city, civ3::ui::aerial_view_set_city);
 CIV3_ADAPTER(aerial_view_read_site, civ3::ui::aerial_view_read_site);
 CIV3_ADAPTER(aerial_view_paint, civ3::ui::aerial_view_paint);
 CIV3_ADAPTER(aerial_view_mouse_move, civ3::ui::aerial_view_mouse_move);
-CIV3_ADAPTER(aerial_view_left_down, civ3::ui::aerial_view_left_down);
-CIV3_ADAPTER(aerial_view_right_down, civ3::ui::aerial_view_right_down);
+CIV3_ADAPTER(aerial_view_left_up, civ3::ui::aerial_view_left_up);
+CIV3_ADAPTER(aerial_view_right_up, civ3::ui::aerial_view_right_up);
 CIV3_ADAPTER(aerial_view_command, civ3::ui::aerial_view_command);
 CIV3_ADAPTER(aerial_view_key, civ3::ui::aerial_view_key);

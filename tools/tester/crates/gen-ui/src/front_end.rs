@@ -264,7 +264,7 @@ fn hit_point(cx: &mut Cx, hit: i64, x: i64, y: i64, spot: i64) -> R<()> {
 }
 
 /// The world setup screen's input methods (civ3/ui/front_end.cpp), whose screen has a hit map.
-const WORLD_SETUP_INPUT: &[&str] = &["world_setup_mouse_move", "world_setup_left_down", "world_setup_key", "world_setup_command"];
+const WORLD_SETUP_INPUT: &[&str] = &["world_setup_mouse_move", "world_setup_left_up", "world_setup_key", "world_setup_command"];
 
 fn player_setup(cx: &mut Cx) -> R<i64> {
     picture(cx)?;
@@ -379,7 +379,7 @@ fn player_setup_screen(cx: &mut Cx, data: &mut Sparse) -> R<()> {
     // its choices: the civilizations from 1 to the aggressions' last, the count + the difficulties + 0x1a.
     let last = w.count + w.difficulties + 0x1A;
     let hit = drawing::value_int(cx, "drawing-surface-pixels", Some(2))?;
-    if matches!(cx.ctx.function.as_str(), "player_setup_mouse_move" | "player_setup_left_down") {
+    if matches!(cx.ctx.function.as_str(), "player_setup_mouse_move" | "player_setup_left_up") {
         // The event's point is any in the window; its spot one of the screen's or 255, which the lists'
         // layout by the counts (player_setup_draw.cpp) would decide and the state does not lay out.
         let (x, y) = (cx.rng.randrange_to(SETUP_SCREEN.0), cx.rng.randrange_to(SETUP_SCREEN.1));
@@ -476,8 +476,8 @@ fn player_setup_picker(cx: &mut Cx) -> R<i64> {
 /// civ3/ui/player_setup_input.cpp).
 const PLAYER_SETUP_SCREEN: &[&str] = &["player_setup_draw", "player_setup_draw_civilizations",
     "player_setup_draw_leader_title", "player_setup_draw_aggression", "player_setup_draw_difficulty",
-    "player_setup_draw_all_random", "player_setup_draw_rules", "player_setup_mouse_move", "player_setup_left_down",
-    "player_setup_right_down", "player_setup_key_down", "player_setup_command", "player_setup_name_leader",
+    "player_setup_draw_all_random", "player_setup_draw_rules", "player_setup_mouse_move", "player_setup_left_up",
+    "player_setup_right_up", "player_setup_key_down", "player_setup_command", "player_setup_name_leader",
     "player_setup_picker_open", "player_setup_picker_chosen"];
 
 /// The player setup screen's lists, run and placing (civ3/ui/player_setup.cpp).

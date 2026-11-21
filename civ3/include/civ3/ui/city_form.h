@@ -896,11 +896,11 @@ void mp_send_clear_queue(rc::Cpu& c, MpObject self, int32_t city);
 // or not (as a network message in a network game). Whether it was one.
 bool city_form_click_tile(rc::Cpu& c, CityForm self, int32_t x, int32_t y);
 
-// The left button pressed (0x0041fdf0, the vtable's slot 0x74): for the
+// The left button released (0x0041fdf0, the vtable's slot 0x74): for the
 // player's city (or another's outside a network game with the debug bits'
 // 4), the production list and queue closed, then a tile of the city's or a
 // citizen clicked.
-void city_form_mouse_down(rc::Cpu& c, CityForm self, int32_t x, int32_t y);
+void city_form_left_up(rc::Cpu& c, CityForm self, int32_t x, int32_t y);
 
 // The right button pressed (0x0041ffb0, the vtable's slot 0x80): the
 // Civilopedia's topic of the part of the screen under the mouse (the
@@ -926,7 +926,7 @@ CIV3_NATIVE(thiscall, civ3::ui::mp_send_work_tile, mp_send_work_tile);
 CIV3_NATIVE(thiscall, civ3::ui::mp_send_sell_improvement, mp_send_sell_improvement);
 CIV3_NATIVE(thiscall, civ3::ui::mp_send_clear_queue, mp_send_clear_queue);
 CIV3_NATIVE(thiscall, civ3::ui::city_form_click_tile, city_form_click_tile);
-CIV3_NATIVE(thiscall, civ3::ui::city_form_mouse_down, city_form_mouse_down);
+CIV3_NATIVE(thiscall, civ3::ui::city_form_left_up, city_form_left_up);
 CIV3_NATIVE(thiscall, civ3::ui::city_form_right_click, city_form_right_click);
 CIV3_NATIVE(thiscall, civ3::ui::city_form_unit_menu, city_form_unit_menu);
 CIV3_NATIVE(thiscall, civ3::ui::city_form_improvement_popup, city_form_improvement_popup);

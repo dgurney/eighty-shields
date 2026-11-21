@@ -1131,7 +1131,7 @@ pub const CREDIT_READERS: &[&str] = &[
     "fighter_fight", "fighter_bombard_tile", "fighter_air_combat", "fighter_finish_air_combat", "unit_attack", "unit_step",
     "unit_escorted_step", "main_screen_move_unit", "unit_try_flying_over_tile", "unit_airdrop", "unit_airdrop_passengers",
     "unit_precision_strike", "unit_attack_tile", "unit_prepare_bombard", "unit_ai_air_bombard", "unit_ai_air_defence",
-    "unit_ai_air_transport", "unit_ai_offence", "unit_carry_out_orders", "main_screen_left_up", "main_screen_middle_up",
+    "unit_ai_air_transport", "unit_ai_offence", "unit_carry_out_orders", "main_screen_left_up", "main_screen_left_released",
     "main_screen_perform_action", "main_screen_unit_action",
 ];
 

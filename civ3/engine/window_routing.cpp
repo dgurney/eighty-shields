@@ -12,10 +12,10 @@ CIV3_HAND_WRITTEN(window_left_double_click);
 CIV3_HAND_WRITTEN(window_right_double_click);
 CIV3_HAND_WRITTEN(window_left_down);
 CIV3_HAND_WRITTEN(window_left_up);
-CIV3_HAND_WRITTEN(window_middle_up);
+CIV3_HAND_WRITTEN(window_left_released);
 CIV3_HAND_WRITTEN(window_right_down);
 CIV3_HAND_WRITTEN(window_right_up);
-CIV3_HAND_WRITTEN(window_middle_down);
+CIV3_HAND_WRITTEN(window_right_released);
 CIV3_HAND_WRITTEN(key_sequence_differs);
 CIV3_HAND_WRITTEN(region_map_hover);
 CIV3_HAND_WRITTEN(region_map_hide_tip);
@@ -178,7 +178,7 @@ CIV3_THISCALL(window_route_left_up, 3) {
 	if (released_inside(c, window, static_cast<int32_t>(x), static_cast<int32_t>(y)))
 		civ3::call_method(c, civ3_window_left_up, window.addr, {x, y, alternate});
 	if (civ3::call_method(c, civ3_window_shown, window.addr))
-		civ3::call_method(c, civ3_window_middle_up, window.addr, {x, y, alternate});
+		civ3::call_method(c, civ3_window_left_released, window.addr, {x, y, alternate});
 	return c.eax;
 }
 
@@ -200,7 +200,7 @@ CIV3_THISCALL(window_route_right_up, 3) {
 	const uint32_t x = A(0), y = A(1), alternate = A(2);
 	if (released_inside(c, window, static_cast<int32_t>(x), static_cast<int32_t>(y)))
 		civ3::call_method(c, civ3_window_right_up, window.addr, {x, y, alternate});
-	civ3::call_method(c, civ3_window_middle_down, window.addr, {x, y, alternate});
+	civ3::call_method(c, civ3_window_right_released, window.addr, {x, y, alternate});
 	return c.eax;
 }
 
