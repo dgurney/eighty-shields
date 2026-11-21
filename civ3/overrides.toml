@@ -11747,9 +11747,12 @@ address = 0x0058d1a0
 args = ["ecx=replay-screen", "int32", "key-code"]
 level = "native"
 
+# Its Exit button's id (0), its events' list box's -1 and the key
+# dispatch's -1 and -2 (Return, Escape).
 [replay_screen_command]
 address = 0x0058fa30
-args = ["ecx=replay-screen", "int32"]
+args = ["ecx=replay-screen", "only-of:0,-1,-2"]
+evidence = { s0 = [0x0060b893, 0x00616faa, 0x00605f51, 0x00605f80, 0x0066e90c] }
 returns = "none"
 level = "native"
 
@@ -18883,9 +18886,12 @@ address = 0x005410f0
 args = ["ecx=hall-form"]
 level = "native"
 
+# Its one button's id (0) and the key dispatch's -1 and -2 (Return,
+# Escape).
 [hall_of_fame_command]
 address = 0x00541120
-args = ["ecx=hall-form", "int32"]
+args = ["ecx=hall-form", "only-of:0,-1,-2"]
+evidence = { s0 = [0x0060b893, 0x00605f51, 0x00605f80, 0x0066d2c4] }
 returns = "none"
 level = "native"
 
@@ -18918,9 +18924,12 @@ heap = 0x2000
 returns = "none"
 level = "native"
 
+# Its callers, the lists' ends and empties, delete a score through its
+# vtable with 1.
 [high_score_delete]
 address = 0x005419f0
-args = ["ecx=hall-score", "end-flags"]
+args = ["ecx=hall-score", "only-of:1"]
+evidence = { s0 = [0x0053f631, 0x0053f67e, 0x005408b2, 0x005408ee, 0x00540a74, 0x00540caa, 0x00541a3a] }
 returns = "eax"
 level = "native"
 
@@ -36311,8 +36320,8 @@ returns = "eax"
 level = "native"
 
 # The graph, which the replay's screen draws too (0x0058e2c4, 0x0058e80e,
-# 0x0058fe6a: from a turn to the history's last, or to 0 where that is not
-# past it, 0xd0 rows of 0x140 at (0xa6, 0x1d4), plain).
+# 0x0058fe6a: from 0 to the number of the log's turn shown, or to 0 where
+# that is not past 0, 0xd0 rows of 0x140 at (0xa6, 0x1d4), plain).
 [histograph_draw_graph]
 address = 0x005479f0
 args = ["ecx=victory-status", "histograph-from", "histograph-to", "histograph-surface", "histograph-x", "histograph-y", "histograph-width", "histograph-rows", "histograph-plain"]

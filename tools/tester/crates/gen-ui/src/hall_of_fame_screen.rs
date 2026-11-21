@@ -366,10 +366,9 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(at, &d(node));
             int(at)
         }
+        // A text, never none: surface_draw_string's two callers pass the buffer they copied the head into
+        // (0x0054102e, 0x005410bb).
         "hall-text" => {
-            if cx.rng.random() < 0.15 && cx.ctx.function == "surface_draw_string" {
-                return int(0);
-            }
             let text: &[u8] = match edge {
                 Some(e) => [&b"Domination"[..], b"", b"M\xfcller \xdf\xe4\xf6\xfc", b"\xdf\xdf\xdf"][e],
                 None => cx.rng.choice(&[&b"Score"[..], b"Gro\xdfe", b"\xc4ra", b"Rank", b"Victory Type"]),

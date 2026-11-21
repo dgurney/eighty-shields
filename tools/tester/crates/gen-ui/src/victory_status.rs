@@ -476,8 +476,9 @@ fn key(cx: &mut Cx, turn: i64) -> i64 {
 }
 
 /// The graph's span: the drawing's, the screen's range (the history's first turn to its last, as the
-/// show sets it, or converted by the axis's key); the replay's, a turn of the history to its last, or
-/// to 0 where the last is not past it (0x0058e2aa).
+/// show sets it, or converted by the axis's key); the replay's, from 0 to the number of the log's turn
+/// shown, or to 0 where that is not past 0 (0x0058e2aa; replay_screen_draw's, civ3/ui/replay_screen_draw.cpp),
+/// whatever the axis.
 fn span_end(cx: &mut Cx, to: bool) -> R<i64> {
     let a = screen(cx, None)?;
     let replay = caller(cx)?.0;
@@ -486,17 +487,11 @@ fn span_end(cx: &mut Cx, to: bool) -> R<i64> {
         return Ok(read32(cx.st, a + RANGE as i64 + if to { 4 } else { 0 }) as i32 as i64);
     }
     if !to {
-        let t = cx.rng.choice(&turns);
-        let from = key(cx, t);
-        cx.ctx.set(ReplayFrom(from));
-        return Ok(from);
+        return Ok(0);
     }
-    let from = cx.ctx.get::<ReplayFrom>().map_or(0, |f| f.0);
-    let last = key(cx, *turns.last().unwrap());
-    Ok(if last > from { last } else { 0 })
+    let t = cx.rng.choice(&turns);
+    Ok((read32(cx.st, t + TURN_TURN) as i32 as i64).max(0))
 }
-
-struct ReplayFrom(i64);
 
 /// A turn of the history for a row: the one it starts in.
 fn row_turn(cx: &mut Cx) -> R<i64> {
@@ -596,7 +591,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "victory-status-wheel" => int(edge_or_choice(cx, edge, &[1, -1, 0, 3, -2])),
         "victory-status-x" | "victory-status-y" => int(cx.rng.randrange_to(768)),
         // The first page's row (a dword of its frame, from below the header, 0x0054459e), the text font's
-        // height (surface_line_height's, 0x005444f6) and the background's place (the screen's middle less
+        // height (surface_line_height's, 0x00544393) and the background's place (the screen's middle less
         // the art's, the art missing or the screen wider).
         "victory-status-row" => {
             let y = cx.rng.randrange(0x82, 0x220);

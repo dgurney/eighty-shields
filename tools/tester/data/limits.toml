@@ -7292,3 +7292,178 @@ lo = 0
 hi = 11584
 evidence = [0x00403a70, 0x0054e140]
 why = "where a unit's animation goes, in the map's pixels, which animation_set_target sets (0x00403a70) as its y (units[]|animation.y)"
+
+# The victory status, the replay's screen, the Historical Ranking, the
+# palace view, the hall of fame and the end screen: their slots' input and
+# what their drawings pass (#279).
+
+["kind:victory-status-line"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x00544393, 0x005445b8, 0x005445da]
+why = "the text's line height, which the first page's drawing takes from its surface for the screen's text font (surface_line_height, 0x00544393: the font's extra and baseline heights or its line height, jgl's metrics of a font the set-up makes, unchecked) and passes to the domination's and the culture's rows (0x005445b8, 0x005445da)"
+
+["kind:victory-status-left"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x005442b0, 0x005442da, 0x005445b8, 0x005445da]
+why = "the background's left, which the first page's drawing computes as half the screen's width less half the status picture's (0x005442b0 to 0x005442da), of a screen 1024 to 8192 wide (g:screen_width) and a picture whose size its PCX gives, unchecked, 0 where it did not load, and passes to the domination's and the culture's rows (0x005445b8, 0x005445da)"
+
+["kind:victory-status-top"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x005442cd, 0x005442ee, 0x005445b8, 0x005445da]
+why = "the background's top, which the first page's drawing computes as half the screen's height less half the status picture's (0x005442cd to 0x005442ee), of a screen 768 to 8192 high (g:screen_height) and a picture whose size its PCX gives, unchecked, 0 where it did not load, and passes to the domination's and the culture's rows (0x005445b8, 0x005445da)"
+
+["kind:victory-status-key"]
+mask = 0x700ff
+evidence = [0x00605f10, 0x00605fb6, 0x00606000, 0x006062ce]
+why = "a key slot's code: window_key_down (0x00605f10, its slot 0x8c call at 0x00605fb6) and window_raw_key_down (0x00606000, its slot 0x90 call at 0x006062ce) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held; any key the keyboard gives"
+
+["kind:victory-status-character"]
+lo = -128
+hi = 127
+evidence = [0x00608a15, 0x00608a1c, 0x006060a2, 0x00605fb6]
+why = "the character that the key slot (window_key_down's call, 0x00605fb6) passes with its key: a typed character's byte sign-extended (window_character, 0x00608a15, its call 0x00608a1c), or 0 for a key without one (window_raw_key_down, 0x006060a2)"
+
+["kind:screen-key-char"]
+lo = -128
+hi = 127
+evidence = [0x00608a15, 0x00608a1c, 0x006060a2, 0x00605fb6]
+why = "the character that the key slot (window_key_down's call, 0x00605fb6) passes with its key: a typed character's byte sign-extended (window_character, 0x00608a15, its call 0x00608a1c), or 0 for a key without one (window_raw_key_down, 0x006060a2)"
+
+["kind:rank-elapsed"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x005897c2, 0x005897d4, 0x005897e5, 0x005897ef, 0x005897f9, 0x00589610]
+why = "the milliseconds since the ranking's phase began: the drawing passes timeGetTime's (0x005897c2) less the phase's start (0x005897d4) to the phase's draw (0x005897e5, 0x005897ef, 0x005897f9); rank_view_show's loops (0x00589610) draw until the phase ends, which the result's waits for the player, and a frame can come any time after the phase's end, so it is any difference of the timer's 32 bits"
+
+["kind:rank-x"]
+lo = -32768
+hi = 32767
+evidence = [0x00605890, 0x00605960, 0x00605a30, 0x00605b00, 0x00605bd0, 0x00605ca0, 0x00605d70, 0x00605e40, 0x00630320, 0x00609110, 0x0066b76c, 0x0066b778]
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input the pointer's screen position less the window's origin, unclipped, in the 16-bit signed words of the mouse messages; the ranking's move and left press are its slots 0x6c and 0x78 (0x0066b76c, 0x0066b778), called only through its vtable"
+
+["kind:rank-y"]
+lo = -32768
+hi = 32767
+evidence = [0x00605890, 0x00605960, 0x00605a30, 0x00605b00, 0x00605bd0, 0x00605ca0, 0x00605d70, 0x00605e40, 0x00630320, 0x00609110, 0x0066b76c, 0x0066b778]
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input the pointer's screen position less the window's origin, unclipped, in the 16-bit signed words of the mouse messages; the ranking's move and left press are its slots 0x6c and 0x78 (0x0066b76c, 0x0066b778), called only through its vtable"
+
+["kind:replay-screen-x"]
+lo = -32768
+hi = 32767
+evidence = [0x00605890, 0x00605960, 0x00605a30, 0x00605b00, 0x00605bd0, 0x00605ca0, 0x00605d70, 0x00605e40, 0x00630320, 0x00609110, 0x0066e8a4, 0x0066e8ac]
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input the pointer's screen position less the window's origin, unclipped, in the 16-bit signed words of the mouse messages; the screen's move and left release are its slots 0x6c and 0x74 (0x0066e8a4, 0x0066e8ac), called only through its vtable"
+
+["kind:replay-screen-y"]
+lo = -32768
+hi = 32767
+evidence = [0x00605890, 0x00605960, 0x00605a30, 0x00605b00, 0x00605bd0, 0x00605ca0, 0x00605d70, 0x00605e40, 0x00630320, 0x00609110, 0x0066e8a4, 0x0066e8ac]
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input the pointer's screen position less the window's origin, unclipped, in the 16-bit signed words of the mouse messages; the screen's move and left release are its slots 0x6c and 0x74 (0x0066e8a4, 0x0066e8ac), called only through its vtable"
+
+["kind:palace-view-x"]
+lo = -32768
+hi = 32767
+evidence = [0x00605890, 0x00605960, 0x00605a30, 0x00605b00, 0x00605bd0, 0x00605ca0, 0x00605d70, 0x00605e40, 0x00630320, 0x00609110, 0x0066e164, 0x0066e16c]
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input the pointer's screen position less the window's origin, unclipped, in the 16-bit signed words of the mouse messages; the palace view's move and left release are its slots 0x6c and 0x74 (0x0066e164, 0x0066e16c), called only through its vtable"
+
+["kind:palace-view-y"]
+lo = -32768
+hi = 32767
+evidence = [0x00605890, 0x00605960, 0x00605a30, 0x00605b00, 0x00605bd0, 0x00605ca0, 0x00605d70, 0x00605e40, 0x00630320, 0x00609110, 0x0066e164, 0x0066e16c]
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input the pointer's screen position less the window's origin, unclipped, in the 16-bit signed words of the mouse messages; the palace view's move and left release are its slots 0x6c and 0x74 (0x0066e164, 0x0066e16c), called only through its vtable"
+
+["kind:hall-x"]
+lo = -32768
+hi = 32767
+evidence = [0x00605890, 0x00605960, 0x00605a30, 0x00605b00, 0x00605bd0, 0x00605ca0, 0x00605d70, 0x00605e40, 0x00630320, 0x00609110, 0x0066d25c, 0x0066d264]
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input the pointer's screen position less the window's origin, unclipped, in the 16-bit signed words of the mouse messages; the hall of fame's move and left release are its slots 0x6c and 0x74 (0x0066d25c, 0x0066d264), called only through its vtable"
+
+["kind:hall-y"]
+lo = -32768
+hi = 32767
+evidence = [0x00605890, 0x00605960, 0x00605a30, 0x00605b00, 0x00605bd0, 0x00605ca0, 0x00605d70, 0x00605e40, 0x00630320, 0x00609110, 0x0066d25c, 0x0066d264]
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input the pointer's screen position less the window's origin, unclipped, in the 16-bit signed words of the mouse messages; the hall of fame's move and left release are its slots 0x6c and 0x74 (0x0066d25c, 0x0066d264), called only through its vtable"
+
+["replay.turns[].entries[]|player"]
+lo = 0
+hi = 31
+evidence = [0x0058b5d0, 0x0058b71b]
+why = "whom an entry is about, a player's index: replay_add stores its argument's byte (0x0058b71b), which each of its callers passes as a player of the game's 32 (a city's or a unit's owner, the player whose turn or score it is: civ3/game/city_founding.cpp, city_capture.cpp, territory.cpp and the others), and a save's log gives back as the game wrote it"
+
+["replay.turns[].entries[]|other"]
+lo = 0
+hi = 31
+evidence = [0x0058b5d0, 0x0058b723, 0x005d3b12]
+why = "an entry's second player: replay_add stores its last argument's byte (0x0058b723), which territory_give_tile passes as the tile's old owner, a player's index or 0 (0x005d3b12, civ3/game/territory.cpp), and its other callers pass as 0"
+
+["replay_screen_show_entry:s2"]
+lo = 0
+hi = 1
+evidence = [0x0058bc98, 0x0058bcad, 0x0058bde4, 0x0058bdf6]
+why = "whether the entry is taken back: replay_draw_turn passes 0 (0x0058bc98, its call 0x0058bcad) and replay_undraw_turn 1 (0x0058bde4, its call 0x0058bdf6), which the screen's Back and Rewind buttons call (replay_screen_mouse_down, 0x0058d2b9, 0x0058d556)"
+
+["replay_screen_list_entry:s2"]
+lo = 0
+hi = 1
+evidence = [0x0058e5d3, 0x0058bc98, 0x0058bde4]
+why = "whether the entry's row is taken back: its one caller, replay_screen_show_entry, passes its own (0x0058e5d3), 0 from replay_draw_turn (0x0058bc98) and 1 from replay_undraw_turn (0x0058bde4)"
+
+["replay_mark_razed_city:s2"]
+lo = -2147483648
+hi = -2147450881
+evidence = [0x0058bb07, 0x0058bb94, 0x0058bd4b, 0x00539e2a, 0x00539e3a]
+why = "a colour, 0x80000000 to 0x80007fff: the log's drawings pass no one's, 0x80000000, or the owner's civilization colour (0x0058bb07, 0x0058bb94, 0x0058bd4b), scheme_pixel's (civilization_civ_color, 0x00539e2a to 0x00539e3a; civ3/game/player_names.cpp), whose 0xffe00000 shifts out to leave bit 31 over the RGB555 pixel, as jgl's IsRGB565 answers 0 (jgl/include/jgl/surface.h, SurfaceFormat)"
+
+["replay_paint_tile_territory:s2"]
+lo = -2147483648
+hi = -2147450881
+evidence = [0x0058bc17, 0x0058bc2f, 0x0058bd9e, 0x0058bdb4, 0x00539e2a, 0x00539e3a]
+why = "a player's civilization colour, 0x80000000 to 0x80007fff: the log's drawings pass the tile's owner's or old owner's (0x0058bc17, 0x0058bc2f, 0x0058bd9e, 0x0058bdb4), scheme_pixel's (civilization_civ_color, 0x00539e2a to 0x00539e3a; civ3/game/player_names.cpp), whose 0xffe00000 shifts out to leave bit 31 over the RGB555 pixel, as jgl's IsRGB565 answers 0 (jgl/include/jgl/surface.h, SurfaceFormat)"
+
+["g:replay_city_tile_count"]
+lo = 0
+hi = 2147483647
+evidence = [0x0058b915, 0x0058b9fa, 0x0058ba00]
+why = "the cities' tiles that replay_draw_turn has kept of the turn it draws: it alone writes it, 0 at its start (0x0058b915) and one more for each city's entry (0x0058b9fa, 0x0058ba00), so its value is what the last draw left, up to a turn's count of entries"
+
+["hall_of_fame_command:s0"]
+values = [-2, -1, 0]
+evidence = [0x0060b893, 0x00605f51, 0x00605f80, 0x0066d2c4]
+why = "a command to the hall of fame (its slot 0xd4, 0x0066d2c4): its one button's click passes the button's id, 0 (button_click, 0x0060b893; hall_of_fame_set_up's button, civ3/ui/hall_of_fame_screen.cpp), and the window's key dispatch -1 on Return and -2 on Escape (window_key_down, 0x00605f51, 0x00605f80)"
+
+["replay_screen_command:s0"]
+values = [-2, -1, 0]
+evidence = [0x0060b893, 0x00605f51, 0x00605f80, 0x00616faa, 0x0066e90c]
+why = "a command to a replay screen (its slot 0xd4, 0x0066e90c): its Exit button's click passes the button's id, 0 (button_click, 0x0060b893; replay_screen_set_up's button, civ3/ui/replay_screen.cpp), its events' list box -1 (list_box_mouse_down, 0x00616faa) and the window's key dispatch -1 on Return and -2 on Escape (window_key_down, 0x00605f51, 0x00605f80)"
+
+["kind:histograph-from"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x00545ab1, 0x0058e2c4, 0x0058e80e, 0x0058fe6a, 0x00542060, 0x0054207e, 0x005420a5]
+why = "the graph's first key: the victory status's drawing passes its range's start (0x00545ab1), a turn of the history by the axis, and a replay screen 0 (0x0058e2c4, 0x0058e80e, 0x0058fe6a); the history keeps each turn's number, the game's turn (0x0054207e), and its year, the date's (0x005420a5), as history_add_turn records them (0x00542060) and a save gives them back, unchecked"
+
+["kind:histograph-to"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x00545ab1, 0x0058e2aa, 0x0058e2c4, 0x0058e80e, 0x0058fe6a, 0x00542060, 0x0054207e, 0x005420a5]
+why = "the graph's last key: the victory status's drawing passes its range's end (0x00545ab1), a turn of the history by the axis, and a replay screen the number of the log's turn shown, or 0 where that is not past 0 (0x0058e2aa, 0x0058e2c4, 0x0058e80e, 0x0058fe6a); the history keeps each turn's number, the game's turn (0x0054207e), and its year, the date's (0x005420a5), as history_add_turn records them (0x00542060) and a save gives them back, unchecked"
+
+["kind:histograph-next-key"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x00547e9b, 0x00542060, 0x0054207e, 0x005420a5]
+why = "the key of the row's next turn, which histograph_draw_graph passes (its call of histograph_draw_row, 0x00547e9b): the history's next turn's number or year by the axis, the turn's own for the last; the history keeps each turn's number, the game's turn (0x0054207e), and its year, the date's (0x005420a5), as history_add_turn records them (0x00542060) and a save gives them back, unchecked"
+
+["victory_screen_show:s1"]
+lo = 0
+hi = 31
+evidence = [0x004f14d9, 0x004f0e60]
+why = "the game's winner, a player's index: its one caller, game_end (0x004f0e60), passes its own winner (0x004f14d9), which the victory checks, the retirement and the network's end give as a player of the game's 32 (civ3/game/victory.cpp)"
+
+["g:palace_view+0x343c"]
+lo = 0
+hi = 32
+evidence = [0x0057b6e7, 0x0057b834, 0x0057b839, 0x0057b846]
+why = "the most parts of a style that the palace view's load read: 0 at its start (0x0057b6e7), each style's count clamped to 32 (0x0057b834, 0x0057b839) and kept where larger (0x0057b846); 0 until the view first loads"

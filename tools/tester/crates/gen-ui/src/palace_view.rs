@@ -389,7 +389,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "palace-view-button" => int(edge_or_choice(cx, edge, &[5, 0, 1, 2, 3, 4])),
         "palace-view-places" => int(edge_or_choice(cx, edge, &[0, 17, 17, 24, 32])),
-        "screen-key-char" => int(cx.rng.randrange(0, 256)),
+        // The key slot's character: a typed byte sign-extended (window_character, 0x00608a15), 0 for none.
+        "screen-key-char" => int(cx.rng.randrange(-128, 128)),
         "palace-network" => {
             let at = cx.places["mp_object"];
             let state = edge_or_choice(cx, edge, &[0, 1, 2, 3, 4]);

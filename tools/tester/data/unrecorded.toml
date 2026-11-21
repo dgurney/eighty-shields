@@ -207,3 +207,112 @@ evidence = [0x006654f8]
 [method_dword_at_0x24_1]
 why = "slot 5 of the animations' info (0x006654fc), whose objects are only unit type's arts in their constructor (animation_info_delete's entry): no code calls it"
 evidence = [0x006654fc]
+
+# The victory status, the replay's screen, the hall of fame, the
+# Historical Ranking, the palace view and the credits: their slots of
+# input that the sessions do not press, and the deleting destructors of
+# static objects and of a frame's (#279).
+
+[campaign_screen_key_down]
+why = "a key on the Conquests screen or the hall of fame: slot 0x8c of campaign_screen_vtable and of hall_of_fame_vtable (0x00668e64, 0x0066d27c), which the window's key dispatch calls for a key pressed while one is open (window_key_down, 0x00605fb6); Escape or Return closes it; the sessions never press a key on either screen"
+evidence = [0x00668e64, 0x0066d27c, 0x00605fb6]
+
+[credits_key]
+why = "a key on the credits: slot 0x8c of credits_vtable (0x0066ba9c), which the window's key dispatch calls for a key pressed while credits_run rolls them (window_key_down, 0x00605fb6); Escape or Return ends them; the sessions never press a key on the credits"
+evidence = [0x0066ba9c, 0x00605fb6]
+
+[credits_command]
+why = "a command to the credits: slot 0xd4 of credits_vtable (0x0066bae4), which a button's click calls on its parent window (button_click, 0x0060b893) and the window's key dispatch calls on Return and Escape (window_key_down, 0x00605f51, 0x00605f80) while credits_run rolls them; the sessions never press a key or a button on the credits"
+evidence = [0x0066bae4, 0x0060b893, 0x00605f51, 0x00605f80]
+
+[credits_delete]
+why = "the credits' deleting destructor, slot 0 of credits_vtable (0x0066ba10), and its surface part's thunk's jump (0x004f8b16): the credits are the static object at 0x00a283f0, made at start-up (credits_initialize, 0x004f7475) and ended at exit by credits_destroy (0x004f7495, registered at 0x004f747a), and only their constructor and destructor set the vtables (0x004f7532, 0x004f7538, 0x004f8b40, 0x004f8b46), so nothing deletes them"
+evidence = [0x0066ba10, 0x004f8b16, 0x004f7475, 0x004f747a, 0x004f7495, 0x004f7532, 0x004f8b40]
+
+[credits_delete_from_surface]
+why = "the credits' deleting destructor from their surface part, slot 0xc of credits_part_vtable (0x0066ba08): the credits are the static object at 0x00a283f0, made at start-up (0x004f7475) and ended at exit by credits_destroy (0x004f7495), and only their constructor and destructor set the part's vtable (0x004f7538, 0x004f8b46), so nothing deletes them"
+evidence = [0x0066ba08, 0x004f7475, 0x004f7495, 0x004f7538, 0x004f8b46]
+
+[dataio_only_delete]
+why = "the deleting destructor of the classes whose own destructor is DataIO's alone, slot 0 of their vtables: the date's (0x00668f74), the city's CTPG's (0x00668f8c), a city member's (0x00669018) and the palace's (0x0066e268); each object of them is a member, of a city (0x004ac696, 0x004ac6ec, 0x004ac733, 0x004ac770) or of the game (its dates, 0x00537fd7, 0x00538014, 0x0053803e), an element of the static palaces (0x00b71288, made and ended by the vector iterators, 0x0057b256 and 0x0057b281) or a local (a date's, 0x004c1f4c; a capture's CTPG, 0x00564826), which their owners end with dataio_only_destruct or its inlined body, so nothing deletes one through its vtable"
+evidence = [0x00668f74, 0x00668f8c, 0x00669018, 0x0066e268, 0x004ac696, 0x004ac733, 0x004ac770, 0x00537fd7, 0x0057b256, 0x0057b281, 0x004c1f4c, 0x00564826]
+
+[high_score_list_delete]
+why = "the high scores' lists' deleting destructor, slot 0 of high_score_list_vtable (0x0066d360): the lists are the hall of fame's two members (at its 0x252c and 0x2538), which hall_of_fame_construct makes (0x0053f4a4) and hall_of_fame_destruct ends inline (0x0053f5f7), of the static hall of fame (0x00b2c678, made at start-up, 0x0053f415, and ended at exit, 0x0053f435), so nothing deletes one"
+evidence = [0x0066d360, 0x0053f4a4, 0x0053f5f7, 0x0053f415, 0x0053f435]
+
+[history_delete]
+why = "the history's deleting destructor, slot 0 of history_vtable (0x0066d500): the history is the static object at 0x00b38c60, made at start-up (0x00541a65) and ended at exit by history_destroy (0x00541a85, registered at 0x00541a6a), and only its constructor and destructor set the vtable (0x00541f61, 0x00541fbe), so nothing deletes it"
+evidence = [0x0066d500, 0x00541a65, 0x00541a6a, 0x00541a85, 0x00541f61, 0x00541fbe]
+
+[mp_send_palace]
+why = "sends the palace's new part to the other players of a network game: palace_view_click calls it (0x0057ca4c) only where is_multiplayer (0x00499fe0, through 0x0057ca1b) says the game is one; no session plays a network game"
+evidence = [0x0057ca4c, 0x0057ca1b, 0x00499fe0]
+
+[name_list_remove_cursor]
+why = "a golden age's row taken off the events of a replay screen: replay_screen_list_entry calls it (0x0058f950) only for a golden age's entry with its remove flag set, which only replay_undraw_turn passes (0x0058bde4, its call 0x0058bdf6), on the screen's Back and Rewind buttons (replay_screen_mouse_down, 0x0058d2b9, 0x0058d556); the other kinds' rows it takes off inline; the sessions never press Back or Rewind over a golden age"
+evidence = [0x0058f950, 0x0058bde4, 0x0058bdf6, 0x0058d2b9, 0x0058d556]
+
+[navigator_toggle]
+why = "the map navigator's own button on the main interface: main_gui_button_press calls it (0x005579d1) only for that button, the first after the units' commands (civ3/ui/main_gui.cpp); the sessions never press it"
+evidence = [0x005579d1]
+
+[palace_view_delete]
+why = "the palace view's deleting destructor, slot 0 of palace_view_vtable (0x0066e0f8), and its surface part's thunk's jump (0x0057d7d6): the palace view is the static object at 0x00b6de38, made at start-up (palace_view_initialize, 0x0057b295) and ended at exit by palace_view_destroy (0x0057b2b5, registered at 0x0057b29a), and only its constructor and destructor set the vtables (0x0057b35a, 0x0057b360, 0x0057b3c1, 0x0057b3c7), so nothing deletes it"
+evidence = [0x0066e0f8, 0x0057d7d6, 0x0057b295, 0x0057b29a, 0x0057b2b5, 0x0057b35a, 0x0057b3c1]
+
+[palace_view_delete_from_surface]
+why = "the palace view's deleting destructor from its surface part, slot 0xc of palace_view_part_vtable (0x0066e0f0): the palace view is the static object at 0x00b6de38, made at start-up (0x0057b295) and ended at exit by palace_view_destroy (0x0057b2b5), and only its constructor and destructor set the part's vtable (0x0057b360, 0x0057b3c7), so nothing deletes it"
+evidence = [0x0066e0f0, 0x0057b295, 0x0057b2b5, 0x0057b360, 0x0057b3c7]
+
+[player_count_kings]
+why = "the regicide row of the victory status's first page: victory_status_draw counts each player's kings (0x005456f2) only where the game's victory flags have regicide or mass regicide (0x1800, tested at 0x005456b5), which a scenario or a new game's rules set; no session opens the victory status in a regicide game"
+evidence = [0x005456f2, 0x005456b5]
+
+[rank_view_delete]
+why = "the Historical Ranking's deleting destructor, slot 0 of rank_view_vtable (0x0066b700), and its surface part's thunk's jump (0x004f73c6): the one view is a local of game_end, which sets its vtables (0x004f15bd, 0x004f15c8) and ends its members itself after rank_view_show (civ3/game/victory.cpp), so nothing deletes it"
+evidence = [0x0066b700, 0x004f73c6, 0x004f15bd, 0x004f15c8]
+
+[rank_view_part_delete]
+why = "the Historical Ranking's deleting destructor from its surface part, slot 0xc of rank_view_part_vtable (0x0066b6f8): the one view is a local of game_end, which sets its vtables (0x004f15bd, 0x004f15c8) and ends its members itself after rank_view_show (civ3/game/victory.cpp), so nothing deletes it"
+evidence = [0x0066b6f8, 0x004f15bd, 0x004f15c8]
+
+[rank_view_destruct]
+why = "the Historical Ranking's destructor: the one view is a local of game_end (its vtables set at 0x004f15bd), which ends its members itself after rank_view_show (civ3/game/victory.cpp), so only the view's deleting destructor (0x004f1b43), which nothing calls on it, and game_end's unwind handler (0x0065cb0f), which runs where an exception leaves game_end while the view lives, call it; the sessions never unwind game_end through an exception"
+evidence = [0x004f1b43, 0x0065cb0f, 0x004f15bd]
+
+[rank_view_key_down]
+why = "a key on the Historical Ranking: slot 0x8c of rank_view_vtable (0x0066b78c), which the window's key dispatch calls for a key pressed while rank_view_show runs (window_key_down, 0x00605fb6); Return ends the phase shown and Escape the ranking; the sessions never press a key on the ranking"
+evidence = [0x0066b78c, 0x00605fb6]
+
+[replay_picker_choose]
+why = "a measure chosen in the histograph's picker of a replay screen: slot 8 of replay_picker_vtable (0x0066e9b0), which a picker's drop list and its popup call when a choice is made (0x00621f24, 0x00621f5a); the sessions never choose a measure on that screen"
+evidence = [0x0066e9b0, 0x00621f24, 0x00621f5a]
+
+[replay_screen_delete]
+why = "a replay screen's deleting destructor, slot 0 of replay_screen_vtable (0x0066e838), and its surface part's thunk's jump (0x0058ff46): the screen is the static object at 0x00c885c8, made at start-up (replay_screen_initialize, 0x0058c465) and ended at exit by replay_screen_destroy (0x0058c485, registered at 0x0058c46a), and only its constructor and destructor set the vtables (0x0058c5d2, 0x0058c5d8, 0x0058c650, 0x0058c656), so nothing deletes it"
+evidence = [0x0066e838, 0x0058ff46, 0x0058c465, 0x0058c46a, 0x0058c485, 0x0058c5d2, 0x0058c650]
+
+[replay_screen_surface_delete]
+why = "a replay screen's deleting destructor from its surface part, slot 0xc of replay_screen_part_vtable (0x0066e82c): the screen is the static object at 0x00c885c8, made at start-up (0x0058c465) and ended at exit by replay_screen_destroy (0x0058c485), and only its constructor and destructor set the part's vtable (0x0058c5d8, 0x0058c656), so nothing deletes it"
+evidence = [0x0066e82c, 0x0058c465, 0x0058c485, 0x0058c5d8, 0x0058c656]
+
+[replay_screen_key]
+why = "a key on a replay screen: slot 0x8c of replay_screen_vtable (0x0066e8c4), which the window's key dispatch calls for a key pressed while the screen is open (window_key_down, 0x00605fb6); Escape or Return closes it; the sessions never press a key on that screen"
+evidence = [0x0066e8c4, 0x00605fb6]
+
+[victory_status_delete]
+why = "the victory status's deleting destructor, slot 0 of victory_status_vtable (0x0066d380), and its surface part's thunk's jump (0x00548646): the victory status is the static object at 0x00b30248, made at start-up (victory_status_initialize, 0x00541a95) and ended at exit by victory_status_destroy (0x00541ab5, registered at 0x00541a9a), and only its constructor sets the vtables (0x00541cab, 0x00541cb1), so nothing deletes it"
+evidence = [0x0066d380, 0x00548646, 0x00541a95, 0x00541a9a, 0x00541ab5, 0x00541cab]
+
+[victory_status_delete_from_surface]
+why = "the victory status's deleting destructor from its surface part, slot 0xc of victory_status_part_vtable (0x0066d378): the victory status is the static object at 0x00b30248, made at start-up (0x00541a95) and ended at exit by victory_status_destroy (0x00541ab5), and only its constructor sets the part's vtable (0x00541cb1), so nothing deletes it"
+evidence = [0x0066d378, 0x00541a95, 0x00541ab5, 0x00541cb1]
+
+[victory_status_scroll_dragged]
+why = "the victory status's scroll bar moved by its thumb or a held arrow: slot 0xe8 of victory_status_vtable (0x0066d468), which a scroll bar calls on its parent window as its thumb is dragged (scroll_bar_mouse_move, 0x0060d6fd, 0x0060d72d) and as a held arrow repeats (scroll_bar_arrow_repeat, 0x0060dec1, 0x0060def1); the sessions never drag the bar nor hold its arrows"
+evidence = [0x0066d468, 0x0060d6fd, 0x0060d72d, 0x0060dec1, 0x0060def1]
+
+[victory_status_wheel]
+why = "the mouse wheel on the victory status: slot 0x64 of victory_status_vtable (0x0066d3e4), which the engine's wheel sink calls on the window under the mouse (engine_sink_wheel, 0x00630401); it scrolls the page where its scroll bar is shown; the sessions never turn the wheel on the victory status"
+evidence = [0x0066d3e4, 0x00630401]

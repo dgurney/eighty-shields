@@ -441,6 +441,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the null tests of its `this` that the two casts to the form's surface compile to: it is slot 0x58 of hall_of_fame_vtable (0x0066d248), which only hall_of_fame_construct installs (0x0053f4e3), on the global hall_of_fame (its static initializer's 0x0053f411), so every call through the vtable is on that global, never null",
     },
     Unreachable {
+        name: "surface_draw_string",
+        blocks: &[0x005419AB],
+        reason: "the return for no text: its two callers, hall_of_fame_draw_heads's last two heads, pass the buffer they copied the head into (0x00cab2d8, pushed at 0x0054102e and 0x005410bb, the calls 0x00541037 and 0x005410c4), never null",
+    },
+    Unreachable {
         name: "advisors_draw",
         blocks: &[0x0049D918, 0x0049D956, 0x0049D963, 0x0049D967, 0x0049D976, 0x0049D98F, 0x0049D997, 0x0049D9B0],
         reason: "the tiled background of a screen past the six: the form's current screen (0x2510) is set only to 0 (0x0049df72, 0x004fb912), to 4 (0x0051fda8), to F1 to F6's and a tab's 0 to 5 (0x0049d330, 0x0049d640), and to advisors_open's argument, which every call passes as 0 to 5 (0x004e0a96 to 0x004e0b1d, constants; 0x00555d91, a stored index it tests below 6)",

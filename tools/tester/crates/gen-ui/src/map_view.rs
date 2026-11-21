@@ -30,7 +30,7 @@
 //!   screen's list of tiles to redraw (map_list), of places on the map, its view's tiles (screen_tile_left to
 //!   _bottom) and the game's debug bits (game+0x28);
 //! - map-view-target, map-view-box and map-view-draw-flags: what map_view_draw's callers pass: the main
-//!   interface's surface (or none, 0x005579e2) or the replay screen's, the navigator's or the replay's rectangle,
+//!   interface's surface or the replay screen's, the navigator's or the replay's rectangle,
 //!   and 0 (main_gui_draw_navigator's paint, 0x0055371c), 1 (the navigator's button, 0x005579ea) or 0x11 (the
 //!   replay's, 0x0058e39e, 0x0058e774, 0x0058fdd0);
 //! - rect-deflate-dx, rect-deflate-dy: what rect_deflate's callers pass, 0x1a and 0xc (main_gui_draw_navigator's
@@ -1358,11 +1358,13 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "map-view-world" => int(map_view_world(cx)?),
         "map-view-unlaid" => int(map_view_of(cx, true, false, false)?),
         "map-view-drawn" => int(map_view_drawn(cx)?),
+        // A form's surface, never none: the interface's (main_gui_paint's through main_gui_draw_navigator,
+        // 0x0055846e; main_gui_button_press's, whose `this` its vtable's call gives, 0x005579da) or a replay
+        // screen's (0x0058de8a, 0x0058e768, 0x0058fa90).
         "map-view-target" => {
             let ViewTarget(target) = cx.ctx.get::<ViewTarget>().copied().expect("a map-view-target needs a map-view-drawn");
-            match edge_or_randrange(cx, edge, 6) {
-                0 => int(0),
-                1 => int(view_target(cx)?),
+            match edge_or_randrange(cx, edge, 5) {
+                0 => int(view_target(cx)?),
                 _ => int(target),
             }
         }
@@ -1453,7 +1455,7 @@ pub fn module() -> Module {
         kind("map-view-world", 1, &["view_pixel_at", "view_pixels", "thiscall3", "thiscall2", "view_rect", "view_width", "view_height"]).wide(),
         kind("map-view-unlaid", 1, &["view_pixel_at", "view_pixels", "thiscall3", "thiscall2", "view_rect", "view_width", "view_height"]).wide(),
         kind("map-view-drawn", 1, &drawn_guests()).wide(),
-        KindDecl::new("map-view-target", 2),
+        KindDecl::new("map-view-target", 1),
         KindDecl::new("map-view-box", 1),
         KindDecl::new("map-view-draw-flags", 3),
         KindDecl::new("rect-deflate-dx", 1),
