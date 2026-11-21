@@ -821,9 +821,9 @@ started").
 
 Where the original spins on the clock between the ticks of a loop, a hand-written
 function may wait instead (#58): the spin keeps a core busy and does nothing else. It
-is the one change of the original's timing that hand-written game code makes on
-purpose (the other departures, `docs/re/departures.md`, are reads of memory that
-nothing set), and it is allowed only on these terms:
+is one of the two changes of the original's timing that hand-written game code makes on
+purpose, with the repeated rounds below (the other departures, `docs/re/departures.md`,
+are reads of memory that nothing set), and it is allowed only on these terms:
 
 - **A cycle the recompiler proved.** The function's entry in `overrides.toml` declares
   the wait: `waits.<name> = { spin = [<block>, ...], clock = "<import>", why = "..." }`,
@@ -883,13 +883,143 @@ nothing set), and it is allowed only on these terms:
   `tools/tester/data/waivers.txt`, so that a new one changes that file in the same
   commit.
 
-It is not a licence to pace a loop that does work each round: a loop that redraws, or
-counts passes, changes what it does with its pace and needs an analysis of its own
-(#60's frame wait). `platform::timer::sleep` stays the original's `Sleep` and nothing
-else: the tester's call log fails a sleep the original does not make. The original
-itself sleeps out what is left of an interval, after measuring it with `timeGetTime`,
-in a button's release (`button_release`, 0x0060b58d) and a scroll bar arrow's repeat
+It is not a licence to pace a loop that does work each round: a loop that counts
+passes changes what it does with its pace and needs an analysis of its own, and one
+that redraws is paced only as "Repeated rounds waited out" (below) allows.
+`platform::timer::sleep` stays the original's `Sleep` and nothing else: the tester's
+call log fails a sleep the original does not make. The original itself sleeps out what
+is left of an interval, after measuring it with `timeGetTime`, in a button's release
+(`button_release`, 0x0060b58d) and a scroll bar arrow's repeat
 (`scroll_bar_arrow_repeat`, 0x0060df67).
+
+### Repeated rounds waited out
+
+Where the original redraws a screen as fast as it can until the input ends it, a
+round of its loop may repeat the one before it exactly: the same picture, memory,
+sound and input (#60). The victory screen's run (`victory_screen_show`, 0x005ce750)
+and the Historical Ranking's (`rank_view_show`, 0x00589610) did so at 60 rounds a
+second, the blit charge's pace (docs/presentation.md, "The cost of a blit to the
+window"), most of the time they showed. A hand-written function may drop such
+rounds, and only them, on these terms:
+
+- **A cycle the recompiler proved.** The function's entry in `overrides.toml`
+  declares the round: `waits.<name> = { round = [<block>, ...], why = "..." }`, the
+  cycle's blocks in order and what can end a still, the time and the input, with the
+  addresses of the code that reads them (a wait has either `spin` and `clock` or
+  `round`). The recompiler proves the cycle against the original's CFG
+  (`overrides::check_round`): the function is hand-written and the blocks a cycle, as
+  for a spin; no instruction of it writes memory but a push at the new top of the stack
+  and a call's return address, nor is a string, I/O, interrupt or x87 store
+  instruction, nor reads memory below esp, and nothing in it jumps away but calls that
+  return; esp at the end of a round is where it was at its start and never above it,
+  followed through its pushes, calls (a direct call's callee and an import pop what
+  their returns pop, refused where that is not known; a call through a pointer is
+  taken only with no arguments pushed for it, which pops none, as the hand-written
+  calls check at run time, `detail::check_pops`) and `add esp`, and nothing else
+  writes esp; and it carries nothing between rounds in the registers or the flags
+  (`carried`, as for a spin, but every call, direct or indirect, writes eax, ecx, edx
+  and the arithmetic flags: callee-saved registers survive a call, the convention the
+  proof relies on). The original may also go round another way between two of its
+  rounds (the ranking's phases' loop, 0x005896b9 to 0x00589673, around its cycle), so
+  the proof covers the loops the cycle is in, every block reachable from it from which
+  it is reachable (`overrides::check_loops`): their other blocks may write memory and
+  call, but have no string, I/O or interrupt instruction, no x87 instruction that
+  moves the x87 stack or stores, no register but the general-purpose ones and the
+  flags, and nothing that jumps away but calls that return; esp at the cycle's first
+  block is the same on every way round (a block reached at two depths is refused);
+  and of W, every register part and flag that an instruction of the loops writes,
+  nothing is live at the cycle's first block along the ways that stay in the loops (a
+  liveness to its fixed point; an exit out of the loops does not count, as what the
+  code after the loop reads is not carried between rounds). The repeat check compares
+  memory, the screen and the effects, not the registers; with this, at two
+  consecutive waits with the same memory the registers outside W hold what they held,
+  as the loops never write them, and those in W are dead, so the machine is in the
+  same state and the next pass repeats the last whichever way it went round. A loop
+  that counts its passes, in a register (`inc ebx; cmp ebx, 400`, also in an outer
+  loop: `inc ebp; cmp ebp, 3`) or in memory of its cycle (`inc dword ptr [esp+10h]`),
+  is refused. For each proven round it writes a
+  token into `civ3_names.h`, `civ3::rounds::Proven::<function>_<name>`
+  (`platform::window::Round`, `platform/window.h`), a type apart from a spin's, which
+  only `Proven` can make; `platform::window::frame_wait` takes one. `recomp report
+  --check` holds the round tokens to the spins' rules: named once, in the file that
+  defines their function, no statement naming `frame_wait` without one, and nothing
+  naming `Round`. jgl.dll's code has none.
+- **One call added, and the loop otherwise the original's.** At the end of each
+  round, where the original goes round again at once (after its pumps), the loop
+  calls `frame_wait` with the token and a still: given a reading of the clock that the
+  round made, the reading until which the round's draw stays the same, or none while
+  it animates, from the draw's own compares (`remark_still`, `blink_still`). It
+  returns nothing, so that the loop cannot learn why it woke, and does nothing the
+  guest sees: no guest memory, no clock query, no message dispatched.
+- **What the platform sleeps on.** The platform keeps, for the round since the last
+  call (main thread): its readings of `milliseconds()` and `ticks()`, the first and
+  the last; whether it read another clock (the performance counter, the calendar);
+  whether the platform ran guest code (a window procedure for any message, a timer's
+  callback, on any thread); and a count of effects, what guest code asks of the
+  platform besides drawing, reading the clock and peeking at messages (sound.dll's
+  calls that change what sounds, files and settings written, the pointer and the
+  windows changed, timers and messages started, movies). In real time the wait
+  sleeps only after a round of the same loop (the same token and esp as the call
+  before) that made a reading and no other clock's, ran no guest code by the
+  platform, leaves no input waiting (a key's or the mouse's message, or an
+  activation), and whose still at its first reading has an end that its last reading
+  and the clock are both before (`platform/rounds.h`, `would_sleep`); then until that
+  end, a touch's long press, a host event (handled as the pumps' peeks handle it, its
+  input queued for the next round) or a timer's callback on its own thread. Every
+  other round it holds to a slot of its own of 1/`UpdateRate` seconds, which with the
+  blit charge in place costs about nothing. `CIV3R_WAITS=spin` makes it return at
+  once ("Testing aids"). A timer's callback that runs between the round's end and
+  the sleep's start ends the sleep before it begins.
+- **A sleep is followed by a round of the cycle.** The wait sits before the loop's
+  test, so a still may not be claimed for a round after which the loop leaves
+  without the platform having run guest code: real time would delay the exit. The
+  two loops leave only through input (done, the close, the result's phase's end, all
+  from the input's handlers) or through a draw outside any still (the wait's and the
+  strike's ends of their phases). A round that reads the clock first before the
+  still's end counts as one that real time drops however late its later readings
+  are (`platform/rounds.h`, `dropped`): in the original it began before the end. So a
+  still claimed where a phase ends fails at the round that comes back to the cycle,
+  which reads the next phase's start first, and the tester fails a run that ends
+  with a wait armed.
+- **Deterministic mode runs every round.** It never sleeps, moves the clock or
+  queries it, so the session is the same as `Civ3RemasterWithout`'s by construction;
+  a skip as the spins' is not possible, as a drawing round's cost on the virtual clock
+  is no constant that the recompiler can prove (its callees query clocks, and the blit
+  charge depends on the work since the last blit), and the session script's steps are
+  taken at the pumps of the rounds a skip would remove. Instead it checks the rounds
+  that real time drops: where real time would sleep it records a hash of guest memory
+  (`platform::host::rounds::memory_hash`: every committed page of the address space but
+  the host's thunks and the stack below esp), the screen's hash and the count of
+  effects; a round after it of the same token and esp that ran no guest code by the
+  platform and whose first reading (if any) is before the still's end must leave all three as they
+  were, or the game traps, naming the cycle and what changed. So every golden session
+  that passes these screens checks every round that real time drops
+  (`CIV3R_ROUNDS_LOG=1` logs each round armed and compared).
+- **The checks.** The proof and its token; the golden check, with the repeat check
+  on and no hash waivers; the tester, whose `frame_wait`
+  (`tools/tester/platform/frame_wait.cpp`) returns at once and runs the repeat check
+  on the tester's world of rounds (`tools/tester/README.md`, "Stubs, callbacks and
+  the call log"); the self-check's plants, a still that ends a millisecond late,
+  stills that take a fade or the next blink's cycle for steady, and the wait before
+  the round's pumps, whose harmless twin, the wait left out, is the original's
+  rounds, and a still claimed in every phase of the ranking; and the count of rounds
+  in `tools/tester/data/waivers.txt`, so that a new one changes that file in the same
+  commit.
+- **What the stills are checked against.** The tester's states of the runs draw
+  with models of the draws (callbacks whose compares are the original's, citing its
+  addresses), so the stills' exact edges, a millisecond before, at and after each,
+  are checked against the models; against the real draws they are checked only by
+  the golden sessions' repeat check, at the rounds' own cadence of about 1/60 s. An
+  edge off by a millisecond cannot matter in real time: the original itself looks at
+  the clock once a round, 1/60 s apart, so where within that frame a change shows is
+  not the game's. A missed branch, a fade or an animation taken as still, is a whole
+  span of rounds that change, which the sessions' repeat check catches wherever their
+  rounds fall in it.
+
+It does not cover loops that count their passes, pump input every Nth pass or scroll
+in fixed steps (the map's loops of #59, which the proof refuses and which need their
+own analysis), nor rounds whose picture depends on the time continuously (the
+remark's fade, the ranking's bulbs, strike and blink's fade), which run as before.
 
 ### What a hand-written function keeps
 
@@ -1329,8 +1459,13 @@ functions and sites of the game's exe.
   instead of `civ3remaster.ini`) holding the game at 1024x768.
 - `CIV3R_WAITS=spin`, read at the first wait, makes the waits that take the
   place of the original's spins return at once, in every mode ("Spins waited
-  out"): the loops spin as the original's do, for bisecting a golden-master
-  difference and for comparing the processor time a screen takes.
+  out"), and the frame waits return at once in real time, without their
+  slots ("Repeated rounds waited out"): the loops go round as the original's
+  do, for bisecting a golden-master difference and for comparing the
+  processor time a screen takes.
+- `CIV3R_ROUNDS_LOG=1` logs each round that the deterministic repeat check
+  arms on and each it compares, with the time its hashes took ("Repeated
+  rounds waited out").
 - The value hash: `hash` also logs a hash of the game's state by value
   (`civ3/state/value_hash.cpp`), which does not depend on where memory is,
   so that the golden master can check a change that leaves memory otherwise

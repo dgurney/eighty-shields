@@ -1,6 +1,7 @@
 // The guest's INI files on the host's (platform/ini.h).
 
 #include "platform/ini.h"
+#include "platform/host/rounds.h"
 
 #include "platform/cp1252.h"
 #include "platform/vfs.h"
@@ -109,6 +110,7 @@ std::optional<std::string> get(rc::Cpu&, std::string_view file, std::string_view
 }
 
 bool set(rc::Cpu&, std::string_view file, std::string_view section, std::string_view key, std::string_view value) {
+	platform::host::rounds::effect("ini::set");
 	std::lock_guard lk(g_lock);
 	auto lines = read_lines(file);
 	auto s = find_section(lines, section);
@@ -153,6 +155,7 @@ std::vector<std::string> keys(std::string_view file, std::string_view section) {
 }
 
 bool remove(std::string_view file, std::string_view section, std::optional<std::string_view> key) {
+	platform::host::rounds::effect("ini::remove");
 	std::lock_guard lk(g_lock);
 	auto lines = read_lines(file);
 	const auto s = find_section(lines, section);

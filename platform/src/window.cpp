@@ -15,6 +15,7 @@
 #include "platform/host/user.h"
 
 #include "platform/host/autotest.h"
+#include "platform/host/config.h"
 #include "platform/clock.h"
 #include "platform/cp1252.h"
 #include "platform/keyboard.h"
@@ -28,6 +29,7 @@
 #include "platform/host/gdi.h"
 #include "platform/host/guest.h"
 #include "platform/host/overlay.h"
+#include "platform/host/rounds.h"
 #include "platform/host/sound.h"
 #include "platform/host/timers.h"
 #include "platform/vfs.h"
@@ -35,10 +37,14 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <map>
 #include <mutex>
+#include <thread>
 #include <vector>
 
 namespace platform::host::user {
@@ -153,6 +159,7 @@ uint32_t send(uint32_t hwnd, uint32_t msg, uint32_t wp, uint32_t lp) {
 
 uint32_t call_wndproc(Window& w, uint32_t msg, uint32_t wp, uint32_t lp) {
 	if (w.cls->system) return def_window_proc(w.hwnd, msg, wp, lp);
+	rounds::guest_ran();
 	return rc::guest_call(w.cls->wndproc, {w.hwnd, msg, wp, lp});
 }
 
@@ -177,12 +184,20 @@ void invalidate(Window& w, const Rect* r, bool erase) {
 	const Rect full{0, 0, w.w, w.h};
 	const Rect add = r ? r->intersect(full) : full;
 	if (add.empty()) return;
+	const Rect before = w.update;
+	const bool had = w.has_update, erased = w.erase;
 	if (!w.has_update) w.update = add;
 	else
 		w.update = {std::min(w.update.left, add.left), std::min(w.update.top, add.top),
 		            std::max(w.update.right, add.right), std::max(w.update.bottom, add.bottom)};
 	w.has_update = true;
 	w.erase = w.erase || erase;
+	// An area that is already to be painted changes nothing: the screens'
+	// refreshes invalidate the window each round (jgl's graphsy_invalidate,
+	// from window_blit), whose WM_PAINT their pumps leave.
+	if (!had || w.erase != erased || w.update.left != before.left || w.update.top != before.top ||
+	    w.update.right != before.right || w.update.bottom != before.bottom)
+		rounds::effect("window::invalidate");
 	wake();
 }
 
@@ -735,6 +750,52 @@ bool pace_empty_poll() {
 	return true;
 }
 
+// Whether input waits for the calling thread's pumps: a key's or the mouse's
+// message, from the host or posted (a character that a key's translation
+// posted, a key that the game posts again), or an activation to send, which
+// any peek delivers. A WM_PAINT and a timer's WM_TIMER are not input: the
+// pumps of the loops that frame_wait paces take the keys' and the mouse's
+// messages alone, and a round that leaves one waits as the original's does.
+bool input_pending(uint32_t tid) {
+	std::lock_guard lk(g_lock);
+	const Queue& q = g_queues[tid];
+	const auto input = [](const Msg& m) {
+		return (m.message >= WM_KEYDOWN && m.message <= 0x109) || (m.message >= WM_MOUSEMOVE && m.message <= 0x20e);
+	};
+	return !q.input.empty() || !g_sent.empty() || std::any_of(q.posted.begin(), q.posted.end(), input);
+}
+
+// frame_wait's sleep, until the clock reads `until`, a touch's long press is
+// due (which makes a mouse message), or a host event arrives, which is handled
+// as the pumps' peeks handle one, its input queued for the next round's
+// pumps: nothing the guest sees. A timer's callback on its own thread wakes it
+// too (platform::host::rounds::guest_ran).
+void sleep_out(uint32_t until) {
+	platform::host::rounds::sleeping(true);
+	// A callback that ran between the round's take and the flag woke nothing.
+	if (platform::host::rounds::guest_ran_since_take()) {
+		platform::host::rounds::sleeping(false);
+		return;
+	}
+	for (;;) {
+		const int32_t ahead = static_cast<int32_t>(until - tick_count());
+		if (ahead <= 0) break;
+		uint64_t ms = static_cast<uint64_t>(ahead);
+		if (const uint64_t touch_due = platform::touch::deadline_us(); touch_due != UINT64_MAX) {
+			const uint64_t now = platform::clock::now_us();
+			ms = std::min<uint64_t>(ms, touch_due <= now ? 0 : (touch_due - now + 999) / 1000);
+		}
+		if (ms == 0) break;
+		SDL_Event ev;
+		if (SDL_WaitEventTimeout(&ev, static_cast<int32_t>(std::min<uint64_t>(ms, 1000)))) {
+			handle_event(ev);
+			pump_host_events();
+			break;
+		}
+	}
+	platform::host::rounds::sleeping(false);
+}
+
 } // namespace
 
 // ------------------------------------------------------- public helpers
@@ -1171,14 +1232,17 @@ std::string describe() {
 namespace platform::timer {
 
 uint32_t start_message(rc::Cpu&, uint32_t window, uint32_t id, uint32_t interval, uint32_t callback) {
+	platform::host::rounds::effect("timer::start_message");
 	return platform::host::user::start_message_timer(window, id, interval, callback);
 }
 
 bool cancel_message(rc::Cpu&, uint32_t window, uint32_t id) {
+	platform::host::rounds::effect("timer::cancel_message");
 	return platform::host::user::cancel_message_timer(window, id);
 }
 
 bool post(rc::Cpu&, uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam) {
+	platform::host::rounds::effect("timer::post");
 	return platform::host::user::post_to_window(window, message, wparam, lparam);
 }
 
@@ -1198,14 +1262,24 @@ uint32_t asynchronous_key_state(rc::Cpu&, uint32_t key) { return platform::host:
 uint32_t virtual_key(rc::Cpu&, uint32_t code, uint32_t type) { return platform::host::user::virtual_key(code, type); }
 uint32_t metric(rc::Cpu&, uint32_t index) { return platform::host::user::metric(index); }
 uint32_t foreground_window(rc::Cpu&) { return platform::host::user::foreground_window(); }
-bool confine_cursor(rc::Cpu&, uint32_t rectangle) { return platform::host::user::confine_cursor(rectangle); }
-int32_t show_cursor(rc::Cpu&, bool visible) { return platform::host::user::show_cursor(visible); }
+bool confine_cursor(rc::Cpu&, uint32_t rectangle) {
+	platform::host::rounds::effect("input::confine_cursor");
+	return platform::host::user::confine_cursor(rectangle);
+}
+int32_t show_cursor(rc::Cpu&, bool visible) {
+	platform::host::rounds::effect("input::show_cursor");
+	return platform::host::user::show_cursor(visible);
+}
 uint32_t load_cursor(rc::Cpu&, uint32_t module, uint32_t name) { return platform::host::user::load_cursor(module, name); }
-uint32_t set_cursor(rc::Cpu&, uint32_t cursor) { return platform::host::user::set_cursor(cursor); }
+uint32_t set_cursor(rc::Cpu&, uint32_t cursor) {
+	platform::host::rounds::effect("input::set_cursor");
+	return platform::host::user::set_cursor(cursor);
+}
 } // namespace platform::input
 
 namespace platform::dialog {
 uint32_t message(rc::Cpu&, uint32_t owner, uint32_t text, uint32_t caption, uint32_t style) {
+	platform::host::rounds::effect("dialog::message");
 	return platform::host::user::message_box(owner, text, caption, style);
 }
 } // namespace platform::dialog
@@ -1256,6 +1330,7 @@ Opened open(rc::Cpu&, const Spec& spec) {
 }
 
 bool destroy(rc::Cpu&, uint32_t window) {
+	platform::host::rounds::effect("window::destroy");
 	auto w = platform::host::user::win(window);
 	if (!w) return false;
 	platform::host::user::destroy_window(*w);
@@ -1265,6 +1340,7 @@ bool destroy(rc::Cpu&, uint32_t window) {
 bool unregister(rc::Cpu&, uint32_t, uint32_t) { return true; }
 
 bool show(rc::Cpu&, uint32_t window, Show command) {
+	platform::host::rounds::effect("window::show");
 	using namespace platform::host::user;
 	auto w = win(window);
 	if (!w) return false;
@@ -1288,6 +1364,7 @@ bool show(rc::Cpu&, uint32_t window, Show command) {
 }
 
 bool place(rc::Cpu&, uint32_t window, int32_t x, int32_t y, int32_t cx, int32_t cy, uint32_t flags) {
+	platform::host::rounds::effect("window::place");
 	using namespace platform::host::user;
 	auto w = win(window);
 	if (!w) return false;
@@ -1388,6 +1465,113 @@ bool wait(rc::Cpu& c) {
 	}
 }
 
+namespace {
+
+// The repeat check's record of the round that real time would sleep after:
+// its token and esp, its still's end, and the hashes of guest memory and the
+// screen and the count of effects that it left.
+struct Armed {
+	bool on = false;
+	uint32_t token = 0, esp = 0, until = 0;
+	uint64_t memory = 0, screen = 0, effects = 0;
+};
+thread_local Armed t_armed;
+// The end of the last round's slot in real time (platform::rounds::slot_end).
+thread_local uint64_t t_slot_end_us = 0;
+
+// CIV3R_WAITS=spin: the original's rounds in real time too, for bisecting a
+// difference and for comparing the processor time.
+bool waits_spin() {
+	static const bool on = [] {
+		const char* v = std::getenv("CIV3R_WAITS");
+		const bool spin = v && std::strcmp(v, "spin") == 0;
+		if (spin) RC_INFO("CIV3R_WAITS=spin: the frame waits return at once");
+		return spin;
+	}();
+	return on;
+}
+
+// CIV3R_ROUNDS_LOG=1: a line for each round that the repeat check arms on or
+// compares, with what its hashes took.
+bool rounds_log() {
+	static const bool on = std::getenv("CIV3R_ROUNDS_LOG") != nullptr;
+	return on;
+}
+
+} // namespace
+
+void frame_wait(rc::Cpu& c, Round round, Still still) {
+	using namespace platform::host::user;
+	namespace hr = platform::host::rounds;
+	namespace pr = platform::rounds;
+	const pr::Seen seen = hr::take(round.address(), c.esp);
+	const bool deterministic = platform::clock::deterministic();
+	if (waits_spin() && !deterministic) return;
+	const uint32_t tid = rc::current_thread_id();
+	// What milliseconds() reads now, without a query.
+	const uint32_t now = platform::host::tick_count();
+	const std::optional<uint32_t> until = seen.readings ? still(seen.first) : std::nullopt;
+	const bool sleep = pr::would_sleep(seen, until, now, input_pending(tid));
+	if (deterministic) {
+		// Every round runs, as Civ3RemasterWithout's do. A round that real time
+		// would drop must leave guest memory, the screen and the effects as the
+		// round before it left them.
+		static uint64_t armed = 0, compared = 0, hash_us = 0, hashed_bytes = 0;
+		uint64_t memory = 0, screen = 0;
+		bool hashed = false;
+		const auto hash = [&] {
+			if (hashed) return;
+			const auto t0 = std::chrono::steady_clock::now();
+			memory = hr::memory_hash(c.esp, &hashed_bytes);
+			screen = platform::host::autotest::screen_digest();
+			hash_us += static_cast<uint64_t>(
+			    std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count());
+			hashed = true;
+		};
+		Armed& a = t_armed;
+		if (a.on && a.token == round.address() && a.esp == c.esp && pr::dropped(seen, a.until)) {
+			hash();
+			const uint64_t effects = hr::effects();
+			if (memory != a.memory || screen != a.screen || effects != a.effects) {
+				char what[256];
+				std::snprintf(what, sizeof what,
+				              "frame_wait: a round before %08x of the cycle at %08x changed%s%s%s%s%s, which real time would drop",
+				              a.until, round.address(), memory != a.memory ? " guest memory" : "",
+				              screen != a.screen ? " the screen" : "", effects != a.effects ? " the effects (the last: " : "",
+				              effects != a.effects ? hr::last_effect() : "", effects != a.effects ? ")" : "");
+				rc::trap(c, round.address(), what);
+			}
+			++compared;
+			if (rounds_log())
+				RC_INFO("frame_wait %08x: round compared (%llu compared, %llu armed, %llu us hashing %llu MiB)", round.address(),
+				        static_cast<unsigned long long>(compared), static_cast<unsigned long long>(armed),
+				        static_cast<unsigned long long>(hash_us), static_cast<unsigned long long>(hashed_bytes >> 20));
+		}
+		if (sleep) {
+			hash();
+			a = {true, round.address(), c.esp, *until, memory, screen, hr::effects()};
+			++armed;
+			if (rounds_log())
+				RC_INFO("frame_wait %08x: armed until %08x at %08x (%llu armed)", round.address(), *until, seen.last,
+				        static_cast<unsigned long long>(armed));
+		} else {
+			a.on = false;
+		}
+		return;
+	}
+	if (sleep) {
+		sleep_out(*until);
+		t_slot_end_us = platform::clock::now_us();
+		return;
+	}
+	// The round held to a slot of its own, so that the loop's pace is no longer
+	// the blit charge's alone; with the charge in place it is about nothing.
+	// Small debts are left owing, as the charge leaves them.
+	const uint64_t now_us = platform::clock::now_us();
+	t_slot_end_us = pr::slot_end(t_slot_end_us, now_us, pr::slot_us(platform::host::config().update_rate));
+	if (t_slot_end_us - now_us >= 1000) std::this_thread::sleep_for(std::chrono::microseconds(t_slot_end_us - now_us));
+}
+
 bool translate(rc::Cpu&, const Message& m) {
 	using namespace platform::host::user;
 	const uint32_t msg = m.message, vk = m.wparam, lp = m.lparam, time = m.time;
@@ -1408,7 +1592,10 @@ bool translate(rc::Cpu&, const Message& m) {
 
 uint32_t dispatch(rc::Cpu&, const Message& m) {
 	using namespace platform::host::user;
-	if (m.message == WM_TIMER && m.lparam) return rc::guest_call(m.lparam, {m.window, m.message, m.wparam, m.time});
+	if (m.message == WM_TIMER && m.lparam) {
+		platform::host::rounds::guest_ran();
+		return rc::guest_call(m.lparam, {m.window, m.message, m.wparam, m.time});
+	}
 	auto w = win(m.window);
 	if (!w) return 0;
 	return call_wndproc(*w, m.message, m.wparam, m.lparam);
@@ -1442,6 +1629,7 @@ void end_paint(rc::Cpu&, uint32_t, uint32_t dc) {
 }
 
 void realize_palette(rc::Cpu&, uint32_t window, uint32_t palette) {
+	platform::host::rounds::effect("window::realize_palette");
 	// GetDC's, SelectPalette's; RealizePalette and ReleaseDC change nothing.
 	const uint32_t dc = platform::host::user::win(window) ? platform::host::gdi::window_dc(window) : 0;
 	platform::host::gdi::select_palette(dc, palette);
@@ -1470,6 +1658,7 @@ bool describe(rc::Cpu&, uint32_t index, uint32_t record) {
 }
 
 int32_t change(rc::Cpu&, uint32_t p, uint32_t) {
+	platform::host::rounds::effect("display::change");
 	using platform::host::rd16;
 	using platform::host::rd32;
 	if (!p || !platform::host::user::declares_devmode(rd16(p + 36))) {

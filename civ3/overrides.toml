@@ -9725,6 +9725,7 @@ globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-
 returns = "none"
 precision = [24, 53, 64]
 level = "native"
+waits.round = { round = [0x005ce88b], why = "a still ends at the time or at the input. The time: the draw (slot 0x58 of 0x0066b888, victory_screen_draw) reads timeGetTime (0x005cea67) and compares it with the next remark's time (+0x584, 0x005cea75) and the last's (+0x580) and its fade's start and end (0x005cf0ba, 0x005cf0c8, 0x005cf2a4); only a new remark's draw writes them (0x005cea9b, 0x005ceae7). The input: the pumps (0x005ce89f, 0x005ce8a4) give the window procedure the mouse's and the keys' messages, whose handlers write done (+0x57c: victory_screen_click 0x005cf4b0 in the close box, victory_screen_key_down 0x005cf470 at Escape), the next remark's time (+0x584: victory_screen_key_down at Return) and the close box's hover (+0x6b0: victory_screen_mouse_move 0x005cf3b0), which the draw and the run read" }
 
 [victory_screen_set_up]
 address = 0x005cdea0
@@ -9956,9 +9957,17 @@ level = "native"
 [rank_view_show]
 address = 0x00589610
 args = ["ecx=rank-view-new"]
-globals = { rank_view_art = "image" }
+globals = { rank_view_art = "image", jgl = "object:jgl_is_rgb565@0xb4" }
 returns = "none"
 level = "native"
+# More states than the default's: most states' set-up has no window (its
+# stub's answer), so that the run leaves at once, and the rounds' world needs
+# states whose phases run to every edge of the blink. jgl is the engine's
+# object, which the game holds whenever its screens run (engine_load_jgl),
+# and which the sprites' release at the run's end tests (its stub, as the
+# function does).
+states = 256
+waits.round = { round = [0x0058968b, 0x00589693], why = "a still ends at the time or at the input. The time: the draw (slot 0x58 of 0x0066b700, rank_view_draw) reads timeGetTime (0x005897c2), takes the phase's start (+0xb88, 0x005897d4), which only the run writes (0x00589641, 0x0058967b), and draws by the phase (+0xb8c, 0x005897d6), which only the run moves on (0x005896c8); in the result's phase (rank_view_draw_result) the warrior by the time until it is over (0x0058a552) and the blink by the time (0x0058a35b, 0x0058a386, 0x0058a450). The input: the pumps (0x005896a7, 0x005896ac) give the window procedure the mouse's and the keys' messages, whose handlers write the phase's end and the close (+0xb80, +0xb81: rank_view_click 0x0058a790, rank_view_key_down 0x0058a7f0) and the close box's hover (+0xb90: rank_view_mouse_move 0x0058a710, rank_view_click), which the draw reads" }
 
 [rank_view_set_up]
 address = 0x00589370

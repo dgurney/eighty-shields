@@ -624,4 +624,31 @@ CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"#), fails: false },
 			virtual_at(c, 0, self.addr, Window::refresh);
 			drain();"#, 1)]), fails: true },
     Plant { name: "credits_run", bug: r#"spins as the original does, without the wait"#, code: File("ui/credits.cpp", &[(r#"platform_at<platform::timer::wait_until>(c, 0, spins::Proven::credits_run_tick, self.ticked() + tick_ms + 1);"#, r#""#, 1)]), fails: false },
+    // The victory screen's and the ranking's runs, which wait out their rounds where they repeat
+    // (docs/ARCHITECTURE.md, "Repeated rounds waited out"): the tester's frame_wait fails a round that
+    // the real wait would drop where it changes memory (a still that ends late or claims a fade or the
+    // blink's next cycle), and input that waits at the wait (the wait before the round's pumps); the
+    // rounds without the wait are the original's. A still claimed for the round after which the
+    // ranking's phase ends fails at the round that comes back to the cycle (platform/rounds.h, dropped).
+    Plant { name: "victory_screen_show", bug: r#"waits a millisecond past the next remark's time"#, code: File("ui/victory_screen.cpp", &[(r#"end = next;                        // gone until the next"#, r#"end = next + 1;                    // gone until the next"#, 1)]), fails: true },
+    Plant { name: "victory_screen_show", bug: r#"takes the remark's fade for still"#, code: File("ui/victory_screen.cpp", &[(r#"if (t < gone) return std::nullopt; // its fade"#, r#"if (t < gone) return reading + static_cast<uint32_t>(gone - t); // its fade"#, 1)]), fails: true },
+    Plant { name: "victory_screen_show", bug: r#"waits before the round's pumps"#, code: File("ui/victory_screen.cpp", &[(r#"call_at(c, depth, civ3_pump_mouse);
+		call_at(c, depth, civ3_pump_keyboard);
+		// The only change from the original, which goes round again at once
+		// here (0x005ce8a9): the round waited out where it repeats.
+		platform_at<platform::window::frame_wait>(c, depth, rounds::Proven::victory_screen_show_round, [self](uint32_t t) { return remark_still(self, t); });"#, r#"platform_at<platform::window::frame_wait>(c, depth, rounds::Proven::victory_screen_show_round, [self](uint32_t t) { return remark_still(self, t); });
+		call_at(c, depth, civ3_pump_mouse);
+		call_at(c, depth, civ3_pump_keyboard);"#, 1)]), fails: true },
+    Plant { name: "victory_screen_show", bug: r#"goes round as the original does, without the wait"#, code: File("ui/victory_screen.cpp", &[(r#"platform_at<platform::window::frame_wait>(c, depth, rounds::Proven::victory_screen_show_round, [self](uint32_t t) { return remark_still(self, t); });"#, r#""#, 1)]), fails: false },
+    Plant { name: "rank_view_show", bug: r#"takes the blink's fade for still"#, code: File("ui/rank_view.cpp", &[(r#"if (blink < blink_fade) return std::nullopt;"#, r#"if (blink < blink_fade) return reading + u32(blink_fade - blink);"#, 1)]), fails: true },
+    Plant { name: "rank_view_show", bug: r#"waits a millisecond past the blink's cycle"#, code: File("ui/rank_view.cpp", &[(r#"blink_on + 1 : blink_cycle) - blink);"#, r#"blink_on + 1 : blink_cycle + 1) - blink);"#, 1)]), fails: true },
+    Plant { name: "rank_view_show", bug: r#"claims the blink's stills in every phase, so a still where the strike's draw ends its phase"#, code: File("ui/rank_view.cpp", &[(r#"if (self.phase() != 2) return std::nullopt;"#, r#""#, 1)]), fails: true },
+    Plant { name: "rank_view_show", bug: r#"waits before the round's pumps"#, code: File("ui/rank_view.cpp", &[(r#"call(c, civ3_pump_mouse);
+				call(c, civ3_pump_keyboard);
+				// The only change from the original, which goes round again at
+				// once here (0x005896b1): the round waited out where it repeats.
+				platform_at<platform::window::frame_wait>(c, 0, rounds::Proven::rank_view_show_round, [self](uint32_t t) { return blink_still(self, t); });"#, r#"platform_at<platform::window::frame_wait>(c, 0, rounds::Proven::rank_view_show_round, [self](uint32_t t) { return blink_still(self, t); });
+				call(c, civ3_pump_mouse);
+				call(c, civ3_pump_keyboard);"#, 1)]), fails: true },
+    Plant { name: "rank_view_show", bug: r#"goes round as the original does, without the wait"#, code: File("ui/rank_view.cpp", &[(r#"platform_at<platform::window::frame_wait>(c, 0, rounds::Proven::rank_view_show_round, [self](uint32_t t) { return blink_still(self, t); });"#, r#""#, 1)]), fails: false },
 ];

@@ -700,6 +700,7 @@ reached.toml, heap-reads.toml, stack-reads.toml, reads.toml,
 dead-copies.toml, kept.toml's hand-written functions that keep something,
 the overrides.toml functions that keep the original's frame (`frame`,
 `keeps`), the spins of the original that its functions wait out (`waits`),
+the rounds of the original that they wait out where they repeat (`rounds`),
 the areas' libraries' unreachable functions, waivers and unhashed
 output, the golden master's unset bytes of the saves
 (`crates/golden/src/save.rs`, `UNSET`), evidence-baseline.txt's lines of
@@ -829,7 +830,13 @@ checks the tester itself, on tests with known outcomes:
   a spin of the original (`credits_run`) has a due a millisecond late, one a millisecond
   early and a tick taken after the wait without the original's test, which the wait's
   models must catch, and its harmless twin, the wait left out, which is the original's
-  spin.
+  spin. The functions that wait out their repeated rounds (`victory_screen_show`,
+  `rank_view_show`) have a still that ends a millisecond past the next remark's time,
+  stills that take the remark's fade, the blink's fade or the blink's next cycle for
+  steady, the blink's stills claimed in every phase (one where the strike ends its
+  phase, which the round that comes back to the cycle must fail), and the wait placed
+  before the round's pumps, which the tester's `frame_wait` must catch, and their harmless twins, the wait left out, which are the original's
+  rounds.
 - The static checks below, on small programs with known answers
   (`assumptions::self_check`).
 
@@ -1263,6 +1270,38 @@ query outside the spin is still made; the early wake fails a loop that ticks wit
 the original's condition again, and anything that came to depend on the wait. The places
 and models reach the C++ as `tester_clock.h`. The credits' run is the one such function
 (`gen-ui`'s `credits_draw.rs`, the `credits-run` kind).
+
+A hand-written function that waits out its loop's repeated rounds (`docs/ARCHITECTURE.md`,
+"Repeated rounds waited out") calls `platform::window::frame_wait`, which the tester's
+platform layer (`tools/tester/platform/frame_wait.cpp`) makes return at once, changing nothing,
+so that the loop must match the original on everything, the clock's cell included. It runs
+the game's deterministic repeat check on the test's world of rounds (`gen-stubs`' `marks::rounds`,
+which the end screens' runs' states make, `gen-ui`'s `end_screens.rs`): each read of the clock,
+the run's timeGetTime stub's and the draw's in the screen's refresh, which is a callback that
+draws as the screen's draw does by the time (its compares the original's, its writes the
+remark's times and the bulb last sounded, what it drew left in a dword of the world), takes the
+next of a schedule of readings, each relative to the clock or to a field of the screen (the
+remark's times, the phase's start), never going back. So the states go through every edge of
+each still, a millisecond before it, at it and after it, with rounds inside the stills, the
+clock starting anywhere, its signed and unsigned turns among them. Past the schedule a read
+moves the clock on and makes the person's input wait, which the pump of its kind takes as the
+window procedure's handler would (`pump_mouse`'s and `pump_keyboard`'s stubs, `engine_movies.rs`),
+counting it as guest code that the platform ran. The tester's `frame_wait` follows the world's
+reads (the readings, their first and last) and its dispatches as the platform follows its
+own, takes the same decisions (`platform/rounds.h`), and for a round that the real wait would
+drop requires the memory that the round's pages hold (the touched pages of the state's regions,
+which the driver gives it, `lifted::LiftedIn`, but the stack below esp, the clock's cell and the
+world's record of its reads, the call log's cells and entries and the queue of results' place)
+to equal what the round before left, nothing touched anew, and the round's calls to be as many
+as the round before's and, where the log holds them, the same entries. It also fails input that
+waits at the wait, which in this world, where time moves only at the reads and the pumps follow
+the draw's read, means a wait that is not at the round's end, and a run that ends with a wait
+armed: a sleep must be followed by a round (`lifted.cpp` calls `civ3_tester_run_end` as the run
+returns, still inside it, so that it can trap). Each failure traps (`rc::trap`) and names the
+cycle and the address. The draws here are models, so these states check the stills' exact edges
+against the models' compares, which are the original's; against the real draws the stills are
+checked by the golden sessions' repeat check alone, at the rounds' cadence (`docs/ARCHITECTURE.md`,
+"Repeated rounds waited out", says why that is enough).
 
 ### The file system and the stdio world
 

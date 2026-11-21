@@ -35,6 +35,8 @@ void set_value_hash(ValueHash fn);
 ValueHash value_hash(); // null until registered
 // The memory's state hash, as `hash` logs it (without its dump).
 uint64_t memory_hash();
+// The screen's hash, as `hash` logs it: what the game drew.
+uint64_t screen_digest();
 // What `state` answers: the game time, idle or busy and where it waits, the cursor.
 std::string state_report();
 // With CIV3R_VALUE_COVERAGE, the guest memory the HLE has handed out (its own

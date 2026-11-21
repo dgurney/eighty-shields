@@ -2,6 +2,7 @@
 
 #include "platform/clock.h"
 #include "platform/host/guest.h"
+#include "platform/host/rounds.h"
 #include "platform/timer.h"
 #include "platform/host/timers.h"
 
@@ -63,6 +64,7 @@ uint32_t counter(rc::Cpu& c, uint32_t dest) {
 	} while (!last.compare_exchange_weak(prev, v));
 	rc::wr32(c.mem, dest, static_cast<uint32_t>(v));
 	rc::wr32(c.mem, dest + 4, static_cast<uint32_t>(v >> 32));
+	platform::host::rounds::untimed_reading();
 	return 1;
 }
 
@@ -70,11 +72,14 @@ uint32_t ticks(rc::Cpu& c) { return milliseconds(c); }
 
 void local_time(rc::Cpu&, uint32_t dest) {
 	platform::host::write_systemtime(dest, platform::clock::calendar(true));
+	platform::host::rounds::untimed_reading();
 }
 
 uint32_t milliseconds(rc::Cpu&) {
 	platform::clock::on_query();
-	return platform::host::tick_count();
+	const uint32_t now = platform::host::tick_count();
+	platform::host::rounds::reading(now);
+	return now;
 }
 
 void wait_until(rc::Cpu& c, Spin spin, uint32_t due) {

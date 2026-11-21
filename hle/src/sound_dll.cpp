@@ -12,6 +12,7 @@
 // for the playlist the exe-owned `char* tracks[40]` at +0x58.
 
 #include "hle/hle.h"
+#include "platform/host/rounds.h"
 #include "platform/host/sound.h"
 
 #include <algorithm>
@@ -38,6 +39,15 @@ uint32_t type_flags(uint32_t t) {
 }
 
 // ================================================================== waves
+
+// A slot or export that changes what sounds, which a round that real time
+// drops must not call (platform/host/rounds.h, effect), as against one that
+// answers a question.
+template <uint32_t (*F)(Cpu&)> uint32_t changing(Cpu& c) {
+	platform::host::rounds::effect("sound.dll");
+	return F(c);
+}
+template <uint32_t (*F)(Cpu&), int N> inline constexpr rc::HostFn act = slot<changing<F>, N>;
 
 #define WAVE_SELF SND_SELF(w, engine().guest_waves, kWave, SND_NOT_PLAYING)
 
@@ -206,16 +216,16 @@ uint32_t wave_vtable() {
 	// "no inner object"; 3D slots answer as for a non-3D sound.
 	static const uint32_t vt = vtable<61>(
 	    "sound.wave",
-	    slot<w_dtor, 1>, slot<w_set_fade_time, 1>, slot<w_set38, 1>, slot<constant<SND_UNSUPPORTED>, 1>,
-	    slot<w_load, 1>, slot<w_unload, 0>, slot<constant<SND_NOT_PLAYING>, 1>, slot<w_play, 0>,
-	    slot<w_stop, 0>, slot<w_fade_out, 1>, slot<w_start_fade, 0>, slot<w_fade_up, 1>,
-	    slot<w_fade_in, 0>, slot<w_ramp, 3>, wstub<14, 0>, slot<constant<0>, 0>,
-	    slot<w_set_volume, 1>, slot<w_set_pan, 1>, slot<w_set_loop, 1>, slot<w_set_delay, 1>,
-	    slot<w_set_type, 1>, slot<w_set_fade_rate_up, 1>, slot<w_is_looping, 0>, slot<w_is_playing, 0>,
-	    slot<w_is_loaded, 0>, slot<constant<0>, 0>, slot<constant<0>, 0>, slot<w_set_flags, 1>,
+	    act<w_dtor, 1>, act<w_set_fade_time, 1>, act<w_set38, 1>, slot<constant<SND_UNSUPPORTED>, 1>,
+	    act<w_load, 1>, act<w_unload, 0>, slot<constant<SND_NOT_PLAYING>, 1>, act<w_play, 0>,
+	    act<w_stop, 0>, act<w_fade_out, 1>, act<w_start_fade, 0>, act<w_fade_up, 1>,
+	    act<w_fade_in, 0>, act<w_ramp, 3>, wstub<14, 0>, slot<constant<0>, 0>,
+	    act<w_set_volume, 1>, act<w_set_pan, 1>, act<w_set_loop, 1>, act<w_set_delay, 1>,
+	    act<w_set_type, 1>, act<w_set_fade_rate_up, 1>, slot<w_is_looping, 0>, slot<w_is_playing, 0>,
+	    slot<w_is_loaded, 0>, slot<constant<0>, 0>, slot<constant<0>, 0>, act<w_set_flags, 1>,
 	    slot<w_get_flags, 0>, wstub<29, 0, 0>, slot<w_get_type, 0>, slot<constant<0>, 0>,
 	    slot<constant<0>, 0>, wstub<33, 0, 0>, wstub<34, 2, 0>, wstub<35, 0>,
-	    wstub<36, 2>, wstub<37, 1>, wstub<38, 1>, slot<w_set_pitch, 1>,
+	    wstub<36, 2>, wstub<37, 1>, wstub<38, 1>, act<w_set_pitch, 1>,
 	    slot<constant<SND_UNSUPPORTED>, 1>, slot<constant<SND_UNSUPPORTED>, 0>, slot<constant<SND_UNSUPPORTED>, 3>,
 	    slot<constant<SND_UNSUPPORTED>, 3>, slot<constant<SND_UNSUPPORTED>, 3>, slot<constant<SND_UNSUPPORTED>, 3>,
 	    wstub<46, 1, 0>, wstub<47, 0, 0xFFFFFFFF>, slot<constant<0>, 0>, wstub<49, 3, 1>,
@@ -394,15 +404,15 @@ uint32_t list_vtable() {
 	// Vtable 0x1005b3a4.
 	static const uint32_t vt = vtable<36>(
 	    "sound.playlist",
-	    slot<p_dtor, 1>, slot<p_set38, 1>, slot<p_set38, 1>, slot<constant<SND_UNSUPPORTED>, 1>,
-	    slot<p_load, 1>, slot<p_unload, 0>, slot<constant<SND_NOT_PLAYING>, 1>, slot<p_play, 0>,
-	    slot<p_stop, 0>, slot<p_set38_fade, 1>, slot<p_fade_out_stop, 0>, slot<p_set38_fade, 1>,
-	    slot<constant<SND_NOT_LOADED>, 0>, slot<p_fade, 3>, slot<constant<SND_NOT_PLAYING>, 0>, slot<constant<0>, 0>,
-	    slot<p_set_volume, 1>, slot<p_set_pan, 1>, slot<p_set30, 1>, slot<p_set34, 1>,
-	    slot<p_set_type, 1>, slot<p_set38, 1>, slot<constant<0>, 0>, slot<p_is_playing, 0>,
+	    act<p_dtor, 1>, act<p_set38, 1>, act<p_set38, 1>, slot<constant<SND_UNSUPPORTED>, 1>,
+	    act<p_load, 1>, act<p_unload, 0>, slot<constant<SND_NOT_PLAYING>, 1>, act<p_play, 0>,
+	    act<p_stop, 0>, act<p_set38_fade, 1>, act<p_fade_out_stop, 0>, act<p_set38_fade, 1>,
+	    slot<constant<SND_NOT_LOADED>, 0>, act<p_fade, 3>, slot<constant<SND_NOT_PLAYING>, 0>, slot<constant<0>, 0>,
+	    act<p_set_volume, 1>, act<p_set_pan, 1>, act<p_set30, 1>, act<p_set34, 1>,
+	    act<p_set_type, 1>, act<p_set38, 1>, slot<constant<0>, 0>, slot<p_is_playing, 0>,
 	    slot<p_is_loaded, 0>, slot<constant<0>, 0>, slot<constant<0>, 0>, slot<constant<SND_UNSUPPORTED>, 1>,
 	    slot<constant<0>, 0>, slot<constant<0>, 0>, slot<p_get_type, 0>, slot<constant<0>, 0>,
-	    slot<constant<0>, 0>, slot<p_queue, 1>, slot<p_busy, 0>, slot<p_set_music_volume, 1>);
+	    slot<constant<0>, 0>, act<p_queue, 1>, slot<p_busy, 0>, act<p_set_music_volume, 1>);
 	return vt;
 }
 
@@ -455,8 +465,8 @@ uint32_t wave_device_vtable() {
 	// own output.
 	return vtable<43>(
 	    "sound.wave_device",
-	    slot<wd_dtor, 1>, slot<constant<0>, 1>, slot<constant<0>, 0>, slot<constant<0>, 0>,
-	    slot<wd_initialize, 2>, slot<wd_shutdown, 0>, wdstub<6, 0, 1>, wdstub<7, 1, 0>,
+	    act<wd_dtor, 1>, slot<constant<0>, 1>, slot<constant<0>, 0>, slot<constant<0>, 0>,
+	    act<wd_initialize, 2>, act<wd_shutdown, 0>, wdstub<6, 0, 1>, wdstub<7, 1, 0>,
 	    wdstub<8, 3>, wdstub<9, 1, 0>, slot<constant<0>, 0>, slot<constant<0>, 1>,
 	    slot<constant<0>, 1>, slot<constant<0>, 0>, wdstub<14, 0, 0>, wdstub<15, 1, 0>,
 	    wdstub<16, 0, 30>, wdstub<17, 1, 0>, wdstub<18, 0, 0>, wdstub<19, 0, 0>,
@@ -493,8 +503,8 @@ uint32_t midi_device_vtable() {
 	// Vtable 0x1005a28c.
 	return vtable<25>(
 	    "sound.midi_device",
-	    slot<md_dtor, 1>, slot<constant<0>, 1>, slot<constant<0>, 0>, slot<constant<0>, 0>,
-	    slot<md_initialize, 2>, slot<md_shutdown, 0>, mdstub<6, 0, 0x2f>, mdstub<7, 1, 0x2f>,
+	    act<md_dtor, 1>, slot<constant<0>, 1>, slot<constant<0>, 0>, slot<constant<0>, 0>,
+	    act<md_initialize, 2>, act<md_shutdown, 0>, mdstub<6, 0, 0x2f>, mdstub<7, 1, 0x2f>,
 	    mdstub<8, 3, 0x2f>, mdstub<9, 1, 0x2f>, slot<constant<0>, 0>, slot<constant<0>, 1>,
 	    slot<constant<0>, 1>, slot<constant<0>, 0>, mdstub<14, 0>, mdstub<15, 1>,
 	    mdstub<16, 0, 15>, mdstub<17, 1>, mdstub<18, 0>, mdstub<19, 0>,
@@ -656,14 +666,14 @@ const struct Registrar {
 	Registrar() {
 		// Ordinal 12 (WaveInDeviceMgr::call_back) is not imported by the exe.
 		register_host_dll("sound.dll", {
-		                                   {"#1", hle::cdecl_<e_create_sound>},
-		                                   {"#2", hle::cdecl_<e_delete_sound>},
-		                                   {"#3", hle::cdecl_<e_init_sound_timer>},
-		                                   {"#4", hle::cdecl_<e_release_sound>},
-		                                   {"#5", hle::cdecl_<e_wave_create_device>},
-		                                   {"#6", hle::cdecl_<e_wave_delete_device>},
-		                                   {"#7", hle::cdecl_<e_midi_create_device>},
-		                                   {"#8", hle::cdecl_<e_midi_delete_device>},
+		                                   {"#1", hle::cdecl_<changing<e_create_sound>>},
+		                                   {"#2", hle::cdecl_<changing<e_delete_sound>>},
+		                                   {"#3", hle::cdecl_<changing<e_init_sound_timer>>},
+		                                   {"#4", hle::cdecl_<changing<e_release_sound>>},
+		                                   {"#5", hle::cdecl_<changing<e_wave_create_device>>},
+		                                   {"#6", hle::cdecl_<changing<e_wave_delete_device>>},
+		                                   {"#7", hle::cdecl_<changing<e_midi_create_device>>},
+		                                   {"#8", hle::cdecl_<changing<e_midi_delete_device>>},
 		                                   {"#9", hle::cdecl_<e_wavein_create_device>},
 		                                   {"#10", hle::cdecl_<constant<SND_OK>>},
 		                                   {"#11", hle::cdecl_<e_get_sound_version>},

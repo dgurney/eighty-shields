@@ -179,13 +179,20 @@ fn recompile(argv: &[String]) -> i32 {
                 // The named globals and imports that hand-written code uses.
                 let mut names = overrides::names(p, &prog.img)?;
                 // The tokens of the waits that overrides.toml declares, each proven;
-                // only the exe's code waits (platform::timer::Spin).
-                names.spins = overrides::check_waits(&prog, ovr.values())?;
-                if !is_exe && !names.spins.is_empty() {
-                    return Err(RecompileError(format!(
-                        "{p}: {} waits a spin out, but only civ3::spins::Proven makes the tokens (platform/timer.h)",
-                        names.spins[0].0
-                    )));
+                // only the exe's code waits (platform::timer::Spin,
+                // platform::window::Round).
+                names.tokens = overrides::check_waits(&prog, ovr.values())?;
+                if !is_exe {
+                    if let Some((n, _)) = names.tokens.spins.first() {
+                        return Err(RecompileError(format!(
+                            "{p}: {n} waits a spin out, but only civ3::spins::Proven makes the tokens (platform/timer.h)"
+                        )));
+                    }
+                    if let Some((n, _)) = names.tokens.rounds.first() {
+                        return Err(RecompileError(format!(
+                            "{p}: {n} waits a round out, but only civ3::rounds::Proven makes the tokens (platform/window.h)"
+                        )));
+                    }
                 }
                 let path = std::path::Path::new(&out).join(format!("{prefix}_names.h"));
                 std::fs::write(&path, overrides::header_in(&names, basename(p), &prefix))

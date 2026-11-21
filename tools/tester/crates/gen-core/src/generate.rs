@@ -902,7 +902,7 @@ fn module_gen<'a>(
             h.entries.insert(n.clone(), *e);
         }
         // The tokens of the proven waits, as the game's build proves them.
-        h.spins = civ3_recomp::overrides::check_waits(source, game.items.iter()).unwrap_or_else(|e| panic!("{}: {}", toml_path.display(), e.0));
+        h.tokens = civ3_recomp::overrides::check_waits(source, game.items.iter()).unwrap_or_else(|e| panic!("{}: {}", toml_path.display(), e.0));
         ov_toml::header_in(&h, "the tester's addresses", module.prefix)
     };
     Gen {

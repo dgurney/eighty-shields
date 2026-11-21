@@ -36,6 +36,9 @@ struct LiftedIn {
 	uint32_t fs_base;
 	uint32_t rflags;
 	uint32_t stack_floor;
+	const uint32_t* regions; // (base, size) pairs, but the code's
+	uint32_t region_count;
+	const uint64_t* touched; // the pages of them this side touched, a bit each
 	uint16_t cw, sw, tag;
 	uint8_t x87;
 };
@@ -55,6 +58,17 @@ volatile sig_atomic_t civ3_in_lifted = 0;
 // hand_written.h, detail::scribble): the bottom of the regions the test's
 // stack takes.
 uint32_t civ3_tester_stack_floor = 0;
+
+// What the tester's frame_wait (tools/tester/platform/frame_wait.cpp) reads
+// of the run: the state's regions and the pages of them touched, and a count
+// of the runs, which tells its first call in a run from a later one.
+const uint32_t* civ3_tester_regions = nullptr;
+uint32_t civ3_tester_region_count = 0;
+const uint64_t* civ3_tester_touched = nullptr;
+uint64_t civ3_tester_run = 0;
+// Called where the run returns, inside it, so that it can still trap: the
+// tester's frame_wait fails a run that ends after a round it would sleep after.
+void (*civ3_tester_run_end)(rc::Cpu&) = nullptr;
 }
 
 namespace {
@@ -148,6 +162,10 @@ void civ3_run_lifted(const LiftedIn* in, LiftedOut* out, void* fn, int64_t micro
 	c.fs_base = in->fs_base;
 	c.rflags = in->rflags;
 	civ3_tester_stack_floor = in->stack_floor;
+	civ3_tester_regions = in->regions;
+	civ3_tester_region_count = in->region_count;
+	civ3_tester_touched = in->touched;
+	++civ3_tester_run;
 	uint32_t* regs[8] = {&c.eax, &c.ecx, &c.edx, &c.ebx, &c.esp, &c.ebp, &c.esi, &c.edi};
 	for (int k = 0; k < 8; ++k) *regs[k] = in->regs[k];
 	if (in->x87) {
@@ -167,6 +185,7 @@ void civ3_run_lifted(const LiftedIn* in, LiftedOut* out, void* fn, int64_t micro
 		civ3_in_lifted = 1;
 		setitimer(ITIMER_PROF, &limit, nullptr);
 		reinterpret_cast<rc::HostFn>(fn)(c);
+		if (civ3_tester_run_end) civ3_tester_run_end(c);
 		civ3_in_lifted = 0;
 		out->stop = 0;
 	} else {

@@ -9,6 +9,7 @@
 // overwrite or leave, and _ftol.
 
 #include "platform/timer.h"
+#include "platform/window.h"
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/audio.h"
@@ -23,6 +24,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <optional>
 
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
@@ -193,6 +195,23 @@ void set_font(Cpu& c, RankView self, uint32_t size) {
 	call_method(c, civ3_surface_set_font, surface_of(self).addr, {call(c, civ3_font_get, {size, 0, 0}), 0, 0, 0});
 }
 
+// The draw's still at the reading `reading` (platform::window::Still), by the
+// ms since the phase began (rank_view_draw, 0x005897d4): only in the result's
+// phase (0x005897d6), and there once the warrior's frames are over
+// (rank_view_draw_result, 0x0058a552, signed), within the blink's cycle
+// (0x0058a35b) its steady parts: the bulb off from the end of its fade
+// (0x0058a450) until it lights (0x0058a386, whose bulb's sound plays in the
+// round that draws it), and on until the cycle's end. None in the other
+// phases, whose bulbs and strike change with the time, and in the fade.
+std::optional<uint32_t> blink_still(RankView self, uint32_t reading) {
+	if (self.phase() != 2) return std::nullopt;
+	const int32_t elapsed = static_cast<int32_t>(reading - self.phase_started());
+	if (elapsed < smash_length) return std::nullopt;
+	const int32_t blink = elapsed % blink_cycle;
+	if (blink < blink_fade) return std::nullopt;
+	return reading + u32((blink <= blink_on ? blink_on + 1 : blink_cycle) - blink);
+}
+
 } // namespace
 
 void rank_view_set_up(rc::Cpu& c, RankView self) {
@@ -269,6 +288,9 @@ void rank_view_show(rc::Cpu& c, RankView self) {
 				call_virtual(c, self.addr, Window::present);
 				call(c, civ3_pump_mouse);
 				call(c, civ3_pump_keyboard);
+				// The only change from the original, which goes round again at
+				// once here (0x005896b1): the round waited out where it repeats.
+				platform_at<platform::window::frame_wait>(c, 0, rounds::Proven::rank_view_show_round, [self](uint32_t t) { return blink_still(self, t); });
 			}
 			self.phase() += 1;
 			if (self.closed()) break;

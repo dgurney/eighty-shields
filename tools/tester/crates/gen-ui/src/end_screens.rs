@@ -11,17 +11,21 @@
 //!   start plus a time of the phase.
 //! - rank-view-surface: the same, its surface part's place (0x274), where its slot 0xc is called.
 //! - rank-view-new: the ranking as the end constructs it, before its run: its form, sprites, FLCs and
-//!   players as their constructors leave them, its vtable's refresh (rank_view_refresh: a phase ends,
-//!   now and then Escape ends them all) and present, the bytes of the end's frame that its set-up does
-//!   not set where its window fails (a closed flag the frame happens to hold: nonzero for the run,
-//!   whose phases would wait on a window that is not there), and the screen's size.
+//!   players as their constructors leave them, its vtable's refresh and present, the bytes of the end's
+//!   frame that its set-up does not set where its window fails (a closed flag the frame happens to hold:
+//!   nonzero for the run, whose phases would wait on a window that is not there), and the screen's
+//!   size. For its run, the rounds' world (rounds_world): the refresh draws as rank_view_draw does by
+//!   the time (rank_refresh), and the clock's readings go through each phase, in the result's to every
+//!   edge of the blink's steady parts and rounds inside them, before Escape or Return ends the run.
 //! - rank-elapsed: the ms since the phase began, around each phase's times; where its FLCs' frames
 //!   are not divided by (the strike's before and after its frames, the result's after them), now and
 //!   then an FLC that did not open.
 //! - rank-x, rank-y: a pointer by the close box (0x3b8, 0x2ce and the exit box's size).
 //! - victory-screen-new: the victory screen as the end constructs it (its form and sprites), its
-//!   vtable's refresh (victory_screen_refresh: a click or a key ends its run) and present, in a
-//!   players' world (city_turn's phase world, the screen player its player, now and then with more
+//!   vtable's refresh and present, and for its run the rounds' world (rounds_world): the refresh draws
+//!   as victory_screen_draw does by the time (victory_refresh), and the clock's readings go to every
+//!   edge of the remark's times and rounds between them, before a click on the close box ends the run;
+//!   in a players' world (city_turn's phase world, the screen player its player, now and then with more
 //!   players, up to 31, than the eight leaders the screen places); the map's seed; what its set-up
 //!   reads: the screen's size, the scenario's civilizations' Civilopedia entries and
 //!   Text\PediaIcons.txt with the leaders' moods' entries (now and then one missing, which ends the
@@ -45,6 +49,7 @@ use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_stubs::guest::{g, l, Guest};
 use civ3_gen_stubs::marks::interface_art::{RESOLVE_MAGIC, RESOLVE_MARK, RESOLVE_NAME, RESOLVE_PATH};
+use civ3_gen_stubs::marks::rounds as rw;
 use civ3_gen_stubs::marks::spaceship::CLOCK;
 use civ3_gen_stubs::tables::{Contribution, ImportStub};
 use civ3_gen_world::cx::Cx;
@@ -77,6 +82,7 @@ const WINNER: usize = 0x574;
 const KIND: usize = 0x578;
 const DONE: usize = 0x57C;
 const LAST_CHANGE: usize = 0x580;
+const NEXT_CHANGE: usize = 0x584;
 const LEADER_COUNT: usize = 0x588;
 const LEADERS: usize = 0x58C;
 const REMARK: usize = 0x5AC;
@@ -126,23 +132,115 @@ const ICONS_PATH: &[u8] = b"t\\icons.txt";
 /// The functions whose timeGetTime this module's stub answers (CLOCK).
 const TIMED: &[&str] = &["rank_view_draw", "victory_screen_draw"];
 
-/// The callbacks of the screens' runs: their refresh (slot 0x124), as the loop's paint and the person's
-/// input leave them: the ranking's phase ends, now and then by Escape (bit 8 of the queue's answer), and
-/// the victory screen's run ends.
-fn callbacks() -> Vec<(String, Guest)> {
-    let rank = [
-        "test eax, 0x100".to_owned(),
-        "jz 1f".to_owned(),
-        format!("mov byte ptr [ecx+{CLOSED:#x}], 1"),
+/// The victory screen's refresh (slot 0x124) in its run: the frame painted, its remark's part as
+/// victory_screen_draw draws it by the time (0x005cea67), every compare signed as the draw's are: at
+/// the next remark's time or after it (+0x584, 0x005cea75) a new remark, its time the last's
+/// (0x005cea9b) and the next 0x1a00 on (0x005ceae7, the draw's late 0x200 left out), and its bubble;
+/// after the fade's start (+0x580 + 0x1400, 0x005cf0ba) and before its end (+0x1800, 0x005cf0c8) the
+/// fade, of a tint each ms; after the last remark's time (0x005cf2a4) the bubble; else nothing. What
+/// it drew it leaves in the rounds' world (marks::rounds::PICTURE): 3 the bubble, 2 nothing, the fade
+/// its ms before the end (negative).
+fn victory_refresh() -> Vec<String> {
+    let mut out = rw::read();
+    out.extend([
+        format!("mov edx, dword ptr [ecx+{NEXT_CHANGE:#x}]"),
+        "cmp eax, edx".to_owned(),
+        "jl 1f".to_owned(),
+        format!("mov dword ptr [ecx+{LAST_CHANGE:#x}], edx"),
+        "add eax, 0x1a00".to_owned(),
+        format!("mov dword ptr [ecx+{NEXT_CHANGE:#x}], eax"),
+        "mov eax, 3".to_owned(),
+        "jmp 9f".to_owned(),
         "1:".to_owned(),
-        format!("mov byte ptr [ecx+{PHASE_DONE:#x}], 1"),
+        format!("mov edx, dword ptr [ecx+{LAST_CHANGE:#x}]"),
+        "add edx, 0x1400".to_owned(),
+        "cmp eax, edx".to_owned(),
+        "jle 3f".to_owned(),
+        "add edx, 0x400".to_owned(),
+        "cmp eax, edx".to_owned(),
+        "jge 2f".to_owned(),
+        "sub eax, edx".to_owned(),
+        "jmp 9f".to_owned(),
+        "3:".to_owned(),
+        "sub edx, 0x1400".to_owned(),
+        "cmp eax, edx".to_owned(),
+        "jle 2f".to_owned(),
+        "mov eax, 3".to_owned(),
+        "jmp 9f".to_owned(),
+        "2:".to_owned(),
+        "mov eax, 2".to_owned(),
+        "9:".to_owned(),
+        format!("mov edx, dword ptr [{:#x}]", rw::ROUNDS_WORLD),
+        format!("mov dword ptr [edx+{:#x}], eax", rw::PICTURE),
         "ret".to_owned(),
-    ];
+    ]);
+    out
+}
+
+/// The ranking's refresh (slot 0x124) in its run: the frame painted as rank_view_draw paints it by the
+/// ms since the phase began (0x005897c2, 0x005897d4) and the phase (0x005897d6). The wait's bulbs
+/// change with the time and end the phase after 0xc00 ms (rank_view_draw_wait), the strike's frames
+/// and light too, and end it once 0x4b0 ms passed after its start at 200 (rank_view_draw_smash's
+/// last branch); in the result's phase the warrior's frames change with the time until 0x4b0 ms
+/// (rank_view_draw_result, 0x0058a552, signed), then the blink by the ms of its cycle of 0x400
+/// (0x0058a35b): its fade, a tint each ms, below 0x100 (0x0058a450); the bulb off up to 0x200, which
+/// makes the bulb last sounded -1 (0x0058a386); on after it, whose first round plays the bulb's sound
+/// and keeps the bulb it sounded (7 here, for the rank's). What it drew it leaves in the rounds' world
+/// (marks::rounds::PICTURE): the ms where they change it, 0x10000 more in the fade, 4 off, 5 on.
+fn rank_refresh() -> Vec<String> {
+    let mut out = rw::read();
+    out.extend([
+        format!("sub eax, dword ptr [ecx+{PHASE_STARTED:#x}]"),
+        format!("mov edx, dword ptr [ecx+{PHASE:#x}]"),
+        "cmp edx, 2".to_owned(),
+        "je 3f".to_owned(),
+        "cmp edx, 1".to_owned(),
+        "je 2f".to_owned(),
+        "cmp eax, 0xc00".to_owned(),
+        "jle 9f".to_owned(),
+        format!("mov byte ptr [ecx+{PHASE_DONE:#x}], 1"),
+        "jmp 9f".to_owned(),
+        "2:".to_owned(),
+        "cmp eax, 200".to_owned(),
+        "jl 9f".to_owned(),
+        "cmp eax, 0x4b0 + 200".to_owned(),
+        "jl 9f".to_owned(),
+        format!("mov byte ptr [ecx+{PHASE_DONE:#x}], 1"),
+        "jmp 9f".to_owned(),
+        "3:".to_owned(),
+        "cmp eax, 0x4b0".to_owned(),
+        "jl 9f".to_owned(),
+        "and eax, 0x3ff".to_owned(),
+        "cmp eax, 0x100".to_owned(),
+        "jl 5f".to_owned(),
+        "cmp eax, 0x200".to_owned(),
+        "jg 4f".to_owned(),
+        format!("mov dword ptr [ecx+{BULB_SOUNDED:#x}], -1"),
+        "mov eax, 4".to_owned(),
+        "jmp 9f".to_owned(),
+        "4:".to_owned(),
+        format!("mov dword ptr [ecx+{BULB_SOUNDED:#x}], 7"),
+        "mov eax, 5".to_owned(),
+        "jmp 9f".to_owned(),
+        "5:".to_owned(),
+        "or eax, 0x10000".to_owned(),
+        "9:".to_owned(),
+        format!("mov edx, dword ptr [{:#x}]", rw::ROUNDS_WORLD),
+        format!("mov dword ptr [edx+{:#x}], eax", rw::PICTURE),
+        "ret".to_owned(),
+    ]);
+    out
+}
+
+/// The callbacks of the screens' runs: their refresh (slot 0x124), which draws by the rounds' world's
+/// clock (victory_refresh, rank_refresh), the person's input coming through the pumps.
+fn callbacks() -> Vec<(String, Guest)> {
+    let rank = rank_refresh();
     let rank: Vec<&str> = rank.iter().map(String::as_str).collect();
-    let victory = [format!("mov dword ptr [ecx+{DONE:#x}], 1"), "ret".to_owned()];
+    let victory = victory_refresh();
     let victory: Vec<&str> = victory.iter().map(String::as_str).collect();
     vec![
-        ("rank_view_refresh".to_owned(), g(0, civ3_gen_stubs::guest::rl(&rank)).this()),
+        ("rank_view_refresh".to_owned(), g(0, l(&rank)).this()),
         ("victory_screen_refresh".to_owned(), g(0, l(&victory)).this()),
         // A read image's pixel format (its slot 0xe4): the dwords after its vtable.
         ("image_format".to_owned(), g(0, l(&["lea eax, [ecx+4]", "ret"])).this()),
@@ -152,11 +250,114 @@ fn callbacks() -> Vec<(String, Guest)> {
     ]
 }
 
-/// timeGetTime of the draws: CLOCK, which the worlds set.
+/// timeGetTime of the draws: CLOCK, which the worlds set; of the runs, the rounds' world's clock
+/// (marks::rounds::read), left out of the call log, as the draws' reads in the refreshes are.
 fn imports() -> Vec<(String, Vec<(String, ImportStub)>)> {
     let clock = [format!("mov eax, dword ptr [{CLOCK:#x}]"), "ret".to_owned()];
     let clock: Vec<&str> = clock.iter().map(String::as_str).collect();
-    TIMED.iter().map(|f| (f.to_string(), vec![("timeGetTime".to_owned(), ImportStub::Fixed(g(0, l(&clock))))])).collect()
+    let mut out: Vec<(String, Vec<(String, ImportStub)>)> =
+        TIMED.iter().map(|f| (f.to_string(), vec![("timeGetTime".to_owned(), ImportStub::Fixed(g(0, l(&clock))))])).collect();
+    let mut read = rw::read();
+    read.push("ret".to_owned());
+    let read: Vec<&str> = read.iter().map(String::as_str).collect();
+    for f in ["victory_screen_show", "rank_view_show"] {
+        out.push((f.to_owned(), vec![("timeGetTime".to_owned(), ImportStub::Fixed(g(0, l(&read)).unrecorded()))]));
+    }
+    out
+}
+
+/// A run's rounds' world (marks::rounds): of `screen`, its fields A and B at `fields`, the person's input
+/// of `kind` writing a byte 1 at `input` (and at the second offset where it is not -1), the clock
+/// starting at `start`, and the schedule of its readings, each (base, offset).
+fn rounds_world(cx: &mut Cx, screen: i64, fields: (i64, i64), kind: i64, input: (i64, i64), start: i64, schedule: &[(i64, i64)]) -> R<()> {
+    let size = rw::SCHEDULE + 8 * schedule.len() as i64;
+    let at = place(cx, size)?;
+    let mut data = Sparse::new(size as usize);
+    data.put(0, &vec![0; size as usize]);
+    for (k, v) in [
+        (rw::NEXT, at + rw::SCHEDULE),
+        (rw::END, at + size),
+        (rw::INPUT_KIND, kind),
+        (rw::INPUT_AT, input.0),
+        (rw::INPUT_AT2, input.1),
+        (rw::SCREEN, screen),
+        (rw::FIELD_A, fields.0),
+        (rw::FIELD_B, fields.1),
+    ] {
+        data.put_u32(k as usize, v);
+    }
+    for (k, (base, offset)) in schedule.iter().enumerate() {
+        data.put((rw::SCHEDULE as usize) + 8 * k, &words(&[*base, *offset]));
+    }
+    cx.st.write_sparse(at, &data);
+    cx.st.write32(rw::ROUNDS_MARK, rw::ROUNDS_MAGIC);
+    cx.st.write32(rw::ROUNDS_WORLD, at);
+    cx.st.write32(CLOCK, start & 0xFFFF_FFFF);
+    Ok(())
+}
+
+/// The clock's first reading of a run: any, its edges among them (the signed compares' turn at
+/// 0x80000000 and the unsigned wrap).
+fn clock_start(cx: &mut Cx, edge: Option<usize>) -> i64 {
+    let at = [0x1000, 0x7FFF_E000, 0xFFFF_E000, 0x7FFF_FFF0, 0xFFFF_FFF0];
+    match edge {
+        Some(e) => at[e % at.len()],
+        None if cx.rng.random() < 0.5 => cx.rng.choice(&at),
+        None => cx.rng.getrandbits(32),
+    }
+}
+
+/// Some rounds inside a still after the reading at `offset` of `base`: none to three more, a ms apart or
+/// more, but before `end` of the same base.
+fn inside(cx: &mut Cx, out: &mut Vec<(i64, i64)>, base: i64, offset: i64, end: i64) {
+    let mut at = offset;
+    for _ in 0..cx.rng.randrange(0, 4) {
+        at += cx.rng.choice(&[0, 1, 1, 2, 0x10]);
+        if at >= end {
+            break;
+        }
+        out.push((base, at));
+    }
+}
+
+/// The victory screen's run's readings: the run's own for the first remark's time, then the draws':
+/// before that time, at it (the new remark, twice in its ms), the bubble, the fade's start, the fade,
+/// its end, nothing until the next remark's time and at it, each still's edge at a ms before it, at it
+/// and a ms after it, and rounds inside the stills.
+fn victory_schedule(cx: &mut Cx) -> Vec<(i64, i64)> {
+    let (a, b) = (rw::BASE_A, rw::BASE_B);
+    // The run's read, then before the first remark's time (the last's and the next's both).
+    let mut out = vec![(rw::BASE_CLOCK, cx.rng.choice(&[0, 1, 16])), (a, -3), (a, -2)];
+    inside(cx, &mut out, a, -2, 0);
+    out.extend([(a, -1), (a, 0)]);
+    // Each remark from the round that made it on (the last remark's time its reading): a round in
+    // its ms, then to the next's time, where the next is made.
+    for _ in 0..cx.rng.randrange(1, 3) {
+        out.extend([(a, 0), (a, 1), (a, 2)]);
+        inside(cx, &mut out, a, 2, 0x1400);
+        out.extend([(a, 0x13ff), (a, 0x1400), (a, 0x1401), (a, 0x1402), (a, 0x17ff), (a, 0x1800), (a, 0x1801)]);
+        inside(cx, &mut out, a, 0x1801, 0x1a00);
+        out.extend([(b, -2), (b, -1), (b, 0)]);
+    }
+    out
+}
+
+/// The ranking's run's readings: the run's own at its start and at each phase's, the draws' through the
+/// wait (one inside it, one past its end) and the strike (the same), then in the result's phase the
+/// warrior's end, the blink's fade's end, its light and its cycle's end, each at a ms before, at it and
+/// a ms after, with rounds inside the steady parts, over one or two cycles.
+fn rank_schedule(cx: &mut Cx) -> Vec<(i64, i64)> {
+    let (c, a) = (rw::BASE_CLOCK, rw::BASE_A);
+    let mut out = vec![(c, 1), (c, 1), (a, 0x100), (a, 0xc01), (c, 1), (a, 0x100), (a, 0x4b0 + 200), (c, 1), (a, 0x4af), (a, 0x4b0), (a, 0x4b1)];
+    for cycle in 0..cx.rng.randrange(1, 3) {
+        let o = 0x400 * cycle;
+        out.extend([(a, o + 0x4ff), (a, o + 0x500), (a, o + 0x501)]);
+        inside(cx, &mut out, a, o + 0x501, o + 0x600);
+        out.extend([(a, o + 0x600), (a, o + 0x601), (a, o + 0x602)]);
+        inside(cx, &mut out, a, o + 0x602, o + 0x7ff);
+        out.extend([(a, o + 0x7ff), (a, o + 0x800), (a, o + 0x801)]);
+    }
+    out
 }
 
 /// A sprite of `size`, as sprite_construct and a copy into it leave it.
@@ -297,6 +498,14 @@ fn rank_view(cx: &mut Cx, edge: Option<usize>, set: bool) -> R<i64> {
         picture_reads(cx)?;
     }
     cx.st.write_sparse(a, &data);
+    if cx.ctx.function == "rank_view_show" {
+        // Escape (rank_view_key_down: the close and the phase's end) or Return (the phase's end, which
+        // ends the run in the result's phase, where the schedule leaves it).
+        let start = clock_start(cx, edge);
+        let schedule = rank_schedule(cx);
+        let input = if cx.rng.random() < 0.5 { (CLOSED as i64, PHASE_DONE as i64) } else { (PHASE_DONE as i64, -1) };
+        rounds_world(cx, a, (PHASE_STARTED as i64, PHASE_STARTED as i64), rw::KEY, input, start, &schedule)?;
+    }
     Ok(a)
 }
 
@@ -495,6 +704,12 @@ fn victory_screen(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     cx.st.write32(cx.places["map"] + MAP_SEED, cx.rng.getrandbits(32));
     if matches!(cx.ctx.function.as_str(), "victory_screen_show" | "victory_screen_set_up") {
         icons(cx)?;
+    }
+    if cx.ctx.function == "victory_screen_show" {
+        // A click on the close box (victory_screen_click: done).
+        let start = clock_start(cx, edge);
+        let schedule = victory_schedule(cx);
+        rounds_world(cx, a, (LAST_CHANGE as i64, NEXT_CHANGE as i64), rw::CLICK, (DONE as i64, -1), start, &schedule)?;
     }
     Ok(a)
 }

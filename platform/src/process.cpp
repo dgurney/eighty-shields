@@ -7,6 +7,7 @@
 #include "platform/vfs.h"
 #include "platform/module.h"
 #include "platform/process.h"
+#include "platform/host/rounds.h"
 
 #include <chrono>
 #include <cstring>
@@ -143,6 +144,7 @@ uint32_t load_library(const std::string& requested) {
 		rc::LoadedModule* m = rc::map_module(d, *host);
 		m->initialised = true;
 		RC_INFO("running DllMain of %s", d->name);
+		platform::host::rounds::guest_ran();
 		rc::guest_call(d->entry, {m->base, 1, 0});
 		return m->base;
 	}

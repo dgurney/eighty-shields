@@ -346,6 +346,12 @@ impl Side {
         bit(&self.region_bits, page)
     }
 
+    /// The region pages touched this state, a bit each (bit k of word k / 64 is
+    /// page k), for the code under test to read (lifted::LiftedIn::touched).
+    pub fn region_bits(&self) -> *const u64 {
+        self.region_bits.as_ptr()
+    }
+
     /// Whether the address lies in this side's space, the guards too, and
     /// which guest address that is.
     #[inline]

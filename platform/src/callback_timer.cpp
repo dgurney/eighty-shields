@@ -4,6 +4,7 @@
 #include "platform/host/guest.h"
 #include "platform/objects.h"
 #include "platform/host/timers.h"
+#include "platform/host/rounds.h"
 #include "platform/timer.h"
 
 #include <atomic>
@@ -32,6 +33,7 @@ void fire(uint32_t id, uint32_t proc, uint32_t user, uint32_t flags) {
 			dispatcher_notify();
 		}
 	} else {
+		platform::host::rounds::guest_ran();
 		rc::guest_call(proc, {id, 0, user, 0, 0});
 	}
 }
@@ -122,9 +124,13 @@ uint32_t cancel_callback_timer(uint32_t id) {
 namespace platform::timer {
 
 uint32_t start_callback(rc::Cpu&, uint32_t interval, uint32_t, uint32_t callback, uint32_t user, bool periodic) {
+	platform::host::rounds::effect("timer::start_callback");
 	return platform::host::start_callback_timer(interval, callback, user, periodic ? 1 : 0);
 }
 
-uint32_t cancel_callback(rc::Cpu&, uint32_t id) { return platform::host::cancel_callback_timer(id); }
+uint32_t cancel_callback(rc::Cpu&, uint32_t id) {
+	platform::host::rounds::effect("timer::cancel_callback");
+	return platform::host::cancel_callback_timer(id);
+}
 
 } // namespace platform::timer

@@ -13,7 +13,7 @@ use civ3_recomp::libraries::{
 use civ3_recomp::lift::ZF;
 use civ3_recomp::metadata::{Computed, MetaFunction, Metadata};
 use civ3_recomp::overrides::{
-    self, Names, Override, Overrides, check_dead_args, check_returns, check_strays, header,
+    self, Names, Override, Overrides, Tokens, check_dead_args, check_returns, check_strays, header,
     imports_of, load_strays, parse_table,
 };
 use civ3_recomp::pe::{Image, Import, Section};
@@ -2166,10 +2166,12 @@ mod overrides_list {
             .collect(),
             sizes: OrdMap::new(),
             entries: [("_lock".to_string(), 0x66cf25u32)].into_iter().collect(),
-            spins: vec![("f_tick".to_string(), 0x401000)],
+            tokens: Tokens { spins: vec![("f_tick".to_string(), 0x401000)], rounds: vec![("f_round".to_string(), 0x401010)] },
         };
         let text = header(&names, "test");
         assert!(text.contains("namespace civ3::spins {\nstruct Proven {\n\tstatic constexpr platform::timer::Spin f_tick{0x00401000u};\n};\n}"));
+        assert!(text.contains("namespace civ3::rounds {\nstruct Proven {\n\tstatic constexpr platform::window::Round f_round{0x00401010u};\n};\n}"));
+        assert!(text.contains("#include \"platform/window.h\""));
         assert!(text.contains(
             "namespace civ3::entries {\ninline constexpr uint32_t _lock = 0x0066cf25u;\n}"
         ));
@@ -2184,6 +2186,7 @@ mod overrides_list {
         ));
         assert!(!text.contains("civ3::"));
         assert!(!text.contains("platform/timer.h") && !text.contains("spins"));
+        assert!(!text.contains("platform/window.h") && !text.contains("rounds"));
     }
 
     #[test]
@@ -4685,7 +4688,7 @@ mod reached {
 
 mod waits {
     use super::*;
-    use civ3_recomp::overrides::{Wait, check_waits};
+    use civ3_recomp::overrides::{Wait, WaitKind, check_waits};
     use civ3_recomp::report::{check_waits_named, definitions_of, without_comments};
 
     const CLOCK2: u32 = DATA + 4;
@@ -4708,7 +4711,7 @@ mod waits {
         Override {
             recompiled,
             level: if recompiled { String::new() } else { "native".into() },
-            waits: vec![Wait { name: "tick".into(), spin: spin.to_vec(), clock: clock.into(), why: "nothing".into() }],
+            waits: vec![Wait { name: "tick".into(), blocks: spin.to_vec(), kind: WaitKind::Spin { clock: clock.into() }, why: "nothing".into() }],
             ..Override::new("helper", TEXT, "none")
         }
     }
@@ -4721,7 +4724,7 @@ mod waits {
     #[test]
     fn a_pure_cycle_is_proven() {
         let prog = spinner(b"");
-        assert_eq!(check_waits(&prog, [&waiting(&[SPIN], "GetTickCount", false)]).unwrap(), vec![("helper_tick".to_string(), SPIN)]);
+        assert_eq!(check_waits(&prog, [&waiting(&[SPIN], "GetTickCount", false)]).unwrap(), Tokens { spins: vec![("helper_tick".to_string(), SPIN)], rounds: vec![] });
         // call [IAT_SLOT] too, and a cycle of two blocks: SPIN: call [slot]; cmp; ja OUT;
         // jmp SPIN; OUT: ret.
         let mut code = cat(&[b"\x90\x90\x90\x90\x90\x90", b"\xff\x15", &le(&[IAT_SLOT as i64]), b"\x83\xf8\x32\x77\x02"]);
@@ -4729,10 +4732,10 @@ mod waits {
         let mut prog = program(&[(TEXT, code)]);
         prog.discover().unwrap();
         let second = TEXT + 0x11;
-        assert_eq!(check_waits(&prog, [&waiting(&[SPIN, second], "GetTickCount", false)]).unwrap()[0].1, SPIN);
+        assert_eq!(check_waits(&prog, [&waiting(&[SPIN, second], "GetTickCount", false)]).unwrap().spins[0].1, SPIN);
         refused(&prog, &waiting(&[second, SPIN, TEXT], "GetTickCount", false), &format!("has no edge from {SPIN:08x} to {TEXT:08x}"));
         // The names header has its token, made by Proven alone.
-        let text = overrides::spins_section(&[("helper_tick".into(), SPIN)], "civ3");
+        let text = overrides::tokens_section(&Tokens { spins: vec![("helper_tick".into(), SPIN)], rounds: vec![] }, "civ3");
         assert!(text.contains(&format!("struct Proven {{\n\tstatic constexpr platform::timer::Spin helper_tick{{0x{SPIN:08x}u}};\n}};")), "{text}");
     }
 
@@ -4844,5 +4847,244 @@ mod waits {
         write("ui/a.cpp", "CIV3_ADAPTER(helper, x);\n");
         assert_err(check(), r"is named 0 times in civ3/, not once");
         assert_eq!(without_comments("a // b\nc /* d\ne */ f \"//\" '/'"), "a \nc \n  f \"//\" '/'");
+    }
+
+    // Rounds (overrides::check_round): cycles that redraw, of the shape of the
+    // victory screen's and the ranking's runs, with helpers to call: F returns
+    // with `ret`, G with `ret 4`, H with either (its pops not known), X never.
+    const F: u32 = TEXT + 0x100;
+    const G: u32 = TEXT + 0x110;
+    const H: u32 = TEXT + 0x120;
+    const X: u32 = TEXT + 0x130;
+    /// The round's first block in rounder's code.
+    const ROUND: u32 = TEXT + 4;
+
+    fn call_at(ip: u32, target: u32) -> Vec<u8> {
+        cat(&[b"\xe8", &rel32(ip, 5, target)])
+    }
+
+    /// `mov esi, ecx; xor ebx, ebx`, then the cycle at ROUND: `head`, the
+    /// screen's refresh and present (`call [eax+124h]`, `call [edx+128h]` with
+    /// ecx its `this`), `call F`, `body` (given where it starts), and the test of
+    /// its done (`cmp [esi+57Ch], ebx; jz ROUND`); then `ret`.
+    fn rounder(head: &[u8], body: impl Fn(u32) -> Vec<u8>) -> Program {
+        let mut code = cat(&[b"\x8b\xf1\x33\xdb", head, b"\x8b\x06\x8b\xce\xff\x90\x24\x01\x00\x00\x8b\x16\x8b\xce\xff\x92\x28\x01\x00\x00"]);
+        let at = TEXT + code.len() as u32;
+        code.extend(call_at(at, F));
+        let at = TEXT + code.len() as u32;
+        code.extend(body(at));
+        code.extend_from_slice(b"\x39\x9e\x7c\x05\x00\x00");
+        let back = (ROUND as i64 - (TEXT as i64 + code.len() as i64 + 2)) as i8;
+        code.extend_from_slice(&[0x74, back as u8, 0xc3]);
+        let helpers = [(F, b"\xc3".to_vec()), (G, b"\xc2\x04\x00".to_vec()), (H, b"\x85\xc0\x74\x01\xc3\xc2\x04\x00".to_vec()), (X, b"\xeb\xfe".to_vec())];
+        let mut all = vec![(TEXT, code)];
+        all.extend(helpers);
+        let mut prog = program_with(&all, &[MetaFunction { entry: X, name: None, noreturn: true }]);
+        prog.discover().unwrap();
+        prog
+    }
+
+    fn redrawing(blocks: &[u32]) -> Override {
+        Override {
+            level: "native".into(),
+            waits: vec![Wait { name: "frame".into(), blocks: blocks.to_vec(), kind: WaitKind::Round, why: "nothing".into() }],
+            ..Override::new("helper", TEXT, "none")
+        }
+    }
+
+    #[track_caller]
+    fn round_refused(prog: &Program, why: &str) {
+        assert_err(check_waits(prog, [&redrawing(&[ROUND])]), &format!("override helper: its wait frame {why}"));
+    }
+
+    #[test]
+    fn rounds_of_the_screens_shape_are_proven() {
+        // The victory screen's: one block, its pumps two direct calls.
+        let prog = rounder(b"", |at| call_at(at, F));
+        assert_eq!(check_waits(&prog, [&redrawing(&[ROUND])]).unwrap(), Tokens { spins: vec![], rounds: vec![("helper_frame".to_string(), ROUND)] });
+        // The ranking's: L1: cmp [esi+0B81h], bl; jnz OUT; L2: the refresh, the
+        // present, two calls, cmp [esi+0B80h], bl; jz L1; OUT: ret.
+        let mut code = b"\x8b\xf1\x33\xdb".to_vec();
+        let l1 = TEXT + code.len() as u32;
+        code.extend_from_slice(b"\x38\x9e\x81\x0b\x00\x00\x75\x00");
+        let l2 = TEXT + code.len() as u32;
+        code.extend_from_slice(b"\x8b\x06\x8b\xce\xff\x90\x24\x01\x00\x00\x8b\x16\x8b\xce\xff\x92\x28\x01\x00\x00");
+        for _ in 0..2 {
+            let at = TEXT + code.len() as u32;
+            code.extend(call_at(at, F));
+        }
+        code.extend_from_slice(b"\x38\x9e\x80\x0b\x00\x00");
+        let back = (l1 as i64 - (TEXT as i64 + code.len() as i64 + 2)) as i8;
+        code.extend_from_slice(&[0x74, back as u8]);
+        let out = TEXT + code.len() as u32;
+        code.push(0xc3);
+        code[(l2 - TEXT - 1) as usize] = (out - l2) as u8;
+        let mut prog = program_with(&[(TEXT, code), (F, b"\xc3".to_vec())], &[]);
+        prog.discover().unwrap();
+        assert_eq!(check_waits(&prog, [&redrawing(&[l1, l2])]).unwrap().rounds, vec![("helper_frame".to_string(), l1)]);
+        // A cdecl call's argument pushed and popped by add esp, a stdcall's by its ret.
+        check_waits(&rounder(b"", |at| cat(&[b"\x50", &call_at(at + 1, F), b"\x83\xc4\x04"])), [&redrawing(&[ROUND])]).unwrap();
+        check_waits(&rounder(b"", |at| cat(&[b"\x50", &call_at(at + 1, G)])), [&redrawing(&[ROUND])]).unwrap();
+        // A read of the caller's frame above esp, which the cycle never writes.
+        check_waits(&rounder(b"", |_| b"\x8b\x44\x24\x10".to_vec()), [&redrawing(&[ROUND])]).unwrap();
+    }
+
+    #[test]
+    fn a_round_that_counts_its_passes_is_refused() {
+        // inc ebx: a count in a register, which the round's test reads.
+        round_refused(&rounder(b"", |_| b"\x43".to_vec()), &format!("has {:08x} inc, which reads ebx before the round writes it", TEXT + 0x1d));
+        // inc dword ptr [esp+10h]: a count in memory.
+        round_refused(&rounder(b"", |_| b"\xff\x44\x24\x10".to_vec()), &format!("has {:08x} inc, which writes memory", TEXT + 0x1d));
+        // mov [esi+10h], eax: a write of the screen.
+        round_refused(&rounder(b"", |_| b"\x89\x46\x10".to_vec()), &format!("has {:08x} mov, which writes memory", TEXT + 0x1d));
+        // adc ecx, 0 first in the round: the carry the round before left.
+        round_refused(&rounder(b"\x83\xd1\x00", |_| Vec::new()), &format!("has {ROUND:08x} adc, which reads cf before the round writes it"));
+        // mov edi, ebx; ... inc edi: edi written in the round only after it is read.
+        round_refused(&rounder(b"\x47", |_| Vec::new()), &format!("has {ROUND:08x} inc, which reads edi before the round writes it"));
+        // fld1: the x87.
+        round_refused(&rounder(b"", |_| b"\xd9\xe8".to_vec()), &format!("has {:08x} fld1, which moves the x87 stack", TEXT + 0x1d));
+        // lodsb, a string instruction.
+        round_refused(&rounder(b"", |_| b"\xac".to_vec()), &format!("has {:08x} lodsb, a string, I/O or x87 store instruction", TEXT + 0x1d));
+    }
+
+    #[test]
+    fn a_round_that_moves_esp_is_refused() {
+        // push eax, left: esp 4 below where the round began.
+        round_refused(&rounder(b"", |_| b"\x50".to_vec()), "leaves esp 4 bytes below where the round started");
+        // Two pushed, one popped by G's ret 4.
+        round_refused(&rounder(b"", |at| cat(&[b"\x50\x50", &call_at(at + 2, G)])), "leaves esp 4 bytes below where the round started");
+        // add esp, 4 alone: above where it began, into the caller's frame.
+        round_refused(&rounder(b"", |_| b"\x83\xc4\x04".to_vec()), &format!("has {:08x} add, which leaves esp 4 bytes above where the round started", TEXT + 0x1d));
+        // pop ecx, sub esp, 4, lea esp, [esp+4].
+        for body in [&b"\x59"[..], b"\x83\xec\x04", b"\x8d\x64\x24\x04"] {
+            round_refused(&rounder(b"", |_| body.to_vec()), &format!("has {:08x} [a-z]+, which writes esp other than by a push, a call or add esp", TEXT + 0x1d));
+        }
+        // H, whose rets pop 0 and 4.
+        round_refused(&rounder(b"", |at| call_at(at, H)), &format!("has {:08x} call, a call whose callee's pops are not known", TEXT + 0x1d));
+        // push eax; call [eax+8]: a call through a pointer with an argument.
+        round_refused(&rounder(b"", |_| b"\x50\xff\x50\x08".to_vec()), &format!("has {:08x} call, a call through a pointer with 4 bytes of arguments", TEXT + 0x1e));
+        // mov eax, [esp-4]: dead stack.
+        round_refused(&rounder(b"", |_| b"\x8b\x44\x24\xfc".to_vec()), &format!("has {:08x} mov, which reads below esp", TEXT + 0x1d));
+    }
+
+    #[test]
+    fn a_round_that_leaves_is_refused() {
+        // call X, which never returns, cuts the cycle: no block starts at its back edge's target.
+        assert_err(check_waits(&rounder(b"", |at| call_at(at, X)), [&redrawing(&[ROUND])]), &format!("override helper: its wait frame names {ROUND:08x}, which starts no block"));
+        // A spin's proof is not a round's: a direct call in a spin.
+        let w = waiting(&[SPIN], "GetTickCount", false);
+        refused(&spinner(&call_at(SPIN + 2, F)), &w, &format!("has {:08x} call, which calls or jumps away", SPIN + 2));
+        // The declared blocks of a round as for a spin.
+        let prog = rounder(b"", |_| Vec::new());
+        assert_err(check_waits(&prog, [&redrawing(&[ROUND, ROUND])]), &format!("names {ROUND:08x} twice"));
+        assert_err(check_waits(&prog, [&redrawing(&[TEXT])]), &format!("has no edge from {TEXT:08x} to {TEXT:08x}"));
+        assert_err(check_waits(&prog, [&Override { recompiled: true, level: String::new(), ..redrawing(&[ROUND]) }]), "is of a recompiled function");
+    }
+
+    /// The ranking's run's shape: the clock in edi and the phases' count in ebp
+    /// before the loops; O1: `cmp [esi+0B8Ch], ebp; jge EXIT`; O2: the phase's
+    /// start, `mov [esi+0B80h], bl; call edi; mov [esi+0B88h], eax; mov al,
+    /// [esi+0B80h]; cmp al, bl; jnz O3`; the cycle, L1: `cmp [esi+0B81h], bl; jnz
+    /// O3` and L2: the refresh, the present, two calls of F, `cmp [esi+0B80h],
+    /// bl; jz L1`; O3: `extra`, then the phase moved on in memory, `mov ecx,
+    /// [esi+0B8Ch]; mov al, [esi+0B81h]; inc ecx; cmp al, bl; mov [esi+0B8Ch],
+    /// ecx; jz O1`; EXIT: ret. The cycle's blocks, L1 and L2.
+    fn ranking(extra: &[u8]) -> (Program, u32, u32) {
+        let o1 = TEXT + 15;
+        let o2 = o1 + 8;
+        let l1 = o2 + 24;
+        let l2 = l1 + 8;
+        let o3 = l2 + 38;
+        let exit = o3 + 23 + extra.len() as u32;
+        let rel = |from_end: u32, to: u32| (to as i64 - from_end as i64) as i8 as u8;
+        let mut code = cat(&[b"\x8b\xf1\x33\xdb\x8b\x3d", &le(&[IAT_SLOT as i64]), b"\xbd\x03\x00\x00\x00"]);
+        code.extend_from_slice(b"\x39\xae\x8c\x0b\x00\x00\x7d");
+        code.push(rel(o2, exit));
+        code.extend_from_slice(b"\x88\x9e\x80\x0b\x00\x00\xff\xd7\x89\x86\x88\x0b\x00\x00\x8a\x86\x80\x0b\x00\x00\x3a\xc3\x75");
+        code.push(rel(l1, o3));
+        code.extend_from_slice(b"\x38\x9e\x81\x0b\x00\x00\x75");
+        code.push(rel(l2, o3));
+        code.extend_from_slice(b"\x8b\x06\x8b\xce\xff\x90\x24\x01\x00\x00\x8b\x16\x8b\xce\xff\x92\x28\x01\x00\x00");
+        for k in 0..2 {
+            code.extend(call_at(l2 + 20 + 5 * k, F));
+        }
+        code.extend_from_slice(b"\x38\x9e\x80\x0b\x00\x00\x74");
+        code.push(rel(o3, l1));
+        code.extend_from_slice(extra);
+        code.extend_from_slice(b"\x8b\x8e\x8c\x0b\x00\x00\x8a\x86\x81\x0b\x00\x00\x41\x3a\xc3\x89\x8e\x8c\x0b\x00\x00\x74");
+        code.push(rel(exit, o1));
+        code.push(0xc3);
+        assert_eq!(TEXT + code.len() as u32, exit + 1);
+        let mut prog = program_with(&[(TEXT, code), (F, b"\xc3".to_vec())], &[]);
+        prog.discover().unwrap();
+        (prog, l1, l2)
+    }
+
+    #[test]
+    fn every_way_round_is_proven() {
+        // The ranking's: the phases' loop around the cycle counts in memory.
+        let (prog, l1, l2) = ranking(b"");
+        assert_eq!(check_waits(&prog, [&redrawing(&[l1, l2])]).unwrap().rounds, vec![("helper_frame".to_string(), l1)]);
+        let o3 = l2 + 38;
+        let refused_round = |extra: &[u8], why: &str| {
+            let (prog, l1, l2) = ranking(extra);
+            assert_err(check_waits(&prog, [&redrawing(&[l1, l2])]), &format!("override helper: its wait frame {why}"));
+        };
+        // inc ebp: the phases counted in a register, which O1 compares.
+        refused_round(b"\x45", &format!("has {o3:08x} inc, which reads ebp\\[0:7\\] that a way round through the loops the cycle is in"));
+        // mov [esi+10h], eax: eax that the cycle's last call left.
+        refused_round(b"\x89\x46\x10", &format!("has {o3:08x} mov, which reads eax\\[0:7\\] that a way round"));
+        // fld1: the x87 stack moved outside the cycle.
+        refused_round(b"\xd9\xe8", &format!("has {o3:08x} fld1, which moves the x87 stack"));
+        // sub esp, 4: esp moved on the way round.
+        refused_round(b"\x83\xec\x04", &format!("(comes back to {l1:08x} from [0-9a-f]+ with esp 4 bytes from where the round started|reaches {o3:08x} with esp at two depths, 0 and 4 bytes below)"));
+        // push eax: an argument for the phase's start's call through edi.
+        refused_round(b"\x50", &format!("has {:08x} call, a call through a pointer with 4 bytes of arguments", TEXT + 15 + 8 + 6));
+        // mov eax, fs:[0]: a segment register outside the cycle.
+        refused_round(b"\x64\xa1\x00\x00\x00\x00", &format!("has {o3:08x} mov, which uses fs"));
+        // A memory write outside the cycle is the repeat check's to see.
+        let (prog, l1, l2) = ranking(b"\xff\x86\x00\x01\x00\x00");
+        check_waits(&prog, [&redrawing(&[l1, l2])]).unwrap();
+    }
+
+    #[test]
+    fn a_wait_is_a_spin_or_a_round() {
+        let load = |wait: &str| overrides::load_table("o.toml", &parse_table(&format!("[f]\naddress = 0x401000\nlevel = \"native\"\nwaits.w = {wait}\n")).unwrap());
+        let ov = load("{ round = [0x401004], why = \"a click\" }").unwrap();
+        assert_eq!(ov.get(&0x401000).unwrap().waits[0].kind, WaitKind::Round);
+        let ov = load("{ spin = [0x401004], clock = \"timeGetTime\", why = \"a tick\" }").unwrap();
+        assert_eq!(ov.get(&0x401000).unwrap().waits[0].kind, WaitKind::Spin { clock: "timeGetTime".into() });
+        assert_err(load("{ spin = [0x401004], round = [0x401004], clock = \"timeGetTime\", why = \"x\" }"), "both a spin and a round");
+        assert_err(load("{ why = \"x\" }"), r"not \{ spin = ");
+        assert_err(load("{ round = [0x401004], clock = \"timeGetTime\", why = \"x\" }"), r"not \{ spin = ");
+        assert_err(load("{ round = [0x401004] }"), r"not \{ spin = ");
+    }
+
+    #[test]
+    fn round_tokens_are_named_once_where_their_function_is() {
+        use civ3_recomp::module::EXE;
+        let src = TempDir::new();
+        std::fs::create_dir_all(src.join("ui")).unwrap();
+        let write = |name: &str, text: &str| std::fs::write(src.join(name), text).unwrap();
+        write("ui/a.cpp", "CIV3_ADAPTER(helper, x);\nvoid f(rc::Cpu& c) {\n\t// frame_wait's Round\n\tplatform_at<platform::window::frame_wait>(c, 0, rounds::Proven::helper_frame, [&](uint32_t t) { return still(t); });\n}\n");
+        write("ui/b.cpp", "CIV3_ADAPTER(other, y);\n");
+        let ovr: Overrides = [(TEXT, redrawing(&[ROUND])), (TEXT + 0x10, Override { level: "native".into(), ..Override::new("other", TEXT + 0x10, "none") })]
+            .into_iter()
+            .collect();
+        let check = || check_waits_named("overrides.toml", src.path(), &EXE, &ovr, &definitions_of(src.path(), &EXE).unwrap());
+        check().unwrap();
+        write("ui/b.cpp", "CIV3_ADAPTER(other, y);\nauto t = civ3::rounds::Proven::helper_frame;\n");
+        assert_err(check(), r"civ3/ui/b.cpp:2 names rounds::Proven::helper_frame, which only the file that defines helper may name");
+        assert_err(check(), r"rounds::Proven::helper_frame, helper's wait, is named 2 times in civ3/, not once");
+        write("ui/b.cpp", "CIV3_ADAPTER(other, y);\nvoid g(rc::Cpu& c) { platform::window::frame_wait(c, t, s); }\n");
+        assert_err(check(), r"civ3/ui/b.cpp:2 names frame_wait without a token of a proven wait in its statement");
+        // A spin's token is not a round's.
+        write("ui/b.cpp", "CIV3_ADAPTER(other, y);\nvoid g(rc::Cpu& c) { platform::window::frame_wait(c, spins::Proven::helper_frame, s); }\n");
+        assert_err(check(), r"civ3/ui/b.cpp:2 names frame_wait without a token of a proven wait in its statement");
+        write("ui/b.cpp", "CIV3_ADAPTER(other, y);\nconst auto r = platform::window::Round(5);\n");
+        assert_err(check(), r"civ3/ui/b.cpp:2 names Round, the waits' tokens' type");
+        write("ui/b.cpp", "CIV3_ADAPTER(other, y);\n");
+        write("ui/a.cpp", "CIV3_ADAPTER(helper, x);\n");
+        assert_err(check(), r"rounds::Proven::helper_frame, helper's wait, is named 0 times in civ3/, not once");
     }
 }

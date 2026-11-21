@@ -10,8 +10,9 @@
 # Each line is `<table> <count>`: a Rust table by its name (the entries, and
 # with `:blocks` the blocks they excuse), a data file by its path under
 # tools/tester/, with `:<part>` for a part of it (overrides.toml's functions
-# that keep the original's frame, or some of it, and the spins of the original
-# that its functions wait out; the areas' libraries'
+# that keep the original's frame, or some of it, the spins of the original
+# that its functions wait out and the rounds of the original that they wait
+# out where they repeat; the areas' libraries'
 # unreachable addresses, waived addresses and unhashed output; the
 # evidence baseline's lines of one table), or `gen-stubs:hand-written:<reason>`:
 # the tester's stubs of hand-written functions with that reason (why.rs), all
@@ -19,6 +20,7 @@
 
 civ3/overrides.toml:frame 0
 civ3/overrides.toml:keeps 25
+civ3/overrides.toml:rounds 2
 civ3/overrides.toml:waits 1
 consistent::QUEUED 22
 coverage::EXCEPTIONS 233

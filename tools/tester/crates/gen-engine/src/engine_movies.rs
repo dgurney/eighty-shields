@@ -90,12 +90,19 @@ fn imports() -> Vec<(String, Guest)> {
     out
 }
 
+/// The pumps: in a movie's world the keyboard's lets go of a key the movie swallowed; in the rounds'
+/// world (marks::rounds) each takes the person's input of its kind where it waits, as the window
+/// procedure's handlers take it (the end screens' runs, gen-ui's end_screens).
 fn stubs() -> Vec<(String, Guest)> {
-    let keyboard = l(&[
+    use civ3_gen_stubs::marks::rounds::{take, CLICK, KEY};
+    let mut keyboard = take(KEY);
+    keyboard.extend(l(&[
         &format!("cmp dword ptr [{WORLD_MARK:#x}], {MAGIC:#x}"), "jne 1f", &format!("mov eax, dword ptr [{WORLD_PTR:#x}]"), "cmp dword ptr [eax+16], 0", "je 1f",
         "mov byte ptr [{key_swallowed}], 0", "1:", "ret",
-    ]);
-    vec![("pump_keyboard".to_owned(), g(0, keyboard).game()), ("pump_mouse".to_owned(), g(0, l(&["ret"])).game())]
+    ]));
+    let mut mouse = take(CLICK);
+    mouse.push("ret".to_owned());
+    vec![("pump_keyboard".to_owned(), g(0, keyboard).game()), ("pump_mouse".to_owned(), g(0, mouse).game())]
 }
 
 pub fn module() -> Module {

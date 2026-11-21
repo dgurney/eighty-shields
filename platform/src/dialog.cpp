@@ -1,4 +1,5 @@
 #include "platform/dialog.h"
+#include "platform/host/rounds.h"
 
 #include "platform/cp1252.h"
 #include "platform/vfs.h"
@@ -109,6 +110,7 @@ void answer(std::optional<std::string> host_path) {
 }
 
 std::optional<std::string> choose(rc::Cpu&, const Request& r) {
+	platform::host::rounds::effect("dialog::choose");
 	RC_INFO("file dialog: %s, starting at %s", r.kind == Kind::save ? "save" : "open", start(r).c_str());
 	for (;;) {
 		std::optional<std::string> host;

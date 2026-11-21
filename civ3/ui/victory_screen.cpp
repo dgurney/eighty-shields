@@ -6,6 +6,7 @@
 // time and the remark among those the speaker's fate allows.
 
 #include "platform/timer.h"
+#include "platform/window.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/biq/civilization.h"
@@ -20,8 +21,10 @@
 #include "civ3/override.h"
 #include "civ3/ui/end_screens.h"
 
+#include <algorithm>
 #include <array>
 #include <bit>
+#include <optional>
 
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
@@ -218,6 +221,40 @@ Remarks remarks_of(Cpu& c, VictoryScreen self, int32_t p) {
 	return r;
 }
 
+// The draw's still at the reading `reading` (platform::window::Still): the
+// reading until which its remark's part stays the same, from its compares of
+// the reading with the remark's times, all signed (victory_screen_draw,
+// 0x005cea75, 0x005cf0ba, 0x005cf0c8, 0x005cf2a4), whose sums wrap as its leas
+// do. None at a new remark and while the remark fades; the rest of the draw
+// does not change with the time. None too after the round whose draw made the
+// remark at this reading, its next time 0x1a00 or 0x1c00 on from it
+// (0x005ceae7): that draw drew the new bubble at once, which a draw at the
+// reading with the times it left need not (none at the remark's own time, a
+// fade or nothing where it came late), so the next round need not repeat it.
+std::optional<uint32_t> remark_still(VictoryScreen self, uint32_t reading) {
+	const int64_t t = static_cast<int32_t>(reading), next = static_cast<int32_t>(self.next_change()),
+	              last = static_cast<int32_t>(self.last_change()),
+	              fade = static_cast<int32_t>(self.last_change() + u32(fade_from)),
+	              gone = static_cast<int32_t>(self.last_change() + u32(gone_at));
+	if (t >= next) return std::nullopt; // a new remark
+	const uint32_t ahead = self.next_change() - reading;
+	if (ahead == u32(next_after) || ahead == u32(next_after) + 0x200) return std::nullopt;
+	int64_t end;
+	if (t > fade) {
+		if (t < gone) return std::nullopt; // its fade
+		end = next;                        // gone until the next
+	} else if (t > last) {
+		end = std::min(fade + 1, next); // the bubble until its fade
+	} else {
+		// Nothing until the remark's time, or its fade where the sum wrapped
+		// below it.
+		end = std::min({last + 1, fade + 1, next});
+	}
+	// Where the signed reading wraps, which turns every compare.
+	end = std::min<int64_t>(end, int64_t{INT32_MAX} + 1);
+	return reading + static_cast<uint32_t>(std::min<int64_t>(end - t, INT32_MAX));
+}
+
 } // namespace
 
 void victory_screen_show(rc::Cpu& c, VictoryScreen self, int32_t kind, int32_t winner) {
@@ -253,6 +290,9 @@ void victory_screen_show(rc::Cpu& c, VictoryScreen self, int32_t kind, int32_t w
 		virtual_at(c, depth, self.addr, Window::present);
 		call_at(c, depth, civ3_pump_mouse);
 		call_at(c, depth, civ3_pump_keyboard);
+		// The only change from the original, which goes round again at once
+		// here (0x005ce8a9): the round waited out where it repeats.
+		platform_at<platform::window::frame_wait>(c, depth, rounds::Proven::victory_screen_show_round, [self](uint32_t t) { return remark_still(self, t); });
 	}
 	call_at(c, depth, civ3_window_show, {globals::main_screen});
 	method_at(c, depth, civ3_sprite_release, self.picture().addr);

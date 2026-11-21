@@ -23,8 +23,17 @@
 
 #include <cstdint>
 #include <optional>
+#include <type_traits>
 
 namespace rc { struct Cpu; }
+
+// The holder of the proofs that a round of the original's code keeps nothing
+// of its own from one round to the next (Round), which the recompiler writes
+// into civ3_names.h. jgl.dll's code has none, as it has no Spin
+// (platform/timer.h).
+namespace civ3::rounds {
+struct Proven;
+}
 
 namespace platform::window {
 
@@ -134,4 +143,49 @@ uint32_t focus(rc::Cpu& c);
 uint32_t instance(rc::Cpu& c, uint32_t window);
 uint32_t drawing_context(rc::Cpu& c, uint32_t window);
 uint32_t icon(rc::Cpu& c, uint32_t module, uint32_t name);
+
+// The proof that a cycle of the original's code, a round of a loop that
+// redraws, writes no memory but its calls' arguments and return addresses,
+// leaves esp where it found it and carries nothing from one round to the next
+// in the registers or the flags (docs/ARCHITECTURE.md, "Repeated rounds
+// waited out"): the recompiler proves each round that overrides.toml declares
+// and writes its token, `civ3::rounds::Proven::<function>_<wait>`, which
+// nothing else can make. It carries the address of the cycle's first block. A
+// type of its own, so that neither wait takes the other's token.
+class Round {
+public:
+	constexpr uint32_t address() const { return address_; }
+
+private:
+	constexpr explicit Round(uint32_t address) : address_(address) {}
+	uint32_t address_;
+	friend struct civ3::rounds::Proven;
+};
+
+// A round's still: given a milliseconds() reading that the round made, the
+// reading until which the round's draw stays the same (exclusive), or nullopt
+// while it animates. It must be pure: it reads guest memory and nothing else.
+// A reference to a callable, which lives while the call it is passed to runs.
+class Still {
+public:
+	template <class F, class = std::enable_if_t<!std::is_same_v<std::decay_t<F>, Still>>>
+	Still(F&& f) // NOLINT: a callable passes as its reference
+	    : object_(const_cast<void*>(static_cast<const void*>(&f))),
+	      call_([](void* o, uint32_t t) -> std::optional<uint32_t> { return (*static_cast<std::remove_reference_t<F>*>(o))(t); }) {}
+	std::optional<uint32_t> operator()(uint32_t t) const { return call_(object_, t); }
+
+private:
+	void* object_;
+	std::optional<uint32_t> (*call_)(void*, uint32_t);
+};
+
+// Where the original goes round again at once at the end of the round
+// `round`: in real time a sleep where the rounds that would come before its
+// still's end repeat this one, else the round held to a slot of its own of
+// 1/UpdateRate seconds; in deterministic mode nothing, but the repeat check of
+// the rounds real time would drop. It returns nothing, so that hand-written
+// code cannot learn why it woke; it does nothing the guest sees (no guest
+// memory, no clock query, no message dispatched). CIV3R_WAITS=spin makes it
+// return at once in real time, the original's rounds.
+void frame_wait(rc::Cpu& c, Round round, Still still);
 } // namespace platform::window

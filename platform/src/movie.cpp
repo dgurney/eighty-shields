@@ -27,6 +27,7 @@
 
 #include "platform/host/bink.h"
 #include "platform/movie.h"
+#include "platform/host/rounds.h"
 #include "platform/clock.h"
 #include "platform/host/config.h"
 #include "platform/host/display.h"
@@ -180,6 +181,7 @@ namespace platform::movie {
 using namespace platform::host;
 
 uint32_t open([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t path, [[maybe_unused]] uint32_t open_flags) {
+	platform::host::rounds::effect("movie::open");
 	const uint32_t flags = open_flags;
 	if (flags & (BINKFILEHANDLE | BINKFROMMEMORY))
 		rc::trap(c, rd32(c.esp), "BinkOpen: file handles and memory movies are not supported");
@@ -223,6 +225,7 @@ uint32_t open([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t path, [[may
 }
 
 uint32_t close([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t handle) {
+	platform::host::rounds::effect("movie::close");
 	const uint32_t b = handle;
 	if (!g_players.erase(b)) rc::trap(c, rd32(c.esp), "binkw32: unknown HBINK"); // erasing stops the sound
 	RC_INFO("BinkClose(%08x) at frame %u of %u", b, rd32(b + BINK_FrameNum), rd32(b + BINK_Frames));
@@ -231,6 +234,7 @@ uint32_t close([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t handle) {
 }
 
 uint32_t decode([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t handle) {
+	platform::host::rounds::effect("movie::decode");
 	const uint32_t b = handle;
 	Player& p = player(c, b);
 	const uint32_t n = rd32(b + BINK_FrameNum);
@@ -245,6 +249,7 @@ uint32_t decode([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t handle) {
 }
 
 uint32_t next([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t handle) {
+	platform::host::rounds::effect("movie::next");
 	const uint32_t b = handle;
 	Player& p = player(c, b);
 	const uint32_t n = rd32(b + BINK_FrameNum);
@@ -264,6 +269,7 @@ uint32_t wait([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t handle) {
 }
 
 uint32_t copy([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t handle, [[maybe_unused]] uint32_t destination, [[maybe_unused]] uint32_t dest_pitch, [[maybe_unused]] uint32_t height, [[maybe_unused]] uint32_t x, [[maybe_unused]] uint32_t y, [[maybe_unused]] uint32_t format) {
+	platform::host::rounds::effect("movie::copy");
 	const uint32_t dest = destination, pitch = dest_pitch, rows = height, dx = x, dy = y;
 	player(c, handle).movie->copy_to(gm() + dest + static_cast<size_t>(dy) * pitch + static_cast<size_t>(dx) * 4, pitch,
 	                               rows - dy);
@@ -289,6 +295,7 @@ uint32_t use_direct_sound(rc::Cpu& c, uint32_t device) { return sound_system(c, 
 uint32_t direct_sound([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t device) { return 0; }
 
 uint32_t buffer_open([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t window, [[maybe_unused]] uint32_t width, [[maybe_unused]] uint32_t height, [[maybe_unused]] uint32_t open_flags) {
+	platform::host::rounds::effect("movie::buffer_open");
 	const uint32_t hwnd = window, w = width, h = height;
 	const uint32_t bb = galloc(kBufferSize);
 	const uint32_t pixels = galloc(w * h * 4);
@@ -306,6 +313,7 @@ uint32_t buffer_open([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t wind
 }
 
 uint32_t buffer_close([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t handle) {
+	platform::host::rounds::effect("movie::buffer_close");
 	const uint32_t p = handle;
 	gfree(buffer(c, p).pixels);
 	g_buffers.erase(p);
@@ -318,6 +326,7 @@ uint32_t buffer_lock([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t hand
 uint32_t buffer_unlock([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t handle) { return 1; }
 
 uint32_t buffer_blit([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t handle, [[maybe_unused]] uint32_t rects, [[maybe_unused]] uint32_t count) {
+	platform::host::rounds::effect("movie::buffer_blit");
 	blit(buffer(c, handle), rects, count);
 	return 0;
 }

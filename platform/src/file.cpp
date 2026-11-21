@@ -2,6 +2,7 @@
 // platform::vfs.
 
 #include "platform/file.h"
+#include "platform/host/rounds.h"
 
 #include "platform/cp1252.h"
 #include "platform/vfs.h"
@@ -355,11 +356,13 @@ Transfer read(rc::Cpu&, Handle file, void* buffer, uint32_t count) {
 }
 
 Transfer write(rc::Cpu& c, Handle file, uint32_t buffer, uint32_t count) {
+	platform::host::rounds::effect("file::write");
 	RC_AUDIT_HOST_READ(buffer, count);
 	return write_from(file, [&](uint32_t done) { return c.mem + buffer + done; }, count);
 }
 
 Transfer write(rc::Cpu&, Handle file, const void* buffer, uint32_t count) {
+	platform::host::rounds::effect("file::write");
 	return write_from(file, [&](uint32_t done) { return static_cast<const uint8_t*>(buffer) + done; }, count);
 }
 
@@ -387,6 +390,7 @@ Position size(rc::Cpu&, Handle file) {
 }
 
 Error truncate(rc::Cpu&, Handle file) {
+	platform::host::rounds::effect("file::truncate");
 	const auto [fd, denied] = fd_of(file, writing);
 	if (denied != Error::none) return denied;
 #ifdef CIV3_SHADOW
@@ -425,6 +429,7 @@ Attributes attributes(rc::Cpu& c, uint32_t path) {
 }
 
 Error remove(rc::Cpu& c, uint32_t path) {
+	platform::host::rounds::effect("file::remove");
 	const std::string name = guest_path(c, path);
 	if (!valid_name(name)) return Error::invalid_name;
 	if (vfs::remove(name)) return Error::none;
@@ -434,6 +439,7 @@ Error remove(rc::Cpu& c, uint32_t path) {
 }
 
 Error rename(rc::Cpu& c, uint32_t from_path, uint32_t to_path) {
+	platform::host::rounds::effect("file::rename");
 	const std::string from_name = guest_path(c, from_path), to_name = guest_path(c, to_path);
 	if (!valid_name(from_name) || !valid_name(to_name)) return Error::invalid_name;
 	const auto from = vfs::to_host(from_name), to = vfs::to_host(to_name);
@@ -467,6 +473,7 @@ Error rename(rc::Cpu& c, uint32_t from_path, uint32_t to_path) {
 }
 
 Error make_directory(rc::Cpu& c, uint32_t path) {
+	platform::host::rounds::effect("file::make_directory");
 	const std::string name = guest_path(c, path);
 	if (!valid_name(name)) return Error::invalid_name;
 	const auto existing = vfs::to_host(name);
@@ -591,6 +598,7 @@ Transfer read_at(rc::Cpu& c, Handle file, uint64_t offset, uint32_t buffer, uint
 }
 
 Transfer write_at(rc::Cpu& c, Handle file, uint64_t offset, uint32_t buffer, uint32_t count) {
+	platform::host::rounds::effect("file::write_at");
 	const auto [fd, denied] = fd_of(file, writing);
 	if (denied != Error::none) return {0, denied};
 #ifdef CIV3_SHADOW

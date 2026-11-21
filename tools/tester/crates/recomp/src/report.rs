@@ -373,64 +373,74 @@ pub fn without_comments(text: &str) -> String {
 }
 
 /// Refuses a use of the waits' tokens that the proof does not cover
-/// (overrides::check_waits; docs/ARCHITECTURE.md, "Spins waited out"), in the
-/// module's hand-written code under `src`, headers included: each token of
-/// `ovr`'s waits (`spins::Proven::<function>_<wait>`) is named exactly once, in
-/// the file that defines its function (`defs`, definitions_of), and none that
-/// `ovr` does not declare; every statement that names `wait_until` names a
-/// token; and nothing names `Spin`, the tokens' type, whose constructor only
-/// the proof's `Proven` may call.
+/// (overrides::check_waits; docs/ARCHITECTURE.md, "Spins waited out" and
+/// "Repeated rounds waited out"), in the module's hand-written code under `src`,
+/// headers included. Of each kind of wait, a spin's (`spins::Proven`,
+/// `wait_until`, `Spin`) and a round's (`rounds::Proven`, `frame_wait`,
+/// `Round`): each token of `ovr`'s waits of the kind
+/// (`<kind>::Proven::<function>_<wait>`) is named exactly once, in the file that
+/// defines its function (`defs`, definitions_of), and none that `ovr` does not
+/// declare; every statement that names the wait's call names a token of its
+/// kind; and nothing names the tokens' type, whose constructor only the proof's
+/// `Proven` may call.
 pub fn check_waits_named(toml_path: &str, src: &str, module: &Module, ovr: &Overrides, defs: &FxMap<String, String>) -> Res<()> {
     let folder = module.folder;
-    let mut tokens: OrdMap<String, (String, usize)> = OrdMap::new();
+    // Each kind's namespace, call and type, by Wait::is_round.
+    let kinds = [("spins", "wait_until", "Spin"), ("rounds", "frame_wait", "Round")];
+    let mut tokens: Vec<OrdMap<String, (String, usize)>> = vec![OrdMap::new(), OrdMap::new()];
     for ov in ovr.values().filter(|ov| !ov.recompiled) {
         for w in &ov.waits {
-            tokens.insert(w.token(&ov.name), (ov.name.clone(), 0));
+            tokens[w.is_round() as usize].insert(w.token(&ov.name), (ov.name.clone(), 0));
         }
     }
-    let token = Regex::new(r"\bspins::Proven::(\w+)").unwrap();
-    let wait = Regex::new(r"\bwait_until\b").unwrap();
-    let spin = Regex::new(r"\bSpin\b").unwrap();
+    let files: Vec<(String, String)> = source_files(src, &[".cpp", ".h"])
+        .into_iter()
+        .map(|path| Ok((relative(&path, src).replace(std::path::MAIN_SEPARATOR, "/"), without_comments(&read_text(&path)?))))
+        .collect::<Res<_>>()?;
     let mut problems = Vec::new();
-    for path in source_files(src, &[".cpp", ".h"]) {
-        let rel = relative(&path, src).replace(std::path::MAIN_SEPARATOR, "/");
-        let text = without_comments(&read_text(&path)?);
-        let line = |at: usize| text[..at].matches('\n').count() + 1;
-        for c in token.captures_iter(&text) {
-            let at = line(c.get(0).unwrap().start());
-            let n = &c[1];
-            let Some((function, count)) = tokens.get_mut(&n.to_string()) else {
-                problems.push(format!("{folder}/{rel}:{at} names spins::Proven::{n}, which no wait of {toml_path} is"));
-                continue;
-            };
-            *count += 1;
-            if defs.get(function.as_str()) != Some(&rel) {
-                problems.push(format!(
-                    "{folder}/{rel}:{at} names spins::Proven::{n}, which only the file that defines {function} may name"
-                ));
+    for (k, (space, call, ty)) in kinds.iter().enumerate() {
+        let tokens = &mut tokens[k];
+        let token = Regex::new(&format!(r"\b{space}::Proven::(\w+)")).unwrap();
+        let wait = Regex::new(&format!(r"\b{call}\b")).unwrap();
+        let named_type = Regex::new(&format!(r"\b{ty}\b")).unwrap();
+        for (rel, text) in &files {
+            let line = |at: usize| text[..at].matches('\n').count() + 1;
+            for c in token.captures_iter(text) {
+                let at = line(c.get(0).unwrap().start());
+                let n = &c[1];
+                let Some((function, count)) = tokens.get_mut(&n.to_string()) else {
+                    problems.push(format!("{folder}/{rel}:{at} names {space}::Proven::{n}, which no wait of {toml_path} is"));
+                    continue;
+                };
+                *count += 1;
+                if defs.get(function.as_str()) != Some(rel) {
+                    problems.push(format!(
+                        "{folder}/{rel}:{at} names {space}::Proven::{n}, which only the file that defines {function} may name"
+                    ));
+                }
             }
-        }
-        for m in wait.find_iter(&text) {
-            let end = text[m.end()..].find(';').map_or(text.len(), |e| m.end() + e);
-            if !token.is_match(&text[m.start()..end]) {
+            for m in wait.find_iter(text) {
+                let end = text[m.end()..].find(';').map_or(text.len(), |e| m.end() + e);
+                if !token.is_match(&text[m.start()..end]) {
+                    problems.push(format!(
+                        "{folder}/{rel}:{} names {call} without a token of a proven wait in its statement",
+                        line(m.start())
+                    ));
+                }
+            }
+            for m in named_type.find_iter(text) {
                 problems.push(format!(
-                    "{folder}/{rel}:{} names wait_until without a token of a proven wait in its statement",
+                    "{folder}/{rel}:{} names {ty}, the waits' tokens' type, which only the proof makes",
                     line(m.start())
                 ));
             }
         }
-        for m in spin.find_iter(&text) {
-            problems.push(format!(
-                "{folder}/{rel}:{} names Spin, the waits' tokens' type, which only the proof makes",
-                line(m.start())
-            ));
-        }
-    }
-    for (n, (function, count)) in tokens.iter() {
-        if *count != 1 {
-            problems.push(format!(
-                "spins::Proven::{n}, {function}'s wait, is named {count} times in {folder}/, not once"
-            ));
+        for (n, (function, count)) in tokens.iter() {
+            if *count != 1 {
+                problems.push(format!(
+                    "{space}::Proven::{n}, {function}'s wait, is named {count} times in {folder}/, not once"
+                ));
+            }
         }
     }
     if !problems.is_empty() {

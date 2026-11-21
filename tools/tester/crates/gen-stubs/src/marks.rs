@@ -507,15 +507,161 @@ pub mod waits {
     /// Back at once.
     pub const EARLY_WAKE: i64 = 1;
 
-    /// tester_clock.h: the places and models for the tester's wait_until.
+    /// tester_clock.h: the places and models for the tester's wait_until, and for its
+    /// frame_wait those of the rounds' world (rounds) and of the call log and the
+    /// queue of results, which the round compares apart.
     pub fn header() -> String {
-        let consts = [("CLOCK", super::spaceship::CLOCK), ("WAIT_STEP", WAIT_STEP), ("WAIT_MODEL", WAIT_MODEL), ("JUMP", JUMP), ("EARLY_WAKE", EARLY_WAKE)];
+        use super::rounds as r;
+        use crate::consts::{LOG_COUNT, LOG_END, LOG_HASH, LOG_PTR, LOG_SIZE, RESULTS};
+        let consts = [
+            ("CLOCK", super::spaceship::CLOCK),
+            ("WAIT_STEP", WAIT_STEP),
+            ("WAIT_MODEL", WAIT_MODEL),
+            ("JUMP", JUMP),
+            ("EARLY_WAKE", EARLY_WAKE),
+            ("ROUNDS_MARK", r::ROUNDS_MARK),
+            ("ROUNDS_MAGIC", r::ROUNDS_MAGIC),
+            ("ROUNDS_WORLD", r::ROUNDS_WORLD),
+            ("ROUND_NEXT", r::NEXT),
+            ("ROUND_PENDING", r::PENDING),
+            ("ROUND_TAKEN", r::TAKEN),
+            ("ROUND_DISPATCHED", r::DISPATCHED),
+            ("ROUND_READINGS", r::READINGS),
+            ("ROUND_RING", r::RING),
+            ("ROUND_RING_SIZE", r::RING_SIZE),
+            ("LOG_COUNT", LOG_COUNT),
+            ("LOG_HASH", LOG_HASH),
+            ("LOG_PTR", LOG_PTR),
+            ("LOG_END", LOG_END),
+            ("LOG_SIZE", LOG_SIZE),
+            ("RESULTS", RESULTS),
+        ];
         let mut out = String::from("// Written by the tester.\n#pragma once\n#include <cstdint>\n\nnamespace tester_clock {\n");
         for (k, v) in consts {
             out.push_str(&format!("inline constexpr uint32_t {k} = {v:#x};\n"));
         }
         out.push_str("}\n");
         out
+    }
+}
+
+/// The tests of a hand-written function whose loop waits out its repeated rounds
+/// (platform::window::frame_wait, tools/tester/platform/frame_wait.cpp; docs/ARCHITECTURE.md,
+/// "Repeated rounds waited out"): where ROUNDS_MARK holds ROUNDS_MAGIC, ROUNDS_WORLD points to
+/// the rounds' world, a block of these dwords and its schedule of the clock's readings after
+/// them. Each read of the clock (the run's timeGetTime and the draw's, which the screen's
+/// refresh stands for: read()) takes the schedule's next entry, a base and an offset, and sets
+/// spaceship::CLOCK to it, never back: the base the clock itself (BASE_CLOCK), or a field of
+/// the screen (BASE_A, BASE_B, at the offsets FIELD_A and FIELD_B of SCREEN). Once the schedule
+/// is over, a read moves the clock on by 0x100 ms and makes the person's input wait (PENDING),
+/// which the pump of its kind (INPUT_KIND: CLICK for pump_mouse, KEY for pump_keyboard) takes
+/// (TAKEN), writing a byte 1 at SCREEN + INPUT_AT and, where it is not -1, at SCREEN +
+/// INPUT_AT2, and counting DISPATCHED: the window procedure's handler that the platform runs. The
+/// reads are counted (READINGS) and the last RING_SIZE kept (RING, by the count), from which the
+/// tester's frame_wait knows a round's readings as the platform's does; the draw leaves what it
+/// drew in PICTURE.
+pub mod rounds {
+    use super::DATA;
+    pub const ROUNDS_MARK: i64 = DATA + 0x0;
+    pub const ROUNDS_WORLD: i64 = DATA + 0x4;
+    pub const ROUNDS_MAGIC: i64 = 0x524E_4453;
+    pub const NEXT: i64 = 0x00;
+    pub const END: i64 = 0x04;
+    pub const PENDING: i64 = 0x08;
+    pub const TAKEN: i64 = 0x0C;
+    pub const DISPATCHED: i64 = 0x10;
+    pub const PICTURE: i64 = 0x14;
+    pub const INPUT_KIND: i64 = 0x18;
+    pub const INPUT_AT: i64 = 0x1C;
+    pub const INPUT_AT2: i64 = 0x20;
+    pub const SCREEN: i64 = 0x24;
+    pub const FIELD_A: i64 = 0x28;
+    pub const FIELD_B: i64 = 0x2C;
+    pub const READINGS: i64 = 0x30;
+    pub const RING: i64 = 0x34;
+    pub const RING_SIZE: i64 = 4;
+    /// The schedule's first entry, of 8 bytes each: the base, then the offset.
+    pub const SCHEDULE: i64 = RING + 4 * RING_SIZE;
+    pub const BASE_CLOCK: i64 = 0;
+    pub const BASE_A: i64 = 1;
+    pub const BASE_B: i64 = 2;
+    pub const CLICK: i64 = 1;
+    pub const KEY: i64 = 2;
+    /// How far a read past the schedule moves the clock on.
+    pub const AFTER: i64 = 0x100;
+
+    /// A read of the rounds' world's clock into eax, as timeGetTime answers: ecx kept, edx not.
+    pub fn read() -> Vec<String> {
+        let clock = super::spaceship::CLOCK;
+        let w = format!("dword ptr [{ROUNDS_WORLD:#x}]");
+        [
+            "push ecx".to_string(),
+            format!("mov ecx, {w}"),
+            format!("mov edx, dword ptr [ecx+{NEXT:#x}]"),
+            format!("cmp edx, dword ptr [ecx+{END:#x}]"),
+            "jae 7f".to_string(),
+            format!("add dword ptr [ecx+{NEXT:#x}], 8"),
+            "mov eax, dword ptr [edx]".to_string(),
+            "test eax, eax".to_string(),
+            "jz 5f".to_string(),
+            format!("mov eax, dword ptr [ecx+{SCREEN:#x}+eax*4]"),
+            format!("add eax, dword ptr [ecx+{SCREEN:#x}]"),
+            "mov eax, dword ptr [eax]".to_string(),
+            "jmp 6f".to_string(),
+            "5:".to_string(),
+            format!("mov eax, dword ptr [{clock:#x}]"),
+            "6:".to_string(),
+            "add eax, dword ptr [edx+4]".to_string(),
+            "jmp 8f".to_string(),
+            "7:".to_string(),
+            format!("mov dword ptr [ecx+{PENDING:#x}], 1"),
+            format!("mov eax, dword ptr [{clock:#x}]"),
+            format!("add eax, {AFTER:#x}"),
+            "8:".to_string(),
+            "mov edx, eax".to_string(),
+            format!("sub edx, dword ptr [{clock:#x}]"),
+            "jns 9f".to_string(),
+            format!("mov eax, dword ptr [{clock:#x}]"),
+            "9:".to_string(),
+            format!("mov dword ptr [{clock:#x}], eax"),
+            format!("mov edx, dword ptr [ecx+{READINGS:#x}]"),
+            format!("and edx, {:#x}", RING_SIZE - 1),
+            format!("mov dword ptr [ecx+{RING:#x}+edx*4], eax"),
+            format!("inc dword ptr [ecx+{READINGS:#x}]"),
+            "pop ecx".to_string(),
+        ]
+        .into()
+    }
+
+    /// The person's input of `kind`, taken by its pump where it waits (the start of the pump's
+    /// stub): eax and edx not kept.
+    pub fn take(kind: i64) -> Vec<String> {
+        let w = format!("dword ptr [{ROUNDS_WORLD:#x}]");
+        [
+            format!("cmp dword ptr [{ROUNDS_MARK:#x}], {ROUNDS_MAGIC:#x}"),
+            "jne 3f".to_string(),
+            format!("mov eax, {w}"),
+            format!("cmp dword ptr [eax+{INPUT_KIND:#x}], {kind}"),
+            "jne 3f".to_string(),
+            format!("cmp dword ptr [eax+{PENDING:#x}], 0"),
+            "je 3f".to_string(),
+            format!("cmp dword ptr [eax+{TAKEN:#x}], 0"),
+            "jne 3f".to_string(),
+            format!("mov dword ptr [eax+{TAKEN:#x}], 1"),
+            format!("inc dword ptr [eax+{DISPATCHED:#x}]"),
+            "push ecx".to_string(),
+            format!("mov ecx, dword ptr [eax+{SCREEN:#x}]"),
+            format!("mov edx, dword ptr [eax+{INPUT_AT:#x}]"),
+            "mov byte ptr [ecx+edx], 1".to_string(),
+            format!("mov edx, dword ptr [eax+{INPUT_AT2:#x}]"),
+            "test edx, edx".to_string(),
+            "js 4f".to_string(),
+            "mov byte ptr [ecx+edx], 1".to_string(),
+            "4:".to_string(),
+            "pop ecx".to_string(),
+            "3:".to_string(),
+        ]
+        .into()
     }
 }
 

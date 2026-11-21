@@ -125,6 +125,13 @@ cost, and small charges are carried until they add up to a millisecond.
 - In deterministic mode the wait advances the virtual clock instead.
   `autotest` doesn't count the wait as work, so the game still counts as idle
   while it animates the map between looks for input.
+- The loops that redraw a screen until the input ends it, the victory screen's
+  and the Historical Ranking's, no longer rest on the charge for their pace:
+  each round ends in `platform::window::frame_wait`, which in real time sleeps
+  out the rounds that would repeat it, and holds every other round to a slot
+  of its own of 1/`UpdateRate` seconds, which with the charge in place costs
+  about nothing (`docs/ARCHITECTURE.md`, "Repeated rounds waited out").
+  `CIV3R_WAITS=spin` turns both off, for comparing the processor time.
 
 Effects measured on the benchmark save (macOS, offscreen):
 

@@ -397,6 +397,7 @@ fn run_lifted(s: &State, fn_: *mut libc::c_void, limit_micros: i64) -> Final {
     let mut rng = s.seed ^ 0x5DEE_CE66D;
     let rflags = next(&mut rng) as u32 & 0x244CC5;
     let x = s.x87_or_empty();
+    let regions: Vec<u32> = gl.fill.regions.iter().filter(|r| !r.code).flat_map(|r| [r.base, r.size]).collect();
     let input = LiftedIn {
         regs: s.regs.map(|r| r as u32),
         st: x.regs,
@@ -404,6 +405,9 @@ fn run_lifted(s: &State, fn_: *mut libc::c_void, limit_micros: i64) -> Final {
         fs_base: gl.fs_base,
         rflags,
         stack_floor: stack_floor(&gl.fill.regions, s.regs[4] as u32),
+        regions: regions.as_ptr(),
+        region_count: (regions.len() / 2) as u32,
+        touched: gl.lifted.region_bits(),
         cw: x.cw as u16,
         sw: x.sw as u16,
         tag: x.tag as u16,

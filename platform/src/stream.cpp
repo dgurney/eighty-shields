@@ -2,6 +2,7 @@
 // of the platform's files, with Windows' text mode over their bytes.
 
 #include "platform/stream.h"
+#include "platform/host/rounds.h"
 
 #include "rc/guest.h"
 #include "rc/runtime.h"
@@ -140,6 +141,7 @@ uint32_t read(rc::Cpu& c, Stream& s, uint32_t buffer, uint32_t count) {
 }
 
 uint32_t write(rc::Cpu& c, Stream& s, uint32_t buffer, uint32_t count) {
+	platform::host::rounds::effect("stream::write");
 	RC_AUDIT_HOST_READ(buffer, count);
 	const uint8_t* const from = c.mem + buffer;
 	if (!s.text) {
@@ -172,6 +174,7 @@ void unget(Stream& s, uint8_t byte) {
 }
 
 bool put(Stream& s, uint8_t byte) {
+	platform::host::rounds::effect("stream::put");
 	if (s.text && byte == lf && !put_byte(s, cr)) return false;
 	return put_byte(s, byte);
 }

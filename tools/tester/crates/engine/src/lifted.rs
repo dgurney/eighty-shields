@@ -15,6 +15,13 @@ pub struct LiftedIn {
     /// The bottom of the stack's regions, below which the hand-written side's call
     /// guard writes nothing.
     pub stack_floor: u32,
+    /// The state's regions but the code's, as (base, size) pairs, and the bits of
+    /// the pages of them that this side has touched (memory::Side's region bits):
+    /// what the tester's frame_wait compares of a round without touching more
+    /// (tools/tester/platform/frame_wait.cpp).
+    pub regions: *const u32,
+    pub region_count: u32,
+    pub touched: *const u64,
     pub cw: u16,
     pub sw: u16,
     pub tag: u16,

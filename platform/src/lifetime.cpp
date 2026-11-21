@@ -1,4 +1,5 @@
 #include "platform/lifetime.h"
+#include "platform/host/rounds.h"
 #include "platform/stream.h"
 #include "rc/runtime.h"
 
@@ -28,6 +29,7 @@ void destroy_last() {
 		callbacks.pop_back();
 	}
 	RC_DEBUG("destroying game static %08x", callback);
+	platform::host::rounds::guest_ran();
 	rc::guest_call(callback, {}, rc::CallConv::cdecl_);
 }
 

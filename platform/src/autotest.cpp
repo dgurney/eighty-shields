@@ -1035,6 +1035,7 @@ void charged(uint64_t us) { g_idle.last_us += us; }
 void set_value_hash(ValueHash fn) { g_value_hash = fn; }
 ValueHash value_hash() { return g_value_hash; }
 uint64_t memory_hash() { return state_hash(nullptr, 0); }
+uint64_t screen_digest() { return screen_hash(); }
 std::string state_report() { return report(); }
 
 bool save_screenshot(const std::string& path) {

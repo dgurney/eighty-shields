@@ -1,5 +1,6 @@
 #include "platform/timer.h"
 #include "platform/clock.h"
+#include "platform/host/rounds.h"
 
 #include "rc/runtime.h"
 
@@ -137,6 +138,7 @@ Calendar calendar(bool local) {
 
 namespace platform::timer {
 void sleep(rc::Cpu&, uint32_t ms) {
+	platform::host::rounds::effect("timer::sleep");
 	if (platform::clock::deterministic()) {
 		platform::clock::advance_us(ms ? ms * 1000ull : 100);
 		return;

@@ -23,7 +23,11 @@ as GitHub issues (`gh issue list`), not notes in docs.
 - **Spins waited out.** Replace an original clock spin in hand-written code only via
   `platform::timer::wait_until` with a recompiler-proved wait token
   (`docs/ARCHITECTURE.md`, "Spins waited out"). This is decided and strict; loops that do
-  work each round are not covered and need their own analysis.
+  work each round are not covered by it and need their own analysis.
+- **Repeated rounds waited out.** Drop a redrawing loop's repeated rounds only via one
+  `platform::window::frame_wait` call at the round's end, with a recompiler-proved round
+  token and a still from the draw's own compares (`docs/ARCHITECTURE.md`, "Repeated
+  rounds waited out"). This is decided and strict; loops that count passes are not covered.
 - **The game, not its memory.** Don't reproduce original memory layout, stack frames,
   registers, padding, or unset bytes that decide nothing. Before keeping anything that
   complicates rewritten code, check whether the game reads it; keep original layout only
