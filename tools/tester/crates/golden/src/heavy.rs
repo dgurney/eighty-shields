@@ -308,9 +308,26 @@ fn end_runs(holders: &[i32], with_holders: bool) {
     }
 }
 
+#[cfg(not(target_os = "macos"))]
 fn parent_of(pid: i32) -> i32 {
     let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else { return 0 };
     stat.rsplit_once(')').and_then(|(_, rest)| rest.split_whitespace().nth(1)?.parse().ok()).unwrap_or(0)
+}
+
+/// macOS has no /proc, and its ninja starts commands with every descriptor
+/// closed (POSIX_SPAWN_CLOEXEC_DEFAULT), the lock's too: without the walk up
+/// to CIV3R_HEAVY_OWNER, a build's own step that takes the lock (the release
+/// build's PGO training, tools/pgo-train.sh) would wait for the build.
+#[cfg(target_os = "macos")]
+fn parent_of(pid: i32) -> i32 {
+    unsafe {
+        let mut info: libc::proc_bsdinfo = std::mem::zeroed();
+        let size = std::mem::size_of::<libc::proc_bsdinfo>() as libc::c_int;
+        if libc::proc_pidinfo(pid, libc::PROC_PIDTBSDINFO, 0, (&raw mut info).cast(), size) != size {
+            return 0;
+        }
+        info.pbi_ppid as i32
+    }
 }
 
 /// Whether the process CIV3R_HEAVY_OWNER names is an ancestor of this one and the
@@ -904,6 +921,13 @@ mod tests {
 
     const MEMINFO: &str = "MemTotal:       65011712 kB\nMemFree:         8000000 kB\nMemAvailable:   52000000 kB\nBuffers:            1234 kB\nSwapTotal:       7340028 kB\n";
     const PRESSURE: &str = "some avg10=12.50 avg60=3.00 avg300=1.00 total=12873064\nfull avg10=45.25 avg60=2.00 avg300=0.50 total=11933708\n";
+
+    /// The walk to CIV3R_HEAVY_OWNER, which is how a step of a build that holds
+    /// the lock has it where the descriptor is closed (macOS's ninja).
+    #[test]
+    fn a_process_parent_is_found() {
+        assert_eq!(parent_of(unsafe { libc::getpid() }), unsafe { libc::getppid() });
+    }
 
     #[test]
     fn the_memory_files_are_read() {
