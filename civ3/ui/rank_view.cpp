@@ -259,7 +259,7 @@ void rank_view_show(rc::Cpu& c, RankView self) {
 	self.result_sounded() = 0;
 	direct<window_open>(c, Window(c, self.addr), 0u);
 	// Each phase until its draw or the input ends it, all until Escape
-	// does (#59 has these loops).
+	// does.
 	if (!self.closed()) {
 		while (self.phase() < 3) {
 			self.phase_done() = 0;

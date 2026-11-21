@@ -247,7 +247,7 @@ void victory_screen_show(rc::Cpu& c, VictoryScreen self, int32_t kind, int32_t w
 	self.last_change() = first;
 	direct_at<window_open>(c, depth, Window(c, self.addr), 0u);
 	virtual_at(c, depth, self.addr, Window::present);
-	// Until a click or a key ends it (#59 has this loop).
+	// Until a click or a key ends it.
 	while (!self.done()) {
 		virtual_at(c, depth, self.addr, Window::refresh);
 		virtual_at(c, depth, self.addr, Window::present);
