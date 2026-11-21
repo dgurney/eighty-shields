@@ -41,6 +41,7 @@ differs from the original and isn't listed here is a bug.
 | [jgl.dll's new blocks](#jgldlls-new-blocks) | A read of a jgl object's or buffer's bytes before anything writes them: a 0×0 surface's bits, an 8-bit surface's first colours, a palette's colours before they are set, a sprite's pixels that its make does not copy | Zeros | The surface's bits and clip as the exe sees them, the 0×0 create's early return, the colours and pixels drawn |
 | [The replay's new slots for founded cities](#the-replays-new-slots-for-founded-cities) | The replay draws a turn in which a city is founded and its tiles' vector grows | Free slots | Which slot keeps each founded city's tile, and where a later territory change in the turn draws a city's mark again |
 | [An INI's number that is no number](#an-inis-number-that-is-no-number) | A unit's INI whose number key (its speeds, VERSION, the Show... flags) has no number after it | The key's default | The art's speeds, version and flags |
+| [The victory status of a player out of the game](#the-victory-status-of-a-player-out-of-the-game) | The victory status's first page where the scenario's alliances win together and the screen player is out of the game | 0 | The screen player's score or victory points drawn |
 
 ## Adding a case
 
@@ -789,3 +790,22 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** none needed: the tester's INIs (animations.rs's `ini_text`) give their number keys
   numbers, so no state reaches the unset read.
 
+## The victory status of a player out of the game
+
+- **Where:** the victory status's first page, `victory_status_draw` (0x00545950, its first
+  page at 0x00544250): the score row's value of the screen player (0x0054472a), or the
+  victory points' row's in a game of victory points (0x0054490e).
+- **When:** the scenario's alliances win together (`game_setup_has_alliances` and the GAME
+  record's `alliance_victory_type` not 0, 0x00544128 to 0x00544147), and the screen player is
+  out of the game, as the end of a game it lost shows the screen (`game_end`): the counts'
+  leaders (`victory_status_leaders`, 0x00544100) set its entry to -1 (0x00544116) and give it
+  one only for a player in the game (0x0054417b, 0x005441a6).
+- **Original:** reads the value of entry -1, the dword below the 37 values in its frame
+  (esp+0x140 under its frame of 0x1d8 bytes, the last of its text buffer's 0x100 bytes,
+  which only a text of 0xfc letters or more reaches), and draws it as the screen player's.
+- **Rewrite:** draws 0, as the row does without the alliances, where the entry is the
+  player's own and the values give a player out of the game none (0x00544613 to
+  0x00544633).
+- **Differs:** the number drawn in the screen player's column of that row.
+- **Known:** `victory_status_draw`'s entry: the call log, in the states whose leaders ran
+  the alliances' loop (0x00544149) without setting the entry.

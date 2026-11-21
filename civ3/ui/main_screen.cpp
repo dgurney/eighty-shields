@@ -24,6 +24,7 @@
 #include <cstring>
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/animator.h"
+#include "civ3/ui/victory_status.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(main_gui_show_notice);
@@ -68,7 +69,6 @@ CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_RECOMPILED(units_control_toggle);
 CIV3_HAND_WRITTEN(advisors_open);
 CIV3_HAND_WRITTEN(wonders_screen_show);
-CIV3_RECOMPILED(victory_status_show);
 CIV3_RECOMPILED(palace_view_show);
 CIV3_HAND_WRITTEN(spaceship_screen_update);
 CIV3_HAND_WRITTEN(demographics_show);
@@ -1467,7 +1467,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 			method_at(c, depth, civ3_advisors_open, globals::advisors, {u32(key - 0x70)});
 			return 1;
 		case 0x76: method_at(c, depth, civ3_wonders_screen_show, globals::wonders_screen); return 1;
-		case 0x77: method_at(c, depth, civ3_victory_status_show, globals::victory_status); return 1;
+		case 0x77: direct_at<victory_status_show>(c, depth, VictoryStatus(c, globals::victory_status)); return 1;
 		case 0x78:
 			if (rc::rd8(c.mem, globals::game_setup_unknown_1a72)) return 1;
 			method_at(c, depth, civ3_palace_view_show, globals::palace_view,

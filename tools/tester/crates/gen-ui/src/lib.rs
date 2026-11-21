@@ -39,6 +39,7 @@ pub mod object_ends;
 pub mod tile_effects;
 pub mod unit_art;
 pub mod unit_id_lists;
+pub mod victory_status;
 pub mod yield_icons;
 pub mod player_names;
 pub mod screen_statics;
@@ -89,6 +90,7 @@ pub fn modules() -> Vec<Module> {
         unit_id_lists::module(),
         date_texts::module(),
         era_splash::module(),
+        victory_status::module(),
         screen_statics::module(),
         replay_screen::module(),
     ]

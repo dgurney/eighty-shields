@@ -182,6 +182,9 @@ fn callbacks_1(t: &mut Tables) {
     // The wonders screen's modal loop, during which its key handler keeps a function key it closed by
     // (wonders_screen_key, its 0x1f4c): the queue's key, or none.
     t.callback("wonders_run", g(3, rl(&["mov dword ptr [ecx+0x1f4c], eax", "ret 12"])).this());
+    // The victory status's modal loop, during which its key slots keep a function key it closed by
+    // (victory_status_key_down, victory_status_raw_key, its 0x5f0): the queue's key, or none.
+    t.callback("victory_status_run", g(3, rl(&["mov dword ptr [ecx+0x5f0], eax", "ret 12"])).this());
     // A civilization's leader's title (its slot 0x14): the record's field, as the game's getter gives it.
     t.callback("civ_leader_title", g(0, l(&["lea eax, [ecx+0x3c]", "ret"])).this());
     // A sprite's art's palette (its slot 0x14): the object after the vtable.

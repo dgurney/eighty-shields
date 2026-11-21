@@ -169,7 +169,7 @@ fn screen(cx: &mut Cx, edge: Option<usize>) -> R<Made> {
     cx.st.write32(locate + CHECK_BASE + BASE_SELECTED, checked);
     // The picker of the histograph's measures, as the set-up adds them (0x0058cc88 to 0x0058cd93): the
     // victory points' only under the rules that count them; its vtable the screen's, its choice the
-    // histograph's measure, which the global keeps the same.
+    // histograph's measure, which the victory status's page keeps the same.
     let ids: &[i64] = if cx.rng.random() < 0.5 { &MEASURES[1..4] } else { &MEASURES[1..] };
     let picker = a + PICKER as i64;
     picker_at(cx, picker, None, true, Some(ids))?;
@@ -179,7 +179,7 @@ fn screen(cx: &mut Cx, edge: Option<usize>) -> R<Made> {
     cx.st.write(picker + PICKER_FLAGS, &[flags]);
     let measure = cx.rng.choice(&MEASURES);
     cx.st.write32(picker + PICKER_CHOSEN, measure);
-    cx.st.write32(cx.places["histograph_measure"], measure);
+    cx.st.write32(cx.places["victory_status"] + crate::victory_status::PAGE as i64, measure);
     // The pictures that pcx_read's stub reads, where the set-up runs.
     if matches!(cx.ctx.function.as_str(), "replay_screen_set_up" | "replay_screen_show") {
         crate::front_end::picture(cx)?;

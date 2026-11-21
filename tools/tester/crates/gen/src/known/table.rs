@@ -126,6 +126,12 @@ pub static KNOWN: &[Known] = &[
         states: Count::Unset { recorded: 5, why: "0x005df58f appends an unset local string; which bytes precede its NUL depends on the generated code addresses left on the stack" },
     },
     Known {
+        pattern: "^override victory_status_draw \\| civ3_victory_status_draw against ",
+        reason: "the first page where the scenario's alliances win together and the screen player is out of the game: the leaders leave its entry at -1 (0x00544116; their alliances' loop, 0x00544149, sets it only for a player in the game, 0x0054417b and 0x005441a6), and the original draws the frame's dword below the values (0x0054472a, 0x0054490e: the last of its text buffer, which nothing set) as its score or points, where the rewrite draws 0 (docs/re/departures.md, \"The victory status of a player out of the game\"): the number's text in the call log only",
+        allow: Allow { stub_traces: true, when: &[Ran { all: &[0x544149], none: &[0x54417b, 0x5441a6], starts: &[] }], known_fill: true, ..NONE },
+        states: Count::Unset { recorded: 3, why: "0x0054472a and 0x0054490e read the frame's dword below the values, which can hold 0, the rewrite's value, by chance" },
+    },
+    Known {
         pattern: "^override game_popup_center_on_city \\| civ3_game_popup_center_on_city against ",
         reason: "a map_center line without a number (an empty one): its sscanf assigns nothing (0x0049fe3c), and the original takes what its frame holds at the number's local (0x104 below the entry esp, which the state gives as an earlier line left it) as an entered text's index, copies that text (0x0049fe5b to 0x0049fe7f) and centres the map on each explored city of its name (0x0049ff62); the rewrite centres nothing (docs/re/departures.md, \"A map_center directive without a number\"): the calls of the cities' search and centring only",
         allow: Allow {

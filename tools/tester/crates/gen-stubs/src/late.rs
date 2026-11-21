@@ -232,8 +232,8 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     // And the replay screen's histograph (civ3/ui/replay_screen_draw.cpp), the victory status's graph of a
     // measure up to a turn on its surface, and its set-up of the victory status's columns, which its own
     // set-up calls (the victory status's, #320); both read the players' history and the victory status.
-    (0x005479f0, "sub_005479f0", Output, 8, true),
-    (0x005426c0, "sub_005426c0", World, 1, true),
+    (0x005479f0, "histograph_draw_graph", Output, 8, true),
+    (0x005426c0, "victory_status_set_up", World, 1, true),
     // And the panel's clearing's setting up of its command buttons.
     (0x00550bb0, "main_gui_set_up_command_buttons", Output, 0, true),
     (0x005cca00, "unit_draw_still", Output, 2, true),
@@ -1819,6 +1819,13 @@ fn late_6(t: &mut Tables) {
     // state reaches it, and its copy would need the layer's imports.
     t.stub(0x00632ed0, "legacy_network_poll", Unreached);
     t.game("legacy_network_poll", g(0, l(&["ud2"])).this().game());
+    // The C runtime's floating-point error (_except1), which floor (0x0064bf08) calls for a
+    // signalling NaN, and for an inexact result where the precision exception is unmasked
+    // (0x0064bfb1): the arguments of the histograph's floors are finite (0x00547c0b, 0x00547cab)
+    // and the game never unmasks the exceptions, so no state reaches it, and its copy would need
+    // RaiseException.
+    t.stub(0x006524c8, "_except1", Unreached);
+    t.game("_except1", g(0, l(&["ud2"])).game());
     // The text's wrapping, whose callers loop while it gives the rest: where the
     // width left is under 64 pixels, the rest after the text's first space (none
     // where that is empty or there is no space), else none. The rest is always

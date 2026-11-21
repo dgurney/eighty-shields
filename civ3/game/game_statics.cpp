@@ -16,6 +16,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/victory_status.h"
 
 #include <cstring>
 
@@ -40,7 +41,6 @@ CIV3_HAND_WRITTEN(unit_art_construct);
 CIV3_HAND_WRITTEN(int_vector_construct_empty);
 CIV3_HAND_WRITTEN(victory_status_construct);
 CIV3_RECOMPILED(history_destruct);
-CIV3_RECOMPILED(victory_status_destruct);
 CIV3_HAND_WRITTEN(trade_net_free_arrays);
 CIV3_HAND_WRITTEN(palette_destruct);
 CIV3_HAND_WRITTEN(preferences_destruct);
@@ -449,7 +449,10 @@ CIV3_CDECL(input_timer_destroy) { return civ3::call_method(c, civ3_timer_destruc
 CIV3_CDECL(lava_destroy) { return civ3::direct<civ3::units::int_vector_destruct>(c, civ3::biq::IntVector(c, globals::lava)); }
 CIV3_CDECL(campaign_record_destroy) { return civ3::call_method(c, civ3_campaign_record_destruct, globals::campaign_record); }
 CIV3_CDECL(history_destroy) { return civ3::call_method(c, civ3_history_destruct, globals::history); }
-CIV3_CDECL(victory_status_destroy) { return civ3::call_method(c, civ3_victory_status_destruct, globals::victory_status); }
+CIV3_CDECL(victory_status_destroy) {
+	civ3::direct<civ3::ui::victory_status_destruct>(c, civ3::VictoryStatus(c, globals::victory_status));
+	return c.eax;
+}
 CIV3_CDECL(static_palette_destroy) { return civ3::call_method(c, civ3_palette_destruct, globals::static_palette); }
 CIV3_CDECL(preferences_destroy) { return civ3::call_method(c, civ3_preferences_destruct, globals::preferences_screen); }
 CIV3_CDECL(replay_city_tiles_destroy) {

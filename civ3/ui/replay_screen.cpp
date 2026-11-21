@@ -15,6 +15,7 @@
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/victory_status.h"
 
 #include <cstring>
 
@@ -75,7 +76,6 @@ CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(eh_vector_destructor_iterator);
 CIV3_RECOMPILED(rect_set);
-CIV3_RECOMPILED(sub_005426c0);
 
 namespace civ3::ui {
 
@@ -276,7 +276,7 @@ void replay_screen_set_up(rc::Cpu& c, B self) {
 	self.playing() = 0;
 	self.stepped_at() = 0;
 	self.turn().set(direct_at<replay::first_turn_caught_up>(c, depth, the_replay(c), self.view().addr));
-	method_at(c, depth, civ3_sub_005426c0, globals::victory_status, {1});
+	direct_at<victory_status_set_up>(c, depth, VictoryStatus(c, globals::victory_status), true);
 	// The picker's drop list emptied, its selection, top row and lines none.
 	const Picker picker = self.the_picker();
 	const ListBox drop(c, picker.addr + Picker::drop_list_at);
@@ -295,7 +295,7 @@ void replay_screen_set_up(rc::Cpu& c, B self) {
 	measure(labels::culture, 3);
 	if (the_game(c).flags() & victory_point_rules) measure(labels::victory_points, 4);
 	method_at(c, depth, civ3_picker_create, picker.addr, {0x182, 0x1b6, 0x64, 0x5a, self.addr, 0});
-	method_at(c, depth, civ3_picker_select, picker.addr, {Field<uint32_t>(c.mem, globals::histograph_measure).get()});
+	method_at(c, depth, civ3_picker_select, picker.addr, {u32(VictoryStatus(c, globals::victory_status).page())});
 	const auto font = [&](uint32_t size) { return call_at(c, depth, civ3_font_get, {size, 0, 0}); };
 	method_at(c, depth, civ3_surface_set_font, picker.field().form().surface().addr, {font(0xc), 0, 0, 0});
 	method_at(c, depth, civ3_picker_reset, picker.addr);
@@ -513,7 +513,7 @@ uint32_t replay_screen_tick(rc::Cpu& c, B self) {
 void replay_picker_choose(rc::Cpu& c, Picker self) {
 	call(c, civ3_play_sound_effect, {0xf});
 	if (self.chosen() == -1) return;
-	Field<int32_t>(c.mem, globals::histograph_measure) = self.chosen().get();
+	VictoryStatus(c, globals::victory_status).page() = self.chosen().get();
 	direct<window_refresh>(c, Form(c, globals::replay_screen));
 }
 

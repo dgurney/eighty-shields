@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "b3ab09509c77c7628cc7b3b321eae5198f44034be4bc8c1f359ce6d9fc5434fe" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "d977e8373f50b704d0f3c229f855f2ad43a079db4bd61ca67676d12befc468ee" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -1846,6 +1846,11 @@ harbour_icon_initialize = { frame = [], registers = [] }
 hash_table_look_up = { frame = [], registers = [] }
 high_scores_read = { frame = [], registers = [] }
 high_scores_write = { frame = [], registers = [] }
+histograph_compare = { frame = [], registers = [] }
+histograph_draw_graph = { frame = [], registers = [] }
+histograph_draw_points_side = { frame = [], registers = [] }
+histograph_draw_row = { frame = [], registers = [] }
+histograph_draw_side = { frame = [], registers = [] }
 history_add_turn = { frame = [], registers = [] }
 history_book_construct = { frame = [], registers = [] }
 history_book_delete = { frame = [], registers = [] }
@@ -2931,6 +2936,7 @@ player_consider_trade = { frame = [], registers = [] }
 player_construct = { frame = [], registers = [] }
 player_contact_count = { frame = [], registers = [] }
 player_count_aggression = { frame = [], registers = [] }
+player_count_kings = { frame = [], registers = [] }
 player_count_resource_offers = { frame = [], registers = [] }
 player_count_resource_spare = { frame = [], registers = [] }
 player_count_wonders_with_flag = { frame = [], registers = [] }
@@ -4966,11 +4972,27 @@ victory_screen_destruct = { frame = [], registers = [] }
 victory_screen_key_down = { frame = [], registers = [] }
 victory_screen_mouse_move = { frame = [], registers = [] }
 victory_screen_part_delete = { frame = [], registers = [] }
+victory_status_command = { frame = [], registers = [] }
 victory_status_construct = { frame = [], registers = [] }
+victory_status_delete = { frame = [], registers = [] }
+victory_status_delete_from_surface = { frame = [], registers = [] }
 victory_status_destroy = { frame = [], registers = [] }
+victory_status_destruct = { frame = [], registers = [] }
+victory_status_draw = { frame = [], registers = [] }
+victory_status_draw_culture = { frame = [], registers = [] }
+victory_status_draw_domination = { frame = [], registers = [] }
 victory_status_initialize = { frame = [], registers = [] }
+victory_status_key_down = { frame = [], registers = [] }
+victory_status_leaders = { frame = [], registers = [] }
+victory_status_picker_chosen = { frame = [], registers = [] }
 victory_status_picker_construct = { frame = [], registers = [] }
+victory_status_picker_open = { frame = [], registers = [] }
+victory_status_raw_key = { frame = [], registers = [] }
 victory_status_reset = { frame = [], registers = [] }
+victory_status_scroll_dragged = { frame = [], registers = [] }
+victory_status_set_up = { frame = [], registers = [] }
+victory_status_show = { frame = [], registers = [] }
+victory_status_wheel = { frame = [], registers = [] }
 voice_transmit_to = { frame = [], registers = [] }
 volcano_lava = { frame = [], registers = [] }
 volcano_offset = { frame = [], registers = [] }

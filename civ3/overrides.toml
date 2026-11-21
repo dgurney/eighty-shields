@@ -2358,11 +2358,23 @@ str_replay_nav = { address = 0x0072d7f8, size = 26 }
 str_replay_progressbar = { address = 0x0072d7d4, size = 34 }
 str_replay_win = { address = 0x0072d838, size = 11 }
 demographics = { address = 0x00a32bd0 }
-victory_status = { address = 0x00b30248, size = 0x8a18, container = true }
-# The histograph's measure, a field of the victory status (its 0x5e4), which
-# the replay screen's picker sets and shows: 1 power, 2 score, 3 culture, 4
-# victory points (civ3/ui/replay_screen.cpp).
-histograph_measure = { address = 0x00b3082c, size = 4 }
+victory_status = { address = 0x00b30248, size = 0x8a18 }
+# Whether the victory status's scroll bar is made (its set-up's, past 16
+# civilizations ranked), which its drawing shows on the histograph's pages.
+victory_status_scrolls = { address = 0x00b30240, size = 1 }
+# A count the victory status's first page keeps in this global, not a local:
+# the rivals alive, then the great wonders.
+victory_status_count = { address = 0x00cad3f4 }
+# The victory status's backgrounds, of the histograph's pages and the first.
+str_histograph_top5 = { address = 0x0072be28, size = 30 }
+str_histograph_win5 = { address = 0x0072be08, size = 30 }
+# Its formats: a rival's city of the most culture and its civilization, a
+# score's averaged tenths, a real score (the T key's, with Shift), and a
+# name cut short in the histograph's ranking.
+str_city_of_civ = { address = 0x0072be48, size = 7 }
+str_score_tenths = { address = 0x0072be5c, size = 6 }
+str_braced_number = { address = 0x0072be64, size = 5 }
+str_ranking_ellipsis = { address = 0x0072be50, size = 5 }
 hall_of_fame = { address = 0x00b2c678 }
 campaign_screen = { address = 0x009b9c40 }
 campaign_screen_vtable = { address = 0x00668dd8 }
@@ -3848,10 +3860,6 @@ ole32 = ["CoCreateGuid"]
 # entries from data that holds no pointer, which the progress report leaves
 # out, as 0x<function> = [addresses] (overrides.check_strays).
 [strays]
-# The victory status and histograph's draw: "PDT" in the C runtime's time
-# zone names (.data 0x0073d464), which points inside an instruction, and
-# "_TT" in the end-of-game table (.data 0x0072966c).
-0x00545950 = [0x00544450, 0x0054545f]
 # Two of the 16-bit pairs of tables at .data 0x0073a23c and 0x0073a6d4.
 0x0047f560 = [0x00480110]
 # An import's hint and name at 0x0067e52c.
@@ -9851,10 +9859,6 @@ globals = { map = "map-world", screen_player = "trader-screen", multiplayer_stat
 returns = "none"
 level = "native"
 
-[victory_status_show]
-address = 0x00545eb0
-recompiled = true
-
 [rank_view_show]
 address = 0x00589610
 recompiled = true
@@ -11684,16 +11688,6 @@ args = ["ecx=replay-undrawn", "buffer:0x18", "bool"]
 globals = { jgl = "object:jgl_is_rgb565@0xb4", replay_screen = "image" }
 returns = "none"
 level = "native"
-
-# The victory status's histograph and its set-up, which the replay screen
-# shares (#320, the victory status's).
-[sub_005426c0]
-address = 0x005426c0
-recompiled = true
-
-[sub_005479f0]
-address = 0x005479f0
-recompiled = true
 
 # a player's buildings' maintenance (C3X's Leader_recompute_buildings_maintenance).
 [player_recompute_maintenance]
@@ -35633,6 +35627,187 @@ globals = { victory_status = "image" }
 returns = "none"
 level = "readable"
 
+# The victory status screen's destructors (civ3/ui/victory_status.cpp,
+# #320): its members' as the original inlines them, on the screen as its
+# exit finds it (object_ends.rs).
+[victory_status_destruct]
+address = 0x00541ac0
+args = ["ecx=end-object"]
+returns = "none"
+level = "native"
+
+[victory_status_delete]
+address = 0x00541cd0
+args = ["ecx=end-object", "end-flags"]
+returns = "eax"
+level = "native"
+
+[victory_status_delete_from_surface]
+address = 0x00548640
+args = ["ecx=end-object", "end-flags"]
+returns = "eax"
+level = "native"
+
+# Its set-up, show, slots and drawing (civ3/ui/victory_status*.cpp and
+# histograph.cpp, #320), on the screen as its set-up leaves it over a world
+# of players and the history's turns (gen-ui's victory_status.rs).
+[victory_status_set_up]
+address = 0x005426c0
+args = ["ecx=victory-status", "bool"]
+globals = { multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[victory_status_show]
+address = 0x00545eb0
+args = ["ecx=victory-status"]
+globals = { jgl = "object:jgl_hwnd@0x20", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[victory_status_command]
+address = 0x00542f60
+args = ["ecx=victory-status", "victory-status-button"]
+globals = { multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[victory_status_key_down]
+address = 0x00542ff0
+args = ["ecx=victory-status", "victory-status-character", "victory-status-key"]
+globals = { multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+level = "native"
+
+[victory_status_raw_key]
+address = 0x00542f90
+args = ["ecx=victory-status", "victory-status-key"]
+globals = { multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+level = "native"
+
+[victory_status_scroll_dragged]
+address = 0x005432b0
+args = ["ecx=victory-status", "victory-status-bar-id", "victory-status-position"]
+globals = { multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[victory_status_wheel]
+address = 0x005432d0
+args = ["ecx=victory-status", "victory-status-wheel", "victory-status-x", "victory-status-y"]
+globals = { multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[victory_status_picker_open]
+address = 0x005484e0
+args = ["ecx=victory-status-picker"]
+globals = { multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[victory_status_picker_chosen]
+address = 0x00548510
+args = ["ecx=victory-status-picker"]
+globals = { multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+# Its drawing, whose first page (0x00544250) only its tail jump reaches. The
+# scan for code pointers takes two places in that for functions: "PDT" in
+# the C runtime's time zone names (.data 0x0073d464), which points inside an
+# instruction, and "_TT" in the end-of-game table (.data 0x0072966c).
+[victory_status_draw]
+address = 0x00545950
+args = ["ecx=victory-status"]
+stray = [0x00544450, 0x0054545f]
+globals = { map = "map-world", multiplayer_state = "enum:7", jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text_buffer = "text-buffer", _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[victory_status_draw_domination]
+address = 0x00543350
+args = ["ecx=victory-status", "victory-status-row", "victory-status-line", "victory-status-left", "victory-status-top"]
+globals = { map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[victory_status_draw_culture]
+address = 0x00543aa0
+args = ["ecx=victory-status", "victory-status-row", "victory-status-line", "victory-status-left", "victory-status-top"]
+globals = { map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[victory_status_leaders]
+address = 0x00544100
+args = ["ecx=victory-status", "victory-status-values", "victory-status-out", "victory-status-out", "bool"]
+globals = { multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[histograph_draw_points_side]
+address = 0x00546000
+args = ["ecx=victory-status"]
+globals = { multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[histograph_draw_side]
+address = 0x00546cb0
+args = ["ecx=victory-status"]
+globals = { multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[histograph_compare]
+address = 0x00545fc0
+args = ["histograph-pair", "histograph-pair"]
+returns = "eax"
+level = "native"
+
+# The graph, which the replay's screen draws too (0x0058e2c4, 0x0058e80e,
+# 0x0058fe6a: from a turn to the history's last, or to 0 where that is not
+# past it, 0xd0 rows of 0x140 at (0xa6, 0x1d4), plain).
+[histograph_draw_graph]
+address = 0x005479f0
+args = ["ecx=victory-status", "histograph-from", "histograph-to", "histograph-surface", "histograph-x", "histograph-y", "histograph-width", "histograph-rows", "histograph-plain"]
+globals = { multiplayer_state = "enum:7", jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[histograph_draw_row]
+address = 0x00547fb0
+args = ["ecx=victory-status", "histograph-x", "histograph-y", "histograph-width", "histograph-turn", "histograph-next-key", "histograph-weight", "histograph-weight", "histograph-surface", "histograph-plain"]
+globals = { multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+# The player's kings, which the victory status's regicide row counts
+# (civ3/ui/victory_status.cpp).
+[player_count_kings]
+address = 0x00569470
+args = ["ecx=kings-player"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
 [static_palette_initialize]
 address = 0x0056bf30
 args = []
@@ -38177,14 +38352,10 @@ address = 0x00539470
 args = ["ecx=end-object", "end-flags"]
 level = "readable"
 
-# The history's and the victory status's destructors, and the replay screen's,
-# which their exit's destroyers call (#279's #321 and #320).
+# The history's destructor and the replay screen's, which their exit's
+# destroyers call (#279's #321 and #320).
 [history_destruct]
 address = 0x00541fa0
-recompiled = true
-
-[victory_status_destruct]
-address = 0x00541ac0
 recompiled = true
 
 

@@ -34,6 +34,7 @@
 #include "civ3/game/victory.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/ui/victory_status.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(list_part_prepare);
@@ -89,7 +90,6 @@ CIV3_HAND_WRITTEN(sprite_construct);
 CIV3_RECOMPILED(victory_screen_show);
 CIV3_RECOMPILED(replay_screen_show);
 CIV3_HAND_WRITTEN(demographics_show);
-CIV3_RECOMPILED(victory_status_show);
 CIV3_RECOMPILED(rank_view_show);
 CIV3_HAND_WRITTEN(game_has_setup_kind);
 CIV3_RECOMPILED(hall_of_fame_show);
@@ -596,7 +596,7 @@ void show_end_screens(Cpu& c, uint32_t depth, const Game& game, int32_t kind, in
 	method_at(c, depth, civ3_victory_screen_show, screen, {u32(kind), u32(winner)});
 	method_at(c, depth, civ3_replay_screen_show, globals::replay_screen);
 	method_at(c, depth, civ3_demographics_show, globals::demographics);
-	method_at(c, depth, civ3_victory_status_show, globals::victory_status);
+	civ3::direct_at<civ3::ui::victory_status_show>(c, depth, civ3::VictoryStatus(c, globals::victory_status));
 	if (!rc::rd8(c.mem, globals::game_setup_unknown_1a72)) show_rank_view(c, depth);
 
 	if (!static_cast<uint8_t>(method_at(c, depth, civ3_game_has_setup_kind, globals::game, {setup_own_rules}))) {

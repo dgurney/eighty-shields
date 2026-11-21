@@ -34,7 +34,7 @@ uint32_t array_bytes(const HistoryTurn& t) { return static_cast<uint32_t>(t.coun
 // A turn's array field, by its accessor.
 using ArrayField = civ3::Ptr<Field<int32_t>> (HistoryTurn::*)() const;
 // The arrays in the record's order, but the victory points'.
-constexpr ArrayField arrays[] = {&HistoryTurn::players, &HistoryTurn::unknown_28, &HistoryTurn::scores,
+constexpr ArrayField arrays[] = {&HistoryTurn::players, &HistoryTurn::power, &HistoryTurn::scores,
                             &HistoryTurn::cultures};
 
 HistoryTurn new_turn(Cpu& c) {
@@ -43,7 +43,7 @@ HistoryTurn new_turn(Cpu& c) {
 	t.vtable() = civ3::globals::history_turn_vtable;
 	t.next() = nullptr;
 	t.players() = nullptr;
-	t.unknown_28() = nullptr;
+	t.power() = nullptr;
 	t.scores() = nullptr;
 	t.cultures() = nullptr;
 	t.victory_points() = nullptr;

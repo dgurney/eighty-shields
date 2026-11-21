@@ -35,6 +35,7 @@
 #include "civ3/ui/popup.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/unit_draw.h"
+#include "civ3/ui/victory_status.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(operator_delete);
@@ -71,7 +72,6 @@ CIV3_HAND_WRITTEN(button_set_text);
 CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
 CIV3_HAND_WRITTEN(espionage_screen_open);
 CIV3_RECOMPILED(palace_view_show);
-CIV3_RECOMPILED(victory_status_show);
 CIV3_HAND_WRITTEN(spaceship_screen_update);
 CIV3_HAND_WRITTEN(game_start_single);
 CIV3_HAND_WRITTEN(game_menu_show);
@@ -266,7 +266,7 @@ void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button) {
 			call_method(c, civ3_palace_view_show, globals::palace_view,
 			            {globals::palaces + 0xb0 * u32(civ3::Field<int32_t>(c.mem, civ3::globals::screen_player))});
 		return;
-	case 4: call_method(c, civ3_victory_status_show, globals::victory_status); return;
+	case 4: direct<victory_status_show>(c, VictoryStatus(c, globals::victory_status)); return;
 	case 5: call_method(c, civ3_spaceship_screen_update, globals::spaceship_screen, {0}); return;
 	case 6: call_method(c, civ3_game_start_single, self.addr); return;
 	case 7: call_method(c, civ3_game_menu_show, globals::game_menu); return;

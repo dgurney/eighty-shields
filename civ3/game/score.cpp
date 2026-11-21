@@ -311,7 +311,7 @@ HistoryTurn construct_turn(Cpu& c, HistoryTurn t, int32_t turn, int32_t year, in
 	t.turn() = turn;
 	t.year() = year;
 	t.players().set(direct<crt::operator_new>(c, size).addr);
-	t.unknown_28().set(direct<crt::operator_new>(c, size).addr);
+	t.power().set(direct<crt::operator_new>(c, size).addr);
 	t.scores().set(direct<crt::operator_new>(c, size).addr);
 	t.cultures().set(direct<crt::operator_new>(c, size).addr);
 	t.victory_points().set(the_game(c).flags() & point_games ? direct<crt::operator_new>(c, size).addr : 0);
@@ -327,7 +327,7 @@ HistoryTurn construct_turn(Cpu& c, HistoryTurn t, int32_t turn, int32_t year, in
 				Field<int32_t> entry(c.mem, entries + 4 * u32(a));
 				const int32_t e = entry;
 				if (e != -1) {
-					t.unknown_28()[u32(e)] += p.unknown_28();
+					t.power()[u32(e)] += p.unknown_28();
 					t.scores()[u32(e)] += truncated_score(c, depth, p);
 					t.cultures()[u32(e)] += p.culture().total();
 					if (the_game(c).flags() & point_games) t.victory_points()[u32(e)] += p.victory_points()[0];
@@ -337,7 +337,7 @@ HistoryTurn construct_turn(Cpu& c, HistoryTurn t, int32_t turn, int32_t year, in
 			}
 		}
 		t.players()[u32(n)] = static_cast<int32_t>(i);
-		t.unknown_28()[u32(n)] = p.unknown_28();
+		t.power()[u32(n)] = p.unknown_28();
 		t.scores()[u32(n)] = truncated_score(c, depth, p);
 		t.cultures()[u32(n)] = p.culture().total();
 		if (the_game(c).flags() & point_games) t.victory_points()[u32(n)] = p.victory_points()[0];

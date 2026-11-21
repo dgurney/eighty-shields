@@ -24,7 +24,7 @@ struct HistoryTurnLayout {
 	int32_t year;                      // 0x0c, its date's year, 1 for 0
 	int32_t count;                     // 0x10, of the arrays
 	gaddr<int32_t> players;            // 0x14, each entry's player index
-	gaddr<int32_t> unknown_28;         // 0x18, the players' unknown_28
+	gaddr<int32_t> power;              // 0x18, the players' power (Player::unknown_28, game_power_ranking's points), the histograph's Power page
 	gaddr<int32_t> scores;             // 0x1c, the players' scores, truncated
 	gaddr<int32_t> cultures;           // 0x20, the players' culture
 	gaddr<int32_t> victory_points;     // 0x24, the players' victory points where Game::flags has 0x26000, else 0
@@ -34,7 +34,7 @@ static_assert(offsetof(HistoryTurnLayout, turn) == 0x08);
 static_assert(offsetof(HistoryTurnLayout, year) == 0x0c);
 static_assert(offsetof(HistoryTurnLayout, count) == 0x10);
 static_assert(offsetof(HistoryTurnLayout, players) == 0x14);
-static_assert(offsetof(HistoryTurnLayout, unknown_28) == 0x18);
+static_assert(offsetof(HistoryTurnLayout, power) == 0x18);
 static_assert(offsetof(HistoryTurnLayout, scores) == 0x1c);
 static_assert(offsetof(HistoryTurnLayout, cultures) == 0x20);
 static_assert(offsetof(HistoryTurnLayout, victory_points) == 0x24);
@@ -42,7 +42,7 @@ static_assert(sizeof(HistoryTurnLayout) == 0x28);
 
 struct HistoryTurn : View<HistoryTurn, HistoryTurnLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, next, turn, year, count, players, unknown_28, scores, cultures, victory_points)
+	CIV3_FIELDS(vtable, next, turn, year, count, players, power, scores, cultures, victory_points)
 };
 
 // The history (0x00b38c60), the saved game's HIST

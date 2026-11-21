@@ -162,8 +162,9 @@ pub const ENDS: [&str; 1] = ["_amsg_exit"];
 // qsort, and the landmasses' order, which their sort gives it (both recompiled:
 // their copies are the ones both sides call); and the city screen's queue's choice of
 // a row, which its fill gives the queue's list box (city_form_queue_fill), whose
-// select calls it.
-pub const BY_GAME_ENTRY: [&str; 7] = [
+// select calls it; and the histograph's ranking's order, which its sides give qsort
+// (civ3/ui/histograph.cpp).
+pub const BY_GAME_ENTRY: [&str; 8] = [
     "dcl_read_file",
     "dcl_write_file",
     "civilopedia_compare",
@@ -171,6 +172,7 @@ pub const BY_GAME_ENTRY: [&str; 7] = [
     "check_box_complete_destruct",
     "map_compare_continents",
     "city_form_queue_choose",
+    "histograph_compare",
 ];
 // The stub of a player's name (its formal name, adjective or noun): a text of its
 // own in the tester's slots, its letter and a digit by the result, as the game's

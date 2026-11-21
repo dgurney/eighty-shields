@@ -12,6 +12,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
+#include "civ3/ui/victory_status.h"
 
 #include <cstring>
 
@@ -53,7 +54,6 @@ CIV3_HAND_WRITTEN(list_box_add);
 CIV3_HAND_WRITTEN(list_box_refresh);
 CIV3_HAND_WRITTEN(list_box_select_row);
 CIV3_RECOMPILED(map_view_draw);
-CIV3_RECOMPILED(sub_005479f0);
 
 namespace civ3::ui {
 
@@ -74,7 +74,7 @@ constexpr uint32_t black = 0x80000000u, progress_left = 0x80005a94u;
 constexpr uint32_t map_view_flags = 0x11;
 // The histograph's place and size, and the last argument the graph is
 // drawn with.
-constexpr uint32_t graph_x = 0xa6, graph_y = 0x1d4, graph_width = 0x140, graph_height = 0xd0, graph_flag = 1;
+constexpr int32_t graph_x = 0xa6, graph_y = 0x1d4, graph_width = 0x140, graph_height = 0xd0;
 // The progress bar's place, the width it spans over the turns, and its end.
 constexpr int32_t progress_x = 0x12b, progress_y = 0x16c, progress_span = 0x1a3, progress_right = 0x2ce, progress_bottom = 0x174;
 // The REPLAY_WIN popup's flags: not shown in a network game's AI turn, and
@@ -158,10 +158,11 @@ void find_turn(rc::Cpu& c, uint32_t depth, B self) {
 void draw_progress(rc::Cpu& c, uint32_t depth, B self, UiRect rest) {
 	const uint32_t surface = self.form().surface().addr;
 	find_turn(c, depth, self);
-	if (self.the_picker().chosen() != -1) Field<int32_t>(c.mem, globals::histograph_measure) = self.the_picker().chosen().get();
+	const VictoryStatus status(c, globals::victory_status);
+	if (self.the_picker().chosen() != -1) status.page() = self.the_picker().chosen().get();
 	const int32_t turn = ReplayTurn(c, self.turn().get()).turn();
-	method_at(c, depth, civ3_sub_005479f0, globals::victory_status,
-	          {0, turn > 0 ? u32(turn) : 0, surface, graph_x, graph_y, graph_width, graph_height, graph_flag});
+	direct_at<histograph_draw_graph>(c, depth, status, 0, turn > 0 ? turn : 0, gaddr<Surface>(surface), graph_x, graph_y,
+	                                 graph_width, graph_height, true);
 	virtual_at(c, depth, self.events().window().addr, Window::refresh);
 	const Replay log = the_replay(c);
 	int32_t last = 1;

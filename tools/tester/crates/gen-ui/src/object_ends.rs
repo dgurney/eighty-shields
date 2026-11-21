@@ -456,6 +456,18 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         "citizen_art_construct" | "citizen_art_destruct" | "citizen_art_delete" => zeros(cx, 0x69A4)?,
         "campaign_screen_construct" => zeros(cx, 0x1BAC)?,
         "game_menu_construct" => zeros(cx, 0x26C0)?,
+        // The victory status screen at the exit (its global, 0x8a18 bytes): its members' destructors are
+        // the stubs, its two backgrounds sprites as constructed.
+        "victory_status_destruct" | "victory_status_delete" => {
+            let at = block(cx, 0x8A18)?;
+            constructed_sprites(cx, at + 0x588, 2);
+            at
+        }
+        "victory_status_delete_from_surface" => {
+            let at = block(cx, 0x8A18)?;
+            constructed_sprites(cx, at + 0x588, 2);
+            at + 0x274
+        }
         // A picker of the victory status screen's array, which its constructor's iterator constructs.
         "victory_status_picker_construct" => zeros(cx, 0x34C4)?,
         "player_hash_destruct" | "player_hash_delete" => {

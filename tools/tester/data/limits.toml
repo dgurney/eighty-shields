@@ -618,6 +618,18 @@ hi = 2147483647
 evidence = [0x005e26e0]
 why = "the GAME record's victory_point_limit, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
 
+["scenario.game_setup.civ_alliances[]|"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x005e26e0]
+why = "each playable civilization's alliance, the GAME record's int32s that its reader takes unchecked (biq_game_setup_read, 0x005e26e0); the editor gives 0 (none) to 4, of the record's five alliance names; the install's files are a sample of it"
+
+["scenario|game_setup.alliance_victory_type"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x005e26e0]
+why = "the GAME record's alliance_victory_type, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0), which the victory status only tests against 0 (game_setup_alliance_victory_type, 0x009c5b38: 0x0054427d, 0x00544140); the install's files are a sample of it"
+
 ["scenario|game_setup.one_city_culture_win_limit"]
 lo = -2147483648
 hi = 2147483647
