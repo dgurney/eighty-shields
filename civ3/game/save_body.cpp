@@ -44,6 +44,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/ui/palace_view.h"
 #include "civ3/ui/screen_clears.h"
 
 CIV3_HAND_WRITTEN(dataio_serialize);
@@ -64,8 +65,6 @@ CIV3_HAND_WRITTEN(airfield_construct);
 CIV3_HAND_WRITTEN(victory_location_construct);
 CIV3_HAND_WRITTEN(radar_tower_construct);
 CIV3_HAND_WRITTEN(outpost_construct);
-CIV3_RECOMPILED(palace_reset);
-CIV3_RECOMPILED(palace_view_reset);
 CIV3_HAND_WRITTEN(history_clear);
 CIV3_HAND_WRITTEN(text_reader_construct);
 CIV3_HAND_WRITTEN(text_reader_init);
@@ -324,7 +323,7 @@ uint32_t civ3::save::serialize_game_data(rc::Cpu& c, gaddr<uint8_t> at, bool wri
 	}
 	for (uint32_t i = 0; i < Palace::count; ++i) {
 		const Palace p = the_palaces(c)[i];
-		if (!write) call_method(c, civ3_palace_reset, p.addr);
+		if (!write) civ3::direct<civ3::palaces::reset>(c, p);
 		if (!r.add(call_method(c, write ? civ3_dataio_write : civ3_dataio_read, p.addr, {r.here()}))) return 0;
 	}
 	const Tutorial tutorial = the_tutorial(c);
@@ -332,7 +331,7 @@ uint32_t civ3::save::serialize_game_data(rc::Cpu& c, gaddr<uint8_t> at, bool wri
 		if (!r.add(static_cast<uint32_t>(direct<history::write>(c, History(c, globals::history), gaddr<uint8_t>(r.here()))))) return 0;
 		if (!r.add(call_method(c, civ3_dataio_write, tutorial.addr, {r.here()}))) return 0;
 	} else {
-		call_method(c, civ3_palace_view_reset, globals::palace_view);
+		civ3::direct<civ3::ui::palace_view_reset>(c, civ3::PalaceView(c, globals::palace_view));
 		r.progress();
 		call_method(c, civ3_history_clear, globals::history);
 		if (!r.add(static_cast<uint32_t>(direct<history::read>(c, History(c, globals::history), gaddr<const uint8_t>(r.here()))))) return 0;

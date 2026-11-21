@@ -56,7 +56,7 @@ CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(campaign_screen_construct);
 CIV3_HAND_WRITTEN(credits_construct);
 CIV3_HAND_WRITTEN(campaign_screen_destruct);
-CIV3_RECOMPILED(credits_destruct);
+CIV3_HAND_WRITTEN(credits_destruct);
 CIV3_HAND_WRITTEN(game_menu_destruct);
 CIV3_HAND_WRITTEN(replay_screen_destruct);
 CIV3_HAND_WRITTEN(surface_destruct);
@@ -72,7 +72,7 @@ CIV3_HAND_WRITTEN(main_screen_construct);
 CIV3_HAND_WRITTEN(menu_unit_items_construct);
 CIV3_HAND_WRITTEN(domestic_advisor_construct);
 CIV3_HAND_WRITTEN(military_advisor_construct);
-CIV3_RECOMPILED(palace_view_construct);
+CIV3_HAND_WRITTEN(palace_view_construct);
 CIV3_HAND_WRITTEN(replay_screen_construct);
 CIV3_HAND_WRITTEN(map_view_construct);
 CIV3_HAND_WRITTEN(list_box_construct);
@@ -240,7 +240,7 @@ CIV3_THISCALL(credits_construct, 0) {
 	for (uint32_t i = 0; i < decltype(credits.stack())::count; ++i) credits.stack()[i] = 0;
 	for (uint32_t i = 0; i < decltype(credits.sprites())::count; ++i) credits.sprites()[i] = 0;
 	credits.count() = 0;
-	credits.top() = 0x54;
+	credits.scrolled() = 0x54;
 	return credits.addr;
 }
 

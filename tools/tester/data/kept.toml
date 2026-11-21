@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "bd97c9c206b08b75e0e253f3556a7316fba35b70cc13ba8efbaa7a44e2200117" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "46b35652e7db7de6535bc33238f77c6d2df70426b50e948e917cbdaa966c7cf5" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -993,11 +993,18 @@ count_units_at = { frame = [], registers = [] }
 count_units_at_unit = { frame = [], registers = [] }
 cpu_info = { frame = [], registers = [] }
 crc32 = { frame = [], registers = [] }
+credits_command = { frame = [], registers = [] }
 credits_construct = { frame = [], registers = [] }
+credits_delete = { frame = [], registers = [] }
+credits_delete_from_surface = { frame = [], registers = [] }
 credits_destroy = { frame = [], registers = [] }
+credits_destruct = { frame = [], registers = [] }
+credits_draw = { frame = [], registers = [] }
 credits_entry_destruct = { frame = [], registers = [] }
 credits_free = { frame = [], registers = [] }
 credits_initialize = { frame = [], registers = [] }
+credits_key = { frame = [], registers = [] }
+credits_paint = { frame = [], registers = [] }
 credits_sound_destroy = { frame = [], registers = [] }
 credits_sound_initialize = { frame = [], registers = [] }
 crt_exit = { frame = [], registers = [] }
@@ -1058,6 +1065,7 @@ dataio_construct = { frame = [], registers = [] }
 dataio_delete = { frame = [], registers = [] }
 dataio_destruct = { frame = [], registers = [] }
 dataio_fail = { frame = [], registers = [] }
+dataio_only_delete = { frame = [], registers = [] }
 dataio_only_destruct = { frame = [], registers = [] }
 dataio_read = { frame = [], registers = [] }
 dataio_record_size = { frame = [], registers = [] }
@@ -2541,8 +2549,10 @@ map_tile_xy_forward = { frame = [], registers = [] }
 map_view_click = { frame = [], registers = [] }
 map_view_construct = { frame = [], registers = [] }
 map_view_destruct = { frame = [], registers = [] }
+map_view_draw = { frame = [], registers = [] }
 map_view_draw_city = { frame = [], registers = [] }
 map_view_draw_territory = { frame = [], registers = [] }
+map_view_draw_view_box = { frame = [], registers = [] }
 map_view_lay_out = { frame = [], registers = [] }
 map_view_make_surfaces = { frame = [], registers = [] }
 map_view_redraw_tiles = { frame = [], registers = [] }
@@ -2600,6 +2610,7 @@ method_noop_2 = { frame = [], registers = [] }
 method_noop_3 = { frame = [], registers = [] }
 method_one = { frame = [], registers = [] }
 method_one_2 = { frame = [], registers = [] }
+method_one_second = { frame = [], registers = [] }
 method_set_dword_at_8 = { frame = [], registers = [] }
 method_this = { frame = [], registers = [] }
 method_this_from_surface = { frame = [], registers = [] }
@@ -2671,6 +2682,7 @@ mp_send_bounce_trespassers = { frame = [], registers = [] }
 mp_send_clear_queue = { frame = [], registers = [] }
 mp_send_goals = { frame = [], registers = [] }
 mp_send_offer = { frame = [], registers = [] }
+mp_send_palace = { frame = [], registers = [] }
 mp_send_sell_improvement = { frame = [], registers = [] }
 mp_send_spaceship_choice = { frame = [], registers = [] }
 mp_send_work_tile = { frame = [], registers = [] }
@@ -2691,6 +2703,7 @@ name_list_seek = { frame = [], registers = [] }
 name_list_sort = { frame = [], registers = [] }
 name_list_vbase_delete = { frame = [], registers = [] }
 name_node_delete = { frame = [], registers = [] }
+navigator_toggle = { frame = [], registers = [] }
 neighbor_direction = { frame = [], registers = [] }
 neighbor_index_of_offset = { frame = [], registers = [] }
 neighbor_offset = { frame = [], registers = [] }
@@ -2742,12 +2755,29 @@ outpost_list_initialize = { frame = [], registers = [] }
 outpost_place = { frame = [], registers = [] }
 outpost_remove = { frame = [], registers = [] }
 palace_add_levels = { frame = [], registers = [] }
+palace_can_upgrade = { frame = [], registers = [] }
 palace_construct = { frame = [], registers = [] }
 palace_earn_upgrade = { frame = [], registers = [] }
+palace_reset = { frame = [], registers = [] }
 palace_stage = { frame = [], registers = [] }
+palace_upgrade = { frame = [], registers = [] }
+palace_view_click = { frame = [], registers = [] }
+palace_view_command = { frame = [], registers = [] }
+palace_view_construct = { frame = [], registers = [] }
+palace_view_delete = { frame = [], registers = [] }
+palace_view_delete_from_surface = { frame = [], registers = [] }
+palace_view_destroy = { frame = [], registers = [] }
+palace_view_destruct = { frame = [], registers = [] }
 palace_view_draw_choices = { frame = [], registers = [] }
+palace_view_hover = { frame = [], registers = [] }
 palace_view_init = { frame = [], registers = [] }
 palace_view_initialize = { frame = [], registers = [] }
+palace_view_key = { frame = [], registers = [] }
+palace_view_load = { frame = [], registers = [] }
+palace_view_paint = { frame = [], registers = [] }
+palace_view_reset = { frame = [], registers = [] }
+palace_view_show = { frame = [], registers = [] }
+palace_view_unload = { frame = [], registers = [] }
 palaces_destroy = { frame = [], registers = [] }
 palaces_initialize = { frame = [], registers = [] }
 palette_animate = { frame = [], registers = [] }
@@ -3452,6 +3482,7 @@ rank_view_show = { frame = [], registers = [] }
 realloc = { frame = [], registers = [] }
 rebuild_trade_network = { frame = [], registers = [] }
 rect_contains = { frame = [], registers = [] }
+rect_deflate = { frame = [], registers = [] }
 region_entry_clear = { frame = [], registers = [] }
 region_entry_construct = { frame = [], registers = [] }
 region_entry_delete = { frame = [], registers = [] }

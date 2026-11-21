@@ -19,13 +19,12 @@
 #include "civ3/override.h"
 #include "civ3/ui/player_setup.h"
 #include "civ3/ui/map_renderer.h"
+#include "civ3/ui/palace_view.h"
 
 CIV3_HAND_WRITTEN(deferred_delete);
 CIV3_HAND_WRITTEN(id_list_clear);
 CIV3_HAND_WRITTEN(main_screen_select_unit);
 CIV3_HAND_WRITTEN(main_screen_reset_units);
-CIV3_RECOMPILED(palace_reset);
-CIV3_RECOMPILED(palace_view_reset);
 CIV3_HAND_WRITTEN(history_clear);
 CIV3_HAND_WRITTEN(game_reset_wonder_arrays);
 CIV3_HAND_WRITTEN(game_reset_tech_array);
@@ -343,8 +342,8 @@ void reset(Cpu& c) {
 		tile_units.slots()[u32(i)].next_free() = -1;
 		tile_units.slots()[u32(i)].item() = 0;
 	}
-	for (uint32_t p = globals::palaces; p < globals::palaces + palaces_size; p += palace_size) call_method(c, civ3_palace_reset, p);
-	call_method(c, civ3_palace_view_reset, globals::palace_view);
+	for (uint32_t p = globals::palaces; p < globals::palaces + palaces_size; p += palace_size) direct<palaces::reset>(c, Palace(c, p));
+	direct<ui::palace_view_reset>(c, PalaceView(c, globals::palace_view));
 	call_method(c, civ3_history_clear, globals::history);
 	empty(c, IdList(c, globals::city_list));
 	empty(c, IdList(c, globals::colony_list));

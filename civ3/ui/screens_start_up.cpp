@@ -128,9 +128,9 @@ void palace_view_init(rc::Cpu& c, PalaceView self) {
 		palace.levels_to_build() = 0;
 		palace.built() = 0;
 	}
-	self.unknown_343c() = 0;
+	self.most_parts() = 0;
 	self.style() = -1;
-	self.unknown_3440() = -1;
+	self.hover() = -1;
 }
 
 bool demographics_init(rc::Cpu&, Demographics self) {

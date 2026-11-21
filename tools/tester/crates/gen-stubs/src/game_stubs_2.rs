@@ -183,12 +183,16 @@ fn game_stubs_2_1(t: &mut Tables) {
     t.game("text_open", g(2, rl(&["ret"])).game());
     // At the end, an empty line and none.
     // Without a script's lines, none.
+    // A line read puts the global reader's field reader at its start (its `next`, TextReader's 0x20c), as the
+    // game's read does (text_reader_read_line), for the fields read from it after (text_read_field's).
+    let reader_next = civ3_gen::harness::game_place(0x00cad530 + 0x20c);
     t.game("text_read_line", g(0, rl(&[&format!("cmp dword ptr [{TEXT_LINES:#x}], 0"), "je 5f", "xor eax, eax",
         &format!("cmp dword ptr [{TEXT_LEFT:#x}], 0"), "je 6f", &format!("dec dword ptr [{TEXT_LEFT:#x}]"),
         "push esi", "push edi", &format!("mov esi, dword ptr [{TEXT_LINES:#x}]"),
         &format!("mov edi, dword ptr [{TEXT_LINE_AT:#x}]"), "4:", "mov al, byte ptr [esi]", "mov byte ptr [edi], al",
         "inc esi", "inc edi", "test al, al", "jnz 4b", &format!("mov dword ptr [{TEXT_LINES:#x}], esi"), "pop edi",
-        "pop esi", &format!("mov eax, dword ptr [{TEXT_LINE_AT:#x}]"), "ret", "6:", "push ecx",
+        "pop esi", &format!("mov eax, dword ptr [{TEXT_LINE_AT:#x}]"), &format!("mov dword ptr [{reader_next:#x}], eax"),
+        "ret", "6:", "push ecx",
         &format!("mov ecx, dword ptr [{TEXT_LINE_AT:#x}]"), "mov byte ptr [ecx], 0", "pop ecx", "ret", "5:",
         "xor eax, eax", "ret"])).game());
     t.game("text_close", g(0, rl(&["ret"])).game());

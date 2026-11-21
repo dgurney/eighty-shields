@@ -24,6 +24,7 @@
 #include <cstring>
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/animator.h"
+#include "civ3/ui/palace_view.h"
 #include "civ3/ui/victory_status.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -69,7 +70,6 @@ CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_RECOMPILED(units_control_toggle);
 CIV3_HAND_WRITTEN(advisors_open);
 CIV3_HAND_WRITTEN(wonders_screen_show);
-CIV3_RECOMPILED(palace_view_show);
 CIV3_HAND_WRITTEN(spaceship_screen_update);
 CIV3_HAND_WRITTEN(demographics_show);
 CIV3_HAND_WRITTEN(main_gui_close);
@@ -1470,8 +1470,8 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		case 0x77: direct_at<victory_status_show>(c, depth, VictoryStatus(c, globals::victory_status)); return 1;
 		case 0x78:
 			if (rc::rd8(c.mem, globals::game_setup_unknown_1a72)) return 1;
-			method_at(c, depth, civ3_palace_view_show, globals::palace_view,
-			          {globals::palaces + 0xb0 * u32(self.screen_player())});
+			direct_at<palace_view_show>(c, depth, PalaceView(c, globals::palace_view),
+			                            Palace(c, globals::palaces + 0xb0 * u32(self.screen_player())));
 			return 1;
 		case 0x79: method_at(c, depth, civ3_spaceship_screen_update, globals::spaceship_screen, {0}); return 1;
 		default: method_at(c, depth, civ3_demographics_show, globals::demographics); return 1;

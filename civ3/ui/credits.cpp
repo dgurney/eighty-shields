@@ -1,20 +1,98 @@
 // The credits' screen (civ3/include/civ3/ui/credits.h): its loaded parts
-// let go of.
+// let go of, its frames, its input and its end.
 
 #include "civ3/override.h"
 #include "civ3/ui/credits.h"
+
+#include "platform/input.h"
+#include "platform/timer.h"
+#include "civ3/crt/runtime.h"
+#include "civ3/ui/game_popup.h"
+
+#include <cstring>
 
 CIV3_HAND_WRITTEN(free);
 CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(credits_entry_destruct);
+CIV3_HAND_WRITTEN(font_get);
+CIV3_HAND_WRITTEN(surface_set_font);
+CIV3_HAND_WRITTEN(surface_set_style0);
+CIV3_HAND_WRITTEN(surface_set_clip);
+CIV3_HAND_WRITTEN(surface_line_height);
+CIV3_HAND_WRITTEN(surface_draw_text_centered);
+CIV3_HAND_WRITTEN(surface_draw_text_centered_at_with_font);
+CIV3_HAND_WRITTEN(sprite_draw);
+CIV3_HAND_WRITTEN(sprite_draw_direct);
+CIV3_HAND_WRITTEN(sprite_draw_tinted);
+CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(form_clear);
+CIV3_HAND_WRITTEN(form_reset);
+CIV3_HAND_WRITTEN(form_destruct);
+CIV3_HAND_WRITTEN(timer_destruct);
+CIV3_HAND_WRITTEN(surface_destruct);
+CIV3_HAND_WRITTEN(credits_destruct);
+CIV3_HAND_WRITTEN(credits_delete);
 
 namespace civ3::ui {
 
 namespace {
 
 constexpr uint32_t entry_next = 0xac, entry_sprite = 0x80;
-constexpr int32_t first_top = 0x54;
+constexpr int32_t first_scrolled = 0x54;
+
+uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+// The stages (Credits::stage).
+enum Stage : int32_t {
+	pictures = 1,
+	scroll_start = 2,
+	scroll = 3,
+	background_fade = 4,
+};
+// The screen's size, which the scroll is laid out in.
+constexpr int32_t screen_w = 0x400, screen_h = 0x300;
+// The pictures' stage: its wait before the first entry, each entry's time
+// and its fade's (all ms), and where each side's picture and lines are.
+constexpr int32_t first_wait = 0x800, entry_time = 0x1400, fade_time = 0x800, crossfade_end = 0x1c00;
+constexpr int32_t left_x = 0x8b, left_y = 0x78, right_x = 0x2a7, right_y = 0x199;
+// The lines: the first at the far side's x, and its two lines' y.
+constexpr int32_t text_left_x = 0x153, text_right_x = 0x2a7;
+constexpr int32_t text_y = 0xb4, text_second_y = 0xe6, text_side_step = 0x121;
+// The fonts: the scroll's, an entry's first line's and its second's
+// (font_get's sizes).
+constexpr uint32_t scroll_font = 0x18, first_font = 0x24, second_font = 0x14;
+// The fade's step (ms) and its share's step; the whole share.
+constexpr uint32_t step_ms = 0x50;
+constexpr double fade_step = 0.0625, opaque = 1.0;
+// A share of the fade by the ms (1/2048), the grey's level by them
+// (255/2048), and its level by a share.
+constexpr double per_ms = 0.00048828125, grey_per_ms = 0.12451171875, grey_per_share = 255.0;
+// The grey's levels too dark to draw the lines in.
+constexpr uint8_t darkest = 0xf;
+// The scroll's clip: the screen but 0x32 at the left and 0x34 at the right.
+constexpr int32_t clip_left = 0x32, clip_right = 0x3cc;
+// White, and the empty grey, in RGB555 (map_view_draw.cpp's note on jgl's
+// IsRGB565, which the original asks and these colours take its 0 for; the
+// clear's black it pushes whatever the answer, 0x004f85b5).
+constexpr uint32_t white = 0x80007fffu, black = 0x80000000u;
+constexpr uint32_t none = 0xffffffffu;
+// The sprites' indexes of the lines' logos (Credits::sprites).
+constexpr uint32_t bink_logo = 1, mss_logo = 2;
+
+// A grey of `level` (0 to 255) in RGB555.
+uint32_t grey(uint8_t level) {
+	const uint32_t v = level >> 3;
+	return 0x80000000u | v << 10 | v << 5 | v;
+}
+
+// A float's bits, as the original pushes a float argument.
+uint32_t float_bits(double v) {
+	const float f = static_cast<float>(v);
+	uint32_t bits;
+	std::memcpy(&bits, &f, sizeof bits); // raw: a host float
+	return bits;
+}
 
 } // namespace
 
@@ -39,7 +117,198 @@ void credits_free(rc::Cpu& c, Credits self) {
 		call_at(c, depth, civ3_operator_delete, {entry});
 	}
 	self.count() = 0;
-	self.top() = first_top;
+	self.scrolled() = first_scrolled;
+}
+
+void credits_draw(rc::Cpu& c, Credits self) {
+	// Its local that the original passes on: the scroll's clip.
+	constexpr uint32_t depth = 0x3c;
+	const uint32_t clip = c.esp - 0x10;
+	const uint32_t surface = self.addr + Form::surface_at;
+	const auto now = [&] { return platform_at<platform::timer::milliseconds>(c, depth); };
+	const auto font = [&](uint32_t size) { return call_at(c, depth, civ3_font_get, {size, 0, 0}); };
+	const auto colour = [&](uint32_t value) { method_at(c, depth, civ3_surface_set_style0, surface, {value, none, 2, 2}); };
+	// A share or a level of the grey, by an int of ms as the original loads
+	// it (fild) and its constant's product, as the x87 rounds it.
+	const auto times = [&](int32_t ms, double by) { return rc::fop(c, static_cast<double>(ms), by, '*'); };
+	const auto level = [&](double v) {
+		rc::fpush(c, v);
+		return static_cast<uint8_t>(direct_at<crt::_ftol>(c, depth));
+	};
+	const auto sprite = [&](uint32_t k) { return Sprite(c, self.sprites()[k].get()); };
+	const auto centred_x = [&](const Sprite& s) { return (screen_w - s.trimmed_width()) / 2; };
+
+	method_at(c, depth, civ3_surface_set_font, surface, {font(scroll_font), 0, 0, 0});
+	colour(white);
+	if (self.stage() == scroll) method_at(c, depth, civ3_sprite_draw, self.sprite_1498().addr, {surface, 0, 0, 0});
+	// The first line shown and its y: those scrolled off the top gone.
+	int32_t y = screen_h - self.scrolled();
+	const int32_t line_height = self.line_height();
+	int32_t first = 0;
+	if (y <= static_cast<int32_t>(0u - u32(line_height))) {
+		if (line_height == 0) divide_error(c, "credits_draw");
+		first = static_cast<int32_t>(0u - u32(y / line_height));
+		y %= line_height;
+	}
+
+	if (self.stage() == pictures) {
+		method_at(c, depth, civ3_sprite_draw, self.sprite_1498().addr, {surface, 0, 0, 0});
+		const auto end_pictures = [&] {
+			self.stage() = scroll_start;
+			self.started() = now();
+		};
+		if (now() - self.started() <= u32(first_wait)) return;
+		uint32_t entry = self.entries();
+		for (int32_t n = self.entry_shown(); n != 0; --n) {
+			if (!entry) return end_pictures();
+			entry = rc::rd32(c.mem, entry + Credits::entry_next);
+		}
+		if (!entry) return end_pictures();
+		int32_t shown = self.entry_shown();
+		int32_t t = static_cast<int32_t>(now() + (0u - u32(first_wait) - u32(shown) * u32(entry_time) - self.started()));
+		if (t > crossfade_end) {
+			entry = rc::rd32(c.mem, entry + Credits::entry_next);
+			t -= entry_time;
+			self.entry_shown() = shown + 1;
+		}
+		if (!entry) return end_pictures();
+		const auto odd = [&] { return (self.entry_shown() & 1) != 0; };
+		// An entry's two lines at its side's place (`near` for the side of
+		// the entry shown, else the other).
+		const auto lines = [&](uint32_t e, bool near) {
+			// The lines go at the left beside a picture at the right.
+			const bool left = odd() == near;
+			const int32_t x = left ? text_left_x : text_right_x;
+			const uint32_t first_line_font = font(first_font);
+			if (e)
+				method_at(c, depth, civ3_surface_draw_text_centered_at_with_font, surface,
+				          {first_line_font, e, u32(x), u32(text_y + (left ? text_side_step : 0)), u32(static_cast<int32_t>(std::strlen(ptr(c, e))))});
+			const bool second_left = odd() == near;
+			const int32_t second_x = second_left ? text_left_x : text_right_x;
+			const uint32_t second = font(second_font);
+			const uint32_t line = e + Credits::entry_second_line;
+			if (!line) return;
+			method_at(c, depth, civ3_surface_draw_text_centered_at_with_font, surface,
+			          {second, line, u32(second_x), u32(text_second_y + (second_left ? text_side_step : 0)),
+			           u32(static_cast<int32_t>(std::strlen(ptr(c, line))))});
+		};
+		const auto side_x = [&](bool right) { return right ? right_x : left_x; };
+		const auto side_y = [&](bool right) { return right ? right_y : left_y; };
+		if (t < fade_time) {
+			// Faded in, at the left whichever entry it is.
+			method_at(c, depth, civ3_sprite_draw_tinted, entry + Credits::entry_sprite,
+			          {surface, u32(left_x), u32(left_y), float_bits(times(t, per_ms)), 0, 0});
+			const uint8_t g = level(times(t, grey_per_ms));
+			if (g <= darkest) return;
+			colour(grey(g));
+			lines(entry, true);
+			return;
+		}
+		if (t < entry_time) {
+			method_at(c, depth, civ3_sprite_draw, entry + Credits::entry_sprite, {surface, u32(side_x(odd())), u32(side_y(odd())), 0});
+			lines(entry, true);
+			return;
+		}
+		// The crossfade: this one out, the next in at the other side.
+		const int32_t left_ms = crossfade_end - t;
+		const double out = times(left_ms, per_ms);
+		method_at(c, depth, civ3_sprite_draw_tinted, entry + Credits::entry_sprite,
+		          {surface, u32(side_x(odd())), u32(side_y(odd())), float_bits(out), 0, 0});
+		const uint8_t g = level(times(left_ms, grey_per_ms));
+		if (g > darkest) {
+			colour(grey(g));
+			lines(entry, true);
+		}
+		const uint32_t next = rc::rd32(c.mem, entry + Credits::entry_next);
+		if (!next) return;
+		method_at(c, depth, civ3_sprite_draw_tinted, next + Credits::entry_sprite,
+		          {surface, u32(side_x(!odd())), u32(side_y(!odd())), float_bits(times(t - entry_time, per_ms)), 0, 0});
+		const uint8_t g2 = level(rc::fop(c, rc::fop(c, opaque, out, '-'), grey_per_share, '*'));
+		if (g2 <= darkest) return;
+		colour(grey(g2));
+		lines(rc::rd32(c.mem, entry + Credits::entry_next), false);
+		return;
+	}
+	if (self.stage() == scroll_start) {
+		method_at(c, depth, civ3_sprite_draw, self.sprite_1498().addr, {surface, 0, 0, 0});
+		self.stage() = scroll;
+		self.started() = now();
+		self.scrolled() = first_scrolled;
+		return;
+	}
+	if (first < self.count()) {
+		for (const auto& [k, v] : {std::pair{0u, clip_left}, std::pair{1u, 0}, std::pair{2u, clip_right}, std::pair{3u, screen_h}})
+			rc::wr32(c.mem, clip + 4 * k, u32(v));
+		method_at(c, depth, civ3_surface_set_clip, surface, {clip});
+		for (int32_t line = first; y < screen_h; ++line) {
+			if (line >= self.count() || line < 0) break;
+			const auto text = [&] { return static_cast<uint32_t>(self.stack()[u32(line)].get()); };
+			const auto is = [&](const char* s) { return std::strcmp(ptr(c, text()), s) == 0; };
+			if (rc::rd8(c.mem, text()) && !is("$bink") && !is("$mss") && text())
+				method_at(c, depth, civ3_surface_draw_text_centered, surface,
+				          {text(), 0, u32(y), u32(screen_w), u32(static_cast<int32_t>(std::strlen(ptr(c, text()))))});
+			if (rc::rd8(c.mem, text()) && is("$bink"))
+				method_at(c, depth, civ3_sprite_draw_direct, sprite(bink_logo).addr, {surface, u32(centred_x(sprite(bink_logo))), u32(y), 0});
+			if (rc::rd8(c.mem, text()) && is("$mss"))
+				method_at(c, depth, civ3_sprite_draw, sprite(mss_logo).addr, {surface, u32(centred_x(sprite(mss_logo))), u32(y), 0});
+			y += self.line_height();
+		}
+		if (const uint32_t jgl = Surface(c, surface).jgl_surface()) virtual_at(c, depth, jgl, jgl_surface::reset_clip);
+		return;
+	}
+	// Every line has gone up: the pointer hidden, the button closed, and the
+	// background faded out. The original's stages 5 to 7 after it (the fourth
+	// sprite faded in, held and faded out, 0x004f8617 to 0x004f87ec) are left
+	// out, as no state reaches them: the stage is set only to 0 and 1 by
+	// credits_run (0x004f8a2b, 0x004f8a55), 2 to 4 here (0x004f84bb,
+	// 0x004f84f0, 0x004f8556) and 6 and 7 in those stages (0x004f86bd,
+	// 0x004f86f1), never to 5; the object is the global credits, whose
+	// address only 0x004f7471, 0x004f7491 and 0x0055057a take. Nor does
+	// anything make the fourth sprite (0x004f755a and credits_free set it
+	// to none), which they would draw.
+	while (platform_at<platform::input::show_cursor>(c, depth, false) >= 0) {
+	}
+	if (method_at(c, depth, civ3_window_shown, self.button_59c().addr)) virtual_at(c, depth, self.button_59c().addr, Window::close);
+	if (self.stage() == scroll) {
+		self.stage() = background_fade;
+		self.step_time() = now();
+		return;
+	}
+	if (self.stage() != background_fade) return;
+	if (now() - self.step_time() <= step_ms) return;
+	// The share compared with the last step's, as the original's fcomp sets
+	// the x87's condition codes.
+	const double alpha = static_cast<double>(self.alpha().get());
+	rc::fcom(c, alpha, fade_step);
+	if (alpha == fade_step) {
+		self.alpha() = 0.0f;
+		self.done() = 1;
+		return;
+	}
+	method_at(c, depth, civ3_form_clear, self.addr, {black});
+	method_at(c, depth, civ3_sprite_draw_tinted, self.sprite_1498().addr,
+	          {surface, 0, 0, rc::rd32(c.mem, self.alpha().addr), 0, 0});
+	self.alpha() = static_cast<float>(rc::fop(c, static_cast<double>(self.alpha().get()), fade_step, '-'));
+	self.step_time() = now();
+}
+
+void credits_paint(rc::Cpu& c, Credits self) {
+	if (!self.stage()) return;
+	const int32_t h = static_cast<int32_t>(method_at(c, 4, civ3_surface_line_height, self.addr + Form::surface_at));
+	self.scrolled() = self.scrolled() + h / 8;
+	// The original's tail jump, from its entry esp.
+	direct<credits_draw>(c, self);
+}
+
+uint32_t credits_key(rc::Cpu&, Credits self, int32_t, int32_t key) {
+	constexpr int32_t escape = 0x1b, enter = 0xd;
+	if (key == escape || key == enter) self.done() = 1;
+	return 1;
+}
+
+uint32_t credits_command(rc::Cpu&, Credits self, int32_t id) {
+	if (id == 0) self.done() = 1;
+	return u32(id);
 }
 
 void credits_entry_destruct(rc::Cpu& c, uint32_t entry) {
@@ -52,3 +321,37 @@ void credits_entry_destruct(rc::Cpu& c, uint32_t entry) {
 
 CIV3_ADAPTER(credits_free, civ3::ui::credits_free);
 CIV3_ADAPTER(credits_entry_destruct, civ3::ui::credits_entry_destruct);
+CIV3_ADAPTER(credits_draw, civ3::ui::credits_draw);
+CIV3_ADAPTER(credits_paint, civ3::ui::credits_paint);
+CIV3_ADAPTER(credits_key, civ3::ui::credits_key);
+CIV3_ADAPTER(credits_command, civ3::ui::credits_command);
+
+// Its destructor (0x004f8b20): its vtables, its form reset, then its
+// members' destructors, the last first, its buttons' and its sprite's
+// inlined.
+CIV3_THISCALL(credits_destruct, 0) {
+	const civ3::Credits self(c, c.ecx);
+	self.form().window().vtable() = civ3::globals::credits_vtable;
+	self.form().surface().vtable() = civ3::globals::credits_part_vtable;
+	civ3::call_method(c, civ3_form_reset, self.addr);
+	civ3::call_method(c, civ3_timer_destruct, self.addr + offsetof(civ3::CreditsLayout, timer));
+	civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, 0, self.button_1cf4());
+	civ3::call_method(c, civ3_surface_destruct, self.surface_1a3c().addr);
+	civ3::call_method(c, civ3_form_destruct, self.form_14c4().addr);
+	self.sprite_1498().vtable() = civ3::globals::sprite_vtable;
+	civ3::call_method(c, civ3_sprite_release, self.sprite_1498().addr);
+	civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, 0, self.button_59c());
+	return civ3::call_method(c, civ3_form_destruct, self.addr);
+}
+
+// Its scalar deleting destructor, slot 0 of its vtable, and the same from its
+// surface's (slot 0xc), which `this` 0x274 into the form is.
+CIV3_THISCALL(credits_delete, 1) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_credits_destruct, self);
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self));
+	return self;
+}
+CIV3_THISCALL(credits_delete_from_surface, 1) {
+	return civ3::call_method(c, civ3_credits_delete, c.ecx - civ3::Form::surface_at, {A(0)});
+}

@@ -214,9 +214,9 @@ void add_levels(Cpu& c, Palace self, int32_t player) {
 void draw_choices(rc::Cpu& c, PalaceView self) {
 	constexpr uint32_t depth = 0x1c;
 	const int32_t sw = Field<int32_t>(c.mem, globals::screen_width), sh = Field<int32_t>(c.mem, globals::screen_height);
-	const int32_t ox = (sw - self.width()) / 2, oy = (sh - self.height()) / 2;
+	const int32_t ox = (sw - self.picture().width()) / 2, oy = (sh - self.picture().height()) / 2;
 	if (!Palace(c, self.palace()).levels_to_build()) return;
-	const uint32_t surface = self.addr + offsetof(PalaceViewLayout, surface);
+	const uint32_t surface = self.surface().addr;
 	method_at(c, depth, civ3_surface_fill, surface, {0, 0, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0xff});
 	const auto of_style = [&](uint32_t at) {
 		return rc::rd32(c.mem, self.addr + at + 4 * static_cast<uint32_t>(self.style().get()));

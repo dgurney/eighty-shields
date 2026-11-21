@@ -32,15 +32,13 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/ui/palace_view.h"
 
 CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_HAND_WRITTEN(map_sea_direction);
 CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_HAND_WRITTEN(player_advance_research);
 CIV3_HAND_WRITTEN(culture_add_turn);
-CIV3_RECOMPILED(palace_can_upgrade);
-CIV3_RECOMPILED(palace_upgrade);
-CIV3_RECOMPILED(palace_view_show);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_RECOMPILED(player_in_game);
@@ -230,15 +228,15 @@ void destruct_popup(Cpu& c, uint32_t popup) {
 void palace_popup(Cpu& c, const Player& p, uint32_t palace) {
 	const uint32_t popup = c.esp - popup_at;
 	civ3::call_at(c, depth, civ3_play_sound_effect, {sound_palace});
-	civ3::method_at(c, depth, civ3_palace_upgrade, palace);
+	civ3::direct_at<civ3::palaces::upgrade>(c, depth, civ3::Palace(c, palace));
 	civ3::ui::construct_game_popup(c, depth, civ3::GamePopup(c, popup));
 	c.ecx = popup;
 	civ3::call_indirect_at(c, depth, Field<uint32_t>(c.mem, civ3::globals::popup_vtable + civ3::Popup::text_slot),
 	                       {civ3::globals::script_path, civ3::globals::str_palace_view_upgrade, none, 0,
 	                        popup_flags_palace, 0});
 	if (civ3::method_at(c, depth, civ3_popup_show, popup, {0, 0}) == 0)
-		civ3::method_at(c, depth, civ3_palace_view_show, civ3::globals::palace_view,
-		                {civ3::globals::palaces + u32(p.id()) * palace_size});
+		civ3::direct_at<civ3::ui::palace_view_show>(c, depth, civ3::PalaceView(c, civ3::globals::palace_view),
+		                                           civ3::Palace(c, civ3::globals::palaces + u32(p.id()) * palace_size));
 	Field<uint8_t>(c.mem, civ3::globals::map_redraw) = 1;
 	destruct_popup(c, popup);
 }
@@ -373,7 +371,7 @@ void do_production_phase(rc::Cpu& c, Player p) {
 	}
 	direct_at<limit_rates>(c, depth, p);
 	direct_at<palaces::add_levels>(c, depth, Palace(c, globals::palaces + u32(p.id()) * palace_size), p.id());
-	if (static_cast<uint8_t>(method_at(c, depth, civ3_palace_can_upgrade, globals::palaces + u32(p.id()) * palace_size)) &&
+	if (direct_at<palaces::can_upgrade>(c, depth, Palace(c, globals::palaces + u32(p.id()) * palace_size)) &&
 	    p.id() == screen_player(c) && !multiplayer(c) && the_scenario(c).game_setup().unknown_1a72() == 0) {
 		palace_popup(c, p, globals::palaces + u32(p.id()) * palace_size);
 	}

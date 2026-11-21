@@ -180,7 +180,7 @@ civ3/ui/main_screen_view.cpp 1
 civ3/ui/map_messages.cpp 4
 civ3/ui/map_renderer.cpp 20
 civ3/ui/map_view.cpp 5
-civ3/ui/map_view_draw.cpp 4
+civ3/ui/map_view_draw.cpp 2
 civ3/ui/menu_bar.cpp 1
 civ3/ui/message_log.cpp 3
 civ3/ui/name_list.cpp 8

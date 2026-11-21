@@ -601,7 +601,13 @@ players_gold_rest = { address = 0x00a52ee0 }
 players_unknown_e30 = { address = 0x00a53cc8, size = 0x80 }
 mp_game_type = { address = 0x00990390 }
 palaces = { address = 0x00b71288, size = 0x1600 }
-palace_view = { address = 0x00b6de38 }
+palace_view = { address = 0x00b6de38, size = 0x344c }
+palace_view_vtable = { address = 0x0066e0f8 }
+palace_view_part_vtable = { address = 0x0066e0e4 }
+str_palace_view_txt = { address = 0x0072cf28, size = 20 }
+str_pv_sprite_xlocs = { address = 0x0072ce58, size = 16 }
+str_pv_sprite_ylocs = { address = 0x0072ce48, size = 16 }
+str_palace_instructions = { address = 0x0072cfb8, size = 20 }
 str_summary_end_golden_age = { address = 0x0072ca0c, size = 23 }
 str_palace_view_upgrade = { address = 0x0072c9f8, size = 20 }
 str_summary_low_treasury = { address = 0x0072c9e0, size = 21 }
@@ -7419,13 +7425,32 @@ recompiled = true
 address = 0x00471700
 recompiled = true
 
+# Its one caller, the main interface's button of the navigator (0x00557990), toggles its navigator.
 [navigator_toggle]
 address = 0x00579f00
-recompiled = true
+args = ["ecx=map-view-drawn"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
 
+# Its callers: the main interface's navigator (main_gui_draw_navigator, 0x00553725, and its button,
+# 0x005579f0) and the replay's map view (0x0058e3a8, 0x0058e77a, 0x0058fdd6); map-view-drawn's comment
+# has what they pass.
 [map_view_draw]
 address = 0x0057ad70
-recompiled = true
+args = ["ecx=map-view-drawn", "map-view-target", "map-view-box", "map-view-draw-flags"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "al"
+level = "native"
+
+# Its one caller, map_view_draw (0x0057af6e), draws the navigator's box but for the replay's view.
+[map_view_draw_view_box]
+address = 0x00579fb0
+args = ["ecx=map-view-drawn"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
 
 [window_redraw_rect]
 address = 0x006025a0
@@ -15341,15 +15366,78 @@ level = "native"
 
 [palace_can_upgrade]
 address = 0x0057cd30
-recompiled = true
+args = ["ecx=palace"]
+globals = { "palace_view+0x343c" = "palace-view-places" }
+returns = "al"
+level = "native"
 
 [palace_upgrade]
 address = 0x0057cd10
-recompiled = true
+args = ["ecx=palace"]
+returns = "none"
+level = "native"
 
+# Its callers pass the palace view and the screen player's palace (the palace's upgrade, player_production.cpp;
+# the main screen's key and the main interface's button, main_screen.cpp and main_gui.cpp; 0x0046a3e0).
 [palace_view_show]
 address = 0x0057c8a0
-recompiled = true
+args = ["ecx=palace-view-unloaded", "palace-view-palace"]
+globals = { map = "map-world", multiplayer_state = "enum:7", jgl = "object:jgl_is_rgb565@0xb4,jgl_hwnd@0x20" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+# The palace view's load, unload, paint and input (civ3/ui/palace_view.cpp,
+# tools/tester/crates/gen-ui/src/palace_view.rs).
+[palace_view_load]
+address = 0x0057b550
+args = ["ecx=palace-view-unloaded"]
+level = "native"
+
+[palace_view_unload]
+address = 0x0057bff0
+args = ["ecx=palace-view-loaded"]
+returns = "none"
+level = "native"
+
+[palace_view_paint]
+address = 0x0057c0d0
+args = ["ecx=palace-view-loaded"]
+globals = { map = "map-world", jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[palace_view_hover]
+address = 0x0057ca80
+args = ["ecx=palace-view-loaded", "palace-view-x", "palace-view-y"]
+returns = "none"
+level = "native"
+
+[palace_view_click]
+address = 0x0057c990
+args = ["ecx=palace-view-loaded", "palace-view-x", "palace-view-y"]
+globals = { multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[palace_view_key]
+address = 0x0057c7c0
+args = ["ecx=palace-view-loaded", "screen-key-char", "key-code"]
+level = "native"
+
+[palace_view_command]
+address = 0x0057c750
+args = ["ecx=palace-view-loaded", "palace-view-button"]
+returns = "none"
+level = "native"
+
+# Its one caller, palace_view_click (0x0057ca4c), sends the screen player's palace.
+[mp_send_palace]
+address = 0x00475830
+args = ["ecx=palace-network", "palace-network-player", "palace-network-achievements", "palace-network-parts", "palace-network-offered", "palace-network-built-levels", "palace-network-built"]
+returns = "none"
+level = "native"
 
 # whether a player is in the game; its cities' gold and corruption; and
 # the gold it pays the others a turn.
@@ -21574,11 +21662,15 @@ level = "native"
 
 [palace_reset]
 address = 0x0057cd70
-recompiled = true
+args = ["ecx=palace"]
+returns = "none"
+level = "native"
 
 [palace_view_reset]
 address = 0x0057b540
-recompiled = true
+args = ["ecx=palace-view-unloaded"]
+returns = "none"
+level = "native"
 
 [history_clear]
 address = 0x00542020
@@ -35875,6 +35967,12 @@ address = 0x004ac3f0
 args = ["ecx=pointer"]
 level = "readable"
 
+[dataio_only_delete]
+address = 0x004ac3d0
+args = ["ecx=end-object", "end-flags"]
+returns = "eax"
+level = "readable"
+
 [remark_groups_initialize]
 address = 0x0058a870
 args = []
@@ -36750,11 +36848,39 @@ level = "readable"
 
 [palace_view_construct]
 address = 0x0057b2c0
-recompiled = true
+args = ["ecx=static-object:palace_view:0x344c"]
+returns = "eax"
+level = "readable"
 
 [palace_view_destroy]
 address = 0x0057b2b0
-recompiled = true
+args = []
+globals = { palace_view = "image", jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+[palace_view_destruct]
+address = 0x0057b3a0
+args = ["ecx=end-object"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+# Its vtable's slot 0, the scalar deleting destructor, and the surface
+# part's slot 0xc, which goes to it.
+[palace_view_delete]
+address = 0x0057b380
+args = ["ecx=end-object", "end-flags"]
+globals = { jgl = "drawing-jgl" }
+returns = "eax"
+level = "readable"
+
+[palace_view_delete_from_surface]
+address = 0x0057d7d0
+args = ["ecx=end-object", "end-flags"]
+globals = { jgl = "drawing-jgl" }
+returns = "eax"
+level = "readable"
 
 [replay_screen_initialize]
 address = 0x0058c460
@@ -38449,7 +38575,51 @@ level = "native"
 
 [credits_destruct]
 address = 0x004f8b20
-recompiled = true
+args = ["ecx=end-object"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+# Its vtable's slot 0, the scalar deleting destructor, and the surface
+# part's slot 0xc, which goes to it.
+[credits_delete]
+address = 0x004f8c30
+args = ["ecx=end-object", "end-flags"]
+globals = { jgl = "drawing-jgl" }
+returns = "eax"
+level = "readable"
+
+[credits_delete_from_surface]
+address = 0x004f8b10
+args = ["ecx=end-object", "end-flags"]
+globals = { jgl = "drawing-jgl" }
+returns = "eax"
+level = "readable"
+
+# The credits' frames and input (civ3/ui/credits.cpp, tools/tester/crates/gen-ui/src/credits_draw.rs).
+[credits_draw]
+address = 0x004f7d80
+args = ["ecx=credits-shown"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[credits_paint]
+address = 0x004f89c0
+args = ["ecx=credits-shown"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[credits_key]
+address = 0x004f8970
+args = ["ecx=credits-shown", "screen-key-char", "credits-key"]
+level = "native"
+
+[credits_command]
+address = 0x004f89a0
+args = ["ecx=credits-shown", "credits-button"]
+level = "native"
 
 [command_button_construct]
 address = 0x00558c10
@@ -39430,6 +39600,11 @@ address = 0x004123c0
 args = []
 level = "readable"
 
+[method_one_second]
+address = 0x0059fd60
+args = []
+level = "readable"
+
 [method_one_2]
 address = 0x00414f20
 args = ["int32", "int32"]
@@ -40006,10 +40181,14 @@ returns = "eax"
 level = "native"
 
 # The rectangle shrunk by (dx, dy) on each side, which map_view_lay_out
-# calls on the main interface's navigator rectangle.
+# and main_gui_draw_navigator call on the main interface's navigator
+# rectangle: both pass 0x1a and 0xc (0x00553530, 0x00553534, 0x00553564,
+# 0x00553566 and map_view_lay_out's two calls).
 [rect_deflate]
 address = 0x00553780
-recompiled = true
+args = ["engine-rect", "rect-deflate-dx", "rect-deflate-dy"]
+returns = "none"
+level = "native"
 
 [map_view_click]
 address = 0x0057af90

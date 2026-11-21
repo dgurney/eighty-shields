@@ -24,6 +24,17 @@
 //! - map-view-unlaid: a map view-world's view as its constructor leaves it (no points, no records) or an
 //!   earlier lay-out (its records new[]'s), for map_view_lay_out; map-view-record, one of a map-view-world's
 //!   tile records; lay-out-width and lay-out-height, the sizes its callers pass, in their pairs;
+//! - map-view-drawn: a map-view-world's view as map_view_lay_out and the draws before leave it for
+//!   map_view_draw: its size from its box's by the map's shape, its place, its terrain or territory shown, laid out
+//!   since its last draw or not, and its target the main interface's surface (map-view-target's); with the main
+//!   screen's list of tiles to redraw (map_list), of places on the map, its view's tiles (screen_tile_left to
+//!   _bottom) and the game's debug bits (game+0x28);
+//! - map-view-target, map-view-box and map-view-draw-flags: what map_view_draw's callers pass: the main
+//!   interface's surface (or none, 0x005579e2) or the replay screen's, the navigator's or the replay's rectangle,
+//!   and 0 (main_gui_draw_navigator's paint, 0x0055371c), 1 (the navigator's button, 0x005579ea) or 0x11 (the
+//!   replay's, 0x0058e39e, 0x0058e774, 0x0058fdd0);
+//! - rect-deflate-dx, rect-deflate-dy: what rect_deflate's callers pass, 0x1a and 0xc (main_gui_draw_navigator's
+//!   0x00553530 to 0x00553566, map_view_lay_out's);
 //! - tile-px, tile-py: a tile's place on the surface that the renderer's slots draw it at, on a screen of
 //!   1024 by 768 or a tile past its edges (TILE_PX, TILE_PY);
 //! - city-hud: the main screen of the cities' boxes (map_view.cpp's main_screen_draw_city_hud) in a
@@ -945,17 +956,17 @@ fn lay_out_size(cx: &mut Cx, edge: Option<usize>) -> LayOutSize {
 /// A map view as its constructor (map_view_construct, 0x00577f80) and earlier lay-outs leave it for
 /// another (map-view-unlaid), or laid out (map-view-world).
 fn map_view_world(cx: &mut Cx) -> R<i64> {
-    map_view_of(cx, false, false)
+    map_view_of(cx, false, false, false)
 }
 
 /// A map view-world as the replay screen's view is (replay_screen.rs's replay-map-view): about the
 /// map's size, its tile's pixels of the replay's range, and each record's vector of room for its
 /// own points.
 pub(crate) fn replay_map_view(cx: &mut Cx) -> R<i64> {
-    map_view_of(cx, false, true)
+    map_view_of(cx, false, true, false)
 }
 
-fn map_view_of(cx: &mut Cx, unlaid: bool, replay: bool) -> R<i64> {
+fn map_view_of(cx: &mut Cx, unlaid: bool, replay: bool, even: bool) -> R<i64> {
     const SIZE: usize = 0xB18;
     if unlaid {
         // The lay-out allocates its points and records unchecked (operator_new's).
@@ -975,6 +986,8 @@ fn map_view_of(cx: &mut Cx, unlaid: bool, replay: bool) -> R<i64> {
     } else {
         (cx.rng.randrange(2, 9), cx.rng.randrange(2, 7))
     };
+    // A lay-out's width is even (0x005781ad): map-view-drawn's is.
+    let w = if even { w & !1 } else { w };
     let mut data = Sparse::new(SIZE);
     for at in [0x18usize, 0x2D0, 0x588, 0x858] {
         let pixels: Vec<u8> = (0..2 * w * h).map(|_| cx.rng.randrange_to(256) as u8).collect();
@@ -1049,6 +1062,87 @@ fn map_view_of(cx: &mut Cx, unlaid: bool, replay: bool) -> R<i64> {
     let shown = at + cx.rng.choice(&[0x2D0, 0x2D0, 0x2D0, 0x18, 0x588, 0x858]);
     data.put(4, &d(shown));
     cx.st.write_sparse(at, &data);
+    Ok(at)
+}
+
+/// The view's target surface (map-view-drawn's), which its box is drawn on and map-view-target mostly is.
+#[derive(Clone, Copy)]
+struct ViewTarget(i64);
+
+/// A drawing surface whose jgl surface also resets its clip (slot 0xc4), as the box's drawing asks.
+fn view_target(cx: &mut Cx) -> R<i64> {
+    let surface = civ3_gen_engine::drawing::value_int(cx, "drawing-surface-live", None)?;
+    let jgl = civ3_gen_units::read32(cx.st, surface + 4);
+    let slots = civ3_gen_engine::drawing::surface_slots_with(&[(0xC4, "drawing_ok0")]);
+    let t = table(cx, &slots)?;
+    cx.st.write(jgl, &d(t));
+    Ok(surface)
+}
+
+/// The values of the game's debug bits (limits.toml's g:game+0x28).
+const DEBUG_BITS: [i64; 8] = [0, 0, 0, 1, 2, 3, 0xC, 0xD];
+
+fn map_view_drawn(cx: &mut Cx) -> R<i64> {
+    let at = map_view_of(cx, false, false, true)?;
+    let m = world_map(cx, "map-view-drawn");
+    let (w, h) = (civ3_gen_units::read32(cx.st, at + 0xB10), civ3_gen_units::read32(cx.st, at + 0xB14));
+    // Its box as map_view_lay_out cut its size from it (0x0057818f to 0x005781b4): its height over the map's width
+    // over its height, whole, where that is above 1, its width over the height over the width where it is 0, and an
+    // odd width made one more.
+    let aspect = m.width / m.height;
+    let odd_below = i64::from(cx.rng.random() < 0.5);
+    let (box_w, box_h) = if aspect >= 1 {
+        let box_h = if aspect > 1 { h * aspect + cx.rng.randrange_to(aspect) } else { h };
+        (w - odd_below, box_h)
+    } else {
+        let q = m.height / m.width;
+        ((w - odd_below) * q + cx.rng.randrange_to(q), h)
+    };
+    cx.st.write(at + 0x84C, &words(&[aspect, box_w, box_h]));
+    // Its place on the target, as its last draw left it.
+    let (x, y) = (cx.rng.randrange(0, 300), cx.rng.randrange(0, 700));
+    cx.st.write(at + 8, &words(&[x, y, x + box_w, y + box_h]));
+    let target = view_target(cx)?;
+    cx.ctx.set(ViewTarget(target));
+    cx.st.write(at, &d(target));
+    // Its terrain or its territory, the one its toggle shows.
+    let shown = at + *cx.rng.choice_ref(&[0x2D0, 0x2D0, 0x18]);
+    cx.st.write(at + 4, &d(shown));
+    cx.st.write(at + 0xB18, &d(i64::from(cx.rng.random() < 0.7)));
+    // The main screen's tiles to redraw: places on the map, of an even x + y, as its tiles are.
+    let n = cx.rng.choice(&[0, 1, 3, 6]);
+    let mut bytes = Vec::new();
+    for _ in 0..n {
+        let ty = cx.rng.randrange_to(m.height);
+        let tx = (cx.rng.randrange_to(m.width) & !1) | (ty & 1);
+        let tx = if tx >= m.width { tx - 2 } else { tx };
+        bytes.extend_from_slice(&(tx as u16).to_le_bytes());
+        bytes.extend_from_slice(&(ty as u16).to_le_bytes());
+    }
+    let room = n + cx.rng.choice(&[0, 2]);
+    bytes.extend(std::iter::repeat_n(0xFFu8, 4 * (room - n) as usize));
+    let items = if room > 0 { place_bytes(cx, &bytes)? } else { 0 };
+    cx.st.write(cx.places["map_list"] + 4, &words(&[items, items + 4 * n, items + 4 * room]));
+    // The main screen's view: a few columns and rows around the map, past its edges where it wraps.
+    for (global, size) in [("screen_tile_left", m.width), ("screen_tile_top", m.height)] {
+        let lo = cx.rng.randrange(-3, size + 1);
+        let span = cx.rng.randrange(2, (size + 4).max(3));
+        let far = if global.ends_with("left") { "screen_tile_right" } else { "screen_tile_bottom" };
+        cx.st.write(cx.places[global], &d(lo));
+        cx.st.write(cx.places[far], &d(lo + span));
+    }
+    let bits = cx.rng.choice(&DEBUG_BITS);
+    cx.st.write(cx.places["game"] + 0x28, &d(bits));
+    if cx.ctx.function == "navigator_toggle" && cx.rng.random() < 0.15 {
+        // The surface it toggles to without its jgl surface, whose create failed for want of memory as its lay-out
+        // made it (map_view_make_surfaces' surface_init), on a view none of whose tiles is drawn yet (its drawn
+        // surface cleared to 0, map_view_update's surface_clear): nothing reads its pixels.
+        let other = if shown == at + 0x2D0 { 0x18 } else { 0x2D0 };
+        cx.st.write(at + other + 4, &d(0));
+        let drawn = civ3_gen_units::read32(cx.st, at + 0x858 + 4);
+        let pixels = civ3_gen_units::read32(cx.st, drawn + 4);
+        cx.st.write(pixels, &vec![0u8; (2 * w * h) as usize]);
+    }
     Ok(at)
 }
 
@@ -1262,7 +1356,24 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "framed-army" => int(framed_unit(cx, true)?),
         "site-screen" => int(site_screen(cx)?),
         "map-view-world" => int(map_view_world(cx)?),
-        "map-view-unlaid" => int(map_view_of(cx, true, false)?),
+        "map-view-unlaid" => int(map_view_of(cx, true, false, false)?),
+        "map-view-drawn" => int(map_view_drawn(cx)?),
+        "map-view-target" => {
+            let ViewTarget(target) = cx.ctx.get::<ViewTarget>().copied().expect("a map-view-target needs a map-view-drawn");
+            match edge_or_randrange(cx, edge, 6) {
+                0 => int(0),
+                1 => int(view_target(cx)?),
+                _ => int(target),
+            }
+        }
+        "map-view-box" => {
+            let (x, y) = (cx.rng.randrange(0, 300), cx.rng.randrange(0, 700));
+            let (w, h) = (cx.rng.randrange(100, 430), cx.rng.randrange(60, 210));
+            int(place_bytes(cx, &words(&[x, y, x + w, y + h]))?)
+        }
+        "map-view-draw-flags" => int(edge_or_choice(cx, edge, &[0, 1, 0x11])),
+        "rect-deflate-dx" => int(0x1A),
+        "rect-deflate-dy" => int(0xC),
         // One of the view's tile records: its callers pass a record of the view (map_view_redraw_tiles'
         // and map_view_refresh's present, map_view_draw at 0x0057aecd), never none.
         "map-view-record" => {
@@ -1296,6 +1407,12 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "map-list-last" => int(read32(cx.st, cx.places["map_list"] + 8)),
         _ => panic!("map_view: no kind {base}"),
     }
+}
+
+/// map-view-drawn's guests: the view's surfaces' and its target's.
+fn drawn_guests() -> Vec<&'static str> {
+    let view = ["view_pixel_at", "view_pixels", "thiscall3", "thiscall2", "view_rect", "view_width", "view_height"];
+    common::distinct(&[&view[..], civ3_gen_engine::drawing::GUEST_NAMES].concat())
 }
 
 pub fn module() -> Module {
@@ -1335,6 +1452,12 @@ pub fn module() -> Module {
         KindDecl::new("site-screen", 1),
         kind("map-view-world", 1, &["view_pixel_at", "view_pixels", "thiscall3", "thiscall2", "view_rect", "view_width", "view_height"]).wide(),
         kind("map-view-unlaid", 1, &["view_pixel_at", "view_pixels", "thiscall3", "thiscall2", "view_rect", "view_width", "view_height"]).wide(),
+        kind("map-view-drawn", 1, &drawn_guests()).wide(),
+        KindDecl::new("map-view-target", 2),
+        KindDecl::new("map-view-box", 1),
+        KindDecl::new("map-view-draw-flags", 3),
+        KindDecl::new("rect-deflate-dx", 1),
+        KindDecl::new("rect-deflate-dy", 1),
         KindDecl::new("map-view-record", 1),
         KindDecl::new("lay-out-width", 3),
         KindDecl::new("lay-out-height", 3),

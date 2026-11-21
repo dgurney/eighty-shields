@@ -53,7 +53,6 @@ CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_HAND_WRITTEN(list_box_add);
 CIV3_HAND_WRITTEN(list_box_refresh);
 CIV3_HAND_WRITTEN(list_box_select_row);
-CIV3_RECOMPILED(map_view_draw);
 
 namespace civ3::ui {
 
@@ -134,9 +133,9 @@ void draw_button(rc::Cpu& c, uint32_t depth, B self, uint32_t pictures, uint32_t
 
 // The map view's place cleared to black and the view drawn in it.
 void draw_map(rc::Cpu& c, uint32_t depth, B self) {
-	const uint32_t rect = self.rects()[B::map_rect].addr;
-	method_at(c, depth, civ3_form_fill_area, self.addr, {rect, black});
-	method_at(c, depth, civ3_map_view_draw, self.view().addr, {self.form().surface().addr, rect, map_view_flags});
+	const UiRect rect = self.rects()[B::map_rect];
+	method_at(c, depth, civ3_form_fill_area, self.addr, {rect.addr, black});
+	direct_at<map_view_draw>(c, depth, self.view(), self.form().surface().addr, rect, map_view_flags);
 }
 
 // The turn shown found where there is none, the events then emptied (the

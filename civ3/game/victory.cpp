@@ -34,6 +34,7 @@
 #include "civ3/game/victory.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/ui/replay_screen.h"
 #include "civ3/ui/victory_status.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -87,7 +88,6 @@ CIV3_HAND_WRITTEN(sound_fade_out);
 CIV3_HAND_WRITTEN(date_units_at_turn);
 CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(sprite_construct);
-CIV3_RECOMPILED(replay_screen_show);
 CIV3_HAND_WRITTEN(demographics_show);
 CIV3_HAND_WRITTEN(game_has_setup_kind);
 CIV3_HAND_WRITTEN(campaign_record_all_won);
@@ -591,7 +591,7 @@ void show_end_screens(Cpu& c, uint32_t depth, const Game& game, int32_t kind, in
 	Field<uint32_t>(c.mem, screen) = globals::victory_screen_vtable;
 	Field<uint32_t>(c.mem, screen + screen_part_vtable) = globals::victory_screen_part_vtable;
 	civ3::direct_at<civ3::ui::victory_screen_show>(c, depth, civ3::VictoryScreen(c, screen), kind, winner);
-	method_at(c, depth, civ3_replay_screen_show, globals::replay_screen);
+	civ3::direct_at<civ3::ui::replay_screen_show>(c, depth, civ3::ReplayScreen(c, globals::replay_screen));
 	method_at(c, depth, civ3_demographics_show, globals::demographics);
 	civ3::direct_at<civ3::ui::victory_status_show>(c, depth, civ3::VictoryStatus(c, globals::victory_status));
 	if (!rc::rd8(c.mem, globals::game_setup_unknown_1a72)) show_rank_view(c, depth);

@@ -5,9 +5,24 @@
 
 #include "civ3/override.h"
 #include "civ3/native.h"
+#include "civ3/ui/regions.h"
 #include "civ3/view.h"
 
 namespace civ3 {
+
+// A point of two words, x then y: a map view's pixel (MapView::points) or
+// a tile's place on the map (the main screen's list to redraw, map_list).
+struct Point16Layout {
+	uint16_t x;                        // 0x00
+	uint16_t y;                        // 0x02
+};
+static_assert(offsetof(Point16Layout, y) == 0x02);
+static_assert(sizeof(Point16Layout) == 0x04);
+
+struct Point16 : View<Point16, Point16Layout> {
+	using View::View;
+	CIV3_FIELDS(x, y)
+};
 
 // A tile's record in a map view: its place on the map and the view's
 // pixels that show it, a vector of the addresses of their points (x and y
@@ -112,6 +127,31 @@ void replay_mark_city(rc::Cpu& c, MapView self, int32_t tx, int32_t ty);
 // The owned tiles' territory drawn in their owners' colours.
 void map_view_draw_territory(rc::Cpu& c, MapView self);
 
+// What map_view_draw is asked: no box of the main screen's view, and the
+// surface shown whole rather than its explored tiles.
+inline constexpr uint32_t map_view_no_view_box = 0x1, map_view_draw_whole = 0x10;
+// (0x0057ad70) The view put on `target` in `box`, its left or top moved in
+// by half the margin its map's shape leaves (its place): where it was laid
+// out since it was last drawn, the tiles of the main screen's list to redraw
+// (map_list) that are dirty presented as map_view_redraw_tiles presents
+// them; its explored tiles (the drawn surface) copied there, or with
+// map_view_draw_whole or the debug bit that shows everything its shown
+// surface whole; and but with map_view_no_view_box, the box of the main
+// screen's view drawn over it. Whether it had been laid out, which the
+// draw clears.
+bool map_view_draw(rc::Cpu& c, MapView self, uint32_t target, UiRect box, uint32_t flags);
+// (0x00579fb0) The box of the main screen's view (its tiles from
+// screen_tile_left to screen_tile_bottom) drawn in white on the view's target,
+// its corners' tiles wrapped onto the map, in two or four parts where the
+// view runs across the map's edge; nothing where a corner is off the map.
+void map_view_draw_view_box(rc::Cpu& c, MapView self);
+// (0x00579f00) The other of its terrain and its territory shown, and the
+// drawn surface's lit pixels (those not 0) taken from it anew.
+void navigator_toggle(rc::Cpu& c, MapView self);
+// (0x00553780) The rectangle made smaller by dx at its sides and dy above and
+// below.
+void rect_deflate(rc::Cpu& c, UiRect rect, int32_t dx, int32_t dy);
+
 } // namespace ui
 
 } // namespace civ3
@@ -126,3 +166,7 @@ CIV3_NATIVE(thiscall, civ3::ui::map_view_tile_construct, map_view_tile_construct
 CIV3_NATIVE(thiscall, civ3::ui::map_view_draw_city, map_view_draw_city);
 CIV3_NATIVE(thiscall, civ3::ui::replay_mark_city, replay_mark_city);
 CIV3_NATIVE(thiscall, civ3::ui::map_view_draw_territory, map_view_draw_territory);
+CIV3_NATIVE(thiscall, civ3::ui::map_view_draw, map_view_draw);
+CIV3_NATIVE(thiscall, civ3::ui::map_view_draw_view_box, map_view_draw_view_box);
+CIV3_NATIVE(thiscall, civ3::ui::navigator_toggle, navigator_toggle);
+CIV3_NATIVE(cdecl, civ3::ui::rect_deflate, rect_deflate);

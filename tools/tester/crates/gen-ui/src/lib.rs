@@ -22,10 +22,12 @@ pub mod civilopedia;
 pub mod diplomacy_draw;
 pub mod diplomacy_screen;
 pub mod diplomacy_window;
+pub mod credits_draw;
 pub mod end_screens;
 pub mod era_splash;
 pub mod hall_of_fame_screen;
 pub mod history_book;
+pub mod palace_view;
 pub mod file_browser;
 pub mod front_end;
 pub mod governor;
@@ -97,6 +99,8 @@ pub fn modules() -> Vec<Module> {
         history_book::module(),
         hall_of_fame_screen::module(),
         end_screens::module(),
+        credits_draw::module(),
+        palace_view::module(),
         screen_statics::module(),
         replay_screen::module(),
     ]

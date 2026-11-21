@@ -456,6 +456,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x65 (0x00475b43), past the switch's range check (0x65 - 9 > 0x4b at 0x00475b7f), so the jump is always taken",
     },
     Unreachable {
+        name: "mp_send_palace",
+        blocks: &[0x004758AF, 0x004758BE],
+        reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x62 (0x00475844), past the switch's range check (0x62 - 9 > 0x4b at 0x004758aa), so the jump is always taken",
+    },
+    Unreachable {
         name: "remark_groups_initialize",
         blocks: &[0x0058A891, 0x0058A896, 0x0058A89B, 0x0058A8B0],
         reason: "the add of the group MAIN where the groups' table has it elsewhere than first, or not at all: the image's table holds MAIN alone (0x0072d6c4's count 1, 0x0072d6c8), and the only other writers of the table, this function and remark_group_add (0x0058aaf4), append at the count; remark_group_add's one caller (0x00499810, the network layer's NetWork) is an earlier initialiser of the C runtime's table (0x00680048, before this one's 0x006802b4), which runs each once",
@@ -1191,6 +1196,14 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         name: "replay_mark_razed_city",
         blocks: &[0x00579C0F, 0x00579C46, 0x00579C79, 0x00579CA6, 0x00579D45],
         reason: "the RGB565 channels and pixel, where jgl's IsRGB565 (slot 0xb4, 0x00579c04 to 0x00579d1f) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
+    Unreachable {
+        name: "credits_draw",
+        blocks: &[
+            0x004F7F4C, 0x004F81F1, 0x004F839B, 0x004F8617, 0x004F8620, 0x004F8637, 0x004F864A, 0x004F86BD, 0x004F86D7, 0x004F86DC,
+            0x004F86F1, 0x004F8715, 0x004F874D, 0x004F8756, 0x004F876B, 0x004F8782,
+        ],
+        reason: "the RGB565 grey of the entries' lines (0x004f7f4c, 0x004f81f1, 0x004f839b), where jgl's IsRGB565 (slot 0xb4, 0x004f7f37, 0x004f81dc and 0x004f8386) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378); and the stages after the fade (5 to 7) and a stage past them (0x004f8617 on): once every line has gone up the stage is 3 or 4, as the paint (0x004f89cb) draws none at 0 and 1 and 2 return before (0x004f7e38, 0x004f84dc); the stage is set only to 0 and 1 by credits_run (0x004f8a2b, 0x004f8a55), 2 to 4 here (0x004f84bb, 0x004f84f0, 0x004f8556) and 6 and 7 in stages 5 and 6 (0x004f86bd, 0x004f86f1), never to 5, and the object is the global credits (0x00a283f0), whose address only 0x004f7471, 0x004f7491 and 0x0055057a take",
     },
     Unreachable {
         name: "dotted_hline16",

@@ -520,6 +520,19 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         // The era's splash and the unused form at the exit: their members' destructors are the
         // stubs.
         // Its choices (0x694) a radio list whose vbtable places its virtual bases.
+        // The palace's view at the exit, or deleted: as its constructor left it, its unload (none of its
+        // arrays) or a load that failed part way (palace_view_load leaves what it read): each style's
+        // sprites a new[]'s array of them, its count before it, whose first's vtable's slot 0 (their vector
+        // deleting destructor, sprite.cpp's) is a callback, and its places to build first and the parts'
+        // places blocks of the heap. Its members' destructors are the stubs.
+        "palace_view_destruct" | "palace_view_delete" => palace_view_end(cx, edge)?,
+        "palace_view_delete_from_surface" => palace_view_end(cx, edge)? + 0x274,
+        // The credits' screen at the exit, or deleted: its members' destructors are the stubs, and its
+        // timer's reset (timer_destruct's) too.
+        "credits_destruct" | "credits_delete" => block(cx, 0x23F8)?,
+        "credits_delete_from_surface" => block(cx, 0x23F8)? + 0x274,
+        // A palace (and the other objects of the classes that are DataIO alone), deleted.
+        "dataio_only_delete" => block(cx, 0x1C)?,
         "era_splash_destruct" => {
             let at = block(cx, 0x1AE0)?;
             cx.st.write(at + 0x694, &d(cx.places["radio_list_vbtable"]));
@@ -734,6 +747,30 @@ fn constructed_sprites(cx: &mut Cx, at: i64, n: i64) {
         sprite[..4].copy_from_slice(&d(cx.places["sprite_vtable"]));
         cx.st.write(at + 0x2C * k, &sprite);
     }
+}
+
+/// The palace's view as palace_view_destruct finds it (object_ends' end-object).
+fn palace_view_end(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let at = block(cx, 0x344C)?;
+    let loaded = edge == Some(1) || (edge.is_none() && cx.rng.random() < 0.4);
+    let element = table(cx, &[(0, "thiscall1")])?;
+    for k in 0..5 {
+        let held = loaded && cx.rng.random() < 0.7;
+        let (sprites, needs) = if held {
+            let n = cx.rng.randrange(1, 4);
+            let array = block(cx, 4 + 0x2C * n)?;
+            cx.st.write(array, &d(n));
+            cx.st.write(array + 4, &d(element));
+            (array + 4, block(cx, 4 * n)?)
+        } else {
+            (0, 0)
+        };
+        cx.st.write(at + 0x3140 + 4 * k, &d(sprites));
+        cx.st.write(at + 0x3428 + 4 * k, &d(needs));
+    }
+    let places = if loaded && cx.rng.random() < 0.8 { block(cx, 8 * 17)? } else { 0 };
+    cx.st.write(at + 0x340C, &d(places));
+    Ok(at)
 }
 
 /// A game popup of `size` bytes at its end, as popup-destructed's: its name lists' vbtables, their nodes

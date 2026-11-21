@@ -262,6 +262,14 @@ CIV3_CDECL(palaces_destroy) {
 // The destructor of the classes whose own destructor is DataIO's alone (the
 // palaces' and others' that the linker folded into one).
 CIV3_THISCALL(dataio_only_destruct, 0) { return civ3::call_method(c, civ3_dataio_destruct, c.ecx); }
+// Their scalar deleting destructor (0x004ac3d0), slot 0 of the vtables that
+// the palaces' (0x0066e268) and three others' classes share.
+CIV3_THISCALL(dataio_only_delete, 1) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_dataio_only_destruct, self);
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self));
+	return self;
+}
 
 // The debug remarks' group MAIN, as the remarks' add of a group adds one,
 // then the groups that the command line's /R switches turn on. MAIN is the

@@ -46,6 +46,8 @@ fn callbacks_0(t: &mut Tables) {
     t.callback("sound_amb_type", g(0, l(&["mov eax, 5", "ret"])).this());
     // Whether a sound plays (its slot 0x5c), which the animations' steps test whole.
     t.callback("sound_playing", g(0, rl(&["ret"])).this());
+    // Whether a sound's file is loaded (its slot 0x60), which the palace view's hover tests whole.
+    t.callback("sound_loaded", g(0, rl(&["ret"])).this());
     // A unit's is_enemy_of_player (0x00466bb0), its flag by its low byte: the
     // method reads it as al, and the attacks pass what get_city left above it.
     // At war with every other player, or any answer.

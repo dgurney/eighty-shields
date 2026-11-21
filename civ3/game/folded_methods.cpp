@@ -24,6 +24,9 @@ CIV3_STDCALL(method_zero_4, 4) { (void)c; return 0; }
 CIV3_STDCALL(method_zero_7, 7) { (void)c; return 0; }
 CIV3_STDCALL(method_0x18_4, 4) { (void)c; return 0x18; }
 CIV3_CDECL(method_one) { (void)c; return 1; }
+// The same body again, which the linker kept apart (the timer slots, 0x118,
+// of the credits' and two other screens' vtables).
+CIV3_CDECL(method_one_second) { (void)c; return 1; }
 CIV3_STDCALL(method_one_2, 2) { (void)c; return 1; }
 CIV3_STDCALL(method_first_argument, 1) { return A(0); }
 CIV3_THISCALL(method_this, 0) { return c.ecx; }
