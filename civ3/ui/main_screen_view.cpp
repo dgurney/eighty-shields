@@ -24,7 +24,7 @@ CIV3_HAND_WRITTEN(preferences_run);
 CIV3_HAND_WRITTEN(window_from_pointer);
 CIV3_HAND_WRITTEN(window_to_screen);
 CIV3_HAND_WRITTEN(sound_stop);
-CIV3_RECOMPILED(animator_run);
+CIV3_HAND_WRITTEN(animator_run);
 CIV3_HAND_WRITTEN(unit_skip_turn);
 CIV3_HAND_WRITTEN(main_screen_destruct);
 

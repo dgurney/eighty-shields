@@ -28,7 +28,7 @@ const UNIT_X: i64 = 0x24;
 const UNIT_DAMAGE: i64 = 0x4C;
 const UNIT_BOMBARD_TARGET: i64 = 0x1E0;
 const NEIGHBOUR: i64 = -500 & M32;
-const FIRST: &[&str] = &["bombard-unit", "air-unit", "strike-order-unit", "credit-unit", "moves-animator"];
+const FIRST: &[&str] = &["bombard-unit", "air-unit", "strike-order-unit", "credit-unit", "moves-animator", "frame-animator"];
 // The queue's arrays (bombard.cpp's queue), by their offsets in mp_object: the times and the started flags, and
 // the entries' other dwords and bytes, which an insertion moves up with them. 0x2000 entries each.
 const QUEUE_ENTRIES: usize = 0x2000;
@@ -239,6 +239,10 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             if cx.rng.random() < 0.3 { 0 } else { rival }
         }
         "moves-animator" => moves_animator(cx, edge)?,
+        "frame-animator" => frame_animator(cx, edge)?,
+        "wait-ms" => wait_ms(cx, edge)?,
+        "played-unit" => played_unit(cx, edge)?,
+        "played-kind" => played_kind(cx),
         "air-unit" => air_world(cx, edge)?,
         "air-rival" | "air-x" | "air-y" => {
             if base != "air-rival" {
@@ -642,6 +646,111 @@ fn moves_animator(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(animator)
 }
 
+/// The animator whose frames its plays run (animator_run, animator_wait and animator_play_unit,
+/// civ3/game/move_animations.cpp): the moves' animator (moves_animator), or now and then one that no unit's move is in,
+/// as the moves' ends leave it once their animations complete (animator_end_moves, 0x004eeb60), its units' `moving`
+/// cleared with it (unit_set_moving); its 0x1910 clear, which nothing but its reset at a load and its constructor writes
+/// (0x004eea00, 0x004ee7c0); and the performance counter's frequency that its start-up keeps (0x004ee9f0):
+/// QueryPerformanceFrequency's, never 0, as Windows' counter always runs from XP on: the ACPI timer's, the HPET's,
+/// Windows 10's, a processor's clock or any other.
+fn frame_animator(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let animator = moves_animator(cx, edge)?;
+    if cx.rng.random() < 0.3 {
+        for k in 0..read32(cx.st, animator + 0x180C) {
+            let u = read32(cx.st, animator + 0x100C + 4 * k);
+            cx.st.write(u + 0x5D, &[0]);
+        }
+        cx.st.write32(animator + 0x180C, 0);
+    }
+    cx.st.write(animator + 0x1910, &[0]);
+    let frequency = match cx.rng.randrange_to(5) {
+        0 => 3_579_545,
+        1 => 14_318_180,
+        2 => 10_000_000,
+        3 => 2_400_000_000,
+        _ => cx.rng.randrange(1, 1 << 32),
+    };
+    cx.st.write(animator, &frequency.to_le_bytes());
+    Ok(animator)
+}
+
+/// The milliseconds an animator's wait (animator_wait, 0x004f0010) is given: each of its calls passes one of these
+/// (their pushes before 0x004a59e3, 0x004a2efb, 0x004a2f50, 0x005c92b1, 0x004a4093, 0x004a2e5d and 0x004a5b9a), and
+/// the performance counter its world's QueryPerformanceCounter's stub gives (marks::animator::COUNTER): from a count a
+/// machine's counter has, on by one step at each read, which ends the wait after 1 to 45 frames, at its last frame's
+/// read or a little after, as a frame of the time takes from the counter.
+fn wait_ms(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    const MS: [i64; 7] = [100, 150, 200, 250, 300, 500, 650];
+    let ms = match edge {
+        Some(e) => MS[e % MS.len()],
+        None => cx.rng.choice(&MS),
+    };
+    let frequency = i64::from_le_bytes(read_bytes(cx.st, cx.places["animator"], 8).try_into().unwrap());
+    // The ticks after which the wait's division of their thousands by the frequency first reaches `ms`.
+    let ticks = (ms * frequency + 999) / 1000;
+    let frames = match edge {
+        Some(e) => [1, 2, 10, 11, 45, 21, 31][e % 7],
+        None => cx.rng.randrange(1, 46),
+    };
+    let step = ((ticks + frames - 1) / frames).max(1);
+    let start: i64 = match cx.rng.randrange_to(4) {
+        0 => 0,
+        1 => cx.rng.randrange_to(1 << 32),
+        2 => 36_000_000_000 + cx.rng.randrange_to(1 << 40),
+        _ => cx.rng.randrange(1 << 50, 1 << 62),
+    };
+    let mut block = start.to_le_bytes().to_vec();
+    block.extend((step as u32).to_le_bytes());
+    let at = place(cx, &block)?;
+    cx.st.write32(civ3_gen_stubs::marks::animator::COUNTER, at);
+    Ok(ms)
+}
+
+/// The unit whose animation the animator plays (animator_play_unit, 0x004f00f0): the strike's world's unit, or another
+/// whose move is being animated, each with its art; its animation playing a kind its callers ask for or the idle one, at
+/// a frame of up to a kind's 40, and its start mark either way, which the play clears first.
+fn played_unit(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let animator = cx.places["animator"];
+    let mut units = vec![query(cx.ctx).unit];
+    for k in 0..read32(cx.st, animator + 0x180C) {
+        let u = read32(cx.st, animator + 0x100C + 4 * k);
+        if !units.contains(&u) {
+            units.push(u);
+        }
+    }
+    let u = cx.rng.choice(&units);
+    let animation = u + 0x27C;
+    let playing = match edge {
+        Some(e) => [7, 6, 1][e],
+        None => cx.rng.choice(&[1, 3, 6, 7, 9, 10, 12]),
+    };
+    cx.st.write32(animation + 0x24, playing);
+    cx.st.write32(animation + 0xFC, cx.rng.randrange(0, 41));
+    cx.st.write(animation + 0x126, &[cx.rng.randrange_to(2) as u8]);
+    cx.ctx.set(Played(playing, edge));
+    Ok(u)
+}
+
+/// The kind of the animation played: one of those its callers pass (their pushes before 0x004a2e4a, 0x004a4e97,
+/// 0x004a81e2, 0x005bf4d5, 0x005b7496 and 0x005c883d), mostly the one the unit's animation plays already, which a frame
+/// of the animator would have switched it to (the frames' update, stubbed, switches none).
+fn played_kind(cx: &mut Cx) -> i64 {
+    const KINDS: [i64; 6] = [3, 6, 7, 9, 10, 12];
+    let Played(playing, edge) = *cx.ctx.get::<Played>().expect("a played-unit before it");
+    let same = match edge {
+        Some(e) => e < 2,
+        None => cx.rng.random() < 0.65,
+    };
+    if same && KINDS.contains(&playing) {
+        return playing;
+    }
+    let other: Vec<i64> = KINDS.iter().copied().filter(|k| *k != playing).collect();
+    cx.rng.choice(&other)
+}
+
+#[derive(Clone, Copy)]
+struct Played(i64, Option<usize>);
+
 /// Air combat's interceptor (unit_animate_air_combat): another unit of the strike's world, with the strike's unit's art,
 /// its animation on its tile, or the strike's unit itself where the world has no other.
 fn strike_rival(cx: &mut Cx) -> i64 {
@@ -939,6 +1048,10 @@ pub fn module() -> Module {
             KindDecl::new("strike-rival", 1),
             KindDecl::new("strike-rival-or-null", 1),
             KindDecl::new("moves-animator", 4).guests(&STRIKE_GUESTS).wide(),
+            KindDecl::new("frame-animator", 4).guests(&STRIKE_GUESTS).wide(),
+            KindDecl::new("wait-ms", 7),
+            KindDecl::new("played-unit", 3),
+            KindDecl::new("played-kind", 1),
             KindDecl::new("credit-unit", 4).guests(&MOVE_GUESTS).wide(),
             KindDecl::new("credit-loser", 3),
             KindDecl::new("nuke-victims", 1),
@@ -948,7 +1061,7 @@ pub fn module() -> Module {
         looping: Some(Loop::First(FIRST)),
         value: Some(value),
         // A strike's and a credit's worlds are the moves': their terrain changes ask the territory's map's lookups.
-        copies: vec![CopyRule { slot: "territory", names: &[], bases: &["strike-order-unit", "credit-unit", "moves-animator"] }],
+        copies: vec![CopyRule { slot: "territory", names: &[], bases: &["strike-order-unit", "credit-unit", "moves-animator", "frame-animator"] }],
         init: Some(keep_zeros),
         ..Module::default()
     }

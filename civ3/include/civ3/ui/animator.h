@@ -107,6 +107,14 @@ uint32_t animator_drop_unit(rc::Cpu& c, Animator self, uint32_t unit);
 // stop moving, the others are put at their targets (0x004eeb60,
 // civ3/game/move_animations.cpp).
 void animator_end_moves(rc::Cpu& c, Animator self);
+// The animator's plays (civ3/game/move_animations.cpp): a frame where it
+// runs, the moves' ends first (0x004eeb20); frames for `ms` milliseconds
+// of the performance counter, the person's input taken every tenth
+// (0x004f0010); and a unit's animation of `kind` played to its end, at most
+// 400 frames, the input taken every tenth (0x004f00f0).
+void animator_run(rc::Cpu& c, Animator self);
+void animator_wait(rc::Cpu& c, Animator self, int32_t ms, uint8_t pump);
+void animator_play_unit(rc::Cpu& c, Animator self, Unit u, int32_t kind, uint8_t pump);
 // Where an animation's frame goes on the screen, the view's corner at
 // (x, y): its rectangle into `rect` (0x004f0320); its eax, the frame's
 // trimmed height, as the original leaves it.
@@ -181,6 +189,9 @@ CIV3_NATIVE(thiscall, civ3::ui::animator_end_message, animator_end_message);
 CIV3_NATIVE(thiscall, civ3::ui::animator_message_over, animator_message_over);
 CIV3_NATIVE(thiscall, civ3::ui::animator_drop_unit, animator_drop_unit);
 CIV3_NATIVE(thiscall, civ3::ui::animator_end_moves, animator_end_moves);
+CIV3_NATIVE(thiscall, civ3::ui::animator_run, animator_run);
+CIV3_NATIVE(thiscall, civ3::ui::animator_wait, animator_wait);
+CIV3_NATIVE(thiscall, civ3::ui::animator_play_unit, animator_play_unit);
 CIV3_NATIVE(thiscall, civ3::ui::animator_draw_animation, animator_draw_animation);
 CIV3_NATIVE(thiscall, civ3::ui::map_list_erase, map_list_erase);
 CIV3_NATIVE(thiscall, civ3::ui::animator_place, animator_place);

@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "71802134d06cb4946bbf6821b21ea4c8250ec5af98e8e27336dd92e2e3a5b0e6" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "19452b6c6aadb43c4a09b011a4255515405954dee8ff151ec63d7502dee629ae" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -183,10 +183,13 @@ animator_init = { frame = [], registers = [] }
 animator_load_cursor = { frame = [], registers = [] }
 animator_message_over = { frame = [], registers = [] }
 animator_place = { frame = [], registers = [] }
+animator_play_unit = { frame = [], registers = [] }
 animator_queue_animations = { frame = [], registers = [] }
 animator_remove_animation = { frame = [], registers = [] }
 animator_reset = { frame = [], registers = [] }
+animator_run = { frame = [], registers = [] }
 animator_update = { frame = [], registers = [] }
+animator_wait = { frame = [], registers = [] }
 append_newline = { frame = [], registers = [] }
 append_trait_name = { frame = [], registers = [] }
 arena_alloc = { frame = [], registers = [] }
@@ -2241,6 +2244,7 @@ main_screen_draw_goto_marker = { frame = [], registers = [] }
 main_screen_draw_goto_path = { frame = [], registers = [] }
 main_screen_draw_tile = { frame = [], registers = [] }
 main_screen_edge_scroll = { frame = [], registers = [] }
+main_screen_end_human_turn = { frame = [], registers = [] }
 main_screen_end_mode = { frame = [], registers = [] }
 main_screen_extend_dirty = { frame = [], registers = [] }
 main_screen_fortify = { frame = [], registers = [] }

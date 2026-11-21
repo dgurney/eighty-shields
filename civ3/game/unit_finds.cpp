@@ -52,7 +52,7 @@ CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(race_player);
 CIV3_HAND_WRITTEN(replay_add);
 CIV3_HAND_WRITTEN(map_direction);
-CIV3_RECOMPILED(animator_play_unit);
+CIV3_HAND_WRITTEN(animator_play_unit);
 CIV3_HAND_WRITTEN(unit_type_art_has);
 CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_HAND_WRITTEN(player_can_build_unit);

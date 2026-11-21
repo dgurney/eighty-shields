@@ -28,7 +28,7 @@ CIV3_HAND_WRITTEN(player_is_enemy_unit);
 CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_HAND_WRITTEN(unit_leave_group);
 CIV3_HAND_WRITTEN(animator_collect_units);
-CIV3_RECOMPILED(animator_run);
+CIV3_HAND_WRITTEN(animator_run);
 CIV3_HAND_WRITTEN(main_screen_show_tile);
 CIV3_HAND_WRITTEN(is_multiplayer);
 

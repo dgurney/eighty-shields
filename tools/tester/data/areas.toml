@@ -887,7 +887,7 @@ entries = ["unit_found_city", "player_create_city", "player_next_city_name", "ci
 [subsystems.turn]
 title = "the player's turn"
 issue = 190
-rest = [283, 427]
+rest = [283]
 entries = ["game_loop", "game_people_turns", "perform_interturn", "player_begin_turn", "player_review_units",
            "player_compute_income", "player_pay_unit_maintenance", "player_advance_research",
            "player_unlock_technology", "player_enter_new_era", "player_start_revolution",
@@ -1300,4 +1300,4 @@ addresses = [0x00538960, 0x00538d30, 0x00542330, 0x00542450]
 rest = [234, 236, 283]
 
 [none]
-rest = [234, 236, 237, 238, 283, 427]
+rest = [234, 236, 237, 238, 283]

@@ -50,7 +50,7 @@ CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(main_gui_close);
 CIV3_HAND_WRITTEN(main_screen_center_on);
 CIV3_HAND_WRITTEN(city_can_draft);
-CIV3_RECOMPILED(animator_run);
+CIV3_HAND_WRITTEN(animator_run);
 CIV3_HAND_WRITTEN(tutorial_city_screen_lessons);
 CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(tooltip_hide);

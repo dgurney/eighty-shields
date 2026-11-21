@@ -494,6 +494,14 @@ pub mod spaceship {
     pub const CLOCK: i64 = DATA + 0x8;
 }
 
+/// The animator's wait's tests (animator_wait, civ3/game/move_animations.cpp; gen-moves' bombard.rs, wait-ms): the
+/// performance counter's block, which their QueryPerformanceCounter's stub reads (test_imports.rs): its 64-bit count,
+/// which each read gives and then moves on by its 32-bit step after it.
+pub mod animator {
+    use super::DATA;
+    pub const COUNTER: i64 = DATA + 0xC;
+}
+
 /// The tests of a hand-written function that waits out a spin of the original
 /// (platform::timer::wait_until, tools/tester/platform/platform_timer.cpp): the
 /// clock is spaceship::CLOCK, which their timeGetTime's stub moves on by

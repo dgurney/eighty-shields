@@ -66,7 +66,7 @@ CIV3_HAND_WRITTEN(map_view_update);
 CIV3_HAND_WRITTEN(player_ai_greet);
 CIV3_HAND_WRITTEN(player_ai_propose);
 CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
-CIV3_RECOMPILED(main_screen_end_human_turn);
+CIV3_HAND_WRITTEN(main_screen_end_human_turn);
 CIV3_HAND_WRITTEN(main_screen_new_game);
 CIV3_HAND_WRITTEN(flush_paint_messages);
 CIV3_HAND_WRITTEN(game_prepare_screens);

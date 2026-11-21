@@ -64,6 +64,16 @@ pub(crate) fn test_imports(t: &mut Tables) {
         t.test_import(test, text_stubs());
     }
     t.test_import("_lock", vec![("EnterCriticalSection", ImportStub::Made(lock_race))]);
+    // The animator's wait reads the performance counter until its time is past (animator_wait, 0x004f0010): the
+    // counter of its world's block (marks::animator::COUNTER), which each read gives and then moves on by the block's
+    // step, as a machine's counter moves on between two reads.
+    let counter = crate::marks::animator::COUNTER;
+    t.test_import("animator_wait", vec![("QueryPerformanceCounter", ImportStub::Fixed(g(1, l(&[
+        "push ecx", "push edx", &format!("mov ecx, dword ptr [{counter:#x}]"), "mov edx, dword ptr [esp+12]",
+        "mov eax, dword ptr [ecx]", "mov dword ptr [edx], eax", "mov eax, dword ptr [ecx+4]", "mov dword ptr [edx+4], eax",
+        "mov eax, dword ptr [ecx+8]", "add dword ptr [ecx], eax", "adc dword ptr [ecx+4], 0", "mov eax, 1", "pop edx",
+        "pop ecx", "ret 4",
+    ]))))]);
     t.test_import("city_form_mouse_move", vec![("PtInRect", ImportStub::Fixed(pt_in_rect()))]);
     // The advisors' screens read their labels along the search path too, the AI's words on the diplomacy
     // screen their script, and a popup's script the picture of its #sprite word (pcx_image_size's mapped

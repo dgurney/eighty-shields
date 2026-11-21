@@ -42,7 +42,7 @@ CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_HAND_WRITTEN(main_screen_watches_unit_at);
-CIV3_RECOMPILED(animator_wait);
+CIV3_HAND_WRITTEN(animator_wait);
 CIV3_HAND_WRITTEN(player_is_enemy_unit);
 CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_HAND_WRITTEN(text_param_string);

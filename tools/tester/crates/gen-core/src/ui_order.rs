@@ -93,6 +93,7 @@ pub const UI_ORDER: &[&str] = &[
     "main-screen-units",
     "main-screen-unit",
     "main-screen-keys",
+    "turn-screen",
     "main-screen-goto",
     "main-screen-colonies",
     "main-screen-cities",

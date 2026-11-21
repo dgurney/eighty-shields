@@ -55,7 +55,7 @@ CIV3_HAND_WRITTEN(main_screen_show_tile);
 CIV3_HAND_WRITTEN(main_screen_redraw_explored_tile);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_HAND_WRITTEN(main_screen_unit_on_screen);
-CIV3_RECOMPILED(animator_run);
+CIV3_HAND_WRITTEN(animator_run);
 CIV3_HAND_WRITTEN(animator_collect_units);
 CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_HAND_WRITTEN(player_civ_adjective);

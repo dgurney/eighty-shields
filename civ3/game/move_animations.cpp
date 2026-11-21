@@ -1,8 +1,10 @@
 // The animations of a unit's move to the next tile: a step that the
-// animator plays, and a battle's slide, timed against the clock.
+// animator plays, and a battle's slide, timed against the clock; and the
+// animator's plays of its frames that they and the battles wait on.
 
 #include "civ3/engine/animation.h"
 #include "civ3/game/biq/unit_type.h"
+#include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
@@ -21,7 +23,7 @@ CIV3_HAND_WRITTEN(animator_add_moving);
 CIV3_HAND_WRITTEN(neighbor_direction);
 CIV3_HAND_WRITTEN(pump_mouse_step);
 CIV3_HAND_WRITTEN(pump_keyboard);
-CIV3_RECOMPILED(animator_run);
+CIV3_HAND_WRITTEN(animator_run);
 CIV3_HAND_WRITTEN(unit_set_moving);
 CIV3_HAND_WRITTEN(pump_mouse);
 CIV3_RECOMPILED(mp_poll);
@@ -333,9 +335,102 @@ void animator_end_moves(rc::Cpu& c, Animator self) {
 	}
 }
 
+namespace {
+
+// The animator's frame where it runs, the moves' ends first where any unit
+// moves: animator_run's body, which animator_wait and animator_play_unit
+// inline at each of their frames (0x004f0034, 0x004f0111, 0x004f014b,
+// 0x004f01c5). It does not run while its 0x1910 is set, which nothing but
+// its reset and its constructor writes (civ3/ui/animator.cpp), nor while a
+// game loads (the screen's `loading`) that is a play-by-email one.
+void run_frame(rc::Cpu& c, uint32_t depth, Animator self) {
+	if (self.unknown_1910() || (Field<uint8_t>(c.mem, globals::loading) && the_game(c).is_pbem())) return;
+	if (self.moving_count() > 0) direct_at<animator_end_moves>(c, depth, self);
+	direct_at<animator_update>(c, depth, self);
+}
+
+// The person's input taken in the animator's plays: the keyboard's, a step
+// of the mouse's, and a network game's messages.
+void take_input(rc::Cpu& c, uint32_t depth) {
+	call_at(c, depth, civ3_pump_keyboard);
+	call_at(c, depth, civ3_pump_mouse_step);
+	call_at(c, depth, civ3_mp_poll);
+}
+
+} // namespace
+
+// A frame where the animator runs (0x004eeb20), whose update is a tail jump.
+void animator_run(rc::Cpu& c, Animator self) { run_frame(c, 0, self); }
+
+// Frames played for `ms` milliseconds (0x004f0010): the counter read at the
+// start (0x004f0025); then each frame where the animator runs, with `pump`
+// or in a network game the person's input taken at the first and every
+// tenth after it, and the counter read again (0x004f009b), until its count
+// since the start, in milliseconds of the animator's frequency (the C
+// runtime's 64-bit multiplication and signed division, __allmul and
+// __alldiv), is `ms` or more. At least one frame, whatever `ms`.
+void animator_wait(rc::Cpu& c, Animator self, int32_t ms, uint8_t pump) {
+	// The counts at the start and at each frame, where the original's frame
+	// has them, as their addresses are passed on.
+	constexpr uint32_t depth = 0x10;
+	const uint32_t start = c.esp - 8, now = c.esp - 0x10;
+	platform_at<platform::timer::counter>(c, depth, start);
+	const auto count = [&](uint32_t at) { return rc::rd64(c.mem, at); };
+	// The frames' count wraps as the original's `inc`, past any wait's.
+	for (uint32_t frames = 0;; ++frames) {
+		run_frame(c, depth, self);
+		if ((pump || units::multiplayer(c, depth)) && static_cast<int32_t>(frames) % 10 == 0) take_input(c, depth);
+		platform_at<platform::timer::counter>(c, depth, now);
+		const uint64_t ticks = count(now) - count(start);
+		if (units::alldiv(c, static_cast<int64_t>(ticks * 1000u), self.frequency().get()) >= ms) return;
+	}
+}
+
+// A unit's animation of `kind` played (0x004f00f0): the kind queued and a
+// frame where the animator runs; where the animation does not play it yet,
+// up to five frames more until it does, else nothing more. Then its start
+// mark cleared and frames until the animation ends: each takes its kind's
+// frames from its art first and ends at once on the idle kind; else a frame
+// where the animator runs and, with `pump` or in a network game, the
+// person's input taken at the first and every tenth after it, until the
+// unit has no art, the animation is on its kind's last frame (a
+// fortification's one before it) or started again, 400 frames have played,
+// or the unit is off the map.
+void animator_play_unit(rc::Cpu& c, Animator self, Unit u, int32_t kind, uint8_t pump) {
+	constexpr uint32_t depth = 0;
+	const Animation a = u.animation();
+	// The summary's setter of its dword at 8 (method_set_dword_at_8,
+	// 0x00403cc0), folded with others.
+	a.queued_kind() = kind;
+	run_frame(c, depth, self);
+	if (a.kind() != kind) {
+		for (int32_t tries = 0;;) {
+			run_frame(c, depth, self);
+			if (a.kind() == kind) break;
+			if (++tries >= 5) return;
+		}
+	}
+	a.started() = 0;
+	const Map map = the_map(c);
+	for (int32_t frames = 0;;) {
+		const auto count = static_cast<uint32_t>(direct_at<animations::art_frame_count>(c, depth, a.info().get(), a.kind()));
+		if (a.kind() == Animation::idle) return;
+		const uint32_t last = (a.kind() == Animation::fortify ? count - 1 : count) - 1;
+		run_frame(c, depth, self);
+		if ((pump || units::multiplayer(c, depth)) && frames % 10 == 0) take_input(c, depth);
+		++frames;
+		if (!a.info().get()) return;
+		if (a.frame() >= static_cast<int32_t>(last) || a.started() || frames >= 400) return;
+		if (u.x() < 0 || u.x() >= map.width() || u.y() < 0 || u.y() >= map.height()) return;
+	}
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(animator_end_moves, civ3::ui::animator_end_moves);
+CIV3_ADAPTER(animator_run, civ3::ui::animator_run);
+CIV3_ADAPTER(animator_wait, civ3::ui::animator_wait);
+CIV3_ADAPTER(animator_play_unit, civ3::ui::animator_play_unit);
 CIV3_ADAPTER(unit_animate_moves_together, civ3::units::animate_moves_together);
 CIV3_ADAPTER(unit_animate_battle_move, civ3::units::animate_battle_move);
 CIV3_ADAPTER(unit_animate_move, civ3::units::animate_move);

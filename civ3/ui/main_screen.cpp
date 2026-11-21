@@ -12,6 +12,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
+#include "civ3/game/tutorial.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 #include "civ3/ui/aerial_view.h"
@@ -39,7 +40,7 @@ CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
 CIV3_HAND_WRITTEN(main_screen_center_on);
 CIV3_HAND_WRITTEN(game_prepare_screens);
 CIV3_HAND_WRITTEN(pump_frame);
-CIV3_RECOMPILED(animator_wait);
+CIV3_HAND_WRITTEN(animator_wait);
 CIV3_RECOMPILED(unit_id_list_append);
 CIV3_HAND_WRITTEN(unit_id_list_insert);
 CIV3_HAND_WRITTEN(main_screen_mode_reset);
@@ -218,6 +219,11 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 // The debug bits (Game::debug_bits) that a network game clears, and the one
 // that shows everything.
 constexpr uint32_t network_cleared = 0x0c, reveal_all = 0x08;
+// The debug bit that main_screen_end_human_turn holds while the person's
+// turn waits without a unit to move (0x004dfcf3, 0x004dfe11): the screen's
+// next unit leaves out its pause for a unit off the screen (0x004dbd70),
+// and the interface shows the turn's end (0x00554860, 0x00555f80).
+constexpr uint32_t debug_turn_end = 0x02;
 
 // Whether the debug bits show everything, which a network game clears in
 // the game first.
@@ -229,10 +235,6 @@ bool reveals_all(rc::Cpu& c) {
 
 // The unit of an id in the unit list, or none.
 Unit unit_of(rc::Cpu& c, int32_t id) { return find_unit(the_unit_list(c), id); }
-
-// The debug bit that keeps the animator from waiting for a unit off the
-// screen [guess: no animations].
-constexpr uint32_t no_animation = 0x02;
 
 // A node's slot 0, its deleting destructor.
 void delete_node(rc::Cpu& c, uint32_t node) { call_virtual(c, node, 0, {1}); }
@@ -366,7 +368,7 @@ uint32_t main_screen_next_unit(rc::Cpu& c, MainScreen self) {
 				while (rc::rd8(c.mem, self.map_messages()[k].addr + 4)) call(c, civ3_pump_frame);
 			const Game game = the_game(c);
 			if (multiplayer()) game.debug_bits() &= ~network_cleared;
-			if (!(game.debug_bits() & no_animation)) {
+			if (!(game.debug_bits() & debug_turn_end)) {
 				Animator(c, self.addr + MainScreen::animator_at).battle_shown() |= 1;
 				if (!multiplayer())
 					call_method(c, civ3_animator_wait, self.addr + MainScreen::animator_at, {300, 0});
@@ -529,6 +531,73 @@ void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_
 	}
 	delete_node(c, node);
 	list.count() -= 1;
+}
+
+// The person's turn on the main screen, until it ends (0x004dfb90). The
+// screen player's units skip their turn where its leader sits the turn out,
+// as main_screen_player_sits_out and main_screen_skip_units do it, which the
+// original inlines (0x004dfba9 to 0x004dfc31), and the units that cycle are
+// listed anew. Then, while the turn waits and the game does not quit, a
+// round: the next unit selected; where the cycle went round, the units'
+// standing orders carried out with none selected, and the unit selected
+// again; the next unit selected where none is; a tutorial's lessons outside
+// a network game. Without a unit, the moves waited out while the debug bits
+// show the turn's end, and the turn ends where the person does not always
+// wait at its end and a unit was selected in an earlier round, or where
+// turns are still to end so (turns_ended_unmoved, one fewer). With one,
+// while it can move, the turn waits and the game does not quit: a frame of
+// the message pump, the unit's turn (Unit::take_turn) and the moves waited
+// out, until none is selected. A frame of the pump ends the round. At the
+// end no unit is selected and, unless the game quits or a load resumes the
+// turn, the units' standing orders carried out, then the workers' jobs.
+void main_screen_end_human_turn(rc::Cpu& c, MainScreen self) {
+	const Game game = the_game(c);
+	const Animator animator = the_animator(c);
+	const auto quitting = [&] { return Field<int32_t>(c.mem, globals::quit_game) != 0; };
+	const auto select_next = [&] { direct<main_screen_select_unit>(c, self, direct<main_screen_next_unit>(c, self), 0u); };
+	const auto run_orders = [&](bool first) { direct<players::run_unit_orders>(c, player(c, u32(self.screen_player())), first); };
+	Field<int32_t> turns_ended(c.mem, globals::turns_ended_unmoved);
+	const int32_t screen = self.screen_player();
+	self.turn_waiting() = 1;
+	if (main_screen_player_sits_out(c, self, screen)) main_screen_skip_units(c, self, screen);
+	direct<main_screen_assemble_units>(c, self);
+	bool moved = false;
+	while (self.turn_waiting() && !quitting()) {
+		select_next();
+		if (self.completed_unit_cycle()) {
+			const uint32_t current = self.current_unit();
+			direct<main_screen_select_unit>(c, self, 0u, 0u);
+			run_orders(false);
+			direct<main_screen_select_unit>(c, self, current, 0u);
+		}
+		if (!self.current_unit()) select_next();
+		if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer)) && Field<uint8_t>(c.mem, globals::tutorial_on))
+			direct<tutorial::unit_lessons>(c, Tutorial(c, globals::tutorial));
+		if (!self.current_unit()) {
+			game.debug_bits() |= debug_turn_end;
+			while (Animator(c, self.addr + MainScreen::animator_at).moving_count() > 0) direct<animator_run>(c, animator);
+			if (!(game.preferences() & Game::wait_at_turn_end) && (moved || turns_ended > 0)) {
+				self.turn_waiting() = 0;
+				if (turns_ended > 0) turns_ended -= 1;
+			}
+		} else {
+			moved = true;
+			do {
+				if (!direct<units::can_move>(c, Unit(c, self.current_unit())) || !self.turn_waiting() || quitting()) break;
+				call(c, civ3_pump_frame);
+				if (const uint32_t u = self.current_unit()) call_virtual(c, u, Unit::take_turn);
+				while (animator.moving_count() > 0) direct<animator_run>(c, animator);
+			} while (self.current_unit());
+		}
+		call(c, civ3_pump_frame);
+	}
+	direct<main_screen_select_unit>(c, self, 0u, 0u);
+	if (!quitting() && !self.loading()) {
+		run_orders(false);
+		run_orders(true);
+	}
+	game.debug_bits() &= ~debug_turn_end;
+	self.turn_waiting() = 0;
 }
 
 int32_t main_screen_confirm_population_unit(rc::Cpu& c, MainScreen, int32_t type, uint32_t city) {
@@ -2307,6 +2376,7 @@ CIV3_ADAPTER(main_screen_right_click_tile, civ3::ui::main_screen_right_click_til
 CIV3_ADAPTER(main_screen_next_unit, civ3::ui::main_screen_next_unit);
 CIV3_ADAPTER(main_screen_assemble_units, civ3::ui::main_screen_assemble_units);
 CIV3_ADAPTER(main_screen_select_unit, civ3::ui::main_screen_select_unit);
+CIV3_ADAPTER(main_screen_end_human_turn, civ3::ui::main_screen_end_human_turn);
 CIV3_ADAPTER(main_screen_confirm_population_unit, civ3::ui::main_screen_confirm_population_unit);
 CIV3_ADAPTER(main_screen_key_down, civ3::ui::main_screen_key_down);
 CIV3_ADAPTER(main_screen_debug_key, civ3::ui::main_screen_debug_key);

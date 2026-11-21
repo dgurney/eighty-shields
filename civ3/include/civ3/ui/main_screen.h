@@ -596,6 +596,10 @@ void main_screen_wonder_started(rc::Cpu& c, MainScreen self, int32_t player, int
 // goes to the unit's node, or with `regroup` the unit's id moves ahead of
 // the first unit on its tile.
 void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_t regroup);
+// The person's turn on the screen, its units selected and their turns
+// played until the turn no longer waits for its end or the game quits, then
+// its units' orders carried out (0x004dfb90).
+void main_screen_end_human_turn(rc::Cpu& c, MainScreen self);
 
 // Whether the screen player abandons `city` for a unit of `type` that takes
 // its last citizen (0x004da120): the script's ABANDONBASE
@@ -1115,6 +1119,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_next_unit, main_screen_next_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_assemble_units, main_screen_assemble_units);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_civ_destroyed, main_screen_civ_destroyed);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_select_unit, main_screen_select_unit);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_end_human_turn, main_screen_end_human_turn);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_confirm_population_unit, main_screen_confirm_population_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_key_down, main_screen_key_down);
 CIV3_NATIVE(thiscall, civ3::ui::player_change_password, player_change_password);

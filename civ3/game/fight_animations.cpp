@@ -17,9 +17,9 @@ CIV3_HAND_WRITTEN(animation_complete);
 CIV3_HAND_WRITTEN(animation_show_attack_once);
 CIV3_HAND_WRITTEN(unit_type_art_has);
 CIV3_HAND_WRITTEN(unit_set_moving);
-CIV3_RECOMPILED(animator_run);
-CIV3_RECOMPILED(animator_wait);
-CIV3_RECOMPILED(animator_play_unit);
+CIV3_HAND_WRITTEN(animator_run);
+CIV3_HAND_WRITTEN(animator_wait);
+CIV3_HAND_WRITTEN(animator_play_unit);
 
 namespace civ3 {
 

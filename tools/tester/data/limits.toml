@@ -579,6 +579,12 @@ lo = 0
 hi = 18
 why = "the Animation::Kind a unit's animation plays: 0 from a drop's end (civ3/game/strike_animations.cpp's end_drop), the kinds set_state and the strikes set up to the record's 18"
 
+["units[]|animation.frame"]
+lo = 0
+hi = 65535
+evidence = [0x004026a0, 0x00402990, 0x00402c80, 0x00403330]
+why = "the frame a unit's animation shows of its kind: 0 as a kind starts to play (animation_play, 0x004026a0), and one more at each frame of its steps (0x00402990, 0x00402c80, 0x00403330; civ3/engine/animation_step.cpp) up to its kind's frames, the FLC header's frames_per_direction, a word (civ3/include/civ3/engine/flc.h), where it starts again or holds the last"
+
 ["units[]|captive_race"]
 lo = -1
 hi = 31
@@ -1494,6 +1500,11 @@ hi = 2147483647
 evidence = [0x004e4747, 0x004e46c0, 0x004e3b10]
 why = "the dragged go-to's tile's point on the screen plus half a tile, which main_screen_goto_path computes (0x004e4747, civ3/ui/main_screen_goto.cpp) by main_screen_tile_to_point, unclamped"
 
+["animator_wait:s0"]
+values = [100, 150, 200, 250, 300, 500, 650]
+evidence = [0x004a2e5d, 0x004a2efb, 0x004a2f50, 0x004a3fc0, 0x004a4093, 0x004a59e3, 0x004a5aa3, 0x004a5b9a, 0x004a66ef, 0x004a71b4, 0x004a8216, 0x004a8308, 0x004dbec7, 0x005c1695, 0x005c8ac2, 0x005c8c45, 0x005c92b1, 0x005c95ec, 0x005c983e, 0x005c9a72, 0x005ca09d, 0x005ca807, 0x005caa02, 0x005caeb7, 0x005cb279, 0x005cb442, 0x005cb8d7]
+why = "the milliseconds an animator's wait plays frames for: each of its 27 calls (their addresses) pushes one of these constants"
+
 ["animator_draw_marker:s0"]
 lo = -2147483648
 hi = 2147483647
@@ -1944,6 +1955,11 @@ lo = 0
 hi = 2147483647
 evidence = [0x00651c59, 0x00651deb, 0x006546e1]
 why = "the C runtime's count of the streams' buffers made, which only the three increments at 0x00651c59, 0x00651deb (_getbuf) and 0x006546e1 change, from its static's 0, with no bound but the game's running time; nothing reads it to decide anything"
+
+["g:loading"]
+values = [0, 1]
+evidence = [0x0059227e, 0x004f5d94, 0x0054f75e, 0x0048697c]
+why = "the main screen's byte of a load (MainScreen::loading): load_game sets it to 1 (0x0059227e); the turn loop clears it as it resumes the turn (game_people_turns, 0x004f5d94), and so do the game's start (0x0054f75e) and the network session's run (0x0048697c)"
 
 ["g:tutorial_on"]
 values = [0, 1]

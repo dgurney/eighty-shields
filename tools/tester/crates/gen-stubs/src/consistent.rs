@@ -70,6 +70,7 @@ pub const CONSISTENT: &[Entry] = &[
     hashed("map_largest_adjacent_sea", "the start loops between (game/map_placement.cpp:615, game/game_start.cpp:516) write no terrain"),
     hashed("city_count_improvements_with_flag", "the AI's and the commands' evaluations between only read (game/ai_production.cpp:168, game/unit_commands.cpp:173)"),
     hashed("player_civ_color", "drawing between (ui/map_view_draw.cpp:198, 438)"),
+    hashed("unit_type_art_frame_count", "the animator's frames between change no art's counts, which only its INI's read writes (game/move_animations.cpp:416)"),
     hashed("main_screen_tile_to_point", "drawing loops between, which scroll nothing (ui/city_form.cpp:219); its points follow its answer"),
     bytes("combat_occupier_at", &[3], "the scans between only read, and the camp's spawns return (game/world_turn.cpp:808-814)"),
     bytes("unit_army_bonus", &[0], "a fight's rounds change no member's strength (game/fight.cpp:417)"),

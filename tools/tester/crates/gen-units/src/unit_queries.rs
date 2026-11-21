@@ -1272,7 +1272,11 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     // The AI moves (and founds cities with) units on the map, whose places its counts of the units there
     // find. Strike orders also start on it.
     let founding = has_kind(cx.ctx, &FOUND_WORLDS);
-    if founding || cx.ctx.unit_kinds.contains("strike-order-unit") || cx.ctx.unit_kinds.contains("moves-animator") {
+    if founding
+        || cx.ctx.unit_kinds.contains("strike-order-unit")
+        || cx.ctx.unit_kinds.contains("moves-animator")
+        || cx.ctx.unit_kinds.contains("frame-animator")
+    {
         on_map = true;
     }
     // A unit's turn and a group's go-to count its visits of its tile, by the tile's index, in the trade network's

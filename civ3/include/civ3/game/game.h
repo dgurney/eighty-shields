@@ -225,6 +225,11 @@ struct Game : View<Game, GameLayout> {
 	// culture flip) [community: the GAME section's rule
 	// "Allow Cultural Conversions"].
 	static constexpr uint32_t cultural_conversions = 1u << 15;
+	// preferences: a person's turn waits for its end once no unit is left to
+	// move, rather than ending once a unit has moved
+	// (ui::main_screen_end_human_turn, 0x004dfd18) [community: "Always wait
+	// at end of turn"].
+	static constexpr uint32_t wait_at_turn_end = 1u << 0;
 	// preferences: the game autosaves at the start of the player's turn, and
 	// removes the autosaves at a new game's start.
 	static constexpr uint32_t autosaves = 1u << 1;

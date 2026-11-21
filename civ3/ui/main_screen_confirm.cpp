@@ -23,7 +23,7 @@ CIV3_HAND_WRITTEN(string_trim);
 CIV3_HAND_WRITTEN(date_append_text);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(text_param_int);
-CIV3_RECOMPILED(animator_play_unit);
+CIV3_HAND_WRITTEN(animator_play_unit);
 CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
 CIV3_HAND_WRITTEN(unit_sacrifice_culture);
 

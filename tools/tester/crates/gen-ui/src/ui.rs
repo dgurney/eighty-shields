@@ -1116,6 +1116,42 @@ fn main_screen_units(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(a)
 }
 
+/// The screen of a person's turn (main_screen_end_human_turn, civ3/ui/main_screen.cpp): the keys' screen over the
+/// command unit's world, the unit selected or none, whose turn the screen plays (Unit::take_turn, its vtable's 0x54).
+/// The cycle's list stays empty, as the stub of its append adds no unit (main_screen_assemble_units'
+/// unit_id_list_append), and the selection stays, whose stub selects none (main_screen_select_unit): the cycle's going
+/// round (0x004dfc70) and the turn's end without a unit after one moved (0x004dfd2f) are the golden sessions'. Its caller clears the screen's
+/// `loading` just before (game_people_turns, 0x004f5d94), and its hotseat victory check and vote may have ended the
+/// game then (0x004f5d0c, 0x004f5d18). No unit's move is being animated, on the screen's animator or the global's,
+/// as the animator's run's stub ends none (the waits at 0x004dfd06 and 0x004dfd80 are the golden sessions' too); the
+/// tutorial is off, whose lessons are tutorial_unit_lessons' own tests'; the debug bits without the one the function
+/// sets and clears (0x004dfcf3, 0x004dfe11); the turns still to end without a moved unit none, as only the function's
+/// decrement writes them (0x004dfd3f); and the person's end of the turn at the first frame of the message pump
+/// (PUMP_CLEARS), as the key's handler that a frame runs ends it.
+fn turn_screen(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let a = main_screen_keys(cx, edge)?;
+    let unit = cx.ctx.get::<Query>().map_or(0, |q| q.unit);
+    if unit != 0 {
+        write_table(cx, unit, &[(0x2C, "unit_count_2c"), (0x50, "thiscall3"), (0x54, "thiscall0")])?;
+    }
+    cx.st.write(a + 0x2E199, &[0]);
+    cx.st.write(a + 0x2F9C4, &d(0));
+    cx.st.write(cx.places["animator"] + 0x180C, &d(0));
+    cx.ctx.pump_clears = a + 0x2E198;
+    cx.st.write(cx.places["tutorial_on"], &[0]);
+    cx.st.write(cx.places["turns_ended_unmoved"], &d(0));
+    let quit = i64::from(cx.rng.random() < 0.1);
+    cx.st.write(cx.places["quit_game"], &d(quit));
+    let game = cx.places["game"];
+    let preferences = cx.rng.getrandbits(31);
+    cx.st.write(game + 0x20, &d(preferences));
+    let debug = cx.rng.choice(&[0, 0, 1, 4, 8, 0xC, 0xD]);
+    cx.st.write(game + 0x28, &d(debug));
+    let turn = cx.rng.randrange(0, 8);
+    cx.st.write(game + 0x54, &d(turn));
+    Ok(a)
+}
+
 // The selection's fields, of main-screen-units and main-screen-keys.
 fn selection(cx: &mut Cx, a: i64) {
     let word = cx.rng.choice(&[0, 0, 1, 0x7F00]);
@@ -3432,6 +3468,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             })
         }
         "main-screen-units" => int(main_screen_units(cx, edge)?),
+        "turn-screen" => int(turn_screen(cx, edge)?),
         "main-screen-unit" => {
             let e = edge_or_randrange(cx, edge, 3);
             let units = cx.ctx.get::<ScreenUnits>().map(|u| u.0.clone()).unwrap_or_default();
@@ -3589,6 +3626,7 @@ fn kinds() -> Vec<KindDecl> {
         kind("main-screen-units", 3, &["thiscall0", "thiscall1"]).wide(),
         KindDecl::new("main-screen-unit", 3),
         kind("main-screen-keys", 2, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3"]).wide(),
+        kind("turn-screen", 2, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3"]).wide(),
         kind("main-screen-goto", 2, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3", "drawing_ok6", "drawing_ok9"]).wide(),
         kind("main-screen-colonies", 1, &["drawing_ok0"]).wide(),
         kind("main-screen-cities", 2, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3"]).wide(),

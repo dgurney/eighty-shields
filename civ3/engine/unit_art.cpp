@@ -572,7 +572,7 @@ CIV3_CDECL(player_fortify_unit_animations) {
 // its frame 1, no longer held at its last frame, or have it queued where
 // their kind is held, in which case the animator runs once afterwards, as
 // if animating.
-CIV3_RECOMPILED(animator_run);
+CIV3_HAND_WRITTEN(animator_run);
 CIV3_CDECL(player_reset_unit_animations) {
 	const int32_t player = static_cast<int32_t>(A(0));
 	const civ3::IdList ids = civ3::the_unit_list(c);

@@ -45,7 +45,7 @@ CIV3_HAND_WRITTEN(game_has_debug_bit);
 CIV3_HAND_WRITTEN(unit_owner_on_military_map_of);
 CIV3_HAND_WRITTEN(main_screen_show_tile);
 CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
-CIV3_RECOMPILED(animator_play_unit);
+CIV3_HAND_WRITTEN(animator_play_unit);
 CIV3_RECOMPILED(mp_despawn);
 CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(map_view_refresh);

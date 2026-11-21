@@ -33,7 +33,7 @@ CIV3_HAND_WRITTEN(main_screen_select_unit);
 CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(text_param_int);
-CIV3_RECOMPILED(animator_play_unit);
+CIV3_HAND_WRITTEN(animator_play_unit);
 CIV3_HAND_WRITTEN(animator_drop_unit);
 CIV3_HAND_WRITTEN(animator_forget_unit);
 CIV3_HAND_WRITTEN(unit_animation_release);

@@ -48,7 +48,7 @@ CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_present);
 CIV3_HAND_WRITTEN(main_screen_center_on);
 CIV3_HAND_WRITTEN(main_screen_scroll_to);
-CIV3_RECOMPILED(animator_run);
+CIV3_HAND_WRITTEN(animator_run);
 CIV3_HAND_WRITTEN(city_can_draft);
 CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(font_get);
