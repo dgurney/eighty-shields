@@ -234,7 +234,9 @@ mkdir -p /home/user/civ3-tests/runs /home/user/civ3-tests/cache
 cargo --version
 REMOTE
 	game=${CIV3_DIR:-$repo/game_gog}
-	tar -C "$game" -czf "$scratch/game.tar.gz" .
+	# macOS's tar adds an AppleDouble ._ file beside each file with extended
+	# attributes (com.apple.provenance), which the sandbox would unpack.
+	COPYFILE_DISABLE=1 tar -C "$game" -czf "$scratch/game.tar.gz" .
 	boat scp "$scratch/game.tar.gz" "$sandbox:$root/game.tar.gz"
 	boat ssh "$sandbox" "mkdir -p $root/game && tar -xzf $root/game.tar.gz -C $root/game && rm $root/game.tar.gz"
 	exit
@@ -245,7 +247,9 @@ cd "$repo"
 git ls-files --cached --others --exclude-standard -z | while IFS= read -r -d '' file; do
 	if [[ -f $file || -L $file ]]; then printf '%s\0' "$file"; fi
 done > "$scratch/files"
-tar --null --no-recursion -czf "$scratch/source.tar.gz" -T "$scratch/files"
+# Without macOS's ._ files, which the build compiles and the tester reads as
+# source (setup's tar, above).
+COPYFILE_DISABLE=1 tar --null --no-recursion -czf "$scratch/source.tar.gz" -T "$scratch/files"
 # The key of those files, which the sandbox's run takes of its copy of them.
 inputs=$(tools/hooks/inputs-tree.sh --worktree)
 tag=$(date -u +%Y%m%dT%H%M%SZ)
