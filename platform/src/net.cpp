@@ -5,6 +5,7 @@
 #include "platform/host/net.h"
 
 #include "net_node.h"
+#include "platform/host/rounds.h"
 #include "rc/runtime.h"
 
 namespace platform::net {
@@ -25,9 +26,37 @@ Node& node() {
 	return *n;
 }
 
+// The listener's events and queries run game code, the original's handler
+// through the HLE's adapter or the hand-written layer's (civ3/net/layer.cpp),
+// which a round of a redrawing loop counts as the platform running guest
+// code (platform/rounds.h).
+class Running final : public Listener {
+public:
+	Listener* inner = nullptr;
+	void event(const Event& e) override {
+		platform::host::rounds::guest_ran();
+		inner->event(e);
+	}
+	Answer join_query(std::span<const uint8_t> data) override {
+		platform::host::rounds::guest_ran();
+		return inner->join_query(data);
+	}
+	Answer find_query(std::span<const uint8_t> data) override {
+		platform::host::rounds::guest_ran();
+		return inner->find_query(data);
+	}
+};
+
 } // namespace
 
-Result start(Listener* listener) { return node().start(listener); }
+Result start(Listener* listener) {
+	static Running running;
+	Listener* const before = running.inner;
+	running.inner = listener;
+	const Result r = node().start(listener ? &running : nullptr);
+	if (r != Result::ok) running.inner = before;
+	return r;
+}
 void stop() { node().stop(); }
 Result host(const Description& description, const PlayerInfo& local) { return node().host(description, local); }
 Result find_hosts(const Guid& application, const std::optional<Address>& at, std::span<const uint8_t> query) {
