@@ -630,7 +630,8 @@ players_gold_rest = { address = 0x00a52ee0 }
 players_unknown_e30 = { address = 0x00a53cc8, size = 0x80 }
 mp_game_type = { address = 0x00990390 }
 # The setup's kind of turn limit [guess], of which 2 times the turns: the
-# reset works out the turn's interval for it alone (mp_reset, 0x0046848f).
+# reset works out the turn's interval for it alone (mp_reset, 0x0046848f),
+# and the turn's step sends each unit without moves left for it (0x00476694).
 mp_turn_limit_kind = { address = 0x00990394 }
 palaces = { address = 0x00b71288, size = 0x1600 }
 palace_view = { address = 0x00b6de38, size = 0x344c }
@@ -2236,6 +2237,9 @@ mp_pending_deal = { address = 0x007c5300, size = 0x34 }
 # ask, after the pending deal (civ3/include/civ3/net/received.h,
 # MpAbandons): their ids, the steps left and the players.
 mp_abandons = { address = 0x007c5334, size = 0x1800 }
+# The Saves folder's part of a path, which the received save_game's path
+# takes after the current folder (0x0046fc14).
+str_saves_folder = { address = 0x00684c64, size = 8 }
 # The TripleList's vtable, which a list on the stack takes.
 triple_list_vtable = { address = 0x00666ac0, size = 4 }
 # The AI's negotiations' (civ3/game/ai_diplomacy.cpp; the first player's
@@ -12387,6 +12391,365 @@ address = 0x00479e00
 args = ["ecx=mp-object", "mp-received:0x61"]
 globals = { map = "map-world" }
 returns = "none"
+level = "native"
+
+# The handlers of received.cpp's switch that this package hand-writes
+# (civ3/net/received_*.cpp, civ3/ui/diplomacy_network.cpp): each takes the
+# world of its callees' own tests (`world`), whose objects its message names
+# by id, and their globals.
+[mp_receive_battle]
+address = 0x004768c0
+args = ["ecx=mp-object", "mp-received:0x0d"]
+world = ["move-unit", "move-direction"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_capture]
+address = 0x00476a90
+args = ["ecx=mp-object", "mp-received:0x5c"]
+world = ["move-unit", "move-direction"]
+globals = { map = "map-world", str_link_open = "image", str_link_equals = "image", str_link_close = "image" }
+returns = "none"
+level = "native"
+
+[mp_receive_found_city]
+address = 0x004761e0
+args = ["ecx=mp-object", "mp-received:0x0b"]
+world = ["move-unit", "move-x", "move-y"]
+globals = { map = "map-world", str_settlement_founded = "image" }
+returns = "none"
+level = "native"
+
+[main_screen_city_founded]
+address = 0x004da000
+args = ["ecx=mp-main-screen", "city-of-world", "bool"]
+world = ["move-unit"]
+globals = { map = "map-world", str_settlement_founded = "image" }
+returns = "none"
+level = "native"
+
+[mp_receive_air_action]
+address = 0x004785c0
+args = ["ecx=mp-object", "mp-received:0x34"]
+world = ["move-unit", "move-x", "move-y"]
+globals = { map = "map-world", str_airdrop_failed = "image", str_made_airdrop = "image", str_air_sam_intercepted = "image", str_air_flak_intercepted = "image" }
+returns = "none"
+level = "native"
+
+[mp_receive_airdrop]
+address = 0x00478b30
+args = ["ecx=mp-object", "mp-received:0x4b"]
+world = ["move-unit", "move-x", "move-y"]
+globals = { map = "map-world", str_airdrop_failed = "image", str_made_airdrop = "image", str_air_sam_intercepted = "image", str_air_flak_intercepted = "image" }
+returns = "none"
+level = "native"
+
+[mp_receive_defensive_bombard]
+address = 0x00478890
+args = ["ecx=mp-object", "mp-received:0x44"]
+world = ["query-bombarder", "query-near"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_missile_tile]
+address = 0x00478970
+args = ["ecx=mp-object", "mp-received:0x46"]
+world = ["strike-unit", "move-x", "move-y"]
+globals = { map = "map-world", str_air_sam_intercepted = "image", str_air_flak_intercepted = "image", "popup_vtable+0x170" = "callback:thiscall6", str_bomb_failed = "image", str_their_bomb_failed = "image", str_bombard_failed = "image", str_their_bombard_failed = "image", str_bomb_succeeded = "image", str_their_bomb_succeeded = "image", str_bombard_succeeded = "image", str_their_bombard_succeeded = "image", str_have_arty_destroyed = "image", str_have_destroyed = "image" }
+returns = "none"
+level = "native"
+
+[mp_receive_interception]
+address = 0x004789d0
+args = ["ecx=mp-object", "mp-received:0x48"]
+world = ["air-unit", "air-rival", "air-x", "air-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_intercepted]
+address = 0x00478a40
+args = ["ecx=mp-object", "mp-received:0x49"]
+world = ["air-unit", "air-rival", "air-x", "air-y"]
+globals = { map = "map-world", multiplayer_state = "enum:7", str_air_intercept_success = "image", str_air_intercept_failure = "image", str_air_intercepted = "image", str_air_interceptor_destroyed = "image" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_receive_unit_experience]
+address = 0x00479e50
+args = ["ecx=mp-object", "mp-received:0x63"]
+globals = { map = "map-world", "mp_object+0x3a268" = "mp-queue", str_unit_promotion_regular = "image", str_unit_promotion_veteran = "image", str_unit_promotion_elite = "image" }
+returns = "none"
+level = "native"
+
+[mp_receive_production]
+address = 0x00476d80
+args = ["ecx=mp-object", "mp-received:0x0f"]
+world = ["turn-city", "turn-order-id"]
+globals = { map = "map-world", city_form = "city-form-at-global-lists", city_form_shift_held = "bool", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image" }
+returns = "none"
+level = "native"
+
+# The original's crash: a message of a city this machine's list no longer holds reads the owner of no city
+# (0x00477550, address 0x28), and the game ends on the fault; the rewrite keeps the read. The tests' cities are
+# the list's, as a crash test compares only traps and the original's read fault compares nothing.
+[mp_receive_queue_set]
+address = 0x00477500
+args = ["ecx=mp-object", "mp-received:0x19"]
+world = ["turn-city", "turn-order-id"]
+globals = { map = "map-world", city_form = "city-form-at-global-lists", city_form_shift_held = "bool", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image" }
+returns = "none"
+level = "native"
+
+[mp_receive_city_citizens]
+address = 0x00478350
+args = ["ecx=mp-object", "mp-received:0x2d"]
+world = ["turn-own-city", "turn-citizen"]
+globals = { map = "map-world", float_100 = "image" }
+returns = "none"
+level = "native"
+
+[mp_receive_clear_queue]
+address = 0x00478c00
+args = ["ecx=mp-object", "mp-received:0x50"]
+world = ["turn-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_spaceship_choice]
+address = 0x0047a230
+args = ["ecx=mp-object", "mp-received:0x65"]
+world = ["turn-city", "turn-order-id"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_capture_city]
+address = 0x0047a530
+args = ["ecx=mp-object", "mp-received:0x6c"]
+world = ["capture-owner", "capture-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_goals]
+address = 0x00477090
+args = ["ecx=mp-object", "mp-received:0x14"]
+world = ["phase-player", "phase-tech-known"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_goals_message_ring]
+address = 0x0047a920
+args = ["ecx=mp-received:0x14", "buffer:1040"]
+returns = "eax"
+level = "native"
+
+[mp_receive_unlock_technology]
+address = 0x00479c70
+args = ["ecx=mp-object", "mp-received:0x5d"]
+world = ["phase-player", "phase-tech-known"]
+globals = { map = "map-world", screen_player = "phase-id", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[mp_receive_alliance_peace]
+address = 0x0047a640
+args = ["ecx=mp-object", "mp-received:0x72"]
+world = ["phase-trader", "phase-other"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_end_deal_item]
+address = 0x0047a4c0
+args = ["ecx=mp-object", "mp-received:0x67"]
+world = ["phase-dealer", "phase-other", "deal-kind", "deal-sub"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_end_deals]
+address = 0x00478710
+args = ["ecx=mp-object", "mp-received:0x37"]
+globals = { map = "map-world", screen_player = "trader-screen", diplomacy_form = "diplomacy-shown-global", map_music = "object:thiscall3@0x34", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[mp_receive_espionage]
+address = 0x00478110
+args = ["ecx=mp-object", "mp-received:0x26"]
+world = ["phase-spy", "spy-city-id", "espionage-mission"]
+globals = { map = "map-world", screen_player = "spy-screen", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_steal_plans_success = "image", str_espionage_steal_plans_failure = "image", str_espionage_sabotage_success = "image", str_espionage_sabotage_failure = "image", str_espionage_expose_spy_success = "image", str_espionage_expose_spy_failure = "image", str_espionage_exposed = "image", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[player_carry_out_espionage]
+address = 0x0056aa40
+args = ["ecx=phase-spy-player", "mp-spy-chance", "spy-city-id", "one-of:0xffffffff", "mp-spy-cost", "espionage-mission", "mp-spy-agent"]
+# Its one caller passes the espionage message's unknown_34, which every
+# call of mp_send_espionage's gives as -1.
+evidence = { s2 = [0x00478148, 0x00524955, 0x00524f79, 0x0052510e, 0x005252ae, 0x00525732, 0x005258de, 0x00525e54, 0x0052634a, 0x0052663f] }
+world = ["phase-spy"]
+globals = { map = "map-world", screen_player = "spy-screen", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_steal_plans_success = "image", str_espionage_steal_plans_failure = "image", str_espionage_sabotage_success = "image", str_espionage_sabotage_failure = "image", str_espionage_expose_spy_success = "image", str_espionage_expose_spy_failure = "image", str_espionage_exposed = "image", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[mp_receive_accept_deal]
+address = 0x00477c70
+args = ["ecx=mp-object", "mp-received:0x23"]
+# The machines that play the players, whose records the clearing of the deal looks the other up in
+# (mp_send_clear_deal, 0x00472c32).
+world = ["mp-machines"]
+globals = { map = "map-world", screen_player = "trader-screen", diplomacy_form = "diplomacy-shown-global", map_music = "object:thiscall3@0x34", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[mp_receive_offer]
+address = 0x00477df0
+args = ["ecx=mp-object", "mp-received:0x24"]
+globals = { map = "map-world", screen_player = "trader-screen", diplomacy_form = "diplomacy-shown-global", map_music = "object:thiscall3@0x34", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[mp_receive_deal]
+address = 0x00477e90
+args = ["ecx=mp-object", "mp-received:0x25"]
+world = ["phase-dealer", "phase-other", "deal-list", "deal-list"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_clear_deal]
+address = 0x004780f0
+args = ["ecx=mp-object", "mp-received:0x5e"]
+globals = { map = "map-world", screen_player = "trader-screen", diplomacy_form = "diplomacy-shown-global", map_music = "object:thiscall3@0x34", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+# The diplomacy screen's table in a network game (civ3/ui/diplomacy_network.cpp),
+# on the screen's world: an offer (its category, sub and amount, mutual
+# ones of the first three categories), the category's items, the side.
+[diplomacy_form_offer_mutual]
+address = 0x0051b730
+args = ["ecx=diplomacy-form", "mp-offer-mutual", "mp-offer-sub", "mp-offer-amount", "mp-offer-items"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_offer_one]
+address = 0x0051b820
+args = ["ecx=diplomacy-form", "mp-offer-category", "mp-offer-sub", "mp-offer-amount", "mp-offer-items", "mp-offer-side"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_withdraw_mutual]
+address = 0x0051b930
+args = ["ecx=diplomacy-form", "mp-offer-mutual", "mp-offer-sub", "mp-offer-amount", "mp-offer-items", "mp-offer-node", "mp-offer-side"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_receive_put]
+address = 0x0051bb60
+args = ["ecx=diplomacy-form", "mp-offer-side", "mp-offer-category", "mp-offer-sub", "mp-offer-amount"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_receive_clear]
+address = 0x0051bc80
+args = ["ecx=diplomacy-form", "mp-offer-side"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_receive_withdraw]
+address = 0x0051c060
+args = ["ecx=diplomacy-form", "mp-offer-side", "mp-offer-category", "mp-offer-sub", "mp-offer-amount", "mp-offer-index"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_send_deal]
+address = 0x0051c300
+args = ["ecx=diplomacy-form"]
+# The machines that play the players, whose records the clearing of the deal looks the other up in
+# (mp_send_clear_deal, 0x00472c32).
+world = ["mp-machines"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_clear_deal]
+address = 0x0051c6b0
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
+# The turn's step and its helpers (civ3/net/received_step.cpp): the
+# commands' world's units and cities, the players, the abandonments.
+[mp_receive_step]
+address = 0x00476330
+args = ["ecx=mp-object", "mp-received:0x0c"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_step_interval_of]
+address = 0x00476840
+args = ["ecx=mp-object", "mp-step-set"]
+returns = "eax"
+level = "native"
+
+[mp_take_occupied_cities]
+address = 0x004699d0
+args = ["ecx=mp-object"]
+world = ["capture-owner", "capture-city", "capture-unit"]
+globals = { map = "map-world", str_link_open = "image", str_link_equals = "image", str_link_close = "image" }
+returns = "none"
+level = "native"
+
+[mp_world_turn]
+address = 0x004f5160
+args = []
+globals = { map = "map-world", screen_player = "phase-id" }
+returns = "none"
+level = "native"
+
+# The election of the United Nations (civ3/net/received_un.cpp): its
+# popups on the frame, the players' votes kept in the network object.
+[mp_receive_un_election]
+address = 0x00478fe0
+args = ["ecx=mp-object", "mp-received:0x55"]
+globals = { "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[mp_receive_un_vote]
+address = 0x00479370
+args = ["ecx=mp-object", "mp-received:0x56"]
+world = ["phase-negotiator"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer", str_caret = "image", str_space = "image", str_period_spaces = "image" }
+returns = "none"
+level = "native"
+
+# The held messages' switch (civ3/net/received.cpp): a message of any kind
+# of its table, on the commands' world; its handlers are stubs in its test
+# (gen-stubs' late.rs, MP_HANDLER_STUBS), each tested on its own.
+[mp_handle_message]
+address = 0x0046f8b0
+args = ["ecx=mp-object", "mp-received:switch"]
+globals = { map = "map-world" }
+returns = "none"
+states = 2048
 level = "native"
 
 # The diplomacy screen's leader's mood by a received expression, on the
@@ -29054,7 +29417,7 @@ level = "readable"
 
 [diplomacy_form_idle]
 address = 0x0051b4e0
-globals = { diplomacy_form = "diplomacy-form-global", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", scroll_bar_width = "window-scroll-width", jgl = "window-jgl" }
+globals = { diplomacy_form = "diplomacy-shown-global", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", scroll_bar_width = "window-scroll-width", jgl = "window-jgl" }
 level = "readable"
 
 # The Civilopedia opened (its art and window).
@@ -34934,10 +35297,6 @@ args = ["ecx=main-gui", "mp-chat-text", "int32"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
-
-[mp_handle_message]
-address = 0x0046f8b0
-recompiled = true
 
 
 

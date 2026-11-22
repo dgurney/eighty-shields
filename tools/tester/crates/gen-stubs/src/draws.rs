@@ -250,6 +250,9 @@ pub const DRAWS: &[Draw] = &[
     d("animator_play_unit", "game", Never, POLL),
     d("animator_wait", "game", Never, POLL),
     d("fighter_animate_start", "game", Never, POLL),
+    // This machine's wait for the next unit after a received command: the next unit's selection waits for the
+    // animator (main_screen_next_unit, animator_wait), whose poll applies the session's messages.
+    d("mp_unit_wait", "game", Never, POLL),
     d("unit_animate_move", "game", Never, POLL),
     d("unit_play_attack_animation", "game", Never, POLL),
     d("unit_animate_nuke_blast", "game", Never, POLL),
@@ -319,6 +322,7 @@ pub const DRAWS: &[Draw] = &[
     d("unit_take_order", "rand", Never, SHAKE_OR_POLL),
     d("fighter_animate_end", "rand", Never, SHAKE_OR_POLL),
     d("fighter_animate_start", "rand", Never, SHAKE_OR_POLL),
+    d("mp_unit_wait", "rand", Never, SHAKE_OR_POLL),
     d("animator_run", "rand", Never, SHAKE_OR_POLL),
     d("animator_wait", "rand", Never, SHAKE_OR_POLL),
     d("unit_animate_battle_move", "rand", Never, SHAKE_OR_POLL),

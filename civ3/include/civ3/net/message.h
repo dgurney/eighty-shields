@@ -121,7 +121,7 @@ enum class MessageKind : uint32_t {
 	wake_transported = 0x57,      // mp_send_wake_transported (0x00475180); 0x00479b70
 	run_game = 0x58,              // mp_run_game (0x004695f0) and mp_key_down (0x0046a3e0); 0x00479bb0 (player_run_unit_orders)
 	city_owner = 0x59,            // mp_send_city_owner (0x00475240); 0x00479be0
-	kind_5a = 0x5a,               // 0x00476330; 0x0046f8b0's case [what: not known]
+	interval = 0x5a,              // the host's step (0x00476330, mp_step_interval_of's); 0x0046f8b0's case sets MpObject::interval
 	research = 0x5b,              // mp_send_research (0x00475390); 0x00479c40
 	capture = 0x5c,               // mp_send_capture (0x00471370), 0x0046bf10, 0x0047aaa0; 0x00476a90
 	unlock_technology = 0x5d,     // mp_unlock_technology (0x00475460); 0x00479c70

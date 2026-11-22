@@ -25,6 +25,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "a group already listed, and a full list: its one caller, the network layer's static initialiser (0x00499816), adds NetWork's name (0x006857ec, through 0x006857c8) once, to the image's list of MAIN's alone (0x0072d6c4 is 1, 0x0072d6c8 MAIN's 0x0072d74c), and no other code adds a group",
     },
     Unreachable {
+        name: "mp_receive_goals",
+        blocks: &[0x0047710B, 0x00477121, 0x00477168],
+        reason: "the fix-ups of a negative remainder of the ring's indices (`and 0x800000ff`, `jns`): the indices are a ring's start and count, which the ring keeps within 0 to 255 and 0 to 256 (the science advisor's pushes and pops, player.cpp, and the handler's own count from 0, 0x004770be), and the goals message's ring is the sender's copy of a player's (mp_send_goals, 0x00471790); their sums stay below 0x80000000",
+    },
+    Unreachable {
         name: "biq_government_delete",
         blocks: &[0x0040349B, 0x004034B1, 0x004034BA],
         reason: "a single record's delete: the one caller is the array's resize (0x0059be6a), which passes 3 (0x0059be68), an array; the governments are only that array (the resize's vector constructor, 0x0059beb5, the record's one constructor call)",

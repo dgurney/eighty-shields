@@ -462,17 +462,20 @@ struct UnitActionMessage : View<UnitActionMessage, UnitActionMessageLayout> {
 	static constexpr MessageKind kind = MessageKind::unit_action;
 };
 
-// The host's delay of the steps [guess] (0x00474080's): one dword.
+// A player whose turn the steps wait on (0x00474080's): the player, which its
+// caller also looks the machine of up (mp_slot_of_player, 0x00467e3b), and
+// which the handler makes the turn's player in a game of type 1 or marks done
+// in one of type 0 (0x0046f8b0's case).
 struct StepDelayMessageLayout {
 	embed<MessageHead> head;           // 0x00
-	int32_t delay;                     // 0x30
+	int32_t player;                    // 0x30
 };
-static_assert(offsetof(StepDelayMessageLayout, delay) == 0x30);
+static_assert(offsetof(StepDelayMessageLayout, player) == 0x30);
 static_assert(sizeof(StepDelayMessageLayout) == 0x34);
 
 struct StepDelayMessage : View<StepDelayMessage, StepDelayMessageLayout> {
 	using View::View;
-	CIV3_FIELDS(head, delay)
+	CIV3_FIELDS(head, player)
 	static constexpr MessageKind kind = MessageKind::step_delay;
 };
 

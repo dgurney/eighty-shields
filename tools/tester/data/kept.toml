@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "ac68043b9d91aee68546e8ba3a5a414d007574495778e6c0ecfabcfedd2759f6" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "8d4487e950c38cfb2cd165f223ac36c76c546e0f7db6337798f81eea3797e01b" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -1151,6 +1151,7 @@ diplomacy_form_ai_mood = { frame = [], registers = [] }
 diplomacy_form_ask_peace = { frame = [], registers = [] }
 diplomacy_form_assemble_tradable_items = { frame = [], registers = [] }
 diplomacy_form_choose_player = { frame = [], registers = [] }
+diplomacy_form_clear_deal = { frame = [], registers = [] }
 diplomacy_form_close = { frame = [], registers = [] }
 diplomacy_form_confirm_war = { frame = [], registers = [] }
 diplomacy_form_construct = { frame = [], registers = [] }
@@ -1175,6 +1176,8 @@ diplomacy_form_leave = { frame = [], registers = [] }
 diplomacy_form_load_art = { frame = [], registers = [] }
 diplomacy_form_load_tables = { frame = [], registers = [] }
 diplomacy_form_mouse_move = { frame = [], registers = [] }
+diplomacy_form_offer_mutual = { frame = [], registers = [] }
+diplomacy_form_offer_one = { frame = [], registers = [] }
 diplomacy_form_open = { frame = [], registers = [] }
 diplomacy_form_other_is_person = { frame = [], registers = [] }
 diplomacy_form_param_offers = { frame = [], registers = [] }
@@ -1184,16 +1187,21 @@ diplomacy_form_print_any_message = { frame = [], registers = [] }
 diplomacy_form_print_message = { frame = [], registers = [] }
 diplomacy_form_print_tradable_item_name = { frame = [], registers = [] }
 diplomacy_form_propose_deal = { frame = [], registers = [] }
+diplomacy_form_receive_clear = { frame = [], registers = [] }
+diplomacy_form_receive_put = { frame = [], registers = [] }
+diplomacy_form_receive_withdraw = { frame = [], registers = [] }
 diplomacy_form_reset = { frame = [], registers = [] }
 diplomacy_form_reset_our_message_choices = { frame = [], registers = [] }
 diplomacy_form_right_click = { frame = [], registers = [] }
 diplomacy_form_route_key = { frame = [], registers = [] }
 diplomacy_form_run = { frame = [], registers = [] }
 diplomacy_form_send_chat = { frame = [], registers = [] }
+diplomacy_form_send_deal = { frame = [], registers = [] }
 diplomacy_form_set_expression = { frame = [], registers = [] }
 diplomacy_form_set_their_message = { frame = [], registers = [] }
 diplomacy_form_show_drawn = { frame = [], registers = [] }
 diplomacy_form_surface_delete = { frame = [], registers = [] }
+diplomacy_form_withdraw_mutual = { frame = [], registers = [] }
 diplomacy_item_lasts = { frame = [], registers = [] }
 diplomacy_sound_destroy = { frame = [], registers = [] }
 diplomacy_sound_initialize = { frame = [], registers = [] }
@@ -2230,6 +2238,7 @@ main_screen_center_on = { frame = [], registers = [] }
 main_screen_choose_player = { frame = [], registers = [] }
 main_screen_cities_popup = { frame = [], registers = [] }
 main_screen_city_box_at = { frame = [], registers = [] }
+main_screen_city_founded = { frame = [], registers = [] }
 main_screen_civ_destroyed = { frame = [], registers = [] }
 main_screen_clean_map_popup = { frame = [], registers = [] }
 main_screen_click_timer = { frame = [], registers = [] }
@@ -2735,6 +2744,8 @@ mp_game_construct = { frame = [], registers = [] }
 mp_game_destruct = { frame = [], registers = [] }
 mp_game_poll = { frame = [], registers = [] }
 mp_game_type_reset = { frame = [], registers = [] }
+mp_goals_message_ring = { frame = [], registers = [] }
+mp_handle_message = { frame = [], registers = [] }
 mp_hold_meetings = { frame = [], registers = [] }
 mp_holds_unit = { frame = [], registers = [] }
 mp_host_begin = { frame = [], registers = [] }
@@ -2827,21 +2838,44 @@ mp_pump = { frame = [], registers = [] }
 mp_queue_animation = { frame = [], registers = [] }
 mp_queue_build_city = { frame = [], registers = [] }
 mp_receive_abandon_city = { frame = [], registers = [] }
+mp_receive_accept_deal = { frame = [], registers = [] }
+mp_receive_air_action = { frame = [], registers = [] }
 mp_receive_air_bombard = { frame = [], registers = [] }
+mp_receive_airdrop = { frame = [], registers = [] }
+mp_receive_alliance_peace = { frame = [], registers = [] }
 mp_receive_attack = { frame = [], registers = [] }
+mp_receive_battle = { frame = [], registers = [] }
+mp_receive_capture = { frame = [], registers = [] }
+mp_receive_capture_city = { frame = [], registers = [] }
 mp_receive_check_elimination = { frame = [], registers = [] }
+mp_receive_city_citizens = { frame = [], registers = [] }
 mp_receive_city_owner = { frame = [], registers = [] }
+mp_receive_clear_deal = { frame = [], registers = [] }
+mp_receive_clear_queue = { frame = [], registers = [] }
 mp_receive_contacts = { frame = [], registers = [] }
+mp_receive_deal = { frame = [], registers = [] }
+mp_receive_defensive_bombard = { frame = [], registers = [] }
 mp_receive_diplomacy = { frame = [], registers = [] }
+mp_receive_end_deal_item = { frame = [], registers = [] }
+mp_receive_end_deals = { frame = [], registers = [] }
+mp_receive_espionage = { frame = [], registers = [] }
 mp_receive_expression = { frame = [], registers = [] }
+mp_receive_found_city = { frame = [], registers = [] }
 mp_receive_go_to = { frame = [], registers = [] }
+mp_receive_goals = { frame = [], registers = [] }
+mp_receive_intercepted = { frame = [], registers = [] }
+mp_receive_interception = { frame = [], registers = [] }
 mp_receive_join = { frame = [], registers = [] }
 mp_receive_landmass_rally = { frame = [], registers = [] }
+mp_receive_missile_tile = { frame = [], registers = [] }
 mp_receive_nuke = { frame = [], registers = [] }
+mp_receive_offer = { frame = [], registers = [] }
 mp_receive_palace = { frame = [], registers = [] }
 mp_receive_pillage = { frame = [], registers = [] }
 mp_receive_preferences = { frame = [], registers = [] }
+mp_receive_production = { frame = [], registers = [] }
 mp_receive_queue_add = { frame = [], registers = [] }
+mp_receive_queue_set = { frame = [], registers = [] }
 mp_receive_rate_change = { frame = [], registers = [] }
 mp_receive_rebase = { frame = [], registers = [] }
 mp_receive_request_end = { frame = [], registers = [] }
@@ -2850,14 +2884,20 @@ mp_receive_rules_file = { frame = [], registers = [] }
 mp_receive_run_game = { frame = [], registers = [] }
 mp_receive_save_file = { frame = [], registers = [] }
 mp_receive_scenario_file = { frame = [], registers = [] }
+mp_receive_spaceship_choice = { frame = [], registers = [] }
 mp_receive_specialist_type = { frame = [], registers = [] }
+mp_receive_step = { frame = [], registers = [] }
+mp_receive_un_election = { frame = [], registers = [] }
+mp_receive_un_vote = { frame = [], registers = [] }
 mp_receive_unit = { frame = [], registers = [] }
 mp_receive_unit_command = { frame = [], registers = [] }
+mp_receive_unit_experience = { frame = [], registers = [] }
 mp_receive_unit_order = { frame = [], registers = [] }
 mp_receive_unit_set_state = { frame = [], registers = [] }
 mp_receive_unit_status = { frame = [], registers = [] }
 mp_receive_unit_target = { frame = [], registers = [] }
 mp_receive_unit_wake = { frame = [], registers = [] }
+mp_receive_unlock_technology = { frame = [], registers = [] }
 mp_receive_wake_transported = { frame = [], registers = [] }
 mp_received_destroy = { frame = [], registers = [] }
 mp_received_initialize = { frame = [], registers = [] }
@@ -2974,7 +3014,9 @@ mp_slot_add = { frame = [], registers = [] }
 mp_slot_of_player = { frame = [], registers = [] }
 mp_start_revolution = { frame = [], registers = [] }
 mp_step_interval = { frame = [], registers = [] }
+mp_step_interval_of = { frame = [], registers = [] }
 mp_step_time = { frame = [], registers = [] }
+mp_take_occupied_cities = { frame = [], registers = [] }
 mp_turn_end_received = { frame = [], registers = [] }
 mp_un_election = { frame = [], registers = [] }
 mp_unit_busy = { frame = [], registers = [] }
@@ -2996,6 +3038,7 @@ mp_waiting_poll = { frame = [], registers = [] }
 mp_waiting_static_destroy = { frame = [], registers = [] }
 mp_waiting_static_initialize = { frame = [], registers = [] }
 mp_weigh_players = { frame = [], registers = [] }
+mp_world_turn = { frame = [], registers = [] }
 name_item_delete = { frame = [], registers = [] }
 name_list_add = { frame = [], registers = [] }
 name_list_add_first = { frame = [], registers = [] }
@@ -3293,6 +3336,7 @@ player_capital_loss_turns = { frame = [], registers = [] }
 player_capitals_share_landmass = { frame = [], registers = [] }
 player_capture_camp = { frame = [], registers = [] }
 player_capture_city = { frame = [], registers = [] }
+player_carry_out_espionage = { frame = [], registers = [] }
 player_change_password = { frame = [], registers = [] }
 player_check_contact = { frame = [], registers = [] }
 player_check_elimination = { frame = [], registers = [] }

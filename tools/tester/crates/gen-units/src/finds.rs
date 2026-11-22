@@ -143,6 +143,23 @@ pub fn list_items(cx: &mut Cx, name: &str) -> Vec<i64> {
     out
 }
 
+/// The indexes of a list's slots that hold an object (list_items' objects' ids, as the lists look
+/// them up).
+pub fn list_slots(cx: &mut Cx, name: &str) -> Vec<i64> {
+    let mut out = Vec::new();
+    if let Some(list) = named(cx, name)
+        && let (Some(slots), Some(last)) = (written32(cx, list + 4), written32(cx, list + 0x10))
+    {
+        let room = slot_room(cx, slots);
+        for k in 0..=last.max(-1).min(room - 1) {
+            if written32(cx, slots + 8 * k + 4).is_some_and(|i| i != 0) {
+                out.push(k);
+            }
+        }
+    }
+    out
+}
+
 /// A written dword, or none.
 fn written32(cx: &mut Cx, at: i64) -> Option<i64> {
     cx.st.read_written(at, 4).map(|b| i32::from_le_bytes(b.try_into().unwrap()) as i64)

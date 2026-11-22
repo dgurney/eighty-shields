@@ -330,9 +330,9 @@ void send_unit_action(rc::Cpu& c, MpObject self, int32_t unit, int32_t unknown_3
 	send(c, self, message);
 }
 
-void send_step_delay(rc::Cpu& c, MpObject self, int32_t delay) {
+void send_step_delay(rc::Cpu& c, MpObject self, int32_t player) {
 	const StepDelayMessage message = make_in_frame<StepDelayMessage>(c);
-	message.delay() = delay;
+	message.player() = player;
 	send(c, self, message);
 }
 

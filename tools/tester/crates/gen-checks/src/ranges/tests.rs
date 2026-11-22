@@ -742,5 +742,5 @@ fn override_inputs(function: &str) -> Option<Vec<String>> {
         .get("globals")
         .and_then(|g| g.as_table())
         .map_or_else(Vec::new, |g| g.items.iter().map(|(k, _)| k.as_str()).collect());
-    Some(super::inputs(&args, &globals, 0).into_iter().flatten().collect())
+    Some(super::inputs(&args, &globals, 0, 0).into_iter().flatten().collect())
 }

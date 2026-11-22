@@ -1126,13 +1126,13 @@ pub fn capacity(used: i64) -> i64 {
 
 /// The tested functions whose copies reach a battle's kill credit (civ3/game/combat_credit.cpp's score_kill):
 /// the battle's, the bombard's, the interceptions' (unit_try_flying_over_tile's air combat) and the moves and
-/// missions that fight or fly over a tile.
+/// missions that fight or fly over a tile, and the network's interception (mp_receive_intercepted).
 pub const CREDIT_READERS: &[&str] = &[
     "fighter_fight", "fighter_bombard_tile", "fighter_air_combat", "fighter_finish_air_combat", "unit_attack", "unit_step",
     "unit_escorted_step", "main_screen_move_unit", "unit_try_flying_over_tile", "unit_airdrop", "unit_airdrop_passengers",
     "unit_precision_strike", "unit_attack_tile", "unit_prepare_bombard", "unit_ai_air_bombard", "unit_ai_air_defence",
     "unit_ai_air_transport", "unit_ai_offence", "unit_carry_out_orders", "main_screen_left_up", "main_screen_left_released",
-    "main_screen_perform_action", "main_screen_unit_action",
+    "main_screen_perform_action", "main_screen_unit_action", "mp_receive_intercepted",
 ];
 
 /// What the kill credit reads beyond a battle's units: the type a battle's leader is

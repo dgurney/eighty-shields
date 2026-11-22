@@ -385,7 +385,8 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** `player_unlock_technology` and `player_choose_research`,
   `player_do_production_phase`, whose tests reach the unlock's free tech, and
   `player_update_cities_and_units`, `volcano_lava` and `world_climate`, whose tests reach it
-  through a building's two free advances (`tools/tester/crates/gen/src/known/table.rs`, and
+  through a building's two free advances, and `mp_receive_unlock_technology`, whose test reaches
+  it through the network's unlock (`tools/tester/crates/gen/src/known/table.rs`, and
   the shadow check's, `civ3/state/shadow_known.cpp`): those four bytes, where the original
   set the picture.
 

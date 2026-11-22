@@ -888,6 +888,71 @@ pub const MP_POPUP_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0049af60, "mp_connect_ip", Host, 4, false),
     (0x0049ad80, "mp_join_complete", Host, 0, false),
 ];
+/// The handlers of the held messages' switch (mp_handle_message, civ3/net/received.cpp): each changes the
+/// game's state of its kind's message (units, cities, players, the diplomacy screen), which the switch
+/// does not read back; their own tests run them on their callees' worlds. The switch is their only
+/// caller.
+pub const MP_HANDLER_STUBS: &[(i64, &str, Why, i64, bool)] = &[
+    (0x00478e80, "mp_receive_preferences", World, 1, true),
+    (0x00479c40, "mp_receive_research", World, 1, true),
+    (0x00479d30, "mp_receive_diplomacy", World, 1, true),
+    (0x00479da0, "mp_receive_palace", World, 1, true),
+    (0x0047a1f0, "mp_receive_unit_status", World, 1, true),
+    (0x0047a590, "mp_receive_contacts", World, 1, true),
+    (0x004787e0, "mp_receive_abandon_city", World, 1, true),
+    (0x0047a510, "mp_receive_request_end", World, 1, true),
+    (0x00479bb0, "mp_receive_run_game", World, 1, true),
+    (0x00479b70, "mp_receive_wake_transported", World, 1, true),
+    (0x00479cc0, "mp_receive_check_elimination", World, 1, true),
+    (0x00478b80, "mp_receive_queue_add", World, 1, true),
+    (0x0047a5f0, "mp_receive_landmass_rally", World, 1, true),
+    (0x00477590, "mp_receive_unit_set_state", World, 1, true),
+    (0x00477260, "mp_receive_go_to", World, 1, true),
+    (0x00478190, "mp_receive_unit_target", World, 1, true),
+    (0x004784d0, "mp_receive_join", World, 1, true),
+    (0x00478900, "mp_receive_nuke", World, 1, true),
+    (0x00478ac0, "mp_receive_air_bombard", World, 1, true),
+    (0x00476fb0, "mp_receive_unit", World, 1, true),
+    (0x00476e60, "mp_receive_unit_command", World, 1, true),
+    (0x004771a0, "mp_receive_unit_wake", World, 1, true),
+    (0x00478250, "mp_receive_unit_order", World, 1, true),
+    (0x0047a670, "mp_receive_rebase", World, 1, true),
+    (0x0047a440, "mp_receive_attack", World, 1, true),
+    (0x00477330, "mp_receive_rate_change", World, 1, true),
+    (0x00479be0, "mp_receive_city_owner", World, 1, true),
+    (0x00477620, "mp_receive_specialist_type", World, 1, true),
+    (0x00478bd0, "mp_receive_expression", World, 1, true),
+    (0x00479e00, "mp_receive_pillage", World, 1, true),
+    (0x004768c0, "mp_receive_battle", World, 1, true),
+    (0x00476a90, "mp_receive_capture", World, 1, true),
+    (0x004761e0, "mp_receive_found_city", World, 1, true),
+    (0x004785c0, "mp_receive_air_action", World, 1, true),
+    (0x00478b30, "mp_receive_airdrop", World, 1, true),
+    (0x00478890, "mp_receive_defensive_bombard", World, 1, true),
+    (0x00478970, "mp_receive_missile_tile", World, 1, true),
+    (0x004789d0, "mp_receive_interception", World, 1, true),
+    (0x00478a40, "mp_receive_intercepted", World, 1, true),
+    (0x00479e50, "mp_receive_unit_experience", World, 1, true),
+    (0x00476d80, "mp_receive_production", World, 1, true),
+    (0x00477500, "mp_receive_queue_set", World, 1, true),
+    (0x00478350, "mp_receive_city_citizens", World, 1, true),
+    (0x00478c00, "mp_receive_clear_queue", World, 1, true),
+    (0x0047a230, "mp_receive_spaceship_choice", World, 1, true),
+    (0x0047a530, "mp_receive_capture_city", World, 1, true),
+    (0x00477090, "mp_receive_goals", World, 1, true),
+    (0x00479c70, "mp_receive_unlock_technology", World, 1, true),
+    (0x0047a640, "mp_receive_alliance_peace", World, 1, true),
+    (0x0047a4c0, "mp_receive_end_deal_item", World, 1, true),
+    (0x00478710, "mp_receive_end_deals", World, 1, true),
+    (0x00478110, "mp_receive_espionage", World, 1, true),
+    (0x00477c70, "mp_receive_accept_deal", World, 1, true),
+    (0x00477df0, "mp_receive_offer", World, 1, true),
+    (0x00477e90, "mp_receive_deal", World, 1, true),
+    (0x004780f0, "mp_receive_clear_deal", World, 1, true),
+    (0x00476330, "mp_receive_step", World, 1, true),
+    (0x00478fe0, "mp_receive_un_election", World, 1, true),
+    (0x00479370, "mp_receive_un_vote", World, 1, true),
+];
 pub const POLICY_UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0060cd50, "scroll_bar_reset", Output, 0, true),
     (0x00620c80, "picker_create", Output, 6, true),
@@ -1655,7 +1720,7 @@ fn late_4(t: &mut Tables) {
     // reads are stubs too: the line itself, where a state has one.
     t.stub(0x0060e700, "text_read_field_pooled", Host);
     t.game("text_read_field_pooled", g(0, l(&[&format!("mov eax, dword ptr [{TEXT_LINE_AT:#x}]"), "ret"])).game());
-    for (addr, name, why, n, this) in UI_STUBS {
+    for (addr, name, why, n, this) in UI_STUBS.iter().chain(MP_HANDLER_STUBS) {
         t.stub(*addr, name, *why);
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());

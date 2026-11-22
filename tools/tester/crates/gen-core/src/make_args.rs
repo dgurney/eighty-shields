@@ -203,6 +203,9 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "mp_receive_city_owner",
     "mp_receive_specialist_type",
     "mp_receive_pillage",
+    "mp_receive_unit_experience",
+    "mp_receive_step",
+    "mp_handle_message",
 ];
 // The search path's folders as the game sets them at its start, where a state
 // leaves them unwritten: no scenario's folder, the expansion's folder, which is

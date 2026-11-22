@@ -128,7 +128,7 @@ fn steps(cx: &mut Cx, edge: Option<usize>) -> Sparse {
 /// the few the states' players are, so that a player is played by none, one or several of
 /// them, or none (-1) [guess: a free slot's]. The ids are DirectPlay's DPNIDs, which the layer takes from its peers' infos
 /// (0x0049b8b0), any dword but none.
-fn machines(cx: &mut Cx) {
+pub(crate) fn machines(cx: &mut Cx) {
     let records = cx.places["mp_player_records"];
     for slot in 1..9 {
         let record = records + RECORD_SIZE * slot;

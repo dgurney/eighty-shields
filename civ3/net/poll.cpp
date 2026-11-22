@@ -53,7 +53,7 @@ CIV3_HAND_WRITTEN(sprite_copy_surface);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_RECOMPILED(mp_handle_message);
+CIV3_HAND_WRITTEN(mp_handle_message);
 
 namespace civ3::net {
 

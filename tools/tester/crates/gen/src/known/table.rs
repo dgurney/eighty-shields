@@ -205,6 +205,12 @@ pub static KNOWN: &[Known] = &[
         states: Count::Recorded(3),
     },
     Known {
+        pattern: "^override mp_receive_unlock_technology \\| civ3_mp_receive_unlock_technology against ",
+        reason: "the game popup's picture (0x13d8 of the popup that get_popup_form gives, which the tests keep at 0x2000007c), where player_unlock_technology, which the message's unlock calls (0x00479cb7), set it to its own sprite on its stack (0x00561a23) and leaves it as it returns, the sprite gone: the rewrite drops it (docs/re/departures.md, \"The game popup's picture after its caller\"); those four bytes only",
+        allow: Allow { ranges: &[Range { base: Base::At(0x2000007c), offset: 0x13d8, size: 0x4 }], when: &[Ran { all: &[0x561a23], none: &[], starts: &[] }], ..NONE },
+        states: Count::Recorded(193),
+    },
+    Known {
         pattern: "^override player_choose_research \\| civ3_player_choose_research against ",
         reason: "the game popup's picture (0x13d8 of the popup that get_popup_form gives, which the tests keep at 0x2000007c), where the original set it to its own sprite on its stack (0x00562d07, 0x00562e2b) and leaves it as it returns, the sprite gone: the rewrite drops it (docs/re/departures.md, \"The game popup's picture after its caller\"); those four bytes only",
         allow: Allow { ranges: &[Range { base: Base::At(0x2000007c), offset: 0x13d8, size: 0x4 }], when: &[Ran { all: &[0x562d07], none: &[], starts: &[] }, Ran { all: &[0x562e2b], none: &[], starts: &[] }], ..NONE },

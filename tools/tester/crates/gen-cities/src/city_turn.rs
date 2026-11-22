@@ -179,9 +179,11 @@ pub const CITY_RALLY_X: i64 = 0x1D8;
 pub const CITY_RALLY_Y: i64 = 0x1DC;
 pub const CITY_EXTRA_SHIELDS: i64 = 0x3B8;
 // The functions that read a city's production queue.
-const QUEUE_READERS: [&str; 8] = [
+const QUEUE_READERS: [&str; 12] = [
     "city_queue_set", "city_next_in_queue", "city_queue_add", "city_queue_has", "main_screen_needs_improvement", "city_do_production",
     "city_grow", "city_do_upkeep",
+    // The network game's handlers of a city's queue and production (gen-ui's net_handlers.rs).
+    "mp_receive_queue_set", "mp_receive_clear_queue", "mp_receive_spaceship_choice", "mp_receive_production",
 ];
 // The functions whose tests complete a city's unit (city_production.cpp's spawn_unit_if_done), whose new unit can go to
 // its city's rally point (a rebase or its orders) and whose population cost can empty the city.

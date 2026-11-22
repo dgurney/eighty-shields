@@ -151,7 +151,7 @@ fn section(cx: &mut Cx) -> R<()> {
 }
 
 #[derive(Clone, Copy)]
-struct LastForm(i64);
+pub(crate) struct LastForm(pub(crate) i64);
 
 pub fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let at = place(cx, FORM_SIZE as i64)?;

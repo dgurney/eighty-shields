@@ -229,7 +229,7 @@ const ABANDON_PLAYERS: i64 = 0x1000;
 const OBJECT_ID: i64 = 0x20;
 
 /// The kinds whose handler takes a unit or a city of the commands' world.
-const WORLD_KINDS: &[i64] = &[0x10, 0x11, 0x16, 0x17, 0x1B, 0x1E, 0x27, 0x28, 0x31, 0x3E, 0x45, 0x4A, 0x4E, 0x57, 0x59, 0x61, 0x64, 0x66, 0x71, 0x73];
+const WORLD_KINDS: &[i64] = &[0x10, 0x11, 0x16, 0x17, 0x1B, 0x1E, 0x27, 0x28, 0x31, 0x3E, 0x45, 0x4A, 0x4E, 0x57, 0x59, 0x61, 0x64, 0x66, 0x71, 0x73, 0x63, 0x0C];
 /// The kinds whose handler runs the unit's turn (its vtable's slot 0x54, unit.h's take_turn).
 const TURN_KINDS: &[i64] = &[0x10, 0x11, 0x17, 0x1B, 0x27];
 /// The kinds whose handler ends with the selected unit's wait (received_units.cpp's after_command).
@@ -263,7 +263,7 @@ const WINDOW_REFRESH: i64 = 0x124;
 
 /// The size of a message of a kind whose handler `message` makes it for (mp_message_make's, as
 /// its sender gives it), or none for the others.
-fn handled_size(kind: i64) -> Option<i64> {
+pub fn handled_size(kind: i64) -> Option<i64> {
     Some(match kind {
         0x3E | 0x53 | 0x5B | 0x64 => 0x38,
         0x1B | 0x18 | 0x1E | 0x4F => 0x3C,
@@ -441,6 +441,9 @@ fn message(cx: &mut Cx, kind: i64, edge: Option<usize>) -> Result<i64, GenError>
     // The commands' world, which the hook of make_args' COMMAND_WORLDS made for these.
     if WORLD_KINDS.contains(&kind) {
         assert!(cx.ctx.get::<Query>().is_some(), "mp-received:{kind:#x}: its function needs COMMAND_WORLDS' world");
+    }
+    if let Some(size) = crate::net_handlers::size_of(kind) {
+        return crate::net_handlers::place_message(cx, kind, size, edge);
     }
     let size = handled_size(kind).expect("a kind with a handler's fields");
     let mut m = Sparse::new(size as usize);
@@ -814,7 +817,7 @@ fn any_message(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<i64> {
     let (_, param) = k.text.split_once(':').expect("mp-received:<kind>");
     if param != "any" {
         let kind = kind_of(k);
-        if handled_size(kind).is_some() {
+        if handled_size(kind).is_some() || crate::net_handlers::size_of(kind).is_some() {
             return message(cx, kind, edge);
         }
     }
@@ -831,7 +834,18 @@ fn any_message(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<i64> {
 
 fn value(cx: &mut Cx, base: &str, k: &Kind, edge: Option<usize>) -> R<Val> {
     match base {
+        // A message of any kind of the held messages' switch, as the poll hands it to the switch.
+        "mp-received" if k.text.ends_with(":switch") => int(crate::net_handlers::any_message(cx, edge)?),
         "mp-received" => int(any_message(cx, k, edge)?),
+        "mp-offer-mutual" | "mp-offer-category" | "mp-offer-sub" | "mp-offer-amount" | "mp-offer-side" | "mp-offer-items"
+        | "mp-offer-node" | "mp-offer-index" => crate::net_handlers::offer_value(cx, base, edge),
+        // The machines that play the players (net.rs's machines), whose records a deal's clearing looks
+        // the other up in (mp_send_clear_deal, 0x00472c32); passed nowhere.
+        "mp-machines" => {
+            crate::net::machines(cx);
+            int(0)
+        }
+        "city-of-world" | "mp-spy-chance" | "mp-spy-cost" | "mp-spy-agent" | "mp-step-set" => crate::net_handlers::value(cx, base, edge),
         // The main screen, the global, which the held messages' switch passes for the debug
         // mode's made unit (0x0046ff6f).
         "mp-main-screen" => int(cx.places["main_screen"]),
@@ -848,6 +862,14 @@ fn value(cx: &mut Cx, base: &str, k: &Kind, edge: Option<usize>) -> R<Val> {
 
 /// A kind's guests: the commands' world's for the kinds that take it.
 fn guests(text: &str) -> Vec<(&'static str, Option<i64>)> {
+    if text.ends_with(":0xb") || text.ends_with(":0x0b") {
+        return vec![("thiscall1", None)];
+    }
+    if text.ends_with(":switch") {
+        let mut g = COMMAND_GUESTS.to_vec();
+        g.push(("thiscall0", None));
+        return g;
+    }
     let kind = text.split_once(':').map(|(_, p)| i64::from_str_radix(p.trim_start_matches("0x"), 16).unwrap_or(0));
     if kind.is_some_and(|k| WORLD_KINDS.contains(&k)) {
         COMMAND_GUESTS.to_vec()
@@ -860,7 +882,26 @@ fn guests(text: &str) -> Vec<(&'static str, Option<i64>)> {
 }
 
 pub fn module() -> Module {
-    let kinds = vec![KindDecl::new("mp-received", 4).param().wide(), KindDecl::new("mp-main-screen", 1), KindDecl::new("mp-diplomacy-form", 1), KindDecl::new("mp-expression", 3)];
+    let kinds = vec![
+        KindDecl::new("mp-received", 9).param().wide(),
+        KindDecl::new("mp-main-screen", 1),
+        KindDecl::new("mp-diplomacy-form", 1),
+        KindDecl::new("mp-expression", 3),
+        KindDecl::new("mp-offer-side", 1),
+        KindDecl::new("mp-offer-node", 1),
+        KindDecl::new("mp-offer-mutual", 1),
+        KindDecl::new("mp-offer-category", 1),
+        KindDecl::new("mp-offer-sub", 1),
+        KindDecl::new("mp-offer-amount", 1),
+        KindDecl::new("mp-offer-items", 1),
+        KindDecl::new("mp-offer-index", 2),
+        KindDecl::new("city-of-world", 1),
+        KindDecl::new("mp-spy-chance", 1),
+        KindDecl::new("mp-spy-cost", 1),
+        KindDecl::new("mp-spy-agent", 3),
+        KindDecl::new("mp-step-set", 2),
+        KindDecl::new("mp-machines", 1),
+    ];
     let mut m = common::module("net_received", kinds, |cx, k: &Kind, edge| {
         civ3_gen_controls::ui_parts::begin(cx, k);
         value(cx, k.base, k, edge)

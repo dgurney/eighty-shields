@@ -26,6 +26,8 @@ inline constexpr uint32_t speed_slow = 0xc4;               // "Slow", then "Norm
 inline constexpr uint32_t speed_end = 0xd0;
 inline constexpr uint32_t scenario = 0x19c;                // "Scenario"
 inline constexpr uint32_t none = 0x1e0;                    // "None"
+
+inline constexpr uint32_t trade_completed = 0x6c;   // "The trade was completed successfully."
 inline constexpr uint32_t sell = 0x2e0;             // "Sell"
 inline constexpr uint32_t autosave = 0x300;         // "Autosave"
 inline constexpr uint32_t space_available = 0x314;  // "Space available:"

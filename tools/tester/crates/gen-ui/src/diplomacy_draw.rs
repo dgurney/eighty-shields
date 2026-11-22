@@ -203,6 +203,11 @@ fn deal_item(cx: &mut Cx) -> [i64; 3] {
 
 fn shown(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let at = diplomacy_screen::form(cx, edge)?;
+    shown_at(cx, edge, at)
+}
+
+/// The shown screen's parts of the form at `at`.
+fn shown_at(cx: &mut Cx, edge: Option<usize>, at: i64) -> R<i64> {
     let me = cx.ctx.screen_player.expect("a diplomacy-shown needs a trader-screen before it");
     let other = read32(cx.st, at + OTHER);
     let vtable = read32(cx.st, at);
@@ -327,6 +332,15 @@ fn shown(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "diplomacy-shown" => int(shown(cx, edge)?),
+        // The shown screen as the global it is (diplomacy_form), which a network game's received messages
+        // draw: its bytes written here, so that the shown parts go over them.
+        "diplomacy-shown-global" => {
+            let at = cx.places["diplomacy_form"];
+            let data = diplomacy_screen::form_data(cx, edge, at)?;
+            cx.st.write_sparse(at, &data);
+            shown_at(cx, edge, at)?;
+            return Ok(Val::Bytes(civ3_gen::state::Sparse::new(0)));
+        }
         "diplomacy-text" => {
             let text: &[u8] = cx.rng.choice(&[&b"\0"[..], &b"(12) \0"[..]]);
             let a = place(cx, 0x100)?;
@@ -426,6 +440,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
 pub fn module() -> Module {
     let kinds = vec![
         kind("diplomacy-shown", 5, &["thiscall0", "thiscall1", "thiscall3", "surface_color_key", "jgl_is_rgb565"]).wide(),
+        kind("diplomacy-shown-global", 5, &["thiscall0", "thiscall1", "thiscall3", "surface_color_key", "jgl_is_rgb565", "art_size"]).wide(),
         KindDecl::new("diplomacy-text", 1),
         KindDecl::new("diplomacy-item-kind", KINDS),
         KindDecl::new("diplomacy-item-id", 6),

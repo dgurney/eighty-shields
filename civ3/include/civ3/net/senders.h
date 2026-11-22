@@ -141,7 +141,7 @@ void send_create_unit(rc::Cpu& c, MpObject self, int32_t owner, int32_t type, in
 void send_unit_action(rc::Cpu& c, MpObject self, int32_t unit, int32_t unknown_34, int32_t other, uint8_t flag,
                       int32_t action, int32_t x, int32_t y, uint8_t flag_b, int32_t target);
 // (0x00474080, mp_send_step_delay)
-void send_step_delay(rc::Cpu& c, MpObject self, int32_t delay);
+void send_step_delay(rc::Cpu& c, MpObject self, int32_t player);
 // (0x004743d0, mp_send_fortify_all) The units of the tile of the unit with
 // id `unit` fortified, where the unit list holds it (IdList::object, and
 // not the item base alone: 0x004743f4).

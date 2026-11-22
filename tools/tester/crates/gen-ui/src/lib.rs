@@ -41,6 +41,7 @@ pub mod mp_setup;
 pub mod net;
 pub mod net_poll;
 pub mod net_queue;
+pub mod net_handlers;
 pub mod net_received;
 pub mod mp_lobby;
 pub mod mp_popups;

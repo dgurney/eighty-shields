@@ -450,7 +450,9 @@ fn game_stubs_0_2(t: &mut Tables) {
     // And what the zone of control plays and sends (civ3/game/zone_of_control.cpp):
     // a sound and a network game's message of a unit's animation.
     t.game("play_sound_effect", g(1, rl(&["ret"])).game());
-    t.game("mp_queue_animation", g(0xa, rl(&["ret 40"])).this().game());
+    // Its two flags are bytes (0x0046bb17, 0x0046bb48), which the switch's case pushes with the
+    // rest of their slots unset (0x0046ffc8, 0x0046ffda).
+    t.game("mp_queue_animation", g(0xa, rl(&["ret 40"])).this().game().bytes(&[3, 7]));
     // And what the battle calls (civ3/game/fight.cpp): the units' animations,
     // those of its start and end, the nearest city (whose distance the
     // globals give), the network game's messages, and the Surface it
