@@ -7,6 +7,7 @@
 #include "civ3/native.h"
 #include "civ3/net/mp_player.h"
 #include "civ3/net/mp_setup.h"
+#include "civ3/ui/game_popup.h"
 #include "civ3/view.h"
 
 namespace civ3::ui {
@@ -58,6 +59,14 @@ uint32_t mp_setup_screen(rc::Cpu& c, int32_t, int32_t);
 // records' custom names, civilizations (random ones drawn), start
 // locations by the sea, colours, a scenario's alliances and embassies.
 void mp_start_players(rc::Cpu& c);
+// The start's waiting popup's destructor (0x00495870): the game popup's, as
+// popup_destruct inlines its members. Only its deleting destructor and the
+// start's unwinding call it; the start inlines its own (mp_setup_start.cpp).
+void mp_waiting_popup_destruct(rc::Cpu& c, GamePopup self);
+// Its deleting destructor (0x00495a50), and its surface part's thunk
+// (0x00495f70, Form::surface_at into it), which its vtables hold.
+uint32_t mp_waiting_popup_delete(rc::Cpu& c, GamePopup self, int32_t flags);
+uint32_t mp_waiting_popup_surface_delete(rc::Cpu& c, uint32_t surface, int32_t flags);
 
 // Its reset and run from the main menu (civ3/ui/mp_setup_run.cpp): the
 // reset (0x004858f0) makes and fills the screen; the run (0x00486710)
@@ -175,6 +184,9 @@ void mp_setup_slot_open(rc::Cpu& c, MpSetupSlot self);
 void mp_setup_slot_chosen(rc::Cpu& c, MpSetupSlot self);
 void mp_session_settings_changed(rc::Cpu& c, MpSession self, int32_t id);
 void mp_session_take_loaded_players(rc::Cpu& c, MpSession self);
+// (0x00493b40) The scenario at `path` loaded for the session, and sent to
+// the other machines' people: whether it loaded.
+uint8_t mp_session_load_scenario(rc::Cpu& c, MpSession self, uint32_t path);
 void mp_session_take_leader(rc::Cpu& c, MpSession self, int32_t slot);
 // The names of a record's leader (0x0048e6a0, "Customize Your Tribe"),
 // asked until they are not empty and no other machine's player has the
@@ -202,6 +214,9 @@ CIV3_NATIVE(thiscall, civ3::ui::mp_player_record_swap, mp_player_record_swap);
 CIV3_NATIVE(cdecl, civ3::ui::mp_sort_player_records, mp_sort_player_records);
 CIV3_NATIVE(cdecl, civ3::ui::mp_setup_screen, mp_setup_screen);
 CIV3_NATIVE(cdecl, civ3::ui::mp_start_players, mp_start_players);
+CIV3_NATIVE(thiscall, civ3::ui::mp_waiting_popup_destruct, mp_waiting_popup_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::mp_waiting_popup_delete, mp_waiting_popup_delete);
+CIV3_NATIVE(thiscall, civ3::ui::mp_waiting_popup_surface_delete, mp_waiting_popup_surface_delete);
 CIV3_NATIVE(thiscall, civ3::ui::mp_session_reset, mp_session_reset);
 CIV3_NATIVE(thiscall, civ3::ui::mp_session_run, mp_session_run);
 CIV3_NATIVE(thiscall, civ3::ui::mp_session_load_art, mp_session_load_art);
@@ -239,6 +254,7 @@ CIV3_NATIVE(thiscall, civ3::ui::mp_session_name_leader, mp_session_name_leader);
 CIV3_NATIVE(thiscall, civ3::ui::mp_setup_slot_chosen, mp_setup_slot_chosen);
 CIV3_NATIVE(thiscall, civ3::ui::mp_session_settings_changed, mp_session_settings_changed);
 CIV3_NATIVE(thiscall, civ3::ui::mp_session_take_loaded_players, mp_session_take_loaded_players);
+CIV3_NATIVE(thiscall, civ3::ui::mp_session_load_scenario, mp_session_load_scenario);
 CIV3_NATIVE(thiscall, civ3::ui::mp_session_take_leader, mp_session_take_leader);
 CIV3_NATIVE(thiscall, civ3::ui::mp_session_right_up, mp_session_right_up);
 CIV3_NATIVE(thiscall, civ3::ui::mp_session_command, mp_session_command);

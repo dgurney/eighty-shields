@@ -31076,7 +31076,35 @@ level = "native"
 
 [mp_session_load_scenario]
 address = 0x00493b40
-recompiled = true
+args = ["ecx=mp-screen", "load-path"]
+globals = { mp_player_records = "mp-screen-records", scenario_file = "hof-scenario-file", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "al"
+level = "native"
+
+# The start's waiting popup's destructor, its deleting destructor and its
+# surface part's thunk (civ3/ui/mp_setup_start.cpp).
+[mp_waiting_popup_destruct]
+address = 0x00495870
+args = ["ecx=popup-destructed"]
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+returns = "none"
+level = "native"
+
+[mp_waiting_popup_delete]
+address = 0x00495a50
+args = ["ecx=popup-destructed", "one-of:0,1"]
+evidence = { s0 = [0x00495a58, 0x00667378] }
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+returns = "eax"
+level = "native"
+
+[mp_waiting_popup_surface_delete]
+address = 0x00495f70
+args = ["ecx=popup-destructed-surface", "one-of:0,1"]
+evidence = { s0 = [0x00495a58, 0x00667370] }
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+returns = "eax"
+level = "native"
 
 [mp_session_draw_host_settings]
 address = 0x00487590

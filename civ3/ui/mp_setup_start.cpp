@@ -9,6 +9,7 @@
 
 #include "platform/input.h"
 #include "platform/timer.h"
+#include "civ3/crt/runtime.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/leader.h"
@@ -755,7 +756,26 @@ void mp_start_players(rc::Cpu& c) {
 	civ3::platform_at<platform::input::set_cursor>(c, d, old_cursor);
 }
 
+void mp_waiting_popup_destruct(rc::Cpu& c, GamePopup self) {
+	// Its frame: the handler's record and five registers.
+	constexpr uint32_t depth = 0x20;
+	destruct_game_popup<popup_destruct_inlines>(c, depth, self);
+}
+
+uint32_t mp_waiting_popup_delete(rc::Cpu& c, GamePopup self, int32_t flags) {
+	direct<mp_waiting_popup_destruct>(c, self);
+	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	return self.addr;
+}
+
+uint32_t mp_waiting_popup_surface_delete(rc::Cpu& c, uint32_t surface, int32_t flags) {
+	return direct<mp_waiting_popup_delete>(c, GamePopup(c, surface - Form::surface_at), flags);
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(mp_setup_screen, civ3::ui::mp_setup_screen);
 CIV3_ADAPTER(mp_start_players, civ3::ui::mp_start_players);
+CIV3_ADAPTER(mp_waiting_popup_destruct, civ3::ui::mp_waiting_popup_destruct);
+CIV3_ADAPTER(mp_waiting_popup_delete, civ3::ui::mp_waiting_popup_delete);
+CIV3_ADAPTER(mp_waiting_popup_surface_delete, civ3::ui::mp_waiting_popup_surface_delete);

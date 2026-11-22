@@ -6,6 +6,7 @@
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/game.h"
+#include "civ3/game/labels.h"
 #include "civ3/game/player.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/override.h"
@@ -39,7 +40,6 @@ CIV3_HAND_WRITTEN(game_setup_is_playable);
 CIV3_HAND_WRITTEN(mp_layer_local_id);
 CIV3_HAND_WRITTEN(mp_reset);
 CIV3_HAND_WRITTEN(mp_game_type_reset);
-CIV3_RECOMPILED(mp_session_load_scenario);
 CIV3_HAND_WRITTEN(mp_records_take_leaders);
 CIV3_HAND_WRITTEN(mp_session_take_leader_civs);
 CIV3_HAND_WRITTEN(mp_setup_take_difficulty);
@@ -283,6 +283,34 @@ void mp_setup_slot_open(rc::Cpu& c, MpSetupSlot self) {
 	method_at(c, depth, civ3_picker_select, civ_slot.addr, {u32(civ_count(c))});
 	method_at(c, depth, civ3_picker_open, self.addr);
 	call_at(c, depth, civ3_play_sound_effect, {0x27});
+}
+
+// The scenario at `path` loaded for the session, with its five choices none
+// (-1): where it loads, each other machine's record (2 to 8) of a person
+// there gets the scenario's file, sent now where the machine has its
+// session (unknown_73f6c) and marked to send (unknown_62113) where not, and
+// the log says "Scenario: <the scenario's file>". Whether it loaded.
+// Its frame: the choices and the log's line, whose addresses its callees
+// take.
+uint8_t mp_session_load_scenario(rc::Cpu& c, MpSession self, uint32_t path) {
+	constexpr uint32_t load_depth = 0x124, depth = 0x12c, choices_at = 0x118, line_at = 0x104;
+	const uint32_t choices = c.esp - choices_at;
+	for (uint32_t k = 0; k < 5; ++k) Field<int32_t>(c.mem, choices + 4 * k) = -1;
+	const uint32_t failed = method_at(c, load_depth, civ3_scenario_load, globals::scenario, {path, 0, choices, 1});
+	if (failed) return 0;
+	for (uint32_t k = 2; k <= mp_player::machines; ++k) {
+		if (mp_player::record(c, k).kind() != mp_player::remote) continue;
+		if (!self.unknown_73f6c()[k]) self.unknown_62113()[k] = 1;
+		else direct_at<net::send_scenario_file>(c, depth, net::MpSession(c.mem, self.addr), static_cast<int32_t>(k));
+	}
+	const uint32_t label = method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
+	                                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + labels::scenario)});
+	const uint32_t line = c.esp - line_at;
+	copy_str(c, line, label);
+	guest_strcat(c, line, globals::str_colon_space);
+	guest_strcat(c, line, globals::scenario_file);
+	direct_at<net::session_add_line>(c, depth, net::MpSession(c.mem, self.addr), gaddr<const char>(line), 0);
+	return 1;
 }
 
 void mp_session_take_loaded_players(rc::Cpu& c, MpSession self) {
@@ -558,7 +586,7 @@ void mp_setup_slot_chosen(rc::Cpu& c, MpSetupSlot self) {
 		// A scenario, or the tournament's.
 		method_at(c, depth, civ3_mp_reset, globals::mp_object);
 		const uint32_t file = choice == 1 ? globals::str_none : globals::str_mp_tournament;
-		const uint8_t loaded = static_cast<uint8_t>(method_at(c, depth, civ3_mp_session_load_scenario, screen.addr, {file}));
+		const uint8_t loaded = static_cast<uint8_t>(direct_at<mp_session_load_scenario>(c, depth, screen, file));
 		if (choice == 1 && !loaded) {
 			game.kind() = 0;
 			reset_game();
@@ -710,4 +738,5 @@ CIV3_ADAPTER(mp_setup_slot_chosen, civ3::ui::mp_setup_slot_chosen);
 CIV3_ADAPTER(mp_session_name_leader, civ3::ui::mp_session_name_leader);
 CIV3_ADAPTER(mp_setup_slot_open, civ3::ui::mp_setup_slot_open);
 CIV3_ADAPTER(mp_session_take_loaded_players, civ3::ui::mp_session_take_loaded_players);
+CIV3_ADAPTER(mp_session_load_scenario, civ3::ui::mp_session_load_scenario);
 CIV3_ADAPTER(mp_session_take_leader, civ3::ui::mp_session_take_leader);

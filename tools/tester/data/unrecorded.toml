@@ -1675,3 +1675,19 @@ evidence = [0x0054fe49, 0x0054ffce, 0x005502ee, 0x0055001c, 0x00550412]
 [mp_start_players]
 why = "the players' start of a new multiplayer game, which only mp_setup_screen calls (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
 evidence = [0x00494adf, 0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412]
+
+[mp_session_load_scenario]
+why = "the setup screen's load of a scenario for its game, which only the choice of a scenario's or the tournament's rules in the game mode's picker calls (mp_setup_slot_chosen, 0x00484edd and 0x004851f3); no session chooses either rules"
+evidence = [0x00484edd, 0x004851f3]
+
+[mp_waiting_popup_destruct]
+why = "the start's waiting popup's destructor, which only its deleting destructor (0x00495a53) and the start's unwinding (0x0065899b, a funclet of mp_setup_screen's frame) call; the start destroys its popup inline (mp_setup_start.cpp)"
+evidence = [0x00495a53, 0x006589a1]
+
+[mp_waiting_popup_delete]
+why = "the waiting popup's deleting destructor, slot 0 of its vtable (0x00667378), which its surface part's thunk (0x00495f76, held by the part's vtable at 0x00667370) also calls: the one popup of those vtables is the start's, in its frame, which nothing deletes through either"
+evidence = [0x00667378, 0x00495f76]
+
+[mp_waiting_popup_surface_delete]
+why = "the waiting popup's surface part's thunk to its deleting destructor, held by the part's vtable (0x00667370): the one popup of that vtable is the start's, in its frame, which nothing deletes through it"
+evidence = [0x00667370]
