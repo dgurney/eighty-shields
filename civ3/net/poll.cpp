@@ -604,7 +604,7 @@ void check_draws(rc::Cpu& c, MpObject self, int32_t step, int32_t draw, int32_t 
 			const uint32_t path = c.esp - path_at;
 			const std::string folder = platform::file::current_directory(c);
 			if (folder.size() < 0x104) {
-				std::memcpy(c.mem + path, folder.c_str(), folder.size() + 1);
+				guest_strcpy(c, path, folder.c_str());
 			}
 			guest_strcat(c, path, globals::str_backslash);
 			guest_strcat(c, path, globals::str_resynch_save);
