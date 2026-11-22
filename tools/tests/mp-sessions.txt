@@ -95,6 +95,21 @@
 #   as kind join), and both end the turn.
 # - scenario: Game Mode Scenario, No Civ Traits.biq, on a Tiny map: the
 #   scenario's file is sent to Bob's machine and loaded there.
+# - relocated: saves/rome_golden_ages.SAV as in lan. Bob centres his map on
+#   Washington (h). Alice's third unit from w, a Worker on the hills beside
+#   Washington, moves a tile with Down (kind 0x0d, whose handler 0x004768c0
+#   queues the move) and is ordered to build a road with r before that move
+#   is handled (kind 0x10, unit_command). The road's message falls due a step
+#   later, while each machine plays the move: the move's animation follows
+#   the unit and polls the network until it ends (0x005bb114). The road's
+#   handler puts the Worker back where Alice's machine had it (0x00476e60's
+#   unit_move at 0x00476ec0), and unit_move (0x005bd220) leaves alone the
+#   pixel position of a unit with a queued move. The move's end then puts
+#   the Worker's animation at the tile it had moved to, where the Worker no
+#   longer is, so mp_play_animations (0x0046bf10) slides it back to its tile
+#   at 0x0046cd74 (#411), on both machines. Bob's view must show the Worker:
+#   elsewhere his game's animation of the move ends at once, before the
+#   road's step.
 #
 # What the sessions cannot reach: a third player joining a game in progress
 # (the game's handler refuses searches and joins once 0x0074af7c is cleared
@@ -170,3 +185,6 @@ session scenario games=2 hashes=a:1 b:1 script=$lobby$hostnew;$joinlist;a: click
 # Rome's Rifleman leads its stack's land units to a tile two away (j, a
 # group go-to, kind join), and both end the turn.
 session group games=2 hashes=a:2 b:2 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch;a: key h;wait idle;click 500 398 right;wait idle;click 600 316;wait idle;key j;wait idle;move 640 460;wait idle;click 640 460;wait idle;$(both 12 300)$(ends a)$(both 4 300)$(ends b)$(both 30 300)ab: hash
+# Bob centres on Washington; Alice's third unit from w, a Worker by
+# Washington, moves south (Down) and is ordered to build a road (r) at once.
+session relocated games=2 hashes=a:2 b:2 save=a:saves/rome_golden_ages.SAV script=$lobby$hostload;$joinlist;$launch b: key h;wait idle;$(both 1 300)3*{a: key w;wait idle;$(both 1 300)}a: key Down;key r;wait idle;$(both 8 300)ab: hash
