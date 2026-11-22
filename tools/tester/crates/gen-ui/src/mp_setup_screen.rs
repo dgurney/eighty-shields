@@ -212,11 +212,21 @@ fn setup(cx: &mut Cx) {
     let at = cx.places["mp_setup"];
     let mut data = Sparse::new(0x390);
     data.put_u32(0x0, cx.rng.randrange(0, 5));
-    // The game's choice of map: a new one (0) loads the default rules first (mp_setup_screen's
-    // scenario_load_default, 0x00494694), which have no leaders, so the start's world takes a scenario,
-    // a loaded game or the tournament (1 to 3) where the scenario has its leaders.
+    // The game's choice of map: a scenario, a loaded game or the tournament (1 to 3) where the scenario
+    // has its leaders, as a new map (0) with them cannot arise: scenario_load_default, which empties the
+    // LEAD list (scenario_resize_leaders of none, 0x0059b213, from 0x0059b200), runs at once after the
+    // host's stores of 0 (0x00484ffe, 0x0048510f, 0x00485712), on a client whose host's setup turns
+    // to a new map (0x004905ee), and at the screen's start for one (0x00494694). Elsewhere than the
+    // screen's own test such a draw is taken as the scenario that holds the leaders (1).
     let led = !crate::player_setup::world(cx).leaders.is_empty();
-    let choice = if cx.ctx.function == "mp_setup_screen" && led { cx.rng.randrange(1, 4) } else { cx.rng.randrange(0, 4) };
+    let choice = if cx.ctx.function == "mp_setup_screen" && led {
+        cx.rng.randrange(1, 4)
+    } else {
+        match cx.rng.randrange(0, 4) {
+            0 if led => 1,
+            c => c,
+        }
+    };
     data.put_u32(0x4, choice);
     // The game's mode: a scenario's or the new game's (0 to 3), or a victory's (4 to 8) or several (9), as
     // the mode's choice sets it (mp_setup_slot_chosen, 0x004850e9 and 0x004850f4).
