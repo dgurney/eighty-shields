@@ -7575,3 +7575,46 @@ lo = 1
 hi = 31
 evidence = [0x004f298b, 0x004f2991, 0x004f5d11, 0x004f5d18]
 why = "the screen player (0x9fd4bc), which both its calls push: a person's, as g:screen_player's limit"
+
+# The staging screen's setup's functions that the hot seat and PBEM sessions
+# record (#238): one machine's setup, so their limits are the game's, from
+# what DirectPlay and other machines give it.
+
+["g:mp_local_id"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x0049b8b0, 0x0049b8c7, 0x0049b91e, 0x00499862, 0x00499c4c]
+why = "this machine's DirectPlay id: the handler of DirectPlay's player creation (0x0049b8b0) stores the created player's id from its message (0x0049b8c7) where GetPlayerInfo says it is the local one (0x0049b91e), any dword that DirectPlay gives out (DPNID); the network layer's two shutdowns clear it to 0 (0x00499862, 0x00499c4c)"
+
+["g:mp_object+0x1c"]
+values = [0, 1]
+evidence = [0x0046834e, 0x00494f22]
+why = "MpObject::unknown_1c, a bool: the network object's reset sets it (0x0046834e) and the staging screen's opening clears it (0x00494f22), its only writes"
+
+["g:mp_session_poll_ticks"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x0048b7f9, 0x0048b7ff, 0x0048b8c4, 0x0048b8c6]
+why = "the time of the poll's last check, timeGetTime's milliseconds since Windows started (0x0048b7f9, 0x0048b8c4), stored unchanged (0x0048b7ff, 0x0048b8c6): any dword as it wraps"
+
+["mp_session_add_line:s1"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x00491460, 0x00490c7c, 0x00490c89]
+why = "the line's colour: a constant (0x80000000 or 0) or 0x0048d180's answer at the other calls, but the chat message's handler passes the colour the sending machine wrote at +0x134 (0x00490c7c), which nothing checks"
+
+["mp_session_add_player:s1"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x0047b2ef, 0x0049b8c7, 0x0049b997]
+why = "the joining machine's DirectPlay id: the handler of DirectPlay's player creation passes the created player's id from its message (0x0049b8c7, 0x0049b997) through 0x0047b2e0 (0x0047b2ef), any dword that DirectPlay gives out (DPNID)"
+
+["mp_send_game_setup:s0"]
+values = [0, 1]
+evidence = [0x0048b97b, 0x0048cc0f, 0x0048f826, 0x005931a0]
+why = "an argument it does not read, which its four calls push as constants: 0 (0x0048b97b, 0x0048cc0f, 0x005931a0) or 1 (mp_send_records', 0x0048f826)"
+
+["mp_send_player:s1"]
+values = [0, 1]
+evidence = [0x00485478, 0x0048b935, 0x0048c0fe, 0x00490509, 0x00490ebc, 0x00491388]
+why = "an argument it does not read, which its six calls push as constants: 0 (0x00485478, 0x0048b935, 0x00490509, 0x00490ebc, 0x00491388) or 1 (0x0048c0fe)"

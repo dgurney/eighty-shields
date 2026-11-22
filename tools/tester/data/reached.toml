@@ -787,6 +787,11 @@ except = [0x0]
 evidence = [0x00582113, 0x00584b4a]
 why = "a scenario's LEAD records, which its sections' reader allocates (civ3/game/biq/sections.cpp, biq/resize.cpp) for a file with players, as Conquests' scenarios have, and the Player Setup reads (player_setup_load_art, 0x00582113; player_setup_place_players, 0x00584b4a)"
 
+["mp_session_handle:g:scenario_leaders"]
+except = [0x0]
+evidence = [0x00490ee9, 0x00490f0e, 0x00493e1a]
+why = "a scenario's LEAD records, which its sections' reader allocates (civ3/game/biq/sections.cpp, biq/resize.cpp) for a file with players, as Conquests' scenarios have: the setup's handler takes their leaders (mp_records_take_leaders, 0x00493e1a) and reads the human's difficulty (0x00490f0e) where the scenario has leaders (0x00490ee9)"
+
 ["player_setup_key_down:s0"]
 any = true
 evidence = [0x00605f10, 0x00605fb4]

@@ -456,6 +456,12 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the signed modulo's fix-ups of a negative and the drop of the first line where 0x100 or more are shown: the ring's next and first lines are only the staging screen's reset's (0x00486153, 0x00486159) and this function's own, modulo 0x100 (0x004914bd, 0x004914d1), so the next plus one is never negative and the lines shown, (next - first + 0x100) modulo 0x100 (0x004914ec), are 0 to 0xff, below 0x100 (0x00491517)",
     },
     Unreachable {
+        name: "mp_send_records",
+        blocks: &[0x0048f7fe, 0x0048f81c, 0x0048f823, 0x0048f83d, 0x0048f846, 0x0048f8cc, 0x0048f8da, 0x0048f8e9, 0x0048f8f2,
+            0x0048f8fc, 0x0048f901, 0x0048f906, 0x0048f911, 0x0048f91b, 0x0048f923, 0x0048f92b, 0x0048f944],
+        reason: "mode 2's mark and every send: its one call, the staging screen's poll's (0x0048ba36), pushes mode 1 (0x0048ba2c) and no slot or tail jump holds it, so the records go only where mp_records_pending is set (0x0048f80f), which only mode 2 sets (0x0048f7fe); the global lies past the exe's raw data, the loader's 0, and the indexed writes beside it, mp_slot_words' two arrays of 8 that end at it, take indices 0 to 7 (0x00468fe6, 0x0047b34f, 0x00495eb6, 0x00495ed0)",
+    },
+    Unreachable {
         name: "mp_records_take_leaders",
         blocks: &[0x00493e48, 0x00493e52],
         reason: "the second and later characters' compare of a leader's name with str_none, which is empty (0x0073da38, a NUL): a name whose first character is the NUL equals it at once (0x00493e44, 0x00493e46 jumps past), and any other differs at its first (0x00493e40, 0x00493e42), so the loop never reaches its second character",

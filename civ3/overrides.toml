@@ -38347,26 +38347,35 @@ level = "native"
 
 [mp_send_game_setup]
 address = 0x0048fa60
-args = ["ecx=mp-session", "int32"]
+args = ["ecx=mp-session", "only-of:0,1"]
 returns = "none"
 globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup", multiplayer_state = "enum:7" }
-evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50], "g:multiplayer_state" = [0x00499fc0, 0x0049a920] }
+# Its four calls push 0 (the poll's, 0x0048b97b; 0x0048cc0f; the load's,
+# 0x005931a0) or 1 (mp_send_records', 0x0048f826).
+evidence = { s0 = [0x0048b97b, 0x0048cc0f, 0x0048f826, 0x005931a0], "g:screen_player" = [0x00495abc, 0x0059ab50], "g:multiplayer_state" = [0x00499fc0, 0x0049a920] }
 level = "native"
 
 [mp_send_player]
 address = 0x0048fb30
-args = ["ecx=mp-session", "mp-slot", "int32"]
+args = ["ecx=mp-session", "mp-slot", "only-of:0,1"]
 returns = "none"
 globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", multiplayer_state = "enum:7" }
-evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50], "g:multiplayer_state" = [0x00499fc0, 0x0049a920] }
+# Its six calls push 0 (0x00485478, 0x0048b935, 0x00490509, 0x00490ebc,
+# 0x00491388) or 1 (0x0048c0fe).
+evidence = { s1 = [0x00485478, 0x0048b935, 0x0048c0fe, 0x00490509, 0x00490ebc, 0x00491388], "g:screen_player" = [0x00495abc, 0x0059ab50], "g:multiplayer_state" = [0x00499fc0, 0x0049a920] }
 level = "native"
 
 [mp_send_records]
 address = 0x0048f7d0
 args = ["ecx=mp-session", "only-of:1"]
 returns = "none"
-evidence = { s0 = [0x0048ba2c, 0x0048ba36], "g:screen_player" = [0x00495abc, 0x0059ab50], "g:multiplayer_state" = [0x00499fc0, 0x0049a920] }
-globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup", multiplayer_state = "enum:7", mp_records_pending = "bool" }
+# The flag of records due is set only by mode 2 (0x0048f7fe), which no call
+# passes, and cleared by mode 1 (0x0048f81c): it stays the loader's 0 (past
+# the exe's raw data), and no indexed write reaches it (mp_slot_words' two
+# arrays end at it, their writers' indices 0 to 7: 0x00468fe6, 0x0047b34f,
+# 0x00495eb6, 0x00495ed0).
+evidence = { s0 = [0x0048ba2c, 0x0048ba36], "g:mp_records_pending" = [0x0048ba2c, 0x0048f7fe, 0x0048f81c, 0x00468fe6, 0x0047b34f, 0x00495eb6, 0x00495ed0], "g:screen_player" = [0x00495abc, 0x0059ab50], "g:multiplayer_state" = [0x00499fc0, 0x0049a920] }
+globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup", multiplayer_state = "enum:7", mp_records_pending = "only-of:0" }
 level = "native"
 
 [mp_send_save_file]
