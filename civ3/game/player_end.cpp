@@ -11,6 +11,7 @@
 // the original's frame has them, and the calls are below them.
 
 #include "civ3/game/biq/civilization.h"
+#include "civ3/net/layer.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
@@ -26,7 +27,6 @@
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(game_city_site_value);
-CIV3_RECOMPILED(mp_close);
 CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_HAND_WRITTEN(race_player);
 CIV3_HAND_WRITTEN(trade_net_recompute_resources);
@@ -323,7 +323,7 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 				Field<uint8_t>(c.mem, globals::back_to_menu) = 1;
 				Field<int32_t>(c.mem, globals::quit_game) = 1;
 				if (was == -1) {
-					if (multiplayer(c, depth)) call_at(c, depth, civ3_mp_close);
+					if (multiplayer(c, depth)) direct_at<civ3::net::close>(c, depth);
 					direct_at<victory::end>(c, depth, int32_t{end_destroyed}, winner);
 				}
 			}

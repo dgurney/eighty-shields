@@ -14,6 +14,7 @@
 // run on, and the campaign's name; retirement its popup.
 
 #include "platform/guest_rect.h"
+#include "civ3/net/layer.h"
 #include "platform/timer.h"
 #include "civ3/net/senders.h"
 #include "civ3/crt/runtime.h"
@@ -49,7 +50,6 @@ CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(count_bits);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(game_wonder_built);
-CIV3_RECOMPILED(mp_close);
 CIV3_HAND_WRITTEN(spaceship_screen_update);
 CIV3_HAND_WRITTEN(main_screen_victory_movie);
 CIV3_HAND_WRITTEN(game_cleanup);
@@ -1195,7 +1195,7 @@ bool check(Cpu& c, bool from_network) {
 		method_at(c, depth, civ3_spaceship_screen_update, globals::spaceship_screen, {1});
 		method_at(c, depth, civ3_main_screen_victory_movie, globals::main_screen, {1});
 	}
-	if (multiplayer(c, depth)) call_at(c, depth, civ3_mp_close);
+	if (multiplayer(c, depth)) direct_at<civ3::net::close>(c, depth);
 	direct_at<end>(c, depth, int32_t{game.end_kind()}, int32_t{game.winner()});
 	rc::wr8(c.mem, globals::turn_limit_warned, 0);
 	if (multiplayer(c, depth) || network_game) {
@@ -1429,7 +1429,7 @@ void retire(Cpu& c, gaddr<void> screen) {
 		game.end_kind() = Game::end_retirement;
 		game.winner() = winner;
 		if (was == Game::end_none) {
-			if (multiplayer(c, depth)) call_at(c, depth, civ3_mp_close);
+			if (multiplayer(c, depth)) direct_at<civ3::net::close>(c, depth);
 			direct_at<victory::end>(c, depth, int32_t{Game::end_retirement}, winner);
 		}
 		if (quit == 0) {

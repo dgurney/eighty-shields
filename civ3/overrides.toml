@@ -1219,30 +1219,59 @@ message_node_vtable = { address = 0x0066c250, size = 4 }
 # The diplomacy screen's tunes by culture group: of early war, early peace,
 # late war and late peace, five names each.
 diplomacy_music_names = { address = 0x0072b1b0, size = 0x50 }
-# The network session, DirectPlay's: the DirectPlay ids of this machine's
-# player and of the host's, which the layer takes from GetPeerInfo's
-# DPNPLAYER_LOCAL and DPNPLAYER_HOST (0x0049b8b0) and mp_message_send
+# The network layer (civ3/include/civ3/net/layer.h): the session's ids of
+# this machine's player and of the host's, which the layer takes from the
+# players' information as each is created (0x0049b8b0) and mp_message_send
 # addresses its messages to self and to the host by (net::Destination); the
-# peer (an IDirectPlay8Peer); the layer's start, its count of messages sent
-# and their bytes, which its send (0x0049b290) keeps and writes into each
-# message's head; the lock of its peers' ids and the eight of them; and the
-# voice chat, whether it is up and its client (an IDirectPlayVoiceClient).
+# layer's start, its counts of messages sent and received and their bytes,
+# which its send (0x0049b290) writes into each message's head and the take
+# of the next (0x0049b100) and mp_close count; the most messages the queue
+# has held; what a host answers searches with, mp_set_search_reply's; the
+# join's result; the service provider's enumeration interval, which keeps
+# the hosts found; and the locks of the hosts, of the queue and of the
+# players' creation.
 mp_local_id = { address = 0x009afd5c }
-# The layer's queue of the messages that came: their count, and the place of
-# the first's pointer (a std::deque's iterator), which its take of the next
-# reads (0x0049b100).
-mp_received_count = { address = 0x009afa50 }
-mp_received_front = { address = 0x009afa30 }
 mp_host_id = { address = 0x009afd60 }
-dplay_peer = { address = 0x009afd70 }
-# Another DirectPlay COM object beside the peer [what: not known], which the
-# game releases before it.
-dplay_other = { address = 0x009afd6c }
 mp_layer_started = { address = 0x009afc6c }
 mp_bytes_sent = { address = 0x009afc70 }
 mp_messages_sent = { address = 0x009afc74 }
-mp_peers_lock = { address = 0x009af9d0, size = 0x18 }
-mp_peer_ids = { address = 0x009af9e8, size = 0x20 }
+mp_bytes_received = { address = 0x009afc78 }
+mp_messages_received = { address = 0x009afc7c }
+mp_received_most = { address = 0x009afd80 }
+mp_search_reply = { address = 0x009afa14 }
+mp_search_reply_size = { address = 0x009afa10 }
+mp_join_result = { address = 0x009afd7c }
+mp_enum_interval = { address = 0x009afce8 }
+mp_hosts_lock = { address = 0x009afcb0, size = 0x18 }
+mp_received_lock = { address = 0x009afc98, size = 0x18 }
+mp_players_lock = { address = 0x009afc80, size = 0x18 }
+# The layer's queue of the messages that came (net::MessageDeque, a
+# std::deque): its count, and the place of the first's pointer, which the
+# take of the next reads (0x0049b100); and the hosts found (net::HostList, a
+# std::list).
+mp_received = { address = 0x009afa24, size = 0x30, container = true }
+mp_received_count = { address = 0x009afa50 }
+mp_received_front = { address = 0x009afa30 }
+mp_hosts = { address = 0x009afa18, size = 0xc }
+# The original's DirectPlay objects: the peer (an IDirectPlay8Peer) and the
+# address a join goes to (an IDirectPlay8Address), which the rewrite has none
+# of. The originals of hand-written functions that the tester runs in place
+# of the platform's read them (mp_cancel_connect, 0x0049c600).
+dplay_peer = { address = 0x009afd70 }
+dplay_other = { address = 0x009afd6c }
+# Where the layer's remark (0x00499900) keeps its return address while the
+# remarks' printer runs, which its static initialiser sets to its group's
+# add's result (0x0049981e); the layer's group of remarks, a pointer to
+# "NetWork".
+mp_remark_return_address = { address = 0x009afd78 }
+mp_remark_group = { address = 0x006857c8 }
+# DirectPlay Voice's players, their lock and their count, whether it is up
+# and its client (an IDirectPlayVoiceClient): the voice's start (0x0049c130)
+# clears the players, the count and the flag, and its notification handler
+# (0x0049be50) alone adds players, once voice is up.
+voice_lock = { address = 0x009af9d0, size = 0x18 }
+voice_players = { address = 0x009af9e8, size = 0x20 }
+voice_player_count = { address = 0x009afa08 }
 voice_ready = { address = 0x009afa0c, size = 1 }
 # The hosts that the layer's enumeration found (0x0049b680 adds to it):
 # its list's head node (next, previous, an entry) and its count; and its
@@ -1252,6 +1281,24 @@ voice_ready = { address = 0x009afa0c, size = 1 }
 mp_hosts = { address = 0x009afa1c, size = 8 }
 dplay_sp_caps = { address = 0x009afcd8, size = 0x24 }
 voice_client = { address = 0x009afd8c }
+# The layer's texts: its remarks', the join's connect data and the host's
+# two answers to it (0x0049ba7c, 0x0049bab0), the session's default name,
+# and the preference that asks for voice.
+str_mp_enum_host = { address = 0x00685c70, size = 24 }
+str_mp_queue_size = { address = 0x00685cb8, size = 21 }
+str_mp_received = { address = 0x00685c94, size = 34 }
+str_mp_sent = { address = 0x00685cd0, size = 41 }
+str_mp_port = { address = 0x00685c28, size = 10 }
+str_mp_description = { address = 0x0068595c, size = 20 }
+str_mp_time_alive = { address = 0x00685840, size = 15 }
+str_mp_receive_calls = { address = 0x00685830, size = 15 }
+str_mp_receive_bytes = { address = 0x00685820, size = 15 }
+str_mp_send_calls = { address = 0x00685810, size = 15 }
+str_mp_send_bytes = { address = 0x00685800, size = 15 }
+str_mp_join_data = { address = 0x00685c68, size = 8 }
+str_mp_join_welcome = { address = 0x00685d20, size = 30 }
+str_mp_join_refusal = { address = 0x00685cfc, size = 33 }
+str_mp_default_session = { address = 0x00685850, size = 0x26 }
 str_espionage_cost = { address = 0x0072ad48, size = 9 }
 str_gcon_espionage_missions = { address = 0x0072ad58, size = 24 }
 str_art_espionage_background = { address = 0x0072ad24, size = 33 }
@@ -4027,6 +4074,13 @@ remark_group_main = { address = 0x0072d6bc }
 remark_groups_enabled = { address = 0x00c88580, size = 8 }
 remark_return_address = { address = 0x00c88578 }
 str_adding_remark_group = { address = 0x0072d754, size = 31 }
+# Whether the remarks print at all, which the image sets and only a /R
+# switch of the command line sets again (0x0058a981); the groups' count and
+# their names' pointers; the add's text of a full list.
+remarks_on = { address = 0x0072d6c0 }
+remark_group_count = { address = 0x0072d6c4 }
+remark_group_names = { address = 0x0072d6c8, size = 0x80 }
+str_remark_too_many_groups = { address = 0x0072d774, size = 31 }
 
 # The static constructors' of civ3/ui/screen_statics.cpp and
 # civ3/game/game_statics.cpp: the input's timer (input_pause and
@@ -10563,9 +10617,6 @@ args = ["ecx=drawing-sprite-deleted", "drawing-sprite-delete-flags"]
 globals = { jgl = "drawing-jgl" }
 level = "readable"
 
-[mp_close]
-address = 0x00499940
-recompiled = true
 
 [main_screen_civ_destroyed]
 address = 0x004dce90
@@ -12091,19 +12142,12 @@ globals = { screen_player = "only-of:0,1,2" }
 returns = "none"
 level = "native"
 
-[mp_message_send]
-address = 0x0047b490
-recompiled = true
 
 # The network object's held messages (MpObject::held): the message at the
 # cursor of their walk, and the cursor moved on to the next message of a
-# kind; and a slot of the setup added with a name, an id and a flag.
+# kind.
 # A message sent to every player, as the senders' test of the steps sends
 # it.
-[mp_slot_add]
-address = 0x0047b300
-recompiled = true
-
 # The network game's messages (civ3/net/, civ3/include/civ3/net/message.h):
 # a message's head made on a message of the tester's (mp-message), from the
 # network object's step and its time; and the senders of a head alone, of
@@ -15957,9 +16001,6 @@ evidence = { "g:mp_game_type" = [0x0046967d, 0x0048673a, 0x0054ff2d, 0x00486724]
 returns = "none"
 level = "native"
 
-[mp_host_end]
-address = 0x0047b520
-recompiled = true
 
 [pump_messages_idle]
 address = 0x00626860
@@ -16813,11 +16854,6 @@ globals = { map = "map-world", multiplayer_state = "one-of:0,0,4,5", text_labels
 noreturn = true
 level = "readable"
 
-# What error_message calls: the local player's slot of the network game's
-# records (the screen's player outside one).
-[mp_local_player_slot]
-address = 0x00495ab0
-recompiled = true
 
 # The scenario's rules of group 2 (civ3/game/biq/). The records' readers get
 # a stream over a file of one record of their section (biq-stream), the
@@ -26333,7 +26369,7 @@ level = "native"
 [diplomacy_form_route_key]
 address = 0x00507290
 args = ["ecx=diplomacy-form", "only-of:9,9,0xd,0x1b,0x41", "bool"]
-globals = { map = "map-world", screen_player = "trader-screen", voice_ready = "only-of:0,0,1", voice_client = "object:voice_set_targets@0x2c" }
+globals = { map = "map-world", screen_player = "trader-screen", voice_ready = "only-of:0" }
 returns = "none"
 level = "native"
 
@@ -26371,23 +26407,8 @@ address = 0x0051c8f0
 args = ["ecx=triple-list", "one-of:0,1"]
 level = "native"
 
-# The voice chat's transmission (DirectPlay Voice), which the diplomacy
-# screen's Tab aims at the other party.
-[voice_transmit_to]
-address = 0x0049bd20
-args = ["voice-peer"]
-globals = { voice_ready = "only-of:0,1,1", voice_client = "object:voice_set_targets@0x2c" }
-level = "native"
 
-[voice_transmit_stop]
-address = 0x0049bcf0
-recompiled = true
 
-# The network game's voice to every other player, while Tab is held
-# (multiplayer's, #283).
-[voice_transmit_start]
-address = 0x0049bda0
-recompiled = true
 
 [diplomacy_form_destruct]
 address = 0x00504690
@@ -30201,21 +30222,12 @@ recompiled = true
 address = 0x00484000
 recompiled = true
 
-# the host started with the game's GUID [guess].
-[mp_host_begin]
-address = 0x0047b560
-recompiled = true
 
 # the session run (0 left, 1 started, 2 to 5 kicked, cancelled, full, a bad version).
 [mp_session_run]
 address = 0x00486710
 recompiled = true
 
-# the session hosted: the peer's SetPeerInfo (vtable +0x50) with the player's name,
-# then Host (+0x24) with the session's name; multiplayer_state 4 on success, else 1.
-[mp_host_session]
-address = 0x0049a920
-recompiled = true
 
 # the network game's setup screen (the multiplayer issue's).
 [mp_setup_screen]
@@ -37112,33 +37124,12 @@ args = ["ecx=mp-player-record"]
 returns = "none"
 level = "native"
 
-[mp_hosts_expire]
-address = 0x0049b4e0
-recompiled = true
 
-[mp_host_record]
-address = 0x0049b580
-recompiled = true
 
-[mp_host_ping]
-address = 0x0049b5f0
-recompiled = true
 
-[mp_session_set_data]
-address = 0x0049b660
-recompiled = true
 
-[mp_join_listed]
-address = 0x0049ae60
-recompiled = true
 
-[mp_join_ip_number]
-address = 0x0049af60
-recompiled = true
 
-[mp_connect_poll]
-address = 0x0049ad80
-recompiled = true
 
 
 # The City View (civ3/ui/aerial_view.cpp, aerial_view_art.cpp and
@@ -40016,45 +40007,16 @@ level = "native"
 address = 0x00495fa0
 recompiled = true
 
-# the network layer's send of a message (IDirectPlay8Peer::SendTo), which a full session's answer calls past mp_message_send.
-[mp_layer_send]
-address = 0x0049b290
-recompiled = true
 
-# the network layer's receive of the messages that came.
-[mp_receive]
-address = 0x00495b00
-recompiled = true
 
-# the next message that came (peek 1) or taken (0).
-[mp_message_next]
-address = 0x0047b470
-recompiled = true
 
-# a message's buffer given back to the network layer.
-[mp_message_return]
-address = 0x0047b480
-recompiled = true
 
 # the records of the people and the AI moved down over the open and closed slots before the game's start.
 [mp_records_compact]
 address = 0x00494220
 recompiled = true
 
-# the network layer's connect to an address, on port 0x8fe or 0x8ff by the attempt.
-[mp_connect]
-address = 0x0049af20
-recompiled = true
 
-# The peer's connect cancelled (civ3/net/connect.cpp): a COM call through
-# the vtable of the object a global holds; the other object is set too, so
-# that a read of the wrong global calls a method with the wrong `this`,
-# which the call log shows.
-[dplay_cancel_connect]
-address = 0x0049c600
-globals = { dplay_peer = "object:stdcall3@0x14", dplay_other = "object:stdcall3@0x14" }
-returns = "eax"
-level = "native"
 
 [history_book_initialize]
 address = 0x0053e0c0
@@ -42661,3 +42623,227 @@ args = ["ecx=framed-unit", "map-surface", "drawing-rect"]
 globals = { map = "map-world", map_zoomed = "map-view", "unit_art_mirror+8" = "only-of:2" }
 returns = "none"
 level = "native"
+
+# The network layer (civ3/include/civ3/net/layer.h; civ3/net/layer.cpp,
+# layer_state.cpp and departures.cpp). Those that call the platform's session
+# (platform/net.h) have platform = true: the tester runs the original in
+# their place, whose DirectPlay calls the hand-written function does not
+# make, and the multiplayer harness and the golden master check them
+# (docs/ARCHITECTURE.md, "Network sessions").
+[mp_host_begin]
+address = 0x0047b560
+platform = true
+level = "native"
+
+[mp_host_session]
+address = 0x0049a920
+platform = true
+level = "native"
+
+[mp_set_player_name]
+address = 0x0049a850
+platform = true
+level = "native"
+
+[mp_join_found_host]
+address = 0x0049ae60
+platform = true
+level = "native"
+
+[mp_connect]
+address = 0x0049af20
+platform = true
+level = "native"
+
+[mp_connect_ip]
+address = 0x0049af60
+platform = true
+level = "native"
+
+[mp_join_complete]
+address = 0x0049ad80
+platform = true
+level = "native"
+
+[mp_cancel_connect]
+address = 0x0049c600
+platform = true
+level = "native"
+
+[mp_close]
+address = 0x00499940
+platform = true
+level = "native"
+
+[mp_host_end]
+address = 0x0047b520
+platform = true
+level = "native"
+
+[mp_layer_send]
+address = 0x0049b290
+platform = true
+level = "native"
+
+[mp_message_return]
+address = 0x0047b480
+platform = true
+level = "native"
+
+# The setup's slots of players gone or joining, the records' lookups and
+# the departures' handling.
+[mp_slot_add]
+address = 0x0047b300
+args = ["mp-name", "mp-id", "span:0,4"]
+globals = { mp_slot_words = "mp-slots" }
+returns = "none"
+level = "native"
+
+[mp_local_player_slot]
+address = 0x00495ab0
+args = []
+globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,31" }
+evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50] }
+level = "native"
+
+[mp_departures_handle]
+address = 0x00495b00
+args = []
+globals = { mp_slot_words = "mp-slots", mp_player_records = "mp-records", mp_local_id = "mp-local-id", mp_object = "mp-steps", "mp_object+0x38" = "bool", screen_player = "span:1,8", mp_setup = "mp-setup", text_labels = "label-table", text_buffer = "text-buffer", "game+0x68" = "int32" }
+evidence = { "g:screen_player" = [0x00495cd0, 0x0059ab50] }
+returns = "al"
+level = "native"
+
+# The sends' addressing, the queue's take, the network interface's jumps to
+# the layer's predicates and the getter of this machine's id.
+[mp_message_send]
+address = 0x0047b490
+args = ["one-of:0xfffffffe,0xffffffff,0,1,2,3,4,5,6,7,8", "mp-message", "only-of:8"]
+globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", mp_host_id = "mp-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,31" }
+evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50] }
+level = "native"
+
+[mp_message_next]
+address = 0x0047b470
+args = ["bool"]
+globals = { mp_received = "mp-received-queue", remarks_on = "only-of:1", remark_groups_enabled = "only-of:0" }
+level = "native"
+
+[mp_layer_is_multiplayer]
+address = 0x0047b530
+globals = { multiplayer_state = "enum:7" }
+keeps.registers = ["ecx[16:31]"]
+level = "native"
+
+[mp_layer_is_host]
+address = 0x0047b550
+globals = { multiplayer_state = "enum:7" }
+level = "native"
+
+[mp_layer_local_id]
+address = 0x0049a340
+globals = { mp_local_id = "mp-local-id" }
+level = "native"
+
+# The hosts found: their expiry, an entry's answer and round trip, and what
+# a host answers searches with.
+[mp_hosts_expire]
+address = 0x0049b4e0
+args = []
+globals = { mp_hosts = "mp-hosts", mp_enum_interval = "only-of:1500" }
+returns = "none"
+level = "native"
+
+[mp_host_reply]
+address = 0x0049b580
+args = ["span:-1,4"]
+globals = { mp_hosts = "mp-hosts", remarks_on = "only-of:1", remark_groups_enabled = "only-of:0" }
+level = "native"
+
+[mp_host_round_trip]
+address = 0x0049b5f0
+args = ["span:-1,4"]
+globals = { mp_hosts = "mp-hosts", remarks_on = "only-of:1", remark_groups_enabled = "only-of:0" }
+level = "native"
+
+[mp_set_search_reply]
+address = 0x0049b660
+args = ["pointer", "span:0,0x12c"]
+returns = "none"
+level = "native"
+
+# The layer's static initialisers, which run before WinMain on the loader's
+# zeros, and the exit's destructors of the queue and the list.
+[mp_layer_initialize]
+address = 0x0047b510
+args = []
+globals = { multiplayer_state = "loader-zeros:multiplayer_state:0x4" }
+returns = "none"
+level = "native"
+
+[mp_layer_log_initialize]
+address = 0x00499810
+args = []
+globals = { mp_remark_group = "image", remark_group_count = "image", remark_group_names = "image", str_adding_remark_group = "image", remark_return_address = "win-command-line" }
+level = "native"
+
+[remark_group_add]
+address = 0x0058aad0
+args = ["string"]
+globals = { remark_group_count = "image", remark_group_names = "image", str_adding_remark_group = "image", remark_return_address = "win-command-line" }
+level = "native"
+
+[mp_received_initialize]
+address = 0x0049b030
+args = []
+globals = { mp_received = "loader-zeros:mp_received:0x30", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "native"
+
+[mp_received_destroy]
+address = 0x0049b050
+args = []
+globals = { mp_received = "mp-received-queue" }
+returns = "none"
+level = "native"
+
+[mp_hosts_initialize]
+address = 0x0049b440
+args = []
+globals = { mp_hosts = "loader-zeros:mp_hosts:0xc", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "native"
+
+[mp_hosts_destroy]
+address = 0x0049b480
+args = []
+globals = { mp_hosts = "mp-hosts" }
+returns = "none"
+level = "native"
+
+# DirectPlay Voice, which never starts (civ3/include/civ3/net/layer.h): its
+# flag's only setter is the voice's start (0x0049c454), past the
+# CoCreateInstance of DirectPlay Voice's client (0x0049c2e8), which the
+# remaster has no class of (hle/src/dplay8.cpp's CoCreateInstance answers
+# REGDB_E_CLASSNOTREG), and the hand-written start clears it.
+[voice_transmit_stop]
+address = 0x0049bcf0
+globals = { voice_ready = "only-of:0" }
+evidence = { "g:voice_ready" = [0x0049c14f, 0x0049c454, 0x0049c2e8] }
+level = "native"
+
+[voice_transmit_start]
+address = 0x0049bda0
+globals = { voice_ready = "only-of:0" }
+evidence = { "g:voice_ready" = [0x0049c14f, 0x0049c454, 0x0049c2e8] }
+level = "native"
+
+[voice_transmit_to]
+address = 0x0049bd20
+args = ["voice-peer"]
+globals = { voice_ready = "only-of:0" }
+evidence = { "g:voice_ready" = [0x0049c14f, 0x0049c454, 0x0049c2e8] }
+level = "native"
+
+# What the layer calls of others' code: the remarks' printer (#432).
+[remark_print]
+address = 0x0058ab60
+recompiled = true

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "civ3/native.h"
+#include "civ3/net/layer.h"
 #include "civ3/net/message.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/engine/flc.h"
@@ -15,7 +16,6 @@
 
 #include <cstdint>
 
-CIV3_RECOMPILED(mp_message_send);
 
 namespace civ3 {
 

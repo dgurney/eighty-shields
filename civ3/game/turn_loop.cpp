@@ -11,6 +11,7 @@
 // as the tester keeps the two apart.
 
 #include "platform/process.h"
+#include "civ3/net/layer.h"
 #include "platform/input.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/game_rules.h"
@@ -85,7 +86,6 @@ CIV3_HAND_WRITTEN(game_prepare_start);
 CIV3_HAND_WRITTEN(game_start_single);
 CIV3_HAND_WRITTEN(timer_set);
 CIV3_HAND_WRITTEN(advisor_close);
-CIV3_RECOMPILED(mp_host_end);
 CIV3_HAND_WRITTEN(pump_messages_idle);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(sound_stop);
@@ -722,7 +722,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 		call_at(c, depth, civ3_advisor_close);
 		if (multiplayer(c, depth)) {
 			direct_at<net::run_game>(c, depth, the_mp_object(c));
-			if (multiplayer(c, depth)) method_at(c, depth, civ3_mp_host_end, globals::mp_host);
+			if (multiplayer(c, depth)) direct_at<civ3::net::host_end>(c, depth);
 		} else {
 			while (!quit) {
 				direct_at<people_turns>(c, depth);

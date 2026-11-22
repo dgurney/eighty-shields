@@ -1,6 +1,7 @@
 // The tech tree (civ3/include/civ3/ui/advisor_tree.h).
 
 #include "platform/input.h"
+#include "civ3/net/layer.h"
 #include "platform/timer.h"
 #include "civ3/crt/format.h"
 #include "civ3/net/senders.h"
@@ -87,7 +88,6 @@ CIV3_HAND_WRITTEN(window_refresh);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(tech_tree_load_art);
 CIV3_HAND_WRITTEN(mp_send_goals);
-CIV3_RECOMPILED(mp_message_send);
 CIV3_HAND_WRITTEN(window_show_tip);
 CIV3_HAND_WRITTEN(advisor_click);
 CIV3_HAND_WRITTEN(advisor_draw);
@@ -863,7 +863,7 @@ void mp_send_goals(rc::Cpu& c, uint32_t self, int32_t p) {
 	rc::wr32(c.mem, message + 0x3c, u32(ring.start()));
 	rc::wr32(c.mem, message + 0x40, u32(ring.count()));
 	civ3::guest_copy(c, message + 0x44, ring.addr + offsetof(RingLayout, items), 0x400);
-	if (rdi(c, self + 0x2060) > 2) call_at(c, sent_depth, civ3_mp_message_send, {0, message, 8});
+	if (rdi(c, self + 0x2060) > 2) direct_at<civ3::net::message_send>(c, sent_depth, static_cast<int32_t>(0), civ3::net::MessageHead(c, message), static_cast<uint32_t>(8));
 }
 
 int32_t tech_tree_advisor(rc::Cpu&, uint32_t) { return 5; }

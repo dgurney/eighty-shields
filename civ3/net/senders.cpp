@@ -1,6 +1,7 @@
 // The network game's senders (civ3/include/civ3/net/senders.h).
 
 #include "civ3/net/senders.h"
+#include "civ3/net/layer.h"
 
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
@@ -108,9 +109,9 @@ void send_clear_deal(rc::Cpu& c, MpObject, int32_t player) {
 	constexpr uint32_t size = head_size;
 	const MessageHead message(c, c.esp - size);
 	direct_at<message_make>(c, size, message, MessageKind::clear_deal, size, 0u, int32_t{to_all});
-	call_at(c, size, civ3_mp_message_send, {u32(mp_player::machine_of(c, player)), message.addr, guaranteed});
+	direct_at<civ3::net::message_send>(c, size, static_cast<int32_t>(u32(mp_player::machine_of(c, player))), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 	direct_at<message_make>(c, size, message, MessageKind::clear_deal, size, 0u, int32_t{to_all});
-	call_at(c, size, civ3_mp_message_send, {u32(to_self), message.addr, guaranteed});
+	direct_at<civ3::net::message_send>(c, size, static_cast<int32_t>(u32(to_self)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 }
 
 void unit_wake(rc::Cpu& c, MpObject self, Unit unit) {
@@ -195,11 +196,11 @@ void send_end_audience(rc::Cpu& c, MpObject, int32_t player, bool here) {
 	constexpr uint32_t size = sizeof(EndAudienceMessageLayout);
 	const EndAudienceMessage message = make_in_frame<EndAudienceMessage>(c);
 	message.player() = player;
-	call_at(c, size, civ3_mp_message_send, {u32(mp_player::machine_of(c, player)), message.addr, guaranteed});
+	direct_at<civ3::net::message_send>(c, size, static_cast<int32_t>(u32(mp_player::machine_of(c, player))), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 	if (!here) return;
 	direct_at<message_make>(c, size, message.head(), EndAudienceMessage::kind, size, 0u, int32_t{to_all});
 	message.player() = player;
-	call_at(c, size, civ3_mp_message_send, {u32(to_self), message.addr, guaranteed});
+	direct_at<civ3::net::message_send>(c, size, static_cast<int32_t>(u32(to_self)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 }
 
 void send_espionage(rc::Cpu& c, MpObject self, int32_t chance, int32_t city, int32_t unknown_3c, int32_t cost,
@@ -404,8 +405,7 @@ void send_expression(rc::Cpu& c, MpObject, int32_t player, int32_t other, int32_
 	message.player() = player;
 	message.other() = other;
 	message.expression() = expression;
-	call_at(c, sizeof(ExpressionMessageLayout), civ3_mp_message_send,
-	        {u32(mp_player::machine_of(c, other)), message.addr, guaranteed});
+	direct_at<civ3::net::message_send>(c, sizeof(ExpressionMessageLayout), static_cast<int32_t>(u32(mp_player::machine_of(c, other))), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 }
 
 void send_preferences(rc::Cpu& c, MpObject self, int32_t player, uint8_t checked) {
@@ -629,7 +629,7 @@ void send_abandon_city(rc::Cpu& c, MpObject self, int32_t city, int32_t player, 
 	}
 	message.head().due_step() = u32(self.step()) + 2 + u32(delay);
 	if (self.started() || sent_before_start(message.head().kind()))
-		call(c, civ3_mp_message_send, {u32(to_all), message.addr, guaranteed});
+		direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 	direct<crt::operator_delete>(c, gaddr<void>(message.addr));
 }
 
@@ -827,7 +827,7 @@ void send_end_turn(rc::Cpu& c, MpObject self) {
 	self.turn_begun() = 0;
 	const EndTurnMessage message = make_in_frame<EndTurnMessage>(c);
 	message.player() = screen_player(c);
-	call_at(c, sizeof(EndTurnMessageLayout), civ3_mp_message_send, {u32(to_host), message.addr, guaranteed});
+	direct_at<civ3::net::message_send>(c, sizeof(EndTurnMessageLayout), static_cast<int32_t>(u32(to_host)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 	self.end_turn_step() = self.step().get();
 	if (game_type(c) == game_type_1) direct<ui::main_screen_select_unit>(c, the_main_screen(c), 0u, 0u);
 }
@@ -938,7 +938,7 @@ template <class M> void send_unit_message(rc::Cpu& c, MpObject self, Unit unit, 
 		if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer_host))) return;
 	}
 	if (self.started() || sent_before_start(message.head().kind()))
-		call(c, civ3_mp_message_send, {u32(to_all), message.addr, guaranteed});
+		direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 }
 
 } // namespace
@@ -957,7 +957,7 @@ void send_city(rc::Cpu& c, MpObject self, int32_t city, int32_t) {
 	if (message) message.city() = city;
 	message.head().due_step() = u32(self.step()) + u32(due_after(c, self));
 	message.head().time() = u32(city) + 50000;
-	call(c, civ3_mp_message_send, {u32(to_all), message.addr, guaranteed});
+	direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 }
 
 void send_step(rc::Cpu& c, MpObject self, int32_t time) {
@@ -974,7 +974,7 @@ void send_step(rc::Cpu& c, MpObject self, int32_t time) {
 		direct<queue_next_of_kind>(c, queue, MessageKind::step);
 		at = direct<queue_current>(c, queue);
 	}
-	if (!held_one) call(c, civ3_mp_message_send, {u32(to_all), message.addr, guaranteed});
+	if (!held_one) direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 	// The debugger's line, in the original's frame (0x00470b6e).
 	const uint32_t line = c.esp - 0x10c;
 	const int32_t interval = due_after(c, self);
@@ -1164,8 +1164,7 @@ void send_audience(rc::Cpu& c, MpObject self, int32_t asker, int32_t asked) {
 		const AudienceMessage message = make_in_frame<AudienceMessage>(c);
 		message.asked() = asked;
 		message.asker() = asker;
-		call_at(c, sizeof(AudienceMessageLayout), civ3_mp_message_send,
-		        {u32(mp_player::machine_of(c, asked)), message.addr, guaranteed});
+		direct_at<civ3::net::message_send>(c, sizeof(AudienceMessageLayout), static_cast<int32_t>(u32(mp_player::machine_of(c, asked))), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 		self.in_audience() = 1;
 		return;
 	}

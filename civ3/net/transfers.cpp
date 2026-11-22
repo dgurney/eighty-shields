@@ -13,6 +13,7 @@
 // their streams in their frames, as the originals' do (civ3/game/save.cpp).
 
 #include "civ3/crt/runtime.h"
+#include "civ3/net/layer.h"
 #include "civ3/game/game.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/biq/scenario_file.h"
@@ -22,7 +23,6 @@
 
 #include <cstring>
 
-CIV3_RECOMPILED(mp_message_send);
 CIV3_HAND_WRITTEN(_filelength);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
@@ -121,7 +121,7 @@ void send_save_file(rc::Cpu& c, MpSession self, int32_t to, gaddr<const char> pa
 		const SetupSaveMessage message(
 			c, direct_at<crt::realloc>(c, temp_at, gaddr<void>(head.addr), head.size().get()).addr);
 		direct_at<crt::fread>(c, temp_at, gaddr<void>(message.data().addr), 1u, size, stream);
-		call_at(c, temp_at, civ3_mp_message_send, {u32(to), message.addr, guaranteed});
+		direct_at<civ3::net::message_send>(c, temp_at, static_cast<int32_t>(u32(to)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 		direct_at<crt::operator_delete>(c, temp_at, gaddr<void>(message.addr));
 		direct_at<crt::fclose>(c, temp_at, stream);
 	}
@@ -147,7 +147,7 @@ void send_rules_file(rc::Cpu& c, int32_t to) {
 		message.size() = size;
 		direct_at<crt::fread>(c, temp_at, gaddr<void>(message.data().addr), 1u, size, stream);
 		direct_at<crt::fclose>(c, temp_at, stream);
-		call_at(c, temp_at, civ3_mp_message_send, {u32(to), message.addr, guaranteed});
+		direct_at<civ3::net::message_send>(c, temp_at, static_cast<int32_t>(u32(to)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 		direct_at<crt::operator_delete>(c, temp_at, gaddr<void>(message.addr));
 	}
 	direct_at<save::temp_file_destruct>(c, temp_at, temp);
@@ -168,7 +168,7 @@ void send_scenario_file(rc::Cpu& c, MpSession self, int32_t to) {
 		message.head().size() = size + ScenarioFileMessage::extra;
 		direct_at<crt::fread>(c, temp_at, gaddr<void>(message.data().addr), 1u, size, stream);
 		direct_at<crt::fclose>(c, temp_at, stream);
-		call_at(c, temp_at, civ3_mp_message_send, {u32(to), message.addr, guaranteed});
+		direct_at<civ3::net::message_send>(c, temp_at, static_cast<int32_t>(u32(to)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 		direct_at<crt::operator_delete>(c, temp_at, gaddr<void>(message.addr));
 	}
 	self.ready()[u32(mp_player::local_slot(c))] = 1;

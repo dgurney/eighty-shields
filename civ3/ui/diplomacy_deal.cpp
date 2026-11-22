@@ -3,6 +3,7 @@
 // the foreign advisor's word on a trade.
 
 #include "civ3/net/senders.h"
+#include "civ3/net/layer.h"
 #include "civ3/ui/diplomacy_deal.h"
 
 #include "civ3/game/ai_diplomacy.h"
@@ -24,7 +25,6 @@ CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_trade_route_to);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(mp_message_send);
 
 namespace civ3::ui {
 
@@ -297,7 +297,7 @@ void mp_send_alliance_peace(rc::Cpu& c, uint32_t self, int32_t from, int32_t to)
 	direct_at<net::message_make>(c, depth, net::MessageHead(c, message), net::MessageKind::alliance_peace, size, 0u, int32_t{net::to_all});
 	rc::wr32(c.mem, message + 0x30, u32(from));
 	rc::wr32(c.mem, message + 0x34, u32(to));
-	if (static_cast<int32_t>(rc::rd32(c.mem, self + 0x2060)) > 2) call_at(c, depth, civ3_mp_message_send, {0, message, 8});
+	if (static_cast<int32_t>(rc::rd32(c.mem, self + 0x2060)) > 2) direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(0), civ3::net::MessageHead(c, message), static_cast<uint32_t>(8));
 }
 
 } // namespace civ3::ui

@@ -485,11 +485,11 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     // IDirectPlay8Peer::Connect (0x0049ab90's 0x0049ad75) or 0x80158370 where there is no session
     // to join (0x0049aed1, 0x0049aba2), and the state that the message handler leaves (0x0049ad51):
     // above 0 while the connect goes on, which the join's popup tests by sign only.
-    d.insert("mp_join_listed", span(-(1 << 0x1f), MOST, "a join's HRESULT (0x0049ab90)"));
-    d.insert("mp_join_ip_number", span(-(1 << 0x1f), MOST, "a join's HRESULT (0x0049ab90)"));
+    d.insert("mp_join_found_host", span(-(1 << 0x1f), MOST, "a join's HRESULT (0x0049ab90)"));
+    d.insert("mp_connect_ip", span(-(1 << 0x1f), MOST, "a join's HRESULT (0x0049ab90)"));
     d.insert("mp_remark", span(-(1 << 0x1f), MOST,
         "no result: its returns leave eax as the flags it tested (0x00499909, 0x0049991e) or the print left it"));
-    d.insert("mp_connect_poll", span(-(1 << 0x1f), MOST, "the connect's HRESULT so far (0x0049ad51)"));
+    d.insert("mp_join_complete", span(-(1 << 0x1f), MOST, "the connect's HRESULT so far (0x0049ad51)"));
     d.insert("mp_lobby_run", one_of(&[0, 2], "the lobby's result, 0 or 2: GameSpy's 1 and 3 never come (civ3/ui/mp_lobby.cpp)"));
     d.insert("mp_session_run", span(0, 5, "the session's result, 0 to 5 (ui::game_start's cases)"));
     d.insert("path_finder_find", span(-1, MOST, "a path's length, or -1 for none"));

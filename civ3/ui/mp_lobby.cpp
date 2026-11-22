@@ -3,6 +3,7 @@
 // drawing is civ3/ui/mp_lobby_draw.cpp's.
 
 #include "platform/process.h"
+#include "civ3/net/layer.h"
 #include "platform/timer.h"
 #include "civ3/ui/mp_lobby.h"
 
@@ -67,11 +68,6 @@ CIV3_HAND_WRITTEN(gamespy_peer_is_connected);
 CIV3_HAND_WRITTEN(gamespy_peer_think);
 CIV3_HAND_WRITTEN(gamespy_peer_shutdown);
 CIV3_HAND_WRITTEN(atexit);
-CIV3_RECOMPILED(mp_host_session);
-CIV3_RECOMPILED(mp_hosts_expire);
-CIV3_RECOMPILED(mp_host_record);
-CIV3_RECOMPILED(mp_host_ping);
-CIV3_RECOMPILED(mp_session_set_data);
 
 namespace civ3::ui {
 
@@ -202,7 +198,7 @@ void mp_session_describe(rc::Cpu& c) {
 	game.version_major() = setup.version_major();
 	game.version_minor() = setup.version_minor();
 	game.version_letter() = setup.version_letter();
-	call(c, civ3_mp_session_set_data, {game.addr, MpGame::size});
+	direct<civ3::net::set_search_reply>(c, gaddr<const void>(game.addr), static_cast<uint32_t>(MpGame::size));
 }
 
 void mp_session_game_destroy(rc::Cpu& c) {
@@ -697,7 +693,7 @@ void mp_lobby_host(rc::Cpu& c, MpLobby self) {
 	rc::wr8(c.mem, globals::mp_lobby_host_pending, 1);
 	if (self.location() == 0) {
 		direct_at<net::player_records_clear>(c, depth, net::the_mp_session(c));
-		call_at(c, depth, civ3_mp_host_session, {player, session});
+		direct_at<civ3::net::host_session>(c, depth, civ3::gaddr<const char>(player), civ3::gaddr<const char>(session));
 		self.result() = 2;
 	} else if (const uint32_t peer = rc::rd32(c.mem, globals::gamespy_peer)) {
 		// A room of GameSpy's hosted (0x00481cde on), only where the peer is
@@ -724,13 +720,13 @@ void mp_lobby_fill(rc::Cpu& c, MpLobby self) {
 		// The LAN's hosts, by their index in the network layer's list, each
 		// of this version and not filtered out in its slot; the slots of the
 		// rest, and all after the list's end, emptied.
-		call(c, civ3_mp_hosts_expire);
+		direct<civ3::net::hosts_expire>(c);
 		bool more = true;
 		for (uint32_t k = 0; k < MpLobby::games_max; ++k) {
 			const MpGame slot = self.games()[k];
 			uint32_t host = 0;
 			if (more) {
-				host = call(c, civ3_mp_host_record, {k});
+				host = direct<civ3::net::host_reply>(c, static_cast<int32_t>(k)).addr;
 				more = host != 0;
 			}
 			if (host && Field<int32_t>(c.mem, host + offsetof(MpGameLayout, version_minor)) ==
@@ -740,7 +736,7 @@ void mp_lobby_fill(rc::Cpu& c, MpLobby self) {
 			    !direct<mp_lobby_filtered>(c, MpLobby(c, globals::mp_lobby), by_value<MpGame>{MpGame(c, host)})) {
 				std::memcpy(ptr(c, slot.addr), ptr(c, host), MpGame::size); // raw: a record copied whole
 				RC_AUDIT_WRITE(slot.addr, MpGame::size);
-				slot.ping() = static_cast<int32_t>(call(c, civ3_mp_host_ping, {k}));
+				slot.ping() = static_cast<int32_t>(direct<civ3::net::host_round_trip>(c, static_cast<int32_t>(k)));
 				continue;
 			}
 			copy_line(c, slot.addr, globals::str_none, sizeof(MpGameLayout::name));

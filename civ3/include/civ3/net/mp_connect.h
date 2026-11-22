@@ -35,10 +35,6 @@ struct MpConnecting : View<MpConnecting, MpConnectingLayout> {
 	CIV3_FIELDS(vtable, connect_result, attempts, connected, cancelled)
 };
 
-// (0x0049c600, dplay_cancel_connect) The peer's pending connect cancelled:
-// IDirectPlay8Peer::CancelAsyncOperation(0, DPNCANCEL_CONNECT). Its HRESULT,
-// which the callers ignore.
-uint32_t cancel_connect(rc::Cpu& c);
 // (0x0047aea0, mp_connect_direct) The session at `address` joined as `name`
 // (the records emptied first), "IP is <address>, name is <name>" appended to
 // IPLogfile.txt, and the popup run until the connect ends it. Where it did
@@ -50,4 +46,3 @@ uint8_t connect_direct(rc::Cpu& c, MpConnecting self, gaddr<const char> name, ga
 } // namespace civ3::net
 
 CIV3_NATIVE(thiscall, civ3::net::connect_direct, mp_connect_direct);
-CIV3_NATIVE(cdecl, civ3::net::cancel_connect, dplay_cancel_connect);

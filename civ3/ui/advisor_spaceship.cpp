@@ -1,6 +1,7 @@
 // The spaceship screen (civ3/include/civ3/ui/advisor_spaceship.h).
 
 #include "platform/timer.h"
+#include "civ3/net/layer.h"
 #include "civ3/net/poll.h"
 #include "civ3/crt/format.h"
 #include "civ3/ui/advisor_spaceship.h"
@@ -41,7 +42,6 @@ CIV3_HAND_WRITTEN(civilopedia_open);
 CIV3_HAND_WRITTEN(civilopedia_show_entry);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(mp_message_send);
 CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
@@ -961,7 +961,7 @@ void mp_send_spaceship_choice(rc::Cpu& c, uint32_t self, int32_t city, int32_t f
 	direct_at<net::message_make>(c, depth, net::MessageHead(c, message), net::MessageKind::spaceship_choice, depth, 0u, int32_t{net::to_all});
 	const std::array<int32_t, 6> fields = {city, from, slot, building, choice, i32(c, globals::screen_player)};
 	for (uint32_t k = 0; k < fields.size(); ++k) rc::wr32(c.mem, message + 0x30 + 4 * k, u32(fields[k]));
-	if (i32(c, self + 0x2060) > 2) call_at(c, depth, civ3_mp_message_send, {0, message, 8});
+	if (i32(c, self + 0x2060) > 2) direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(0), civ3::net::MessageHead(c, message), static_cast<uint32_t>(8));
 }
 
 } // namespace civ3::ui

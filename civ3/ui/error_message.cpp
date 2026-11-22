@@ -3,12 +3,12 @@
 // (0x0056c540), which win_main's end does inline.
 
 #include "platform/process.h"
+#include "civ3/net/layer.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/popup.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(mp_local_player_slot);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(popup_add_text);
 CIV3_HAND_WRITTEN(popup_show);
@@ -53,8 +53,8 @@ CIV3_CDECL(error_message) {
 	civ3::ui::construct_game_popup(c, depth, popup);
 	if (static_cast<uint8_t>(civ3::call_at(c, depth, civ3_is_multiplayer))) {
 		const uint32_t word = rc::rd32(c.mem, globals::mp_player_records - 4 +
-		                                          civ3::call_at(c, depth, civ3_mp_local_player_slot) * record_size);
-		const uint32_t name = globals::mp_player_records + civ3::call_at(c, depth, civ3_mp_local_player_slot) * record_size;
+		                                          civ3::direct_at<civ3::net::local_player_slot>(c, depth) * record_size);
+		const uint32_t name = globals::mp_player_records + civ3::direct_at<civ3::net::local_player_slot>(c, depth) * record_size;
 		for (uint32_t k = 0; k < slot_count; ++k) {
 			if (rc::rd32(c.mem, globals::mp_slot_words + 4 * k)) continue;
 			civ3::copy_str(c, globals::mp_slot_names + k * slot_name_size, name);

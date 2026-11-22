@@ -4,6 +4,7 @@
 #pragma once
 
 #include "civ3/native.h"
+#include "civ3/net/layer.h"
 #include "civ3/game/city.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/message.h"
@@ -11,7 +12,6 @@
 #include "civ3/net/mp_object.h"
 #include "civ3/view.h"
 
-CIV3_RECOMPILED(mp_message_send);
 
 namespace civ3::net {
 
@@ -29,7 +29,7 @@ template <class M> M make_in_frame(rc::Cpu& c) {
 // session's: the test that every sender inlines after making its message.
 inline void send_to_all(rc::Cpu& c, uint32_t depth, MpObject self, MessageHead message) {
 	if (self.started() || sent_before_start(message.kind()))
-		call_at(c, depth, civ3_mp_message_send, {static_cast<uint32_t>(to_all), message.addr, guaranteed});
+		direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(static_cast<uint32_t>(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 }
 
 // The network game's type (globals::mp_game_type), as the setup chooses it

@@ -3,6 +3,7 @@
 // of the levels it offers.
 
 #include "civ3/ui/palace_view.h"
+#include "civ3/net/layer.h"
 
 #include "platform/timer.h"
 #include "civ3/crt/runtime.h"
@@ -51,7 +52,6 @@ CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(palace_view_destruct);
 CIV3_HAND_WRITTEN(palace_view_delete);
-CIV3_RECOMPILED(mp_message_send);
 
 namespace civ3::ui {
 
@@ -450,7 +450,7 @@ void mp_send_palace(rc::Cpu& c, MpObject self, int32_t player, uint32_t achievem
 	// Its kind, which the maker stores in the head (0x0049b007), is none of
 	// those the original's switch (0x004758aa) sends in any state of the
 	// connection.
-	if (self.started()) call_at(c, depth, civ3_mp_message_send, {0, message.addr, 8});
+	if (self.started()) direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(0), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(8));
 }
 
 } // namespace civ3::ui

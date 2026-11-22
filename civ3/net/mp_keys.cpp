@@ -1,6 +1,7 @@
 // The main screen's keys in a network game (civ3/include/civ3/net/mp_keys.h).
 
 #include "civ3/net/mp_keys.h"
+#include "civ3/net/layer.h"
 
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
@@ -146,7 +147,7 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 		self.turn_begun() = 0;
 		const EndTurnMessage message = make_in_frame<EndTurnMessage>(c);
 		message.player() = screen_player(c);
-		call_at(c, depth, civ3_mp_message_send, {u32(to_host), message.addr, guaranteed});
+		direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(to_host)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 		self.end_turn_step() = self.step().get();
 		if (game_type(c) == game_type_1) direct_at<ui::main_screen_select_unit>(c, depth, screen, 0u, 0u);
 	};
@@ -508,7 +509,7 @@ void chat(rc::Cpu& c, MpObject self) {
 			                        int32_t{to_all});
 			for (uint32_t k = 0; k <= line.size(); ++k) rc::wr8(c.mem, message.text().addr + k, static_cast<uint8_t>(line.c_str()[k]));
 			message.player() = player;
-			call_at(c, depth, civ3_mp_message_send, {u32(mp_player::machine_of(c, slot)), message.addr, guaranteed});
+			direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(mp_player::machine_of(c, slot))), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 			in_game = the_game(c).player_bits();
 		}
 	}

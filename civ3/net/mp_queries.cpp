@@ -1,6 +1,7 @@
 // The network object's queries and changes (civ3/include/civ3/net/mp_queries.h).
 
 #include "civ3/net/mp_queries.h"
+#include "civ3/net/layer.h"
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/animation_queue.h"
@@ -11,7 +12,6 @@
 #include "civ3/net/senders.h"
 #include "platform/timer.h"
 
-CIV3_RECOMPILED(mp_slot_add);
 
 namespace civ3::net {
 
@@ -62,7 +62,7 @@ int32_t slot_of_player(rc::Cpu& c, MpObject, int32_t player) { return mp_player:
 
 void drop_player(rc::Cpu& c, MpObject, int32_t record) {
 	const uint32_t at = globals::mp_player_records + u32(record) * mp_player::size;
-	call(c, civ3_mp_slot_add, {at, rc::rd32(c.mem, at - mp_player::id_before), 1});
+	direct<slot_add>(c, gaddr<const char>(at), rc::rd32(c.mem, at - mp_player::id_before), 1u);
 }
 
 void queue_remove(rc::Cpu& c, NetQueue q) {

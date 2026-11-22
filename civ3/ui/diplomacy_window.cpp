@@ -2,6 +2,7 @@
 // its keys (civ3/include/civ3/ui/diplomacy_window.h).
 
 #include "platform/timer.h"
+#include "civ3/net/layer.h"
 #include "platform/sync.h"
 #include "civ3/net/poll.h"
 #include "civ3/net/mp_queries.h"
@@ -37,9 +38,7 @@ CIV3_HAND_WRITTEN(sound_mixer_add);
 CIV3_HAND_WRITTEN(sound_fade_parameters);
 CIV3_HAND_WRITTEN(sound_play);
 CIV3_HAND_WRITTEN(sound_fade_out);
-CIV3_RECOMPILED(mp_message_send);
 CIV3_HAND_WRITTEN(window_route_key);
-CIV3_RECOMPILED(voice_transmit_stop);
 CIV3_HAND_WRITTEN(diplomacy_form_destruct);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(popup_form_set_text);
@@ -237,7 +236,7 @@ void diplomacy_form_send_chat(rc::Cpu& c, DiplomacyForm self) {
 		rc::wr32(c.mem, message + 0x30, u32(me));
 		const uint32_t slot =
 		    direct_at<net::slot_of_player>(c, depth, the_mp_object(c), own ? screen_player(c) : self.other());
-		call_at(c, depth, civ3_mp_message_send, {slot, message, 8});
+		direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(slot), civ3::net::MessageHead(c, message), static_cast<uint32_t>(8));
 	}
 }
 
@@ -290,7 +289,7 @@ void diplomacy_form_route_key(rc::Cpu& c, DiplomacyForm self, int32_t key, uint3
 			call_method(c, civ3_window_route_key, self.addr, {9, down});
 			return;
 		}
-		call(c, civ3_voice_transmit_stop);
+		direct<civ3::net::voice_transmit_stop>(c);
 	}
 	call_method(c, civ3_window_route_key, self.addr, {u32(key), down});
 }
@@ -471,21 +470,8 @@ int32_t diplomacy_form_idle(rc::Cpu& c) { return diplomacy_form_show_drawn(c, Di
 
 namespace civ3::net {
 
-uint32_t voice_transmit_to(rc::Cpu& c, uint32_t id) {
-	// The id's slot, whose address the client takes; thiscall's caller owns
-	// it, as the original's.
-	const uint32_t id_at = c.esp + 4;
-	if (!rc::rd8(c.mem, globals::voice_ready)) return dverr_not_initialized;
-	if (!id || id == rc::rd32(c.mem, globals::mp_local_id)) return dverr_invalid_target;
-	platform::sync::enter(c, globals::mp_peers_lock);
-	bool known = false;
-	for (uint32_t k = 0; k < 8 && !known; ++k) known = rc::rd32(c.mem, globals::mp_peer_ids + 4 * k) == id;
-	platform::sync::leave(c, globals::mp_peers_lock);
-	if (!known) return dverr_invalid_target;
-	const uint32_t client = rc::rd32(c.mem, globals::voice_client);
-	const uint32_t result = call_indirect(c, rc::rd32(c.mem, rc::rd32(c.mem, client) + voice_set_transmit_targets), {client, id_at, 1, 0});
-	return static_cast<int32_t>(result) < 0 ? result : 0;
-}
+// DirectPlay Voice is never up in the remaster (civ3/include/civ3/net/layer.h).
+uint32_t voice_transmit_to(rc::Cpu&, uint32_t) { return hr::voice_not_initialized; }
 
 } // namespace civ3::net
 

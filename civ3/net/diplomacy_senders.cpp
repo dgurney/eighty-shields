@@ -2,6 +2,7 @@
 // (civ3/include/civ3/ui/diplomacy_click.h).
 
 #include "civ3/ui/diplomacy_click.h"
+#include "civ3/net/layer.h"
 
 #include <array>
 
@@ -30,9 +31,9 @@ template <size_t N>
 void send_both(rc::Cpu& c, uint32_t depth, uint32_t message, net::MessageKind kind, const std::array<int32_t, N>& fields,
                int32_t other) {
 	make(c, depth, message, kind, fields);
-	call_at(c, depth, civ3_mp_message_send, {u32(mp_player::machine_of(c, other)), message, net::guaranteed});
+	direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(mp_player::machine_of(c, other))), civ3::net::MessageHead(c, message), static_cast<uint32_t>(net::guaranteed));
 	make(c, depth, message, kind, fields);
-	call_at(c, depth, civ3_mp_message_send, {u32(net::to_self), message, net::guaranteed});
+	direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(net::to_self)), civ3::net::MessageHead(c, message), static_cast<uint32_t>(net::guaranteed));
 }
 
 } // namespace

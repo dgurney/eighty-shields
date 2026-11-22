@@ -120,14 +120,9 @@ int32_t diplomacy_form_idle(rc::Cpu& c);
 
 namespace net {
 
-// DirectPlay Voice's errors that the game answers itself.
-inline constexpr uint32_t dverr_not_initialized = 0x80150169, dverr_invalid_target = 0x80150087;
-// IDirectPlayVoiceClient::SetTransmitTargets.
-inline constexpr uint32_t voice_set_transmit_targets = 0x2c;
-
 // The voice chat's transmission aimed at the session's player `id`
-// (0x0049bd20): an error where the voice chat is not up, or the id is
-// none, the player's own or no peer's; else the client's error, or 0.
+// (0x0049bd20): DVERR_NOTINITIALIZED, as voice is never up
+// (civ3/include/civ3/net/layer.h).
 uint32_t voice_transmit_to(rc::Cpu& c, uint32_t id);
 
 } // namespace net

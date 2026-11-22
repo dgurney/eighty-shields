@@ -3,17 +3,13 @@
 // the countdown to the game's start.
 
 #include "civ3/game/game.h"
+#include "civ3/net/layer.h"
 #include "civ3/game/labels.h"
 #include "civ3/net/session.h"
 #include "civ3/ui/popup.h"
 #include "platform/process.h"
 #include "platform/timer.h"
 
-CIV3_RECOMPILED(mp_message_send);
-CIV3_RECOMPILED(mp_receive);
-CIV3_RECOMPILED(mp_message_next);
-CIV3_RECOMPILED(mp_message_return);
-CIV3_RECOMPILED(mp_local_player_slot);
 CIV3_RECOMPILED(rect_set);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(window_shown);
@@ -90,7 +86,7 @@ void send_due(rc::Cpu& c, MpSession self) {
 		const SaveQueryMessage message = make_in_frame<SaveQueryMessage>(c);
 		copy_str(c, message.path().addr, globals::mp_load_path);
 		guest_copy(c, message.guid().addr, globals::save_guid, 16);
-		call_at(c, sizeof(SaveQueryMessageLayout), civ3_mp_message_send, {k, message.addr, guaranteed});
+		direct_at<civ3::net::message_send>(c, sizeof(SaveQueryMessageLayout), static_cast<int32_t>(k), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 		self.owes_save_query()[k] = 0;
 	}
 	self.last_send() = now(c);
@@ -157,7 +153,7 @@ int32_t session_poll(rc::Cpu& c, MpSession self) {
 		last_check = now(c);
 	}
 	call_method(c, civ3_surface_reset_links, self.addr + offsetof(FormLayout, surface));
-	if (static_cast<uint8_t>(call(c, civ3_mp_receive))) return 1;
+	if (static_cast<uint8_t>(direct<civ3::net::departures_handle>(c))) return 1;
 	// The widgets of the slots from 2 that a machine holds, shown again on
 	// the host.
 	for (uint32_t k = 2; k <= mp_player::machines; ++k) {
@@ -177,13 +173,13 @@ int32_t session_poll(rc::Cpu& c, MpSession self) {
 	}
 	if (now(c) - self.last_send() > send_ms) send_due(c, self);
 	if (mp_player::local_slot(c) > 0) {
-		const int32_t slot = static_cast<int32_t>(call(c, civ3_mp_local_player_slot));
+		const int32_t slot = static_cast<int32_t>(direct<civ3::net::local_player_slot>(c));
 		call(c, civ3_rect_set, {self.local_marker().addr, 0x3c9, u32(0x23 * slot + 0x56), 0x18, 0x17});
 	}
-	if (const MessageHead m(c, call(c, civ3_mp_message_next, {1})); m.addr && setup_kind(m.kind())) {
-		call(c, civ3_mp_message_next, {0});
+	if (const MessageHead m(c, direct<civ3::net::message_next>(c, static_cast<uint8_t>(1)).addr); m.addr && setup_kind(m.kind())) {
+		direct<civ3::net::message_next>(c, static_cast<uint8_t>(0)).addr;
 		direct<session_handle>(c, self, m);
-		call(c, civ3_mp_message_return, {m.addr});
+		direct<civ3::net::message_return>(c, civ3::gaddr<civ3::net::MessageHead>(m.addr));
 		platform::process::debug_output(c, globals::str_receiving_setup_message);
 	}
 	if (self.counting_down()) count_down(c, self);

@@ -5,6 +5,7 @@
 // below them.
 
 #include "civ3/net/poll.h"
+#include "civ3/net/layer.h"
 
 #include <cstring>
 #include <string>
@@ -42,9 +43,6 @@ CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(units_set_animations);
 CIV3_HAND_WRITTEN(pump_messages_step);
 CIV3_HAND_WRITTEN(window_shown);
-CIV3_RECOMPILED(mp_receive);
-CIV3_RECOMPILED(mp_message_next);
-CIV3_RECOMPILED(mp_message_return);
 CIV3_HAND_WRITTEN(window_open);
 CIV3_HAND_WRITTEN(window_set_rect);
 CIV3_HAND_WRITTEN(surface_construct);
@@ -95,7 +93,7 @@ constexpr uint32_t host_frame = 0x34;
 void send_step_to_all(rc::Cpu& c) {
 	const MessageHead m(c, c.esp - host_frame);
 	direct_at<message_make>(c, host_frame, m, MessageKind::step, head_size, 0u, int32_t{to_all});
-	call_at(c, host_frame, civ3_mp_message_send, {u32(to_all), m.addr, guaranteed});
+	direct_at<civ3::net::message_send>(c, host_frame, static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, m.addr), static_cast<uint32_t>(guaranteed));
 }
 
 // The steps' interval of the rules' times (biq::GameSetup's mp_base_time,
@@ -181,7 +179,7 @@ void send_turn_end(rc::Cpu& c, MpObject self) {
 	const EndTurnMessage m(c, c.esp - poll_frame);
 	direct_at<message_make>(c, poll_frame, m.head(), m.kind, u32(sizeof(EndTurnMessage::Layout)), 0u, int32_t{to_all});
 	m.player() = player;
-	call_at(c, poll_frame, civ3_mp_message_send, {u32(to_host), m.addr, guaranteed});
+	direct_at<civ3::net::message_send>(c, poll_frame, static_cast<int32_t>(u32(to_host)), civ3::net::MessageHead(c, m.addr), static_cast<uint32_t>(guaranteed));
 	self.end_turn_step() = self.step();
 }
 
@@ -257,7 +255,7 @@ void slot_joined_received(rc::Cpu& c, SlotJoinedMessage m) {
 			rc::wr32(c.mem, globals::mp_slot_words + slot_joined + 4 * k, 1);
 			break;
 		}
-		call_at(c, poll_frame, civ3_mp_receive);
+		direct_at<civ3::net::departures_handle>(c, poll_frame);
 	}
 	if (wait_dialog_shown(c)) close_wait_dialog(c);
 }
@@ -272,7 +270,7 @@ void send_latency_of(rc::Cpu& c, MpObject self, int32_t ms, const int32_t* to) {
 	direct_at<message_make>(c, latency_frame, m.head(), m.kind, latency_frame, 0u, int32_t{to_all});
 	m.ms() = ms;
 	m.unknown_34() = -1;
-	if (to) call_at(c, latency_frame, civ3_mp_message_send, {u32(*to), m.addr, guaranteed});
+	if (to) direct_at<civ3::net::message_send>(c, latency_frame, static_cast<int32_t>(u32(*to)), civ3::net::MessageHead(c, m.addr), static_cast<uint32_t>(guaranteed));
 	else send_to_all(c, latency_frame, self, m.head());
 }
 
@@ -422,7 +420,7 @@ void wait_dialog_build(rc::Cpu& c, MpWaitDialog self) {
 
 void game_poll(rc::Cpu& c, MpObject self) {
 	if (rc::rd32(c.mem, globals::quit_game) || self.resynching()) return;
-	for (MessageHead m(c, call(c, civ3_mp_message_next, {0})); m; m = MessageHead(c, call(c, civ3_mp_message_next, {0}))) {
+	for (MessageHead m(c, direct<civ3::net::message_next>(c, static_cast<uint8_t>(0)).addr); m; m = MessageHead(c, direct<civ3::net::message_next>(c, static_cast<uint8_t>(0)).addr)) {
 		// A go reply not to this machine closes the wait dialog (mp_local_id,
 		// 0x0049a340's, inlined).
 		if (wait_dialog_shown(c) && m.kind() == MessageKind::go_reply &&
@@ -465,7 +463,7 @@ void game_poll(rc::Cpu& c, MpObject self) {
 			}
 		}
 		}
-		if (multiplayer(c)) call_at(c, poll_frame, civ3_mp_message_return, {m.addr});
+		if (multiplayer(c)) direct_at<civ3::net::message_return>(c, poll_frame, civ3::gaddr<civ3::net::MessageHead>(m.addr));
 	}
 	if (game_ending(c) || self.fighting()) return;
 	direct<play_animations>(c, self);
@@ -489,7 +487,7 @@ void game_poll(rc::Cpu& c, MpObject self) {
 			if (!multiplayer(c)) continue;
 			// A block of the queue's own read from a save holds no buffer of
 			// the layer's (0x00468d1a).
-			if (m.buffer()) call(c, civ3_mp_message_return, {m.addr});
+			if (m.buffer()) direct<civ3::net::message_return>(c, civ3::gaddr<civ3::net::MessageHead>(m.addr));
 			else direct<crt::operator_delete>(c, gaddr<void>(m.addr));
 		}
 		if (multiplayer(c) && !self.fought()) direct<fight_attacks>(c, self, false);
@@ -632,7 +630,7 @@ void check_draws(rc::Cpu& c, MpObject self, int32_t step, int32_t draw, int32_t 
 
 void poll(rc::Cpu& c) {
 	if (!multiplayer(c)) return;
-	call(c, civ3_mp_receive);
+	direct<civ3::net::departures_handle>(c);
 	if (host(c)) direct<host_poll>(c, the_mp_players(c));
 	direct<game_poll>(c, the_mp_object(c));
 	// The original's tail jump, with ecx still the network object.
@@ -657,7 +655,7 @@ void host_poll(rc::Cpu& c, MpPlayers self) {
 			                        int32_t{to_all});
 			m.player() = i;
 			m.head().due_step() = u32(step + 3);
-			call_at(c, host_frame, civ3_mp_message_send, {u32(slot_of(c, host_frame, i)), m.addr, guaranteed});
+			direct_at<civ3::net::message_send>(c, host_frame, static_cast<int32_t>(u32(slot_of(c, host_frame, i))), civ3::net::MessageHead(c, m.addr), static_cast<uint32_t>(guaranteed));
 			direct_at<send_step_delay>(c, host_frame, the_mp_object(c), i);
 			self.turn_player() = i;
 			self.turn_begun() = i;
@@ -732,7 +730,7 @@ void turn_end_received(rc::Cpu& c, MpPlayers self, MessageHead message) {
 
 void send_message_to_all(rc::Cpu& c, MpObject self, MessageHead message) {
 	if (self.started() || sent_before_start(message.kind()))
-		call(c, civ3_mp_message_send, {u32(to_all), message.addr, guaranteed});
+		direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 }
 
 void weigh_players(rc::Cpu& c, MpObject self) {

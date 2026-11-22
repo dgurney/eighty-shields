@@ -3,6 +3,7 @@
 // its reply, a pause, and a player's upgrade of all its units of a type.
 
 #include "civ3/net/poll.h"
+#include "civ3/net/layer.h"
 
 #include "civ3/game/biq/government.h"
 #include "civ3/game/game.h"
@@ -113,7 +114,7 @@ void audience_received(rc::Cpu& c, MpObject self, AudienceMessage message) {
 	reply.asker() = asker;
 	reply.asked() = message.asked();
 	reply.answer() = static_cast<int32_t>(answer);
-	call_at(c, depth, civ3_mp_message_send, {u32(record), reply.addr, guaranteed});
+	direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(record)), civ3::net::MessageHead(c, reply.addr), static_cast<uint32_t>(guaranteed));
 	if (answer != AudienceAnswer::met) return;
 	const int32_t id = player(c, u32(message.asker())).id();
 	if (!(the_game(c).player_bits() >> (u32(id) & 31) & 1) || !id) return;
@@ -140,7 +141,7 @@ void audience_reply_received(rc::Cpu& c, MpObject self, AudienceReplyMessage mes
 		                        int32_t{to_all});
 		end.player() = record;
 		const uint32_t slot = u32(direct_at<slot_of_player>(c, depth, self, static_cast<int32_t>(record)));
-		call_at(c, depth, civ3_mp_message_send, {slot, end.addr, guaranteed});
+		direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(slot), civ3::net::MessageHead(c, end.addr), static_cast<uint32_t>(guaranteed));
 		return;
 	}
 	audience_params(c, depth, message.asked());

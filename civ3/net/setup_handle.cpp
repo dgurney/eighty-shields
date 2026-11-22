@@ -3,6 +3,7 @@
 // lines, the files, and the countdown.
 
 #include "civ3/game/biq/leader.h"
+#include "civ3/net/layer.h"
 #include "civ3/game/game.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/new_game.h"
@@ -14,8 +15,6 @@
 #include "platform/process.h"
 #include "platform/timer.h"
 
-CIV3_RECOMPILED(mp_message_send);
-CIV3_RECOMPILED(mp_local_player_slot);
 CIV3_RECOMPILED(color_from_rgb);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(window_shown);
@@ -57,7 +56,7 @@ void own_record_due(rc::Cpu& c, MpSession self) {
 void send_ready(rc::Cpu& c) {
 	const SetupReadyMessage message = make_in_frame<SetupReadyMessage>(c);
 	message.slot() = mp_player::local_slot(c);
-	call_at(c, sizeof(SetupReadyMessageLayout), civ3_mp_message_send, {u32(to_all), message.addr, guaranteed});
+	direct_at<civ3::net::message_send>(c, sizeof(SetupReadyMessageLayout), static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 }
 
 void take_player(rc::Cpu& c, MpSession self, SetupPlayerMessage m) {
@@ -156,8 +155,8 @@ void take_game(rc::Cpu& c, MpSession self, SetupGameMessage m) {
 	    in.version_minor() == Field<int32_t>(c.mem, globals::version_minor))
 		return;
 	// Another version: this machine leaves.
-	const uint32_t id = mp_player::record(c, call(c, civ3_mp_local_player_slot)).id();
-	const uint32_t name = mp_player::record(c, call(c, civ3_mp_local_player_slot)).name().addr;
+	const uint32_t id = mp_player::record(c, direct<civ3::net::local_player_slot>(c)).id();
+	const uint32_t name = mp_player::record(c, direct<civ3::net::local_player_slot>(c)).name().addr;
 	direct<session_player_left>(c, self, gaddr<const char>(name), id);
 	self.result() = bad_version;
 	self.call_virtual(c, Window::close);
@@ -212,7 +211,7 @@ void query_save(rc::Cpu& c, MpSession self, SaveQueryMessage m) {
 	                        uint32_t{sizeof(SaveReplyMessageLayout)}, 0u, int32_t{to_all});
 	reply.slot() = mp_player::local_slot(c);
 	reply.missing() = present ? 0 : 1;
-	call_at(c, guid_at + sizeof(SaveReplyMessageLayout), civ3_mp_message_send, {u32(to_host), reply.addr, guaranteed});
+	direct_at<civ3::net::message_send>(c, guid_at + sizeof(SaveReplyMessageLayout), static_cast<int32_t>(u32(to_host)), civ3::net::MessageHead(c, reply.addr), static_cast<uint32_t>(guaranteed));
 	if (present) send_ready(c);
 }
 

@@ -3,9 +3,10 @@
 // process takes part in at most one session at a time.
 //
 // The game's network layer was written for DirectPlay 8's peer, which the
-// HLE's COM objects adapt to this interface (hle/src/dplay8.cpp); its
-// hand-written successor is to call it directly. What a call does follows
-// that peer's rules, as far as the game can tell them apart:
+// HLE's COM objects adapt to this interface (hle/src/dplay8.cpp) for the
+// builds without hand-written code; the hand-written layer (civ3/net/layer.cpp)
+// calls it directly. What a call does follows that peer's rules, as far as
+// the game can tell them apart:
 //
 // - Hosting creates the local player, and its player_created reaches the
 //   listener before host() returns.

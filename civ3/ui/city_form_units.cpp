@@ -5,6 +5,7 @@
 // right click, and the network's messages they send.
 
 #include "platform/guest_rect.h"
+#include "civ3/net/layer.h"
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/building.h"
@@ -49,7 +50,6 @@ CIV3_HAND_WRITTEN(city_improvement_shields);
 CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_HAND_WRITTEN(button_show_tip_now);
-CIV3_RECOMPILED(mp_message_send);
 
 namespace civ3::ui {
 
@@ -94,7 +94,7 @@ template <class M, class F> void send(rc::Cpu& c, MpObject self, F fill) {
 	const M message(c, c.esp - size);
 	direct_at<net::message_make>(c, depth, net::MessageHead(c, message.addr), M::kind, size, 0u, int32_t{net::to_all});
 	fill(message);
-	if (self.started()) call_at(c, depth, civ3_mp_message_send, {0, message.addr, 8});
+	if (self.started()) direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(0), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(8));
 }
 
 // The commands of the units' menu, as unit_can_perform_command and

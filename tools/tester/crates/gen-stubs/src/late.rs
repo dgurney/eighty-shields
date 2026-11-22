@@ -884,9 +884,9 @@ pub const NET_POLL_STUBS: &[(i64, &str, Why, i64)] = &[
 /// the connect's state asked again.
 /// (entry, name, why, stack arguments, thiscall).
 pub const MP_POPUP_STUBS: &[(i64, &str, Why, i64, bool)] = &[
-    (0x0049ae60, "mp_join_listed", Host, 3, false),
-    (0x0049af60, "mp_join_ip_number", Host, 4, false),
-    (0x0049ad80, "mp_connect_poll", Host, 0, false),
+    (0x0049ae60, "mp_join_found_host", Host, 3, false),
+    (0x0049af60, "mp_connect_ip", Host, 4, false),
+    (0x0049ad80, "mp_join_complete", Host, 0, false),
     // The network layer's debug remark (0x00499900), printf's arguments after a level, which its
     // host list's functions that the lobby's list asks call (0x0049b5c4, 0x0049b634): those run
     // (civ3/ui/mp_lobby.cpp), over the world's list (gen-ui's mp_lobby.rs), and the remark is the

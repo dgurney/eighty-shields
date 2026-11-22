@@ -3,6 +3,7 @@
 // (net/setup_messages.h) and sent to the machines of the records.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/net/layer.h"
 #include "civ3/game/labels.h"
 #include "civ3/net/session.h"
 #include "civ3/ui/list_box.h"
@@ -13,8 +14,6 @@
 #include <cstring>
 #include <string>
 
-CIV3_RECOMPILED(mp_message_send);
-CIV3_RECOMPILED(mp_layer_send);
 CIV3_HAND_WRITTEN(mp_session_describe);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
@@ -42,7 +41,7 @@ uint32_t label(rc::Cpu& c, uint32_t offset) {
 }
 
 void send(rc::Cpu& c, uint32_t depth, int32_t to, uint32_t message) {
-	call_at(c, depth, civ3_mp_message_send, {u32(to), message, guaranteed});
+	direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(to)), civ3::net::MessageHead(c, message), static_cast<uint32_t>(guaranteed));
 }
 
 // A log's line to every machine but this one that has its record (kind 4),
@@ -159,7 +158,7 @@ void session_add_player(rc::Cpu& c, MpSession self, gaddr<const char> name, uint
 		head.to() = to_host;
 		head.send_flags() = 0;
 		head.to_id() = id;
-		call_at(c, depth, civ3_mp_layer_send, {head.addr});
+		direct_at<civ3::net::layer_send>(c, depth, civ3::net::MessageHead(c, head.addr));
 		platform_at<platform::sync::leave>(c, depth, lock);
 		return;
 	}

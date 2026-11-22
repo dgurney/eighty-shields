@@ -5,6 +5,7 @@
 // popups nothing shows.
 
 #include "platform/input.h"
+#include "civ3/net/layer.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map.h"
 #include "civ3/override.h"
@@ -31,8 +32,6 @@ CIV3_HAND_WRITTEN(main_screen_mode_path);
 CIV3_HAND_WRITTEN(main_screen_destruct);
 CIV3_HAND_WRITTEN(right_click_menu_destruct);
 CIV3_HAND_WRITTEN(game_popup_destruct);
-CIV3_RECOMPILED(voice_transmit_start);
-CIV3_RECOMPILED(voice_transmit_stop);
 
 namespace civ3::ui {
 
@@ -142,9 +141,9 @@ void main_screen_route_key(rc::Cpu& c, MainScreen self, int32_t key, int32_t dow
 	// Tab speaks to the other players of a network game while it is held.
 	if (key == 9) {
 		if (down)
-			call(c, civ3_voice_transmit_start);
+			direct<civ3::net::voice_transmit_start>(c);
 		else
-			call(c, civ3_voice_transmit_stop);
+			direct<civ3::net::voice_transmit_stop>(c);
 	}
 	call_method(c, civ3_window_route_key, self.addr, {u32(key), u32(down)});
 }

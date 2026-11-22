@@ -376,6 +376,41 @@ unreachable = [0x00523dc0]
 #   the calls above, and call no slot of it but 0x8 to 0x14.
 # - DataIO's own vtable has five slots (0x0 to 0x10): code holding the
 #   objects as a DataIO (the player's read, write and size) calls those.
+# The network layer's code that only talks to DirectPlay, and its own
+# helpers, which the hand-written layer (civ3/net/layer.cpp, layer_state.cpp)
+# does on the platform's session instead, and whose only callers were the
+# layer's functions, now hand-written: the DirectPlay message handler
+# (0x0049b9c0, whose address only the start-up 0x00499d00 takes, at
+# 0x00499d4b) with its cases (0x0049b680, 0x0049b8b0, 0x0047b2e0,
+# 0x0047b360, 0x0049a8d0, the deque's push 0x0049c640 with 0x0049c990 and
+# 0x0049ca10) and the lobbied application's handler (0x0049b410, taken at
+# 0x00499d90); the start-up and the device's address and capabilities
+# (0x00499d00, 0x0049a350, 0x0049a460), the search (0x0049a6e0), the
+# address's build (0x0049a5d0), the join (0x0049ab90), the description's
+# read (0x0049a000), the statistics (0x0049a0e0), the queue's take and
+# return (0x0049b100, 0x0049b270), the deque's and the list's helpers
+# (0x0049b060, 0x0049c610, 0x0049c940, 0x0049ca00), mp_message_make's
+# message's start (0x0049aff0), the layer's remark (0x00499900); and
+# DirectPlay Voice's (#435): the voice's start (0x0049c130) and test
+# (0x0049bf80), its stop (0x0049c580), its notification handler (0x0049be50,
+# taken at 0x0049c1e0 and 0x0049c30a, only once DirectPlay Voice's classes
+# are made, which the remaster has none of), the report of its compression
+# types (0x0049c090), and what only voice_transmit_start's path with voice
+# up reaches, the id of a slot's player (0x0047b370) and the main window
+# (0x0047b410). No data holds any of them.
+[libraries.mp_network_directplay]
+title = "The network layer's DirectPlay code"
+issue = 88
+code = [[0x0047b2e0, 0x0047b300], [0x0047b360, 0x0047b3e0], [0x0047b410, 0x0047b420], [0x00499900, 0x00499940],
+        [0x00499d00, 0x00499fc0], [0x0049a000, 0x0049a340], [0x0049a350, 0x0049a850], [0x0049a8d0, 0x0049a920],
+        [0x0049ab90, 0x0049ad80], [0x0049aff0, 0x0049b030], [0x0049b060, 0x0049b290], [0x0049b410, 0x0049b440],
+        [0x0049b680, 0x0049bcf0], [0x0049be50, 0x0049c600], [0x0049c610, 0x0049ca40]]
+unreachable = [0x0047b2e0, 0x0047b360, 0x0047b370, 0x0047b410, 0x00499900, 0x00499d00, 0x0049a000, 0x0049a0e0,
+               0x0049a350, 0x0049a460, 0x0049a5d0, 0x0049a6e0, 0x0049a8d0, 0x0049ab90, 0x0049aff0, 0x0049b060,
+               0x0049b100, 0x0049b270, 0x0049b410, 0x0049b680, 0x0049b8b0, 0x0049b9c0, 0x0049be50, 0x0049bf80,
+               0x0049c090, 0x0049c130, 0x0049c580, 0x0049c610, 0x0049c640, 0x0049c940, 0x0049c990, 0x0049ca00,
+               0x0049ca10]
+
 [libraries.espionage_menus]
 title = "The diplomat's and the spy's unused mission menus"
 issue = 332

@@ -4,33 +4,21 @@
 
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/net/layer.h"
 #include "civ3/net/mp_connect.h"
 #include "civ3/net/setup_resets.h"
 #include "civ3/ui/controls.h"
 
-CIV3_RECOMPILED(mp_connect);
 CIV3_HAND_WRITTEN(mp_joining_setup);
 CIV3_RECOMPILED(fprintf);
 
 namespace civ3::net {
 
-namespace {
-
-constexpr uint32_t cancel_async_operation = 0x14; // IDirectPlay8Peer's vtable
-constexpr uint32_t dpncancel_connect = 1;
-
-} // namespace
-
-uint32_t cancel_connect(rc::Cpu& c) {
-	const uint32_t peer = rc::rd32(c.mem, globals::dplay_peer);
-	return call_indirect(c, rc::rd32(c.mem, rc::rd32(c.mem, peer) + cancel_async_operation), {peer, 0, dpncancel_connect});
-}
-
 uint8_t connect_direct(rc::Cpu& c, MpConnecting self, gaddr<const char> name, gaddr<const char> address) {
 	// The log's line, where the original's frame has it.
 	constexpr uint32_t line_at = 0x100;
 	direct<player_records_clear>(c, the_mp_session(c));
-	self.connect_result() = call_at(c, line_at, civ3_mp_connect, {name.addr, address.addr, 0, static_cast<uint32_t>(self.attempts().get())});
+	self.connect_result() = direct_at<connect>(c, line_at, name, address, uint8_t{0}, self.attempts().get());
 	self.attempts() += 1;
 	call_method(c, civ3_mp_joining_setup, self.addr);
 	if (const gaddr<CrtFile> log = direct_at<crt::fopen>(c, line_at, gaddr<const char>(globals::str_ip_logfile),
@@ -57,4 +45,3 @@ uint8_t connect_direct(rc::Cpu& c, MpConnecting self, gaddr<const char> name, ga
 } // namespace civ3::net
 
 CIV3_ADAPTER(mp_connect_direct, civ3::net::connect_direct);
-CIV3_ADAPTER(dplay_cancel_connect, civ3::net::cancel_connect);
