@@ -16,19 +16,19 @@ use std::time::{Duration, Instant};
 // How long the game gets to answer a cancel before it counts as hung.
 const CANCEL_GRACE: f64 = 30.0;
 
-struct Lines {
-    sock: UnixStream,
-    buf: Vec<u8>,
+pub(crate) struct Lines {
+    pub(crate) sock: UnixStream,
+    pub(crate) buf: Vec<u8>,
 }
 
-enum Read1 {
+pub(crate) enum Read1 {
     Line(String),
     Timeout,
     Closed,
 }
 
 impl Lines {
-    fn read(&mut self, timeout: f64) -> Read1 {
+    pub(crate) fn read(&mut self, timeout: f64) -> Read1 {
         let deadline = Instant::now() + Duration::from_secs_f64(timeout);
         loop {
             if let Some(k) = self.buf.iter().position(|b| *b == b'\n') {
@@ -52,7 +52,7 @@ impl Lines {
     }
 }
 
-fn connect(path: &str, timeout: f64) -> std::io::Result<UnixStream> {
+pub(crate) fn connect(path: &str, timeout: f64) -> std::io::Result<UnixStream> {
     let deadline = Instant::now() + Duration::from_secs_f64(timeout);
     loop {
         match UnixStream::connect(path) {

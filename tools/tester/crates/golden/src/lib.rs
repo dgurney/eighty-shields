@@ -7,6 +7,8 @@ pub mod check;
 pub mod control;
 pub mod heavy;
 pub mod key;
+#[cfg(unix)]
+pub mod mp;
 pub mod panics;
 pub mod play;
 pub mod save;
@@ -22,6 +24,9 @@ pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessi
            golden audit [--verdict] [--no-cache] [--sessions=<session>,...] <build> <out>
            golden check [--by-memory] [--no-scribble] [--sessions=<session>,...] [--no-build] [--keep=<dir>] [<build> | <build with overrides> <build without>...]
            golden seeds [--seeds=<n>] [--first=<k>] [<build> | <build with overrides> <build without>...]
+           golden mp [--sessions=<session>,...] [--game=<game>:<executable>]... [--keep=<dir>] [build dir]
+           golden mp check [--sessions=<session>,...] [--no-build] [--no-scribble] [build dir]
+           golden mp list
            golden lock [--writes <dir>]... <what> -- <command>...
            golden lock --status
            golden stop [--now]
@@ -227,6 +232,180 @@ fn check_cmd(argv: &[String]) -> i32 {
     }
 }
 
+/// `golden mp check`, by a library call for `civ3-tester all`: each session played with
+/// the build's two executables in its three variants (crate::mp), compared. Prints each
+/// session's lines and what differs; false where anything does or a play failed.
+#[cfg(unix)]
+pub fn mp_check(build: &Path, only: &Option<Vec<String>>, scribble: bool, repo: &Path) -> Result<bool, String> {
+    let all = mp::load(repo)?;
+    let chosen: Vec<&mp::Session> = all.iter().filter(|s| only.as_ref().is_none_or(|n| n.contains(&s.name))).collect();
+    if let Some(names) = only {
+        for n in names {
+            if !all.iter().any(|s| &s.name == n) {
+                return Err(format!("no multiplayer session {n}"));
+            }
+        }
+    }
+    let work = Work::new();
+    let mut o = base_options(repo, &work.0);
+    if let Some(g) = check::cached(build, "CIV3_DIR") {
+        o.game = g.into();
+    }
+    o.scribble = Some(scribble);
+    let (on, off) = (build.join(check::ON), build.join(check::OFF));
+    let mut plays = Vec::new();
+    for s in &chosen {
+        for (tag, exes) in mp::variants(&on, &off, s.games) {
+            let k = plays.len();
+            plays.push(mp::Play { session: s, exes, tag: tag.to_owned(), port: mp::port_base(k) });
+        }
+    }
+    let results = mp::play_all(&plays, &o, o.jobs);
+    let mut same = true;
+    for (k, s) in chosen.iter().enumerate() {
+        let three = &results[3 * k..3 * k + 3];
+        let mut first: Option<Vec<String>> = None;
+        for (p, r) in plays[3 * k..3 * k + 3].iter().zip(three) {
+            match r {
+                Err(e) => {
+                    eprintln!("{} ({}): {e}", s.name, p.tag);
+                    same = false;
+                }
+                Ok(reports) => {
+                    for e in reports.iter().filter_map(|r| r.error.as_ref()) {
+                        eprintln!("{} ({}): {e}", s.name, p.tag);
+                        same = false;
+                    }
+                    let lines = mp::lines(reports);
+                    match &first {
+                        None => {
+                            for l in &lines {
+                                println!("{l}");
+                            }
+                            first = Some(lines);
+                        }
+                        Some(f) if *f != lines => {
+                            same = false;
+                            eprintln!("{}: {} differs from {}:", s.name, p.tag, plays[3 * k].tag);
+                            for l in lines.iter().filter(|l| !f.contains(l)) {
+                                eprintln!("  {} only: {l}", p.tag);
+                            }
+                            for l in f.iter().filter(|l| !lines.contains(l)) {
+                                eprintln!("  {} only: {l}", plays[3 * k].tag);
+                            }
+                        }
+                        Some(_) => {}
+                    }
+                }
+            }
+        }
+        println!("{}: {}", s.name, if three.iter().all(|r| r.is_ok()) && first.is_some() { "with, without and mixed played" } else { "FAILED" });
+    }
+    Ok(same)
+}
+
+#[cfg(unix)]
+fn mp_cmd(argv: &[String]) -> i32 {
+    let repo = repo_root();
+    if argv.first().map(String::as_str) == Some("list") {
+        for s in mp::load(&repo).unwrap_or_else(|e| die(&e)) {
+            let args: Vec<String> = s.args.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            println!("{}\t{}", s.name, args.join("\t"));
+        }
+        return 0;
+    }
+    let checking = argv.first().map(String::as_str) == Some("check");
+    let argv = if checking { &argv[1..] } else { argv };
+    let (mut build_first, mut scribble) = (true, true);
+    let (mut only, mut keep) = (None, None);
+    let mut swaps: Vec<(char, PathBuf)> = Vec::new();
+    let mut positional = Vec::new();
+    for a in argv {
+        match a.as_str() {
+            "--no-build" => build_first = false,
+            "--no-scribble" => scribble = false,
+            _ => {
+                if let Some(v) = a.strip_prefix("--sessions=") {
+                    only = Some(names_of(v));
+                } else if let Some(v) = a.strip_prefix("--keep=") {
+                    keep = Some(absolute(v));
+                } else if let Some(v) = a.strip_prefix("--game=") {
+                    let (g, exe) = v.split_once(':').unwrap_or_else(|| die(USAGE));
+                    let mut cs = g.chars();
+                    let (Some(c), None) = (cs.next(), cs.next()) else { die(USAGE) };
+                    swaps.push((c, absolute(exe)));
+                } else if a.starts_with("--") {
+                    die(USAGE);
+                } else {
+                    positional.push(a.clone());
+                }
+            }
+        }
+    }
+    let build = absolute(positional.first().map_or("build", |s| s));
+    let mut writes = vec![build.as_path()];
+    writes.extend(keep.as_deref());
+    let lock = heavy::acquire(&format!("golden mp {}", argv.join(" ")), &writes);
+    let start = std::time::Instant::now();
+    let code = if checking {
+        let result = (if build_first { check::bring_up_to_date(std::slice::from_ref(&build)) } else { Ok(()) })
+            .and_then(|()| mp_check(&build, &only, scribble, &repo));
+        match result {
+            Ok(same) => i32::from(!same),
+            Err(e) => die(&e),
+        }
+    } else {
+        let all = mp::load(&repo).unwrap_or_else(|e| die(&e));
+        let chosen: Vec<&mp::Session> = all.iter().filter(|s| only.as_ref().is_none_or(|n| n.contains(&s.name))).collect();
+        let work = Work::new();
+        let mut o = base_options(&repo, &work.0);
+        if let Some(g) = check::cached(&build, "CIV3_DIR") {
+            o.game = g.into();
+        }
+        o.keep_saves = keep.clone();
+        if let Some(k) = &keep {
+            o.work = k.clone();
+        }
+        make_dirs(&o.logs);
+        let plays: Vec<mp::Play> = chosen
+            .iter()
+            .enumerate()
+            .map(|(k, s)| {
+                let mut exes = vec![build.join(check::ON); s.games];
+                for (c, exe) in &swaps {
+                    let g = (*c as usize).wrapping_sub('a' as usize);
+                    if g < s.games {
+                        exes[g] = exe.clone();
+                    }
+                }
+                mp::Play { session: s, exes, tag: String::new(), port: mp::port_base(k) }
+            })
+            .collect();
+        let mut failed = false;
+        for (p, r) in plays.iter().zip(mp::play_all(&plays, &o, o.jobs)) {
+            match r {
+                Err(e) => {
+                    eprintln!("{}: {e}", p.session.name);
+                    failed = true;
+                }
+                Ok(reports) => {
+                    for l in mp::lines(&reports) {
+                        println!("{l}");
+                    }
+                    for e in reports.iter().filter_map(|r| r.error.as_ref()) {
+                        eprintln!("{e}");
+                        failed = true;
+                    }
+                }
+            }
+        }
+        i32::from(failed)
+    };
+    heavy::release(lock);
+    eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
+    code
+}
+
 fn seeds_cmd(argv: &[String]) -> i32 {
     let (mut seeds, mut first) = (60, 1);
     let mut positional = Vec::new();
@@ -318,6 +497,8 @@ fn golden(argv: &[String]) -> i32 {
         Some("audit") => audit::main(&argv[1..]),
         Some("check") => check_cmd(&argv[1..]),
         Some("seeds") => seeds_cmd(&argv[1..]),
+        #[cfg(unix)]
+        Some("mp") => mp_cmd(&argv[1..]),
         Some("lock") => lock_cmd(&argv[1..]),
         Some("stop") => stop_cmd(&argv[1..]),
         Some("resume") if argv.len() == 1 => heavy::resume(),

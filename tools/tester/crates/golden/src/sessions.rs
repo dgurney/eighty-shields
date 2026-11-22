@@ -64,7 +64,7 @@ pub fn world(w: &World) -> String {
 }
 
 #[derive(Default)]
-struct Names {
+pub struct Names {
     values: HashMap<String, String>,
     macros: HashMap<String, (Vec<String>, String)>,
 }
@@ -183,16 +183,32 @@ fn session_args(text: &str) -> Vec<(&str, &str)> {
 }
 
 pub fn parse(text: &str) -> Result<Vec<Session>, String> {
+    read(text, FILE, session)
+}
+
+/// Expands a sessions file's texts by what its lines named before.
+pub struct Expander<'a>(&'a Names);
+
+impl Expander<'_> {
+    pub fn expand(&self, text: &str) -> Result<String, String> {
+        self.0.expand(text, &HashMap::new())
+    }
+}
+
+/// Reads a sessions file of `file`'s format: its names (`=`, `+=`, `def` and `for`),
+/// and each `session` line, which `session` makes into what it defines with the names
+/// so far. The multiplayer harness's file (crate::mp) is of the same format.
+pub fn read<T>(text: &str, file: &str, mut session: impl FnMut(&Expander, &str) -> Result<T, String>) -> Result<Vec<T>, String> {
     let mut names = Names::default();
     let mut sessions = Vec::new();
     let none = HashMap::new();
     for (k, line) in text.lines().enumerate() {
-        let located = |e: String| format!("{FILE}:{}: {e}", k + 1);
+        let located = |e: String| format!("{file}:{}: {e}", k + 1);
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
         if let Some(rest) = line.strip_prefix("session ") {
-            sessions.push(session(&names, rest).map_err(located)?);
+            sessions.push(session(&Expander(&names), rest).map_err(located)?);
         } else if let Some(rest) = line.strip_prefix("def ") {
             let (head, body) = rest.split_once(" = ").ok_or_else(|| located("def needs =".to_owned()))?;
             let mut words = head.split_whitespace().map(str::to_owned);
@@ -225,14 +241,13 @@ fn assign(names: &mut Names, line: &str, bound: &HashMap<String, String>) -> Res
     Ok(())
 }
 
-fn session(names: &Names, line: &str) -> Result<Session, String> {
+fn session(names: &Expander, line: &str) -> Result<Session, String> {
     let mut words = line.splitn(3, ' ');
     let name = words.next().unwrap_or_default().to_owned();
     let hashes = words.next().and_then(|h| h.parse().ok()).ok_or("a session's second word is its hashes")?;
     let mut s = Session { name, hashes, autosaves: 1, ..Session::default() };
-    let none = HashMap::new();
     for (key, value) in session_args(words.next().unwrap_or_default()) {
-        let value = names.expand(value, &none)?;
+        let value = names.expand(value)?;
         match key {
             "save" => s.save = Some(value.clone()),
             "autosaves" => s.autosaves = value.parse().map_err(|_| "autosaves takes a number")?,
