@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "cea1443af9dfcded686948b9a3d4580da289eb99ffbe1cf5b8565c2602acf51a" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "b0436d822d72a5f92eb6eb14499aaec8467e59b7f230f6f145eae8c38e5b301e" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -2698,7 +2698,6 @@ mp_audience_received = { frame = [], registers = [] }
 mp_audience_reply_received = { frame = [], registers = [] }
 mp_check_draws = { frame = [], registers = [] }
 mp_check_replies = { frame = [], registers = [] }
-mp_connect_cancel = { frame = [], registers = [] }
 mp_connect_direct = { frame = [], registers = [] }
 mp_filters_apply = { frame = [], registers = [] }
 mp_filters_construct = { frame = [], registers = [] }
@@ -2735,7 +2734,6 @@ mp_joining_on_button = { frame = [], registers = [] }
 mp_joining_on_key = { frame = [], registers = [] }
 mp_joining_poll = { frame = [], registers = [] }
 mp_joining_run_address = { frame = [], registers = [] }
-mp_joining_run_ip = { frame = [], registers = [] }
 mp_joining_run_listed = { frame = [], registers = [] }
 mp_joining_setup = { frame = [], registers = [] }
 mp_joining_static_destroy = { frame = [], registers = [] }

@@ -869,9 +869,6 @@ evidence = [0x00481981, 0x00482eda, 0x00483071, 0x004832da]
 why = "a player's record's reset, of the network game's setup's message of a record (0x0048fb69 in 0x0048fb30) and GameSpy's staging room's join (0x004976dc, unreachable: areas.toml's [libraries.gamespy_staging]); no session plays a network game"
 evidence = [0x0048fb69, 0x004976dc]
 
-[mp_session_describe]
-why = "the network game's description of itself (mp_session_describe), which only a LAN host's button (0x00481c64 in the lobby's host) and the setup screen's sender of a network game's setup (0x0048fad0) make; no session plays a network game"
-evidence = [0x00481c64, 0x0048fad0]
 
 [mp_session_game_destroy]
 why = "the destructor of the network game's description of itself, which mp_session_describe gives atexit once it is made (0x0048f97e); no session plays a network game"
