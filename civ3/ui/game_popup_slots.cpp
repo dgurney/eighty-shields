@@ -6,6 +6,7 @@
 // the notice popup's own (screen_statics.cpp makes it), a game popup with a
 // timer: its destructor, deleting destructors and timer's slots.
 
+#include "civ3/net/poll.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/override.h"
@@ -55,7 +56,6 @@ CIV3_HAND_WRITTEN(popup_set_position);
 CIV3_HAND_WRITTEN(advisors_evaluate);
 CIV3_RECOMPILED(gamespy_poll);
 CIV3_RECOMPILED(mp_lobby_poll);
-CIV3_RECOMPILED(mp_poll);
 
 namespace {
 
@@ -245,7 +245,7 @@ CIV3_THISCALL(game_popup_poll, 0) {
 		else if (civ3::call_method(c, civ3_window_shown, g::gamespy)) civ3::call_method(c, civ3_gamespy_poll, g::gamespy);
 		else if (civ3::call_method(c, civ3_window_shown, g::mp_lobby)) civ3::call_method(c, civ3_mp_lobby_poll, g::mp_lobby);
 	} else {
-		civ3::call(c, civ3_mp_poll);
+		civ3::direct<civ3::net::poll>(c);
 	}
 	return civ3::call_method(c, civ3_popup_none_shown, self);
 }

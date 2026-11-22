@@ -38,6 +38,7 @@ pub mod leader_art;
 pub mod map_view;
 pub mod mp_setup;
 pub mod net;
+pub mod net_poll;
 pub mod net_queue;
 pub mod net_received;
 pub mod pedia_entries;
@@ -111,5 +112,6 @@ pub fn modules() -> Vec<Module> {
         net_queue::module(),
         net_received::module(),
         mp_setup::module(),
+        net_poll::module(),
     ]
 }

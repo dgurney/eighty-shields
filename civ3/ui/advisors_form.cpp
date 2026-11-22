@@ -1,6 +1,7 @@
 // The advisors' form (civ3/include/civ3/ui/advisors_form.h).
 
 #include "platform/timer.h"
+#include "civ3/net/poll.h"
 #include "civ3/ui/advisors_form.h"
 
 #include <cstring>
@@ -12,7 +13,6 @@
 #include "civ3/override.h"
 #include "civ3/ui/context_menu.h"
 
-CIV3_RECOMPILED(mp_poll);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(sound_play);
 CIV3_HAND_WRITTEN(sprite_draw);
@@ -120,7 +120,7 @@ void advisors_refresh(rc::Cpu& c, F self) { refresh_screen(c, self); }
 bool advisors_can_close(rc::Cpu& c, F self) { return leave_screen(c, self); }
 
 int32_t advisors_poll(rc::Cpu& c, F self) {
-	call(c, civ3_mp_poll, {});
+	civ3::direct<civ3::net::poll>(c);
 	const uint32_t s = screen(c, self);
 	if (s && self.current() != 6) call_virtual(c, s, F::poll);
 	return 1;

@@ -113,7 +113,7 @@ enum class MessageKind : uint32_t {
 	expression = 0x4f,            // mp_send_expression (0x00474df0); 0x00478bd0
 	clear_queue = 0x50,           // mp_send_clear_queue (0x00474e60); 0x00478c00
 	kind_51 = 0x51,               // no maker found; 0x00468b70 does nothing with it
-	kind_52 = 0x52,               // 0x00474f20 (a player's count at mp_object+0x208c); 0x00478c60 (message_log_add) [what: not known]
+	pause = 0x52,                 // 0x00474f20 (a player's count at mp_object+0x208c); 0x00478c60 toggles the pause (globals::mp_paused) and logs who did it
 	preferences = 0x53,           // mp_send_preferences (0x004750b0); 0x00478e80
 	resynch = 0x54,               // no maker found; 0x00468b70 to mp_apply_resynch (0x00478eb0), which loads the saved game it carries, keeping this machine's rules (TempRulesResynch.sav)
 	un_election = 0x55,           // mp_un_election (0x0046e3c0); 0x00478fe0
@@ -166,7 +166,7 @@ constexpr bool sent_before_start(MessageKind kind) {
 	case MessageKind::audience:
 	case MessageKind::audience_reply:
 	case MessageKind::kind_51:
-	case MessageKind::kind_52:
+	case MessageKind::pause:
 	case MessageKind::resynch: return true;
 	default: return false;
 	}
@@ -202,13 +202,16 @@ struct MessageHeadLayout {
 	uint32_t sequence;                 // 0x14
 	uint32_t sent_at;                  // 0x18
 	uint32_t to_id;                    // 0x1c
-	// mp_message_make's: two dwords it clears [what: not known; the layer's
-	// receive (0x0049b100) prints the one at 0x24 in its debug line as a
-	// four-character text],
+	// mp_message_make's: two dwords it clears: the layer's handle of the
+	// DirectPlay buffer that a received message is in, which its free hands
+	// back (ReturnBuffer, 0x0049b27b) and which a block of the poll's own
+	// holds none of (0x00468d1a); and one that the layer's receive
+	// (0x0049b100) prints in its debug line as a four-character text [what:
+	// not known];
 	// the step from which it is handled, two after the sender's
 	// (MpObject::step), and the ms since the sender's step began
 	// (MpObject::step_began).
-	uint32_t unknown_20;               // 0x20
+	uint32_t buffer;                   // 0x20
 	uint32_t label;                    // 0x24
 	uint32_t due_step;                 // 0x28
 	uint32_t time;                     // 0x2c
@@ -221,15 +224,15 @@ static_assert(sizeof(MessageHeadLayout) == 0x30);
 
 struct MessageHead : View<MessageHead, MessageHeadLayout> {
 	using View::View;
-	CIV3_FIELDS(size, kind, send_flags, to, from, sequence, sent_at, to_id, unknown_20, label, due_step, time)
+	CIV3_FIELDS(size, kind, send_flags, to, from, sequence, sent_at, to_id, buffer, label, due_step, time)
 };
 
 inline constexpr uint32_t head_size = sizeof(MessageHeadLayout);
 
 // (0x0047b420, mp_message_make) The head of the message at `message` made for
 // `kind` and `size` (0 for the head alone): its flags and destination as
-// given, which mp_message_send overwrites, its sender, its addressee and its
-// two unknown dwords cleared, the sequence and the time left as they are, and
+// given, which mp_message_send overwrites, its sender, its addressee, its
+// buffer and its label cleared, the sequence and the time left as they are, and
 // its due step and time from the network object; then `message` (the
 // network layer's 0x0049aff0, and 0x0046f640 and 0x0046f650 on mp_object,
 // inlined).

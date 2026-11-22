@@ -229,6 +229,23 @@ fn write_queue(cx: &mut Cx, q: &Queue, null_last: bool) -> R<i64> {
     Ok(at)
 }
 
+/// A queue of a few messages as the poll's adds leave them, of the network object at `step`,
+/// written into it: for the worlds of the network object's other functions (net_poll.rs).
+pub fn held(cx: &mut Cx, step: u32) -> R<()> {
+    let mut q = queue(cx, None);
+    q.step = step;
+    let mut msgs: Vec<Msg> = Vec::new();
+    for _ in 0..q.msgs.len() {
+        let m = message(cx, step, &msgs);
+        if let Some(at) = place_of(&msgs, &m) {
+            msgs.insert(at, m);
+        }
+    }
+    q.msgs = msgs;
+    write_queue(cx, &q, false)?;
+    Ok(())
+}
+
 fn shared(cx: &mut Cx) -> Queue {
     cx.ctx.get::<Queue>().cloned().unwrap_or(Queue { step: 0, msgs: Vec::new() })
 }

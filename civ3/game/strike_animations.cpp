@@ -1,5 +1,6 @@
 // The launch, missile flight and SDI interception.
 
+#include "civ3/net/poll.h"
 #include "civ3/engine/animation.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/game.h"
@@ -43,7 +44,6 @@ CIV3_HAND_WRITTEN(effect_animation_load);
 CIV3_HAND_WRITTEN(unit_animation_path);
 CIV3_HAND_WRITTEN(pump_mouse);
 CIV3_HAND_WRITTEN(pump_keyboard);
-CIV3_RECOMPILED(mp_poll);
 
 namespace {
 
@@ -546,7 +546,7 @@ void animate_strike_flight(Cpu& c, Unit u, int32_t x, int32_t y, int32_t directi
 		}
 		run(c, depth);
 		if (multiplayer(c, depth)) {
-			call_at(c, depth, civ3_mp_poll);
+			civ3::direct_at<civ3::net::poll>(c, depth);
 			call_at(c, depth, civ3_pump_mouse);
 			call_at(c, depth, civ3_pump_keyboard);
 		}

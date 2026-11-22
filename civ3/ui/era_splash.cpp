@@ -1,6 +1,7 @@
 // The splash of a new era (civ3/include/civ3/ui/era_splash.h).
 
 #include "platform/timer.h"
+#include "civ3/net/poll.h"
 #include "civ3/ui/era_splash.h"
 
 #include "civ3/crt/runtime.h"
@@ -51,7 +52,6 @@ CIV3_HAND_WRITTEN(window_open);
 CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(advisors_open);
-CIV3_RECOMPILED(mp_poll);
 CIV3_RECOMPILED(_itoa);
 
 namespace civ3::ui {
@@ -345,7 +345,7 @@ void era_splash_command(rc::Cpu& c, EraSplash self, int32_t id) {
 
 uint32_t era_splash_tick(rc::Cpu& c, EraSplash self) {
 	constexpr uint32_t depth = 8;
-	method_at(c, depth, civ3_mp_poll, self.addr);
+	civ3::direct_at<civ3::net::poll>(c, depth);
 	if (civ3::platform_at<platform::timer::milliseconds>(c, depth) - self.opened() <= EraSplash::hold_ms || self.faded() == 1) return 1;
 	if (civ3::platform_at<platform::timer::milliseconds>(c, depth) - self.last_step() <= EraSplash::step_ms) return 1;
 	const double alpha = rc::fop(c, static_cast<double>(self.alpha().get()), fade_step, '-');

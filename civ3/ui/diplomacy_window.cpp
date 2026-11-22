@@ -3,6 +3,7 @@
 
 #include "platform/timer.h"
 #include "platform/sync.h"
+#include "civ3/net/poll.h"
 #include "civ3/ui/diplomacy_window.h"
 
 #include <cstring>
@@ -24,7 +25,6 @@
 #include "civ3/ui/text_field.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(mp_poll);
 CIV3_HAND_WRITTEN(advisor_say);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(window_shown);
@@ -86,7 +86,7 @@ constexpr uint32_t mp_unknown_423 = 0x423, mp_unknown_21a0 = 0x21a0, mp_unknown_
 } // namespace
 
 int32_t diplomacy_form_poll(rc::Cpu& c, DiplomacyForm self) {
-	call(c, civ3_mp_poll);
+	civ3::direct<civ3::net::poll>(c);
 	const auto in_game = [&](int32_t p) { return (the_game(c).player_bits() & (1u << (player(c, p).id() & 31))) != 0; };
 	if (multiplayer(c) && (!in_game(self.other()) || !in_game(screen_player(c)))) {
 		direct<diplomacy_form_close>(c, self);

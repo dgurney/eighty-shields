@@ -268,6 +268,14 @@ mp_object = { address = 0x0074af60, size = 0x7a26c, container = true }
 # What the network game's queue of held messages tells the debugger where a
 # saved message's block cannot be had (civ3/net/net_queue.cpp).
 str_net_queue_bad_count = { address = 0x00685250, size = 47 }
+# The network game's setup that its steps read: the count of machines in the
+# session, which the host's poll waits for (0x00467ec3) [guess: set by the
+# setup screen], and the turn timer's choice, -1 for none, which weighs the
+# steps' interval (0x00467ffd); and what the host tells the debugger at a
+# go (civ3/net/poll.cpp).
+mp_machine_count = { address = 0x009905c8 }
+mp_turn_timer = { address = 0x009905c4 }
+str_go_received = { address = 0x00684ad4, size = 22 }
 # The in-game menu's script entries and its font size's key.
 str_gmenu_main = { address = 0x0072cdd0, size = 11 }
 str_gmenu_map = { address = 0x0072cddc, size = 10 }
@@ -1239,9 +1247,11 @@ str_cant_confirm_war = { address = 0x00729d0c, size = 15 }
 str_confirm_war = { address = 0x00729d00, size = 11 }
 str_confirm_diplomacy = { address = 0x00684b6c, size = 17 }
 str_no_diplomacy = { address = 0x00729cf4, size = 12 }
-# A network game's diplomacy: busy [guess], and the request it sends for an
-# AI's audience (5 dwords).
-mp_diplomacy_busy = { address = 0x0074d09d, size = 1 }
+# Whether a network game is paused, which a player's pause (kind 0x52)
+# toggles (0x00478e58): its clock stands meanwhile (0x00478c7a), the players'
+# panel says so (main_gui.cpp), and the poll holds no message (0x004690f3);
+# and the request a network game sends for an AI's audience (5 dwords).
+mp_paused = { address = 0x0074d09d, size = 1 }
 mp_diplomacy_request = { address = 0x0074cfc4, size = 0x14 }
 # The game's three radio button sprites, 0x2c bytes each: off, under the
 # mouse and chosen, as the diplomacy screen's expressions draw them.
@@ -14410,21 +14420,21 @@ level = "native"
 [espionage_screen_open]
 address = 0x0052b170
 args = ["ecx=espionage-form", "espionage-row"]
-globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", mp_diplomacy_busy = "bool", "game+0x28" = "one-of:0,1,4,0xc", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4", ok_button_sprites = "image", close_button_sprites = "image", str_art_espionage_background = "image", str_art_espionage_parts = "image", str_art_espionage_parts2 = "image" }
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", mp_paused = "bool", "game+0x28" = "one-of:0,1,4,0xc", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4", ok_button_sprites = "image", close_button_sprites = "image", str_art_espionage_background = "image", str_art_espionage_parts = "image", str_art_espionage_parts2 = "image" }
 returns = "none"
 level = "native"
 
 [espionage_screen_setup]
 address = 0x00528f20
 args = ["ecx=espionage-form", "espionage-row"]
-globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", mp_diplomacy_busy = "bool", "game+0x28" = "one-of:0,1,4,0xc", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4", ok_button_sprites = "image", close_button_sprites = "image", str_art_espionage_background = "image", str_art_espionage_parts = "image", str_art_espionage_parts2 = "image" }
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", mp_paused = "bool", "game+0x28" = "one-of:0,1,4,0xc", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4", ok_button_sprites = "image", close_button_sprites = "image", str_art_espionage_background = "image", str_art_espionage_parts = "image", str_art_espionage_parts2 = "image" }
 returns = "none"
 level = "native"
 
 [espionage_screen_draw]
 address = 0x00529740
 args = ["ecx=espionage-form"]
-globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", mp_diplomacy_busy = "bool", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_hyphen = "image", str_espionage_cost = "image" }
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", mp_paused = "bool", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_hyphen = "image", str_espionage_cost = "image" }
 returns = "none"
 level = "native"
 
@@ -14489,7 +14499,7 @@ address = 0x0052b570
 args = ["ecx=espionage-form", "espionage-x", "espionage-y"]
 # The popup vtable's text slot is a callback, as in the other espionage
 # tests: a mission's outcome tells of it through it (espionage_establish_embassy).
-globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", mp_diplomacy_busy = "bool", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6" }
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", mp_paused = "bool", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
@@ -15180,7 +15190,7 @@ level = "native"
 [diplomacy_form_do_diplomacy]
 address = 0x00505f40
 args = ["ecx=diplomacy-form", "only-of:0xffffffff,0,1,2,7,8,0x12,0x18,0x1e", "only-of:0,1,2", "diplomacy-civ", "diplomacy-no-audience", "only-of:0", "bool", "diplomacy-offers", "diplomacy-offers"]
-globals = { map = "map-world", text_labels = "label-table", "popup_vtable+0x170" = "callback:thiscall6", triple_node_vtable = "callback:thiscall1", screen_player = "trader-screen", multiplayer_state = "enum:7", mp_diplomacy_busy = "only-of:0,0,1", "game+0x24" = "only-of:0,0x400", "game+0x339" = "only-of:0,0,1" }
+globals = { map = "map-world", text_labels = "label-table", "popup_vtable+0x170" = "callback:thiscall6", triple_node_vtable = "callback:thiscall1", screen_player = "trader-screen", multiplayer_state = "enum:7", mp_paused = "only-of:0,0,1", "game+0x24" = "only-of:0,0x400", "game+0x339" = "only-of:0,0,1" }
 returns = "none"
 level = "native"
 
@@ -34160,8 +34170,82 @@ returns = "none"
 
 
 
+# The network game's poll (civ3/net/poll.cpp): mp_poll in every state of
+# the layer (enum:7), with the message pump's world (pump_messages_step's);
+# the host's part and its handlers of a go and of a turn's end on the
+# players' side of the steps (mp-players), the others on the network object
+# (mp-poll-object), the world's units and cities a move's (art-player's,
+# whose player they read not), and the host's go's moves the animator's
+# (moves-animator's, of the global animator, which it reads not either).
 [mp_poll]
 address = 0x00495a70
+args = []
+globals = { multiplayer_state = "enum:7", jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "one-of:0,0x3f", hovered_window = "window-pump-hover-primary", hovered_window2 = "window-pump-hover-secondary" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], "g:engine_pump_mask" = [0x00626860, 0x00626886] }
+returns = "none"
+level = "native"
+
+[mp_host_poll]
+address = 0x00467d50
+args = ["ecx=mp-players-state"]
+globals = { multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_host_go]
+address = 0x00467f00
+args = ["ecx=mp-players-state", "moves-animator"]
+globals = { map = "map-world", multiplayer_state = "enum:7", str_draw_focus_lost = "image" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_turn_end_received]
+address = 0x00468080
+args = ["ecx=mp-players-state", "mp-received:0x12"]
+returns = "none"
+level = "native"
+
+[mp_send_to_all]
+address = 0x00468ad0
+args = ["ecx=mp-poll-object", "mp-received:any"]
+returns = "none"
+level = "native"
+
+[mp_weigh_players]
+address = 0x0046f670
+args = ["ecx=mp-poll-object", "art-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_step_interval]
+address = 0x0046f7b0
+args = ["ecx=mp-poll-object", "int32"]
+level = "native"
+
+[mp_send_world]
+address = 0x0046f4d0
+args = ["ecx=mp-poll-object", "art-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_layer_receive]
+address = 0x00495b00
+recompiled = true
+
+[mp_game_poll]
+address = 0x00468b70
+recompiled = true
+
+[mp_send_step]
+address = 0x00470a60
+recompiled = true
+
+[mp_send_step_delay]
+address = 0x00474080
 recompiled = true
 
 

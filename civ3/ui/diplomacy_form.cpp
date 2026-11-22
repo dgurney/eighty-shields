@@ -890,8 +890,8 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 	};
 	const uint32_t none = ~0u;
 	const auto param = [&](uint32_t index, uint32_t text) { call_at(c, depth, civ3_text_param_string, {index, text, none, none}); };
-	// A network game that waits [guess] (0x76743d) logs that it cannot.
-	if (multiplayer() && rc::rd8(c.mem, globals::mp_diplomacy_busy)) {
+	// A paused network game (0x76743d) logs that it cannot.
+	if (multiplayer() && rc::rd8(c.mem, globals::mp_paused)) {
 		method_at(c, depth, civ3_message_log_add, globals::main_gui, {label(0x84), none, none});
 		return;
 	}

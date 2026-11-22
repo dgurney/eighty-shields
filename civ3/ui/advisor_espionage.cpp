@@ -127,9 +127,9 @@ void show_cities_bar(rc::Cpu& c, uint32_t depth, uint32_t self) {
 	}
 }
 
-// The screen run anew on row `row`, unless the network is in a deal.
+// The screen run anew on row `row`, unless the network game is paused.
 void reopen(rc::Cpu& c, uint32_t depth, uint32_t self, int32_t row) {
-	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) && rc::rd8(c.mem, globals::mp_diplomacy_busy)) {
+	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) && rc::rd8(c.mem, globals::mp_paused)) {
 		const uint32_t text = label(c, depth, 0x80);
 		method_at(c, depth, civ3_message_log_add, globals::main_gui, {text, ~0u, ~0u});
 		return;

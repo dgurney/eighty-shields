@@ -2257,7 +2257,7 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let marks: Vec<u8> = (0..9).map(|_| u8::from(cx.rng.random() < 0.3)).collect();
         cx.st.write(cx.places["mp_player_marks"], &marks);
         cx.st.write(cx.places["mp_waiting"], &[u8::from(cx.rng.random() < 0.3)]);
-        cx.st.write(cx.places["mp_diplomacy_busy"], &[u8::from(cx.rng.random() < 0.2)]);
+        cx.st.write(cx.places["mp_paused"], &[u8::from(cx.rng.random() < 0.2)]);
         let mp = cx.places["mp_object"];
         let from = cx.rng.randrange_to(1000);
         let to = from + *cx.rng.choice_ref(&[0, 1, 30, 1000]);

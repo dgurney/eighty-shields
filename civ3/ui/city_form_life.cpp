@@ -7,6 +7,7 @@
 // out: guest exceptions are never dispatched (docs/ARCHITECTURE.md,
 // "Exceptions"), so the unwind funclets that read it never run.
 
+#include "civ3/net/poll.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 #include "civ3/ui/city_form.h"
@@ -27,7 +28,6 @@ CIV3_HAND_WRITTEN(button_destruct);
 CIV3_HAND_WRITTEN(animation_construct);
 CIV3_HAND_WRITTEN(animation_destruct);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(mp_poll);
 CIV3_HAND_WRITTEN(scroll_bar_destruct);
 CIV3_HAND_WRITTEN(list_box_paint);
 CIV3_HAND_WRITTEN(list_box_mouse_move);
@@ -351,7 +351,7 @@ CIV3_THISCALL(scroll_bar_part_delete, 1) {
 // a network game clears), or shows none while open. It returns 1.
 CIV3_THISCALL(city_form_poll, 0) {
 	const civ3::CityForm self(c, c.ecx);
-	civ3::call(c, civ3_mp_poll);
+	civ3::direct<civ3::net::poll>(c);
 	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer)) != 0; };
 	if (!multiplayer()) return 1;
 	if (self.city()) {

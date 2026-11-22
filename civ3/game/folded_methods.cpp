@@ -3,6 +3,7 @@
 // directly (the int vectors' destroy of a range). Each name says what the
 // code does, whoever's slot it fills; `_N` is the count of stack arguments
 // it pops. The engine's own copies are in civ3/engine/audio_helpers.cpp.
+#include "civ3/net/poll.h"
 #include "civ3/engine/animation.h"
 #include "civ3/override.h"
 
@@ -10,7 +11,6 @@ CIV3_HAND_WRITTEN(surface_init);
 CIV3_HAND_WRITTEN(surface_create);
 CIV3_HAND_WRITTEN(surface_release);
 CIV3_HAND_WRITTEN(window_present);
-CIV3_RECOMPILED(mp_poll);
 
 // The empty bodies leave eax as they find it.
 CIV3_STDCALL(method_noop_1, 1) { return c.eax; }
@@ -54,6 +54,6 @@ CIV3_THISCALL(form_slot_present, 0) { return civ3::call_method(c, civ3_window_pr
 // A screen's poll that has nothing of its own: the network's messages
 // handled, and 1.
 CIV3_CDECL(form_poll_network) {
-	civ3::call(c, civ3_mp_poll);
+	civ3::direct<civ3::net::poll>(c);
 	return 1;
 }

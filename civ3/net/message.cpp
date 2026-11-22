@@ -19,7 +19,7 @@ MessageHead message_make(rc::Cpu& c, MessageHead message, MessageKind kind, uint
 	message.to() = to;
 	message.from() = 0;
 	message.to_id() = 0;
-	message.unknown_20() = 0;
+	message.buffer() = 0;
 	message.label() = 0;
 	// The network object's (0x0046f640, 0x0046f650, on mp_object).
 	const MpObject mp = the_mp_object(c);

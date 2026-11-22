@@ -1087,7 +1087,7 @@ civ3/overrides.toml	diplomacy_form_close:g:multiplayer_state	only-of:0,0,0,4
 civ3/overrides.toml	diplomacy_form_delete:s0	one-of:0,1
 civ3/overrides.toml	diplomacy_form_do_diplomacy:g:game+0x24	only-of:0,0x400
 civ3/overrides.toml	diplomacy_form_do_diplomacy:g:game+0x339	only-of:0,0,1
-civ3/overrides.toml	diplomacy_form_do_diplomacy:g:mp_diplomacy_busy	only-of:0,0,1
+civ3/overrides.toml	diplomacy_form_do_diplomacy:g:mp_paused	only-of:0,0,1
 civ3/overrides.toml	diplomacy_form_do_diplomacy:g:multiplayer_state	enum:7
 civ3/overrides.toml	diplomacy_form_do_diplomacy:s0	only-of:0xffffffff,0,1,2,7,8,0x12,0x18,0x1e
 civ3/overrides.toml	diplomacy_form_do_diplomacy:s1	only-of:0,1,2

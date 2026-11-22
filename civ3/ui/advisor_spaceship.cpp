@@ -1,6 +1,7 @@
 // The spaceship screen (civ3/include/civ3/ui/advisor_spaceship.h).
 
 #include "platform/timer.h"
+#include "civ3/net/poll.h"
 #include "civ3/crt/format.h"
 #include "civ3/ui/advisor_spaceship.h"
 
@@ -20,7 +21,6 @@ CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_HAND_WRITTEN(city_order_cost);
 CIV3_HAND_WRITTEN(city_shields_toward_order);
 CIV3_HAND_WRITTEN(form_reset);
-CIV3_RECOMPILED(mp_poll);
 CIV3_HAND_WRITTEN(pump_keyboard);
 CIV3_HAND_WRITTEN(pump_mouse);
 CIV3_HAND_WRITTEN(sprite_release);
@@ -603,7 +603,7 @@ void spaceship_screen_update(rc::Cpu& c, Form self, bool locked) {
 			rc::wr32(c.mem, f + Ship::tick, ticks());
 			virtual_at(c, depth, f, Window::refresh);
 		}
-		call_at(c, depth, civ3_mp_poll);
+		civ3::direct_at<civ3::net::poll>(c, depth);
 		call_at(c, depth, civ3_pump_mouse);
 		call_at(c, depth, civ3_pump_keyboard);
 	} while (!rc::rd8(c.mem, f + Ship::closing));

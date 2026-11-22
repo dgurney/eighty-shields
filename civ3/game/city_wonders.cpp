@@ -8,6 +8,7 @@
 
 #include "platform/timer.h"
 #include "platform/cp1252.h"
+#include "civ3/net/poll.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/unit_type.h"
@@ -52,7 +53,6 @@ CIV3_HAND_WRITTEN(button_create);
 CIV3_HAND_WRITTEN(process_text_snippet);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(civilopedia_show_entry);
-CIV3_RECOMPILED(mp_poll);
 CIV3_HAND_WRITTEN(window_set_cursor);
 CIV3_HAND_WRITTEN(window_set_cursor_image);
 CIV3_HAND_WRITTEN(form_reset);
@@ -494,7 +494,7 @@ void wonder_movie_button(Cpu& c, uint32_t self, int32_t id) {
 // and the window refreshed each 80 ms until the fade is done.
 int32_t wonder_movie_idle(Cpu& c, uint32_t self) {
 	constexpr uint32_t depth = 8;
-	call_at(c, depth, civ3_mp_poll);
+	civ3::direct_at<civ3::net::poll>(c, depth);
 	if (!rc::rd8(c.mem, self + splash_faded) &&
 	    civ3::platform_at<platform::timer::milliseconds>(c, depth) - rc::rd32(c.mem, self + splash_started) > 0x50) {
 		Field<float> fade(c.mem, self + splash_fade);

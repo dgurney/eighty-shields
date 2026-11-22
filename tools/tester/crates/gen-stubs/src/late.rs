@@ -1661,6 +1661,18 @@ fn late_4(t: &mut Tables) {
     t.game("mp_message_receive", crate::messages::receive_stub());
     t.stub(0x0047b480, "mp_message_free", Host);
     t.game("mp_message_free", g(1, l(&["ret"])).game());
+    // The layer's receive of what DirectPlay has given it (0x00495b00), its own queue.
+    t.stub(0x00495b00, "mp_layer_receive", Host);
+    // It answers whether a message came (al); its world has none (0), the test's messages coming
+    // through the receive's stub.
+    t.game("mp_layer_receive", g(0, l(&["xor eax, eax", "ret"])).game()
+        .returns(answers::one_of(&[0], "none of DirectPlay's messages: the test's come through mp_message_receive's stub")));
+    // The poll's host part and its messages (civ3/net/poll.cpp), which change the session's state that
+    // mp_poll's world does not hold: their own tests take them.
+    t.stub(0x00467d50, "mp_host_poll", World);
+    t.game("mp_host_poll", g(0, l(&["ret"])).this().game());
+    t.stub(0x00468b70, "mp_game_poll", World);
+    t.game("mp_game_poll", g(0, l(&["ret"])).this().game());
     {
         use crate::marks::unit_art::{FLC_OPEN_HEADER, FLC_OPEN_MAGIC, FLC_OPEN_MARK};
         // Only an open that succeeds: a failed one's caller closes the FLC, which would free its data.

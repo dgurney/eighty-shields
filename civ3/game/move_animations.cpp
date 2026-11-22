@@ -2,6 +2,7 @@
 // animator plays, and a battle's slide, timed against the clock; and the
 // animator's plays of its frames that they and the battles wait on.
 
+#include "civ3/net/poll.h"
 #include "civ3/engine/animation.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/game.h"
@@ -26,7 +27,6 @@ CIV3_HAND_WRITTEN(pump_keyboard);
 CIV3_HAND_WRITTEN(animator_run);
 CIV3_HAND_WRITTEN(unit_set_moving);
 CIV3_HAND_WRITTEN(pump_mouse);
-CIV3_RECOMPILED(mp_poll);
 
 namespace civ3::units {
 
@@ -213,7 +213,7 @@ void animate_move(Cpu& c, Unit u, int32_t x, int32_t y, int32_t direction, bool 
 				if (multiplayer(c, depth)) {
 					call_at(c, depth, civ3_pump_mouse_step);
 					call_at(c, depth, civ3_pump_keyboard);
-					call_at(c, depth, civ3_mp_poll);
+					civ3::direct_at<civ3::net::poll>(c, depth);
 				}
 			}
 		}
@@ -356,7 +356,7 @@ void run_frame(rc::Cpu& c, uint32_t depth, Animator self) {
 void take_input(rc::Cpu& c, uint32_t depth) {
 	call_at(c, depth, civ3_pump_keyboard);
 	call_at(c, depth, civ3_pump_mouse_step);
-	call_at(c, depth, civ3_mp_poll);
+	civ3::direct_at<civ3::net::poll>(c, depth);
 }
 
 } // namespace

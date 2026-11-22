@@ -1,4 +1,5 @@
 // Music selection and interface sounds.
+#include "civ3/net/poll.h"
 #include "civ3/engine/audio.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/window_hooks.h"
@@ -58,7 +59,6 @@ CIV3_HAND_WRITTEN(tutorial_set_on);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(scroll_bar_reset);
-CIV3_RECOMPILED(mp_poll);
 CIV3_RECOMPILED(mp_send_preferences);
 CIV3_HAND_WRITTEN(advisor_close);
 CIV3_HAND_WRITTEN(check_box_set_checked);
@@ -429,7 +429,7 @@ CIV3_THISCALL(preferences_music, 2) {
 
 CIV3_THISCALL(preferences_poll, 0) {
 	const civ3::AudioPreferences prefs(c, c.ecx);
-	civ3::call(c, civ3_mp_poll);
+	civ3::direct<civ3::net::poll>(c);
 	if (!civ3::call_method(c, civ3_window_shown, prefs.addr)) return 1;
 	const bool all = prefs.all_box().checked();
 	if (all != static_cast<bool>(prefs.all())) {

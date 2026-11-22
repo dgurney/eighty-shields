@@ -914,7 +914,7 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 	for (int32_t i = 0; i < bar; ++i) draw(self.player_list_divider().addr, x + 0x151 + i, bar_y);
 	if (game.is_offline_mp()) return;
 	rc::wr8(c.mem, globals::temp_str, 0);
-	if (rc::rd8(c.mem, globals::mp_diplomacy_busy)) {
+	if (rc::rd8(c.mem, globals::mp_paused)) {
 		append(method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
 		                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + 0x88)}));
 	} else {

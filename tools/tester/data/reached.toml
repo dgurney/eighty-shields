@@ -1208,7 +1208,7 @@ any = true
 evidence = [0x00469880, 0x0046bbf0, 0x005056c4, 0x00505daa, 0x0050722e, 0x0050b451]
 why = "the diplomacy form's open byte (the form at 0x00a35200, +0xea7), which its opening sets (0x0050722e, 0x0050b451) and its close clears (0x005056c4, 0x00505daa), and the screens' tests read (screens_busy, 0x0046bbf0; mp_pump, 0x00469880): a tech, an era or a government that a deal gives while the form is open"
 
-["g:mp_diplomacy_busy"]
+["g:mp_paused"]
 any = true
 evidence = [0x00505f6e, 0x00555e18]
 why = "player 11's byte of the per-player flags at 0x0074d092, which a click on the screen player's box toggles (0x00555e18, indexed by screen_player) in a game of 12 players or more"

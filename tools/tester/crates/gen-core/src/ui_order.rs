@@ -1446,4 +1446,6 @@ pub const UI_ORDER: &[&str] = &[
     "net-queue-step",
     "net-queue-record",
     "net-queue-room",
+    "mp-players-state",
+    "mp-poll-object",
 ];

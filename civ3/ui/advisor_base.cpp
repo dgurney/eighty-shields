@@ -1,6 +1,7 @@
 // The advisors' base class (civ3/include/civ3/ui/advisor_base.h).
 
 #include "platform/timer.h"
+#include "civ3/net/poll.h"
 #include "civ3/ui/advisor_base.h"
 
 #include <cstring>
@@ -11,7 +12,6 @@
 #include "civ3/ui/advisors_form.h"
 
 CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_RECOMPILED(mp_poll);
 CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(surface_set_font);
@@ -103,7 +103,7 @@ void advisor_draw(rc::Cpu& c, Advisor self) {
 }
 
 int32_t advisor_poll(rc::Cpu& c, Advisor self) {
-	call(c, civ3_mp_poll);
+	civ3::direct<civ3::net::poll>(c);
 	if (now(c) - self.faded_at() > 0x32 && self.fading()) {
 		const int32_t fade = self.fade() + 0x33;
 		self.fade() = fade > 0xff ? 0xff : fade;

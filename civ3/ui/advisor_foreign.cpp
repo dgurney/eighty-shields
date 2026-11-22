@@ -1,5 +1,6 @@
 // The foreign advisor's screen (civ3/include/civ3/ui/advisor_foreign.h).
 
+#include "civ3/net/poll.h"
 #include "civ3/view.h"
 #include "platform/input.h"
 #include "platform/timer.h"
@@ -71,7 +72,6 @@ CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_RECOMPILED(mp_poll);
 CIV3_HAND_WRITTEN(check_box_set_checked);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_HAND_WRITTEN(player_civ_noun);
@@ -840,7 +840,7 @@ void foreign_advisor_draw(rc::Cpu& c, uint32_t self) {
 }
 
 int32_t foreign_advisor_poll(rc::Cpu& c, uint32_t self) {
-	call(c, civ3_mp_poll);
+	civ3::direct<civ3::net::poll>(c);
 	const auto changed = [&](uint32_t box, uint32_t flag) {
 		const CheckBox one(c, self + box);
 		const bool was = rc::rd8(c.mem, self + flag) != 0;

@@ -5,9 +5,9 @@
 //! and the layer's send stamped (civ3/include/civ3/net/message.h), and the layer's queue that the
 //! stub of its receive answers from (gen-stubs' messages.rs).
 //!
-//! - `mp-received:<kind>`: one message of a kind (net/message.h's MessageKind) as 0x0046f8b0
-//!   hands it to the kind's handler, with what the handler reads besides (`message`), or as the
-//!   poll takes it from the layer (`body`);
+//! - `mp-received:<kind>`: one message of a kind (net/message.h's MessageKind; `any`: of any
+//!   kind past the setup's) as 0x0046f8b0 hands it to the kind's handler, with what the handler
+//!   reads besides (`message`), or as the poll takes it from the layer (`body`);
 //! - `received` and `queue_received`: the same for a module's own worlds, and the table of
 //!   messages that the receive's stub answers in turn.
 //!
@@ -44,6 +44,7 @@ pub const FROM: usize = 0x10;
 pub const SEQUENCE: usize = 0x14;
 pub const SENT_AT: usize = 0x18;
 pub const TO_ID: usize = 0x1c;
+pub const BUFFER: usize = 0x20;
 pub const DUE_STEP: usize = 0x28;
 pub const TIME: usize = 0x2c;
 pub const HEAD: usize = 0x30;
@@ -131,17 +132,19 @@ pub fn received(cx: &mut Cx, kind: i64, s: &Sender) -> R<i64> {
     put(TO, s.to);
     put(FROM, s.from);
     put(TO_ID, s.to_id);
-    // mp_message_make's two cleared dwords (0x0047b44b..0x0047b451).
-    put(0x20, 0);
+    // mp_message_make's label, cleared (0x0047b451); its buffer the layer's handle of the
+    // DirectPlay buffer it received the message in, which its free hands back (0x0049b27b).
     put(0x24, 0);
     put(DUE_STEP, s.step + 2);
     for (at, v) in fields {
         put(at, v);
     }
+    let buffer = cx.rng.randrange(1, 0x1_0000_0000);
     let sequence = cx.rng.randrange(0, 0x1_0000);
     let sent_at = cx.rng.randrange(0, 0x1_0000_0000);
     let time = if cx.rng.random() < 0.5 { cx.rng.choice(&[0, 0, 7, 50]) } else { cx.rng.randrange(0, 2000) };
     let mut put = |at: usize, v: i64| bytes[at..at + 4].copy_from_slice(&d(v));
+    put(BUFFER, buffer);
     put(SEQUENCE, sequence);
     put(SENT_AT, sent_at);
     put(TIME, time);
