@@ -42,6 +42,19 @@ pub static UNSET: &[Unset] = &[
     (b"UNIT", 0x1d8, &[(0x3e, 0x3f), (0x49, 0x4b), (0x55, 0x8f), (0xa0, 0x19f), (0x1ac, 0x1af), (0x1bd, 0x1bf), (0x1c9, 0x1c9), (0x1ce, 0x1cf)]),
 ];
 
+/// A count the game saves that holds what the heap held until the game first sets it,
+/// by FOURCC and size, the offset of the count and the values a set count takes; a
+/// value outside them was never set, and is unset as `UNSET`'s bytes are. A new
+/// city's teleports (CITY of 8 bytes, City+0x36c with the record's version after
+/// it): nothing sets it before the city's first upkeep (0x004be999) but the
+/// rewrite's set-up (docs/re/departures.md, "A new city's teleports"), and a set
+/// count is 0 (the upkeep, the set-up) or 1: a teleport adds one to it (0x004c0ff0,
+/// called at 0x005c4e4d) only after city_can_teleport (0x004c0f00) found it under
+/// 1. A save made before that first upkeep, which a PBEM game makes of a city
+/// founded in its owner's turn (the pbem session), keeps the heap's dword.
+/// tools/tester/data/waivers.txt counts the entries.
+pub static NEVER_SET: &[(&[u8; 4], usize, usize, &[u32])] = &[(b"CITY", 0x08, 0x00, &[0, 1])];
+
 fn unset_of(tag: &[u8], size: usize) -> &'static [(usize, usize)] {
     UNSET.iter().find(|(t, s, _)| t.as_slice() == tag && *s == size).map_or(&[], |(_, _, r)| r)
 }
@@ -185,11 +198,21 @@ pub fn records(a: &[u8], b: &[u8]) -> Vec<Record> {
     out
 }
 
-/// Zeroes the unset bytes of the records.
+/// Zeroes the unset bytes of the records, and the never-set counts.
 fn clear_unset(data: &mut [u8], recs: &[Record]) {
     for r in recs {
         for (lo, hi) in unset_of(&r.tag, r.size) {
             data[r.at + 8 + lo..=r.at + 8 + hi].fill(0);
+        }
+        for (tag, size, at, set) in NEVER_SET {
+            if r.tag != **tag || r.size != *size {
+                continue;
+            }
+            let k = r.at + 8 + at;
+            let value = u32::from_le_bytes(data[k..k + 4].try_into().unwrap());
+            if !set.contains(&value) {
+                data[k..k + 4].fill(0);
+            }
         }
     }
 }
@@ -416,6 +439,26 @@ mod tests {
         // blast.c's own test vector, which decodes to "AIAIAIAIAIAIA".
         let data = [0u8, 4, 0x82, 0x24, 0x25, 0x8f, 0x80, 0x7f];
         assert_eq!(explode(&data).unwrap(), b"AIAIAIAIAIAIA");
+    }
+
+    #[test]
+    fn a_count_never_set_is_unset_and_a_set_one_is_kept() {
+        // A new city's teleports as the heap left them, and as a teleport set them.
+        let city = |teleports: u32| {
+            let mut save = vec![0u8; 0x20];
+            save[0x10..0x14].copy_from_slice(b"CITY");
+            save[0x14..0x18].copy_from_slice(&8u32.to_le_bytes());
+            save[0x18..0x1c].copy_from_slice(&teleports.to_le_bytes());
+            save[0x1c..0x20].copy_from_slice(&4u32.to_le_bytes());
+            save
+        };
+        let cleared = |mut save: Vec<u8>| {
+            let recs = records(&save, &save);
+            clear_unset(&mut save, &recs);
+            save
+        };
+        assert_eq!(cleared(city(0x2074_291c)), city(0));
+        assert_eq!(cleared(city(1)), city(1));
     }
 
     #[test]

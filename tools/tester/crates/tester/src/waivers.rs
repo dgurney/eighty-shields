@@ -30,6 +30,7 @@ const TABLES: &[(&str, Count)] = &[
     ("coverage::JGL_EXCEPTIONS", |_| Ok(crate::coverage::JGL_EXCEPTIONS.len())),
     ("coverage::JGL_EXCEPTIONS:blocks", |_| Ok(crate::coverage::JGL_EXCEPTIONS.iter().map(|e| e.blocks.len()).sum())),
     ("golden::save::UNSET", |_| Ok(civ3_golden::save::UNSET.iter().map(|(_, _, r)| r.len()).sum())),
+    ("golden::save::NEVER_SET", |_| Ok(civ3_golden::save::NEVER_SET.len())),
     ("data/limits.toml", |_| Ok(data_table("limits.toml")?.items.len())),
     ("data/reached.toml", |_| Ok(civ3_recomp::reached::load().map_err(|e| e.0)?.len())),
     ("data/unrecorded.toml", |_| Ok(data_table("unrecorded.toml")?.items.len())),

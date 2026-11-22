@@ -154,8 +154,10 @@ The readers by what they read:
 - **A new city's teleports** (`City+0x36c`), which nothing sets until the
   city's first upkeep (0x004be999) and `city_can_teleport` (0x004c0f00)
   compares: no run teleports, but a save made before the upkeep keeps the
-  heap's dword (`pacific`'s). The rewrite's set-up sets it to 0
-  (`docs/re/departures.md`, "A new city's teleports").
+  heap's dword (`pacific`'s, `pbem`'s). The rewrite's set-up sets it to 0
+  (`docs/re/departures.md`, "A new city's teleports"), and the golden master
+  leaves out of a save a count that only the heap's dword can be
+  (`save.rs`'s `NEVER_SET`).
 - **A new unit's state** (`Unit+0x64`). set_state (0x005b3040, `(state)`)
   returns at once when the state is the one asked for, and later compares it
   with the go-to's (0x10); the unit's spawning (0x005bb9e0) calls it before

@@ -315,7 +315,10 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** `city_set_up` (`tools/tester/crates/gen/src/known/table.rs`): those four bytes
   of the city in every state; and in every test whose functions make a city (`city_construct`,
   `player_create_city`), those four bytes of each city of the game's vtable, where the
-  base constructor ran (the same file's `ALSO`).
+  base constructor ran (the same file's `ALSO`). The golden master's saves: a count other
+  than 0 or 1 in the city's CITY record of 8 bytes, which only the heap's dword can be
+  (`tools/tester/crates/golden/src/save.rs`'s `NEVER_SET`), as the `pbem` session's
+  saves hold of the Vikings' city before its first upkeep.
 
 ## A new city's owner before its set-up
 

@@ -58,6 +58,7 @@ gen-stubs:hand-written:uncopyable 1
 gen-stubs:hand-written:unreached 0
 gen-stubs:hand-written:world 343
 golden::save::UNSET 23
+golden::save::NEVER_SET 1
 jgl/overrides.toml:frame 0
 jgl/overrides.toml:keeps 0
 known::ALSO 2
