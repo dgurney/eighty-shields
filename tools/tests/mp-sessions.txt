@@ -62,6 +62,44 @@
 # - dropped: lan's game until the battle, then Bob's machine goes without a
 #   word (its process is killed). Alice's transport notices at the link's
 #   timeout (`net wait`), and her game says that Lincoln has left the game.
+# - wide: saves/rome_multiplayer.SAV loaded through the staging screen as in
+#   lan, so that as many kinds of message as practical are sent and handled
+#   (civ3/include/civ3/net/message.h). Alice renames a unit and fortifies it,
+#   renames Rome, changes its production twice, establishes an embassy in
+#   Washington from the city's menu (espionage), moves the domestic
+#   advisor's slider twice (rates) and starts a revolution (Shift+G). Bob renames a unit,
+#   fortifies it, and founds New York with his Settler, which moves first.
+#   Alice's envoy is refused, then accepted: at the table she shows an
+#   expression, chats, offers 1000 gold and both accept (offer, accept,
+#   deal, clear). Bob hurries New York's Rifleman with it, toggles a
+#   citizen (work tile) and queues a Settler (queue). Alice then proposes a
+#   mutual protection pact, which both accept; her Modern Armor goes to
+#   New York, which declares war, and takes the city, which is destroyed;
+#   peace is signed again at the table. Alice opens the Science Advisor,
+#   pauses the game and resumes it (pause), Bob chats in the game, Alice
+#   saves, and both end the turn, in which barbarians take units of both.
+#   In the new turn Alice selects a Worker in Roma and presses B (join the
+#   city), contacts Roma's governor (General, Emphasize Food) and wakes all
+#   of Roma's units.
+# - newgame: a new game on a Tiny map from the staging screen (not a loaded
+#   save), so that the setup's chat, the random civilizations and the map
+#   generation run on both machines; each player's Settler founds a city
+#   and both end the turn. The joiner gets no rules file: the host's only
+#   sender of one, mp_send_rules_file (0x00493480), is called only by
+#   mp_send_records (0x0048f8f5), which sends nothing (its flag is set only
+#   by its own mode 2, its one caller passes 1); the records go from the
+#   staging screen's launch (0x0048cc74 to 0x0048ccce, in 0x0048bdf0, a
+#   function Ghidra's export lacks).
+# - group: saves/rome_multiplayer.SAV as in wide; Alice's Rifleman in Rome
+#   leads the stack's land units to a tile two away (j: a group go-to, sent
+#   as kind join), and both end the turn.
+# - scenario: Game Mode Scenario, No Civ Traits.biq, on a Tiny map: the
+#   scenario's file is sent to Bob's machine and loaded there.
+#
+# What the sessions cannot reach: a third player joining a game in progress
+# (the game's handler refuses searches and joins once 0x0074af7c is cleared
+# as the game starts, 0x00494f22; 0x0049b9e1 and 0x0049ba4e return
+# DPNERR's 0x80158610), and the resynchronisation (kind 0x54 has no sender).
 
 def both n ms = $n*{ab: wait $ms;}
 def hover g x y = $g: move $x $y;wait 200;click $x $y;wait idle;
@@ -118,3 +156,17 @@ lobby3 = $lobby;c: wait idle;click 287 635;wait idle;click 287 635;wait idle;cli
 session three games=3 hashes=a:1 b:1 c:1 script=$lobby3;a: click 115 156;wait idle;$(all3 14 500)b: click 300 138;wait 300;click 115 189;$(all3 30 500)c: click 300 138;wait 300;click 115 189;$(all3 30 500)abc: hash
 
 session dropped games=2 hashes=a:3 b:2 save=a:saves/rome_golden_ages.SAV script=$lobby$hostload;$joinlist;$launch$found$battle;kill b;a: net wait 1;wait 2000;hash
+session wide games=2 hashes=a:2 b:2 saved=a:1 b:1 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch;a: key shift+n;wait idle;key ctrl+a;key BACKSPACE;type Ghost;key RETURN;wait idle;$(both 3 300)a: key f;wait idle;$(both 3 300)a: click 500 398 right;wait idle;click 558 418;wait idle;key ctrl+a;key BACKSPACE;type Roma;key RETURN;wait idle;$(both 3 300)a: click 500 398 right;wait idle;click 560 469;wait idle;click 600 302;wait idle;$(both 6 300)a: click 500 398 right;wait idle;click 570 486;wait idle;a: key RETURN;wait idle;click 500 398 right;wait idle;click 560 469;wait idle;click 600 142;wait idle;$(both 6 300)a: click 500 398 right;wait idle;click 570 486;wait idle;a: key RETURN;wait idle;click 500 398 right;wait idle;click 570 503;wait idle;a: click 412 172;wait idle;click 845 118;wait idle;click 740 537;wait idle;click 740 651;wait idle;a: click 740 601;wait idle;click 740 651;wait idle;$(both 3 300)a: click 740 651;wait idle;$(both 3 300)a: click 500 398 right;wait idle;click 570 520;wait idle;a: key RETURN;wait idle;$(both 2 300)a: click 500 398 right;wait idle;click 570 520;wait idle;a: click 975 40;wait idle;$(both 2 300)a: click 500 398 right;wait idle;click 570 520;wait idle;a: click 758 703;wait idle;click 996 740;wait idle;$(both 2 300)a: key F1;wait idle;click 740 118;wait idle;click 740 132;wait idle;key ESCAPE;wait idle;$(both 3 300)a: key shift+g;wait idle;a: key RETURN;wait idle;$(both 4 300)b: key RETURN;wait idle;key shift+n;wait idle;key ctrl+a;key BACKSPACE;type Maine;key RETURN;wait idle;$(both 3 300)b: key f;wait idle;$(both 3 300)b: key F15;wait idle;b: key b;wait idle;b: click 448 386;wait idle;$(both 4 300)a: key F4;wait idle;$(both 2 300)a: move 242 230;wait 100;click 242 230;click 242 230;wait idle;$(both 6 300)b: move 410 210;wait 200;click 410 210;wait 300;click 410 210;wait idle;$(both 8 300)a: move 242 230;wait 100;click 242 230;click 242 230;wait idle;$(both 6 300)b: move 386 185;wait 200;click 386 185;wait idle;$(both 8 300)a: click 803 591;wait idle;$(both 3 300)a: click 515 404;wait idle;type Hello;key RETURN;wait idle;$(both 3 300)a: click 830 267;wait idle;a: click 836 301;wait idle;a: key ctrl+a;key BACKSPACE;type 1000;key RETURN;wait idle;$(both 4 300)a: click 586 666;wait idle;$(both 4 300)b: click 586 666;wait idle;$(both 6 300)a: click 868 234;wait idle;b: click 565 345 right;wait idle;b: click 632 474;wait idle;b: key RETURN;wait idle;$(both 4 300)b: click 565 345;wait idle;b: click 500 375;wait idle;b: click 510 380 right;wait idle;click 560 418;wait idle;b: click 487 455;wait idle;$(both 2 300)b: click 487 455;wait idle;$(both 2 300)b: click 385 320;wait idle;$(both 2 300)b: click 960 555;wait idle;b: keydown shift;click 880 255;wait idle;keyup shift;$(both 2 300)b: key ESCAPE;wait idle;click 975 40;wait idle;$(both 3 300)a: key F4;wait idle;$(both 2 300)a: move 242 230;wait 100;click 242 230;click 242 230;wait idle;$(both 6 300)b: move 386 185;wait 200;click 386 185;wait idle;$(both 8 300)a: click 868 234;wait idle;a: click 875 251;wait idle;$(both 4 300)a: click 586 666;wait idle;$(both 4 300)b: click 586 666;wait idle;$(both 6 300)a: click 320 450;wait idle;a: click 448 400;wait idle;key g;wait idle;move 378 440;wait idle;click 378 440;wait idle;$(both 4 300)a: click 627 305;wait idle;a: click 512 372 right;wait idle;a: click 600 415;wait idle;$(both 3 300)a: key g;wait idle;move 445 410;wait idle;click 445 410;wait idle;a: move 660 245;wait 200;click 660 245;wait idle;$(both 10 300)a: key RETURN;wait idle;$(both 14 300)a: key RETURN;wait idle;$(both 3 300)b: key RETURN;wait idle;$(both 2 300)a: key F4;wait idle;$(both 2 300)a: move 242 230;wait 100;click 242 230;click 242 230;wait idle;$(both 6 300)b: move 386 185;wait 200;click 386 185;wait idle;$(both 8 300)a: click 868 234;wait idle;a: click 868 234;wait idle;a: click 840 251;wait idle;$(both 4 300)a: click 586 666;wait idle;$(both 4 300)b: click 586 666;wait idle;$(both 8 300)a: key F6;wait idle;a: key ESCAPE;wait idle;key Pause;wait idle;$(both 4 300)a: key Pause;wait idle;$(both 3 300)b: key `;wait idle;b: type gg;key RETURN;wait idle;$(both 3 300)a: key ctrl+s;wait idle;$(both 2 300)a: move 622 557;wait 200;click 622 557;wait idle;$(both 4 300)a: keydown shift;wait 100;key RETURN;wait 100;keyup shift;$(both 4 300)b: keydown shift;wait 100;key RETURN;wait 100;keyup shift;$(both 10 300)a: key h;wait idle;click 500 398 right;wait idle;a: click 566 367;wait idle;$(both 3 300)a: key b;wait idle;$(both 4 300)a: click 500 398 right;wait idle;a: click 578 384;wait idle;$(both 3 300)a: click 500 398 right;wait idle;click 597 554;wait idle;$(both 3 300)a: click 500 398 right;wait idle;click 572 520;wait idle;a: click 455 216;wait idle;a: click 372 257;wait idle;click 802 683;wait idle;$(both 3 300)a: key h;wait idle;click 500 398 right;wait idle;click 600 282;wait idle;key shift+t;wait idle;move 512 766;wait 1500;move 512 500;wait idle;move 442 300;wait idle;click 442 300;wait idle;$(both 4 300)a: click 572 384;wait idle;$(both 3 300)ab: hash
+
+# The staging screen's World Size, Tiny; Bob ready, Alice ready, and Alice
+# launches.
+tiny = a: click 180 317;wait idle;click 62 339;wait idle;$(both 4 300)
+ready = b: click 981 167;$(both 6 300)a: click 981 132;$(both 6 300)a: click 790 411;$(both 40 300)ab: wait idle 60000;hash;
+# Each player's Settler founds a city, the name taken as offered.
+settle = a: key b;wait idle;key RETURN;wait idle;$(both 4 300)b: key b;wait idle;key RETURN;wait idle;$(both 4 300)
+session newgame games=2 hashes=a:2 b:2 script=$lobby$hostnew;$joinlist;$tiny b: click 486 739;wait idle;type hi;key RETURN;wait idle;$(both 4 300)$ready$settle$(ends a)$(both 4 300)$(ends b)$(both 10 300)ab: hash
+# Game Mode, Scenario; the scenario list's No Civ Traits.biq, OK.
+session scenario games=2 hashes=a:1 b:1 script=$lobby$hostnew;$joinlist;a: click 180 227;wait idle;click 78 268;wait idle;$(both 4 300)a: click 170 517;wait idle;click 972 744;wait idle;$(both 6 300)$tiny$ready
+# Rome's Rifleman leads its stack's land units to a tile two away (j, a
+# group go-to, kind join), and both end the turn.
+session group games=2 hashes=a:2 b:2 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch;a: key h;wait idle;click 500 398 right;wait idle;click 600 316;wait idle;key j;wait idle;move 640 460;wait idle;click 640 460;wait idle;$(both 12 300)$(ends a)$(both 4 300)$(ends b)$(both 30 300)ab: hash
