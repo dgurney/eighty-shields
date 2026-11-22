@@ -33,6 +33,7 @@ and the golden master, side by side under the machine's lock
 | `build` | `ninja all Civ3RemasterWithout`: the build with overrides and the one without |
 | `ctest` | the game's unit tests |
 | `golden` | `golden check --no-build` of the two executables, with prefix replay off: a fresh process for every session, and the call guard on in the one with overrides (`docs/ARCHITECTURE.md`, "What a hand-written function keeps") |
+| `multiplayer` | `golden mp check --no-build`: the multiplayer harness's sessions with, without and mixed (below, "The instruments") |
 | `unit` | the tooling's `cargo test --workspace --release --locked` and `tools/tests/verify_test.py`, the verification's mutation probes |
 
 It prints one line per phase as it ends, with its wall and CPU time, then one
@@ -195,6 +196,19 @@ so take the machine's lock.
   executable with overrides plays with the call guard on; `--no-scribble` leaves
   it off, as does `--by-memory`, whose memory hashes cover the stack
   (`docs/ARCHITECTURE.md`, "What a hand-written function keeps").
+- **The multiplayer harness:** `civ3-tester golden mp check [--sessions=...]
+  [build]` plays each session of `tools/tests/mp-sessions.txt` (`golden mp list`)
+  three times: every game with hand-written code, every game without, and the host
+  with and the others without, which shows that the two builds speak the same
+  protocol; it compares each game's value and screen hashes and saves, as `golden
+  check` does for one game. The games run on this machine in deterministic mode,
+  each with its own overlay, control socket and ports, and the harness sends one
+  step to one game at a time, so a session depends on its steps alone
+  (`docs/ARCHITECTURE.md`, "Testing aids"; `crates/golden/src/mp.rs`). Plain
+  `golden mp [--keep=<dir>] [build]` prints the hashes of one play with
+  `Civ3Remaster`, and `--game=<game>:<executable>` gives a game another one, such
+  as a wrapper that runs a build of another machine. A play takes a few seconds,
+  so the gate runs it (`multiplayer`).
 - **Map generation from many seeds:** `civ3-tester golden seeds`, beyond the
   golden master's six maps (`docs/ARCHITECTURE.md`, "Testing aids").
 - **The shadow check:** `tools/tests/shadow.sh <build> <out> <function>,...`, on

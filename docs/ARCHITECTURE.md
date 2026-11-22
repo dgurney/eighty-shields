@@ -1351,6 +1351,42 @@ functions and sites of the game's exe.
 - SDL_GPU backend, scaling filters, pacing, settings and the `pshot` test
   command: `docs/presentation.md`.
 
+## Network sessions
+
+Multiplayer goes through the platform's network session
+(`platform/include/platform/net.h`), which the HLE's DirectPlay 8 objects adapt
+(`hle/src/dplay8.cpp`); net.h's head gives the rules of DirectPlay's peer that it
+keeps. Its backend (`platform/src/net_node.cpp`) serves hot seat and play by e-mail
+on this machine alone, and LAN and Direct IP games with other machines that run the
+same build of the remaster, never original installs (#88). It speaks a protocol of
+its own over UDP: ENet's reliable, ordered channel for a session's links, and
+datagrams on the same socket for searches, which go by broadcast to the ports from
+2302 on the local network and to an address for Direct IP. A session is a star
+around its host: every other machine has one link, to the host, whose transport
+thread passes messages on without waiting for its game and so decides the order in
+which every machine hears of joins, departures and messages. The game's session
+asks for host migration, so when the host leaves, each machine picks the player
+that joined first of those left as the new host and the others go to it. Sockets
+run on a thread of their own; what arrives reaches the game on its own thread
+through `net::dispatch()` in the message pump.
+
+A build's identity is the protocol's version, the gate's inputs key of the source
+tree it was configured from (`tools/hooks/inputs-tree.sh --worktree`, written at
+configure, so an edit doesn't configure again; the gate configures anew) and the
+MD5s of `Civ3Conquests.exe` and `jgl.dll`, and nothing of the host: players on
+other platforms and CPUs play together. A host's transport refuses a machine whose
+identity differs, and both players are told what differs in plain words (a message
+box, or the log in a scripted or headless run).
+
+Every machine of a network game runs the whole game for itself from the host's
+seed, in lockstep (the steps of `0x00484260`, the desync check of `0x0046f020`), so
+the machines must compute the same results. The one place the remaster's results
+depend on the host is the x87 transcendentals ("The guest machine"); the game's
+code executes them only to draw the Historical Ranking (`fsin` at `0x00589c82`)
+and in an engine sine table no code builds (`0x00634102`), and jgl.dll only in its
+C runtime's `pow`, which libpng's gamma correction alone calls: none decides game
+state.
+
 ## Testing aids
 
 - `CIV3_DIR=<install> ./build/Civ3Remaster`, or put the binary in `Conquests/`.
@@ -1418,6 +1454,17 @@ functions and sites of the game's exe.
 - macOS limits Unix socket paths to 103 bytes (Linux to 107), so a
   `CIV3R_CONTROL` socket in a deep temporary directory is refused at startup;
   a relative path works (the socket is made in the working directory).
+- Network sessions in deterministic mode: what other machines send waits apart
+  until a step begins, and a step ends only once what it sent has reached the
+  transports of the machines it went to (`platform/include/platform/host/net.h`), so a
+  session of several games stepped in turn by `CIV3R_CONTROL` depends on its steps
+  alone; `net wait <players> [timeout]` waits, without game time passing, until the
+  transport has noticed departures. `CIV3R_NET_PORT` moves the ports from 2302,
+  `CIV3R_NET_LAN=<dir>` makes a search ask the hosts that write their port there
+  (deterministic mode asks no other), `CIV3R_NET_TIMEOUT_MS` sets how long a link
+  goes unanswered before it is lost, and `CIV3R_NET_BUILD_KEY` puts another inputs
+  key in the build's identity. The multiplayer harness (`civ3-tester golden mp`,
+  `docs/testing.md`, "The instruments") plays `tools/tests/mp-sessions.txt` so.
 - `CIV3R_HEADLESS=1` makes no presenter, so no GPU device or software renderer:
   a test run that shows nothing. The game draws into the screen's memory as ever,
   which is what `hash` and `shot` read; `pshot` has nothing to capture.
