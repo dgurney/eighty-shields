@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "19452b6c6aadb43c4a09b011a4255515405954dee8ff151ec63d7502dee629ae" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "ae29b8c6d7b1a8b5c31f70e984cd390300f8cd2faefab1f11e92bc414ac1f0cd" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -2681,15 +2681,20 @@ movie_player_destruct = { frame = [], registers = [] }
 movie_player_frame = { frame = [], registers = [] }
 movie_player_play = { frame = [], registers = [] }
 mp_join_initialize = { frame = [], registers = [] }
+mp_message_make = { frame = [], registers = [] }
+mp_request_end = { frame = [], registers = [] }
 mp_send_accept_deal = { frame = [], registers = [] }
 mp_send_alliance_peace = { frame = [], registers = [] }
 mp_send_bounce_trespassers = { frame = [], registers = [] }
+mp_send_clear_deal = { frame = [], registers = [] }
 mp_send_clear_queue = { frame = [], registers = [] }
 mp_send_goals = { frame = [], registers = [] }
+mp_send_hurry = { frame = [], registers = [] }
 mp_send_offer = { frame = [], registers = [] }
 mp_send_palace = { frame = [], registers = [] }
 mp_send_sell_improvement = { frame = [], registers = [] }
 mp_send_spaceship_choice = { frame = [], registers = [] }
+mp_send_unit_name = { frame = [], registers = [] }
 mp_send_work_tile = { frame = [], registers = [] }
 name_item_delete = { frame = [], registers = [] }
 name_list_add = { frame = [], registers = [] }

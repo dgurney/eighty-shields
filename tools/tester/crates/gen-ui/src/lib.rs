@@ -36,6 +36,7 @@ pub mod player_setup;
 pub mod interface_art;
 pub mod leader_art;
 pub mod map_view;
+pub mod net;
 pub mod pedia_entries;
 pub mod pedia_records;
 pub mod replay_screen;
@@ -103,5 +104,6 @@ pub fn modules() -> Vec<Module> {
         palace_view::module(),
         screen_statics::module(),
         replay_screen::module(),
+        net::module(),
     ]
 }

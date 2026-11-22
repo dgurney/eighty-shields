@@ -101,7 +101,6 @@ civ3/include/civ3/ui/edit_field.h 1
 civ3/include/civ3/ui/game_popup.h 4
 civ3/include/civ3/ui/popup.h 1
 civ3/include/civ3/ui/radio_list.h 2
-civ3/net/diplomacy_senders.cpp 1
 civ3/ui/advisor_culture.cpp 86
 civ3/ui/advisor_demographics.cpp 3
 civ3/ui/advisor_domestic.cpp 100

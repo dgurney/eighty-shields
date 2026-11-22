@@ -1404,4 +1404,9 @@ pub const UI_ORDER: &[&str] = &[
     "aerial-shape",
     "aerial-road-row",
     "aerial-road-column",
+    "mp-object",
+    "mp-steps",
+    "mp-message",
+    "mp-machine-player",
+    "mp-unit-name",
 ];

@@ -9187,11 +9187,6 @@ recompiled = true
 address = 0x00473450
 recompiled = true
 
-# The network game's message of a unit's name (#234's).
-[mp_send_unit_name]
-address = 0x00474650
-recompiled = true
-
 [mp_send_interception]
 address = 0x00474c30
 recompiled = true
@@ -10829,10 +10824,6 @@ globals = { map = "map-world", screen_player = "only-of:1,2,3", "game+0x64" = "o
 returns = "none"
 level = "native"
 
-[mp_send_hurry]
-address = 0x00472270
-recompiled = true
-
 
 # Bombardment, the HUD and the small pieces (#331): a land bombard's
 # building (a town's only), an improvement destroyed or sold for want of
@@ -11628,13 +11619,48 @@ globals = { screen_player = "only-of:0,1,2" }
 returns = "none"
 level = "native"
 
-[mp_message_make]
-address = 0x0047b420
-recompiled = true
-
 [mp_message_send]
 address = 0x0047b490
 recompiled = true
+
+# The network game's messages (civ3/net/, civ3/include/civ3/net/message.h):
+# a message's head made on a message of the tester's (mp-message), from the
+# network object's step and its time; and the senders of a head alone, of
+# a city's rush, of a unit's name and of a deal cleared, on the network
+# object of mp-object, which mp_message_send's stub records the messages of
+# (tools/tester/crates/gen-stubs/src/messages.rs).
+[mp_message_make]
+address = 0x0047b420
+args = ["ecx=mp-message", "int32", "int32", "int32", "int32"]
+globals = { mp_object = "mp-steps" }
+returns = "eax"
+level = "native"
+
+[mp_request_end]
+address = 0x00475ec0
+args = ["ecx=mp-object"]
+returns = "none"
+level = "native"
+
+[mp_send_hurry]
+address = 0x00472270
+args = ["ecx=mp-object", "int32", "int32"]
+globals = { screen_player = "span:1,31" }
+evidence = { "g:screen_player" = [0x0047228b, 0x0059ab50] }
+returns = "none"
+level = "native"
+
+[mp_send_unit_name]
+address = 0x00474650
+args = ["ecx=mp-object", "int32", "mp-unit-name"]
+returns = "none"
+level = "native"
+
+[mp_send_clear_deal]
+address = 0x00472c10
+args = ["ecx=mp-object", "mp-machine-player"]
+returns = "none"
+level = "native"
 
 # a player's new capital.
 [player_set_capital]
@@ -14880,10 +14906,6 @@ level = "native"
 
 [mp_un_election]
 address = 0x0046e3c0
-recompiled = true
-
-[mp_request_end]
-address = 0x00475ec0
 recompiled = true
 
 # The parts of a popup's destructor that the victory check and the hotseat

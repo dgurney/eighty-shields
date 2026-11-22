@@ -23,8 +23,8 @@ civ3/overrides.toml:keeps 25
 civ3/overrides.toml:rounds 2
 civ3/overrides.toml:waits 1
 consistent::QUEUED 22
-coverage::EXCEPTIONS 233
-coverage::EXCEPTIONS:blocks 1584
+coverage::EXCEPTIONS 234
+coverage::EXCEPTIONS:blocks 1586
 coverage::JGL_EXCEPTIONS 35
 coverage::JGL_EXCEPTIONS:blocks 1642
 data/areas.toml:output 3
@@ -44,11 +44,11 @@ data/limits.toml 1330
 data/reached.toml 570
 data/reads.toml 3
 data/stack-reads.toml 8
-data/unrecorded.toml 69
+data/unrecorded.toml 74
 gen-stubs:hand-written:answer 176
 gen-stubs:hand-written:exit 6
 gen-stubs:hand-written:heap 9
-gen-stubs:hand-written:host 125
+gen-stubs:hand-written:host 127
 gen-stubs:hand-written:loop 77
 gen-stubs:hand-written:model 44
 gen-stubs:hand-written:output 405
