@@ -1350,7 +1350,7 @@ addresses = [0x00467d50, 0x00467f00, 0x00468b70, 0x0046f8b0, 0x00484040, 0x00484
 [subsystems.mp_setup_messages]
 title = "the network game's setup messages and transfers"
 issue = 238
-rest = [238]
+done = true
 entries = ["mp_session_poll", "mp_send_game_setup"]
 # With the changes of the setup's state that its handler and the setup
 # screen's share (0x0048aaf0, 0x00491460, 0x00491590, 0x00493e10 to
