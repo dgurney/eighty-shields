@@ -6,6 +6,7 @@
 #include "civ3/native.h"
 #include "civ3/net/message.h"
 #include "civ3/net/mp_object.h"
+#include "civ3/net/session_messages.h"
 #include "civ3/override.h"
 #include "civ3/view.h"
 
@@ -58,6 +59,31 @@ namespace net {
 // part (host_poll) and the messages (session_poll), then a step of the
 // message pump.
 void poll(rc::Cpu& c);
+// (0x00468b70, mp_game_poll) The network object's poll: each message the
+// layer has received acted on by its kind, the session's at once and the
+// others held until their step; then the animations and the cities' events
+// that the messages queued, the AI's meetings and the pending diplomacy,
+// and the players' panel; once every machine's go reply of the step has
+// come, the held messages of the step handled and the step's battles
+// fought; and once the step's delay has passed, the next step: this
+// machine's go reply, the turn's end where it has come, the step moved on.
+void game_poll(rc::Cpu& c, MpObject self);
+// (0x0046e900, mp_check_replies) Whether the go replies of the step before
+// last have come from every machine; on the way, each machine whose reply
+// has not come for 5 s (60 s in the steps after a turn's begin) marked as
+// dropped and the wait dialog opened for it, or for all where more than one
+// has not replied.
+bool check_replies(rc::Cpu& c, MpObject self);
+// (0x0047db00, mp_wait_dialog_open) The wait dialog (globals::mp_wait_dialog)
+// for the player (-1 for every one), built (0x0047d940) and opened.
+void wait_dialog_open(rc::Cpu& c, uint32_t self, int32_t player);
+// (0x0047de70, mp_wait_dialog_close) The wait dialog's slots 0x08 and 0x114.
+void wait_dialog_close(rc::Cpu& c, uint32_t self);
+// (0x0046ebf0, mp_send_latency) The host's answer to a go reply of another
+// machine: the steps' delay of the machine that is ahead of the host's own
+// latest reply lengthened, or of every machine shortened where one is behind;
+// and every machine's shortened once more where nine steps have passed since.
+void send_latency(rc::Cpu& c, MpObject self, GoReplyMessage reply);
 // (0x00467d50, mp_host_poll) On the host, while the game runs: in a game of
 // kind 1, the next human player's turn begun (a turn's begin to its
 // machine) and past the last the step; in a game of kind 0, the step once
@@ -90,6 +116,11 @@ void send_world(rc::Cpu& c, MpObject self);
 } // namespace civ3
 
 CIV3_NATIVE(cdecl, civ3::net::poll, mp_poll);
+CIV3_NATIVE(thiscall, civ3::net::game_poll, mp_game_poll);
+CIV3_NATIVE(thiscall, civ3::net::send_latency, mp_send_latency);
+CIV3_NATIVE(thiscall, civ3::net::check_replies, mp_check_replies);
+CIV3_NATIVE(thiscall, civ3::net::wait_dialog_open, mp_wait_dialog_open);
+CIV3_NATIVE(thiscall, civ3::net::wait_dialog_close, mp_wait_dialog_close);
 CIV3_NATIVE(thiscall, civ3::net::host_poll, mp_host_poll);
 CIV3_NATIVE(thiscall, civ3::net::host_go, mp_host_go);
 CIV3_NATIVE(thiscall, civ3::net::turn_end_received, mp_turn_end_received);

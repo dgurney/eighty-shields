@@ -860,6 +860,27 @@ pub const LOAD_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0059dab0, "scenario_screen_load_art", Host, 0, true),
     (0x0059d150, "scenario_screen_make_buttons", Output, 0, true),
 ];
+/// The game poll's callees (civ3/net/poll.cpp), as (entry, name, reason, stack arguments), all
+/// thiscall on the network object or the interface: the step's animations and cities' events,
+/// the AI's meetings, the diplomacy pending, the host's latency, the check of a step's draws,
+/// an audience and its reply, a pause, the wait dialog's close, a chat's line, the held
+/// messages' handlers, the rules' resynchronisation and the step's battles.
+pub const NET_POLL_STUBS: &[(i64, &str, Why, i64)] = &[
+    (0x0046bf10, "mp_play_animations", World, 0),
+    (0x0046cf40, "mp_city_events", World, 0),
+    (0x0046bd40, "mp_hold_meetings", World, 0),
+    (0x0046eb30, "mp_open_pending_diplomacy", Loop, 0),
+    (0x0046ebf0, "mp_send_latency", World, 1),
+    (0x0046f020, "mp_check_draws", World, 3),
+    (0x00477740, "mp_audience_received", Loop, 1),
+    (0x00477a30, "mp_audience_reply_received", Loop, 1),
+    (0x00478c60, "mp_pause_received", World, 1),
+    (0x0047de70, "mp_wait_dialog_close", Output, 0),
+    (0x0047d940, "mp_wait_dialog_build", Output, 0),
+    (0x00554050, "message_log_add_chat", Output, 2),
+    (0x0046f8b0, "mp_handle_message", World, 1),
+    (0x00478eb0, "mp_apply_resynch", World, 1),
+];
 pub const POLICY_UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0060cd50, "scroll_bar_reset", Output, 0, true),
     (0x00620c80, "picker_create", Output, 6, true),
@@ -1673,6 +1694,11 @@ fn late_4(t: &mut Tables) {
     t.game("mp_host_poll", g(0, l(&["ret"])).this().game());
     t.stub(0x00468b70, "mp_game_poll", World);
     t.game("mp_game_poll", g(0, l(&["ret"])).this().game());
+    // What the game poll hands the messages and the step to (civ3/net/poll.cpp): their own tests take them.
+    for (addr, name, why, n) in NET_POLL_STUBS {
+        t.stub(*addr, name, *why);
+        t.game(name, g(*n, rl(&[&ret_n(4 * n)])).this().game());
+    }
     {
         use crate::marks::unit_art::{FLC_OPEN_HEADER, FLC_OPEN_MAGIC, FLC_OPEN_MARK};
         // Only an open that succeeds: a failed one's caller closes the FLC, which would free its data.

@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "05cdeed2095759f846fd02182414f3d1f5d1719b2711067ac440e83f5122db8b" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "3772ac52eed75bb779cb183fdea827b60740bfa1921b5a5a7977b74fa09b0586" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -2684,7 +2684,9 @@ movie_player_destruct = { frame = [], registers = [] }
 movie_player_frame = { frame = [], registers = [] }
 movie_player_play = { frame = [], registers = [] }
 mp_apply_resynch = { frame = [], registers = [] }
+mp_check_replies = { frame = [], registers = [] }
 mp_connect_direct = { frame = [], registers = [] }
+mp_game_poll = { frame = [], registers = [] }
 mp_host_go = { frame = [], registers = [] }
 mp_host_poll = { frame = [], registers = [] }
 mp_join_initialize = { frame = [], registers = [] }
@@ -2735,6 +2737,7 @@ mp_send_clear_queue = { frame = [], registers = [] }
 mp_send_game_setup = { frame = [], registers = [] }
 mp_send_goals = { frame = [], registers = [] }
 mp_send_hurry = { frame = [], registers = [] }
+mp_send_latency = { frame = [], registers = [] }
 mp_send_offer = { frame = [], registers = [] }
 mp_send_palace = { frame = [], registers = [] }
 mp_send_player = { frame = [], registers = [] }
@@ -2763,6 +2766,8 @@ mp_setup_take_game_rules = { frame = [], registers = [] }
 mp_setup_take_rules_flags = { frame = [], registers = [] }
 mp_step_interval = { frame = [], registers = [] }
 mp_turn_end_received = { frame = [], registers = [] }
+mp_wait_dialog_close = { frame = [], registers = [] }
+mp_wait_dialog_open = { frame = [], registers = [] }
 mp_weigh_players = { frame = [], registers = [] }
 name_item_delete = { frame = [], registers = [] }
 name_list_add = { frame = [], registers = [] }

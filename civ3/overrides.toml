@@ -276,6 +276,10 @@ str_net_queue_bad_count = { address = 0x00685250, size = 47 }
 mp_machine_count = { address = 0x009905c8 }
 mp_turn_timer = { address = 0x009905c4 }
 str_go_received = { address = 0x00684ad4, size = 22 }
+# The dialog that waits for a machine that has not replied (0x0047db00),
+# and the script key of a turn's begin in a network game.
+mp_wait_dialog = { address = 0x007cc748 }
+str_mp_turn_begin = { address = 0x00684b08, size = 14 }
 # The in-game menu's script entries and its font size's key.
 str_gmenu_main = { address = 0x0072cdd0, size = 11 }
 str_gmenu_map = { address = 0x0072cddc, size = 10 }
@@ -34238,7 +34242,90 @@ recompiled = true
 
 [mp_game_poll]
 address = 0x00468b70
+args = ["ecx=mp-game-poll", "moves-animator"]
+globals = { map = "map-world", multiplayer_state = "enum:7", str_draw_focus_lost = "image", text_labels = "label-table", "popup_vtable+0x170" = "callback:thiscall6" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_message_receive]
+address = 0x0047b470
 recompiled = true
+
+[mp_message_free]
+address = 0x0047b480
+recompiled = true
+
+[mp_play_animations]
+address = 0x0046bf10
+recompiled = true
+
+[mp_city_events]
+address = 0x0046cf40
+recompiled = true
+
+[mp_hold_meetings]
+address = 0x0046bd40
+recompiled = true
+
+[mp_open_pending_diplomacy]
+address = 0x0046eb30
+recompiled = true
+
+[mp_check_replies]
+address = 0x0046e900
+args = ["ecx=mp-poll-object"]
+returns = "al"
+level = "native"
+
+[mp_wait_dialog_open]
+address = 0x0047db00
+args = ["ecx=mp-wait-dialog", "one-of:-1,1,2,3,4,5,6,7,8"]
+evidence = { s0 = [0x0046eaba, 0x0046eadc, 0x0046eaf9] }
+returns = "none"
+level = "native"
+
+[mp_wait_dialog_close]
+address = 0x0047de70
+args = ["ecx=mp-wait-dialog"]
+returns = "none"
+level = "native"
+
+[mp_wait_dialog_build]
+address = 0x0047d940
+recompiled = true
+
+[mp_send_latency]
+address = 0x0046ebf0
+args = ["ecx=mp-poll-object", "mp-go-reply"]
+returns = "none"
+level = "native"
+
+[mp_check_draws]
+address = 0x0046f020
+recompiled = true
+
+[mp_audience_received]
+address = 0x00477740
+recompiled = true
+
+[mp_audience_reply_received]
+address = 0x00477a30
+recompiled = true
+
+[mp_pause_received]
+address = 0x00478c60
+recompiled = true
+
+
+[message_log_add_chat]
+address = 0x00554050
+recompiled = true
+
+[mp_handle_message]
+address = 0x0046f8b0
+recompiled = true
+
 
 [mp_send_step]
 address = 0x00470a60

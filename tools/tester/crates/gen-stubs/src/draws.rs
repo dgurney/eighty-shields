@@ -153,6 +153,34 @@ pub const DRAWS: &[Draw] = &[
          +0x2169 set (0x00469bb3) or holds no attack (its queue at +0x2198 empty, which only other players' \
          messages fill), else each queued attack's battle (fighter_fight: a draw a round until a side falls, and the kill \
          credit's): the session's queue, which no world holds"),
+    // The game poll's work on the messages and the step (civ3/net/poll.cpp), which runs only in a network game
+    // on the other players' messages and the step's state that the session's object holds: each of them as many
+    // draws as what it acts on makes, which no world holds.
+    d("mp_play_animations", "game", Several(MANY),
+        "the other players' battles' animations of the session's queue (mp_object+0x2268): the units' moves and their \
+         ends (unit_animate_move, 0x005bae60), which no world holds"),
+    d("mp_city_events", "game", Several(MANY),
+        "the cities' events of the other players' messages (DISORDER_REPORT, production, revolution and capture: \
+         0x0046cf40's calls of the cities' and players' rules), which no world holds"),
+    d("mp_hold_meetings", "game", Several(MANY),
+        "an AI's meeting of the screen player that the start of its turn left (mp_object+0x7a26c: \
+         player_hold_meeting, player_ai_threaten_intruder and player_ai_warn_intruder), which no world holds"),
+    d("mp_open_pending_diplomacy", "game", Several(MANY),
+        "the diplomacy screen of an AI's pending deal (mp_object+0x7a3a0, diplomacy_form_do_diplomacy), which no \
+         world holds"),
+    d("mp_check_draws", "game", Several(MANY),
+        "a resynchronisation where the go replies' draws differ: the game saved and loaded again (0x0046f020's \
+         save_game and the resynch's load), which no world holds"),
+    d("mp_handle_message", "game", Several(MANY),
+        "the held messages' handlers (0x0046f8b0's cases: the other players' moves, battles, cities and diplomacy), \
+         which no world holds"),
+    d("mp_audience_received", "game", Several(MANY),
+        "an audience's popup and the diplomacy screen it opens (MP_DIPLOCONTACT, diplomacy_form_do_diplomacy), \
+         which no world holds"),
+    d("mp_audience_reply_received", "game", Several(MANY),
+        "an audience's reply and the diplomacy screen it opens (diplomacy_form_do_diplomacy), which no world holds"),
+    d("mp_apply_resynch", "game", Several(MANY),
+        "the rules sent again with the game (TempRulesResynch.sav, 0x00478eb0's load), which no world holds"),
     d("player_check_elimination", "game", Several(MANY),
         "only where it ends a player still in the game, which the stub decides as the function does (player_end.cpp:133-150, \
          forced, or of no city, settler or king as the game's rules ask): each of its cities razed \
