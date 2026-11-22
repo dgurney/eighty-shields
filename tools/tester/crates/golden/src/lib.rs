@@ -287,11 +287,14 @@ pub fn mp_check(build: &Path, only: &Option<Vec<String>>, scribble: bool, repo: 
                         Some(f) if *f != lines => {
                             same = false;
                             eprintln!("{}: {} differs from {}:", s.name, p.tag, plays[3 * k].tag);
-                            for l in lines.iter().filter(|l| !f.contains(l)) {
-                                eprintln!("  {} only: {l}", p.tag);
-                            }
-                            for l in f.iter().filter(|l| !lines.contains(l)) {
-                                eprintln!("  {} only: {l}", plays[3 * k].tag);
+                            // Line by line, as golden check compares: the hashes come in
+                            // the order the session takes them.
+                            for i in 0..lines.len().max(f.len()) {
+                                let (x, y) = (f.get(i), lines.get(i));
+                                if x != y {
+                                    eprintln!("  {}: {}", plays[3 * k].tag, x.map_or("(none)", |s| s.as_str()));
+                                    eprintln!("  {}: {}", p.tag, y.map_or("(none)", |s| s.as_str()));
+                                }
                             }
                         }
                         Some(_) => {}

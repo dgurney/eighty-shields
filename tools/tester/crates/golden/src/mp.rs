@@ -30,6 +30,7 @@ use std::time::{Duration, Instant};
 
 pub const FILE: &str = "tools/tests/mp-sessions.txt";
 
+
 #[derive(Clone, Debug, Default)]
 pub struct Session {
     pub name: String,
@@ -55,8 +56,8 @@ pub enum Step {
     Game(usize, String),
     /// Ends the game's process without a word, as a machine whose network goes.
     Kill(usize),
-    /// Lets the game run, a step of 300 ms at a time, until it ends of itself: the
-    /// player quit it.
+    /// Lets the game run, a step of 300 ms at a time and the others in turn, until it
+    /// ends of itself: the player quit it.
     Exit(usize),
 }
 
@@ -321,7 +322,13 @@ fn send(game: &mut Game, sockets: &Path, name: char, step: &str, deadline: Insta
     }
     let left = deadline.saturating_duration_since(Instant::now()).as_secs_f64();
     match lines.read(left.max(0.001)) {
-        Read1::Line(answer) if answer.starts_with("ok") => Ok(()),
+        Read1::Line(answer) if answer.starts_with("ok") => {
+            // A quit answers before the game ends.
+            if step == "quit" {
+                game.ended = true;
+            }
+            Ok(())
+        }
         Read1::Line(answer) => Err(format!("{name}: {step}: {answer}\n{}", tail(&game.log))),
         Read1::Closed if step == "quit" => {
             game.ended = true;
@@ -440,8 +447,15 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
                         break;
                     }
                     left -= 1;
-                    if let Err(e) = send(&mut games[g], &socks, letter(g), "wait 300", deadline) {
-                        result = Err(e);
+                    // The others too: a game may wait for the session before it ends.
+                    for o in std::iter::once(g).chain((0..games.len()).filter(|o| *o != g)) {
+                        if games[o].ended {
+                            continue;
+                        }
+                        if let Err(e) = send(&mut games[o], &socks, letter(o), "wait 300", deadline) {
+                            result = Err(e);
+                            break;
+                        }
                     }
                 }
                 if result.is_err() {
