@@ -43,7 +43,8 @@ writes and reads:
   few turns with the city screen, the advisors and the Civilopedia, the
   preferences, retiring through the end-of-game screens, and the Hall of
   Fame (it had its own script, with a save, until #240);
-- `load-<save>`: each save of `saves/` loaded and saved again, which the
+- `load-<save>`: each save of `saves/` loaded and saved again (a hot seat
+  game's after its turn's message), which the
   golden master itself does not play.
 
 The audit build gives the same golden-master hashes and saves as

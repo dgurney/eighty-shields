@@ -259,6 +259,16 @@ pub fn load(repo: &Path) -> Result<Vec<Session>, String> {
 const LOAD_AGAIN: &str = "wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle\
 ;click 726 232;wait idle;key ctrl+s;wait idle;key RETURN;wait idle;quit";
 
+/// LOAD_AGAIN for a hot seat game's save, whose load gives its turn to the
+/// person to move with a message ("it is your turn", turn_loop.cpp), which the
+/// Save dialog's key would not get past.
+const LOAD_HANDED_OVER: &str = "wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle\
+;click 726 232;wait idle;key RETURN;wait idle;key ctrl+s;wait idle;key RETURN;wait idle;quit";
+
+/// The saves of saves/ that are hot seat games, which load-<save> plays with
+/// LOAD_HANDED_OVER.
+const HOT_SEAT_SAVES: &[&str] = &["hotseat_vikings_3400bc.SAV"];
+
 /// The prefix of the sessions that the stack audit adds to the golden master's.
 pub const LOAD: &str = "load-";
 
@@ -278,13 +288,14 @@ pub fn audit(repo: &Path) -> Result<Vec<Session>, String> {
     for file in saves {
         let save = format!("saves/{file}");
         let stem = &file[..file.rfind('.').unwrap()];
-        let args = [("save", save.as_str()), ("autosaves", "0"), ("saved", "1"), ("script", LOAD_AGAIN)];
+        let script = if HOT_SEAT_SAVES.contains(&file.as_str()) { LOAD_HANDED_OVER } else { LOAD_AGAIN };
+        let args = [("save", save.as_str()), ("autosaves", "0"), ("saved", "1"), ("script", script)];
         all.push(Session {
             name: format!("{LOAD}{stem}"),
             save: Some(save.clone()),
             autosaves: 0,
             saved: 1,
-            script: LOAD_AGAIN.to_owned(),
+            script: script.to_owned(),
             args: args.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect(),
             ..Session::default()
         });
