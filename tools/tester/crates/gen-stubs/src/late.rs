@@ -881,17 +881,13 @@ pub const NET_POLL_STUBS: &[(i64, &str, Why, i64)] = &[
 ];
 /// The network layer's functions that the lobby's popups call (civ3/ui/mp_joining.cpp,
 /// mp_waiting.cpp): the joins of a listed session, of an IPv4 address as a number and as text, and
-/// the connect's state asked again.
+/// the connect's state asked again. The layer's remark, which its host list's functions call, is
+/// late_4's model (mp_layer_remark).
 /// (entry, name, why, stack arguments, thiscall).
 pub const MP_POPUP_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0049ae60, "mp_join_found_host", Host, 3, false),
     (0x0049af60, "mp_connect_ip", Host, 4, false),
     (0x0049ad80, "mp_join_complete", Host, 0, false),
-    // The network layer's debug remark (0x00499900), printf's arguments after a level, which its
-    // host list's functions that the lobby's list asks call (0x0049b5c4, 0x0049b634): those run
-    // (civ3/ui/mp_lobby.cpp), over the world's list (gen-ui's mp_lobby.rs), and the remark is the
-    // platform's debug output.
-    (0x00499900, "mp_remark", Output, 2, false),
 ];
 pub const POLICY_UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0060cd50, "scroll_bar_reset", Output, 0, true),

@@ -1273,13 +1273,6 @@ voice_lock = { address = 0x009af9d0, size = 0x18 }
 voice_players = { address = 0x009af9e8, size = 0x20 }
 voice_player_count = { address = 0x009afa08 }
 voice_ready = { address = 0x009afa0c, size = 1 }
-# The hosts that the layer's enumeration found (0x0049b680 adds to it):
-# its list's head node (next, previous, an entry) and its count; and its
-# DirectPlay service provider's caps (DPN_SP_CAPS), which GetSPCaps fills at
-# the layer's set-up (0x0049a6e0), whose enumeration retry interval (+0x10)
-# keeps a host for three of it (0x0049b4e0).
-mp_hosts = { address = 0x009afa1c, size = 8 }
-dplay_sp_caps = { address = 0x009afcd8, size = 0x24 }
 voice_client = { address = 0x009afd8c }
 # The layer's texts: its remarks', the join's connect data and the host's
 # two answers to it (0x0049ba7c, 0x0049bab0), the session's default name,
@@ -42767,8 +42760,9 @@ level = "native"
 address = 0x0049b4e0
 args = []
 # The interval's only writer is GetSPCaps's (0x0049a54e) of TCP/IP's
-# provider, whose 1500 the rewrite writes in its place (net::enum_interval_ms).
-globals = { mp_hosts = "mp-hosts", mp_enum_interval = "only-of:1500" }
+# provider, whose 1500 the rewrite writes in its place (net::enum_interval_ms);
+# before the layer's first start it holds the loader's 0.
+globals = { mp_hosts = "mp-hosts", mp_enum_interval = "only-of:0,1500" }
 evidence = { "g:mp_enum_interval" = [0x0049a54e] }
 returns = "none"
 level = "native"

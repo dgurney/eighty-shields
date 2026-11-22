@@ -66,6 +66,7 @@ uint32_t hresult(pn::Result r) {
 	case pn::Result::not_allowed: return hr::not_allowed;
 	case pn::Result::session_full: return hr::session_full;
 	case pn::Result::other_build: return hr::host_rejected;
+	case pn::Result::uncompared_build: return hr::host_rejected;
 	case pn::Result::cancelled: return hr::user_cancel;
 	}
 	return hr::no_connection;

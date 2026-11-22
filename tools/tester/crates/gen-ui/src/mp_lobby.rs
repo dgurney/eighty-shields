@@ -167,24 +167,24 @@ fn hosts(cx: &mut Cx, count: usize) -> R<()> {
             continue;
         }
         let entry = place(cx, 0x9C + GAME_SIZE as i64)?;
-        let address = place(cx, 4)?;
-        write_table(cx, address, &[(0x8, "stdcall1")])?;
         let ping = cx.rng.choice(&[0, 10, 199, 200, 399, 400, 1200]);
         cx.st.write(entry, &words(&[cx.rng.getrandbits(32), ping]));
         let name = game_name(cx);
         let mut n = name[..name.len().min(0x3F)].to_vec();
         n.push(0);
         cx.st.write(entry + 8, &n);
-        cx.st.write(entry + 0x48, &words(&[entry + 0x9C, GAME_SIZE as i64, address]));
+        // The host's address: 0, as the hand-written layer leaves it (civ3/net/layer.cpp keeps
+        // the address on the host's side).
+        cx.st.write(entry + 0x48, &words(&[entry + 0x9C, GAME_SIZE as i64, 0]));
         let ours = cx.rng.random() < 0.8;
         let g = game_bytes(cx, ours);
         cx.st.write(entry + 0x9C, &g);
         cx.st.write(nodes[k] + 8, &d(entry));
     }
-    cx.st.write(cx.places["mp_hosts"], &words(&[head, count as i64]));
-    // The enumeration's retry interval, of DPN_SP_CAPS (0x009afcd8 + 0x10, which GetSPCaps fills at
-    // the layer's set-up, 0x0049a6e0; zeros where it fails), whose three a host is kept for.
-    cx.st.write(cx.places["dplay_sp_caps"] + 0x10, &d(cx.rng.choice(&[1500, 1500, 0])));
+    cx.st.write(cx.places["mp_hosts"] + 4, &words(&[head, count as i64]));
+    // The enumeration's retry interval (mp_enum_interval, which GetSPCaps fills at the layer's
+    // set-up, 0x0049a54e; the loader's 0 before it), whose three a host is kept for.
+    cx.st.write(cx.places["mp_enum_interval"], &d(cx.rng.choice(&[1500, 1500, 0])));
     Ok(())
 }
 
