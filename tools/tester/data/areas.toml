@@ -800,7 +800,7 @@ addresses = [0x00437970, 0x00441ed0, 0x004378d0, 0x00426c80, 0x0056d2c0, 0x005ea
 [subsystems.units]
 title = "units"
 issue = 108
-rest = [283]
+done = true
 # The unit object, its records and escorters, and its queries; what a unit
 # does is the unit actions' below.
 entries = ["unit_owner_seen_by", "unit_base_construct", "unit_construct", "unit_record_size", "unit_write",
@@ -825,7 +825,7 @@ addresses = [0x005bc8b0, 0x005bc830, 0x005bc6d0, 0x005bca90, 0x005b3030, 0x005be
 [subsystems.unit_actions]
 title = "unit actions"
 issue = 176
-rest = [283]
+done = true
 entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simple_job", "unit_load",
            "unit_disembark_passengers", "unit_airdrop", "unit_rebase", "unit_upgrade", "unit_disband",
            "unit_join_city", "unit_start_turn", "unit_destroy_tile_improvements", "unit_rescue_captive",
@@ -834,7 +834,7 @@ entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simp
 [subsystems.players]
 title = "players"
 issue = 108
-rest = [283]
+rest = [431]
 entries = ["player_*", "race_player", "race_in_play", "government_leader_title", "palace_add_levels"]
 # The player's, but the AI's slots 0x1c, 0x54 and 0x58, and its base's.
 # The player setup screen's.
@@ -847,7 +847,7 @@ addresses = [0x00561440, 0x00561480, 0x0055a8d0, 0x0055aa10, 0x0055a7e0, 0x004a8
 [subsystems.cities]
 title = "cities and their turn"
 issue = 108
-rest = [234, 236]
+done = true
 entries = ["city_*", "culture_building_points", "culture_opinion", "culture_add_turn"]
 # The city's, but the AI's slots 0x3c and 0x58, and its base's.
 vtables = [[0x0066dc78, 15], [0x0066dcb8, 6], [0x0066dcd4, 5], [0x00668fa8, 28]]
@@ -871,7 +871,7 @@ addresses = [0x005df8d0, 0x005df890, 0x004acb50, 0x004accc0, 0x004ade30, 0x004ad
 [subsystems.city_fates]
 title = "cities' founding, capture and loss"
 issue = 184
-rest = [283]
+done = true
 entries = ["unit_found_city", "player_create_city", "player_next_city_name", "city_set_up",
            "city_set_flip_grace", "city_set_default_governor", "player_capture_city", "player_do_capture_city",
            "player_raze_captured_city", "player_choose_capital", "player_lose_spaceship",
@@ -887,7 +887,7 @@ entries = ["unit_found_city", "player_create_city", "player_next_city_name", "ci
 [subsystems.turn]
 title = "the player's turn"
 issue = 190
-rest = [283]
+done = true
 entries = ["game_loop", "game_people_turns", "perform_interturn", "player_begin_turn", "player_review_units",
            "player_compute_income", "player_pay_unit_maintenance", "player_advance_research",
            "player_unlock_technology", "player_enter_new_era", "player_start_revolution",
@@ -903,7 +903,7 @@ entries = ["game_loop", "game_people_turns", "perform_interturn", "player_begin_
 [subsystems.game_end]
 title = "the end of the game"
 issue = 227
-rest = [234, 283]
+done = true
 entries = ["game_check_victory", "game_united_nations_vote", "player_accepts_un_election", "player_un_vote",
            "player_check_elimination", "game_end", "main_screen_retire", "game_turn_score",
            "game_update_score_averages", "game_culture_to_win", "history_record_turn", "history_rank_cities",
@@ -926,7 +926,7 @@ addresses = [0x00580540, 0x0057f360, 0x005b3240, 0x0057f0a0, 0x0057d980, 0x0057d
 [subsystems.combat]
 title = "combat"
 issue = 110
-rest = [236, 283]
+done = true
 # The battle, the choice of defender, bombardment and zones of control
 # (#123 to #126), and the unit's automatic bombardment.
 addresses = [0x004a47c0, 0x004a53a0, 0x004a12d0, 0x004a0ed0, 0x004a1590, 0x004a1ae0, 0x004a1cd0, 0x004a2460,
@@ -982,7 +982,7 @@ entries = ["diplomacy_by_affinity", "diplomacy_item_lasts", "player_ai_choose_wa
 [subsystems.espionage]
 title = "espionage"
 issue = 207
-rest = [283]
+done = true
 entries = ["espionage_start", "espionage_carry_out", "player_choose_espionage", "espionage_cost",
            "espionage_choose_level", "espionage_set_up", "espionage_start_embassy",
            "espionage_start_investigation", "espionage_start_tech_theft", "espionage_start_map_theft",
@@ -1054,7 +1054,7 @@ vtables = [[0x00670194, 4]]
 [subsystems.interface]
 title = "the interface: the game's screens"
 issue = 239
-rest = [234, 236, 238, 283]
+rest = [283, 429, 430]
 entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button_press",
            "main_screen_right_click_tile", "animator_update", "city_form_show", "diplomacy_form_do_diplomacy",
            "popup_show", "game_start", "civilopedia_open",
@@ -1130,11 +1130,10 @@ entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button
 # second right after the first; its own methods are among the engine's
 # and the stubs that other classes share, which are no subsystem's seeds.
 # The map renderer's; the main screen's (its DataIO's too) and its map
-# messages'; the main GUI's; the game popups' (the multiplayer setup's and
-# two more) and the file window's (#169); the world setup screen's.
+# messages'; the main GUI's; two game popups (the multiplayer setup's is
+# mp_screens') and the file window's (#169); the world setup screen's.
 vtables = [[0x0066a508, 73], [0x0066b3b0, 5], [0x0066b3c4, 5], [0x0066b3d8, 92], [0x0066b22c, 5],
-           [0x0066b240, 92], [0x0066b558, 5], [0x0066b570, 92], [0x00667364, 5], [0x00667378, 108],
-           [0x00668a2c, 5], [0x00668a40, 108], [0x0066d010, 5], [0x0066d028, 108], [0x00668bf4, 5],
+           [0x0066b240, 92], [0x0066b558, 5], [0x0066b570, 92], [0x00668a2c, 5], [0x00668a40, 108], [0x0066d010, 5], [0x0066d028, 108], [0x00668bf4, 5],
            [0x00668c08, 92], [0x00670378, 5], [0x00670390, 92],
            # The advisors' screens (#276), each pair as its constructor installs
            # it: the container, the advisors' base class, culture, demographics,
@@ -1235,7 +1234,11 @@ addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6
              # destructors, and the screens' shows that the end and the main
              # screen call.
              0x005479f0, 0x0058e560, 0x0058e900, 0x0053e900, 0x0057c8a0, 0x0057b2c0, 0x0057b2b0,
-             0x0057b380, 0x0057b3a0]
+             0x0057b380, 0x0057b3a0,
+             # The advisors' object's static initialiser and the destructor it
+             # gives atexit (0x009afd98, globals::advisors), which the linker
+             # put after the network layer's code.
+             0x0049ca40, 0x0049ca60]
 
 # The game's sound choices and preferences (#275): era and map music,
 # sound setup and the preferences dialog. The engine's sound proxies are
@@ -1243,7 +1246,7 @@ addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6
 [subsystems.sound]
 title = "sound and preferences"
 issue = 275
-rest = [283]
+done = true
 addresses = [0x00536080, 0x005366c0, 0x00537540, 0x005882e0, 0x00588610]
 
 # The start-up and the end (#282): WinMain, the global object's static
@@ -1294,10 +1297,139 @@ entries = ["serialize_game_data", "save_file_dialog", "load_game_dialog", "game_
            "scenario_clear_loaded"]
 addresses = [0x00538960, 0x00538d30, 0x00542330, 0x00542450]
 
+# The network game's code (#266, its architecture in #266's last comment):
+# the messages that the game sends (#236), receives (#237) and sets a game
+# up with (#238), the setup, lobby and staging screens (#283) and the
+# network layer under them (#88, #89), each named here so that none of the
+# rules' patterns takes it. The message kinds are
+# civ3/include/civ3/net/message.h's.
+#
+# The senders and the network object's queries that game rules and the
+# interface call behind is_multiplayer (#236, with #283's helpers): the
+# messages' head, each sender, the main screen's keys in a network game
+# (mp_key_down) and the object's reset, waits and lookups.
+[subsystems.mp_senders]
+title = "the network game's senders and the rules' queries of it"
+issue = 236
+rest = [236]
+entries = ["mp_message_make", "mp_send_*", "mp_request_end", "mp_unit_wake", "mp_unit_set_state", "mp_despawn",
+           "mp_unlock_technology", "mp_start_revolution", "mp_save_game", "mp_key_down", "mp_reset",
+           "mp_unit_wait", "mp_unit_busy", "mp_run_game", "mp_slot_of_player", "mp_check_current_combat",
+           "mp_pump", "mp_holds_unit", "mp_forget_unit", "mp_forget_city", "mp_drop_player", "mp_un_election",
+           "screens_busy", "mp_game_type_reset", "mp_player_records_clear", "mp_reset_players"]
+# The senders without a name: of a unit's whole state (kind 0x0b), the
+# host's step (0x0c), a kind 0x2f, a step's delay (0x3c), kind 0x52, a
+# check of elimination (0x5f), a slot joined (0x68), the chat (0x1f); the
+# builders of kinds 0x28, 0x2b, 0x3b, 0x3d and 0x5c, which fill a message
+# they are given.
+# The network object's class (its static initialiser, 0x004680d0, its
+# constructor and destructor and its vtable's slot), its queries of the
+# step (0x0046f640, 0x0046f7d0) and the senders' helpers.
+addresses = [0x00470ee0, 0x00470a60, 0x00473380, 0x00474080, 0x00474f20, 0x00475590, 0x00475de0, 0x00472410,
+             0x0047a990, 0x0047a9d0, 0x0047aa00, 0x0047aa60, 0x0047aaa0, 0x004680d0, 0x004680f0, 0x00468100,
+             0x004681f0, 0x00468210, 0x004695d0, 0x0046f640, 0x0046f7d0, 0x005b5c20]
+
+# The received messages (#237): the poll, the host's part, the processing of
+# each received message by kind, the messages held for their step and their
+# handlers.
+[subsystems.mp_receive]
+title = "the network game's received messages"
+issue = 237
+rest = [237]
+entries = ["mp_poll", "mp_fight"]
+# With the list of held messages (its class, 0x00483fb0, which the network
+# object's constructor makes) and the handlers' helpers.
+addresses = [0x00467d50, 0x00467f00, 0x00468b70, 0x0046f8b0, 0x00484040, 0x00484260, 0x0046bf10, 0x0046cf40,
+             0x0046e900, 0x0046ebf0, 0x0046f020, 0x00477740, 0x00477a30, 0x00468080, 0x00468ad0, 0x0046f670,
+             0x00483fb0, 0x00483fe0, 0x00484000, 0x00484010, 0x004842e0, 0x00484420, 0x00484520, 0x00484580,
+             0x004845b0, 0x0056af00]
+
+# The setup's messages and the files a network game transfers (#238): the
+# staging screen's poll and the setup's handler, the setup's senders and the
+# rules, scenario and saved game sent before a game and to resynchronise one.
+[subsystems.mp_setup_messages]
+title = "the network game's setup messages and transfers"
+issue = 238
+rest = [238]
+entries = ["mp_session_poll", "mp_send_game_setup"]
+# With the changes of the setup's state that its handler and the setup
+# screen's share (0x0048aaf0, 0x00491460, 0x00491590, 0x00493e10 to
+# 0x00494070).
+addresses = [0x00490400, 0x0048dde0, 0x0048fb30, 0x0048f7d0, 0x004917c0, 0x00491be0, 0x00492c10, 0x00478eb0,
+             0x0047aea0, 0x00493300, 0x00493480, 0x004935b0, 0x00493730, 0x004938d0, 0x00493a30, 0x0059aa50,
+             0x0048aaf0, 0x00491460, 0x00491590, 0x00493e10, 0x00493ea0, 0x00493f40, 0x00494000, 0x00494050,
+             0x00494070]
+
+# The network game's screens (#283): the setup screen under the main menu,
+# the Internet and LAN lobby and its filters, the staging screen and the
+# GameSpy-only screens, whose code that only GameSpy reaches is to be dropped
+# with the SDK (#87, [libraries.gamespy]).
+[subsystems.mp_screens]
+title = "the network game's setup, lobby and staging screens"
+issue = 283
+rest = [283]
+entries = ["mp_setup_screen", "mp_lobby_run", "mp_lobby_poll", "mp_session_reset", "mp_session_run",
+           "gamespy_connect", "gamespy_poll"]
+# Every function of their objects: the classes that the static initialisers
+# 0x0047aae0 (0x007c6f38), 0x0047b5a0 (0x007c7c30, the lobby's filters),
+# 0x0047d7d0 (0x007cc748), 0x0047dea0 (mp_lobby), 0x00484620 (mp_session,
+# the setup screen), 0x00484670 (the players' records), 0x004846c0 (the
+# setup's slots) and 0x00496720 (gamespy) make, their vtables' slots and
+# what only they call, from 0x0047aae0 to the network layer's code, the
+# GameSpy staging screen (0x00497e50), the game's vsprintf of a buffer
+# (0x005cdcb0), whose last recompiled caller is the setup screen's
+# 0x0048a820; and the multiplayer setup's game
+# popup's vtables, a window class's two (above, interface's).
+vtables = [[0x00667364, 5], [0x00667378, 108]]
+addresses = [0x005a1b20, 0x00497e50, 0x005cdcb0, 0x0047aae0, 0x0047ab00, 0x0047ab10, 0x0047ab90, 0x0047abb0, 0x0047ac50, 0x0047ae40,
+             0x0047afa0, 0x0047b050, 0x0047b1b0, 0x0047b1f0, 0x0047b220, 0x0047b2d0, 0x0047b5a0, 0x0047b5c0,
+             0x0047b660, 0x0047b680, 0x0047b770, 0x0047b780, 0x0047b850, 0x0047beb0, 0x0047bf00, 0x0047bf40,
+             0x0047bf60, 0x0047bf90, 0x0047c280, 0x0047ce10, 0x0047d240, 0x0047d580, 0x0047d720, 0x0047d740,
+             0x0047d780, 0x0047d7c0, 0x0047d7d0, 0x0047d7f0, 0x0047d800, 0x0047d880, 0x0047d8a0, 0x0047db30,
+             0x0047dd60, 0x0047dd70, 0x0047ddb0, 0x0047de90, 0x0047dea0, 0x0047dec0, 0x0047ded0, 0x0047dfe0,
+             0x0047e180, 0x0047e1a0, 0x0047f520, 0x0047f560, 0x00480b80, 0x00480e40, 0x00480ec0, 0x00480ff0,
+             0x004814b0, 0x004815c0, 0x00481b30, 0x00481df0, 0x00481e30, 0x00482020, 0x00482110, 0x004823d0,
+             0x00482920, 0x00482a20, 0x00482a80, 0x00482c90, 0x00482f20, 0x004830a0, 0x00483310, 0x00483490,
+             0x00483500, 0x00483730, 0x00483960, 0x00483f30, 0x00483f40, 0x00483f80, 0x00484620, 0x00484640,
+             0x00484650, 0x00484660, 0x00484670, 0x004846a0, 0x004846c0, 0x004846f0, 0x004847f0, 0x00484830,
+             0x00484a00, 0x00484dc0, 0x00485a90, 0x00485d30, 0x00486990, 0x00486a70, 0x00487590, 0x00488ca0,
+             0x0048a500, 0x0048a820, 0x0048ac90, 0x0048b340, 0x0048b690, 0x0048bdf0, 0x0048d1e0, 0x0048d200,
+             0x0048dba0, 0x0048dc10, 0x0048dd40, 0x0048e450, 0x0048e6a0, 0x0048f210, 0x0048f250, 0x0048f5c0,
+             0x0048f960, 0x0048fa30, 0x0048fc80, 0x00490280, 0x00491db0, 0x00492df0, 0x00493140, 0x004931b0,
+             0x00493210, 0x00493b40, 0x00493c60, 0x00493cc0, 0x00493d80, 0x00494220, 0x00495870, 0x00495a50,
+             0x00495f00, 0x00495f70, 0x00495fa0, 0x00496010, 0x004961d0, 0x004961e0, 0x00496200, 0x00496220,
+             0x004965a0, 0x00496610, 0x004966b0, 0x004966d0, 0x00496720, 0x00496740, 0x00496880, 0x004968a0,
+             0x004968c0, 0x004968e0, 0x00496b70, 0x00496ce0, 0x004976b0, 0x00497a90, 0x004988d0, 0x00498c70,
+             0x00498ff0, 0x004990e0, 0x00499100, 0x00499410, 0x00499470, 0x00499670, 0x00499790, 0x004997e0]
+
+# The network layer (#88, and #89 before it): DirectPlay 8's session, hosting and joining,
+# sending and receiving, its message handler and DirectPlay Voice, from
+# 0x00499810 to 0x0049ca70, and the game's wrappers of its send, receive and
+# host.
+[subsystems.mp_network]
+title = "the network layer"
+issue = 88
+rest = [88, 432]
+entries = ["mp_message_send", "mp_local_player_slot", "mp_host_begin", "mp_host_end"]
+# The game's receive (0x0047b470) and the layer's (0x00495b00), the game's
+# thunks of the layer's predicates (0x0047b530, 0x0047b550) and its other
+# wrappers, and every function of the layer's code but the advisors' static
+# initialiser and its destructor (0x0049ca40, 0x0049ca60), which are the
+# interface's. The layer's static initialiser registers its group of the
+# debug log (0x0058aad0, which it alone calls), #432's.
+addresses = [0x0047b470, 0x00495b00, 0x0047b300, 0x0047b3e0, 0x0047b410, 0x0047b480, 0x0047b510, 0x0047b530,
+             0x0047b550, 0x00499810, 0x00499900, 0x00499940, 0x00499d00, 0x00499fc0,
+             0x00499fe0, 0x0049a000, 0x0049a0e0, 0x0049a340, 0x0049a350, 0x0049a460, 0x0049a5d0, 0x0049a6e0,
+             0x0049a850, 0x0049a8d0, 0x0049a920, 0x0049ab90, 0x0049ad80, 0x0049ae60, 0x0049af20, 0x0049af60,
+             0x0049aff0, 0x0049b030, 0x0049b050, 0x0049b060, 0x0049b100, 0x0049b270, 0x0049b290, 0x0049b410,
+             0x0049b440, 0x0049b480, 0x0049b4e0, 0x0049b580, 0x0049b5f0, 0x0049b660, 0x0049b680, 0x0049b8b0,
+             0x0049b9c0, 0x0049bcf0, 0x0049bd20, 0x0049bda0, 0x0049be50, 0x0049bf80, 0x0049c090, 0x0049c130,
+             0x0049c580, 0x0049c600, 0x0049c610, 0x0049c640, 0x0049c940, 0x0049c990, 0x0049ca00, 0x0049ca10]
+
 # The report's rows of the game's code that no subsystem's seeds dominate:
 # what only the subsystems' code reaches, and the rest.
 [shared]
-rest = [234, 236, 283]
+rest = [431, 433]
 
 [none]
-rest = [234, 236, 237, 238, 283]
+rest = [430, 431, 432, 433]
