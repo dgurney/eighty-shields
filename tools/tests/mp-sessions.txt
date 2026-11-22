@@ -1,0 +1,107 @@
+# The multiplayer harness's sessions (#88), which `civ3-tester golden mp`
+# plays: games on this machine that play one network game together. Plain
+# data: tools/tester/crates/golden/src/mp.rs reads it. The format is
+# tools/tests/golden-sessions.txt's (`name = text`, `+=`, `for`, `def`,
+# $name, $(name args), n*{text}), but for the session lines:
+#
+#   session <name> games=<n> [hashes=<game>:<n> ...] [saved=<game>:<n> ...]
+#           [save=<game>:<save> | ...] [env=<game>:NAME=value | ...]
+#           [says=<game>:<text> | ...] script=<text>
+#
+# The games are a, b, c and so on; a hosts. A session plays `script`, whose
+# `;`-separated steps go to the games that the last `<games>:` before them
+# names (`ab: wait 500` sends it to a, then to b), one step to one game at a
+# time. Two steps are the harness's: `kill <game>` ends a game's process
+# without a word, as a machine whose network goes, and `exit <game>` lets a
+# game whose player quit it run until it ends. Each game expects `hashes`
+# value and screen hashes and `saved` saves made through the Save dialog (the
+# host's save is made on every machine), starts with `save` in its Saves
+# folder, has the `env` variables, and its log must have the `says` texts.
+# The games left at the end quit, the host last.
+#
+# A game plays only during its steps, and what another sent reaches it at its
+# next step (platform/host/net.h). The game's simultaneous moves advance only
+# while every game gets time, so the scripts give the games short waits in
+# turn after each action ($(both n ms)), and no game waits long alone: the
+# game drops a player it has waited on for 60 s (0x0047ddb0). Popups and menus
+# take a click where the pointer already is ($(hover ...)).
+#
+# The sessions:
+# - lan: saves/rome_golden_ages.SAV loaded through the staging screen. Alice
+#   hosts in the LAN lobby, sets Game Mode to Load Game, loads the save as
+#   Rome and opens America's slot; Bob finds the game in his lobby's list,
+#   joins as America, both are ready and Alice launches. Alice moves a Worker
+#   into Rome and founds Antium with a Settler. Alice opens diplomacy with Bob
+#   from the Foreign Advisor, Bob accepts the envoy, Alice offers her world
+#   map and Bob accepts it. Alice's Legionary attacks Bob's Warrior, which
+#   declares war (a battle between the two players; the Legionary loses).
+#   Alice saves through the Save dialog; both end the turn, Bob moves a
+#   Worker, and both end the turn again. Then Bob quits the game (Escape,
+#   "Yes, immediately!"): Alice's game says that Lincoln has left the game,
+#   and she ends a turn alone.
+# - directip: as lan, but Bob joins by Direct IP, typing 127.0.0.1 (the
+#   Legionary wins here, and Rome has a golden age), and at the end Alice, the
+#   host, quits: Bob's game becomes the session's host, says that Caesar has
+#   left the game, and Bob ends a turn alone.
+# - refused: Bob's game claims another build (CIV3R_NET_BUILD_KEY, a test
+#   aid) and tries to join Alice's new game from the lobby's list: Alice's
+#   transport turns it away, both logs say why, and the game's own join from
+#   the list fails quietly, as it does on Windows (0x0047ae40).
+# - three: Alice hosts a new game; Bob and then Carol join it from their
+#   lobbies' lists and reach the staging screen, where each game shows the
+#   three players.
+# - dropped: lan's game until the battle, then Bob's machine goes without a
+#   word (its process is killed). Alice's transport notices at the link's
+#   timeout (`net wait`), and her game says that Lincoln has left the game.
+
+def both n ms = $n*{ab: wait $ms;}
+def hover g x y = $g: move $x $y;wait 200;click $x $y;wait idle;
+def r g = $g: key RETURN;wait idle;
+# Ending a turn: the game reads Shift's state as Return comes (main_screen.cpp).
+def ends g = $g: keydown shift;wait 100;key RETURN;wait 100;keyup shift;
+
+lobby = ab: wait idle;click 287 635;wait idle;click 287 635;wait idle;click 338 243;wait idle;click 669 323;wait idle;key ctrl+a;a: type Alice;b: type Bob
+lobby += ;ab: click 491 152;wait idle;click 646 200;wait idle;
+# Alice hosts, loads the save and opens America's slot (row 5) from Computer.
+hostload = a: click 115 156;wait idle;click 306 227;wait 300;click 90 287;wait idle;click 622 557;wait idle
+hostload += ;click 666 272;wait 300;click 430 294;wait 300;$(both 14 500)
+joinlist = b: click 300 138;wait 300;click 115 189;$(both 40 500)
+joinip = b: click 118 514;$(both 6 300)b: type 127;key .;type 0;key .;type 0;key .;type 1;move 646 212;wait 100;click 646 212;$(both 20 500)
+# Bob is ready in America's row, Alice in hers, and Alice launches.
+launch = b: click 981 272;$(both 6 500)a: click 981 132;$(both 6 500)a: click 790 411;$(both 40 500)ab: wait idle 60000;hash;
+# A Worker into Rome; the sixth unit that w picks is the Settler, which founds Antium.
+found = a: key z;wait idle;click 141 688;wait idle;key z;wait idle;$(both 2 300)a: click 575 395;wait idle;$(both 2 300)
+found += a: key g;wait idle;move 448 407;wait idle;click 448 407;wait idle;$(both 4 300)
+found += 6*{a: key w;wait idle;$(both 2 300)}a: key b;wait idle;$(both 8 300)
+# The American leader's portrait, twice; the envoy accepted; Maps, World Map
+# (twice), Propose; Bob accepts.
+talk = a: key F4;wait idle;$(both 2 300)a: move 242 230;wait 100;click 242 230;click 242 230;wait idle;$(both 6 300)
+talk += $(hover b 386 185)$(both 8 300)$(hover a 810 233)$(both 2 300)$(hover a 838 251)$(both 4 300)
+talk += a: click 838 251;click 838 251;wait idle;$(both 4 300)$(hover a 586 666)$(both 4 300)$(hover b 586 666)$(both 6 300)
+# The Legionary by Rome goes to the American Warrior: the first click aims,
+# the second asks to declare war, "I said DO IT".
+battle = a: key z;wait idle;click 141 688;wait idle;key z;wait idle;$(both 4 300)a: click 704 471;wait idle;$(both 2 300)
+battle += a: key g;wait idle;move 448 343;wait idle;$(both 2 300)a: click 448 343;wait idle;$(both 4 300)
+battle += a: click 448 343;wait idle;$(both 4 300)$(hover a 660 226)$(both 4 300)$(r a)$(both 14 300)$(r a)$(r b)$(both 4 300)ab: hash;
+save = a: key ctrl+s;wait idle;$(both 2 300)$(hover a 622 557)$(both 4 300)
+# Turn 1 to 3700 BC (Alice's popups 2, Bob's 3); Bob's Worker; turn 2 to
+# 3650 BC (Alice 2, Bob 1).
+turns = $(ends a)$(both 4 300)$(ends b)$(both 8 300)$(r a)$(r b)$(both 2 300)$(r a)$(r b)$(both 2 300)$(r b)$(both 2 300)
+turns += b: click 512 450;wait idle;$(both 2 300)b: key g;wait idle;move 448 417;wait idle;$(both 2 300)b: click 448 417;wait idle;$(both 6 300)
+turns += $(ends a)$(both 4 300)$(ends b)$(both 8 300)$(r a)$(r b)$(both 2 300)$(r a)$(both 2 300)ab: hash;
+play = $launch$found$talk$battle$save$turns
+# Quitting the game: Escape, "Yes, immediately!", Return; the one left
+# closes the departure's message and ends a turn alone.
+def quits g h = $g: key ESCAPE;wait idle;$(both 2 300)$g: move 440 224;wait 200;click 440 224;wait 200;key RETURN;exit $g;10*{$h: wait 300;}$(r $h)4*{$h: wait 300;}$(ends $h)16*{$h: wait 300;}$h: hash
+
+session lan games=2 hashes=a:4 b:3 saved=a:1 b:1 save=a:saves/rome_golden_ages.SAV script=$lobby$hostload;$joinlist;$play$(quits b a)
+session directip games=2 hashes=a:3 b:4 saved=a:1 b:1 save=a:saves/rome_golden_ages.SAV script=$lobby$hostload;$joinip;$play$(quits a b)
+
+hostnew = a: click 115 156;wait idle;$(both 14 500)
+session refused games=2 hashes=a:1 b:1 env=b:CIV3R_NET_BUILD_KEY=0000000000000000000000000000000000000000 says=b:This game's host runs another build of Civ3 Remaster | b:was made from other source code | a:tried to join this game and was turned away script=$lobby$hostnew;$joinlist;ab: hash
+
+def all3 n ms = $n*{abc: wait $ms;}
+lobby3 = $lobby;c: wait idle;click 287 635;wait idle;click 287 635;wait idle;click 338 243;wait idle;click 669 323;wait idle;key ctrl+a;type Carol;click 491 152;wait idle;click 646 200;wait idle
+session three games=3 hashes=a:1 b:1 c:1 script=$lobby3;a: click 115 156;wait idle;$(all3 14 500)b: click 300 138;wait 300;click 115 189;$(all3 30 500)c: click 300 138;wait 300;click 115 189;$(all3 30 500)abc: hash
+
+session dropped games=2 hashes=a:3 b:2 save=a:saves/rome_golden_ages.SAV script=$lobby$hostload;$joinlist;$launch$found$battle;kill b;a: net wait 1;wait 2000;hash

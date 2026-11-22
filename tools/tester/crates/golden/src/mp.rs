@@ -55,6 +55,9 @@ pub enum Step {
     Game(usize, String),
     /// Ends the game's process without a word, as a machine whose network goes.
     Kill(usize),
+    /// Lets the game run, a step of 300 ms at a time, until it ends of itself: the
+    /// player quit it.
+    Exit(usize),
 }
 
 fn letter(g: usize) -> char {
@@ -84,11 +87,15 @@ pub fn steps(script: &str, games: usize) -> Result<Vec<Step>, String> {
         if text.is_empty() {
             continue;
         }
-        if let Some(who) = text.strip_prefix("kill ") {
-            let g = who.trim();
-            let mut chars = g.chars();
-            let (Some(c), None) = (chars.next(), chars.next()) else { return Err(format!("kill takes one game: {text}")) };
-            out.push(Step::Kill(game_of(c, games)?));
+        for (word, make) in [("kill ", Step::Kill as fn(usize) -> Step), ("exit ", Step::Exit)] {
+            if let Some(who) = text.strip_prefix(word) {
+                let mut chars = who.trim().chars();
+                let (Some(c), None) = (chars.next(), chars.next()) else { return Err(format!("{word}takes one game: {text}")) };
+                out.push(make(game_of(c, games)?));
+                text = "";
+            }
+        }
+        if text.is_empty() {
             continue;
         }
         for g in &to {
@@ -424,6 +431,22 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
                 let _ = games[g].child.kill();
                 let _ = games[g].child.wait();
                 games[g].ended = true;
+            }
+            Step::Exit(g) => {
+                let mut left = 200;
+                while !games[g].ended && result.is_ok() {
+                    if left == 0 {
+                        result = Err(format!("{}: did not end after 60 s of its time", letter(g)));
+                        break;
+                    }
+                    left -= 1;
+                    if let Err(e) = send(&mut games[g], &socks, letter(g), "wait 300", deadline) {
+                        result = Err(e);
+                    }
+                }
+                if result.is_err() {
+                    break;
+                }
             }
         }
     }
