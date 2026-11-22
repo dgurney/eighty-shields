@@ -58,11 +58,11 @@ const IDS: [i64; 8] = [0x10001, 0x20002, 0x30003, 0x40004, 0x50005, 0x60006, 0x7
 /// The form's vtable's slots that these methods call: its paint and the end of its modal run.
 pub const SLOTS: Slots = &[(0x58, "thiscall0"), (0x114, "thiscall0")];
 
-/// The network session's ids: the eight peers' (some slots empty), the player's own, which is one of
+/// The network session's ids: DirectPlay Voice's eight players' (some slots empty), the player's own, which is one of
 /// them, and the lock's bytes, which only Windows reads.
 fn session(cx: &mut Cx) -> Vec<i64> {
     let peers: Vec<i64> = IDS.iter().map(|id| if cx.rng.random() < 0.7 { *id } else { 0 }).collect();
-    cx.st.write(cx.places["mp_peer_ids"], &words(&peers));
+    cx.st.write(cx.places["voice_players"], &words(&peers));
     let own = cx.rng.choice(&IDS);
     cx.st.write(cx.places["mp_local_id"], &d(own));
     peers

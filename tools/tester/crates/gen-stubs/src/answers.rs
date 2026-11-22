@@ -601,7 +601,7 @@ pub fn returns() -> OrdMap<&'static str, Returns> {
     d.insert("mp_message_next", pointer("the network layer's next message that came, or none (0x0049b100)", true));
     d.insert("scenario_file_is_tournament", span(0, 1, "whether MPScenario.tmp is one of the five scenarios (0x0059aa50)"));
     d.insert("save_present_with_guid", span(0, 1, "whether the saved game is there with the GUID (civ3/game/save.cpp)"));
-    d.insert("mp_receive", span(0, 1, "whether the network layer's receive ends the poll's tick (0x00495b00)"));
+    d.insert("mp_departures_handle", span(0, 1, "whether a departed player's slot was handled, which ends the poll's tick (0x00495b00)"));
     d.insert("mp_connect", span(i32::MIN as i64, i32::MAX as i64, "the network layer's connect's HRESULT, any (0x0049af20)"));
     d.insert("mp_local_player_slot", span(0, 31, "the screen's player (0 to 31) outside a network game, else the slot of the network game's records (1 to 7, 0x0090fc44 on, 0x63c each) whose player is the local one, or 0 for none (0x00495ab0)"));
     for name in BOOLS {

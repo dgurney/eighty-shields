@@ -4,6 +4,27 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "voice_transmit_start",
+        blocks: &[0x0049BDB5, 0x0049BDCC, 0x0049BDDB, 0x0049BDE3, 0x0049BDF0, 0x0049BDF9, 0x0049BDFF, 0x0049BE10, 0x0049BE1D,
+            0x0049BE23, 0x0049BE2F, 0x0049BE46, 0x0049BE48],
+        reason: "the paths with DirectPlay Voice up: voice_ready (0x009afa0c) is set only by the voice's start at 0x0049c454, past the CoCreateInstance of DirectPlay Voice's client (0x0049c2e8), which has no class in the remaster (the HLE's CoCreateInstance answers REGDB_E_CLASSNOTREG), and the hand-written start (civ3/net/layer.cpp, voice_start) only clears it",
+    },
+    Unreachable {
+        name: "voice_transmit_to",
+        blocks: &[0x0049BD31, 0x0049BD3B, 0x0049BD43, 0x0049BD51, 0x0049BD5A, 0x0049BD60, 0x0049BD76, 0x0049BD7D],
+        reason: "the paths with DirectPlay Voice up: voice_ready (0x009afa0c) is set only by the voice's start at 0x0049c454, past the CoCreateInstance of DirectPlay Voice's client (0x0049c2e8), which has no class in the remaster (the HLE's CoCreateInstance answers REGDB_E_CLASSNOTREG), and the hand-written start (civ3/net/layer.cpp, voice_start) only clears it",
+    },
+    Unreachable {
+        name: "voice_transmit_stop",
+        blocks: &[0x0049BCFF],
+        reason: "the paths with DirectPlay Voice up: voice_ready (0x009afa0c) is set only by the voice's start at 0x0049c454, past the CoCreateInstance of DirectPlay Voice's client (0x0049c2e8), which has no class in the remaster (the HLE's CoCreateInstance answers REGDB_E_CLASSNOTREG), and the hand-written start (civ3/net/layer.cpp, voice_start) only clears it",
+    },
+    Unreachable {
+        name: "remark_group_add",
+        blocks: &[0x0058AB03, 0x0058AB07, 0x0058AB0C],
+        reason: "a group already listed, and a full list: its one caller, the network layer's static initialiser (0x00499816), adds NetWork's name (0x006857ec, through 0x006857c8) once, to the image's list of MAIN's alone (0x0072d6c4 is 1, 0x0072d6c8 MAIN's 0x0072d74c), and no other code adds a group",
+    },
+    Unreachable {
         name: "biq_government_delete",
         blocks: &[0x0040349B, 0x004034B1, 0x004034BA],
         reason: "a single record's delete: the one caller is the array's resize (0x0059be6a), which passes 3 (0x0059be68), an array; the governments are only that array (the resize's vector constructor, 0x0059beb5, the record's one constructor call)",

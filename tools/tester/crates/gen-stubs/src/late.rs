@@ -1698,7 +1698,7 @@ fn late_4(t: &mut Tables) {
         (0x005d16f0, "map_generate_world", World, 2, true),
         (0x005d1840, "map_set_up_scenario", World, 2, true),
         (0x00494220, "mp_records_compact", World, 0, false),
-        (0x00495b00, "mp_receive", Host, 0, false),
+        (0x00495b00, "mp_departures_handle", Host, 0, false),
         (0x0047b480, "mp_message_return", Host, 1, false),
         (0x0049b290, "mp_layer_send", Host, 1, false),
         (0x0048f960, "mp_session_describe", Host, 0, false),
@@ -1713,6 +1713,24 @@ fn late_4(t: &mut Tables) {
     // The rules' send is stdcall.
     t.stub(0x00493480, "mp_send_rules_file", Host);
     t.game("mp_send_rules_file", g(1, rl(&["ret 4"])).game());
+    // The network layer's remark (0x00499900), which keeps its return address in a global and
+    // pops it, so that the tester cannot copy it: what it does where the remarks print nothing,
+    // as in every state of the layer's tests (civ3/overrides.toml's evidence of remarks_on and
+    // remark_groups_enabled): 0 where they are off (0x00499909), or where the level is above 0
+    // and no group is on (0x0049991e); a state where it would print traps. Not logged: the
+    // hand-written layer asks the remarks' printer only where this would reach it
+    // (civ3/net/layer_state.cpp, remark).
+    t.stub(0x00499900, "mp_layer_remark", Model);
+    {
+        let on = civ3_gen::harness::game_place(0x0072d6c0);
+        let groups = civ3_gen::harness::game_place(0x00c88580);
+        t.game("mp_layer_remark", g(2, l(&[
+            &format!("mov eax, dword ptr [{on:#x}]"), "test eax, eax", "jz 1f",
+            "cmp dword ptr [esp+4], 0", "je 2f",
+            &format!("mov eax, dword ptr [{groups:#x}]"), &format!("or eax, dword ptr [{:#x}]", groups + 4), "jz 1f",
+            "2:", "ud2", "1:", "ret",
+        ])).unrecorded().game().returns(crate::answers::span(0, 0, "whether it printed: never, in the layer's states (0x00499909, 0x0049991e)")));
+    }
     // The next message that came (0x0047b470, a peek for 1 or a take for 0): messages.rs's, of
     // the network layer's queue as a staging screen's world or the game poll's world sets it.
     t.stub(0x0047b470, "mp_message_next", Host);

@@ -26370,6 +26370,7 @@ level = "native"
 address = 0x00507290
 args = ["ecx=diplomacy-form", "only-of:9,9,0xd,0x1b,0x41", "bool"]
 globals = { map = "map-world", screen_player = "trader-screen", voice_ready = "only-of:0" }
+evidence = { "g:voice_ready" = [0x0049c14f, 0x0049c454, 0x0049c2e8] }
 returns = "none"
 level = "native"
 
@@ -42694,7 +42695,10 @@ level = "native"
 # the departures' handling.
 [mp_slot_add]
 address = 0x0047b300
-args = ["mp-name", "mp-id", "span:0,4"]
+args = ["mp-name", "mp-id", "span:1,4"]
+# Its word: 0x0046f880's 1, or the handler's destroy's DirectPlay reason,
+# 1 to 4 (DPNDESTROYPLAYERREASON_*, which platform/net.h's reason_* keep).
+evidence = { s2 = [0x0046f884, 0x0049bbcc] }
 globals = { mp_slot_words = "mp-slots" }
 returns = "none"
 level = "native"
@@ -42709,8 +42713,8 @@ level = "native"
 [mp_departures_handle]
 address = 0x00495b00
 args = []
-globals = { mp_slot_words = "mp-slots", mp_player_records = "mp-records", mp_local_id = "mp-local-id", mp_object = "mp-steps", "mp_object+0x38" = "bool", screen_player = "span:1,8", mp_setup = "mp-setup", text_labels = "label-table", text_buffer = "text-buffer", "game+0x68" = "int32" }
-evidence = { "g:screen_player" = [0x00495cd0, 0x0059ab50] }
+globals = { mp_slot_words = "mp-slots", mp_player_records = "mp-records", mp_local_id = "mp-local-id", mp_object = "mp-steps", "mp_object+0x38" = "bool", screen_player = "span:1,8", mp_setup = "mp-setup", text_labels = "label-table", text_buffer = "text-buffer", "game+0x68" = "int32", multiplayer_state = "enum:7", mp_players_state = "mp-players-state" }
+evidence = { "g:screen_player" = [0x00495cd0, 0x0059ab50], "g:multiplayer_state" = [0x00499f89, 0x0049aa15, 0x0049aa3d, 0x0049ac44, 0x0049ac9f, 0x004999d1, 0x00499c3a, 0x0049bc1f] }
 returns = "al"
 level = "native"
 
@@ -42718,26 +42722,38 @@ level = "native"
 # the layer's predicates and the getter of this machine's id.
 [mp_message_send]
 address = 0x0047b490
-args = ["one-of:0xfffffffe,0xffffffff,0,1,2,3,4,5,6,7,8", "mp-message", "only-of:8"]
+args = ["span:-2,9", "mp-message", "int32"]
 globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", mp_host_id = "mp-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,31" }
-evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50] }
+# Its destination: to_all, to_host, to_self (0x0047b4a4..0x0047b4b3) or a
+# record, which the senders take from machine_of's loop (0x00472c32) and
+# mp_slot_of_player's (0x004697a2), 1 to 9.
+evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50], s0 = [0x0047b4a4, 0x0047b4ae, 0x0047b4b3, 0x00472c32, 0x004697a2] }
 level = "native"
 
 [mp_message_next]
 address = 0x0047b470
 args = ["bool"]
-globals = { mp_received = "mp-received-queue", remarks_on = "only-of:1", remark_groups_enabled = "only-of:0" }
+# The remarks are on from the image, and only remark_parse_command_line sets
+# the flag again, to 1 (0x0058a981); no group of them is on, as
+# remark_groups_initialize and the group's add clear them (0x0058ab1b) and
+# only a /R switch of the command line sets them (0x0058aa57, 0x0058aaaa),
+# which the remaster's command line has none of (platform/src/process.cpp).
+globals = { mp_received = "mp-received-queue", remarks_on = "only-of:1", remark_groups_enabled = "only-of:0", "remark_groups_enabled+4" = "only-of:0" }
+evidence = { "g:remarks_on" = [0x0058a981], "g:remark_groups_enabled" = [0x0058ab1b, 0x0058aa57, 0x0058aaaa], "g:remark_groups_enabled+4" = [0x0058ab25, 0x0058aa5f, 0x0058aaaf] }
 level = "native"
 
 [mp_layer_is_multiplayer]
 address = 0x0047b530
+# The layer's states, 0 to 6 (net::LayerState), its only values.
 globals = { multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499f89, 0x0049aa15, 0x0049aa3d, 0x0049ac44, 0x0049ac9f, 0x004999d1, 0x00499c3a, 0x0049bc1f] }
 keeps.registers = ["ecx[16:31]"]
 level = "native"
 
 [mp_layer_is_host]
 address = 0x0047b550
 globals = { multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499f89, 0x0049aa15, 0x0049aa3d, 0x0049ac44, 0x0049ac9f, 0x004999d1, 0x00499c3a, 0x0049bc1f] }
 level = "native"
 
 [mp_layer_local_id]
@@ -42750,35 +42766,44 @@ level = "native"
 [mp_hosts_expire]
 address = 0x0049b4e0
 args = []
+# The interval's only writer is GetSPCaps's (0x0049a54e) of TCP/IP's
+# provider, whose 1500 the rewrite writes in its place (net::enum_interval_ms).
 globals = { mp_hosts = "mp-hosts", mp_enum_interval = "only-of:1500" }
+evidence = { "g:mp_enum_interval" = [0x0049a54e] }
 returns = "none"
 level = "native"
 
 [mp_host_reply]
 address = 0x0049b580
-args = ["span:-1,4"]
-globals = { mp_hosts = "mp-hosts", remarks_on = "only-of:1", remark_groups_enabled = "only-of:0" }
+args = ["mp-host-index"]
+globals = { mp_hosts = "mp-hosts", remarks_on = "only-of:1", remark_groups_enabled = "only-of:0", "remark_groups_enabled+4" = "only-of:0" }
+evidence = { "g:remarks_on" = [0x0058a981], "g:remark_groups_enabled" = [0x0058ab1b, 0x0058aa57, 0x0058aaaa], "g:remark_groups_enabled+4" = [0x0058ab25, 0x0058aa5f, 0x0058aaaf] }
 level = "native"
 
 [mp_host_round_trip]
 address = 0x0049b5f0
-args = ["span:-1,4"]
-globals = { mp_hosts = "mp-hosts", remarks_on = "only-of:1", remark_groups_enabled = "only-of:0" }
+args = ["mp-host-index"]
+globals = { mp_hosts = "mp-hosts", remarks_on = "only-of:1", remark_groups_enabled = "only-of:0", "remark_groups_enabled+4" = "only-of:0" }
+evidence = { "g:remarks_on" = [0x0058a981], "g:remark_groups_enabled" = [0x0058ab1b, 0x0058aa57, 0x0058aaaa], "g:remark_groups_enabled+4" = [0x0058ab25, 0x0058aa5f, 0x0058aaaf] }
 level = "native"
 
 [mp_set_search_reply]
 address = 0x0049b660
-args = ["pointer", "span:0,0x12c"]
+args = ["pointer", "only-of:0x12c"]
+# Its one caller, mp_session_describe, gives 0x12c bytes (0x0048fa00).
+evidence = { s1 = [0x0048fa00] }
 returns = "none"
 level = "native"
 
 # The layer's static initialisers, which run before WinMain on the loader's
 # zeros, and the exit's destructors of the queue and the list.
+# The layer's statics: the tester cannot copy its original, a jump to its
+# body at 0x00499830 among the layer's own functions, so it is the
+# platform's as the session's functions are; every golden session runs it
+# before WinMain, and its one read is the platform's clock.
 [mp_layer_initialize]
 address = 0x0047b510
-args = []
-globals = { multiplayer_state = "loader-zeros:multiplayer_state:0x4" }
-returns = "none"
+platform = true
 level = "native"
 
 [mp_layer_log_initialize]
@@ -42809,7 +42834,7 @@ level = "native"
 [mp_hosts_initialize]
 address = 0x0049b440
 args = []
-globals = { mp_hosts = "loader-zeros:mp_hosts:0xc", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+globals = { mp_hosts = "mp-hosts-unmade", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 level = "native"
 
 [mp_hosts_destroy]

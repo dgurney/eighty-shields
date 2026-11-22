@@ -22,6 +22,18 @@ pub static KNOWN: &[Known] = &[
         states: Count::Recorded(230),
     },
     Known {
+        pattern: "^override mp_received_initialize \\| civ3_mp_received_initialize against ",
+        reason: "the network layer's queue of received messages (mp_received, 0x009afa24): its deque's allocator, an empty class's byte, which the original copies from the top byte of the dword that its `push ecx` reserves (0x0049b031, through the constructor's store at 0x0049c61a, dead-copies.toml) and the rewrite writes 0; the queue's code takes only the iterators, the map and the count: that byte only",
+        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x215afa24, size: 0x1 }], ..NONE },
+        states: Count::Recorded(50),
+    },
+    Known {
+        pattern: "^override mp_hosts_initialize \\| civ3_mp_hosts_initialize against ",
+        reason: "the network layer's hosts found (mp_hosts, 0x009afa18): its list's allocator, an empty class's byte, which the original copies from the top byte of the dword that its `push ecx` reserves (0x0049b441, stored at 0x0049b447, dead-copies.toml) and the rewrite writes 0; the list's code takes only the sentinel and the count: that byte only",
+        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x215afa18, size: 0x1 }], ..NONE },
+        states: Count::Recorded(48),
+    },
+    Known {
         pattern: "^override stealth_target_candidates_initialize \\| civ3_stealth_target_candidates_initialize against ",
         reason: "the stealth attack's static vector of candidates (0x00ca395c): its allocator, an empty class's byte (std::allocator<int>), which the original copies from the top byte of the dword that its `push ecx` reserves (0x005b67d1, dead-copies.toml) and the rewrite writes 0; the vectors' code never reads it (civ3/game/int_vector.cpp's methods take only the pointers): that byte only",
         allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x218a395c, size: 0x1 }], ..NONE },

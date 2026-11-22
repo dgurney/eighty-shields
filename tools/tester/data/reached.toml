@@ -300,26 +300,6 @@ hi = 767
 evidence = [0x00605d2c, 0x00608c50]
 why = "window_route_right_up (0x00608c50) passes on the mouse's place on the 1024 by 768 screen, anywhere in the window that held the button, through window_right_up to slot 0x80"
 
-["diplomacy_form_route_key:g:voice_ready"]
-values = [0x1]
-evidence = [0x0049c454]
-why = "a network game's voice chat up, which its start sets once the voice client has connected (0x0049c454)"
-
-["diplomacy_form_route_key:g:voice_client"]
-except = [0x0]
-evidence = [0x0049c2d6]
-why = "a network game's voice chat's client, which its start makes (0x0049c2d6) before it sets voice_ready"
-
-["voice_transmit_to:g:voice_ready"]
-values = [0x1]
-evidence = [0x0049c454]
-why = "a network game's voice chat up, which its start sets once the voice client has connected (0x0049c454)"
-
-["voice_transmit_to:g:voice_client"]
-except = [0x0]
-evidence = [0x0049c2d6]
-why = "a network game's voice chat's client, which its start makes (0x0049c2d6) before it sets voice_ready"
-
 ["voice_transmit_to:s0"]
 except = [0x0]
 evidence = [0x005072b9]

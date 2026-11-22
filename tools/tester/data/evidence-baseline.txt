@@ -1154,7 +1154,6 @@ civ3/overrides.toml	diplomacy_form_propose_deal:s0	only-of:0,1,2
 civ3/overrides.toml	diplomacy_form_reset:g:multiplayer_state	enum:7
 civ3/overrides.toml	diplomacy_form_right_click:g:multiplayer_state	only-of:0,0,4
 civ3/overrides.toml	diplomacy_form_right_click:g:radio_button_sprites+0x1c	only-of:20
-civ3/overrides.toml	diplomacy_form_route_key:g:voice_ready	only-of:0,0,1
 civ3/overrides.toml	diplomacy_form_route_key:s0	only-of:9,9,0xd,0x1b,0x41
 civ3/overrides.toml	diplomacy_form_run:s0	only-of:2
 civ3/overrides.toml	diplomacy_form_run:s1	only-of:0
@@ -4445,7 +4444,6 @@ civ3/overrides.toml	victory_status_reset:g:game+0x28	one-of:0,1,4,5,0xc
 civ3/overrides.toml	victory_status_reset:g:history+0x20	one-of:0,2,0x86,0xfffffffe
 civ3/overrides.toml	victory_status_reset:g:multiplayer_state	enum:7
 civ3/overrides.toml	victory_status_reset:g:screen_player	only-of:1,2,7,31
-civ3/overrides.toml	voice_transmit_to:g:voice_ready	only-of:0,1,1
 civ3/overrides.toml	win_main:g:feedback_device	only-of:0
 civ3/overrides.toml	win_main:g:feedback_project	only-of:0
 civ3/overrides.toml	win_main:g:text_reader+0x20c	only-of:0

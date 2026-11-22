@@ -36,6 +36,7 @@ pub mod player_setup;
 pub mod interface_art;
 pub mod leader_art;
 pub mod map_view;
+pub mod mp_layer;
 pub mod mp_setup;
 pub mod net;
 pub mod net_poll;
@@ -114,6 +115,7 @@ pub fn modules() -> Vec<Module> {
         net_queue::module(),
         net_received::module(),
         mp_setup::module(),
+        mp_layer::module(),
         net_poll::module(),
         mp_popups::module(),
         mp_lobby::module(),

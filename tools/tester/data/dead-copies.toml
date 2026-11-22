@@ -9,6 +9,8 @@
 # what it stored, as hand-written code does with civ3::dead_stack_copied,
 # so that a call whose runs call at other depths does not differ in it.
 stores = [
+	0x0049c61a, # the layer's queue's deque's constructor (0x0049c610): its allocator at 0, from the byte its one caller, the queue's static initialiser, points it to: its [esp+3] (0x0049b031); an empty class's byte, which nothing reads
+	0x0049b447, # the layer's hosts' list's static initialiser (0x0049b440): its allocator at 0, from [esp+3] (0x0049b441); the same
 	0x004f4367, # an int vector made empty (0x004f4360): its allocator at 0, from [esp+3] (0x004f4363), the top byte of its `push ecx`; an empty class's byte, which nothing reads
 	0x005b67da, # the stealth attack's candidates' static vector (0x005b67d0): its allocator, from [esp+3] (0x005b67d1); the same
 	0x004a8a0e, # a campaign record's constructor (0x004a89d0): its entries' vector's allocator at 0x24, from [esp+13h] (0x004a89fa); an empty class's byte, which nothing reads
