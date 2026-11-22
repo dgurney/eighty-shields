@@ -1400,4 +1400,9 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         blocks: &[0x0062F90F, 0x0062F916, 0x0062F91D],
         reason: "the colour's conversion for a surface format other than RGB555: its +4 (the slot 0xe4 at 0x0062f8fd) 1, whose palette's RGB565 table (slot 0x1c) it takes, or another value, which returns: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
     },
+    Unreachable {
+        name: "color_from_rgb",
+        blocks: &[0x0048D1A8],
+        reason: "the RGB565 pixel, where jgl's IsRGB565 (slot 0xb4, 0x0048d188) answers 1: graphsy's IsRGB565 (0x1003bf10) is `xor eax,eax; ret`, as every jgl surface is RGB555 (jgl/include/jgl/surface.h, SurfaceFormat; #378)",
+    },
 ];

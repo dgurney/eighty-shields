@@ -23,7 +23,7 @@
 #include "platform/timer.h"
 
 CIV3_HAND_WRITTEN(mp_step_interval);
-CIV3_RECOMPILED(player_set_relation);
+CIV3_HAND_WRITTEN(player_set_relation);
 CIV3_HAND_WRITTEN(player_upgrade_all);
 CIV3_HAND_WRITTEN(unit_opponent);
 CIV3_HAND_WRITTEN(window_shown);

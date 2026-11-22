@@ -32,7 +32,7 @@ CIV3_HAND_WRITTEN(mp_session_add_line);
 CIV3_HAND_WRITTEN(mp_setup_start_game);
 CIV3_HAND_WRITTEN(mp_send_game_setup);
 CIV3_HAND_WRITTEN(mp_message_send);
-CIV3_RECOMPILED(color_from_rgb);
+CIV3_HAND_WRITTEN(color_from_rgb);
 CIV3_HAND_WRITTEN(mp_local_player_slot);
 CIV3_HAND_WRITTEN(picker_close);
 CIV3_HAND_WRITTEN(picker_select);

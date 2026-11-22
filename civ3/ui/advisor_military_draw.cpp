@@ -11,7 +11,7 @@
 
 #include <cstring>
 
-CIV3_RECOMPILED(color_from_rgb);
+CIV3_HAND_WRITTEN(color_from_rgb);
 CIV3_HAND_WRITTEN(text_spread);
 CIV3_HAND_WRITTEN(surface_copy_same_area);
 CIV3_HAND_WRITTEN(surface_copy_area);

@@ -28,7 +28,7 @@ CIV3_HAND_WRITTEN(minimap_draw);
 CIV3_HAND_WRITTEN(surface_bits16);
 CIV3_HAND_WRITTEN(color_green_byte);
 CIV3_HAND_WRITTEN(color_red_byte);
-CIV3_RECOMPILED(color_from_rgb);
+CIV3_HAND_WRITTEN(color_from_rgb);
 CIV3_HAND_WRITTEN(map_minimap_tile);
 CIV3_HAND_WRITTEN(map_view_tint_land);
 CIV3_HAND_WRITTEN(map_view_draw_city);

@@ -34,7 +34,7 @@ CIV3_HAND_WRITTEN(int_vector_erase);
 CIV3_HAND_WRITTEN(city_at);
 CIV3_HAND_WRITTEN(animation_complete);
 CIV3_HAND_WRITTEN(animations_step);
-CIV3_RECOMPILED(rect_set);
+CIV3_HAND_WRITTEN(rect_set);
 CIV3_HAND_WRITTEN(int_vector_size);
 CIV3_HAND_WRITTEN(animation_decode_frame);
 CIV3_HAND_WRITTEN(animator_place);

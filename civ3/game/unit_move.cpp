@@ -48,7 +48,7 @@ CIV3_HAND_WRITTEN(unit_disembark);
 CIV3_HAND_WRITTEN(unit_disembark_passengers);
 CIV3_HAND_WRITTEN(unit_add_to_army);
 CIV3_HAND_WRITTEN(unit_owner_on_military_map_of);
-CIV3_RECOMPILED(unit_id_list_append);
+CIV3_HAND_WRITTEN(unit_id_list_append);
 CIV3_HAND_WRITTEN(main_screen_show_tile);
 CIV3_HAND_WRITTEN(main_screen_redraw_explored_tile);
 CIV3_HAND_WRITTEN(main_screen_map_message);

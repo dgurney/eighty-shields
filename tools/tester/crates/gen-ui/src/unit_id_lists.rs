@@ -32,7 +32,11 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             } else {
                 edge_or_choice(cx, edge, &[0usize, 1, 3])
             };
-            let vtable = cx.rng.getrandbits(32);
+            let vtable = if cx.ctx.function == "unit_id_list_delete" {
+                table(cx, &[(0, "thiscall1")])?
+            } else {
+                cx.rng.getrandbits(32)
+            };
             let mut nodes = Vec::with_capacity(n);
             for _ in 0..n {
                 let mut node = vec![0u8; NODE_SIZE];
@@ -180,7 +184,7 @@ fn map_message(cx: &mut Cx) -> R<i64> {
 }
 
 pub fn module() -> Module {
-    let kinds = vec![KindDecl::new("unit-id-list", 3), KindDecl::new("unit-id-after", 1), KindDecl::new("unit-id-cursor", 1), KindDecl::new("message-animator", 3),
+    let kinds = vec![KindDecl::new("unit-id-list", 3).guests(&[("thiscall1", None)]), KindDecl::new("unit-id-after", 1), KindDecl::new("unit-id-cursor", 1), KindDecl::new("message-animator", 3),
         KindDecl::new("message-animator-global", 3),
         KindDecl::new("map-message", 1),
         KindDecl::new("message-key", 1),

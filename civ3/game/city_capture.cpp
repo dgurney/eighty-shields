@@ -62,7 +62,7 @@ CIV3_HAND_WRITTEN(citizen_update_resistance);
 CIV3_HAND_WRITTEN(unit_animation_release);
 CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_HAND_WRITTEN(player_set_capital);
-CIV3_RECOMPILED(player_set_relation);
+CIV3_HAND_WRITTEN(player_set_relation);
 CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_HAND_WRITTEN(player_recompute_landmasses);
 CIV3_HAND_WRITTEN(map_sea_direction);

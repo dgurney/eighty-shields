@@ -41,7 +41,7 @@ CIV3_HAND_WRITTEN(player_advance_research);
 CIV3_HAND_WRITTEN(culture_add_turn);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(popup_show);
-CIV3_RECOMPILED(player_in_game);
+CIV3_HAND_WRITTEN(player_in_game);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace {

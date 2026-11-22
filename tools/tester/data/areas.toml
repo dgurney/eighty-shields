@@ -943,7 +943,7 @@ entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simp
 [subsystems.players]
 title = "players"
 issue = 108
-rest = [431]
+done = true
 entries = ["player_*", "race_player", "race_in_play", "government_leader_title", "palace_add_levels"]
 # The player's, but the AI's slots 0x1c, 0x54 and 0x58, and its base's.
 # The player setup screen's.
@@ -1539,7 +1539,7 @@ addresses = [0x0047b470, 0x00495b00, 0x0047b300, 0x0047b3e0, 0x0047b410, 0x0047b
 # The report's rows of the game's code that no subsystem's seeds dominate:
 # what only the subsystems' code reaches, and the rest.
 [shared]
-rest = [431, 433]
+rest = [433]
 
 [none]
-rest = [431, 432, 433]
+rest = [432, 433]

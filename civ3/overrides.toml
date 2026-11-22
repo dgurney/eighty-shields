@@ -8867,7 +8867,23 @@ level = "native"
 
 [unit_id_list_append]
 address = 0x0047a780
-recompiled = true
+args = ["ecx=unit-id-list", "int32"]
+level = "readable"
+
+[unit_id_node_delete]
+address = 0x0047a7e0
+args = ["ecx=buffer:0x10", "end-flags"]
+level = "readable"
+
+[unit_id_list_delete]
+address = 0x0047a800
+args = ["ecx=unit-id-list", "end-flags"]
+level = "readable"
+
+[ring_delete]
+address = 0x0047a960
+args = ["ecx=buffer:0x10", "end-flags"]
+level = "readable"
 
 [mp_send_attack]
 address = 0x00475c20
@@ -10134,9 +10150,16 @@ globals = { map = "map-world", scenario_city_level_max_size = "only-of:1,2,6", "
 returns = "none"
 level = "native"
 
+# Both callers pass a player index (0..31) and a relation slot (0..18):
+# city_capture passes the winner's id and slot 14 (0x00563ef7), and
+# mp_handle_message passes a RelationMessage's fields (0x0046feba).
 [player_set_relation]
 address = 0x0047a850
-recompiled = true
+args = ["ecx=phase-player", "span:0,31", "span:0,18", "int32"]
+globals = { map = "map-world" }
+evidence = { s0 = [0x0046feba, 0x00563ef7], s1 = [0x0046feba, 0x00563ef7] }
+returns = "none"
+level = "readable"
 
 [player_recompute_landmasses]
 address = 0x004484c0
@@ -16826,7 +16849,9 @@ level = "native"
 # the gold it pays the others a turn.
 [player_in_game]
 address = 0x00495f80
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+level = "readable"
 
 [player_cities_gold]
 address = 0x0055d550
@@ -19171,7 +19196,22 @@ level = "native"
 # the network game's host's sending of the game's setup to its players.
 [text_field_destruct]
 address = 0x00483df0
-recompiled = true
+args = ["ecx=edit-field-made"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[edit_field_delete]
+address = 0x00483f00
+args = ["ecx=edit-field-made", "end-flags"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+level = "readable"
+
+[edit_field_surface_delete]
+address = 0x00483f20
+args = ["ecx=edit-field-made-surface", "end-flags"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+level = "readable"
 
 [save_present_with_guid]
 address = 0x00592b10
@@ -23090,6 +23130,11 @@ args = ["ecx=history-record", "end-flags"]
 globals = { history_turn_vtable = "vtable:thiscall1@0" }
 level = "readable"
 
+[history_turn_delete]
+address = 0x00541d10
+args = ["ecx=history-turn", "end-flags"]
+level = "readable"
+
 [game_reset_wonder_arrays]
 address = 0x00538880
 args = ["ecx=game-record"]
@@ -25398,7 +25443,8 @@ level = "native"
 
 [rect_set]
 address = 0x0048bdc0
-recompiled = true
+args = ["buffer:0x10", "int32", "int32", "int32", "int32"]
+level = "readable"
 
 [animator_place]
 address = 0x004f0b90
@@ -27474,7 +27520,9 @@ level = "native"
 
 [color_from_rgb]
 address = 0x0048d180
-recompiled = true
+args = ["int32", "int32", "int32"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4" }
+level = "readable"
 
 [player_research_turns_text]
 address = 0x00566270

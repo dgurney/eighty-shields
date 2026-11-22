@@ -1,6 +1,8 @@
 // Numeric and memory helpers called by the engine's drawing objects.
 #include "civ3/crt/strings.h"
+#include "civ3/engine/pcx.h"
 #include "civ3/override.h"
+#include "civ3/ui/regions.h"
 #include "civ3/view.h"
 
 CIV3_HAND_WRITTEN(parse_binary);
@@ -73,4 +75,23 @@ CIV3_CDECL(fill16) {
 CIV3_CDECL(font_set_default) {
 	rc::wr32(c.mem,civ3::globals::legacy_font_default,A(0));
 	return c.eax;
+}
+// Sets a rectangle from origin (x, y) and size (w, h), returning its address
+// (0x0048bdc0).
+CIV3_CDECL(rect_set) {
+	const civ3::UiRect r(c, A(0));
+	const uint32_t x = A(1), y = A(2);
+	r.left() = static_cast<int32_t>(x);
+	r.top() = static_cast<int32_t>(y);
+	r.right() = static_cast<int32_t>(x + A(3));
+	r.bottom() = static_cast<int32_t>(y + A(4));
+	return r.addr;
+}
+// Packs 8-bit RGB channels into a high-bit-tagged RGB565 or RGB555 pixel
+// matching jgl's format (0x0048d180).
+CIV3_CDECL(color_from_rgb) {
+	const uint32_t is_565 = civ3::call_virtual(c, rc::rd32(c.mem, civ3::globals::jgl), civ3::jgl_object::is_rgb565);
+	const uint32_t b = (A(2) & 0xffu) >> 3;
+	if (is_565 == 1) return 0x80000000u | ((A(0) & 0xf8u) << 8) | ((A(1) & 0xfcu) << 3) | b;
+	return 0x80000000u | ((A(0) & 0xf8u) << 7) | ((A(1) & 0xf8u) << 2) | b;
 }

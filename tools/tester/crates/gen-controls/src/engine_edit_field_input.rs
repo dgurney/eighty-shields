@@ -315,6 +315,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             return int(a);
         }
         "edit-field-made" => return int(made(cx, edge)?),
+        "edit-field-made-surface" => return int(made(cx, edge)? + 0x274),
         "edit-field-parent" => {
             if edge == Some(2) || edge.is_none() && cx.rng.random() < 0.1 {
                 return int(0);
@@ -475,6 +476,7 @@ fn kinds() -> Vec<KindDecl> {
     vec![
         kind("edit-field-memory", 1, &g),
         kind("edit-field-made", 3, &g),
+        kind("edit-field-made-surface", 3, &g),
         kind("edit-field-parent", 3, &g),
         kind("edit-field-shown", 9, &g).wide(),
         kind("edit-field-defaults", 3, &g),

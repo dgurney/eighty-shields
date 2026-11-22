@@ -11,7 +11,7 @@
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/window_defaults.h"
 
-CIV3_RECOMPILED(color_from_rgb);
+CIV3_HAND_WRITTEN(color_from_rgb);
 CIV3_HAND_WRITTEN(color_red_byte);
 CIV3_HAND_WRITTEN(scroll_bar_defaults_large);
 CIV3_HAND_WRITTEN(font_table_get);

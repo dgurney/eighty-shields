@@ -5,6 +5,7 @@
 
 #include "civ3/view.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/game/save.h"
 #include "civ3/override.h"
@@ -509,4 +510,27 @@ CIV3_THISCALL(player_read, 1) {
 	}
 	if (version >= 4) field(p.next_scientific_leader());
 	return offset;
+}
+
+// Scalar deleting destructor of a Ring (0x0047a960).
+CIV3_THISCALL(ring_delete, 1) {
+	const civ3::Ring ring(c, c.ecx);
+	ring.start() = 0;
+	ring.count() = 0;
+	ring.changed() = 0;
+	ring.vtable() = civ3::globals::ring_vtable;
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(ring.addr));
+	return ring.addr;
+}
+
+// Sets one relation entry toward `other` (0x0047a850).
+CIV3_THISCALL(player_set_relation, 3) {
+	Player(c, c.ecx).relations()[A(0)][A(1)] = static_cast<int32_t>(A(2));
+	return c.eax;
+}
+
+// Whether this player is present in the game's active player mask (0x00495f80).
+CIV3_THISCALL(player_in_game, 0) {
+	const uint32_t id = static_cast<uint32_t>(Player(c, c.ecx).id().get()) & 31u;
+	return (civ3::the_game(c).player_bits() & (1u << id)) != 0 ? 1u : 0u;
 }

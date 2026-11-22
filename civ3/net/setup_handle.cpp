@@ -15,7 +15,7 @@
 #include "platform/process.h"
 #include "platform/timer.h"
 
-CIV3_RECOMPILED(color_from_rgb);
+CIV3_HAND_WRITTEN(color_from_rgb);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);

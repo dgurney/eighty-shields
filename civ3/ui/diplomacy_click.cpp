@@ -36,7 +36,7 @@ CIV3_HAND_WRITTEN(game_popup_construct);
 CIV3_HAND_WRITTEN(game_popup_destruct);
 CIV3_HAND_WRITTEN(player_has_treaty);
 CIV3_HAND_WRITTEN(player_total_income);
-CIV3_RECOMPILED(player_in_game);
+CIV3_HAND_WRITTEN(player_in_game);
 CIV3_HAND_WRITTEN(triple_list_count);
 CIV3_HAND_WRITTEN(advisor_say);
 CIV3_HAND_WRITTEN(diplomacy_form_print_any_message);

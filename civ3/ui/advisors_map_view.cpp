@@ -73,7 +73,7 @@ CIV3_HAND_WRITTEN(map_wrap_y);
 CIV3_HAND_WRITTEN(map_minimap_tile);
 CIV3_HAND_WRITTEN(color_red_byte);
 CIV3_HAND_WRITTEN(color_green_byte);
-CIV3_RECOMPILED(color_from_rgb);
+CIV3_HAND_WRITTEN(color_from_rgb);
 
 // minimap_draw(image, width, height): the map drawn on `image` (its picture at
 // its 0x4, whose slot 0x1c(0, 0) gives its first pixel), `width` by `height`:

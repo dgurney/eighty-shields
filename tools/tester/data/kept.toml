@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "d36bdddc72c8401cd7f0f2b019c53eed0566187e10d92a6aa4a560cf7f93b162" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "60c54117159a91e3b41d5bb2af7e3dd7585cbde37ccccfe93a2f35d1d04fe7da" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -907,6 +907,7 @@ colony_list_destroy = { frame = [], registers = [] }
 colony_list_initialize = { frame = [], registers = [] }
 colony_place = { frame = [], registers = [] }
 colony_remove = { frame = [], registers = [] }
+color_from_rgb = { frame = [], registers = [] }
 color_green_byte = { frame = [], registers = [] }
 color_red_byte = { frame = [], registers = [] }
 combat_occupier_at = { frame = [], registers = [] }
@@ -1293,6 +1294,7 @@ dword_list_push = { frame = [], registers = [] }
 edit_field_caret_fits = { frame = [], registers = [] }
 edit_field_caret_point = { frame = [], registers = [] }
 edit_field_character = { frame = [], registers = [] }
+edit_field_delete = { frame = [], registers = [] }
 edit_field_focus_next = { frame = [], registers = [] }
 edit_field_focused = { frame = [], registers = [] }
 edit_field_hit = { frame = [], registers = [] }
@@ -1302,6 +1304,7 @@ edit_field_paint = { frame = [], registers = [] }
 edit_field_press = { frame = [], registers = [] }
 edit_field_release = { frame = [], registers = [] }
 edit_field_set_focus = { frame = [], registers = [] }
+edit_field_surface_delete = { frame = [], registers = [] }
 edit_field_wrap = { frame = [], registers = [] }
 effect_animation_load = { frame = [], registers = [] }
 eh_vector_constructor_iterator = { frame = [], registers = [] }
@@ -1943,6 +1946,7 @@ history_rank_cities = { frame = [], registers = [] }
 history_read = { frame = [], registers = [] }
 history_record_size = { frame = [], registers = [] }
 history_record_turn = { frame = [], registers = [] }
+history_turn_delete = { frame = [], registers = [] }
 history_write = { frame = [], registers = [] }
 history_years_since = { frame = [], registers = [] }
 holder_at = { frame = [], registers = [] }
@@ -3507,6 +3511,7 @@ player_imports_resource = { frame = [], registers = [] }
 player_improvement_cost = { frame = [], registers = [] }
 player_improvement_is_plain = { frame = [], registers = [] }
 player_improvements_maintenance = { frame = [], registers = [] }
+player_in_game = { frame = [], registers = [] }
 player_in_science_age = { frame = [], registers = [] }
 player_is_enemy_unit = { frame = [], registers = [] }
 player_is_hostile_unit = { frame = [], registers = [] }
@@ -3577,6 +3582,7 @@ player_sees_tile = { frame = [], registers = [] }
 player_sell_improvement = { frame = [], registers = [] }
 player_set_capital = { frame = [], registers = [] }
 player_set_government = { frame = [], registers = [] }
+player_set_relation = { frame = [], registers = [] }
 player_set_research = { frame = [], registers = [] }
 player_set_science_age = { frame = [], registers = [] }
 player_set_treasury = { frame = [], registers = [] }
@@ -3922,6 +3928,7 @@ realloc = { frame = [], registers = [] }
 rebuild_trade_network = { frame = [], registers = [] }
 rect_contains = { frame = [], registers = [] }
 rect_deflate = { frame = [], registers = [] }
+rect_set = { frame = [], registers = [] }
 region_entry_clear = { frame = [], registers = [] }
 region_entry_construct = { frame = [], registers = [] }
 region_entry_delete = { frame = [], registers = [] }
@@ -4016,6 +4023,7 @@ right_click_menu_flip_scroll = { frame = [], registers = [] }
 right_click_menu_initialize = { frame = [], registers = [] }
 right_click_menu_part_delete = { frame = [], registers = [] }
 right_click_menu_wheel = { frame = [], registers = [] }
+ring_delete = { frame = [], registers = [] }
 ring_remove_at = { frame = [], registers = [] }
 round_button_sprites_destroy = { frame = [], registers = [] }
 round_button_sprites_initialize = { frame = [], registers = [] }
@@ -4731,6 +4739,7 @@ text_field_construct = { frame = [], registers = [] }
 text_field_create = { frame = [], registers = [] }
 text_field_delete = { frame = [], registers = [] }
 text_field_destroy = { frame = [], registers = [] }
+text_field_destruct = { frame = [], registers = [] }
 text_field_focus_next = { frame = [], registers = [] }
 text_field_focus_next_thunk = { frame = [], registers = [] }
 text_field_form_destruct = { frame = [], registers = [] }
@@ -5294,8 +5303,11 @@ unit_holders_at = { frame = [], registers = [] }
 unit_holders_toward = { frame = [], registers = [] }
 unit_hurry_production = { frame = [], registers = [] }
 unit_icon_index = { frame = [], registers = [] }
+unit_id_list_append = { frame = [], registers = [] }
+unit_id_list_delete = { frame = [], registers = [] }
 unit_id_list_insert = { frame = [], registers = [] }
 unit_id_list_insert_after = { frame = [], registers = [] }
+unit_id_node_delete = { frame = [], registers = [] }
 unit_ignores_movement_cost = { frame = [], registers = [] }
 unit_in_rebase_range = { frame = [], registers = [] }
 unit_init = { frame = [], registers = [] }

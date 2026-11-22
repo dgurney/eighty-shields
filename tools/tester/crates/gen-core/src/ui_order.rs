@@ -1237,6 +1237,7 @@ pub const UI_ORDER: &[&str] = &[
     "text-field-group-index",
     "edit-field-memory",
     "edit-field-made",
+    "edit-field-made-surface",
     "edit-field-parent",
     "edit-field-shown",
     "edit-field-defaults",

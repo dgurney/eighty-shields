@@ -94,7 +94,7 @@ CIV3_HAND_WRITTEN(advisor_draw);
 CIV3_HAND_WRITTEN(advisor_mouse_move);
 CIV3_HAND_WRITTEN(advisor_say_key);
 CIV3_HAND_WRITTEN(advisors_hover_tabs);
-CIV3_RECOMPILED(color_from_rgb);
+CIV3_HAND_WRITTEN(color_from_rgb);
 CIV3_HAND_WRITTEN(error_message);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(government_leader_title);

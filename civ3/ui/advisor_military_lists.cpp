@@ -11,7 +11,7 @@
 
 CIV3_HAND_WRITTEN(advisor_draw);
 CIV3_HAND_WRITTEN(military_advisor_arrange);
-CIV3_RECOMPILED(color_from_rgb);
+CIV3_HAND_WRITTEN(color_from_rgb);
 CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(opengl_init);
 CIV3_HAND_WRITTEN(play_sound_effect);

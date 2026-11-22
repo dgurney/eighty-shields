@@ -40,7 +40,7 @@ CIV3_HAND_WRITTEN(picker_field_close);
 CIV3_HAND_WRITTEN(picker_reset);
 CIV3_HAND_WRITTEN(picker_select);
 CIV3_HAND_WRITTEN(player_leader_name);
-CIV3_RECOMPILED(player_in_game);
+CIV3_HAND_WRITTEN(player_in_game);
 CIV3_HAND_WRITTEN(mp_layer_local_id);
 
 namespace civ3::ui {

@@ -75,7 +75,7 @@ CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(eh_vector_destructor_iterator);
-CIV3_RECOMPILED(rect_set);
+CIV3_HAND_WRITTEN(rect_set);
 
 namespace civ3::ui {
 

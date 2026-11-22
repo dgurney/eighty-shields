@@ -356,3 +356,50 @@ CIV3_ADAPTER(unit_set_leader_kind, civ3::units::set_leader_kind);
 CIV3_ADAPTER(unit_is_scientific_leader, civ3::units::is_scientific_leader);
 CIV3_ADAPTER(unit_id_list_insert_after, civ3::ui::unit_id_list_insert_after);
 CIV3_ADAPTER(unit_id_list_insert, civ3::ui::unit_id_list_insert);
+
+// Appends a node holding `id` to the tail of a UnitIdList (0x0047a780) and
+// returns its new count.
+CIV3_THISCALL(unit_id_list_append, 1) {
+	const UnitIdList list(c.mem, c.ecx);
+	const uint32_t at = civ3::direct<civ3::crt::operator_new>(c, sizeof(UnitIdNode::Layout)).addr;
+	if (at) {
+		const UnitIdNode n(c.mem, at);
+		n.vtable() = globals::unit_id_node_vtable;
+		n.id() = static_cast<int32_t>(A(0));
+		n.next() = 0;
+		n.prev() = 0;
+	}
+	if (const uint32_t last = list.last()) {
+		UnitIdNode(c.mem, last).next() = at;
+		UnitIdNode(c.mem, at).prev() = list.last();
+		list.last() = at;
+	} else {
+		list.first() = at;
+		list.last() = at;
+	}
+	return static_cast<uint32_t>(list.count() += 1);
+}
+
+// Scalar deleting destructors of a UnitIdNode (0x0047a7e0) and UnitIdList
+// (0x0047a800).
+CIV3_THISCALL(unit_id_node_delete, 1) {
+	const UnitIdNode node(c.mem, c.ecx);
+	node.vtable() = globals::unit_id_node_vtable;
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(node.addr));
+	return node.addr;
+}
+
+CIV3_THISCALL(unit_id_list_delete, 1) {
+	const UnitIdList list(c.mem, c.ecx);
+	list.vtable() = globals::unit_ids_vtable;
+	for (uint32_t cur = list.first(); cur;) {
+		const uint32_t next = UnitIdNode(c.mem, cur).next();
+		civ3::call_virtual(c, cur, 0, {1});
+		cur = next;
+	}
+	list.first() = 0;
+	list.last() = 0;
+	list.count() = 0;
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(list.addr));
+	return list.addr;
+}

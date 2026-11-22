@@ -10,7 +10,7 @@
 #include "platform/process.h"
 #include "platform/timer.h"
 
-CIV3_RECOMPILED(rect_set);
+CIV3_HAND_WRITTEN(rect_set);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(surface_reset_links);

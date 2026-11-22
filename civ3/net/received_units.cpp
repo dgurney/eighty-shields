@@ -15,7 +15,7 @@
 #include "civ3/net/senders.h"
 #include "civ3/ui/main_screen.h"
 
-CIV3_RECOMPILED(unit_id_list_append);
+CIV3_HAND_WRITTEN(unit_id_list_append);
 CIV3_HAND_WRITTEN(unit_opponent);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(clamp_int);

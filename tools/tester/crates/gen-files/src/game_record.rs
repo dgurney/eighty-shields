@@ -749,6 +749,24 @@ fn history_bytes(cx: &mut Cx) -> Result<Val, GenError> {
     Ok(Val::Int(a))
 }
 
+fn history_turn_value(cx: &mut Cx, edge: Option<usize>) -> Result<Val, GenError> {
+    let mut turn_data = Sparse::new(TURN_SIZE);
+    turn_data.put_u32(0, cx.places["history_turn_vtable"]);
+    let present = match edge {
+        Some(0) => 0usize,
+        Some(1) => 4,
+        Some(_) => 5,
+        None => cx.rng.choice(&[0, 4, 5]) as usize,
+    };
+    for k in 0..5 {
+        let a = if k < present { cx.lay.place(cx.rng, 16, 0)? } else { 0 };
+        turn_data.put_u32(0x14 + 4 * k, a);
+    }
+    let at = cx.lay.place(cx.rng, TURN_SIZE as i64, 0)?;
+    cx.st.write_sparse(at, &turn_data);
+    Ok(Val::Int(at))
+}
+
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     match k.base {
         "game-record" => game_value(cx, edge),
@@ -759,6 +777,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             None => cx.rng.randrange_to(65),
         })),
         "history-record" => history_value(cx, edge),
+        "history-turn" => history_turn_value(cx, edge),
         "plague-record" => plague_value(cx, edge),
         "plague-record-bytes" => plague_bytes(cx),
         _ => history_bytes(cx),
@@ -774,6 +793,7 @@ pub fn module() -> Module {
             KindDecl::new("game-kinds", 1),
             KindDecl::new("game-record-count", COUNT_EDGES.len() as i64),
             KindDecl::new("history-record", HISTORY_EDGES.len() as i64),
+            KindDecl::new("history-turn", 3),
             KindDecl::new("history-record-bytes", 1),
             KindDecl::new("plague-record", PLAGUE_EDGES.len() as i64).guests(VTABLE),
             KindDecl::new("plague-record-bytes", 1),
@@ -785,6 +805,7 @@ pub fn module() -> Module {
             "game-kinds",
             "game-record-count",
             "history-record",
+            "history-turn",
             "history-record-bytes",
             "plague-record",
             "plague-record-bytes",

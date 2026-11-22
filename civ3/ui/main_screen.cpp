@@ -43,7 +43,7 @@ CIV3_HAND_WRITTEN(main_screen_center_on);
 CIV3_HAND_WRITTEN(game_prepare_screens);
 CIV3_HAND_WRITTEN(pump_frame);
 CIV3_HAND_WRITTEN(animator_wait);
-CIV3_RECOMPILED(unit_id_list_append);
+CIV3_HAND_WRITTEN(unit_id_list_append);
 CIV3_HAND_WRITTEN(unit_id_list_insert);
 CIV3_HAND_WRITTEN(main_screen_mode_reset);
 CIV3_HAND_WRITTEN(main_screen_mode_cursor);

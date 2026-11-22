@@ -61,7 +61,7 @@ CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(qsort);
-CIV3_RECOMPILED(color_from_rgb);
+CIV3_HAND_WRITTEN(color_from_rgb);
 
 namespace civ3::hall_of_fame {
 

@@ -50,7 +50,7 @@ CIV3_HAND_WRITTEN(list_box_destruct);
 CIV3_HAND_WRITTEN(text_field_destroy);
 CIV3_HAND_WRITTEN(timer_destruct);
 CIV3_HAND_WRITTEN(sprite_release);
-CIV3_RECOMPILED(text_field_destruct);
+CIV3_HAND_WRITTEN(text_field_destruct);
 CIV3_HAND_WRITTEN(scroll_bar_destruct);
 CIV3_HAND_WRITTEN(message_log_begin_progress);
 CIV3_HAND_WRITTEN(message_log_progress);

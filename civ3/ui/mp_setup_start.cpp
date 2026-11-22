@@ -80,7 +80,6 @@ CIV3_HAND_WRITTEN(random_int);
 CIV3_HAND_WRITTEN(mp_layer_local_id);
 CIV3_HAND_WRITTEN(mp_message_send);
 CIV3_HAND_WRITTEN(mp_set_player_name);
-CIV3_RECOMPILED(player_in_game);
 CIV3_HAND_WRITTEN(mp_departures_handle);
 CIV3_HAND_WRITTEN(mp_host_poll);
 CIV3_HAND_WRITTEN(mp_game_poll);

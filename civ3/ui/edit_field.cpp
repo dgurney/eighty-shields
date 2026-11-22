@@ -3,6 +3,7 @@
 // its caret's blink; the group's fields' texts, limits and labels.
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
+#include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/text_field.h"
 
 #include <cstring>
@@ -103,6 +104,7 @@ CIV3_THISCALL(text_field_group_set_label, 2) {
 CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(scroll_bar_construct);
 CIV3_HAND_WRITTEN(timer_construct);
+CIV3_HAND_WRITTEN(timer_destruct);
 CIV3_HAND_WRITTEN(timer_reset);
 CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(window_create);
@@ -114,6 +116,8 @@ CIV3_HAND_WRITTEN(timer_stop);
 CIV3_HAND_WRITTEN(window_is_focused);
 CIV3_HAND_WRITTEN(window_focus_next);
 CIV3_HAND_WRITTEN(text_field_destroy);
+CIV3_HAND_WRITTEN(text_field_destruct);
+CIV3_HAND_WRITTEN(edit_field_delete);
 
 namespace {
 
@@ -250,4 +254,23 @@ CIV3_THISCALL(edit_field_focus_next, 0) {
 		}
 	}
 	return civ3::call_method(c, civ3_window_focus_next, from);
+}
+
+// The edit field's destructor (0x00483df0) and its scalar deleting destructors
+// for the window (0x00483f00) and surface (0x00483f20) vtables.
+CIV3_THISCALL(text_field_destruct, 0) {
+	const TextField self(c, c.ecx);
+	civ3::ui::set_form_vtables(c, self.addr, civ3::globals::edit_field_vtable, civ3::globals::edit_field_surface_vtable);
+	civ3::call_method(c, civ3_text_field_destroy, self.addr);
+	civ3::call_method(c, civ3_timer_destruct, self.blink_timer().addr);
+	civ3::ui::destruct_scroll_bar<true>(c, self.addr + TextField::scroll_at);
+	return civ3::call_method(c, civ3_form_destruct, self.addr);
+}
+
+CIV3_THISCALL(edit_field_delete, 1) {
+	return civ3::ui::delete_with(c, civ3_text_field_destruct, c.ecx, A(0));
+}
+
+CIV3_THISCALL(edit_field_surface_delete, 1) {
+	return civ3::call_method(c, civ3_edit_field_delete, c.ecx - TextField::surface_at, {A(0)});
 }
