@@ -70,6 +70,7 @@ enum class Result {
 	not_allowed,      // the host refused
 	session_full,     // the host has max_players already
 	other_build,      // the host runs another build (platform/host/net.h's identity)
+	uncompared_build, // both builds lack the inputs key, and a player doesn't allow that
 	cancelled,        // stopped before it ended
 };
 

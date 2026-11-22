@@ -49,6 +49,10 @@ struct NodeOptions {
 	// What arrives waits for take(): deterministic mode's.
 	bool gated = false;
 	host::net::Identity identity;
+	// Whether this player allows a game between two builds that can't be
+	// compared (platform/host/net.h's identity). [Network]
+	// AllowUncomparedBuilds in civ3remaster.ini.
+	bool allow_uncompared = false;
 	// The node's name in the log, for the tests' several nodes.
 	std::string name;
 };
@@ -69,7 +73,7 @@ struct Arrival {
 		info,         // player, info
 		description,  // description
 		join_request, // the host's: link, info, data, address
-		refused_peer, // the host's: identity (the other machine's)
+		refused_peer, // the host's: result, identity (the other machine's)
 		find_query,   // the host's: from, nonce, data
 		find_answer,  // nonce, description, data, address
 	};

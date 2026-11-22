@@ -35,14 +35,19 @@ void leave();
 bool wait_players(uint32_t players, uint64_t timeout_ms, std::string& error);
 
 // The build's identity: the protocol's version, the inputs key of the source
-// tree it was configured from (CMakeLists.txt, "The build's identity") and
-// the MD5s of the game binaries. A host refuses a machine with another, and
-// both players are told what differs. CIV3R_NET_BUILD_KEY, a test aid, puts
-// another inputs key in its place.
+// tree it was built from (CMakeLists.txt, "The build's identity") and the
+// MD5s of the game binaries. A host refuses a machine with another, and both
+// players are told what differs. A build whose key could not be taken (no
+// bash or git where it was built) has the key "unknown": two such builds
+// can't be told apart, so a host refuses one unless both players allow it
+// ([Network] AllowUncomparedBuilds in civ3remaster.ini). CIV3R_NET_BUILD_KEY,
+// a test aid, puts another inputs key in its place.
 struct Identity {
 	uint32_t protocol = 0;
 	std::string inputs_key, exe_md5, jgl_md5;
 	bool operator==(const Identity&) const = default;
+	// Whether the key names a source tree, so that two builds can be compared.
+	bool comparable() const;
 };
 Identity identity();
 // What differs between this build's identity, `mine`, and `other`'s, in

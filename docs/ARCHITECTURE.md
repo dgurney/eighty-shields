@@ -1371,12 +1371,16 @@ run on a thread of their own; what arrives reaches the game on its own thread
 through `net::dispatch()` in the message pump.
 
 A build's identity is the protocol's version, the gate's inputs key of the source
-tree it was configured from (`tools/hooks/inputs-tree.sh --worktree`, written at
-configure, so an edit doesn't configure again; the gate configures anew) and the
-MD5s of `Civ3Conquests.exe` and `jgl.dll`, and nothing of the host: players on
-other platforms and CPUs play together. A host's transport refuses a machine whose
-identity differs, and both players are told what differs in plain words (a message
-box, or the log in a scripted or headless run).
+tree it was built from (`tools/hooks/inputs-tree.sh --worktree`, taken by a step of
+every build, `cmake/BuildIdentity.cmake`, whose header changes only with the key)
+and the MD5s of `Civ3Conquests.exe` and `jgl.dll`, and nothing of the host: players
+on other platforms and CPUs play together. A host's transport refuses a machine
+whose identity differs, and both players are told what differs in plain words (a
+message box, or the log in a scripted or headless run). Where the key can't be
+taken (no bash or git, as on a Windows machine without Git for Windows) it is
+`unknown`, and two such builds can't be told apart: the host refuses one as well,
+saying so, unless both players set `AllowUncomparedBuilds=1` in `[Network]` of
+`civ3remaster.ini`.
 
 Every machine of a network game runs the whole game for itself from the host's
 seed, in lockstep (the steps of `0x00484260`, the desync check of `0x0046f020`), so

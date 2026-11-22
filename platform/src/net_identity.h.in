@@ -1,6 +1,7 @@
-// The build's identity for network sessions, written at configure
-// (CMakeLists.txt, "The build's identity"): the source tree's inputs key and
-// the MD5s of the game binaries that the build was made from.
+// The build's identity for network sessions, written by a step of every build
+// (CMakeLists.txt, "The build's identity"; cmake/BuildIdentity.cmake): the
+// source tree's inputs key, "unknown" where it could not be taken, and the
+// MD5s of the game binaries that the build was made from.
 #pragma once
 
 namespace platform::net::identity_of_build {

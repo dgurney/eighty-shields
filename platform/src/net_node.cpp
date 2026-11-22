@@ -6,6 +6,7 @@
 
 #include "net_identity.h"
 #include "platform/clock.h"
+#include "platform/host/config.h"
 #include "platform/host/rounds.h"
 #include "rc/log.h"
 #include "rc/runtime.h"
@@ -62,6 +63,10 @@ constexpr uint32_t kResendMs = 100, kGiveUpMs = 5000;
 constexpr uint32_t kLeaveMs = 3000;
 // How long a new host waits for the members to come back to it.
 constexpr uint32_t kRejoinMs = 15000;
+
+constexpr const char* kUncomparedAdvice =
+	"\nTo play anyway, both players set AllowUncomparedBuilds=1 in the [Network] section of civ3remaster.ini. If "
+	"the builds differ, the game can go out of step between the two machines.";
 
 uint32_t now_ms() {
 	using namespace std::chrono;
@@ -613,17 +618,24 @@ struct Transport {
 			// The identity first, which every version of the protocol reads.
 			a.identity = r.identity();
 			if (!r.ok || l->accepted) return;
-			if (a.identity != opt.identity) {
-				// The host's transport refuses another build at once: what the
-				// two would play would not be the same game.
+			// The host's transport refuses another build at once: what the two
+			// would play would not be the same game. Two builds without the
+			// inputs key may be different ones, which only both players'
+			// leave lets play.
+			const bool both_allow = r.u8() != 0 && opt.allow_uncompared;
+			const Result why = a.identity != opt.identity                       ? Result::other_build
+			                   : !a.identity.comparable() && !(r.ok && both_allow) ? Result::uncompared_build
+			                                                                        : Result::ok;
+			if (why != Result::ok) {
 				send(l, wire::Writer{}
 				            .u8(uint8_t(wire::Kind::refuse))
-				            .u32(uint32_t(Result::other_build))
+				            .u32(uint32_t(why))
 				            .bytes({})
 				            .identity(opt.identity)
 				            .b);
 				drop(l, false);
 				Arrival n{Arrival::Kind::refused_peer};
+				n.result = why;
 				n.identity = a.identity;
 				hand(std::move(n));
 				return;
@@ -991,12 +1003,19 @@ NodeOptions options_from_environment() {
 	if (const char* v = std::getenv("CIV3R_NET_TIMEOUT_MS"); v && *v) o.timeout_ms = static_cast<uint32_t>(std::strtoul(v, nullptr, 10));
 	o.gated = platform::clock::deterministic();
 	o.identity = host::net::identity();
+	o.allow_uncompared = platform::host::config().allow_uncompared_builds;
 	return o;
 }
 
 } // namespace platform::net
 
 namespace platform::host::net {
+
+bool Identity::comparable() const {
+	return !inputs_key.empty() && std::all_of(inputs_key.begin(), inputs_key.end(), [](char c) {
+		return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+	});
+}
 
 Identity identity() {
 	namespace id = platform::net::identity_of_build;
@@ -1018,9 +1037,15 @@ std::string identity_differences(const Identity& mine, const Identity& other, bo
 		              other.protocol, mine.protocol);
 		out += b;
 	}
-	if (other.inputs_key != mine.inputs_key) {
-		std::snprintf(b, sizeof b, "%s build was made from other source code (inputs key %s; this one's is %s).\n",
-		              whose, other.inputs_key.c_str(), mine.inputs_key.c_str());
+	if (other.inputs_key != mine.inputs_key || !mine.comparable()) {
+		if (other.comparable() && mine.comparable())
+			std::snprintf(b, sizeof b, "%s build was made from other source code (inputs key %s; this one's is %s).\n",
+			              whose, other.inputs_key.c_str(), mine.inputs_key.c_str());
+		else
+			std::snprintf(b, sizeof b,
+			              "%s build %s the source code it was made from, and this one %s, so they can't be compared "
+			              "(the inputs key is taken with bash and git as the build is made).\n",
+			              whose, other.comparable() ? "knows" : "doesn't know", mine.comparable() ? "does" : "doesn't");
 		out += b;
 	}
 	if (other.exe_md5 != mine.exe_md5) {
@@ -1208,6 +1233,7 @@ Result Node::join(const Address& at, const PlayerInfo& local, std::span<const ui
 	const auto message = wire::Writer{}
 	                         .u8(uint8_t(wire::Kind::join))
 	                         .identity(options_.identity)
+	                         .u8(options_.allow_uncompared)
 	                         .info(local_info_)
 	                         .bytes(data)
 	                         .b;
@@ -1596,13 +1622,19 @@ void Node::act(Arrival& a) {
 	case K::refused: {
 		if (role_ != Role::joining) return;
 		role_ = Role::none;
-		if (a.result == Result::other_build) {
+		if (a.result == Result::other_build || a.result == Result::uncompared_build) {
 			const std::string why = host::net::identity_differences(options_.identity, a.identity, true);
 			if (std::find(told_.begin(), told_.end(), a.identity) == told_.end()) {
 				told_.push_back(a.identity);
-				tell_player("Civ3 Remaster: another build",
-				            "This game's host runs another build of Civ3 Remaster, so this one can't join it.\n\n" + why +
-				                "\nBoth players need the same build, made from the same source code and game files.");
+				if (a.result == Result::uncompared_build)
+					tell_player("Civ3 Remaster: builds that can't be compared",
+					            "This game's host turned this player away: neither build knows the source code it was "
+					            "made from, so they may be different builds.\n\n" +
+					                why + kUncomparedAdvice);
+				else
+					tell_player("Civ3 Remaster: another build",
+					            "This game's host runs another build of Civ3 Remaster, so this one can't join it.\n\n" +
+					                why + "\nBoth players need the same build, made from the same source code and game files.");
 			}
 		}
 		Event e{Event::Kind::join_result};
@@ -1712,10 +1744,16 @@ void Node::act_as_host(Arrival& a) {
 			return;
 		}
 		told_.push_back(a.identity);
-		tell_player("Civ3 Remaster: another build",
-		            "A player with another build of Civ3 Remaster tried to join this game and was turned away.\n\n" +
-		                host::net::identity_differences(options_.identity, a.identity, false) +
-		                "\nBoth players need the same build, made from the same source code and game files.");
+		const std::string why = host::net::identity_differences(options_.identity, a.identity, false);
+		if (a.result == Result::uncompared_build)
+			tell_player("Civ3 Remaster: builds that can't be compared",
+			            "A player tried to join this game and was turned away: neither build knows the source code it "
+			            "was made from, so they may be different builds.\n\n" +
+			                why + kUncomparedAdvice);
+		else
+			tell_player("Civ3 Remaster: another build",
+			            "A player with another build of Civ3 Remaster tried to join this game and was turned away.\n\n" +
+			                why + "\nBoth players need the same build, made from the same source code and game files.");
 		return;
 	}
 	if (a.kind == K::find_query) {

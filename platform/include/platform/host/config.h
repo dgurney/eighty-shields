@@ -1,5 +1,6 @@
 // Remaster settings (civ3remaster.ini next to the executable). These only
-// affect the platform layer (display, audio, input); game rules are untouched.
+// affect the platform layer (display, audio, input, network); game rules are
+// untouched.
 #pragma once
 
 #include <cstdint>
@@ -43,6 +44,9 @@ struct Config {
 	bool force_keep_res = true;
 	// Audio
 	float master_volume = 1.0f;
+	// Network: whether this player plays with a build that can't be compared
+	// with its own (platform/host/net.h's identity).
+	bool allow_uncompared_builds = false;
 	// Debugging
 	bool skip_intro = false;
 	// Full-window blits per second the game is charged for (docs/presentation.md).

@@ -62,30 +62,39 @@ if(NOT exe_md5 STREQUAL known_md5)
 endif()
 
 # The build's identity, which a network session's peers compare (#88): the
-# gate's inputs key of the source tree as it is configured
-# (tools/hooks/inputs-tree.sh --worktree: the same for a commit, a checkout
-# with its content uncommitted and a copy without git), and the MD5s of the
-# game binaries. A build keeps the key of its configure, so that an edit
-# doesn't configure again; the gate configures anew for every run. Nothing of
-# the host is in it: players on other platforms play together.
+# gate's inputs key of the source tree (tools/hooks/inputs-tree.sh --worktree:
+# the same for a commit, a checkout with its content uncommitted and a copy
+# without git), and the MD5s of the game binaries. The key is taken by a step
+# of every build (cmake/BuildIdentity.cmake), so that a build edited without
+# configuring again carries its own; the header changes only with it. Where
+# bash or git is missing the key is "unknown", and a session refuses two such
+# builds unless both players allow them (platform/src/net_node.cpp). Nothing
+# of the host is in it: players on other platforms play together.
 file(MD5 "${CIV3_JGL}" jgl_md5)
 find_program(CIV3_IDENTITY_BASH bash HINTS "$ENV{ProgramFiles}/Git/bin")
 mark_as_advanced(CIV3_IDENTITY_BASH)
-set(civ3_inputs_key "")
-if(CIV3_IDENTITY_BASH)
-	execute_process(COMMAND "${CIV3_IDENTITY_BASH}" "${CMAKE_SOURCE_DIR}/tools/hooks/inputs-tree.sh" --worktree "${CMAKE_SOURCE_DIR}"
-		OUTPUT_VARIABLE civ3_inputs_key RESULT_VARIABLE inputs_result ERROR_VARIABLE inputs_error
-		OUTPUT_STRIP_TRAILING_WHITESPACE)
-	if(NOT inputs_result EQUAL 0)
-		set(civ3_inputs_key "")
+# A build directory in the source tree that git doesn't ignore is part of the
+# key, which each build's own output would then change.
+file(RELATIVE_PATH binary_in_source "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}")
+find_program(CIV3_IDENTITY_GIT git)
+mark_as_advanced(CIV3_IDENTITY_GIT)
+if(CIV3_IDENTITY_GIT AND NOT binary_in_source MATCHES "^\\.\\." AND NOT IS_ABSOLUTE "${binary_in_source}"
+		AND EXISTS "${CMAKE_SOURCE_DIR}/.git")
+	execute_process(COMMAND "${CIV3_IDENTITY_GIT}" -C "${CMAKE_SOURCE_DIR}" check-ignore -q "${binary_in_source}/"
+		RESULT_VARIABLE binary_ignored OUTPUT_QUIET ERROR_QUIET)
+	if(NOT binary_ignored EQUAL 0)
+		message(WARNING "The build directory ${CMAKE_BINARY_DIR} is in the source tree and not ignored by git: "
+			"every build changes the build's inputs key (use a build*/ directory)")
 	endif()
 endif()
-if(NOT civ3_inputs_key MATCHES "^[0-9a-f]+$")
-	message(WARNING "The source tree's inputs key (tools/hooks/inputs-tree.sh, which needs bash and git) "
-		"could not be taken (${inputs_error}): network games accept only peers whose build lacks it too")
-	set(civ3_inputs_key "unknown")
-endif()
-configure_file(platform/src/net_identity.h.in "${CMAKE_BINARY_DIR}/generated/net_identity.h" @ONLY)
+set(CIV3_IDENTITY_HEADER "${CMAKE_BINARY_DIR}/generated/net_identity.h")
+add_custom_target(build_identity
+	COMMAND "${CMAKE_COMMAND}" "-DBASH=${CIV3_IDENTITY_BASH}" "-DSOURCE=${CMAKE_SOURCE_DIR}"
+		"-DTEMPLATE=${CMAKE_SOURCE_DIR}/platform/src/net_identity.h.in" "-DOUT=${CIV3_IDENTITY_HEADER}"
+		"-DEXE_MD5=${exe_md5}" "-DJGL_MD5=${jgl_md5}" -P "${CMAKE_SOURCE_DIR}/cmake/BuildIdentity.cmake"
+	BYPRODUCTS "${CIV3_IDENTITY_HEADER}"
+	COMMENT "The build's identity"
+	VERBATIM)
 
 # What builds share, in the user's cache: FFmpeg (cmake/FFmpeg.cmake), kept
 # by what it is made from, so that other build directories and checkouts take
@@ -516,8 +525,9 @@ if(IOS)
 endif()
 target_include_directories(platform PUBLIC platform/include)
 target_link_libraries(platform PUBLIC rcruntime SDL3::SDL3 PRIVATE tlsf miniaudio ffmpeg Freetype::Freetype Threads::Threads enet)
-# The build's identity (net_identity.h), written at configure.
+# The build's identity (net_identity.h), written by a step of every build.
 target_include_directories(platform PRIVATE "${CMAKE_BINARY_DIR}/generated")
+add_dependencies(platform build_identity)
 target_compile_options(platform PRIVATE ${CIV3_WARNINGS})
 
 file(GLOB HLE_SOURCES CONFIGURE_DEPENDS hle/src/*.cpp)

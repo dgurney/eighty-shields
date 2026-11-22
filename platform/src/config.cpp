@@ -79,6 +79,12 @@ FramesInFlight=3
 ; 0 to 1.
 MasterVolume=1.0
 
+[Network]
+; Play LAN and Direct IP games with builds made where their source code could
+; not be identified (without bash or git), which can't be told apart from
+; other builds. Both players must allow it.
+AllowUncomparedBuilds=0
+
 [Debug]
 ; Skip the intro movie.
 SkipIntro=0
@@ -120,7 +126,8 @@ void load_settings(const std::string& path) {
 		const auto bad = [&](const std::string& what) { errors.push_back(path + ":" + std::to_string(n) + ": " + what); };
 		if (line[0] == '[') {
 			section = lower(line.substr(1, line.find(']') - 1));
-			if (section != "display" && section != "presentation" && section != "audio" && section != "debug")
+			if (section != "display" && section != "presentation" && section != "audio" && section != "network" &&
+			    section != "debug")
 				bad("unknown section [" + section + "]");
 			continue;
 		}
@@ -193,6 +200,9 @@ void load_settings(const std::string& path) {
 		} else if (section == "audio") {
 			if (key == "mastervolume") number(c.master_volume, 0, 1);
 			else bad("unknown setting " + key + " in [Audio]");
+		} else if (section == "network") {
+			if (key == "allowuncomparedbuilds") boolean(c.allow_uncompared_builds);
+			else bad("unknown setting " + key + " in [Network]");
 		} else if (section == "debug") {
 			if (key == "skipintro") boolean(c.skip_intro);
 			else if (key == "updaterate") integer(c.update_rate, 60, 120);

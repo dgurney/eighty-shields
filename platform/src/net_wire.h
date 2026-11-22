@@ -16,11 +16,11 @@ namespace platform::net::wire {
 // The protocol's version, which peers compare (platform/host/net.h's
 // identity). Raise it with any change to what this file encodes or to what a
 // packet means.
-inline constexpr uint32_t kProtocol = 1;
+inline constexpr uint32_t kProtocol = 2;
 
 // On a session's link, ENet's reliable sequenced channel 0.
 enum class Kind : uint8_t {
-	join = 1,  // joiner to host: identity, info, data
+	join = 1,  // joiner to host: identity, allows uncompared builds, info, data
 	welcome,   // host to joiner: you, host, next id, description, members, reply
 	refuse,    // host to joiner: result, reply, identity
 	joined,    // host to members: member

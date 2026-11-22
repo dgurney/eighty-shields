@@ -80,7 +80,7 @@ static std::string g_lan;
 struct Machine {
 	Recorder r;
 	Node node;
-	Machine(const char* name, uint16_t base, hn::Identity id = hn::identity(), bool gated = true)
+	Machine(const char* name, uint16_t base, hn::Identity id = hn::identity(), bool gated = true, bool allow = false)
 		: node([&] {
 			  NodeOptions o;
 			  o.port_base = base;
@@ -88,6 +88,7 @@ struct Machine {
 			  o.timeout_ms = 500;
 			  o.gated = gated;
 			  o.identity = id;
+			  o.allow_uncompared = allow;
 			  o.name = name;
 			  return o;
 		  }()) {
@@ -406,7 +407,56 @@ static void refusals() {
 	admit(f, e, u"Eve");
 	CHECK(e.r.last(Event::Kind::join_result)->result == Result::other_build && e.node.told().size() == 1);
 	CHECK(f.node.told().size() == 1);
-	CHECK(hn::identity_differences(hn::identity(), hn::identity(), true).empty());
+	CHECK(hn::identity_differences(other, other, true).empty());
+}
+
+// Builds whose inputs key could not be taken (no bash or git where they were
+// made) can't be told apart: a host refuses one unless both players allow it,
+// and both are told why.
+static void uncompared() {
+	hn::Identity unknown = hn::identity();
+	unknown.inputs_key = "unknown";
+	CHECK(!unknown.comparable() && hn::identity().comparable());
+	{
+		Machine h("uncompared host", 47740, unknown), j("uncompared joiner", 47760, unknown);
+		CHECK(h.node.host(game("Game"), named(u"Hana")) == Result::ok);
+		admit(h, j, u"Jo");
+		CHECK(j.r.last(Event::Kind::join_result) &&
+		      j.r.last(Event::Kind::join_result)->result == Result::uncompared_build);
+		CHECK(h.node.players().size() == 1 && h.r.join_data.empty());
+		const auto said_j = j.node.told(), said_h = h.node.told();
+		CHECK(said_j.size() == 1 && said_j[0].find("can't be compared") != std::string::npos &&
+		      said_j[0].find("AllowUncomparedBuilds=1") != std::string::npos);
+		CHECK(said_h.size() == 1 && said_h[0].find("turned away") != std::string::npos &&
+		      said_h[0].find("AllowUncomparedBuilds=1") != std::string::npos);
+	}
+	{
+		// The host allows it, the joiner doesn't: refused all the same.
+		Machine h("allowing host", 47780, unknown, true, true), j("unwilling joiner", 47800, unknown);
+		CHECK(h.node.host(game("Game"), named(u"Hana")) == Result::ok);
+		admit(h, j, u"Jo");
+		CHECK(j.r.last(Event::Kind::join_result) &&
+		      j.r.last(Event::Kind::join_result)->result == Result::uncompared_build);
+		CHECK(h.node.players().size() == 1);
+	}
+	{
+		// Both allow it.
+		Machine h("allowing host", 47820, unknown, true, true), j("allowing joiner", 47840, unknown, true, true);
+		CHECK(h.node.host(game("Game"), named(u"Hana")) == Result::ok);
+		admit(h, j, u"Jo");
+		CHECK(j.r.last(Event::Kind::join_result) && j.r.last(Event::Kind::join_result)->result == Result::ok);
+		CHECK(h.node.players().size() == 2 && h.r.join_data.size() == 1);
+	}
+	{
+		// A build with the key and one without are other builds, allowed or not.
+		Machine h("keyed host", 47860, hn::identity(), true, true), j("unkeyed joiner", 47880, unknown, true, true);
+		CHECK(h.node.host(game("Game"), named(u"Hana")) == Result::ok);
+		admit(h, j, u"Jo");
+		CHECK(j.r.last(Event::Kind::join_result) && j.r.last(Event::Kind::join_result)->result == Result::other_build);
+		const auto said = j.node.told();
+		CHECK(said.size() == 1 && said[0].find("knows the source code it was made from, and this one doesn't") !=
+		                              std::string::npos);
+	}
 }
 
 static void migration() {
@@ -557,6 +607,7 @@ int main() {
 	join_fails();
 	session();
 	refusals();
+	uncompared();
 	migration();
 	finding();
 	ungated();

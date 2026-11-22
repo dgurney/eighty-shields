@@ -449,7 +449,8 @@ uint32_t hresult(net::Result r) {
 	case net::Result::no_response: return DPNERR_NORESPONSE;
 	case net::Result::not_allowed: return DPNERR_NOTALLOWED;
 	case net::Result::session_full: return DPNERR_SESSIONFULL;
-	case net::Result::other_build: return DPNERR_HOSTREJECTEDCONNECTION;
+	case net::Result::other_build:
+	case net::Result::uncompared_build: return DPNERR_HOSTREJECTEDCONNECTION;
 	case net::Result::cancelled: return DPNERR_USERCANCEL;
 	}
 	return DPNERR_NOCONNECTION;
