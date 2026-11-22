@@ -451,6 +451,16 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the tiled background of a screen past the six: the form's current screen (0x2510) is set only to 0 (0x0049df72, 0x004fb912), to 4 (0x0051fda8), to F1 to F6's and a tab's 0 to 5 (0x0049d330, 0x0049d640), and to advisors_open's argument, which every call passes as 0 to 5 (0x004e0a96 to 0x004e0b1d, constants; 0x00555d91, a stored index it tests below 6)",
     },
     Unreachable {
+        name: "mp_session_add_line",
+        blocks: &[0x004914c4, 0x004914f8, 0x0049151f, 0x00491528, 0x00491530],
+        reason: "the signed modulo's fix-ups of a negative and the drop of the first line where 0x100 or more are shown: the ring's next and first lines are only the staging screen's reset's (0x00486153, 0x00486159) and this function's own, modulo 0x100 (0x004914bd, 0x004914d1), so the next plus one is never negative and the lines shown, (next - first + 0x100) modulo 0x100 (0x004914ec), are 0 to 0xff, below 0x100 (0x00491517)",
+    },
+    Unreachable {
+        name: "mp_records_take_leaders",
+        blocks: &[0x00493e48, 0x00493e52],
+        reason: "the second and later characters' compare of a leader's name with str_none, which is empty (0x0073da38, a NUL): a name whose first character is the NUL equals it at once (0x00493e44, 0x00493e46 jumps past), and any other differs at its first (0x00493e40, 0x00493e42), so the loop never reaches its second character",
+    },
+    Unreachable {
         name: "mp_request_end",
         blocks: &[0x00475ee5, 0x00475ef4],
         reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x6b (0x00475ecc), past the switch's range check (0x6b - 9 > 0x4b at 0x00475ee0), so the jump is always taken",

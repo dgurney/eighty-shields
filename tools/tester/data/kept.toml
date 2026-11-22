@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "851d3a137849c06a1886936967c02cc6aca34f217d15c3b50667fbd281cb7d9d" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "be95518ca069a883b251dab8bcc95f2d6e49a257be7c7baa515560c98d31ebe1" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -1249,6 +1249,7 @@ dotted_hline16 = { frame = [], registers = [] }
 dotted_hline8 = { frame = [], registers = [] }
 dotted_vline16 = { frame = [], registers = [] }
 dotted_vline8 = { frame = [], registers = [] }
+dplay_cancel_connect = { frame = [], registers = [] }
 drop_list_chosen = { frame = [], registers = [] }
 drop_list_delete = { frame = [], registers = [] }
 drop_list_destruct = { frame = [], registers = [] }
@@ -2682,6 +2683,8 @@ movie_player_delete = { frame = [], registers = [] }
 movie_player_destruct = { frame = [], registers = [] }
 movie_player_frame = { frame = [], registers = [] }
 movie_player_play = { frame = [], registers = [] }
+mp_apply_resynch = { frame = [], registers = [] }
+mp_connect_direct = { frame = [], registers = [] }
 mp_join_initialize = { frame = [], registers = [] }
 mp_message_make = { frame = [], registers = [] }
 mp_receive_abandon_city = { frame = [], registers = [] }
@@ -2704,7 +2707,10 @@ mp_receive_rate_change = { frame = [], registers = [] }
 mp_receive_rebase = { frame = [], registers = [] }
 mp_receive_request_end = { frame = [], registers = [] }
 mp_receive_research = { frame = [], registers = [] }
+mp_receive_rules_file = { frame = [], registers = [] }
 mp_receive_run_game = { frame = [], registers = [] }
+mp_receive_save_file = { frame = [], registers = [] }
+mp_receive_scenario_file = { frame = [], registers = [] }
 mp_receive_specialist_type = { frame = [], registers = [] }
 mp_receive_unit = { frame = [], registers = [] }
 mp_receive_unit_command = { frame = [], registers = [] }
@@ -2714,20 +2720,42 @@ mp_receive_unit_status = { frame = [], registers = [] }
 mp_receive_unit_target = { frame = [], registers = [] }
 mp_receive_unit_wake = { frame = [], registers = [] }
 mp_receive_wake_transported = { frame = [], registers = [] }
+mp_records_take_leaders = { frame = [], registers = [] }
+mp_records_take_save_players = { frame = [], registers = [] }
 mp_request_end = { frame = [], registers = [] }
+mp_restart = { frame = [], registers = [] }
 mp_send_accept_deal = { frame = [], registers = [] }
 mp_send_alliance_peace = { frame = [], registers = [] }
 mp_send_bounce_trespassers = { frame = [], registers = [] }
 mp_send_clear_deal = { frame = [], registers = [] }
 mp_send_clear_queue = { frame = [], registers = [] }
+mp_send_game_setup = { frame = [], registers = [] }
 mp_send_goals = { frame = [], registers = [] }
 mp_send_hurry = { frame = [], registers = [] }
 mp_send_offer = { frame = [], registers = [] }
 mp_send_palace = { frame = [], registers = [] }
+mp_send_player = { frame = [], registers = [] }
+mp_send_records = { frame = [], registers = [] }
+mp_send_rules_file = { frame = [], registers = [] }
+mp_send_save_file = { frame = [], registers = [] }
+mp_send_scenario_file = { frame = [], registers = [] }
 mp_send_sell_improvement = { frame = [], registers = [] }
 mp_send_spaceship_choice = { frame = [], registers = [] }
 mp_send_unit_name = { frame = [], registers = [] }
 mp_send_work_tile = { frame = [], registers = [] }
+mp_session_add_line = { frame = [], registers = [] }
+mp_session_add_player = { frame = [], registers = [] }
+mp_session_handle = { frame = [], registers = [] }
+mp_session_make_speed_picker = { frame = [], registers = [] }
+mp_session_player_left = { frame = [], registers = [] }
+mp_session_poll = { frame = [], registers = [] }
+mp_session_remove_player = { frame = [], registers = [] }
+mp_session_send_chat = { frame = [], registers = [] }
+mp_session_take_leader_civs = { frame = [], registers = [] }
+mp_setup_start_game = { frame = [], registers = [] }
+mp_setup_take_difficulty = { frame = [], registers = [] }
+mp_setup_take_game_rules = { frame = [], registers = [] }
+mp_setup_take_rules_flags = { frame = [], registers = [] }
 name_item_delete = { frame = [], registers = [] }
 name_list_add = { frame = [], registers = [] }
 name_list_add_first = { frame = [], registers = [] }
@@ -3642,6 +3670,7 @@ scenario_construct = { frame = [], registers = [] }
 scenario_delete = { frame = [], registers = [] }
 scenario_destruct = { frame = [], registers = [] }
 scenario_file_adler32 = { frame = [], registers = [] }
+scenario_file_is_tournament = { frame = [], registers = [] }
 scenario_find_folder = { frame = [], registers = [] }
 scenario_find_lowest_culture_ratio = { frame = [], registers = [] }
 scenario_icon_bic_destroy = { frame = [], registers = [] }
@@ -3663,6 +3692,7 @@ scenario_load_default = { frame = [], registers = [] }
 scenario_load_file = { frame = [], registers = [] }
 scenario_load_from_stream = { frame = [], registers = [] }
 scenario_load_sequence = { frame = [], registers = [] }
+scenario_load_temp = { frame = [], registers = [] }
 scenario_pane_bottom_destroy = { frame = [], registers = [] }
 scenario_pane_bottom_initialize = { frame = [], registers = [] }
 scenario_pane_bottom_left_destroy = { frame = [], registers = [] }
@@ -3760,6 +3790,7 @@ scenario_write_game_setup = { frame = [], registers = [] }
 scenario_write_leaders = { frame = [], registers = [] }
 scenario_write_start_locations = { frame = [], registers = [] }
 scenario_write_techs = { frame = [], registers = [] }
+scenario_write_temp = { frame = [], registers = [] }
 scenario_write_terrains = { frame = [], registers = [] }
 scenario_write_tiles = { frame = [], registers = [] }
 scenario_write_units = { frame = [], registers = [] }
@@ -3827,6 +3858,7 @@ search_path_fopen = { frame = [], registers = [] }
 search_path_set_folder = { frame = [], registers = [] }
 section_mask_set_all = { frame = [], registers = [] }
 serialize_game_data = { frame = [], registers = [] }
+setup_records_copy = { frame = [], registers = [] }
 shade_tables_make = { frame = [], registers = [] }
 sight_building_sees_tile = { frame = [], registers = [] }
 sight_clear_radar_cover = { frame = [], registers = [] }

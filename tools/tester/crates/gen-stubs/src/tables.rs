@@ -182,6 +182,7 @@ impl Tables {
         self.join_test_imports(&mut c, "ui.credits_draw");
         self.join_callbacks(&mut c, "ui.diplomacy_draw");
         self.join_callbacks(&mut c, "ui.engine_control_parts");
+        self.join_callbacks(&mut c, "ui.mp_setup");
         // jgl.dll's window, its procedure, pumps, display modes, Present and fonts
         // (crates/gen-jgl/src/win32.rs): the Win32 functions they call, and the
         // methods of the exe's objects they call through vtables.

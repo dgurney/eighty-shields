@@ -29,6 +29,138 @@
 
 # Network games: the sends of a move to the other players.
 
+# The network game's setup and its files (#238, civ3/net/): the staging screen's code and
+# the setup's messages and transfers, which only a network game's session runs.
+
+[mp_restart]
+why = "the network object reset for a resynchronisation's saved game: mp_apply_resynch (0x00478eb0) calls it, which only the network game's poll calls for a received message of kind 0x54 (0x0046909b); no session plays a network game"
+evidence = [0x00478f4d]
+
+[mp_apply_resynch]
+why = "the handler of a received resynchronisation's saved game (kind 0x54), which only the network game's poll of received messages calls (0x0046909b, 0x00468b70); no session plays a network game"
+evidence = [0x0046909b]
+
+[mp_connect_direct]
+why = "a Direct IP session's join: the lobby (0x00483960) and the staging screen's run (0x00485d30) call it for a join by address, and it calls itself to try again; no session plays a network game"
+evidence = [0x0047af67, 0x00483b1a, 0x00486277]
+
+[mp_session_make_speed_picker]
+why = "the staging screen's picker of the game's speed: the setup screen (0x00484dc0, 0x0048fc80) and the setup's handler (0x00490400) call it; no session plays a network game"
+evidence = [0x004856f0, 0x0048fcbc, 0x0049080d]
+
+[mp_session_poll]
+why = "the staging screen's poll: game_popup_poll calls it (0x0049f49d) only where no game runs and the staging screen is shown (window_shown of mp_session), which only a network game's setup shows; no session plays a network game"
+evidence = [0x0049f49d, 0x00667658]
+
+[mp_setup_start_game]
+why = "the game's start from the network game's setup: the staging screen's run (0x0048bdf0, a vtable's slot) calls it once the countdown ends; no session plays a network game"
+evidence = [0x0048ce5e]
+
+[mp_send_records]
+why = "the records sent to the machines of a network game's session: the staging screen's poll calls it (0x0048ba36); no session plays a network game"
+evidence = [0x0048ba36]
+
+[mp_send_game_setup]
+why = "the host's setup sent to the machines of a network game's session: the staging screen's poll and run, the records' send and the Load command of a network game's host (load_game_dialog, 0x005931a7, where is_multiplayer, 0x00499fe0, says the game is one) call it; no session plays a network game"
+evidence = [0x0048b97f, 0x0048cc13, 0x0048f82a, 0x005931a7]
+
+[mp_send_player]
+why = "a record sent to the machines of a network game's session: the setup screen, the staging screen's poll and run and the setup's handler call it; no session plays a network game"
+evidence = [0x00485480, 0x0048b93a, 0x0048c101, 0x0049050e, 0x00490ec1, 0x0049138d]
+
+[mp_session_handle]
+why = "the handler of the setup's messages: the staging screen's poll calls it (0x0048bad4) for a setup message that came; no session plays a network game"
+evidence = [0x0048bad4]
+
+[mp_session_add_line]
+why = "a line of the staging screen's log: the setup screen, the staging screen's poll, run and handler, the players' joining and leaving and the files' arrival call it; no session plays a network game"
+evidence = [0x0048545d, 0x0048557a, 0x0048bc33, 0x0048bd18, 0x0048cd8b, 0x0048cdf1, 0x00490bb6, 0x00490c1c, 0x00490c89, 0x00491a0b, 0x00491d70, 0x0049380d, 0x004938a7, 0x00493a05, 0x00493c40]
+
+[mp_session_remove_player]
+why = "a slot emptied as its machine leaves a network game's session: the setup's handler (0x00490ccd) and the network layer's handler of a player's destruction (0x00495e64) call it; no session plays a network game"
+evidence = [0x00490ccd, 0x00495e64]
+
+[mp_session_add_player]
+why = "a machine joining a network game's session: the network layer's handler of a player's creation calls it (0x0047b2ef); no session plays a network game"
+evidence = [0x0047b2ef]
+
+[mp_session_player_left]
+why = "a machine leaving a network game's session: the staging screen's code and the setup's handler call it; no session plays a network game"
+evidence = [0x0048b797, 0x0049087b, 0x00492a3b, 0x00492b1e]
+
+[mp_session_send_chat]
+why = "the staging screen's chat: its input handler calls it (0x0048b7c3); no session plays a network game"
+evidence = [0x0048b7c3]
+
+[mp_send_save_file]
+why = "the setup's saved game sent to a machine that lacks it: the setup's handler calls it (0x0049132b) for a machine's answer (kind 0x70); no session plays a network game"
+evidence = [0x0049132b]
+
+[mp_send_rules_file]
+why = "the rules sent to a machine that joined a network game's session: the records' send calls it (0x0048f8f5); no session plays a network game"
+evidence = [0x0048f8f5]
+
+[mp_send_scenario_file]
+why = "the scenario sent to a machine of a network game's session: the staging screen's poll, the records' send and the setup screen call it; no session plays a network game"
+evidence = [0x0048b955, 0x0048f91e, 0x00493bb4]
+
+[mp_receive_rules_file]
+why = "the host's rules received: the setup's handler calls it (0x00490cff) for kind 0x4c; no session plays a network game"
+evidence = [0x00490cff]
+
+[mp_receive_scenario_file]
+why = "the host's scenario received: the setup's handler calls it (0x00490eda) for kind 0x4d; no session plays a network game"
+evidence = [0x00490eda]
+
+[mp_receive_save_file]
+why = "the host's saved game received: the setup's handler calls it (0x00490fcb) for kind 6; no session plays a network game"
+evidence = [0x00490fcb]
+
+[mp_records_take_leaders]
+why = "the scenario's leaders taken into a network game's records: the setup screen and the setup's handler call it; no session plays a network game"
+evidence = [0x00484f07, 0x0048504b, 0x00485152, 0x00485215, 0x00490d29, 0x00490efd]
+
+[mp_session_take_leader_civs]
+why = "the leaders' civilizations taken into a network game's slots: the setup screen and the setup's handler call it; no session plays a network game"
+evidence = [0x00484f11, 0x00485055, 0x0048515c, 0x0048521f, 0x004857a6, 0x00490d30, 0x00490f04]
+
+[mp_setup_take_game_rules]
+why = "the GAME record's limits taken into a network game's setup: the setup screen and the setup's handler call it; no session plays a network game"
+evidence = [0x00484f25, 0x00485069, 0x00485170, 0x00485233, 0x004857cf, 0x00490d3e, 0x00490f2a]
+
+[mp_setup_take_rules_flags]
+why = "the GAME record's rules taken into a network game's setup: the setup screen and the setup's handler call it; no session plays a network game"
+evidence = [0x00484f2f, 0x00485073, 0x0048517a, 0x0048523d, 0x004857d9, 0x00490d45, 0x00490f31]
+
+[mp_setup_take_difficulty]
+why = "the human leader's difficulty taken into a network game's setup: the setup screen and the setup's handler call it; no session plays a network game"
+evidence = [0x00484f1b, 0x0048505f, 0x00485166, 0x00485229, 0x00490d37]
+
+[mp_records_take_save_players]
+why = "a saved game's players taken into a network game's records: the setup screen and the setup's handler call it; no session plays a network game"
+evidence = [0x004853fb, 0x00490fd9, 0x0049121b]
+
+[setup_records_copy]
+why = "a record copied out of a network game's message of records: the setup's handler calls it (0x004910eb) for kind 0x6a; no session plays a network game"
+evidence = [0x004910eb]
+
+[scenario_file_is_tournament]
+why = "the check of a network game's scenario: the setup's handler calls it (0x004906bc) for a setup of kind 3; no session plays a network game"
+evidence = [0x004906bc]
+
+[dplay_cancel_connect]
+why = "the peer's connect cancelled: the Direct IP joins (mp_connect_direct, 0x0047aea0, and 0x0047afa0) call it where their connect's popup ended without a connection; no session plays a network game"
+evidence = [0x0047af5b, 0x0047af83, 0x0047b011, 0x0047b032]
+
+[scenario_write_temp]
+why = "the rules kept around a resynchronisation's load: mp_apply_resynch calls it (0x00478f07); no session plays a network game"
+evidence = [0x00478f07]
+
+[scenario_load_temp]
+why = "the rules loaded back after a resynchronisation's load: mp_apply_resynch calls it (0x00478f8b); no session plays a network game"
+evidence = [0x00478f8b]
+
+
 [unit_set_network_ready]
 why = "the unit's readiness in a network game: fighter_fight calls it only in a network game's battle (is_multiplayer, 0x00499fe0: its battles of a player's own units, its rounds and its deaths, fight.cpp), unit_attack only in one (unit_move.cpp's attack, 0x005b62ef), and the rest are the network layer's handlers of the other players' messages (0x00469b70, 0x00478ac0, 0x0047a440); no session plays a network game"
 evidence = [0x00469f32, 0x00469f51, 0x0046a072, 0x0046a083, 0x0046a0b6, 0x0046a0f1, 0x00478b1e, 0x0047a49e, 0x004a566e, 0x004a5921, 0x004a592b, 0x004a5f54, 0x004a5f5e, 0x004a6676, 0x004a6680, 0x004a69eb, 0x004a69f5, 0x004a716a, 0x004a7174, 0x005b62ef, 0x00499fe0]

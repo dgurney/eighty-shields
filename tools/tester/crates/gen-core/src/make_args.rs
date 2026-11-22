@@ -43,8 +43,9 @@ const FNV: i64 = 0x811C9DC5;
 // location"); the menu unit items'
 // constructor copies a byte of its frame it never writes into the list's
 // allocator and its items' padding (stack-reads.toml's 0x004e8778), bytes
-// that nothing reads.
-const STALE_HEAP: [&str; 2] = ["compress_file", "scenario_read_buildings"];
+// that nothing reads. The network game's sends of the files it transfers compress each
+// (mp_send_save_file, mp_send_rules_file, mp_send_scenario_file), as compress_file's.
+const STALE_HEAP: [&str; 5] = ["compress_file", "scenario_read_buildings", "mp_send_save_file", "mp_send_rules_file", "mp_send_scenario_file"];
 const STALE_STACK: [&str; 5] = ["scenario_read_civilizations", "map_grow_region", "unit_ai_captive_home", "menu_unit_items_construct", "game_popup_center_on_city"];
 const STALE_STACK_SIZE: i64 = 0x4000;
 // Functions that add 1 to a tally of players[-1], before the players' array,

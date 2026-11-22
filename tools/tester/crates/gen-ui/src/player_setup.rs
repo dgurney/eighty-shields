@@ -62,7 +62,12 @@ const RACE_SIZE: usize = 0x974;
 /// The functions whose players are as game_set_up leaves them before the lists: none chosen.
 const LISTING: &[&str] = &["player_setup_list_civs"];
 /// The functions that the scenario's leaders shape, which run only where it has a human's.
-const LED: &[&str] = &["player_setup_count_civs", "player_setup_make_civ_list"];
+// The network game's takes of the scenario's leaders, their civilizations and the human leader's
+// difficulty, which every caller calls only where the scenario has leaders and a human's (the setup's
+// handler at 0x00490d15 and 0x00490ee9, the setup screen at 0x00484eea, 0x00485021, 0x00485132,
+// 0x004851f8 and 0x00485726).
+const LED: &[&str] = &["player_setup_count_civs", "player_setup_make_civ_list", "mp_records_take_leaders",
+    "mp_session_take_leader_civs", "mp_setup_take_difficulty"];
 /// The reached mark of a leader's civilization of any of the scenario's, none (-3) or random (-2).
 const NO_CIV: Placed = Placed("leader-civilization");
 

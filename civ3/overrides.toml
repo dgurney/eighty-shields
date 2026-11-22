@@ -38272,7 +38272,7 @@ level = "readable"
 address = 0x0048b7e0
 args = ["ecx=mp-session"]
 returns = "eax"
-globals = { jgl = "object:jgl_is_rgb565@0xb4", mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", mp_received_count = "mp-received", mp_session_poll_once = "bool", mp_session_poll_ticks = "int32", save_guid = "image" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4", mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", mp_received_count = "mp-arrivals", mp_session_poll_once = "bool", mp_session_poll_ticks = "int32", save_guid = "image" }
 evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50], "g:multiplayer_state" = [0x00499fc0, 0x0049a920] }
 level = "native"
 

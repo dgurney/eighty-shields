@@ -313,6 +313,12 @@ pub static KNOWN: &[Known] = &[
         states: Count::Recorded(100),
     },
     Known {
+        pattern: "^override mp_records_take_leaders \\| civ3_mp_records_take_leaders against ",
+        reason: "the last LEAD record's take: the original tests the dword 0x70 bytes into each record, the next one's custom_civ_data (0x00493e2e), for the last on into the heap past the scenario's array of them, which no record set, where the rewrite takes it as 0 (docs/re/departures.md, \"The leaders' names past the last record\"): the name and gender of the last leader's player's record only, of the worlds' three or nine leaders (gen-ui's player_setup: records 3 and 9 of mp_player_records)",
+        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x215108c0, size: 0x10 }, Range { base: Base::Zero, offset: 0x21510dd4, size: 0x4 }, Range { base: Base::Zero, offset: 0x21512e28, size: 0x10 }, Range { base: Base::Zero, offset: 0x2151333c, size: 0x4 }], when: &[Ran { all: &[0x493e7f], none: &[], starts: &[] }], known_fill: true, ..NONE },
+        states: Count::Recorded(79),
+    },
+    Known {
         pattern: "^override spaceship_screen_fill \\| civ3_spaceship_screen_fill against ",
         reason: "a scenario of one to nine kinds of part (the RULE record's count, which its reader clamps to 0 to 100; the player's array holds that many, player_allocate_arrays, 0x00567a17): the original reads ten of the array (0x005a3d19), on into the heap past it, before the art's load refuses such a scenario (0x005a34bf), where the rewrite takes the parts past the count as not built (docs/re/departures.md, \"The spaceship screen's parts past the scenario's\"): the parts built (0xdb0) and the progress of the parts past the first (0xe30 to 0xe53) only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0xdb0, size: 0x4 }, Range { base: Base::Reg("ecx"), offset: 0xe30, size: 0x24 }], when: &[Ran { all: &[0x5a3d48], none: &[], starts: &[] }], within: &[Within { global: "scenario_spaceship_part_count", lo: 1, hi: 9 }], known_fill: true, ..NONE },

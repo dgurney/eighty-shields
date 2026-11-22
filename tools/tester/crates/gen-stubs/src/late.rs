@@ -1478,6 +1478,13 @@ fn late_3(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game().bytes(bytes));
     }
+    // The start's custom leader (its stack arguments 3 to 48) is the screen player's only outside a
+    // hotseat game (its last argument): a hotseat game's start never reads it (civ3/game/game_start.cpp,
+    // start_players), and the network game's setup passes its frame's unset bytes there (0x0048e3f3).
+    {
+        let leader: Vec<i64> = (3..49).collect();
+        t.game_mut("game_start_players").unread_if = Some((49, leader));
+    }
     // The screen of the players' choices fills the screen player's civilization
     // and the others' as a person chose them (map_scenario's setup-mode, at
     // marks::map_scenario::SETUP_CHOICES; its result too), where the state gives them.
@@ -1598,6 +1605,55 @@ fn late_4(t: &mut Tables) {
     }
     // The session's send of a message records the message (messages.rs).
     t.game("mp_message_send", crate::messages::send_stub());
+    // The network game's setup (#238, civ3/net/): what the staging screen's poll, the setup's
+    // handler and the senders call of each other, each of which has tests of its own; the network
+    // layer's part that they call, the platform's; and the game's start's map, whose tests are its
+    // own. Each takes its answer from the queue where its callers read one (answers.rs).
+    for (addr, name, why, n, this) in [
+        (0x00493730, "mp_receive_rules_file", Host, 3, true),
+        (0x004938d0, "mp_receive_scenario_file", Host, 3, true),
+        (0x00493a30, "mp_receive_save_file", Host, 2, true),
+        (0x00493300, "mp_send_save_file", Host, 2, true),
+        (0x004935b0, "mp_send_scenario_file", Host, 1, true),
+        (0x0048fb30, "mp_send_player", Host, 2, true),
+        (0x0048f7d0, "mp_send_records", Host, 1, true),
+        (0x00491be0, "mp_session_player_left", Host, 2, true),
+        (0x00491590, "mp_session_remove_player", World, 1, true),
+        (0x0048aaf0, "mp_session_make_speed_picker", Output, 0, true),
+        (0x00493e10, "mp_records_take_leaders", World, 0, false),
+        (0x00493ea0, "mp_session_take_leader_civs", World, 0, true),
+        (0x00493f40, "mp_setup_take_game_rules", World, 0, false),
+        (0x00494000, "mp_setup_take_rules_flags", World, 0, true),
+        (0x00494050, "mp_setup_take_difficulty", World, 0, false),
+        (0x00494070, "mp_records_take_save_players", World, 0, true),
+        (0x0059aa50, "scenario_file_is_tournament", Answer, 0, false),
+        (0x00592b10, "save_present_with_guid", Answer, 2, false),
+        (0x00490400, "mp_session_handle", World, 1, true),
+        (0x005d16f0, "map_generate_world", World, 2, true),
+        (0x005d1840, "map_set_up_scenario", World, 2, true),
+        (0x00494220, "mp_records_compact", World, 0, false),
+        (0x00495b00, "mp_receive", Host, 0, false),
+        (0x0047b480, "mp_message_return", Host, 1, false),
+        (0x0049b290, "mp_layer_send", Host, 1, false),
+        (0x0048f960, "mp_session_describe", Host, 0, false),
+        (0x00484010, "mp_held_clear", World, 0, true),
+        (0x0049af20, "mp_connect", Host, 4, false),
+        (0x0047ac50, "mp_connecting_set_up", Output, 0, true),
+    ] {
+        t.stub(addr, name, why);
+        let pops = if this { 4 * n } else { 0 };
+        t.game(name, g(n, rl(&[&ret_n(pops)])).this_if(this).game());
+    }
+    // The rules' send is stdcall.
+    t.stub(0x00493480, "mp_send_rules_file", Host);
+    t.game("mp_send_rules_file", g(1, rl(&["ret 4"])).game());
+    // The next message that came (0x0047b470, a peek for 1 or a take for 0): the first of the
+    // network layer's queue, where it has any (its count, then the place of its first's pointer,
+    // 0x0049b100), which a world of the staging screen's poll sets. A take changes no more than the
+    // queue, which the poll does not read again.
+    t.stub(0x0047b470, "mp_message_next", Host);
+    t.game("mp_message_next", g(1, l(&["xor eax, eax", "cmp dword ptr [{mp_received_count}], 0", "je 1f",
+        "mov eax, dword ptr [{mp_received_front}]", "mov eax, dword ptr [eax]", "1:", "ret"])).game());
     {
         use crate::marks::unit_art::{FLC_OPEN_HEADER, FLC_OPEN_MAGIC, FLC_OPEN_MARK};
         // Only an open that succeeds: a failed one's caller closes the FLC, which would free its data.
