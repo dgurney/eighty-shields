@@ -177,7 +177,7 @@ int32_t session_poll(rc::Cpu& c, MpSession self) {
 		call(c, civ3_rect_set, {self.local_marker().addr, 0x3c9, u32(0x23 * slot + 0x56), 0x18, 0x17});
 	}
 	if (const MessageHead m(c, direct<civ3::net::message_next>(c, static_cast<uint8_t>(1)).addr); m.addr && setup_kind(m.kind())) {
-		direct<civ3::net::message_next>(c, static_cast<uint8_t>(0)).addr;
+		direct<civ3::net::message_next>(c, static_cast<uint8_t>(0));
 		direct<session_handle>(c, self, m);
 		direct<civ3::net::message_return>(c, civ3::gaddr<civ3::net::MessageHead>(m.addr));
 		platform::process::debug_output(c, globals::str_receiving_setup_message);

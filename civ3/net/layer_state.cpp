@@ -49,15 +49,13 @@ constexpr uint32_t slot_second_words = 4 * slots;
 // printer runs, which nothing else reads.
 bool remark_on(rc::Cpu& c, uint32_t level) {
 	if (!rc::rd32(c.mem, globals::remarks_on)) return false;
-	if (level && !(rc::rd32(c.mem, globals::remark_groups_enabled) | rc::rd32(c.mem, globals::remark_groups_enabled + 4)))
-		return false;
+	if (level && !rc::rdT<uint64_t>(c.mem, globals::remark_groups_enabled)) return false;
 	return static_cast<uint8_t>(call(c, civ3_remark_print, {rc::rd32(c.mem, globals::mp_remark_group), level, 0}));
 }
 
 void remark(rc::Cpu& c, uint32_t level, uint32_t format, std::initializer_list<uint32_t> args, uint32_t depth) {
 	if (!rc::rd32(c.mem, globals::remarks_on)) return;
-	if (level && !(rc::rd32(c.mem, globals::remark_groups_enabled) | rc::rd32(c.mem, globals::remark_groups_enabled + 4)))
-		return;
+	if (level && !rc::rdT<uint64_t>(c.mem, globals::remark_groups_enabled)) return;
 	const uint32_t group = rc::rd32(c.mem, globals::mp_remark_group);
 	const uint32_t* a = args.begin();
 	switch (args.size()) {
@@ -82,8 +80,7 @@ uint32_t remark_group_add(rc::Cpu& c, gaddr<const char> name) {
 		rc::wr32(c.mem, globals::remark_group_names + 4 * count, name.addr);
 		rc::wr32(c.mem, globals::remark_group_count, count + 1);
 	}
-	rc::wr32(c.mem, globals::remark_groups_enabled, 0);
-	rc::wr32(c.mem, globals::remark_groups_enabled + 4, 0);
+	rc::wrT<uint64_t>(c.mem, globals::remark_groups_enabled, 0);
 	call(c, civ3_remark_parse_command_line, {platform::process::command_line(c)});
 	call(c, civ3_remark, {1, globals::str_adding_remark_group, k, name.addr});
 	return 0;
@@ -182,9 +179,11 @@ void received_push(rc::Cpu& c, uint32_t message) {
 	if (!q.size()) {
 		q.map_size() = 2;
 		q.map() = new_block(c, 8);
-		rc::wr32(c.mem, q.map() + 4, block);
-		begin.set(block + DequeIterator::block_bytes / 2, q.map() + 4);
-		end.set(block + DequeIterator::block_bytes / 2, q.map() + 4);
+		// The block in the map's second place, its middle the first element's.
+		const uint32_t place = q.map() + sizeof(uint32_t);
+		rc::wr32(c.mem, place, block);
+		begin.set(block + DequeIterator::block_bytes / 2, place);
+		end.set(block + DequeIterator::block_bytes / 2, place);
 	} else {
 		place(block);
 	}
