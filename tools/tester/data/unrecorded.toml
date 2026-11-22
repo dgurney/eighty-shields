@@ -169,10 +169,6 @@ evidence = [0x00469f32, 0x00469f51, 0x0046a072, 0x0046a083, 0x0046a0b6, 0x0046a0
 why = "slot 0x04 of both civilizations' vtables (the base's, 0x00665460, and the scenario's, 0x0066ea28), its only ways in: the game's readers of a civilization's traits take its field or its has_trait (slot 0x00), and none of the game's code calls slot 0x04"
 evidence = [0x00665460, 0x0066ea28]
 
-[mp_message_make]
-why = "makes the head of a network game's message: its callers are the network game's senders and handlers (civ3/include/civ3/net/message.h's kinds), each of whose messages goes to mp_message_send, which the senders' callers reach only in a network game (is_multiplayer, 0x00499fe0, or the network object's steps); no session plays a network game"
-evidence = [0x00467e1e, 0x00467e72, 0x00467ed1, 0x00467f3e, 0x00468d9a, 0x00469233, 0x0046933e, 0x004693e9, 0x00469697, 0x0046a19f, 0x0046a294, 0x0046a71e, 0x0046b447, 0x0046b682, 0x0046c5e0, 0x0046c6ae, 0x0046c6f3, 0x0046c8de, 0x0046c96d, 0x0046c9eb, 0x0046d5d9, 0x0046d7d6, 0x0046d9b4, 0x0046da10, 0x0046dc45, 0x0046dc91, 0x0046ddc5, 0x0046de22, 0x0046e605, 0x0046eced, 0x0046ed5b, 0x0046ed8a, 0x0046ee04, 0x0046ee69, 0x0046eeb9, 0x00470767, 0x00470917, 0x00470ac5, 0x00470c2c, 0x00470eff, 0x0047129a, 0x004713f5, 0x00471643, 0x0047174c, 0x00471828, 0x00471961, 0x00471a58, 0x00471b57, 0x00471c6a, 0x00471cbe, 0x00471df9, 0x00471ed1, 0x00471fea, 0x004720d3, 0x004721b3, 0x00472282, 0x00472352, 0x00472603, 0x00472745, 0x004728c0, 0x00472915, 0x00472950, 0x0047299d, 0x004729d3, 0x00472a48, 0x00472ab1, 0x00472c1f, 0x00472c68, 0x00472ca9, 0x00472df6, 0x00472f68, 0x004730fc, 0x004731f2, 0x004732b2, 0x00473392, 0x00473462, 0x004735d5, 0x00473711, 0x004737dd, 0x00473a75, 0x00473b62, 0x00473c42, 0x00473d12, 0x00473de2, 0x00473eb2, 0x00473f92, 0x00474092, 0x004741d7, 0x004742f0, 0x00474458, 0x00474598, 0x00474662, 0x00474732, 0x00474802, 0x004748d2, 0x004749a4, 0x00474aa2, 0x00474b72, 0x00474c42, 0x00474d22, 0x00474dff, 0x00474e72, 0x00474ffb, 0x004750c2, 0x00475192, 0x00475253, 0x004753a9, 0x004754c5, 0x004755cd, 0x00475682, 0x00475762, 0x0047584a, 0x004759a1, 0x00475a72, 0x00475b49, 0x00475c32, 0x00475d12, 0x00475e19, 0x00475ed2, 0x00475f82, 0x00476052, 0x00476122, 0x00476395, 0x00476723, 0x0047798e, 0x00477b15, 0x0047910b, 0x0047a99b, 0x0047a9db, 0x0047aa0b, 0x0047aa6b, 0x0047aaab, 0x004854b0, 0x0048b9ca, 0x0048cc88, 0x0048cd16, 0x0048f855, 0x0048fa9e, 0x0048fb60, 0x00490683, 0x00490d8d, 0x00490f83, 0x00491024, 0x00491269, 0x004912da, 0x004919af, 0x00491b8a, 0x00491d12, 0x00491d81, 0x00492d93, 0x004933b8, 0x0049519a, 0x00495271, 0x0051c619, 0x0051c669, 0x00499fe0]
-
 [mp_request_end]
 why = "sends the request to end a network game: game_check_victory calls it (0x004f3142) only where is_multiplayer (0x00499fe0) says the game is one, the time limit is reached and the end not yet agreed (civ3/game/victory.cpp); no session plays a network game"
 evidence = [0x004f3142, 0x00499fe0]
@@ -355,29 +351,13 @@ evidence = [0x00420577, 0x00499fe0]
 
 # Offline multiplayer games: the diplomacy of two human players.
 
-[player_hotseat_accepted]
-why = "keeps the offers and acceptances of diplomacy between two human players of an offline multiplayer game (hot-seat or play-by-email): diplomacy_form_handle_left_click calls it only where the other party is a human player (diplomacy_form_other_is_person, 0x0051cad0) and the game is offline multiplayer (game_is_offline_mp, 0x0051c7f0), not a network one (is_multiplayer, 0x00499fe0); no session plays an offline multiplayer game"
-evidence = [0x00499fe0, 0x0050b532, 0x0050b566, 0x0051c7f0, 0x0051cad0]
-
-[player_hotseat_offer]
-why = "keeps the offers and acceptances of diplomacy between two human players of an offline multiplayer game (hot-seat or play-by-email): diplomacy_form_handle_left_click calls it only where the other party is a human player (diplomacy_form_other_is_person, 0x0051cad0) and the game is offline multiplayer (game_is_offline_mp, 0x0051c7f0), not a network one (is_multiplayer, 0x00499fe0); no session plays an offline multiplayer game"
-evidence = [0x00499fe0, 0x005098ff, 0x0051c7f0, 0x0051cad0]
-
 [player_hotseat_offer_first]
-why = "keeps the offers and acceptances of diplomacy between two human players of an offline multiplayer game (hot-seat or play-by-email): diplomacy_form_handle_left_click calls it only where the other party is a human player (diplomacy_form_other_is_person, 0x0051cad0) and the game is offline multiplayer (game_is_offline_mp, 0x0051c7f0), not a network one (is_multiplayer, 0x00499fe0); no session plays an offline multiplayer game"
+why = "keeps the offers and acceptances of diplomacy between two human players of an offline multiplayer game (hot-seat or play-by-email): diplomacy_form_handle_left_click calls it only where the other party is a human player (diplomacy_form_other_is_person, 0x0051cad0) and the game is offline multiplayer (game_is_offline_mp, 0x0051c7f0), not a network one (is_multiplayer, 0x00499fe0), and of the table's items only for a treaty, an alliance or an embargo, which both sides offer (offer_both, civ3/ui/diplomacy_click.cpp); no session makes such an offer between two human players"
 evidence = [0x00499fe0, 0x0050901a, 0x0050904f, 0x0051c7f0, 0x0051cad0]
 
-[player_hotseat_offers]
-why = "keeps the offers and acceptances of diplomacy between two human players of an offline multiplayer game (hot-seat or play-by-email): diplomacy_form_handle_left_click calls it only where the other party is a human player (diplomacy_form_other_is_person, 0x0051cad0) and the game is offline multiplayer (game_is_offline_mp, 0x0051c7f0), not a network one (is_multiplayer, 0x00499fe0); no session plays an offline multiplayer game"
-evidence = [0x00499fe0, 0x0050b648, 0x0050b67b, 0x0051c7f0, 0x0051cad0]
-
 [player_hotseat_withdraw]
-why = "keeps the offers and acceptances of diplomacy between two human players of an offline multiplayer game (hot-seat or play-by-email): diplomacy_form_handle_left_click calls it only where the other party is a human player (diplomacy_form_other_is_person, 0x0051cad0) and the game is offline multiplayer (game_is_offline_mp, 0x0051c7f0), not a network one (is_multiplayer, 0x00499fe0); no session plays an offline multiplayer game"
+why = "keeps the offers and acceptances of diplomacy between two human players of an offline multiplayer game (hot-seat or play-by-email): diplomacy_form_handle_left_click calls it only where the other party is a human player (diplomacy_form_other_is_person, 0x0051cad0) and the game is offline multiplayer (game_is_offline_mp, 0x0051c7f0), not a network one (is_multiplayer, 0x00499fe0), and only as the player takes one of its offers back off the table (take_back_ours, civ3/ui/diplomacy_click.cpp); no session takes back an offer between two human players"
 evidence = [0x00499fe0, 0x0050a95c, 0x0050a999, 0x0051c7f0, 0x0051cad0]
-
-[player_toggle_hotseat_accepted]
-why = "keeps the offers and acceptances of diplomacy between two human players of an offline multiplayer game (hot-seat or play-by-email): diplomacy_form_handle_left_click calls it only where the other party is a human player (diplomacy_form_other_is_person, 0x0051cad0) and the game is offline multiplayer (game_is_offline_mp, 0x0051c7f0), not a network one (is_multiplayer, 0x00499fe0); no session plays an offline multiplayer game"
-evidence = [0x00499fe0, 0x0050b506, 0x0050b5f0, 0x0050b61c, 0x0051c7f0, 0x0051cad0]
 
 # The debug mode.
 

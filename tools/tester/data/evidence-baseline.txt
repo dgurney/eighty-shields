@@ -5280,7 +5280,6 @@ tools/tester/data/unrecorded.toml	aerial_view_delete_from_surface	unreached
 tools/tester/data/unrecorded.toml	aerial_view_has_art	unreached
 tools/tester/data/unrecorded.toml	airbase_list_delete	unreached
 tools/tester/data/unrecorded.toml	animation_arrive	unreached
-tools/tester/data/unrecorded.toml	animator_end_messages	unreached
 tools/tester/data/unrecorded.toml	append_newline	unreached
 tools/tester/data/unrecorded.toml	arena_delete	unreached
 tools/tester/data/unrecorded.toml	arena_initialize	unreached
@@ -5380,7 +5379,6 @@ tools/tester/data/unrecorded.toml	city_takes_special_bombard	unreached
 tools/tester/data/unrecorded.toml	civilization_dark_color	unreached
 tools/tester/data/unrecorded.toml	civilopedia_delete	unreached
 tools/tester/data/unrecorded.toml	civilopedia_delete_from_surface	unreached
-tools/tester/data/unrecorded.toml	civilopedia_find	unreached
 tools/tester/data/unrecorded.toml	civilopedia_invalid_icon	unreached
 tools/tester/data/unrecorded.toml	civilopedia_invalid_page	unreached
 tools/tester/data/unrecorded.toml	civilopedia_invalid_picture	unreached
@@ -5518,7 +5516,6 @@ tools/tester/data/unrecorded.toml	form_surface_delete	unreached
 tools/tester/data/unrecorded.toml	game_base_delete	unreached
 tools/tester/data/unrecorded.toml	game_base_destruct	unreached
 tools/tester/data/unrecorded.toml	game_delete	unreached
-tools/tester/data/unrecorded.toml	game_is_offline_mp	unreached
 tools/tester/data/unrecorded.toml	game_menu_delete	unreached
 tools/tester/data/unrecorded.toml	game_menu_part_delete	unreached
 tools/tester/data/unrecorded.toml	game_popup_delete	unreached
@@ -5545,7 +5542,6 @@ tools/tester/data/unrecorded.toml	gamespy_qr_init	unreached
 tools/tester/data/unrecorded.toml	gamespy_qr_send_statechanged	unreached
 tools/tester/data/unrecorded.toml	gamespy_qr_shutdown	unreached
 tools/tester/data/unrecorded.toml	gamespy_qr_think	unreached
-tools/tester/data/unrecorded.toml	game_united_nations_vote	unreached
 tools/tester/data/unrecorded.toml	governor_base_delete	unreached
 tools/tester/data/unrecorded.toml	governor_delete	unreached
 tools/tester/data/unrecorded.toml	graphsy_keep_mode	unreached
@@ -5563,7 +5559,6 @@ tools/tester/data/unrecorded.toml	ini_file_delete	unreached
 tools/tester/data/unrecorded.toml	int_uninitialized_copy	unreached
 tools/tester/data/unrecorded.toml	int_uninitialized_fill	unreached
 tools/tester/data/unrecorded.toml	int_vector_assign	unreached
-tools/tester/data/unrecorded.toml	is_multiplayer_host	unreached
 tools/tester/data/unrecorded.toml	jgl_surface_draw_behind_8_to_8	unreached
 tools/tester/data/unrecorded.toml	jgl_surface_fill_all_8	unreached
 tools/tester/data/unrecorded.toml	jgl_surface_hline_8	unreached
@@ -5704,7 +5699,6 @@ tools/tester/data/unrecorded.toml	popup_new	unreached
 tools/tester/data/unrecorded.toml	popup_surface_delete	unreached
 tools/tester/data/unrecorded.toml	preferences_delete	unreached
 tools/tester/data/unrecorded.toml	preferences_delete_from_surface	unreached
-tools/tester/data/unrecorded.toml	prefs_read_and_write_int	unreached
 tools/tester/data/unrecorded.toml	progress_window_delete	unreached
 tools/tester/data/unrecorded.toml	progress_window_destruct	unreached
 tools/tester/data/unrecorded.toml	progress_window_surface_delete	unreached
@@ -5824,13 +5818,11 @@ tools/tester/data/unrecorded.toml	spaceship_screen_part_delete	unreached
 tools/tester/data/unrecorded.toml	spaceship_screen_right_click	unreached
 tools/tester/data/unrecorded.toml	spaceship_screen_show_entry	unreached
 tools/tester/data/unrecorded.toml	sprite_blit_direct_8_to_8	unreached
-tools/tester/data/unrecorded.toml	sprite_blit_masked	unreached
 tools/tester/data/unrecorded.toml	sprite_blit_shaded_16	unreached
 tools/tester/data/unrecorded.toml	sprite_blit_unsupported_16	unreached
 tools/tester/data/unrecorded.toml	sprite_copy	unreached
 tools/tester/data/unrecorded.toml	sprite_create_screen	unreached
 tools/tester/data/unrecorded.toml	sprite_defer_file	unreached
-tools/tester/data/unrecorded.toml	sprite_draw_masked	unreached
 tools/tester/data/unrecorded.toml	sprite_height	unreached
 tools/tester/data/unrecorded.toml	sprite_object_copy	unreached
 tools/tester/data/unrecorded.toml	sprite_object_make_16	unreached
