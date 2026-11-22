@@ -1409,4 +1409,8 @@ pub const UI_ORDER: &[&str] = &[
     "mp-message",
     "mp-machine-player",
     "mp-unit-name",
+    "mp-received",
+    "mp-main-screen",
+    "mp-diplomacy-form",
+    "mp-expression",
 ];

@@ -174,6 +174,28 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_go_to_city_popup",
     "main_screen_draw_goto_path",
     "main_screen_draw_goto_marker",
+    // The network game's handlers of received messages of units and cities
+    // (gen-ui's net_received.rs), which take the world's objects.
+    "mp_receive_unit_status",
+    "mp_receive_abandon_city",
+    "mp_receive_wake_transported",
+    "mp_receive_queue_add",
+    "mp_receive_landmass_rally",
+    "mp_receive_unit_set_state",
+    "mp_receive_go_to",
+    "mp_receive_unit_target",
+    "mp_receive_join",
+    "mp_receive_nuke",
+    "mp_receive_air_bombard",
+    "mp_receive_unit",
+    "mp_receive_unit_command",
+    "mp_receive_unit_wake",
+    "mp_receive_unit_order",
+    "mp_receive_rebase",
+    "mp_receive_attack",
+    "mp_receive_city_owner",
+    "mp_receive_specialist_type",
+    "mp_receive_pillage",
 ];
 // The search path's folders as the game sets them at its start, where a state
 // leaves them unwritten: no scenario's folder, the expansion's folder, which is
