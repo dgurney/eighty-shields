@@ -2,8 +2,10 @@
 
 Where the rewrite deliberately differs from `Civ3Conquests.exe`. Each case is an
 original read of memory that nothing set, whose leftover value decides an output
-(AGENTS.md, "Unset reads that decide something aren't reproduced"). Anything that
-differs from the original and isn't listed here is a bug.
+(AGENTS.md, "Unset reads that decide something aren't reproduced"), or an original
+write past its own frame, which the rewrite does not imitate (AGENTS.md, "The game,
+not its memory"). Anything that differs from the original and isn't listed here is a
+bug.
 
 | Case | When it happens | The rewrite takes | What differs |
 | --- | --- | --- | --- |
@@ -47,6 +49,7 @@ differs from the original and isn't listed here is a bug.
 | [A player's context past a short name](#a-players-context-past-a-short-name) | A network game's player whose name is shorter than three characters joins, and a message it sent is held and saved | Zeros | The bytes 0x24 to 0x27 of that message in the save; nothing reads them |
 | [A join's connect data shorter than the game's](#a-joins-connect-data-shorter-than-the-games) | A host asked to admit a machine whose connect data is 1 to 7 bytes, which no build of the game sends | Not the game's | Whether the machine joins |
 | [The setup screen's civilization without leaders](#the-setup-screens-civilization-without-leaders) | A new network game's setup screen drawn as texts, without a scenario's human leaders, for a host's or the AI's row | The record's civilization | Whether the row shows the "none" label |
+| [The Direct IP log line past its frame](#the-direct-ip-log-line-past-its-frame) | A Direct IP join whose address and name are 239 characters or more together | A frame as deep as the line | Whether the game goes on after the join, and its caller's frame |
 
 ## Adding a case
 
@@ -929,3 +932,27 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** the entry of `mp_session_draw_settings` and of the screen's draw that calls it: the
   call log and the screen's text, in the states that reach 0x00489b18 or 0x00489e78 without
   the leaders' branch.
+
+## The Direct IP log line past its frame
+
+- **Where:** `mp_connect_direct`, 0x0047aea0, its line of IPLogfile.txt: `sprintf` of
+  "IP is %s, name is %s\n" with the address and the name (0x0047af15) into the 0x100 bytes
+  that its `sub esp, 0x100` makes (0x0047aea0), which end at its return address.
+- **When:** IPLogfile.txt opens (`fopen` "a+", 0x0047aefb), and the address and the name
+  are 239 characters or more together, so that the line and its NUL take more than 0x100
+  bytes. The lobby's Direct IP button asks for the address in a field of 259 characters
+  (`popup_form_set_text`'s 0x103, 0x00483a07, which the game popup's text slot,
+  0x0049f090, passes to `popup_read_script` as the limit it gives `text_field_init`, and
+  that the field's `text_field_set_limit` takes) and joins as the player's Net
+  Name of conquests.ini; a command line's `+connect` and `+name` give both, of any length
+  (`read_switches`, civ3/game/win_main.cpp).
+- **Original:** writes the rest of the line over its return address, its arguments and its
+  caller's frame, goes on (the log's write, the connect's popup, a retry from the address
+  and the name it holds in registers), and its `ret 8` (0x0047af7c, 0x0047af98) returns to
+  the address that the line's bytes 0x100 to 0x103 make.
+- **Rewrite:** makes its frame as deep as the line, rounded up to dwords, and the calls
+  after it below the line; it writes the same line to the log and returns to its caller.
+- **Differs:** whether the game goes on after the join, which the original's return to its
+  text almost certainly ends; the bytes of its caller's frame that the line overran.
+- **Known:** none: the tests' addresses and names are under 239 characters together
+  (gen-ui's `mp-join-name` and `mp-address`).

@@ -40909,7 +40909,7 @@ level = "native"
 
 [mp_connect_direct]
 address = 0x0047aea0
-args = ["ecx=mp-connecting", "mp-name", "mp-address"]
+args = ["ecx=mp-connecting", "mp-join-name", "mp-address"]
 returns = "al"
 globals = { dplay_peer = "object:stdcall3@0x14", dplay_other = "object:stdcall3@0x14", str_ip_logfile = "image", str_a_plus = "image", str_ip_log_format = "image" }
 heap = 0x20000

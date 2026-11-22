@@ -9,14 +9,24 @@
 #include "civ3/net/setup_resets.h"
 #include "civ3/ui/controls.h"
 
+#include <algorithm>
+#include <cstring>
+
 CIV3_HAND_WRITTEN(mp_joining_setup);
 CIV3_RECOMPILED(fprintf);
 
 namespace civ3::net {
 
 uint8_t connect_direct(rc::Cpu& c, MpConnecting self, gaddr<const char> name, gaddr<const char> address) {
-	// The log's line, where the original's frame has it.
-	constexpr uint32_t line_at = 0x100;
+	// The log's line, where the original's frame has it: 0x100 bytes below
+	// the return address (0x0047af15). A line longer than that, of an
+	// address and a name of 239 characters or more together, overruns the
+	// original's frame and its return address; the rewrite's frame is then
+	// as deep as the line, the calls below it (docs/re/departures.md, "The
+	// Direct IP log line past its frame").
+	const uint32_t length = static_cast<uint32_t>(std::strlen(ptr(c, globals::str_ip_log_format)) - 4 +
+	                                              std::strlen(ptr(c, address.addr)) + std::strlen(ptr(c, name.addr)));
+	const uint32_t line_at = std::max<uint32_t>(0x100, (length + 1 + 3) & ~3u);
 	direct<player_records_clear>(c, the_mp_session(c));
 	self.connect_result() = direct_at<connect>(c, line_at, name, address, uint8_t{0}, self.attempts().get());
 	self.attempts() += 1;

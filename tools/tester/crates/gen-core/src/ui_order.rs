@@ -1430,6 +1430,7 @@ pub const UI_ORDER: &[&str] = &[
     "mp-slot",
     "mp-id",
     "mp-name",
+    "mp-join-name",
     "mp-line",
     "mp-records-message",
     "mp-record-out",

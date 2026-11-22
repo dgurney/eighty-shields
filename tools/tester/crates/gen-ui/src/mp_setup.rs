@@ -153,6 +153,17 @@ fn name(cx: &mut Cx) -> Vec<u8> {
     }
 }
 
+/// The most characters of a Direct IP join's address and name together that its log's line holds in the
+/// original's 0x100 bytes with "IP is , name is \n" and its NUL (mp_connect_direct, 0x0047af15).
+const JOIN_MOST: i64 = 0x100 - 18;
+
+/// The length of the name that mp-join-name gave, which bounds the address after it.
+struct JoinName(i64);
+
+fn join_text(cx: &mut Cx, n: i64, letters: &[u8]) -> Vec<u8> {
+    (0..n).map(|_| cx.rng.choice(letters)).collect()
+}
+
 pub fn world(cx: &mut Cx) -> MpWorld {
     if let Some(w) = cx.ctx.get::<MpWorld>() {
         return w.clone();
@@ -661,7 +672,47 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write32(cx.places["mp_received_front"], front);
             int(cx.rng.randrange(1, 4))
         }
-        "mp-address" => int(string(cx, b"192.168.1.2")?),
+        "mp-join-name" => {
+            // The name a Direct IP join gives (mp_connect_direct): the lobby's Net Name of conquests.ini
+            // (mp_lobby_on_button) or a command line's +name (read_switches, civ3/game/win_main.cpp), of any
+            // length, mostly a short one; with the address, under the 239 characters at which its log's line
+            // overruns its frame (docs/re/departures.md, "The Direct IP log line past its frame"). No '%': the
+            // line is fprintf's format (0x0047af20), which a '%' has read arguments the call never passes.
+            let n = match edge {
+                Some(0) => 0,
+                Some(_) => JOIN_MOST,
+                None if cx.rng.random() < 0.7 => cx.rng.randrange(1, 0x20),
+                None => cx.rng.randrange_to(JOIN_MOST + 1),
+            };
+            let mut text = join_text(cx, n, b" !\"#$&'()*+,-./0123456789:;<=>?@ABCXYZ[]^_`abcxyz{|}~");
+            cx.ctx.set(JoinName(n));
+            text.push(0);
+            int(place_bytes(cx, &text)?)
+        }
+        "mp-address" => {
+            // The Direct IP field's address, of up to 0x103 characters (popup_form_set_text's limit, 0x00483a07,
+            // which the game popup's text slot 0x0049f090 passes to popup_read_script's text_field_init, the
+            // field's text_field_set_limit), or a command line's +connect of any length; under the 239
+            // characters with the name (mp-join-name, made before it).
+            let name = cx.ctx.get::<JoinName>().map_or(0, |j| j.0);
+            let most = (JOIN_MOST - name).min(0x103);
+            let text = match edge {
+                Some(_) => join_text(cx, most, b"0123456789."),
+                None if most >= 21 && cx.rng.random() < 0.5 => {
+                    let mut a: Vec<String> = (0..4).map(|_| cx.rng.randrange_to(256).to_string()).collect();
+                    if cx.rng.random() < 0.3 {
+                        let port = cx.rng.randrange(1, 0x10000);
+                        a[3] = format!("{}:{port}", a[3]);
+                    }
+                    a.join(".").into_bytes()
+                }
+                None => {
+                    let n = cx.rng.randrange_to(most + 1);
+                    join_text(cx, n, b"0123456789.:-abcdefghijklmnopqrstuvwxyz")
+                }
+            };
+            int(string(cx, &text)?)
+        }
         _ => panic!("mp_setup: no kind {base}"),
     }
 }
@@ -751,6 +802,7 @@ pub fn module() -> Module {
         KindDecl::new("mp-slot", 3),
         KindDecl::new("mp-id", 1),
         KindDecl::new("mp-name", 1),
+        KindDecl::new("mp-join-name", 2),
         KindDecl::new("mp-line", 2),
         KindDecl::new("mp-records-message", 1),
         KindDecl::new("mp-record-out", 1),
