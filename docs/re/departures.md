@@ -43,7 +43,7 @@ differs from the original and isn't listed here is a bug.
 | [An INI's number that is no number](#an-inis-number-that-is-no-number) | A unit's INI whose number key (its speeds, VERSION, the Show... flags) has no number after it | The key's default | The art's speeds, version and flags |
 | [The victory status of a player out of the game](#the-victory-status-of-a-player-out-of-the-game) | The victory status's first page where the scenario's alliances win together and the screen player is out of the game | 0 | The screen player's score or victory points drawn |
 | [The leaders' names past the last record](#the-leaders-names-past-the-last-record) | A network game's setup takes a scenario's leaders into its records | Not taken | The last leader's player's record: its name and gender |
-| [An interception's other unit](#an-interceptions-other-unit) | A network game's queued animation of action 6 whose end is sent where no earlier entry of the walk named an other unit and its own play was skipped (the City View or an advisor open), or where the other unit was gone | The entry's own other unit, or -1 | The other unit's id in the interception's message (kind 0x49); where the unit was gone, the original crashes |
+| [An interception's other unit](#an-interceptions-other-unit) | A network game's queued animation of action 6 whose end is sent where no look-up of the walk set its other unit: its own play skipped (the City View or an advisor open, a nuclear unit or cruise missile) and no action 3 before it | The entry's own other unit, or -1 | The other unit's id in the interception's message (kind 0x49) |
 | [A player's context past a short name](#a-players-context-past-a-short-name) | A network game's player whose name is shorter than three characters joins, and a message it sent is held and saved | Zeros | The bytes 0x24 to 0x27 of that message in the save; nothing reads them |
 | [A join's connect data shorter than the game's](#a-joins-connect-data-shorter-than-the-games) | A host asked to admit a machine whose connect data is 1 to 7 bytes, which no build of the game sends | Not the game's | Whether the machine joins |
 | [The setup screen's civilization without leaders](#the-setup-screens-civilization-without-leaders) | A new network game's setup screen drawn as texts, without a scenario's human leaders, for a host's or the AI's row | The record's civilization | Whether the row shows the "none" label |
@@ -843,24 +843,32 @@ reasons cite these sections by title, so a renamed section means updating them t
 ## An interception's other unit
 
 - **Where:** `mp_play_animations`, 0x0046bf10, the end of a queued animation whose action
-  is 6 (0x0046c8a4).
+  is 6 (0x0046c8a4), which reads the other unit from its local at esp+0x18 (0x0046c8a8)
+  and that unit's id at its 0x20 into the message (0x0046c8bf).
 - **When:** the entry's unit is played by this machine (its owner is the screen player, or
-  on the host an AI's, 0x0046c3f2..0x0046c433), and the local at esp+0x18 holds no unit:
-  either nothing of this call has set it (the entry's own play, which looks its other unit
-  up, 0x0046c24a..0x0046c274, is skipped where the City View or the advisors are open,
-  0x0046c0f1 and 0x0046c103, or the unit is nuclear or a cruise missile, 0x0046c115 and
-  0x0046c126, and no earlier entry's action 3 has set it, 0x0046c19a, 0x0046c1c3 and
-  0x0046c651), or the look-up that last set it found no unit of its id, which sets it to 0
-  (the entry's own, 0x0046c27a; an action 3's, 0x0046c19a and 0x0046c64d).
-- **Original:** reads the local as the other unit, and its dword at 0x20 as that unit's id
-  into the message (0x0046c8bf): where nothing set the local, what the frame held there;
-  where a look-up found no unit, address 0x20, which faults, and the game crashes.
-- **Rewrite:** where nothing set the local, looks the entry's other unit up (its dword at
-  0x7226c), as the play would have; it sends -1 where there is none, in either case.
-- **Differs:** the other unit's id in the interception's message (kind 0x49, at 0x34); and
-  where the other unit was gone at a look-up, the original crashes and the rewrite plays on.
-- **Known:** none: the tests make no entry of action 6 (gen-moves' `mp_animations_object`),
-  as the original's run in the tester reads the frame's fill there.
+  on the host an AI's, 0x0046c3f2..0x0046c433), and no look-up of this call has set the
+  local: the entry's own play, which looks its other unit up (0x0046c24a..0x0046c27a), is
+  skipped where the City View or the advisors are open (0x0046c0f1, 0x0046c103) or the
+  unit is nuclear or a cruise missile (0x0046c115, 0x0046c126), and no earlier entry's
+  action 3 has looked its unit up (its play, 0x0046c19a and 0x0046c1c3; its end,
+  0x0046c651).
+- **Original:** reads what its frame held at the local as the other unit, and the dword at
+  its 0x20 as that unit's id.
+- **Rewrite:** looks the entry's own other unit up (its dword at 0x7226c), as the play
+  would have, and sends -1 where there is none.
+- **Differs:** the other unit's id in the interception's message (kind 0x49, at 0x34).
+- **Not a departure:** where a look-up of the call found no unit of its id, it sets the
+  local to 0 (the entry's own, 0x0046c27a; an action 3's, 0x0046c19a and 0x0046c64d), and
+  the end's read at 0x20 faults, which ends the game. The rewrite keeps the read
+  (civ3/net/battles.cpp). In a game the look-up is of the bomber that the interception's
+  message names (`fighter::air_combat`'s action 6, civ3/game/air_combat.cpp), which the
+  handler of kind 0x3b queues (0x0046f8b0's case, 0x00470007). The crash needs that
+  bomber gone from the unit list before the entry plays; the interception itself removes
+  its loser only as the kind 0x49 message is handled (`receive_intercepted`), after the
+  end.
+- **Known:** `mp_play_animations`: the call log, in the states that ran 0x0046c8a4 and none
+  of the look-ups' stores. The tests keep the crash out (gen-moves' `mp_animations_object`):
+  a read fault of the original's is inconclusive, so no test compares it.
 
 ## A player's context past a short name
 

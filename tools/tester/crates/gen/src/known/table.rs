@@ -337,6 +337,12 @@ pub static KNOWN: &[Known] = &[
         states: Count::Recorded(79),
     },
     Known {
+        pattern: "^override mp_play_animations \\| civ3_mp_play_animations against ",
+        reason: "an interception's end (action 6, 0x0046c8a4) where no look-up of the walk set the other unit's local at esp+0x18: neither an action 3's play or end (0x0046c19a, 0x0046c1c3, 0x0046c651) nor the entry's own play (0x0046c274, 0x0046c27a), which the City View, the advisors or a nuclear unit or cruise missile skip (0x0046c0f1, 0x0046c103, 0x0046c115, 0x0046c126): the original reads the id at 0x20 of what its frame held there (0x0046c8bf; the state gives one of the world's units, as an earlier walk's look-up leaves it), the rewrite takes the entry's own other unit (docs/re/departures.md, \"An interception's other unit\"): the interception's message (kind 0x49) in the call log only",
+        allow: Allow { stub_traces: true, when: &[Ran { all: &[0x46c8a4], none: &[0x46c19a, 0x46c1c3, 0x46c274, 0x46c27a, 0x46c651], starts: &[] }], ..NONE },
+        states: Count::Recorded(12),
+    },
+    Known {
         pattern: "^override spaceship_screen_fill \\| civ3_spaceship_screen_fill against ",
         reason: "a scenario of one to nine kinds of part (the RULE record's count, which its reader clamps to 0 to 100; the player's array holds that many, player_allocate_arrays, 0x00567a17): the original reads ten of the array (0x005a3d19), on into the heap past it, before the art's load refuses such a scenario (0x005a34bf), where the rewrite takes the parts past the count as not built (docs/re/departures.md, \"The spaceship screen's parts past the scenario's\"): the parts built (0xdb0) and the progress of the parts past the first (0xe30 to 0xe53) only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0xdb0, size: 0x4 }, Range { base: Base::Reg("ecx"), offset: 0xe30, size: 0x24 }], when: &[Ran { all: &[0x5a3d48], none: &[], starts: &[] }], within: &[Within { global: "scenario_spaceship_part_count", lo: 1, hi: 9 }], known_fill: true, ..NONE },

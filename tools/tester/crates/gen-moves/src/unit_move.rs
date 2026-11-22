@@ -696,6 +696,16 @@ fn mp_fight_object(cx: &mut Cx, _edge: Option<usize>) -> R<i64> {
 /// 0x0046c443's table) with its other unit's id or the place it names; a move from the unit's place toward a
 /// neighbour. Every other entry is free: no unit (-1) and no time, as the queues' clears leave them (0x0046ca50,
 /// 0x0046cc91).
+///
+/// An action 6's end (0x0046c8a4) reads the other unit from a local of the frame (esp+0x18) that the walk's look-ups
+/// set: an action 3's play and end (0x0046c19a, 0x0046c1c3, 0x0046c651) and the action 6's own play (0x0046c274,
+/// 0x0046c27a), which the City View, the advisors (0x0046c0f1, 0x0046c103) or a nuclear unit or cruise missile
+/// (0x0046c115, 0x0046c126) skip. A look-up that finds no unit sets it to 0, and the end's read at 0x20 faults
+/// (0x0046c8bf), which the rewrite keeps and a test cannot compare (a read fault of the original's is inconclusive):
+/// in a queue with an action 6 every action 3's unit and action 6's other unit is one of the world's. Where no look-up
+/// set it, the local holds what an earlier call left at that depth (the rewrite takes the entry's own other unit:
+/// docs/re/departures.md, "An interception's other unit"): here one of the world's units, as an earlier walk's look-up
+/// leaves it.
 fn mp_animations_object(cx: &mut Cx, _edge: Option<usize>) -> R<i64> {
     const STEPS_SINCE_RESET: i64 = 0x2060;
     const ATTACK_COUNT: i64 = 0x2194;
@@ -711,6 +721,14 @@ fn mp_animations_object(cx: &mut Cx, _edge: Option<usize>) -> R<i64> {
     cx.st.write32(base + STEPS_SINCE_RESET, cx.rng.choice(&[0, 2, 3]));
     cx.st.write32(base + ATTACK_COUNT, if cx.rng.random() < 0.7 { 0 } else { cx.rng.randrange(1, 4) });
     let pick_unit = |cx: &mut Cx| if cx.rng.random() < 0.9 { cx.rng.choice(&ids) } else { gone };
+    // The local an action 6's end reads where no look-up of the call set it.
+    let left = cx.rng.choice(&q.ids).0;
+    cx.st.write32(ESP0 - ESP_SHIFT - 0x2BC, left);
+    // One action 6 at most, after which no action 3 looks a unit up: whether a look-up set the local before the
+    // end reads it is then whether one ran in the call at all, as the known difference's condition asks
+    // (known/table.rs).
+    let six = cx.rng.random() < 0.5;
+    let mut six_queued = false;
     let positions: Vec<(i64, i64)> = q.ids.iter().map(|(a, _)| (read32(cx.st, a + uq::UNIT_X), read32(cx.st, a + uq::UNIT_Y))).collect();
     // The animations' arrays, by their offsets from +0x2268 (animation_queue.h).
     let mut unit = vec![-1i64; N];
@@ -726,18 +744,23 @@ fn mp_animations_object(cx: &mut Cx, _edge: Option<usize>) -> R<i64> {
         kind[i] = cx.rng.choice(&[1, 3, 6, 6, 7, 7, 12]);
         player[i] = if cx.rng.random() < 0.5 { -1 } else { cx.rng.randrange_to(9) };
         flag_b[i] = (cx.rng.random() < 0.2) as u8;
-        // No action 6, whose end reads the other unit that an earlier entry left, or an unset local where none did
-        // (docs/re/departures.md, "An interception's other unit"), which the original's run in the tester would read from
-        // the fill.
-        action[i] = cx.rng.choice(&[-1, -1, 0, 1, 2, 3, 4, 5, 7, 8, 9]);
+        action[i] = if six && !six_queued {
+            cx.rng.choice(&[-1, 0, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9])
+        } else if six {
+            cx.rng.choice(&[-1, 0, 1, 2, 4, 5, 7, 8, 9])
+        } else {
+            cx.rng.choice(&[-1, -1, 0, 1, 2, 3, 4, 5, 7, 8, 9])
+        };
         let (b, f) = match action[i] {
+            3 if six => (cx.rng.choice(&ids), cx.rng.randrange(1, 9)),
             2 | 3 => (pick_unit(cx), cx.rng.randrange(1, 9)),
-            1 | 5 | 9 | 7 | 8 => (x + cx.rng.randrange(-1, 2), y + cx.rng.randrange(-1, 2)),
+            1 | 5 | 9 | 7 | 8 | 6 => (x + cx.rng.randrange(-1, 2), y + cx.rng.randrange(-1, 2)),
             _ => (-1, -1),
         };
         by[i] = b;
         facing[i] = f;
-        other[i] = pick_unit(cx);
+        other[i] = if six { cx.rng.choice(&ids) } else { pick_unit(cx) };
+        six_queued |= action[i] == 6;
         byte_38268[i] = cx.rng.randrange_to(2) as u8;
         t += cx.rng.choice(&[0, 1, 5]);
         time[i] = t;
