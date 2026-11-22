@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "3c2a51910e332c32ec6b4138e59131b96e85c84d52a6ea47525342508dbce0cc" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "ac68043b9d91aee68546e8ba3a5a414d007574495778e6c0ecfabcfedd2759f6" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -1249,7 +1249,6 @@ dotted_hline16 = { frame = [], registers = [] }
 dotted_hline8 = { frame = [], registers = [] }
 dotted_vline16 = { frame = [], registers = [] }
 dotted_vline8 = { frame = [], registers = [] }
-dplay_cancel_connect = { frame = [], registers = [] }
 drop_list_chosen = { frame = [], registers = [] }
 drop_list_delete = { frame = [], registers = [] }
 drop_list_destruct = { frame = [], registers = [] }
@@ -2697,11 +2696,16 @@ movie_player_play = { frame = [], registers = [] }
 mp_apply_resynch = { frame = [], registers = [] }
 mp_audience_received = { frame = [], registers = [] }
 mp_audience_reply_received = { frame = [], registers = [] }
+mp_cancel_connect = { frame = [], registers = [] }
 mp_chat = { frame = [], registers = [] }
 mp_check_current_combat = { frame = [], registers = [] }
 mp_check_draws = { frame = [], registers = [] }
 mp_check_replies = { frame = [], registers = [] }
+mp_close = { frame = [], registers = [] }
+mp_connect = { frame = [], registers = [] }
 mp_connect_direct = { frame = [], registers = [] }
+mp_connect_ip = { frame = [], registers = [] }
+mp_departures_handle = { frame = [], registers = [] }
 mp_despawn = { frame = [], registers = [] }
 mp_drop_player = { frame = [], registers = [] }
 mp_due_step = { frame = [], registers = [] }
@@ -2733,8 +2737,18 @@ mp_game_poll = { frame = [], registers = [] }
 mp_game_type_reset = { frame = [], registers = [] }
 mp_hold_meetings = { frame = [], registers = [] }
 mp_holds_unit = { frame = [], registers = [] }
+mp_host_begin = { frame = [], registers = [] }
+mp_host_end = { frame = [], registers = [] }
 mp_host_go = { frame = [], registers = [] }
 mp_host_poll = { frame = [], registers = [] }
+mp_host_reply = { frame = [], registers = [] }
+mp_host_round_trip = { frame = [], registers = [] }
+mp_host_session = { frame = [], registers = [] }
+mp_hosts_destroy = { frame = [], registers = [] }
+mp_hosts_expire = { frame = [], registers = [] }
+mp_hosts_initialize = { frame = [], registers = [] }
+mp_join_complete = { frame = [], registers = [] }
+mp_join_found_host = { frame = [], registers = [] }
 mp_join_initialize = { frame = [], registers = [] }
 mp_joining_construct = { frame = [], registers = [] }
 mp_joining_delete = { frame = [], registers = [] }
@@ -2750,6 +2764,12 @@ mp_joining_setup = { frame = [], registers = [] }
 mp_joining_static_destroy = { frame = [], registers = [] }
 mp_joining_static_initialize = { frame = [], registers = [] }
 mp_key_down = { frame = [], registers = [] }
+mp_layer_initialize = { frame = [], registers = [] }
+mp_layer_is_host = { frame = [], registers = [] }
+mp_layer_is_multiplayer = { frame = [], registers = ["ecx[16:31]"] }
+mp_layer_local_id = { frame = [], registers = [] }
+mp_layer_log_initialize = { frame = [], registers = [] }
+mp_layer_send = { frame = [], registers = [] }
 mp_lobby_change_nick = { frame = [], registers = [] }
 mp_lobby_connect_gamespy = { frame = [], registers = [] }
 mp_lobby_construct = { frame = [], registers = [] }
@@ -2780,12 +2800,16 @@ mp_lobby_setup = { frame = [], registers = [] }
 mp_lobby_sort = { frame = [], registers = [] }
 mp_lobby_static_destroy = { frame = [], registers = [] }
 mp_lobby_static_initialize = { frame = [], registers = [] }
+mp_local_player_slot = { frame = [], registers = [] }
 mp_make_bombard_tile = { frame = [], registers = [] }
 mp_make_capture = { frame = [], registers = [] }
 mp_make_despawn = { frame = [], registers = [] }
 mp_make_government = { frame = [], registers = [] }
 mp_make_unit_action = { frame = [], registers = [] }
 mp_message_make = { frame = [], registers = [] }
+mp_message_next = { frame = [], registers = [] }
+mp_message_return = { frame = [], registers = [] }
+mp_message_send = { frame = [], registers = [] }
 mp_moves_held = { frame = [], registers = [] }
 mp_object_construct = { frame = [], registers = [] }
 mp_object_delete = { frame = [], registers = [] }
@@ -2835,6 +2859,8 @@ mp_receive_unit_status = { frame = [], registers = [] }
 mp_receive_unit_target = { frame = [], registers = [] }
 mp_receive_unit_wake = { frame = [], registers = [] }
 mp_receive_wake_transported = { frame = [], registers = [] }
+mp_received_destroy = { frame = [], registers = [] }
+mp_received_initialize = { frame = [], registers = [] }
 mp_records_take_leaders = { frame = [], registers = [] }
 mp_records_take_save_players = { frame = [], registers = [] }
 mp_request_end = { frame = [], registers = [] }
@@ -2937,11 +2963,14 @@ mp_session_poll = { frame = [], registers = [] }
 mp_session_remove_player = { frame = [], registers = [] }
 mp_session_send_chat = { frame = [], registers = [] }
 mp_session_take_leader_civs = { frame = [], registers = [] }
+mp_set_player_name = { frame = [], registers = [] }
+mp_set_search_reply = { frame = [], registers = [] }
 mp_setup_start_game = { frame = [], registers = [] }
 mp_setup_take_difficulty = { frame = [], registers = [] }
 mp_setup_take_game_rules = { frame = [], registers = [] }
 mp_setup_take_rules_flags = { frame = [], registers = [] }
 mp_show_deferred_popup = { frame = [], registers = [] }
+mp_slot_add = { frame = [], registers = [] }
 mp_slot_of_player = { frame = [], registers = [] }
 mp_start_revolution = { frame = [], registers = [] }
 mp_step_interval = { frame = [], registers = [] }
@@ -3790,6 +3819,7 @@ region_map_initialize = { frame = [], registers = [] }
 region_map_reset = { frame = [], registers = [] }
 region_map_show_tip = { frame = [], registers = [] }
 region_map_timer = { frame = [], registers = [] }
+remark_group_add = { frame = [], registers = [] }
 remark_groups_initialize = { frame = [], registers = [] }
 remark_output_debug_string = { frame = [], registers = [] }
 remove = { frame = [], registers = [] }
@@ -5379,6 +5409,8 @@ victory_status_scroll_dragged = { frame = [], registers = [] }
 victory_status_set_up = { frame = [], registers = [] }
 victory_status_show = { frame = [], registers = [] }
 victory_status_wheel = { frame = [], registers = [] }
+voice_transmit_start = { frame = [], registers = [] }
+voice_transmit_stop = { frame = [], registers = [] }
 voice_transmit_to = { frame = [], registers = [] }
 volcano_lava = { frame = [], registers = [] }
 volcano_offset = { frame = [], registers = [] }
