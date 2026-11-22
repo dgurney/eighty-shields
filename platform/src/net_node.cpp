@@ -1323,6 +1323,7 @@ void Node::leave_quietly() {
 			going.push_back(id);
 		}
 		for (uint32_t id : going) t.drop(t.link(id), false);
+		if (!going.empty()) RC_INFO("net%s: leaving the session", t.tag().c_str());
 		t.mode = Transport::Mode::idle;
 		t.roster.clear();
 		t.routes.clear();

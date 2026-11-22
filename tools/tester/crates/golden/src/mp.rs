@@ -322,6 +322,15 @@ fn send(game: &mut Game, sockets: &Path, name: char, step: &str, deadline: Insta
         }
         Read1::Closed => {
             game.ended = true;
+            // A game that its player quit (the game's own Quit) ends well.
+            let end = Instant::now() + Duration::from_secs(30);
+            while Instant::now() < end {
+                match game.child.try_wait() {
+                    Ok(Some(status)) if status.success() => return Ok(()),
+                    Ok(Some(_)) | Err(_) => break,
+                    Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+                }
+            }
             Err(format!("{name}: {step}: the game ended\n{}", tail(&game.log)))
         }
         Read1::Timeout => Err(format!("{name}: {step}: no answer before the session's limit (CIV3R_SESSION_TIMEOUT)\n{}", tail(&game.log))),
