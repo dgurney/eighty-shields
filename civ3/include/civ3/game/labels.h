@@ -11,6 +11,21 @@
 
 namespace civ3::labels {
 
+// The network game's staging screen (civ3/net/): the rules' arrival, the
+// countdown's lines, a machine's joining and leaving, the game's speeds, the
+// scenario's line and the speed of none.
+inline constexpr uint32_t receiving_default_rules = 0x64;  // "Receiving default rules from host..."
+inline constexpr uint32_t receiving_custom_rules = 0x68;   // "Receiving {modified} rules from host..."
+inline constexpr uint32_t countdown_cancelled = 0xac;      // "The countdown has been canceled."
+inline constexpr uint32_t begins_in_5 = 0xb0;              // "The game will begin in 5 seconds."
+inline constexpr uint32_t begins_in_10 = 0xb4;             // "The game will begin in 10 seconds."
+inline constexpr uint32_t cancel_countdown = 0xb8;         // "Change your ready state to cancel countdown."
+inline constexpr uint32_t has_joined = 0xbc;               // "has joined the game."
+inline constexpr uint32_t has_left = 0xc0;                 // "has left the game."
+inline constexpr uint32_t speed_slow = 0xc4;               // "Slow", then "Normal" and "Fast"
+inline constexpr uint32_t speed_end = 0xd0;
+inline constexpr uint32_t scenario = 0x19c;                // "Scenario"
+inline constexpr uint32_t none = 0x1e0;                    // "None"
 inline constexpr uint32_t sell = 0x2e0;             // "Sell"
 inline constexpr uint32_t autosave = 0x300;         // "Autosave"
 inline constexpr uint32_t space_available = 0x314;  // "Space available:"

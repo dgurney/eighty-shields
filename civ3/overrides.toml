@@ -1193,8 +1193,16 @@ diplomacy_music_names = { address = 0x0072b1b0, size = 0x50 }
 # message's head; the lock of its peers' ids and the eight of them; and the
 # voice chat, whether it is up and its client (an IDirectPlayVoiceClient).
 mp_local_id = { address = 0x009afd5c }
+# The layer's queue of the messages that came: their count, and the place of
+# the first's pointer (a std::deque's iterator), which its take of the next
+# reads (0x0049b100).
+mp_received_count = { address = 0x009afa50 }
+mp_received_front = { address = 0x009afa30 }
 mp_host_id = { address = 0x009afd60 }
 dplay_peer = { address = 0x009afd70 }
+# Another DirectPlay COM object beside the peer [what: not known], which the
+# game releases before it.
+dplay_other = { address = 0x009afd6c }
 mp_layer_started = { address = 0x009afc6c }
 mp_bytes_sent = { address = 0x009afc70 }
 mp_messages_sent = { address = 0x009afc74 }
@@ -1461,7 +1469,7 @@ start_pending = { address = 0x00a94b18 }
 # network game's host loads, which the players are sent with the game's setup
 # (civ3/game/save_dialogs.cpp).
 saved_search_folder = { address = 0x00a94b20, size = 0x100 }
-mp_load_path = { address = 0x009904c0, size = 0x104 }
+mp_load_path = { address = 0x009904c0, size = 0x100 }
 # The Save dialog's and the Load command's strings: conquests.ini's key and
 # the load's popup's script key.
 str_windows_file_box = { address = 0x0072d904, size = 15 }
@@ -2446,7 +2454,11 @@ str_really_retire = { address = 0x0072949c, size = 13 }
 # player id (0x62c) and kind (0x630: 4 and 3 a person, 2 the AI), which a
 # player's end and a hotseat game's start read (civ3/game/player_end.cpp,
 # civ3/game/game_start.cpp).
-mp_player_records = { address = 0x0090f60c, size = 0x3864 }
+# The 32 records run on from there to 0x0091bd88 (mp_player_records_clear
+# clears all of them, 0x00485870); the setup uses the first nine (its slots,
+# civ3/include/civ3/net/mp_player.h), and each record's machine's id is the
+# dword before its name, the first record's before this global.
+mp_player_records = { address = 0x0090f60c, size = 0xc77c }
 str_bomb_succeeded = { address = 0x0072eeb8, size = 14 }
 str_their_bomb_succeeded = { address = 0x0072eea4, size = 19 }
 str_bombard_succeeded = { address = 0x0072ee90, size = 17 }
@@ -2791,7 +2803,7 @@ mp_join_pending = { address = 0x00b42931, size = 1 }
 mp_join_name = { address = 0x00b42724, size = 0x104 }
 mp_join_address = { address = 0x00b42828, size = 0x104 }
 mp_join_type = { address = 0x00b4292c }
-mp_session_address = { address = 0x009905cc, size = 0x104 }
+mp_session_address = { address = 0x009905cc, size = 0x100 }
 mp_session_name = { address = 0x0098f0f0, size = 0x104 }
 mp_session_name_flag = { address = 0x0099032c }
 mp_session_joining = { address = 0x0091d096, size = 1 }
@@ -2800,6 +2812,36 @@ mp_email_chosen = { address = 0x00b42609, size = 1 }
 map_civ_count = { address = 0x009c74c8 }
 mp_slot_names = { address = 0x00990720, size = 0x820 }
 mp_slot_words = { address = 0x00990f40, size = 0x40 }
+# The network game's setup (civ3/include/civ3/net/mp_setup.h), which the
+# host sends whole, with its type, saved game and address named too; the
+# staging screen's poll's last check of the clock and its guard; the
+# records' send that the next poll owes; the setup's temporary files (the
+# pointers to the compressed saved game's, the rules' and the scenario's
+# names, and the saved game's and scenario's own names); the texts the
+# setup's code writes and logs; the network object's bytes after its queue
+# of moves [what: not known]; and the popup of a Direct IP join
+# (civ3/include/civ3/net/mp_connect.h).
+mp_setup = { address = 0x00990390, size = 0x390, container = true }
+mp_session_poll_ticks = { address = 0x0090f600 }
+mp_session_poll_once = { address = 0x0090f604, size = 1 }
+mp_records_pending = { address = 0x00990f80, size = 1 }
+mp_save_temp_name = { address = 0x00685288 }
+mp_rules_temp_name = { address = 0x00685280 }
+mp_scenario_temp_name = { address = 0x00685284 }
+str_mp_save_tmp = { address = 0x006855e4, size = 11 }
+str_mp_scenario_tmp = { address = 0x00680498, size = 15 }
+str_colon_space = { address = 0x006850d0, size = 3 }
+str_chat_prompt = { address = 0x006850b4, size = 5 }
+str_temp_rules_resynch = { address = 0x00684d8c, size = 21 }
+str_resynch_save = { address = 0x00684af4, size = 18 }
+str_ip_logfile = { address = 0x00684e64, size = 14 }
+str_a_plus = { address = 0x00684e74, size = 3 }
+str_ip_log_format = { address = 0x00684e4c, size = 22 }
+str_load_tournament_error = { address = 0x00685490, size = 22 }
+str_close_window_received = { address = 0x00685464, size = 23 }
+str_receiving_setup_message = { address = 0x00685338, size = 26 }
+mp_unknown_bytes = { address = 0x007c6b34, size = 0x200 }
+mp_connecting = { address = 0x007c6f38 }
 # The world setup screen's pictures (art\worldsetup) and the letter its
 # seed's field is measured by ("W").
 str_world_setup_background = { address = 0x0072f7b4, size = 30 }
@@ -3034,6 +3076,7 @@ scenario_civilization_count = { address = 0x009c3db4 }
 scenario_difficulty_count = { address = 0x009c3d94 }
 game_setup_has_turn_limit = { address = 0x009c40f8 }
 game_setup_turn_limit = { address = 0x009c4110 }
+game_setup_minute_time_limit = { address = 0x009c410c }
 # The player setup screen's texts: its leader's title line (title, name,
 # "of the", noun) and "?" for a name it lacks; a choice's text ("%s"); the
 # rules' bits of its check boxes, in their order (the last, 0x20000, all of
@@ -18089,10 +18132,6 @@ level = "native"
 # the network game's host's sending of the game's setup to its players.
 [text_field_destruct]
 address = 0x00483df0
-recompiled = true
-
-[mp_send_game_setup]
-address = 0x0048fa60
 recompiled = true
 
 [save_present_with_guid]
@@ -38221,9 +38260,314 @@ args = ["ecx=game-popup-slots"]
 returns = "none"
 level = "readable"
 
+
+# The setup's messages and the files a network game transfers (#238,
+# civ3/net/, civ3/include/civ3/net/session.h): the staging screen's poll
+# and the handler of the setup's messages, its senders, the files sent and
+# received, the records' and the setup's changes that the handler and the
+# setup screen share, the game's start from the setup, the
+# resynchronisation's saved game and a Direct IP join. Their worlds are
+# gen-ui's mp_setup.rs.
 [mp_session_poll]
 address = 0x0048b7e0
+args = ["ecx=mp-session"]
+returns = "eax"
+globals = { jgl = "object:jgl_is_rgb565@0xb4", mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", mp_received_count = "mp-received", mp_session_poll_once = "bool", mp_session_poll_ticks = "int32", save_guid = "image" }
+evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50], "g:multiplayer_state" = [0x00499fc0, 0x0049a920] }
+level = "native"
+
+[mp_session_handle]
+address = 0x00490400
+args = ["ecx=mp-session-shown", "mp-setup-message"]
+returns = "none"
+globals = { jgl = "object:jgl_is_rgb565@0xb4", mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", "game+0x20" = "span:0,0x7fffffff" }
+evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50], "g:multiplayer_state" = [0x00499fc0, 0x0049a920], "g:game+0x20" = [0x005882e0, 0x00585bc0, 0x004908f7] }
+level = "native"
+
+[mp_session_add_line]
+address = 0x00491460
+args = ["ecx=mp-session", "mp-line", "int32"]
+returns = "none"
+level = "native"
+
+[mp_session_add_player]
+address = 0x004917c0
+args = ["ecx=mp-session", "mp-name", "mp-id"]
+returns = "none"
+globals = { jgl = "object:jgl_is_rgb565@0xb4", mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", scenario_civilization_count = "setup-civ-count" }
+evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50], "g:multiplayer_state" = [0x00499fc0, 0x0049a920] }
+level = "native"
+
+[mp_session_player_left]
+address = 0x00491be0
+args = ["ecx=mp-session", "int32", "mp-id"]
+returns = "none"
+globals = { jgl = "object:jgl_is_rgb565@0xb4", mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50] }
+level = "native"
+
+[mp_session_remove_player]
+address = 0x00491590
+args = ["ecx=mp-session", "mp-slot"]
+returns = "none"
+globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup" }
+evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50] }
+level = "native"
+
+[mp_session_send_chat]
+address = 0x00492c10
+args = ["ecx=mp-session"]
+returns = "none"
+globals = { jgl = "object:jgl_is_rgb565@0xb4", mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8" }
+evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50] }
+level = "native"
+
+[mp_session_make_speed_picker]
+address = 0x0048aaf0
+args = ["ecx=mp-session"]
+returns = "none"
+globals = { mp_setup = "mp-setup", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:multiplayer_state" = [0x00499fc0, 0x0049a920] }
+level = "native"
+
+[mp_send_game_setup]
+address = 0x0048fa60
+args = ["ecx=mp-session", "int32"]
+returns = "none"
+globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup", multiplayer_state = "enum:7" }
+evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50], "g:multiplayer_state" = [0x00499fc0, 0x0049a920] }
+level = "native"
+
+[mp_send_player]
+address = 0x0048fb30
+args = ["ecx=mp-session", "mp-slot", "int32"]
+returns = "none"
+globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", multiplayer_state = "enum:7" }
+evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50], "g:multiplayer_state" = [0x00499fc0, 0x0049a920] }
+level = "native"
+
+[mp_send_records]
+address = 0x0048f7d0
+args = ["ecx=mp-session", "only-of:1"]
+returns = "none"
+evidence = { s0 = [0x0048ba2c, 0x0048ba36], "g:screen_player" = [0x00495abc, 0x0059ab50], "g:multiplayer_state" = [0x00499fc0, 0x0049a920] }
+globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup", multiplayer_state = "enum:7", mp_records_pending = "bool" }
+level = "native"
+
+[mp_send_save_file]
+address = 0x00493300
+args = ["ecx=mp-session", "mp-file-slot", "saves-path"]
+returns = "none"
+globals = { mp_object = "mp-steps", mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", str_civ3 = "image", str_rb = "image", str_wb = "image", str_temp_format = "image", temp_name_prefix = "image:strings", temp_name_suffix = "image:strings", dcl_crc_table = "image", explode_dist_bits = "image", explode_dist_codes = "image", explode_ex_len_bits = "image", explode_len_base = "image", explode_len_bits = "image", explode_len_codes = "image", explode_ascii_bits = "image", explode_ascii_codes = "image", mp_save_temp_name = "image:strings" }
+evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50] }
+heap = 0x14000
+level = "native"
+
+[mp_send_rules_file]
+address = 0x00493480
+args = ["mp-file-slot"]
+returns = "none"
+globals = { str_civ3 = "image", str_rb = "image", str_wb = "image", str_temp_format = "image", temp_name_prefix = "image:strings", temp_name_suffix = "image:strings", dcl_crc_table = "image", explode_dist_bits = "image", explode_dist_codes = "image", explode_ex_len_bits = "image", explode_len_base = "image", explode_len_bits = "image", explode_len_codes = "image", explode_ascii_bits = "image", explode_ascii_codes = "image", mp_rules_temp_name = "image:strings", str_civ3f_bix = "image", str_conquests_biq = "image" }
+heap = 0x14000
+level = "native"
+
+[mp_send_scenario_file]
+address = 0x004935b0
+args = ["ecx=mp-session", "mp-file-slot"]
+returns = "none"
+globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", str_civ3 = "image", str_rb = "image", str_wb = "image", str_temp_format = "image", temp_name_prefix = "image:strings", temp_name_suffix = "image:strings", dcl_crc_table = "image", explode_dist_bits = "image", explode_dist_codes = "image", explode_ex_len_bits = "image", explode_len_base = "image", explode_len_bits = "image", explode_len_codes = "image", explode_ascii_bits = "image", explode_ascii_codes = "image", mp_scenario_temp_name = "image:strings" }
+evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50] }
+heap = 0x14000
+level = "native"
+
+[mp_receive_rules_file]
+address = 0x00493730
+args = ["ecx=mp-session", "mp-file-data", "mp-file-size", "bool"]
+returns = "none"
+globals = { jgl = "object:jgl_is_rgb565@0xb4", mp_rules_temp_name = "image:strings", str_wb = "image", text_labels = "label-table", text_buffer = "text-buffer" }
+heap = 0x4000
+level = "native"
+
+[mp_receive_scenario_file]
+address = 0x004938d0
+args = ["ecx=mp-session", "mp-file-data", "mp-file-size", "mp-scenario-path"]
+returns = "none"
+globals = { mp_scenario_temp_name = "image:strings", mp_rules_temp_name = "image:strings", str_wb = "image", str_colon_space = "image", scenario_file = "image", text_labels = "label-table", text_buffer = "text-buffer" }
+heap = 0x4000
+level = "native"
+
+[mp_receive_save_file]
+address = 0x00493a30
+args = ["ecx=mp-session", "mp-file-data", "mp-file-size"]
+returns = "none"
+globals = { str_mp_save_tmp = "image", str_wb = "image", multiplayer_state = "enum:7", "game+0x20" = "span:0,0x7fffffff" }
+evidence = { "g:multiplayer_state" = [0x00499fc0, 0x0049a920], "g:game+0x20" = [0x005882e0, 0x00585bc0, 0x00493a45] }
+heap = 0x4000
+level = "native"
+
+[scenario_file_is_tournament]
+address = 0x0059aa50
+args = []
+returns = "al"
+globals = { str_mp_scenario_tmp = "mp-tournament-file", str_rb = "image" }
+heap = 0x4000
+level = "native"
+
+[scenario_write_temp]
+address = 0x0059b3b0
+args = ["ecx=load-scenario", "mp-temp-path"]
+returns = "none"
+level = "native"
+
+[scenario_load_temp]
+address = 0x0059b420
+args = ["ecx=load-scenario", "mp-temp-path"]
+returns = "none"
+level = "native"
+
+[mp_records_take_leaders]
+address = 0x00493e10
+args = []
+returns = "none"
+globals = { scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", mp_player_records = "mp-records" }
+level = "native"
+
+[mp_session_take_leader_civs]
+address = 0x00493ea0
+args = ["ecx=mp-session"]
+returns = "none"
+globals = { scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", mp_player_records = "mp-records", mp_local_id = "mp-local-id" }
+level = "native"
+
+[mp_setup_take_game_rules]
+address = 0x00493f40
+args = []
+returns = "none"
+globals = { game_setup = "setup-game-rules", game_setup_has_turn_limit = "bool", game_setup_minute_time_limit = "span:0,1440", game_setup_turn_limit = "span:1,1000", mp_setup = "mp-setup" }
+evidence = { "g:game_setup_minute_time_limit" = [0x005e2450, 0x00493f4e], "g:game_setup_turn_limit" = [0x005e2450, 0x00493f49] }
+level = "native"
+
+[mp_setup_take_rules_flags]
+address = 0x00494000
+args = ["ecx=mp-session"]
+returns = "none"
+globals = { game_setup = "setup-game-rules", "game+0x24" = "span:0,0x7ffff" }
+evidence = { "g:game+0x24" = [0x00585913, 0x00585932, 0x00494043] }
+level = "native"
+
+[mp_setup_take_difficulty]
+address = 0x00494050
+args = []
+returns = "none"
+globals = { scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", mp_setup = "mp-setup" }
+level = "native"
+
+[mp_records_take_save_players]
+address = 0x00494070
+args = ["ecx=mp-session"]
+returns = "none"
+globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", "game+0x68" = "int32" }
+evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50] }
+level = "native"
+
+[setup_records_copy]
+address = 0x004966f0
+args = ["ecx=mp-records-message", "mp-record-out", "span:0,8"]
+returns = "eax"
+evidence = { s1 = [0x004910eb, 0x00491104] }
+level = "native"
+
+[mp_setup_start_game]
+address = 0x0048dde0
+args = ["ecx=mp-session"]
+returns = "none"
+globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup", scenario_civilization_count = "setup-civ-count", scenario_civilizations = "setup-civilizations", scenario_world_sizes = "mp-world-sizes", scenario_map_sections_loaded = "bool", players = "mp-players", "game+0x68" = "int32", "game+0x24" = "span:0,0x7ffff", unit_list = "image" }
+evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50], "g:game+0x24" = [0x00585913, 0x00585932, 0x0048de35] }
+level = "native"
+
+[mp_restart]
+address = 0x00468690
+args = ["ecx=mp-object"]
+returns = "none"
+globals = { mp_pending_deal = "mp-pending-deal" }
+level = "native"
+
+[mp_apply_resynch]
+address = 0x00478eb0
+args = ["ecx=mp-object", "mp-resynch-message"]
+returns = "none"
+globals = { str_resynch_save = "mp-resynch-name", str_temp_rules_resynch = "image", str_wb = "image", screen_player = "span:1,8", "game+0x20" = "span:0,0x7fffffff", mp_setup = "mp-setup", mp_pending_deal = "mp-pending-deal" }
+evidence = { "g:screen_player" = [0x00478ee9, 0x0059ab50], "g:game+0x20" = [0x005882e0, 0x00585bc0, 0x00478f0c] }
+heap = 0x4000
+level = "native"
+
+[mp_connect_direct]
+address = 0x0047aea0
+args = ["ecx=mp-connecting", "mp-name", "mp-address"]
+returns = "al"
+globals = { dplay_peer = "object:stdcall3@0x14", dplay_other = "object:stdcall3@0x14", str_ip_logfile = "image", str_a_plus = "image", str_ip_log_format = "image" }
+heap = 0x20000
+level = "native"
+
+# a network game's player's record constructed (as 0x00484830): the records' messages' arrays.
+[mp_record_construct]
+address = 0x00495fa0
 recompiled = true
+
+# the network layer's send of a message (IDirectPlay8Peer::SendTo), which a full session's answer calls past mp_message_send.
+[mp_layer_send]
+address = 0x0049b290
+recompiled = true
+
+# the session's description set from the setup (the network layer's SetApplicationDesc).
+[mp_session_describe]
+address = 0x0048f960
+recompiled = true
+
+# the network layer's receive of the messages that came.
+[mp_receive]
+address = 0x00495b00
+recompiled = true
+
+# the next message that came (peek 1) or taken (0).
+[mp_message_next]
+address = 0x0047b470
+recompiled = true
+
+# a message's buffer given back to the network layer.
+[mp_message_return]
+address = 0x0047b480
+recompiled = true
+
+# the records of the people and the AI moved down over the open and closed slots before the game's start.
+[mp_records_compact]
+address = 0x00494220
+recompiled = true
+
+# the network object's held messages cleared.
+[mp_held_clear]
+address = 0x00484010
+recompiled = true
+
+# the network layer's connect to an address, on port 0x8fe or 0x8ff by the attempt.
+[mp_connect]
+address = 0x0049af20
+recompiled = true
+
+# the Direct IP join's popup made.
+[mp_connecting_set_up]
+address = 0x0047ac50
+recompiled = true
+
+# The peer's connect cancelled (civ3/net/connect.cpp): a COM call through
+# the vtable of the object a global holds; the other object is set too, so
+# that a read of the wrong global calls a method with the wrong `this`,
+# which the call log shows.
+[dplay_cancel_connect]
+address = 0x0049c600
+globals = { dplay_peer = "object:stdcall3@0x14", dplay_other = "object:stdcall3@0x14" }
+returns = "eax"
+level = "native"
 
 [gamespy_poll]
 address = 0x00498a10

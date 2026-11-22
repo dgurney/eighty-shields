@@ -42,6 +42,7 @@ differs from the original and isn't listed here is a bug.
 | [The replay's new slots for founded cities](#the-replays-new-slots-for-founded-cities) | The replay draws a turn in which a city is founded and its tiles' vector grows | Free slots | Which slot keeps each founded city's tile, and where a later territory change in the turn draws a city's mark again |
 | [An INI's number that is no number](#an-inis-number-that-is-no-number) | A unit's INI whose number key (its speeds, VERSION, the Show... flags) has no number after it | The key's default | The art's speeds, version and flags |
 | [The victory status of a player out of the game](#the-victory-status-of-a-player-out-of-the-game) | The victory status's first page where the scenario's alliances win together and the screen player is out of the game | 0 | The screen player's score or victory points drawn |
+| [The leaders' names past the last record](#the-leaders-names-past-the-last-record) | A network game's setup takes a scenario's leaders into its records | Not taken | The last leader's player's record: its name and gender |
 
 ## Adding a case
 
@@ -809,3 +810,20 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Differs:** the number drawn in the screen player's column of that row.
 - **Known:** `victory_status_draw`'s entry: the call log, in the states whose leaders ran
   the alliances' loop (0x00544149) without setting the entry.
+
+## The leaders' names past the last record
+
+- **Where:** `mp_records_take_leaders`, 0x00493e10, which the setup screen and the setup's
+  handler call where the scenario has leaders and a human's (0x00484eea, 0x00490d15,
+  0x00490ee9 and the others).
+- **When:** each time, for the scenario's last LEAD record.
+- **Original:** decides whether to take a leader's name and gender into the record of its
+  player by the dword 0x70 bytes into the leader's record (0x00493e2e, `[edi+0x64]` from
+  the name at 0xc): the next record's `custom_civ_data`. For the last record that is the
+  heap past the scenario's array of them, which no record set; where it is not 0, the
+  last leader's name (where it has one) and gender go into its player's record.
+- **Rewrite:** takes the dword past the last record as 0: the last leader's name and gender
+  are not taken.
+- **Differs:** the name and the gender of the last leader's player's record (the record of
+  the scenario's count of leaders).
+- **Known:** `mp_records_take_leaders`: that record's name and gender only.

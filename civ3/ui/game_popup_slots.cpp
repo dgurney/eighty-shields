@@ -10,6 +10,7 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/override.h"
 #include "civ3/net/mp_object.h"
+#include "civ3/net/session.h"
 #include "civ3/game/player.h"
 #include "civ3/ui/advisors_form.h"
 #include "civ3/ui/civilopedia.h"
@@ -52,7 +53,6 @@ CIV3_HAND_WRITTEN(notice_popup_destruct);
 CIV3_HAND_WRITTEN(notice_popup_delete);
 CIV3_HAND_WRITTEN(popup_set_position);
 CIV3_HAND_WRITTEN(advisors_evaluate);
-CIV3_RECOMPILED(mp_session_poll);
 CIV3_RECOMPILED(gamespy_poll);
 CIV3_RECOMPILED(mp_lobby_poll);
 CIV3_RECOMPILED(mp_poll);
@@ -241,7 +241,7 @@ CIV3_THISCALL(game_popup_poll, 0) {
 	if (modal == self && civ3::call_method(c, civ3_window_shown, modal))
 		civ3::call_method(c, civ3_window_register, rd(c, g::modal_window));
 	if (!civ3::the_mp_object(c).running()) {
-		if (civ3::call_method(c, civ3_window_shown, g::mp_session)) civ3::call_method(c, civ3_mp_session_poll, g::mp_session);
+		if (civ3::call_method(c, civ3_window_shown, g::mp_session)) civ3::direct<civ3::net::session_poll>(c, civ3::net::the_mp_session(c));
 		else if (civ3::call_method(c, civ3_window_shown, g::gamespy)) civ3::call_method(c, civ3_gamespy_poll, g::gamespy);
 		else if (civ3::call_method(c, civ3_window_shown, g::mp_lobby)) civ3::call_method(c, civ3_mp_lobby_poll, g::mp_lobby);
 	} else {

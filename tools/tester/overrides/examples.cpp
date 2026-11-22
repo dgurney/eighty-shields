@@ -1,20 +1,4 @@
 // Test-only hand-written functions (overrides.toml beside this file): small
 // game functions that read and write named globals, call guest function
-// pointers and call imports, built into the tester only.
-
-#include "civ3/override.h"
-
-namespace {
-
-constexpr uint32_t cancel_async_operation = 0x14; // IDirectPlay8Peer's vtable
-constexpr uint32_t dpncancel_connect = 1;
-
-} // namespace
-
-// IDirectPlay8Peer::CancelAsyncOperation(0, DPNCANCEL_CONNECT); returns its
-// HRESULT, which the callers ignore.
-CIV3_CDECL(dplay_cancel_connect) {
-	const uint32_t peer = rc::rd32(c.mem, civ3::globals::dplay_peer);
-	const uint32_t method = rc::rd32(c.mem, rc::rd32(c.mem, peer) + cancel_async_operation);
-	return civ3::call_indirect(c, method, {peer, 0, dpncancel_connect});
-}
+// pointers and call imports, built into the tester only. None is left: the
+// last, dplay_cancel_connect, became the game's (civ3/net/connect.cpp).

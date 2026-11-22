@@ -17,6 +17,7 @@
 
 #include "platform/input.h"
 #include "civ3/game/save.h"
+#include "civ3/net/session.h"
 
 #include "civ3/engine/file_dialog.h"
 #include "civ3/engine/flc.h"
@@ -53,7 +54,6 @@ CIV3_RECOMPILED(text_field_destruct);
 CIV3_HAND_WRITTEN(scroll_bar_destruct);
 CIV3_HAND_WRITTEN(message_log_begin_progress);
 CIV3_HAND_WRITTEN(message_log_progress);
-CIV3_RECOMPILED(mp_send_game_setup);
 CIV3_HAND_WRITTEN(map_view_lay_out);
 CIV3_HAND_WRITTEN(map_view_update);
 CIV3_HAND_WRITTEN(date_append_text);
@@ -434,7 +434,7 @@ int32_t civ3::save::load_game_dialog(rc::Cpu& c, gaddr<char> path) {
 		const bool network = multiplayer(c, depth);
 		if (network && !rd8(c, globals::mp_running)) {
 			put(c, globals::mp_load_path, name);
-			method_at(c, depth, civ3_mp_send_game_setup, globals::mp_session, {0});
+			direct_at<net::send_game_setup>(c, depth, net::the_mp_session(c), 0);
 			put(c, path.addr, name);
 		}
 	}

@@ -1,0 +1,196 @@
+// The staging screen's poll (civ3/include/civ3/net/session.h): what it sends
+// every five seconds, the setup's messages it hands to their handler, and
+// the countdown to the game's start.
+
+#include "civ3/game/game.h"
+#include "civ3/game/labels.h"
+#include "civ3/net/session.h"
+#include "civ3/ui/popup.h"
+#include "platform/process.h"
+#include "platform/timer.h"
+
+CIV3_RECOMPILED(mp_message_send);
+CIV3_RECOMPILED(mp_receive);
+CIV3_RECOMPILED(mp_message_next);
+CIV3_RECOMPILED(mp_message_return);
+CIV3_RECOMPILED(mp_local_player_slot);
+CIV3_RECOMPILED(rect_set);
+CIV3_HAND_WRITTEN(is_multiplayer_host);
+CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(surface_reset_links);
+CIV3_HAND_WRITTEN(play_sound_effect);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
+
+namespace civ3::net {
+
+namespace {
+
+uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+uint32_t now(rc::Cpu& c) { return platform::timer::milliseconds(c); }
+bool hosting(rc::Cpu& c) { return static_cast<uint8_t>(call(c, civ3_is_multiplayer_host)) != 0; }
+bool shown(rc::Cpu& c, uint32_t window) { return call_method(c, civ3_window_shown, window) != 0; }
+
+// The sounds of the countdown: its first and its fifth second, and each.
+constexpr uint32_t sound_countdown_mark = 0x19, sound_countdown_tick = 0x30;
+// The countdown's length, and its line at half of it.
+constexpr uint32_t countdown_ms = 10000, countdown_half_ms = 5000;
+// How often the poll sends what is due, and how often it draws the screen.
+constexpr uint32_t send_ms = 5000, redraw_period_ms = 6000, redraw_half_ms = 3000;
+
+bool setup_kind(MessageKind k) {
+	switch (k) {
+	case MessageKind::setup_player:
+	case MessageKind::setup_game:
+	case MessageKind::setup_countdown:
+	case MessageKind::setup_chat:
+	case MessageKind::setup_leave:
+	case MessageKind::setup_save:
+	case MessageKind::setup_ignored:
+	case MessageKind::setup_full:
+	case MessageKind::rules_file:
+	case MessageKind::scenario_file:
+	case MessageKind::setup_ready:
+	case MessageKind::setup_records:
+	case MessageKind::save_query:
+	case MessageKind::save_reply: return true;
+	default: return false;
+	}
+}
+
+void log_label(rc::Cpu& c, MpSession self, uint32_t offset) {
+	const uint32_t text = self.text().addr;
+	rc::wr8(c.mem, text, 0);
+	const uint32_t line = rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset);
+	guest_strcat(c, text, call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {line}));
+	direct<session_add_line>(c, self, gaddr<const char>(text), MpSession::log_black);
+	self.redraw() = 1;
+}
+
+// Every five seconds: each record that is due, or on the host each machine's
+// whose record has not come since it joined; the scenarios due; the setup;
+// the saved game's queries; then the records to all, where they are due.
+void send_due(rc::Cpu& c, MpSession self) {
+	for (uint32_t k = 0; k < mp_player::records; ++k) {
+		if (self.owes_record()[k] || (hosting(c) && mp_player::record(c, k).id() && !self.joined()[k])) {
+			direct<send_player>(c, self, static_cast<int32_t>(k), 0);
+			self.owes_record()[k] = 0;
+		}
+		if (self.owes_scenario()[k]) {
+			direct<send_scenario_file>(c, self, static_cast<int32_t>(k));
+			self.owes_scenario()[k] = 0;
+		}
+	}
+	if (self.send_setup()) {
+		direct<send_game_setup>(c, self, 0);
+		self.send_setup() = 0;
+	}
+	for (uint32_t k = 0; k < mp_player::records; ++k) {
+		if (!self.owes_save_query()[k]) continue;
+		const SaveQueryMessage message = make_in_frame<SaveQueryMessage>(c);
+		copy_str(c, message.path().addr, globals::mp_load_path);
+		guest_copy(c, message.guid().addr, globals::save_guid, 16);
+		call_at(c, sizeof(SaveQueryMessageLayout), civ3_mp_message_send, {k, message.addr, guaranteed});
+		self.owes_save_query()[k] = 0;
+	}
+	self.last_send() = now(c);
+	direct<send_records>(c, self, 1);
+}
+
+// The countdown's end: the game starts.
+void start(rc::Cpu& c, MpSession self) {
+	self.result() = started;
+	if (direct<ui::get_popup_form>(c).addr && shown(c, direct<ui::get_popup_form>(c).addr))
+		call_virtual(c, direct<ui::get_popup_form>(c).addr, Window::close);
+	const mp_setup::MpSetup s = mp_setup::the_mp_setup(c);
+	const Game game = the_game(c);
+	game.ai_patrol() = static_cast<uint8_t>(s.ai_patrol());
+	if (s.type() != mp_setup::hotseat && s.type() != mp_setup::email) {
+		game.is_offline_mp() = 0;
+		game.is_pbem() = 0;
+	}
+	if (s.kind() == mp_setup::tournament) s.ocean_coverage() = 4;
+	self.call_virtual(c, Window::end_modal);
+}
+
+// The countdown: cancelled by a person at a machine who is not ready, else
+// started after ten seconds, with a line at five and a sound each second.
+void count_down(rc::Cpu& c, MpSession self) {
+	const int32_t type = mp_setup::the_mp_setup(c).type();
+	if (type != mp_setup::hotseat && type != mp_setup::email) {
+		for (uint32_t k = 1; k <= mp_player::machines; ++k) {
+			const mp_player::Record r = mp_player::record(c, k);
+			if (r.kind() == mp_player::remote && !r.ready()) {
+				self.countdown_began() = ~0u;
+				self.countdown_seconds() = -1;
+				self.counting_down() = 0;
+				log_label(c, self, labels::countdown_cancelled);
+				return;
+			}
+		}
+	}
+	if (now(c) - self.countdown_began() > countdown_ms) {
+		start(c, self);
+	} else {
+		const uint32_t began = self.countdown_began();
+		if (now(c) - began > countdown_half_ms &&
+		    static_cast<int32_t>(self.last_poll() - began) <= static_cast<int32_t>(countdown_half_ms))
+			log_label(c, self, labels::begins_in_5);
+	}
+	if (static_cast<int32_t>(now(c) - self.countdown_began()) / 1000 > self.countdown_seconds()) {
+		const uint32_t seconds = (now(c) - self.countdown_began()) / 1000;
+		self.countdown_seconds() = static_cast<int32_t>(seconds);
+		if (seconds == 0 || seconds == 5) call(c, civ3_play_sound_effect, {sound_countdown_mark});
+		call(c, civ3_play_sound_effect, {sound_countdown_tick});
+	}
+}
+
+} // namespace
+
+int32_t session_poll(rc::Cpu& c, MpSession self) {
+	// The time of the last poll's check of the three seconds, which the first
+	// poll takes from the clock (a static local's guard).
+	Field<uint32_t> last_check(c.mem, globals::mp_session_poll_ticks);
+	Field<uint8_t> once(c.mem, globals::mp_session_poll_once);
+	if (!(once & 1)) {
+		once |= 1;
+		last_check = now(c);
+	}
+	call_method(c, civ3_surface_reset_links, self.addr + offsetof(FormLayout, surface));
+	if (static_cast<uint8_t>(call(c, civ3_mp_receive))) return 1;
+	// The widgets of the slots from 2 that a machine holds, shown again on
+	// the host.
+	for (uint32_t k = 2; k <= mp_player::machines; ++k) {
+		const uint32_t widget = self.slot_widget(k);
+		if (!mp_player::record(c, k).id() || shown(c, widget) || !hosting(c)) continue;
+		call_virtual(c, widget, Window::open, {0});
+		call_virtual(c, widget, Window::refresh);
+	}
+	// The screen drawn as the clock passes each half of six seconds.
+	if ((now(c) % redraw_period_ms < redraw_half_ms && last_check % redraw_period_ms >= redraw_half_ms) ||
+	    (now(c) % redraw_period_ms > redraw_half_ms && last_check % redraw_period_ms <= redraw_half_ms))
+		self.redraw() = 1;
+	last_check = now(c);
+	if (self.redraw() && shown(c, self.addr)) {
+		self.redraw() = 0;
+		self.call_virtual(c, Window::refresh);
+	}
+	if (now(c) - self.last_send() > send_ms) send_due(c, self);
+	if (mp_player::local_slot(c) > 0) {
+		const int32_t slot = static_cast<int32_t>(call(c, civ3_mp_local_player_slot));
+		call(c, civ3_rect_set, {self.local_marker().addr, 0x3c9, u32(0x23 * slot + 0x56), 0x18, 0x17});
+	}
+	if (const MessageHead m(c, call(c, civ3_mp_message_next, {1})); m.addr && setup_kind(m.kind())) {
+		call(c, civ3_mp_message_next, {0});
+		direct<session_handle>(c, self, m);
+		call(c, civ3_mp_message_return, {m.addr});
+		platform::process::debug_output(c, globals::str_receiving_setup_message);
+	}
+	if (self.counting_down()) count_down(c, self);
+	self.last_poll() = now(c);
+	return 1;
+}
+
+} // namespace civ3::net
+
+CIV3_ADAPTER(mp_session_poll, civ3::net::session_poll);

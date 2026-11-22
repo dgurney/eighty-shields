@@ -1,5 +1,9 @@
-// The network game's setup as the main menu resets it
-// (civ3/ui/front_end.cpp): its eight slots, each a name
+// The network game's setup (globals::mp_setup): the game's type and kind, the
+// map's and the rules' choices, the saved game that the host loads, the
+// session's address, the victory conditions and the version, which the host
+// sends whole to every machine (net::SetupGameMessage) and the game's start
+// takes (mp_setup_start_game, civ3/net/setup_start.cpp). After it, its eight
+// slots as the main menu resets them (civ3/ui/front_end.cpp): each a name
 // (globals::mp_slot_names, 0x104 bytes each) and two words.
 #pragma once
 
@@ -20,5 +24,89 @@ inline void clear_slots(rc::Cpu& c) {
 		rc::wr32(c.mem, globals::mp_slot_words + 0x20 + 4 * k, 0);
 	}
 }
+
+// The game's type (globals::mp_game_type): the main menu's hotseat and e-mail
+// games; the others are the lobby's.
+enum Type : int32_t { hotseat = 3, email = 4 };
+// What the game starts from (`kind`): a new map, a scenario of the host's, a
+// saved game, or a scenario that the host checks as one of the tournament's
+// (scenario_file_is_tournament, 0x0059aa50) [guess: from LOAD_TOURNAMENT_ERROR].
+enum Kind : int32_t { new_map = 0, scenario = 1, saved_game = 2, tournament = 3 };
+
+struct MpSetupLayout {
+	int32_t type;                      // 0x000, globals::mp_game_type, a Type
+	int32_t kind;                      // 0x004, a Kind
+	int32_t unknown_008;               // 0x008, the session's description takes it (0x0048f9a8) [what: not known]
+	// The new map's choices, which the game's start clamps into the map's
+	// world characteristics (0x0048e1cb to 0x0048e31b): its climate,
+	// barbarians, landmass, water, temperature, age and size (a WSIZ record);
+	// and the random state the map is generated from and that the
+	// resynchronisation's saved game gives the game's generator.
+	int32_t aridity;                   // 0x00c, 0 to 3
+	int32_t barbarians;                // 0x010, -1 to 4
+	int32_t landmass;                  // 0x014, 0 to 3
+	int32_t ocean_coverage;            // 0x018, 0 to 4; 4 for a tournament (0x0048bba0)
+	int32_t temperature;               // 0x01c, 0 to 3
+	int32_t age;                       // 0x020, 0 to 3
+	int32_t world_size;                // 0x024, 0 to 4
+	uint32_t seed;                     // 0x028
+	uint8_t pad0[0x130 - 0x02c];
+	// globals::mp_load_path: the saved game the host loads, of at most 0xff
+	// characters, as the setup's next field follows it.
+	char load_path[0x100];             // 0x130
+	uint32_t rules;                    // 0x230, the game's flags (Game::flags) at its start
+	int32_t speed;                     // 0x234, the staging screen's choice of Slow, Normal, Fast or None (0x0048ac72)
+	int32_t player_count;              // 0x238, the machines in the session, the host's among them
+	// globals::mp_session_address, of at most 0xff characters too (the
+	// session's description copies 0x103 of them, 0x0048f981, which can take
+	// the difficulty's bytes after them).
+	char session_address[0x100];       // 0x23c
+	int32_t difficulty;                // 0x33c, a DIFF record
+	int32_t turn_limit;                // 0x340, 0 for the game's own, 540
+	int32_t victory_points;            // 0x344, 0 for the game's own, 50000
+	int32_t time_limit;                // 0x348, in minutes, 0 for none
+	uint32_t ai_patrol;                // 0x34c, Game::ai_patrol at the countdown's end (0x0048bc5b)
+	// The host's version (globals::version_major and the others, which
+	// mp_send_game_setup writes), which a machine's setup message is checked
+	// against (0x00490831): its major and minor numbers, and its letter.
+	int32_t version_major;             // 0x350
+	int32_t version_minor;             // 0x354
+	uint8_t version_letter;            // 0x358
+	uint8_t pad1[0x35c - 0x359];
+	// The GAME record's victory conditions (from 0x009c4150, 0x00493f7c),
+	// each 0 for the game's own (the start's defaults), into Game::unknown_340,
+	// the gold for capturing a flag unit and the AI's aggression.
+	int32_t victory[11];               // 0x35c
+	int32_t gold_for_capture;          // 0x388
+	int32_t aggression;                // 0x38c
+};
+static_assert(offsetof(MpSetupLayout, kind) == 0x004);
+static_assert(offsetof(MpSetupLayout, aridity) == 0x00c);
+static_assert(offsetof(MpSetupLayout, world_size) == 0x024);
+static_assert(offsetof(MpSetupLayout, seed) == 0x028);
+static_assert(offsetof(MpSetupLayout, load_path) == 0x130);
+static_assert(offsetof(MpSetupLayout, rules) == 0x230);
+static_assert(offsetof(MpSetupLayout, speed) == 0x234);
+static_assert(offsetof(MpSetupLayout, player_count) == 0x238);
+static_assert(offsetof(MpSetupLayout, session_address) == 0x23c);
+static_assert(offsetof(MpSetupLayout, difficulty) == 0x33c);
+static_assert(offsetof(MpSetupLayout, turn_limit) == 0x340);
+static_assert(offsetof(MpSetupLayout, time_limit) == 0x348);
+static_assert(offsetof(MpSetupLayout, ai_patrol) == 0x34c);
+static_assert(offsetof(MpSetupLayout, version_major) == 0x350);
+static_assert(offsetof(MpSetupLayout, version_letter) == 0x358);
+static_assert(offsetof(MpSetupLayout, victory) == 0x35c);
+static_assert(offsetof(MpSetupLayout, gold_for_capture) == 0x388);
+static_assert(offsetof(MpSetupLayout, aggression) == 0x38c);
+static_assert(sizeof(MpSetupLayout) == 0x390);
+
+struct MpSetup : View<MpSetup, MpSetupLayout> {
+	using View::View;
+	CIV3_FIELDS(type, kind, unknown_008, aridity, barbarians, landmass, ocean_coverage, temperature, age, world_size, seed,
+	            load_path, rules, speed, player_count, session_address, difficulty, turn_limit, victory_points,
+	            time_limit, ai_patrol, version_major, version_minor, version_letter, victory, gold_for_capture, aggression)
+};
+
+inline MpSetup the_mp_setup(const rc::Cpu& c) { return {c.mem, globals::mp_setup}; }
 
 } // namespace civ3::mp_setup
