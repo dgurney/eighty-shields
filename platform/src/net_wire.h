@@ -36,6 +36,23 @@ enum class Kind : uint8_t {
 	flushed,   // token
 };
 
+// What a packet may say it holds, past which a reader refuses it: everything
+// on a link or in a datagram comes from another machine, on the local network
+// or in the session, and is read as untrusted. The largest message the game
+// sends is a saved game, whole and compressed by the game (0x00493300, and
+// the resynchronisation's); the saves of the largest maps are a few MB, so a
+// message has room for ten times that and more. Names and the other texts are
+// far shorter in the game (a player's name, the session's name and password).
+inline constexpr uint32_t kMaxMessage = 64u << 20; // a game's message, a join's data, an answer's reply
+inline constexpr uint32_t kMaxBlob = 64u << 10;    // a player's data, a description's reserved parts
+inline constexpr uint32_t kMaxText = 1024;         // a name or password, in UTF-16 units
+inline constexpr uint32_t kMaxShort = 256;         // an identity's parts, an address's host
+inline constexpr uint32_t kMaxMembers = 32;        // a welcome's members: the transport's peers
+// A whole packet on a link: a message with its kind and addressing. ENet's
+// largest packet, sent or received, and what a link's packets may hold
+// waiting to be read.
+inline constexpr size_t kMaxPacket = size_t{kMaxMessage} + (64u << 10);
+
 // Searches go outside ENet, as datagrams on its socket that begin with this.
 inline constexpr char kMagic[4] = {'C', '3', 'R', 'n'};
 enum class Datagram : uint8_t {
@@ -100,20 +117,25 @@ struct Reader {
 		const uint32_t lo = u16();
 		return lo | uint32_t{u16()} << 16;
 	}
-	std::vector<uint8_t> bytes() {
+	// A length past `max` fails as one past the end does; neither allocates.
+	bool fits(uint32_t n, uint32_t max) {
+		if (n > max) ok = false;
+		return ok;
+	}
+	std::vector<uint8_t> bytes(uint32_t max = kMaxMessage) {
 		const uint32_t n = u32();
-		if (!need(n)) return {};
+		if (!fits(n, max) || !need(n)) return {};
 		std::vector<uint8_t> v(b.begin() + at, b.begin() + at + n);
 		at += n;
 		return v;
 	}
-	std::string str() {
-		const auto v = bytes();
+	std::string str(uint32_t max = kMaxShort) {
+		const auto v = bytes(max);
 		return {v.begin(), v.end()};
 	}
-	std::u16string wstr() {
+	std::u16string wstr(uint32_t max = kMaxText) {
 		const uint32_t n = u32();
-		if (!need(size_t{n} * 2)) return {};
+		if (!fits(n, max) || !need(size_t{n} * 2)) return {};
 		std::u16string s;
 		for (uint32_t i = 0; i < n; ++i) s.push_back(static_cast<char16_t>(u16()));
 		return s;
@@ -135,14 +157,14 @@ struct Reader {
 		d.players = u32();
 		d.name = wstr();
 		d.password = wstr();
-		d.reserved = bytes();
-		d.application_reserved = bytes();
+		d.reserved = bytes(kMaxBlob);
+		d.application_reserved = bytes(kMaxBlob);
 		return d;
 	}
 	PlayerInfo info() {
 		PlayerInfo i;
 		i.name = wstr();
-		i.data = bytes();
+		i.data = bytes(kMaxBlob);
 		return i;
 	}
 	Address address() {
@@ -162,5 +184,13 @@ struct Reader {
 	// Whether all of it was read, and nothing more.
 	bool done() const { return ok && at == b.size(); }
 };
+
+// Whether what this machine gives the session is within what a reader takes,
+// so that no other machine refuses it.
+inline bool fits(const std::u16string& s) { return s.size() <= kMaxText; }
+inline bool fits(const PlayerInfo& i) { return fits(i.name) && i.data.size() <= kMaxBlob; }
+inline bool fits(const Description& d) {
+	return fits(d.name) && fits(d.password) && d.reserved.size() <= kMaxBlob && d.application_reserved.size() <= kMaxBlob;
+}
 
 } // namespace platform::net::wire

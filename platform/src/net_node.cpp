@@ -192,6 +192,8 @@ struct Transport {
 		bool bye = false;     // the other side said it leaves
 		bool accepted = false;
 		bool joining = false; // a join's link, until welcome or refuse
+		bool asked = false;   // the host's: its join went to the game, which is yet to answer
+		bool rejoin_asked = false;
 		bool rejoining = false;
 	};
 	// A flush: the links whose transports are yet to answer its token, and
@@ -365,6 +367,10 @@ struct Transport {
 			return false;
 		}
 		host->intercept = intercept_cb;
+		// The default 32 MiB each would leave the game's largest messages
+		// less room than its ceiling (net_wire.h).
+		host->maximumPacketSize = wire::kMaxPacket;
+		host->maximumWaitingData = wire::kMaxPacket;
 		port = host->address.port;
 		return true;
 	}
@@ -608,16 +614,34 @@ struct Transport {
 		}
 	}
 
+	bool known(Player id) const {
+		return std::any_of(roster.begin(), roster.end(), [&](const Arrival::Member& m) { return m.id == id; });
+	}
+
+	// What a welcome says of the session, as a member's transport must have
+	// it: this machine and its host distinct members, and no id twice or 0.
+	static bool sound(const Arrival& a) {
+		std::set<Player> ids;
+		for (const auto& m : a.members)
+			if (!m.id || !ids.insert(m.id).second) return false;
+		return a.you && a.host && a.you != a.host && ids.count(a.you) && ids.count(a.host);
+	}
+
+	// What another machine sends on a link: anything at all, from any machine
+	// that reaches this one's port. A packet that is malformed, or of a kind
+	// that this machine's state or the link does not expect, is dropped.
 	void packet(Link* l, std::span<const uint8_t> bytes) {
 		wire::Reader r(bytes);
 		const auto kind = static_cast<wire::Kind>(r.u8());
 		if (!r.ok) return;
+		// What only a member's host tells it.
+		const bool from_host = mode == Mode::member && l->id == host_link && !l->joining;
 		switch (kind) {
 		case wire::Kind::join: {
 			Arrival a{Arrival::Kind::join_request};
 			// The identity first, which every version of the protocol reads.
 			a.identity = r.identity();
-			if (!r.ok || l->accepted) return;
+			if (!r.ok || l->accepted || l->asked) return;
 			// The host's transport refuses another build at once: what the two
 			// would play would not be the same game. Two builds without the
 			// inputs key may be different ones, which only both players'
@@ -653,6 +677,7 @@ struct Transport {
 				drop(l, false);
 				return;
 			}
+			l->asked = true;
 			a.link = l->id;
 			a.address = {ip_of(l->peer->address), l->peer->address.port};
 			hand(std::move(a));
@@ -664,6 +689,7 @@ struct Transport {
 			a.host = r.u32();
 			a.description = r.description();
 			const uint32_t n = r.u32();
+			if (n > wire::kMaxMembers) return;
 			for (uint32_t i = 0; i < n && r.ok; ++i) {
 				Arrival::Member m;
 				m.id = r.u32();
@@ -672,7 +698,7 @@ struct Transport {
 				a.members.push_back(std::move(m));
 			}
 			a.data = r.bytes();
-			if (!r.done() || !l->joining) return;
+			if (!r.done() || !l->joining || mode != Mode::joining || !sound(a)) return;
 			l->joining = false;
 			l->player = a.host;
 			mode = Mode::member;
@@ -690,7 +716,11 @@ struct Transport {
 			a.result = static_cast<Result>(r.u32());
 			a.data = r.bytes();
 			a.identity = r.identity();
-			if (!r.done() || !l->joining) return;
+			if (!r.done() || !l->joining || mode != Mode::joining) return;
+			// Only the refusals a host makes; any other number is one too.
+			if (a.result != Result::no_session && a.result != Result::session_full && a.result != Result::other_build &&
+			    a.result != Result::uncompared_build)
+				a.result = Result::not_allowed;
 			l->joining = false;
 			mode = Mode::idle;
 			hand(std::move(a));
@@ -702,7 +732,7 @@ struct Transport {
 			a.member.id = r.u32();
 			a.member.info = r.info();
 			a.member.address = r.address();
-			if (!r.done() || mode != Mode::member) return;
+			if (!r.done() || !from_host || !a.member.id || known(a.member.id)) return;
 			roster.push_back(a.member);
 			members_known = static_cast<uint32_t>(roster.size());
 			hand(std::move(a));
@@ -711,7 +741,8 @@ struct Transport {
 		case wire::Kind::left: {
 			const Player id = r.u32();
 			const uint32_t reason = r.u32();
-			if (!r.done() || mode != Mode::member) return;
+			// The host's own departure is its link's end.
+			if (!r.done() || !from_host || !known(id) || id == self || id == host_id) return;
 			std::erase_if(roster, [&](const Arrival::Member& m) { return m.id == id; });
 			members_known = static_cast<uint32_t>(roster.size());
 			Arrival a{Arrival::Kind::left};
@@ -729,7 +760,7 @@ struct Transport {
 			Arrival a{Arrival::Kind::received};
 			a.player = r.u32();
 			a.data = r.bytes();
-			if (!r.done() || mode != Mode::member) return;
+			if (!r.done() || !from_host || !known(a.player)) return;
 			hand(std::move(a));
 			return;
 		}
@@ -744,7 +775,7 @@ struct Transport {
 			} else {
 				a.player = r.u32();
 				a.info = r.info();
-				if (!r.done()) return;
+				if (!r.done() || !from_host || !known(a.player) || a.player == self) return;
 			}
 			for (auto& m : roster)
 				if (m.id == a.player) m.info = a.info;
@@ -754,13 +785,13 @@ struct Transport {
 		case wire::Kind::description: {
 			Arrival a{Arrival::Kind::description};
 			a.description = r.description();
-			if (!r.done() || mode != Mode::member) return;
+			if (!r.done() || !from_host) return;
 			hand(std::move(a));
 			return;
 		}
 		case wire::Kind::end: {
 			const uint32_t reason = r.u32();
-			if (!r.done() || mode != Mode::member) return;
+			if (!r.done() || !from_host) return;
 			mode = Mode::idle;
 			roster.clear();
 			members_known = 0;
@@ -773,7 +804,10 @@ struct Transport {
 		case wire::Kind::bye: l->bye = true; return;
 		case wire::Kind::rejoin: {
 			const Player id = r.u32();
-			if (!r.done()) return;
+			// A member comes back on a link of its own, once; never as this
+			// machine or its host.
+			if (!r.done() || l->accepted || l->rejoin_asked || l->to_host || id == self || !known(id)) return;
+			l->rejoin_asked = true;
 			if (mode == Mode::member) {
 				// The member noticed the host's departure first.
 				early.push_back({l->id, id});
@@ -1149,6 +1183,7 @@ Result Node::host(const Description& description, const PlayerInfo& local) {
 	std::unique_lock lk(lock_);
 	if (!listener_) return Result::not_started;
 	if (role_ != Role::none) return Result::in_session;
+	if (!wire::fits(description) || !wire::fits(local)) return Result::not_allowed;
 	description_ = description;
 	if (description_.instance == Guid{}) description_.instance = make_instance();
 	local_info_ = local;
@@ -1222,6 +1257,7 @@ Result Node::join(const Address& at, const PlayerInfo& local, std::span<const ui
 	std::unique_lock lk(lock_);
 	if (!listener_) return Result::not_started;
 	if (role_ != Role::none) return Result::in_session;
+	if (!wire::fits(local) || data.size() > wire::kMaxMessage) return Result::not_allowed;
 	role_ = Role::joining;
 	local_info_ = local;
 	local_info_.local = true;
@@ -1409,6 +1445,11 @@ Result Node::send(Player to, std::span<const uint8_t> data, bool loopback) {
 	if (!listener_) return Result::not_started;
 	if (role_ != Role::hosting && role_ != Role::member) return Result::no_session;
 	if (to != everyone && !find(to)) return Result::no_player;
+	if (data.size() > wire::kMaxMessage) {
+		// No game's message comes near it (net_wire.h): the others would refuse it.
+		RC_WARN("net: a message of %zu bytes is past the ceiling of %u: not sent", data.size(), wire::kMaxMessage);
+		return Result::not_allowed;
+	}
 	const auto received = [&] {
 		Event e{Event::Kind::received};
 		e.player = local_;
@@ -1444,6 +1485,7 @@ Result Node::set_local_info(const PlayerInfo& info) {
 	platform::host::rounds::effect("net::set_local_info");
 	std::lock_guard lk(lock_);
 	if (!listener_) return Result::not_started;
+	if (!wire::fits(info)) return Result::not_allowed;
 	const bool in = role_ == Role::hosting || role_ == Role::member;
 	local_info_ = info;
 	local_info_.local = in || role_ == Role::joining;
@@ -1474,6 +1516,7 @@ Result Node::set_description(const Description& description) {
 	if (!listener_) return Result::not_started;
 	if (role_ != Role::hosting && role_ != Role::member) return Result::no_session;
 	if (local_ != host_) return Result::not_host;
+	if (!wire::fits(description)) return Result::not_allowed;
 	const Guid instance = description_.instance;
 	description_ = description;
 	description_.instance = instance;
@@ -1592,6 +1635,8 @@ void Node::act(Arrival& a) {
 	case K::welcome: {
 		if (role_ != Role::joining) return;
 		role_ = Role::member;
+		// The transport took only a welcome that names this machine and its
+		// host among its members, each once.
 		local_ = a.you;
 		host_ = a.host;
 		description_ = a.description;
@@ -1698,7 +1743,7 @@ void Node::act(Arrival& a) {
 		return;
 	}
 	case K::received: {
-		if (role_ != Role::hosting && role_ != Role::member) return;
+		if ((role_ != Role::hosting && role_ != Role::member) || !find(a.player)) return;
 		Event e{Event::Kind::received};
 		e.player = a.player;
 		e.data = std::move(a.data);

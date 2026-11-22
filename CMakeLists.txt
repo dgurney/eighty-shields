@@ -788,7 +788,7 @@ add_test(NAME gesture COMMAND gesture_test)
 # one process over 127.0.0.1, on the virtual clock.
 add_executable(net_test platform/test/net_test.cpp)
 target_include_directories(net_test PRIVATE platform/src)
-target_link_libraries(net_test PRIVATE platform)
+target_link_libraries(net_test PRIVATE platform enet)
 target_compile_options(net_test PRIVATE ${CIV3_WARNINGS})
 add_test(NAME net COMMAND net_test)
 set_tests_properties(net PROPERTIES ENVIRONMENT "CIV3R_DETERMINISTIC=1")
