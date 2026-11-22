@@ -290,6 +290,36 @@ fn spots() -> Vec<[i64; 4]> {
     out
 }
 
+/// The functions of these worlds that run with the network object's flag of records by machine (its 0x1c) off too.
+/// The flag is set only by the object's reset (0x0046834e), which the multiplayer menu's entrance calls (0x0054fe67)
+/// before the setup screen's run (0x0054ffce, 0x005502ee), and cleared only by the setup screen's start of the game
+/// (0x00494f22), after which no other function of the screen runs: the screen's run has closed its window
+/// (mp_session_run), its poll runs only while that window is shown (game_popup_poll, 0x0049f48f), and the rest are
+/// called within the run. So the flag is on wherever the screen is up, and off from the game's start to the next
+/// entrance, and before the first (the object lies past .data's raw bytes, which end at 0x0073e000, and its
+/// constructor, 0x00468100, leaves it). Off too, then:
+/// - the screen's reset (mp_session_reset), which the entrance calls first (0x0054fe49), and the functions it calls
+///   there: mp_session_load_art (0x004858f3), mp_session_set_up (0x0048593a), mp_session_fill_settings (0x00485958)
+///   and mp_session_fill_civs (0x004859d1);
+/// - mp_local_player_slot and mp_message_send, which the game calls (error_message's 0x005cdb32 and 0x005cdb52,
+///   diplomacy_form_send_chat's 0x0051c64c, the network game's senders);
+/// - the screen's destruction, which the process's exit runs (atexit of mp_session_static_destroy, 0x0048462a), after
+///   a game too: mp_session_static_destroy and the mp_session_destruct it calls (0x00484645).
+/// mp_setup_screen itself clears it (0x00494f22) after starting with it on. Its poll's handler (mp_session_handle) is
+/// called by the poll alone (0x0048bad4), and the pickers' callback (mp_setup_slot_chosen) has no caller but the
+/// pickers'.
+const FLAG_OFF_TOO: &[&str] = &[
+    "mp_session_reset",
+    "mp_session_load_art",
+    "mp_session_set_up",
+    "mp_session_fill_settings",
+    "mp_session_fill_civs",
+    "mp_local_player_slot",
+    "mp_message_send",
+    "mp_session_static_destroy",
+    "mp_session_destruct",
+];
+
 /// What the screen reads besides itself, made once a state: this machine's DirectPlay id, the network
 /// object's flag of records by machine, the players' records and the setup.
 #[derive(Clone)]
@@ -307,7 +337,8 @@ fn world(cx: &mut Cx) {
     let local = cx.rng.randrange(1, 0x1_0000);
     cx.st.write32(cx.places["mp_local_id"], local);
     let object = cx.places["mp_object"];
-    cx.st.write(object + 0x1c, &[if cx.rng.random() < 0.8 { 1 } else { 0 }]);
+    let off = FLAG_OFF_TOO.contains(&cx.ctx.function.as_str()) && cx.rng.random() < 0.2;
+    cx.st.write(object + 0x1c, &[if off { 0 } else { 1 }]);
     // The network object's steps, which a message's make reads (net.rs's mp-steps): its step, when it
     // began and the steps since the reset.
     cx.st.write32(object + 0x20, cx.rng.randrange(0, 0x1_0000));

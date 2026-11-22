@@ -30,6 +30,14 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the fix-ups of a negative remainder of the ring's indices (`and 0x800000ff`, `jns`): the indices are a ring's start and count, which the ring keeps within 0 to 255 and 0 to 256 (the science advisor's pushes and pops, player.cpp, and the handler's own count from 0, 0x004770be), and the goals message's ring is the sender's copy of a player's (mp_send_goals, 0x00471790); their sums stay below 0x80000000",
     },
     Unreachable {
+        name: "mp_session_left_up",
+        blocks: &[0x0048BE6D, 0x0048BF0F, 0x0048BF52, 0x0048C01A, 0x0048C06B, 0x0048C0C8, 0x0048C113, 0x0048C185, 0x0048C211,
+            0x0048C263, 0x0048C2B2, 0x0048C325, 0x0048C391, 0x0048C3E9, 0x0048C437, 0x0048C486, 0x0048C4DB, 0x0048C536,
+            0x0048C5EC, 0x0048C63E, 0x0048C68C, 0x0048C6DB, 0x0048C739, 0x0048C787, 0x0048C7D5, 0x0048C826, 0x0048C877,
+            0x0048C8D2, 0x0048C926, 0x0048C977, 0x0048CEA5, 0x0048CF67],
+        reason: "the inlined mp_local_player_slot's taking of the screen player where the network object's flag of records by machine (0x0074af7c) is off, after each of the click's 32 reads of it (0x0048be64 to 0x0048cf5e): the flag is set by the object's reset (0x0046834e), which the multiplayer menu's entrance calls (0x0054fe67) before the setup screen's run (0x0054ffce, 0x005502ee), and cleared only at the setup screen's start of the game (0x00494f22), after the run has closed the screen's window (mp_session_run), whose clicks then reach it no more; gen-ui's mp_setup_screen.rs, FLAG_OFF_TOO",
+    },
+    Unreachable {
         name: "mp_session_name_leader",
         blocks: &[0x0048E790, 0x0048E794, 0x0048E79B, 0x0048E7A5, 0x0048E7B0, 0x0048E7BF, 0x0048E7C1, 0x0048E81A, 0x0048E85E,
             0x0048E862, 0x0048E869, 0x0048E873, 0x0048E87E, 0x0048E88D, 0x0048E88F, 0x0048E8E3, 0x0048E927, 0x0048E92B,

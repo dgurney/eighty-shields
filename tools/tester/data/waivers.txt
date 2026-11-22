@@ -23,8 +23,8 @@ civ3/overrides.toml:keeps 26
 civ3/overrides.toml:rounds 2
 civ3/overrides.toml:waits 1
 consistent::QUEUED 22
-coverage::EXCEPTIONS 267
-coverage::EXCEPTIONS:blocks 1793
+coverage::EXCEPTIONS 268
+coverage::EXCEPTIONS:blocks 1825
 coverage::JGL_EXCEPTIONS 35
 coverage::JGL_EXCEPTIONS:blocks 1642
 data/areas.toml:output 3
