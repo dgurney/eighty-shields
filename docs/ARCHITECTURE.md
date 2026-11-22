@@ -246,6 +246,27 @@ the C runtime's startup and its runtime-error message use them. New HLE code tha
 a file the guest names uses the platform too. Guest paths and buffers are guest addresses
 (`uint32_t`, as `rc::rd32` takes them), so a hand-written caller passes the game's own.
 
+A network session is the platform's too (`platform/include/platform/net.h`, #266): hosting
+with a description and the local player's information, finding hosts, joining, sending to a
+player or to everyone, the players and their information, the session's description,
+leaving, and a queue of events (a player created or destroyed, a message received, the
+description changed, a host found, a join's result, the session ended) that reaches one
+listener. It keeps DirectPlay 8's rules that the game can tell apart: hosting delivers the
+local player's creation and leaving every player's destruction before they return, and a
+message to everyone reaches its sender unless it asks for no loopback. The rest of the events
+wait for the message pump, which delivers them on the game's thread
+(`platform/src/window.cpp`), so that in deterministic mode a scripted session replays the
+same, as the timers do; a failed join's result comes when DirectPlay's connect would give up.
+The backend is the local one (`platform/src/net.cpp`): a session on this machine alone, which
+is what hot seat and play by e-mail use. It finds no hosts and fails every join, as a machine
+without a network does. A socket backend for LAN and Direct IP (#88) is to come behind the
+same calls. DirectPlay 8's COM objects (`hle/src/dplay8.cpp`: the peer, its addresses, and a
+lobbied application that no lobby launched) are adapters on it for recompiled code and the
+build without overrides: they turn its events into the handler's messages and its results
+into HRESULTs, and keep the guest's receive buffers until the game returns them. The slots
+the game never calls trap with their names. DirectPlay Voice's classes stay unregistered,
+and the game goes on without voice.
+
 ## Hand-written functions
 
 Readable source replaces recompiled functions one at a time (`docs/ROADMAP.md`).
