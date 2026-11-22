@@ -1354,9 +1354,16 @@ functions and sites of the game's exe.
 ## Network sessions
 
 Multiplayer goes through the platform's network session
-(`platform/include/platform/net.h`), which the HLE's DirectPlay 8 objects adapt
-(`hle/src/dplay8.cpp`); net.h's head gives the rules of DirectPlay's peer that it
-keeps. Its backend (`platform/src/net_node.cpp`) serves hot seat and play by e-mail
+(`platform/include/platform/net.h`); net.h's head gives the rules of DirectPlay's
+peer that it keeps. The hand-written network layer (`civ3/net/layer.cpp`,
+`civ3/include/civ3/net/layer.h`) calls it directly, and its handler takes the
+session's events where the original's took DirectPlay's messages. The HLE's
+DirectPlay 8 objects adapt the session for the builds without hand-written code
+(`Civ3RemasterWithout`, `-DCIV3_OVERRIDES=OFF`), and the layer calls what the
+adapter calls in the same order, so that the two play the same game together.
+The layer's functions that call the session are `platform = true`: the tester
+runs their originals in their place, and the multiplayer harness and the golden
+master check them. Its backend (`platform/src/net_node.cpp`) serves hot seat and play by e-mail
 on this machine alone, and LAN and Direct IP games with other machines that run the
 same build of the remaster, never original installs (#88). It speaks a protocol of
 its own over UDP: ENet's reliable, ordered channel for a session's links, and
