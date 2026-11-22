@@ -23,6 +23,7 @@
 #include "civ3/ui/mp_filters.h"
 #include "civ3/ui/mp_joining.h"
 #include "civ3/ui/popup.h"
+#include "civ3/net/setup_resets.h"
 
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(form_construct);
@@ -66,7 +67,6 @@ CIV3_HAND_WRITTEN(gamespy_peer_is_connected);
 CIV3_HAND_WRITTEN(gamespy_peer_think);
 CIV3_HAND_WRITTEN(gamespy_peer_shutdown);
 CIV3_HAND_WRITTEN(atexit);
-CIV3_RECOMPILED(mp_player_records_clear);
 CIV3_RECOMPILED(mp_host_session);
 CIV3_RECOMPILED(mp_hosts_expire);
 CIV3_RECOMPILED(mp_host_record);
@@ -696,7 +696,7 @@ void mp_lobby_host(rc::Cpu& c, MpLobby self) {
 	rc::wr8(c.mem, globals::entered_text, 0);
 	rc::wr8(c.mem, globals::mp_lobby_host_pending, 1);
 	if (self.location() == 0) {
-		method_at(c, depth, civ3_mp_player_records_clear, globals::mp_session);
+		direct_at<net::player_records_clear>(c, depth, net::the_mp_session(c));
 		call_at(c, depth, civ3_mp_host_session, {player, session});
 		self.result() = 2;
 	} else if (const uint32_t peer = rc::rd32(c.mem, globals::gamespy_peer)) {

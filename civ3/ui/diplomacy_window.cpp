@@ -4,6 +4,8 @@
 #include "platform/timer.h"
 #include "platform/sync.h"
 #include "civ3/net/poll.h"
+#include "civ3/net/mp_queries.h"
+#include "civ3/net/senders.h"
 #include "civ3/ui/diplomacy_window.h"
 
 #include <cstring>
@@ -35,11 +37,6 @@ CIV3_HAND_WRITTEN(sound_mixer_add);
 CIV3_HAND_WRITTEN(sound_fade_parameters);
 CIV3_HAND_WRITTEN(sound_play);
 CIV3_HAND_WRITTEN(sound_fade_out);
-CIV3_RECOMPILED(mp_send_end_deals);
-CIV3_RECOMPILED(mp_send_end_audience);
-CIV3_RECOMPILED(mp_send_expression);
-CIV3_RECOMPILED(mp_slot_of_player);
-CIV3_RECOMPILED(mp_message_make);
 CIV3_RECOMPILED(mp_message_send);
 CIV3_HAND_WRITTEN(window_route_key);
 CIV3_RECOMPILED(voice_transmit_stop);
@@ -235,11 +232,11 @@ void diplomacy_form_send_chat(rc::Cpu& c, DiplomacyForm self) {
 	// To the player's own slot, then to the other's.
 	for (const bool own : {true, false}) {
 		const int32_t me = screen_player(c);
-		method_at(c, depth, civ3_mp_message_make, message, {0x1f, 0x134, 0, 0});
+		direct_at<net::message_make>(c, depth, net::MessageHead(c, message), net::MessageKind::chat, 0x134u, 0u, int32_t{net::to_all});
 		copy_str(c, message + 0x34, copy);
 		rc::wr32(c.mem, message + 0x30, u32(me));
 		const uint32_t slot =
-		    method_at(c, depth, civ3_mp_slot_of_player, globals::mp_object, {u32(own ? screen_player(c) : self.other())});
+		    direct_at<net::slot_of_player>(c, depth, the_mp_object(c), own ? screen_player(c) : self.other());
 		call_at(c, depth, civ3_mp_message_send, {slot, message, 8});
 	}
 }
@@ -255,7 +252,7 @@ int32_t diplomacy_form_key(rc::Cpu& c, DiplomacyForm self, int32_t character, in
 	if (key == 0x1b || key == 0xd) {
 		const int32_t other = self.other();
 		const auto send = [&](uint32_t expression) {
-			method_at(c, depth, civ3_mp_send_expression, globals::mp_object, {u32(screen_player(c)), u32(other), expression});
+			direct_at<net::send_expression>(c, depth, the_mp_object(c), screen_player(c), other, expression);
 			return 1;
 		};
 		if ((the_game(c).human_players() & (1u << (player(c, other).id() & 31))) && !the_game(c).is_offline_mp()) {
@@ -266,7 +263,7 @@ int32_t diplomacy_form_key(rc::Cpu& c, DiplomacyForm self, int32_t character, in
 			if (character == 'a' || character == 'A') return send(2);
 			if (character == 'n') return send(1);
 			if (key == 0x1b) {
-				if (in_network_game()) method_at(c, depth, civ3_mp_send_end_audience, globals::mp_object, {u32(other), 1});
+				if (in_network_game()) direct_at<net::send_end_audience>(c, depth, the_mp_object(c), other, 1);
 				else close();
 				return 1;
 			}
@@ -396,7 +393,7 @@ void diplomacy_form_reset(rc::Cpu& c, DiplomacyForm self) {
 void diplomacy_form_end_meeting(rc::Cpu& c, DiplomacyForm self) {
 	self.meeting() = 0;
 	if (multiplayer(c)) {
-		call_method(c, civ3_mp_send_end_deals, globals::mp_object, {u32(screen_player(c)), u32(self.other())});
+		direct<net::send_end_deals>(c, the_mp_object(c), screen_player(c), self.other());
 		return;
 	}
 	direct<players::end_deal_item>(c, player(c, screen_player(c)), self.other(), 0, 0, 0);

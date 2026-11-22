@@ -13,6 +13,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 
 #include <algorithm>
@@ -23,7 +24,6 @@ CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_HAND_WRITTEN(map_river_defence_bonus);
 CIV3_HAND_WRITTEN(unit_fortification_bonus);
 CIV3_HAND_WRITTEN(unit_moves_left);
-CIV3_RECOMPILED(mp_despawn);
 CIV3_HAND_WRITTEN(player_is_enemy_unit);
 CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_HAND_WRITTEN(unit_leave_group);
@@ -327,7 +327,7 @@ bool can_defend(rc::Cpu& c, Fighter, Unit u, int32_t x, int32_t y) {
 	if (unit_class == biq::UnitType::land && !is_water(c, 0, tile_there(c, 0, u.x(), u.y())) && u.state() == Unit::fortified)
 		call_method(c, civ3_unit_moves_left, u.addr);
 	if (direct<units::defence_strength>(c, u) != 0 && hit_points_left(c, u) <= 0) {
-		call_method(c, civ3_mp_despawn, globals::mp_object, {static_cast<uint32_t>(u.id().get()), 0, 0, 0, 0, 0});
+		direct<net::despawn>(c, the_mp_object(c), u.id(), 0, 0, 0, 0, 0);
 		return false;
 	}
 	return true;

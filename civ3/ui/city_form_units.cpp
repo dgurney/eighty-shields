@@ -14,6 +14,7 @@
 #include "civ3/game/labels.h"
 #include "civ3/game/map.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/city_draw.h"
 #include "civ3/ui/city_citizens.h"
@@ -37,9 +38,7 @@ CIV3_HAND_WRITTEN(main_screen_tile_from_point);
 CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(unit_upgrade_type);
-CIV3_RECOMPILED(mp_unit_wake);
 CIV3_HAND_WRITTEN(unit_select);
-CIV3_RECOMPILED(mp_send_unit_command);
 CIV3_HAND_WRITTEN(main_screen_confirm_disband);
 CIV3_HAND_WRITTEN(main_screen_confirm_upgrade);
 CIV3_HAND_WRITTEN(city_has_unprotected_improvement);
@@ -50,7 +49,6 @@ CIV3_HAND_WRITTEN(city_improvement_shields);
 CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_HAND_WRITTEN(button_show_tip_now);
-CIV3_RECOMPILED(mp_message_make);
 CIV3_RECOMPILED(mp_message_send);
 
 namespace civ3::ui {
@@ -94,7 +92,7 @@ bool in_rect(rc::Cpu& c, uint32_t depth, UiRect rect, int32_t x, int32_t y) {
 template <class M, class F> void send(rc::Cpu& c, MpObject self, F fill) {
 	constexpr uint32_t size = sizeof(typename M::Layout), depth = size;
 	const M message(c, c.esp - size);
-	method_at(c, depth, civ3_mp_message_make, message.addr, {M::kind, size, 0, 0});
+	direct_at<net::message_make>(c, depth, net::MessageHead(c, message.addr), M::kind, size, 0u, int32_t{net::to_all});
 	fill(message);
 	if (self.started()) call_at(c, depth, civ3_mp_message_send, {0, message.addr, 8});
 }
@@ -370,20 +368,20 @@ void city_form_unit_menu(rc::Cpu& c, CityForm self, int32_t x, int32_t y, int32_
 				switch (menu.items()[u32(chosen)].id()) {
 				case wake:
 					if (multiplayer(c, depth))
-						method_at(c, depth, civ3_mp_unit_wake, globals::mp_object, {unit.addr});
+						direct_at<net::unit_wake>(c, depth, the_mp_object(c), unit);
 					else
 						method_at(c, depth, civ3_unit_select, unit.addr);
 					break;
 				case fortify:
 					if (multiplayer(c, depth))
-						method_at(c, depth, civ3_mp_send_unit_command, globals::mp_object, {u32(unit.id()), fortify_command});
+						direct_at<net::send_unit_command>(c, depth, the_mp_object(c), unit.id(), fortify_command);
 					else
 						issue(fortify_command);
 					break;
 				case disband:
 					if (multiplayer(c, depth)) {
 						if (yes(method_at(c, depth, civ3_main_screen_confirm_disband, globals::main_screen, {unit.addr})))
-							method_at(c, depth, civ3_mp_send_unit_command, globals::mp_object, {u32(unit.id()), disband_command});
+							direct_at<net::send_unit_command>(c, depth, the_mp_object(c), unit.id(), disband_command);
 					} else {
 						issue(disband_command);
 						// Its rows back to the first, as the scroll bar's change
@@ -394,7 +392,7 @@ void city_form_unit_menu(rc::Cpu& c, CityForm self, int32_t x, int32_t y, int32_
 				case upgrade:
 					if (multiplayer(c, depth)) {
 						if (yes(method_at(c, depth, civ3_main_screen_confirm_upgrade, globals::main_screen, {unit.addr})))
-							method_at(c, depth, civ3_mp_send_unit_command, globals::mp_object, {u32(unit.id()), upgrade_command});
+							direct_at<net::send_unit_command>(c, depth, the_mp_object(c), unit.id(), upgrade_command);
 					} else {
 						issue(upgrade_command);
 					}

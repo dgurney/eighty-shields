@@ -24,6 +24,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/mp_queries.h"
 #include "civ3/override.h"
 
 #include <algorithm>
@@ -32,7 +33,6 @@
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(player_find_enemy_near);
 CIV3_HAND_WRITTEN(clamp_int);
-CIV3_RECOMPILED(mp_unit_busy);
 CIV3_HAND_WRITTEN(count_units_at_unit);
 CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(map_distance_sum);
@@ -557,7 +557,7 @@ void run_unit_orders(Cpu& c, Player p, bool first) {
 	const auto busy = [&](uint32_t depth, Unit u) {
 		if (!static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) return false;
 		if (!static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) return true;
-		return static_cast<uint8_t>(method_at(c, depth, civ3_mp_unit_busy, globals::mp_object, {u32(u.id())})) != 0;
+		return static_cast<uint8_t>(direct_at<net::unit_busy>(c, depth, the_mp_object(c), u.id())) != 0;
 	};
 	const auto job = [](int32_t state) { return state >= Unit::first_job && state <= Unit::last_job; };
 	if (first) {

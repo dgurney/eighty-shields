@@ -12,20 +12,26 @@
 namespace civ3::net {
 
 // A unit's death that the other machines are to play (kind 0x3d, the
-// constructor 0x0047aa60's): its id, a player [what: mp_fight and the
-// animations pass 0 or the queued entry's player], and four flags.
+// constructor 0x0047aa60's, and mp_despawn's): its id, a player [what:
+// mp_fight and the animations pass 0 or the queued entry's player, and
+// mp_despawn the killer], and the flags that the handler passes
+// unit_despawn (0x0046f8b0's case, 0x004700af to 0x004700c9).
 struct DespawnMessageLayout {
 	embed<MessageHead> head;           // 0x00
 	int32_t unit;                      // 0x30
 	int32_t player;                    // 0x34
-	uint8_t flags[4];                  // 0x38
+	uint8_t count_loss;                // 0x38
+	uint8_t lose_aircraft_passengers;  // 0x39
+	uint8_t keep_landmass;             // 0x3a
+	uint8_t keep_landmass_too;         // 0x3b
 };
-static_assert(offsetof(DespawnMessageLayout, flags) == 0x38);
+static_assert(offsetof(DespawnMessageLayout, count_loss) == 0x38);
+static_assert(offsetof(DespawnMessageLayout, keep_landmass_too) == 0x3b);
 static_assert(sizeof(DespawnMessageLayout) == 0x3c);
 
 struct DespawnMessage : View<DespawnMessage, DespawnMessageLayout> {
 	using View::View;
-	CIV3_FIELDS(head, unit, player, flags)
+	CIV3_FIELDS(head, unit, player, count_loss, lose_aircraft_passengers, keep_landmass, keep_landmass_too)
 	static constexpr MessageKind kind = MessageKind::despawn;
 };
 

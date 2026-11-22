@@ -1,6 +1,7 @@
 // The diplomacy screen's clicks (civ3/include/civ3/ui/diplomacy_click.h).
 
 #include "platform/timer.h"
+#include "civ3/net/senders.h"
 #include "civ3/ui/diplomacy_click.h"
 
 #include <climits>
@@ -40,12 +41,6 @@ CIV3_HAND_WRITTEN(triple_list_count);
 CIV3_HAND_WRITTEN(advisor_say);
 CIV3_HAND_WRITTEN(diplomacy_form_print_any_message);
 CIV3_HAND_WRITTEN(diplomacy_form_end_meeting);
-CIV3_RECOMPILED(mp_send_relation);
-CIV3_RECOMPILED(mp_send_war);
-CIV3_RECOMPILED(mp_send_end_deals);
-CIV3_RECOMPILED(mp_send_end_deal_item);
-CIV3_RECOMPILED(mp_send_expression);
-CIV3_RECOMPILED(mp_send_end_audience);
 
 namespace civ3::ui {
 
@@ -284,7 +279,7 @@ struct Click {
 	void raise_relation(uint32_t which) const {
 		if (multiplayer()) {
 			const int32_t count = theirs().relations()[u32(me())][which];
-			method_at(c, depth, civ3_mp_send_relation, globals::mp_object, {u32(other()), u32(me()), which, u32(count) + 1});
+			direct_at<net::send_relation>(c, depth, the_mp_object(c), other(), me(), which, count + 1);
 		} else {
 			theirs().relations()[u32(me())][which] += 1;
 		}
@@ -293,7 +288,7 @@ struct Click {
 	// The other declares war on the player, and the screen closes.
 	void war_by_them() const {
 		if (multiplayer())
-			method_at(c, depth, civ3_mp_send_war, globals::mp_object, {u32(other()), u32(me())});
+			direct_at<net::send_war>(c, depth, the_mp_object(c), other(), me());
 		else
 			direct_at<players::declare_war>(c, depth, theirs(), me(), 0);
 		close();
@@ -635,7 +630,7 @@ struct Click {
 		method_at(c, depth, civ3_game_popup_destruct, popup.addr);
 		if (answer != War::confirmed || (theirs().treaties()[u32(me())] & 4)) return;
 		if (multiplayer())
-			method_at(c, depth, civ3_mp_send_war, globals::mp_object, {u32(me()), u32(other())});
+			direct_at<net::send_war>(c, depth, the_mp_object(c), me(), other());
 		else
 			direct_at<players::declare_war>(c, depth, mine(), other(), int32_t{self.outcome() == 1});
 		close();
@@ -993,7 +988,7 @@ struct Click {
 		const bool network = multiplayer();
 		const uint32_t kind = u32(item.item()[0]), id = u32(item.item()[1]), amount = u32(item.item()[2]);
 		if (network)
-			method_at(c, depth, civ3_mp_send_end_deal_item, globals::mp_object, {u32(by), u32(with), kind, id, amount});
+			direct_at<net::send_end_deal_item>(c, depth, the_mp_object(c), by, with, kind, id, amount);
 		else
 			direct_at<players::end_deal_item>(c, depth, player(c, u32(by)), with, i32(kind), i32(id), i32(amount));
 	}
@@ -1023,7 +1018,7 @@ struct Click {
 			break;
 		}
 		if (multiplayer()) {
-			method_at(c, depth, civ3_mp_send_end_deals, globals::mp_object, {u32(me()), u32(other())});
+			direct_at<net::send_end_deals>(c, depth, the_mp_object(c), me(), other());
 			return;
 		}
 		TripleNode theirs_item = direct_at<triple_list::remove>(c, depth, theirs().lists()[u32(me())], theirs_head);
@@ -1198,7 +1193,7 @@ struct Click {
 		if (direct_at<game_is_offline_mp>(c, depth, the_game(c)))
 			close();
 		else
-			method_at(c, depth, civ3_mp_send_end_audience, globals::mp_object, {u32(other()), 1});
+			direct_at<net::send_end_audience>(c, depth, the_mp_object(c), other(), 1);
 		return false;
 	}
 
@@ -1290,7 +1285,7 @@ struct Click {
 		const int32_t chosen = divide(c, i32(from_top), i32(u32(direct_at<sprite_height>(c, depth, radio)) + 2));
 		self.hovered_expression() = chosen;
 		self.expression() = chosen;
-		method_at(c, depth, civ3_mp_send_expression, globals::mp_object, {u32(screen_player()), u32(other()), u32(chosen)});
+		direct_at<net::send_expression>(c, depth, the_mp_object(c), screen_player(), other(), chosen);
 	}
 };
 

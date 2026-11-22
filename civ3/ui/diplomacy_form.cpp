@@ -1,6 +1,8 @@
 // The diplomacy screen (civ3/include/civ3/ui/diplomacy_form.h).
 
 #include "platform/timer.h"
+#include "civ3/net/mp_screens.h"
+#include "civ3/net/senders.h"
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/diplomacy_draw.h"
 #include "civ3/ui/diplomacy_window.h"
@@ -35,9 +37,6 @@ CIV3_HAND_WRITTEN(diplomacy_form_print_ai_message);
 CIV3_HAND_WRITTEN(diplomacy_form_print_message);
 CIV3_HAND_WRITTEN(surface_wrap_text);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(mp_send_end_deals);
-CIV3_RECOMPILED(mp_send_war);
-CIV3_RECOMPILED(mp_send_relation);
 CIV3_HAND_WRITTEN(window_refresh);
 CIV3_HAND_WRITTEN(diplomacy_form_print_any_message);
 CIV3_HAND_WRITTEN(surface_wrap_line);
@@ -80,11 +79,8 @@ CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(player_check_contact);
 CIV3_HAND_WRITTEN(diplomacy_form_choose_player);
 CIV3_HAND_WRITTEN(player_ai_would_meet_with);
-CIV3_RECOMPILED(mp_send_audience);
 CIV3_HAND_WRITTEN(player_make_contact);
-CIV3_RECOMPILED(mp_send_diplomacy);
 CIV3_HAND_WRITTEN(player_hold_meeting);
-CIV3_RECOMPILED(mp_pump);
 CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(player_leader_name);
@@ -174,7 +170,7 @@ void diplomacy_form_close(rc::Cpu& c, DiplomacyForm self) {
 	if (self.meeting()) diplomacy_form_end_meeting(c, self);
 	if (self.outcome() == 5) {
 		if (multiplayer())
-			call_method(c, civ3_mp_send_war, globals::mp_object, {u32(me()), u32(self.other())});
+			direct<net::send_war>(c, the_mp_object(c), me(), self.other());
 		else
 			direct<players::declare_war>(c, player(c, me()), self.other(), 0);
 	} else if (self.outcome() == 1) {
@@ -183,14 +179,14 @@ void diplomacy_form_close(rc::Cpu& c, DiplomacyForm self) {
 		};
 		if (multiplayer()) {
 			const int32_t n = offended();
-			call_method(c, civ3_mp_send_relation, globals::mp_object, {u32(self.other()), u32(me()), 8, u32(n + 1)});
+			direct<net::send_relation>(c, the_mp_object(c), self.other(), me(), 8, n + 1);
 		} else {
 			offended() = offended() + 1;
 		}
 		if (multiplayer()) Field<uint8_t>(c.mem, globals::online_rand_noise) = 1;
 		if (direct<players::roll_to_declare_war>(c, player(c, self.other()), me())) {
 			if (multiplayer())
-				call_method(c, civ3_mp_send_war, globals::mp_object, {u32(self.other()), u32(me())});
+				direct<net::send_war>(c, the_mp_object(c), self.other(), me());
 			else
 				direct<players::declare_war>(c, player(c, self.other()), me(), 0);
 		}
@@ -986,14 +982,14 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 	}
 	// The meeting.
 	if (multiplayer() && person(other()) && no_audience) {
-		method_at(c, depth, civ3_mp_send_audience, globals::mp_object, {u32(me()), u32(other())});
+		direct_at<net::send_audience>(c, depth, the_mp_object(c), me(), other());
 		return;
 	}
 	method_at(c, depth, civ3_player_make_contact, player(c, me()).addr, {u32(other()), 0});
 	// The other's flag of a meeting with the player [guess], cleared.
 	if (player(c, other()).contact()[u32(me())] & 2) {
 		if (multiplayer())
-			method_at(c, depth, civ3_mp_send_diplomacy, globals::mp_object, {u32(other()), u32(me()), 2, 1});
+			direct_at<net::send_diplomacy>(c, depth, the_mp_object(c), other(), me(), 2, 1);
 		else
 			player(c, other()).contact()[u32(me())] = player(c, other()).contact()[u32(me())] & ~2u;
 		if (message == -1 && !person(other())) {
@@ -1005,7 +1001,7 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 	if (!person(other()) || !multiplayer()) virtual_at(c, depth, chat, 8);
 	if (multiplayer() && person(other()))
 		direct_at<text_field_set_text>(c, depth, TextField(c, chat), gaddr<int8_t>(globals::str_none));
-	if (multiplayer()) method_at(c, depth, civ3_mp_pump, globals::mp_object);
+	if (multiplayer()) direct_at<net::pump>(c, depth, the_mp_object(c));
 	const auto theirs_list = [&] {
 		return TripleList{c.mem, f + DiplomacyForm::their_offers_at + u32(other()) * DiplomacyForm::offer_list_size};
 	};
@@ -1175,7 +1171,7 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 		// Its offence counted.
 		if (multiplayer()) {
 			const int32_t n = player(c, me()).relations()[u32(other())][6];
-			method_at(c, depth, civ3_mp_send_relation, globals::mp_object, {u32(me()), u32(other()), 6, u32(n + 1)});
+			direct_at<net::send_relation>(c, depth, the_mp_object(c), me(), other(), 6, n + 1);
 		} else {
 			player(c, me()).relations()[u32(other())][6] = player(c, me()).relations()[u32(other())][6] + 1;
 		}

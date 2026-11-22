@@ -9,6 +9,9 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/mp_queries.h"
+#include "civ3/net/mp_screens.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/game_popup.h"
@@ -30,9 +33,6 @@ CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(popup_add_choice);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(espionage_screen_open);
-CIV3_RECOMPILED(mp_check_current_combat);
-CIV3_RECOMPILED(mp_send_unit_moved);
-CIV3_RECOMPILED(mp_send_unit_animation);
 
 namespace civ3::ui {
 
@@ -54,7 +54,7 @@ Unit container_of(rc::Cpu& c, Unit u) { return find_unit(the_unit_list(c), u.con
 // a battle goes on at its tile.
 bool in_battle(rc::Cpu& c, uint32_t depth, Unit u) {
 	if (find_unit(the_unit_list(c), u.opponent())) return true;
-	return static_cast<uint8_t>(method_at(c, depth, civ3_mp_check_current_combat, globals::mp_object, {u32(u.x()), u32(u.y())})) != 0;
+	return direct_at<net::check_current_combat>(c, depth, the_mp_object(c), u.x(), u.y());
 }
 
 // The units of a tile walked from its first, the walk's cursor at `next`,
@@ -112,7 +112,7 @@ void main_screen_wake_all(rc::Cpu& c, MainScreen self, int32_t of) {
 			if (!u.state() || u.container() != -1) return true;
 			if (in_battle(c, depth, u)) return false;
 			method_at(c, depth, civ3_unit_activate, u.addr);
-			method_at(c, depth, civ3_mp_send_unit_moved, globals::mp_object, {u.addr, u32(u.id()) + moved_code});
+			direct_at<net::send_unit_moved>(c, depth, the_mp_object(c), u, u.id() + moved_code);
 		} else if (u.owner() == self.screen_player() && u.state() && u.container() == -1) {
 			method_at(c, depth, civ3_unit_select, u.addr);
 		}
@@ -136,10 +136,10 @@ void main_screen_fortify_all(rc::Cpu& c, MainScreen self, int32_t of) {
 			// The animation's time, taken with -1 already pushed as its last
 			// argument, as the original has it.
 			const uint32_t now = civ3::platform_at<platform::timer::milliseconds>(c, depth + 4);
-			method_at(c, depth, civ3_mp_send_unit_animation, globals::mp_object,
-			          {u.addr, fortify_animation, 0xffffffff, 0, 0xffffffff, 0xffffffff, 0xffffffff, 0, now, 0xffffffff});
+			direct_at<net::queue_animation>(c, depth, the_mp_object(c), u, fortify_animation, -1, uint8_t{0}, -1, -1, -1,
+			                                uint8_t{0}, now, -1);
 			method_at(c, depth, civ3_unit_set_state, u.addr, {u32(fortified)});
-			method_at(c, depth, civ3_mp_send_unit_moved, globals::mp_object, {u.addr, u32(u.id()) + moved_code});
+			direct_at<net::send_unit_moved>(c, depth, the_mp_object(c), u, u.id() + moved_code);
 			if (u.addr == rc::rd32(c.mem, globals::current_unit))
 				method_at(c, depth, civ3_main_screen_select_unit, globals::main_screen, {0, 0});
 		} else if (u.owner() == self.screen_player() && u.state() == no_orders) {

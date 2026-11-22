@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "831c4ee2607e542a2427f231def8a94ea57499a57fd1ea90f5fce8a30f4a6a72" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "3c2a51910e332c32ec6b4138e59131b96e85c84d52a6ea47525342508dbce0cc" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -2204,6 +2204,7 @@ main_menu_new_game = { frame = [], registers = [] }
 main_menu_pick = { frame = [], registers = [] }
 main_screen_abandon_city = { frame = [], registers = [] }
 main_screen_ambient_sound = { frame = [], registers = [] }
+main_screen_ask_city_name = { frame = [], registers = [] }
 main_screen_assemble_units = { frame = [], registers = [] }
 main_screen_auto_air_bombard = { frame = [], registers = [] }
 main_screen_auto_bombard = { frame = [], registers = [] }
@@ -2696,9 +2697,14 @@ movie_player_play = { frame = [], registers = [] }
 mp_apply_resynch = { frame = [], registers = [] }
 mp_audience_received = { frame = [], registers = [] }
 mp_audience_reply_received = { frame = [], registers = [] }
+mp_chat = { frame = [], registers = [] }
+mp_check_current_combat = { frame = [], registers = [] }
 mp_check_draws = { frame = [], registers = [] }
 mp_check_replies = { frame = [], registers = [] }
 mp_connect_direct = { frame = [], registers = [] }
+mp_despawn = { frame = [], registers = [] }
+mp_drop_player = { frame = [], registers = [] }
+mp_due_step = { frame = [], registers = [] }
 mp_fight = { frame = [], registers = [] }
 mp_filters_apply = { frame = [], registers = [] }
 mp_filters_construct = { frame = [], registers = [] }
@@ -2719,10 +2725,14 @@ mp_filters_run = { frame = [], registers = [] }
 mp_filters_setup = { frame = [], registers = [] }
 mp_filters_static_destroy = { frame = [], registers = [] }
 mp_filters_static_initialize = { frame = [], registers = [] }
+mp_forget_city = { frame = [], registers = [] }
+mp_forget_unit = { frame = [], registers = [] }
 mp_game_construct = { frame = [], registers = [] }
 mp_game_destruct = { frame = [], registers = [] }
 mp_game_poll = { frame = [], registers = [] }
+mp_game_type_reset = { frame = [], registers = [] }
 mp_hold_meetings = { frame = [], registers = [] }
+mp_holds_unit = { frame = [], registers = [] }
 mp_host_go = { frame = [], registers = [] }
 mp_host_poll = { frame = [], registers = [] }
 mp_join_initialize = { frame = [], registers = [] }
@@ -2739,6 +2749,7 @@ mp_joining_run_listed = { frame = [], registers = [] }
 mp_joining_setup = { frame = [], registers = [] }
 mp_joining_static_destroy = { frame = [], registers = [] }
 mp_joining_static_initialize = { frame = [], registers = [] }
+mp_key_down = { frame = [], registers = [] }
 mp_lobby_change_nick = { frame = [], registers = [] }
 mp_lobby_connect_gamespy = { frame = [], registers = [] }
 mp_lobby_construct = { frame = [], registers = [] }
@@ -2769,12 +2780,28 @@ mp_lobby_setup = { frame = [], registers = [] }
 mp_lobby_sort = { frame = [], registers = [] }
 mp_lobby_static_destroy = { frame = [], registers = [] }
 mp_lobby_static_initialize = { frame = [], registers = [] }
+mp_make_bombard_tile = { frame = [], registers = [] }
+mp_make_capture = { frame = [], registers = [] }
+mp_make_despawn = { frame = [], registers = [] }
+mp_make_government = { frame = [], registers = [] }
+mp_make_unit_action = { frame = [], registers = [] }
 mp_message_make = { frame = [], registers = [] }
+mp_moves_held = { frame = [], registers = [] }
+mp_object_construct = { frame = [], registers = [] }
+mp_object_delete = { frame = [], registers = [] }
+mp_object_destruct = { frame = [], registers = [] }
+mp_object_end = { frame = [], registers = [] }
+mp_object_init = { frame = [], registers = [] }
+mp_object_read = { frame = [], registers = [] }
 mp_open_pending_diplomacy = { frame = [], registers = [] }
 mp_pause_received = { frame = [], registers = [] }
 mp_play_animations = { frame = [], registers = [] }
 mp_player_record_reset = { frame = [], registers = [] }
+mp_player_records_clear = { frame = [], registers = [] }
 mp_poll = { frame = [], registers = [] }
+mp_pump = { frame = [], registers = [] }
+mp_queue_animation = { frame = [], registers = [] }
+mp_queue_build_city = { frame = [], registers = [] }
 mp_receive_abandon_city = { frame = [], registers = [] }
 mp_receive_air_bombard = { frame = [], registers = [] }
 mp_receive_attack = { frame = [], registers = [] }
@@ -2811,27 +2838,92 @@ mp_receive_wake_transported = { frame = [], registers = [] }
 mp_records_take_leaders = { frame = [], registers = [] }
 mp_records_take_save_players = { frame = [], registers = [] }
 mp_request_end = { frame = [], registers = [] }
+mp_reset = { frame = [], registers = [] }
+mp_reset_players = { frame = [], registers = [] }
 mp_restart = { frame = [], registers = [] }
+mp_run_game = { frame = [], registers = [] }
+mp_save_game = { frame = [], registers = [] }
+mp_send_abandon_city = { frame = [], registers = [] }
 mp_send_accept_deal = { frame = [], registers = [] }
+mp_send_air_action = { frame = [], registers = [] }
+mp_send_air_bombard = { frame = [], registers = [] }
 mp_send_alliance_peace = { frame = [], registers = [] }
+mp_send_attack = { frame = [], registers = [] }
+mp_send_audience = { frame = [], registers = [] }
+mp_send_battle = { frame = [], registers = [] }
+mp_send_bombard = { frame = [], registers = [] }
 mp_send_bounce_trespassers = { frame = [], registers = [] }
+mp_send_build_city = { frame = [], registers = [] }
+mp_send_capture = { frame = [], registers = [] }
+mp_send_check_elimination = { frame = [], registers = [] }
+mp_send_city = { frame = [], registers = [] }
+mp_send_city_citizens = { frame = [], registers = [] }
+mp_send_city_name = { frame = [], registers = [] }
+mp_send_city_owner = { frame = [], registers = [] }
+mp_send_city_rally = { frame = [], registers = [] }
 mp_send_clear_deal = { frame = [], registers = [] }
 mp_send_clear_queue = { frame = [], registers = [] }
+mp_send_create_unit = { frame = [], registers = [] }
+mp_send_deal = { frame = [], registers = [] }
+mp_send_defensive_bombard = { frame = [], registers = [] }
+mp_send_diplomacy = { frame = [], registers = [] }
+mp_send_drop_player = { frame = [], registers = [] }
+mp_send_end_audience = { frame = [], registers = [] }
+mp_send_end_deal_item = { frame = [], registers = [] }
+mp_send_end_deals = { frame = [], registers = [] }
+mp_send_end_turn = { frame = [], registers = [] }
+mp_send_espionage = { frame = [], registers = [] }
+mp_send_expression = { frame = [], registers = [] }
+mp_send_fortify_all = { frame = [], registers = [] }
 mp_send_game_setup = { frame = [], registers = [] }
 mp_send_goals = { frame = [], registers = [] }
+mp_send_goto = { frame = [], registers = [] }
+mp_send_governor = { frame = [], registers = [] }
 mp_send_hurry = { frame = [], registers = [] }
+mp_send_interception = { frame = [], registers = [] }
+mp_send_join = { frame = [], registers = [] }
+mp_send_landmass_rally = { frame = [], registers = [] }
 mp_send_latency = { frame = [], registers = [] }
+mp_send_leave_group = { frame = [], registers = [] }
+mp_send_missile_bombard = { frame = [], registers = [] }
+mp_send_missile_tile = { frame = [], registers = [] }
+mp_send_mobilization = { frame = [], registers = [] }
+mp_send_nuke = { frame = [], registers = [] }
 mp_send_offer = { frame = [], registers = [] }
 mp_send_palace = { frame = [], registers = [] }
+mp_send_pause = { frame = [], registers = [] }
+mp_send_pillage = { frame = [], registers = [] }
 mp_send_player = { frame = [], registers = [] }
+mp_send_preferences = { frame = [], registers = [] }
+mp_send_production = { frame = [], registers = [] }
+mp_send_queue_set = { frame = [], registers = [] }
+mp_send_rate_change = { frame = [], registers = [] }
+mp_send_rebase = { frame = [], registers = [] }
 mp_send_records = { frame = [], registers = [] }
+mp_send_relation = { frame = [], registers = [] }
+mp_send_research = { frame = [], registers = [] }
 mp_send_rules_file = { frame = [], registers = [] }
 mp_send_save_file = { frame = [], registers = [] }
 mp_send_scenario_file = { frame = [], registers = [] }
 mp_send_sell_improvement = { frame = [], registers = [] }
 mp_send_spaceship_choice = { frame = [], registers = [] }
+mp_send_specialist_type = { frame = [], registers = [] }
+mp_send_step = { frame = [], registers = [] }
+mp_send_step_delay = { frame = [], registers = [] }
+mp_send_teleport = { frame = [], registers = [] }
 mp_send_to_all = { frame = [], registers = [] }
+mp_send_unit = { frame = [], registers = [] }
+mp_send_unit_action = { frame = [], registers = [] }
+mp_send_unit_command = { frame = [], registers = [] }
+mp_send_unit_experience = { frame = [], registers = [] }
+mp_send_unit_moved = { frame = [], registers = [] }
 mp_send_unit_name = { frame = [], registers = [] }
+mp_send_unit_status = { frame = [], registers = [] }
+mp_send_unit_target = { frame = [], registers = [] }
+mp_send_upgrade_all = { frame = [], registers = [] }
+mp_send_wake_all = { frame = [], registers = [] }
+mp_send_wake_transported = { frame = [], registers = [] }
+mp_send_war = { frame = [], registers = [] }
 mp_send_work_tile = { frame = [], registers = [] }
 mp_send_world = { frame = [], registers = [] }
 mp_session_add_line = { frame = [], registers = [] }
@@ -2850,8 +2942,17 @@ mp_setup_take_difficulty = { frame = [], registers = [] }
 mp_setup_take_game_rules = { frame = [], registers = [] }
 mp_setup_take_rules_flags = { frame = [], registers = [] }
 mp_show_deferred_popup = { frame = [], registers = [] }
+mp_slot_of_player = { frame = [], registers = [] }
+mp_start_revolution = { frame = [], registers = [] }
 mp_step_interval = { frame = [], registers = [] }
+mp_step_time = { frame = [], registers = [] }
 mp_turn_end_received = { frame = [], registers = [] }
+mp_un_election = { frame = [], registers = [] }
+mp_unit_busy = { frame = [], registers = [] }
+mp_unit_set_state = { frame = [], registers = [] }
+mp_unit_wait = { frame = [], registers = [] }
+mp_unit_wake = { frame = [], registers = [] }
+mp_unlock_technology = { frame = [], registers = [] }
 mp_wait_dialog_build = { frame = [], registers = [] }
 mp_wait_dialog_close = { frame = [], registers = [] }
 mp_wait_dialog_open = { frame = [], registers = [] }
@@ -2893,6 +2994,7 @@ net_queue_current = { frame = [], registers = [] }
 net_queue_next_of_kind = { frame = [], registers = [] }
 net_queue_read = { frame = [], registers = [] }
 net_queue_record_size = { frame = [], registers = [] }
+net_queue_remove = { frame = [], registers = [] }
 net_queue_take = { frame = [], registers = [] }
 net_queue_write = { frame = [], registers = [] }
 noise_map_at = { frame = [], registers = [] }
@@ -3402,6 +3504,7 @@ player_update_government = { frame = [], registers = [] }
 player_update_great_library = { frame = [], registers = [] }
 player_update_war_weariness = { frame = [], registers = [] }
 player_upgrade_all = { frame = [], registers = [] }
+player_upgrade_all_units = { frame = [], registers = [] }
 player_uses_received_resource = { frame = [], registers = [] }
 player_war_count = { frame = [], registers = [] }
 player_war_target_value = { frame = [], registers = [] }
@@ -3934,6 +4037,7 @@ screen_depth = { frame = [], registers = [] }
 screen_no_advisor = { frame = [], registers = [] }
 screen_pixel_format = { frame = [], registers = [] }
 screen_shake = { frame = [], registers = [] }
+screens_free = { frame = [], registers = [] }
 script_keyword = { frame = [], registers = [] }
 script_line_condition = { frame = [], registers = [] }
 script_line_skip = { frame = [], registers = [] }
@@ -5067,6 +5171,7 @@ unit_may_declare_war = { frame = [], registers = [] }
 unit_may_teleport = { frame = [], registers = [] }
 unit_move = { frame = [], registers = [] }
 unit_moves_left = { frame = [], registers = [] }
+unit_needs_war = { frame = [], registers = [] }
 unit_next_escorter = { frame = [], registers = [] }
 unit_nuke = { frame = [], registers = [] }
 unit_nuke_blast = { frame = [], registers = [] }
@@ -5554,6 +5659,7 @@ load-rome_city_wonders = "75e3a44e57dcfb9b92c86de6daea8211b9ea66451c45852a78be42
 load-rome_conquest = "a6c1aba1ea4a28a843c8c77bff359c0af89f17c9398ccd267f519f6e3341bf2a"
 load-rome_double_your_pleasure = "6af2dc1d0e6045699a1254c2df2ba016f75ab830253dd265dc5fca6821b62a1e"
 load-rome_golden_ages = "f8f6a9329373ba20cecdaabebf03e4f0d434cce15400be9f234d9fa2f28e3447"
+load-rome_multiplayer = "da90c92439b22688835103dc695c6dee5c5f5660d12fb2c634330550832ff6ef"
 load-rome_nuclear_sdi = "32641e18ab95d93fdd400405a529d71e95c8f265759c715c5e97e74ed6c957f2"
 load-rome_nuclear_strikes = "b002716fc08766071353abce85957fc7cb4cdc7dfe4983c91c8c7a4d5abff767"
 load-rome_princess_captured = "e442f8908c477d6f5c07f0a7ed626f1c337794e3926a0fef9ae2aa8bfc2609c9"

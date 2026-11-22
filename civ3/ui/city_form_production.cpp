@@ -14,6 +14,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/aerial_view.h"
 #include "civ3/ui/city_form.h"
@@ -32,7 +33,6 @@ CIV3_HAND_WRITTEN(main_screen_center_on);
 CIV3_HAND_WRITTEN(tooltip_hide);
 CIV3_HAND_WRITTEN(city_hurry);
 CIV3_HAND_WRITTEN(city_can_draft);
-CIV3_RECOMPILED(mp_send_city_citizens);
 CIV3_HAND_WRITTEN(city_draft);
 CIV3_HAND_WRITTEN(governor_open);
 CIV3_HAND_WRITTEN(popup_clear_choices);
@@ -192,7 +192,7 @@ void city_form_button(rc::Cpu& c, CityForm self, int32_t id) {
 	case CityForm::draft_id:
 		if (!yes(call_method(c, civ3_city_can_draft, self.city(), {0}))) return;
 		if (multiplayer(c))
-			call_method(c, civ3_mp_send_city_citizens, globals::mp_object, {u32(city().id()), ~0u, ~0u, ~0u, 0});
+			direct<net::send_city_citizens>(c, the_mp_object(c), city().id(), ~0u, ~0u, ~0u, 0);
 		else
 			call_method(c, civ3_city_draft, self.city());
 		return;

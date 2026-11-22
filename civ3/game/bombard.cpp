@@ -16,6 +16,8 @@
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/mp_screens.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 
 #include <cstdint>
@@ -41,8 +43,6 @@ CIV3_HAND_WRITTEN(animator_wait);
 CIV3_HAND_WRITTEN(animator_play_unit);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_RECOMPILED(mp_check_current_combat);
-CIV3_RECOMPILED(mp_despawn);
 CIV3_HAND_WRITTEN(message_log_add);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
@@ -239,8 +239,7 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 	const gaddr<int32_t> dx{entry - 8}, dy{entry - 4};
 	direct_at<map::neighbor_offset>(c, depth, direction, dx, dy);
 	const int32_t step_x = Field<int32_t>(c.mem, dx.addr), step_y = Field<int32_t>(c.mem, dy.addr);
-	if (multiplayer(c) && static_cast<uint8_t>(call_method(c, civ3_mp_check_current_combat, globals::mp_object,
-	                                                       {static_cast<uint32_t>(x), static_cast<uint32_t>(y)}))) {
+	if (multiplayer(c) && direct<net::check_current_combat>(c, the_mp_object(c), x, y)) {
 		rc::wr8(c.mem, globals::temp_str, 0);
 		const uint32_t labels = rc::rd32(c.mem, globals::text_labels);
 		copy_str(c, globals::temp_str,
@@ -354,8 +353,7 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 		}
 		direct<units::score_kill>(c, u, d, false);
 		if (multiplayer(c))
-			call_method(c, civ3_mp_despawn, globals::mp_object,
-			            {static_cast<uint32_t>(d.id().get()), static_cast<uint32_t>(u.owner().get()), 0, 0, 0, 0});
+			direct<net::despawn>(c, the_mp_object(c), d.id(), u.owner(), 0, 0, 0, 0);
 		else
 			call_method(c, civ3_unit_despawn, d.addr, {static_cast<uint32_t>(u.owner().get()), 0, 0, 0, 0, 0, 0});
 	}
@@ -432,8 +430,7 @@ void missile_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction) {
 					call_method(c, civ3_animator_play_unit, globals::animator, {d.addr, death_animation, 0});
 			}
 			if (multiplayer(c))
-				call_method(c, civ3_mp_despawn, globals::mp_object,
-				            {static_cast<uint32_t>(d.id().get()), static_cast<uint32_t>(u.owner().get()), 0, 0, 0, 0});
+				direct<net::despawn>(c, the_mp_object(c), d.id(), u.owner(), 0, 0, 0, 0);
 			else
 				call_method(c, civ3_unit_despawn, d.addr, {static_cast<uint32_t>(u.owner().get()), 0, 0, 0, 0, 0, 0});
 		} else if (!hit && !multiplayer(c)) {
@@ -445,7 +442,7 @@ void missile_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction) {
 		}
 	}
 	if (multiplayer(c))
-		call_method(c, civ3_mp_despawn, globals::mp_object, {static_cast<uint32_t>(u.id().get()), 0, 0, 0, 0, 0});
+		direct<net::despawn>(c, the_mp_object(c), u.id(), 0, 0, 0, 0, 0);
 	else
 		call_method(c, civ3_unit_despawn, u.addr, {0, 0, 0, 0, 0, 0, 0});
 }

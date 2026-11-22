@@ -13,6 +13,7 @@
 #include "civ3/game/biq/building.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
+#include "civ3/net/message.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
 #include "civ3/ui/screen_lifetimes.h"
@@ -40,7 +41,6 @@ CIV3_HAND_WRITTEN(civilopedia_open);
 CIV3_HAND_WRITTEN(civilopedia_show_entry);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(mp_message_make);
 CIV3_RECOMPILED(mp_message_send);
 CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(play_sound_effect);
@@ -958,7 +958,7 @@ void mp_send_spaceship_choice(rc::Cpu& c, uint32_t self, int32_t city, int32_t f
 	// state of the connection.
 	constexpr uint32_t depth = 0x48;
 	const uint32_t message = c.esp - depth;
-	method_at(c, depth, civ3_mp_message_make, message, {0x65, 0x48, 0, 0});
+	direct_at<net::message_make>(c, depth, net::MessageHead(c, message), net::MessageKind::spaceship_choice, depth, 0u, int32_t{net::to_all});
 	const std::array<int32_t, 6> fields = {city, from, slot, building, choice, i32(c, globals::screen_player)};
 	for (uint32_t k = 0; k < fields.size(); ++k) rc::wr32(c.mem, message + 0x30 + 4 * k, u32(fields[k]));
 	if (i32(c, self + 0x2060) > 2) call_at(c, depth, civ3_mp_message_send, {0, message, 8});

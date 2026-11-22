@@ -21,12 +21,12 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/game/victory.h"
+#include "civ3/net/mp_queries.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(game_city_site_value);
 CIV3_RECOMPILED(mp_close);
-CIV3_RECOMPILED(mp_drop_player);
 CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_HAND_WRITTEN(race_player);
 CIV3_HAND_WRITTEN(trade_net_recompute_resources);
@@ -336,7 +336,7 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 	if (multiplayer(c, depth)) {
 		for (uint32_t k = 0; k < mp_players; ++k)
 			if (Field<int32_t>(c.mem, globals::mp_player_records + (k + 1) * mp_player_size + mp_player_id) == p.id())
-				method_at(c, depth, civ3_mp_drop_player, globals::mp_object, {k + 1});
+				direct_at<net::drop_player>(c, depth, the_mp_object(c), k + 1);
 	}
 	return true;
 }

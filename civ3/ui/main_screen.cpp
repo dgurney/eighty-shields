@@ -14,6 +14,8 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tutorial.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/mp_keys.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/aerial_view.h"
 #include "civ3/ui/map_renderer.h"
@@ -60,7 +62,6 @@ CIV3_HAND_WRITTEN(tutorial_key_check);
 CIV3_HAND_WRITTEN(timer_reset);
 CIV3_HAND_WRITTEN(main_menu_pick);
 CIV3_HAND_WRITTEN(main_menu_draw);
-CIV3_RECOMPILED(mp_key_down);
 CIV3_HAND_WRITTEN(context_menu_reset);
 CIV3_HAND_WRITTEN(context_menu_draw_item);
 CIV3_HAND_WRITTEN(context_menu_set_state);
@@ -132,16 +133,6 @@ CIV3_HAND_WRITTEN(main_screen_choose_player);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(window_set_cursor_image);
 CIV3_HAND_WRITTEN(map_neighbor_index);
-CIV3_RECOMPILED(mp_send_battle);
-CIV3_RECOMPILED(mp_send_goto);
-CIV3_RECOMPILED(mp_send_teleport);
-CIV3_RECOMPILED(mp_send_unit_target);
-CIV3_RECOMPILED(mp_send_bombard);
-CIV3_RECOMPILED(mp_send_join);
-CIV3_RECOMPILED(mp_send_air_action);
-CIV3_RECOMPILED(mp_send_create_unit);
-CIV3_RECOMPILED(mp_send_city_rally);
-CIV3_RECOMPILED(mp_send_landmass_rally);
 CIV3_HAND_WRITTEN(city_set_landmass_rally);
 CIV3_HAND_WRITTEN(unit_bombard_tile);
 CIV3_HAND_WRITTEN(unit_teleport_by);
@@ -191,22 +182,16 @@ CIV3_HAND_WRITTEN(context_menu_disable_item);
 CIV3_HAND_WRITTEN(context_menu_split);
 CIV3_HAND_WRITTEN(unit_select);
 CIV3_HAND_WRITTEN(main_screen_other_unit);
-CIV3_RECOMPILED(mp_send_wake_all);
-CIV3_RECOMPILED(mp_send_wake_transported);
-CIV3_RECOMPILED(mp_send_fortify_all);
 CIV3_HAND_WRITTEN(main_screen_wake_all);
 CIV3_HAND_WRITTEN(main_screen_wake_transported);
 CIV3_HAND_WRITTEN(main_screen_fortify_all);
-CIV3_RECOMPILED(mp_send_city_name);
 CIV3_HAND_WRITTEN(main_screen_disorder_report);
 CIV3_HAND_WRITTEN(city_hurry);
 CIV3_HAND_WRITTEN(city_can_draft);
 CIV3_HAND_WRITTEN(city_draft);
-CIV3_RECOMPILED(mp_send_city_citizens);
 CIV3_HAND_WRITTEN(city_can_conduct_espionage);
 CIV3_HAND_WRITTEN(city_espionage_menu);
 CIV3_HAND_WRITTEN(governor_open);
-CIV3_RECOMPILED(mp_send_abandon_city);
 CIV3_HAND_WRITTEN(main_screen_abandon_city);
 CIV3_HAND_WRITTEN(text_param_int);
 
@@ -694,7 +679,6 @@ void main_screen_debug_key(rc::Cpu& c, MainScreen self) {
 
 void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32_t x, int32_t y) {
 	const auto multiplayer = [&] { return static_cast<uint8_t>(call(c, civ3_is_multiplayer)) != 0; };
-	const uint32_t mp = globals::mp_object;
 	const auto id = [&] { return u32(Unit(c, self.current_unit()).id()); };
 	const auto cur = [&] { return Unit(c, self.current_unit()); };
 	if (self.current_unit()) {
@@ -705,7 +689,7 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 			                                                 {u32(cur().x()), u32(cur().y()), u32(x), u32(y), 9}));
 			if (n == -1) {
 				if (multiplayer()) {
-					method_at(c, 0, civ3_mp_send_goto, mp, {self.current_unit(), u32(x), u32(y)});
+					direct_at<net::send_goto>(c, 0, the_mp_object(c), Unit(c, self.current_unit()), x, y);
 				} else {
 					const Unit u = cur();
 					direct<units::set_state>(c, u, 0x10);
@@ -713,33 +697,33 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 					u.goto_y() = y;
 				}
 			} else if (multiplayer()) {
-				method_at(c, 0, civ3_mp_send_battle, mp, {rc::rd32(c.mem, globals::current_unit), u32(n)});
+				direct_at<net::send_battle>(c, 0, the_mp_object(c), Unit(c, rc::rd32(c.mem, globals::current_unit)), n);
 			} else {
 				method_at(c, 0, civ3_main_screen_move_unit, self.addr, {self.current_unit(), u32(n), 0});
 			}
 			break;
 		}
 		case 4:
-			if (multiplayer()) method_at(c, 0, civ3_mp_send_air_action, mp, {id(), u32(x), u32(y), 0});
+			if (multiplayer()) direct_at<net::send_air_action>(c, 0, the_mp_object(c), id(), x, y, 0);
 			else direct<units::airdrop>(c, cur(), x, y);
 			break;
 		case 2: case 3: case 14: {
 			const uint32_t kind = mode == 2 ? 0x11 : mode == 3 ? 0x12 : 0x13;
-			if (multiplayer()) method_at(c, 0, civ3_mp_send_unit_target, mp, {id(), u32(x), u32(y), kind});
+			if (multiplayer()) direct_at<net::send_unit_target>(c, 0, the_mp_object(c), id(), x, y, kind);
 			else method_at(c, 0, civ3_main_screen_unit_target, self.addr, {self.current_unit(), u32(x), u32(y), kind});
 			break;
 		}
 		case 6:
-			if (multiplayer()) method_at(c, 0, civ3_mp_send_bombard, mp, {id(), u32(x), u32(y), 0});
+			if (multiplayer()) direct_at<net::send_bombard>(c, 0, the_mp_object(c), id(), x, y, 0);
 			else method_at(c, 0, civ3_unit_bombard_tile, self.current_unit(), {u32(x), u32(y)});
 			break;
 		case 7:
-			if (multiplayer()) method_at(c, 0, civ3_mp_send_air_action, mp, {id(), u32(x), u32(y), 1});
+			if (multiplayer()) direct_at<net::send_air_action>(c, 0, the_mp_object(c), id(), x, y, 1);
 			else method_at(c, 0, civ3_unit_bombard_tile, self.current_unit(), {u32(x), u32(y)});
 			break;
 		case 8: case 9: case 10: case 11:
 			if (multiplayer()) {
-				method_at(c, 0, civ3_mp_send_air_action, mp, {id(), u32(x), u32(y), u32(mode - 6)});
+				direct_at<net::send_air_action>(c, 0, the_mp_object(c), id(), x, y, mode - 6);
 			} else if (mode == 8) {
 				direct<units::airlift>(c, cur(), x, y);
 			} else if (mode == 9) {
@@ -751,19 +735,19 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 			}
 			break;
 		case 15:
-			if (multiplayer()) method_at(c, 0, civ3_mp_send_bombard, mp, {id(), u32(x), u32(y), 1});
+			if (multiplayer()) direct_at<net::send_bombard>(c, 0, the_mp_object(c), id(), x, y, 1);
 			else method_at(c, 0, civ3_main_screen_unit_action, self.addr, {self.current_unit(), u32(x), u32(y), 0x1f});
 			break;
 		case 16: case 17:
 			if (multiplayer())
-				method_at(c, 0, civ3_mp_send_air_action, mp, {id(), u32(x), u32(y), u32(mode - 10)});
+				direct_at<net::send_air_action>(c, 0, the_mp_object(c), id(), x, y, mode - 10);
 			else
 				method_at(c, 0, civ3_main_screen_unit_action, self.addr,
 				          {self.current_unit(), u32(x), u32(y), u32(mode == 16 ? 0x20 : 0x21)});
 			break;
 		case 18: case 19:
 			if (multiplayer())
-				method_at(c, 0, civ3_mp_send_join, mp, {id(), u32(x), u32(y), u32(mode - 18), self.joining_ctrl()});
+				direct_at<net::send_join>(c, 0, the_mp_object(c), id(), x, y, mode - 18, self.joining_ctrl());
 			else
 				method_at(c, 0, mode == 18 ? civ3_main_screen_join : civ3_main_screen_join_air, self.addr,
 				          {self.current_unit(), u32(x), u32(y), self.joining_ctrl()});
@@ -775,7 +759,8 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 			rc::wr32(c.mem, pad, 0);
 			if (!direct<units::find_telepad>(c, cur(), x, y, true, gaddr<uint32_t>(pad))) break;
 			if (multiplayer())
-				method_at(c, 0, civ3_mp_send_teleport, mp, {self.current_unit(), rc::rd32(c.mem, pad), u32(x), u32(y)});
+				direct_at<net::send_teleport>(c, 0, the_mp_object(c), Unit(c, self.current_unit()),
+				                              Unit(c, rc::rd32(c.mem, pad)), x, y);
 			else
 				method_at(c, 0, civ3_unit_teleport_by, self.current_unit(), {rc::rd32(c.mem, pad), u32(x), u32(y)});
 			break;
@@ -798,15 +783,15 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 		if ((platform::input::asynchronous_key_state(c, 0x10) >> 8) & 0xff) break;
 		if ((platform::input::asynchronous_key_state(c, 0x11) >> 8) & 0xff) break;
 		if (multiplayer())
-			method_at(c, 0, civ3_mp_send_create_unit, mp,
-			          {u32(self.debug_player()), u32(self.debug_type()), u32(self.debug_experience()), u32(x), u32(y)});
+			direct_at<net::send_create_unit>(c, 0, the_mp_object(c), self.debug_player(), self.debug_type(),
+			                                 self.debug_experience(), x, y);
 		else
 			method_at(c, 0, civ3_main_screen_create_unit, self.addr, {u32(x), u32(y)});
 		break;
 	}
 	case 20:
 		if (multiplayer()) {
-			method_at(c, 0, civ3_mp_send_city_rally, mp, {u32(self.mode_city()), u32(x), u32(y)});
+			direct_at<net::send_city_rally>(c, 0, the_mp_object(c), self.mode_city(), x, y);
 		} else if (const uint32_t at = city()) {
 			rc::wr32(c.mem, at + 0x1d8, u32(static_cast<int16_t>(x)));
 			rc::wr32(c.mem, at + 0x1dc, u32(static_cast<int16_t>(y)));
@@ -814,7 +799,8 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 		break;
 	case 21: {
 		const uint32_t at = city();
-		if (multiplayer()) method_at(c, 0, civ3_mp_send_landmass_rally, mp, {rc::rd32(c.mem, at + 0x20), u32(x), u32(y)});
+		if (multiplayer()) direct_at<net::send_landmass_rally>(c, 0, the_mp_object(c), rc::rd32(c.mem, at + 0x20), x,
+		                                                       y);
 		else method_at(c, 0, civ3_city_set_landmass_rally, at, {u32(x), u32(y)});
 		break;
 	}
@@ -836,7 +822,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 	const ContextMenu menu(c, globals::right_click_menu);
 	const Game game = the_game(c);
 	const IdList units = the_unit_list(c);
-	const uint32_t items = globals::menu_unit_items, mp = globals::mp_object;
+	const uint32_t items = globals::menu_unit_items;
 	const auto multiplayer = [&] { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0; };
 	const auto type_count = [&] { return static_cast<int32_t>(rc::rd32(c.mem, globals::scenario_unit_type_count)); };
 	const auto label = [&](uint32_t offset) {
@@ -1075,15 +1061,15 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 		case -2: case -1: break;
 		case 1: direct_at<open_tile_info>(c, depth, globals::tile_info, sx, sy, self.screen_player()); break;
 		case 2:
-			if (multiplayer()) method_at(c, depth, civ3_mp_send_wake_all, mp, {unit_id()});
+			if (multiplayer()) direct_at<net::send_wake_all>(c, depth, the_mp_object(c), unit_id());
 			else method_at(c, depth, civ3_main_screen_wake_all, self.addr, {unit_id()});
 			break;
 		case 3:
-			if (multiplayer()) method_at(c, depth, civ3_mp_send_wake_transported, mp, {unit_id()});
+			if (multiplayer()) direct_at<net::send_wake_transported>(c, depth, the_mp_object(c), unit_id());
 			else method_at(c, depth, civ3_main_screen_wake_transported, self.addr, {unit_id()});
 			break;
 		case 4:
-			if (multiplayer()) method_at(c, depth, civ3_mp_send_fortify_all, mp, {unit_id()});
+			if (multiplayer()) direct_at<net::send_fortify_all>(c, depth, the_mp_object(c), unit_id());
 			else method_at(c, depth, civ3_main_screen_fortify_all, self.addr, {unit_id()});
 			break;
 		case 5: method_at(c, depth, civ3_city_zoom_to, city.addr, {0}); break;
@@ -1111,7 +1097,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 				method_at(c, depth, civ3_popup_show, rename_popup, {0, 0});
 			}
 			if (multiplayer()) {
-				method_at(c, depth, civ3_mp_send_city_name, mp, {city.addr, globals::entered_text});
+				direct_at<net::send_city_name>(c, depth, the_mp_object(c), city, globals::entered_text);
 			} else {
 				// lstrcpynA's: at most 23 bytes and a NUL.
 				uint32_t i = 0;
@@ -1133,7 +1119,8 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 			break;
 		case 10: method_at(c, depth, civ3_city_hurry, city.addr, {0}); break;
 		case 11:
-			if (multiplayer()) method_at(c, depth, civ3_mp_send_city_citizens, mp, {u32(city.id()), none, none, none, 0});
+			if (multiplayer()) direct_at<net::send_city_citizens>(c, depth, the_mp_object(c), city.id(), none, none,
+			                                                      none, 0);
 			else method_at(c, depth, civ3_city_draft, city.addr);
 			break;
 		case 12: method_at(c, depth, civ3_city_espionage_menu, city.addr); break;
@@ -1157,7 +1144,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 		}
 		case 16:
 			if (multiplayer()) {
-				method_at(c, depth, civ3_mp_send_city_rally, mp, {u32(self.mode_city()), none, none});
+				direct_at<net::send_city_rally>(c, depth, the_mp_object(c), self.mode_city(), none, none);
 			} else {
 				city.rally_x() = -1;
 				city.rally_y() = -1;
@@ -1185,7 +1172,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 					           {globals::script_path, globals::str_mp_abandon_city_timer, none, 0,
 					            multiplayer() ? Popup::not_now : 0u, 0});
 					method_at(c, depth, civ3_popup_show, form, {0, 0});
-					method_at(c, depth, civ3_mp_send_abandon_city, mp, {u32(city.id()), u32(self.screen_player()), 0});
+					direct_at<net::send_abandon_city>(c, depth, the_mp_object(c), city.id(), self.screen_player(), 0);
 				} else {
 					method_at(c, depth, civ3_main_screen_abandon_city, self.addr, {u32(city.id()), u32(self.screen_player())});
 				}
@@ -1449,7 +1436,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		return 1;
 	}
 	if (multiplayer()) {
-		method_at(c, depth, civ3_mp_key_down, globals::mp_object, {u32(ch), u32(key)});
+		direct_at<net::key_down>(c, depth, the_mp_object(c), ch, key);
 		return 1;
 	}
 	if (key & 0x20000) ctrl = true;
@@ -2275,11 +2262,11 @@ void main_screen_go_to_city_popup(rc::Cpu& c, MainScreen self, Unit u) {
 		const int32_t cx = city.x(), cy = city.y();
 		if (kind == biq::UnitType::air) {
 			if (multiplayer())
-				method_at(c, inner, civ3_mp_send_air_action, globals::mp_object, {u32(u.id()), u32(cx), u32(cy), 4});
+				direct_at<net::send_air_action>(c, inner, the_mp_object(c), u.id(), cx, cy, 4);
 			else
 				method_at(c, inner, civ3_unit_rebase, u.addr, {u32(cx), u32(cy)});
 		} else if (multiplayer()) {
-			method_at(c, inner, civ3_mp_send_goto, globals::mp_object, {u.addr, u32(cx), u32(cy)});
+			direct_at<net::send_goto>(c, inner, the_mp_object(c), u, cx, cy);
 		} else {
 			method_at(c, inner, civ3_unit_set_state, u.addr, {Unit::go_to});
 			u.goto_x() = cx;

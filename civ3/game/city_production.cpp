@@ -22,6 +22,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
 
@@ -45,7 +46,6 @@ CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
 CIV3_HAND_WRITTEN(unit_check_rebase_target);
 CIV3_HAND_WRITTEN(unit_rebase);
 CIV3_HAND_WRITTEN(unit_set_state);
-CIV3_RECOMPILED(mp_send_unit);
 CIV3_HAND_WRITTEN(city_next_in_queue);
 CIV3_HAND_WRITTEN(advisor_close);
 CIV3_HAND_WRITTEN(city_show_production_done);
@@ -82,7 +82,6 @@ CIV3_HAND_WRITTEN(wonder_movie_play);
 CIV3_HAND_WRITTEN(popup_form_set_text);
 CIV3_HAND_WRITTEN(player_wonder_golden_age);
 CIV3_HAND_WRITTEN(player_can_research);
-CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_HAND_WRITTEN(trade_net_recompute_city_connections);
 CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_HAND_WRITTEN(culture_building_points);
@@ -510,7 +509,7 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 			}
 			if (send) {
 				virtual_at(c, depth, u.addr, Unit::take_turn, {});
-				method_at(c, depth, civ3_mp_send_unit, globals::mp_object, {u.addr, 0});
+				direct_at<net::send_unit>(c, depth, the_mp_object(c), u, 0);
 			}
 		}
 	}
@@ -815,7 +814,7 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t b, uint32_t add, u
 					Field<uint8_t>(c.mem, fields + 0x21) = 0;
 					Field<int32_t>(c.mem, fields + 0x44) = -1;
 					if (multiplayer(c, depth))
-						method_at(c, depth, civ3_mp_unlock_technology, globals::mp_object, {city.owner(), u32(t), 0, quiet, 1});
+						direct_at<net::unlock_technology>(c, depth, the_mp_object(c), city.owner(), t, 0, quiet, 1);
 					else
 						direct_at<players::unlock_technology>(c, depth, owner(c, city), t, 0, quiet, 1);
 					break;

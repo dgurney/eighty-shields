@@ -3,6 +3,7 @@
 #include "platform/input.h"
 #include "platform/timer.h"
 #include "civ3/crt/format.h"
+#include "civ3/net/senders.h"
 #include "civ3/ui/advisor_tree.h"
 
 #include "civ3/engine/flc.h"
@@ -86,7 +87,6 @@ CIV3_HAND_WRITTEN(window_refresh);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(tech_tree_load_art);
 CIV3_HAND_WRITTEN(mp_send_goals);
-CIV3_RECOMPILED(mp_message_make);
 CIV3_RECOMPILED(mp_message_send);
 CIV3_HAND_WRITTEN(window_show_tip);
 CIV3_HAND_WRITTEN(advisor_click);
@@ -98,7 +98,6 @@ CIV3_RECOMPILED(color_from_rgb);
 CIV3_HAND_WRITTEN(error_message);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(government_leader_title);
-CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_research_income);
 CIV3_HAND_WRITTEN(player_leader_gender);
@@ -680,7 +679,7 @@ void tech_tree_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 			rc::wr32(c.mem, thief.addr + 0xf0, tech);
 		}
 		if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)))
-			method_at(c, depth, civ3_mp_unlock_technology, globals::mp_object, {index, tech, 0, 1, 1});
+			direct_at<net::unlock_technology>(c, depth, the_mp_object(c), index, tech, 0, 1, 1);
 		else
 			method_at(c, depth, civ3_player_unlock_technology, thief.addr, {tech, 0, 1, 1});
 	}
@@ -857,7 +856,7 @@ void mp_send_goals(rc::Cpu& c, uint32_t self, int32_t p) {
 	constexpr uint32_t depth = 0x870, sent_depth = 0x860;
 	const uint32_t message = c.esp - 0x860;
 	const Ring ring = player(c, u32(p)).ring();
-	method_at(c, depth, civ3_mp_message_make, message, {0x14, 0x444, 0, 0});
+	direct_at<net::message_make>(c, depth, net::MessageHead(c, message), net::MessageKind::goals, 0x444u, 0u, int32_t{net::to_all});
 	rc::wr32(c.mem, message + 0x30, u32(p));
 	rc::wr32(c.mem, message + 0x34, globals::ring_vtable);
 	rc::wr8(c.mem, message + 0x38, 1);

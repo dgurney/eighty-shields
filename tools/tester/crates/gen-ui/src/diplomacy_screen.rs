@@ -161,7 +161,7 @@ pub fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 }
 
 /// The form's bytes, for it at `at`.
-fn form_data(cx: &mut Cx, edge: Option<usize>, at: i64) -> R<Sparse> {
+pub(crate) fn form_data(cx: &mut Cx, edge: Option<usize>, at: i64) -> R<Sparse> {
     let mut data = Sparse::new(FORM_SIZE);
     let slots = [&[(0x110, "window_run"), (0x124, "thiscall0"), (0x128, "thiscall0"), (0x170, "thiscall1")], diplomacy_window::SLOTS].concat();
     let vtable = table(cx, &slots)?;

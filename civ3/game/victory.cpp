@@ -15,6 +15,7 @@
 
 #include "platform/guest_rect.h"
 #include "platform/timer.h"
+#include "civ3/net/senders.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/game/biq/building.h"
@@ -49,8 +50,6 @@ CIV3_HAND_WRITTEN(count_bits);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(game_wonder_built);
 CIV3_RECOMPILED(mp_close);
-CIV3_RECOMPILED(mp_un_election);
-CIV3_RECOMPILED(mp_request_end);
 CIV3_HAND_WRITTEN(spaceship_screen_update);
 CIV3_HAND_WRITTEN(main_screen_victory_movie);
 CIV3_HAND_WRITTEN(game_cleanup);
@@ -983,7 +982,7 @@ struct Check {
 		if (multiplayer(c, depth)) {
 			if (accepted && !human(c, id_of(c, owner)) &&
 			    static_cast<uint8_t>(method_at(c, depth, civ3_is_multiplayer_host, globals::mp_host)))
-				method_at(c, depth, civ3_mp_un_election, globals::mp_object);
+				civ3::direct_at<civ3::net::un_election>(c, depth, civ3::the_mp_object(c));
 			return;
 		}
 		if (!accepted) return;
@@ -1060,7 +1059,7 @@ struct Check {
 			if (clock.get() < game.time_limit()) return false;
 		}
 		if (multiplayer(c, depth) && !mp_byte(c, mp_end_agreed)) {
-			if (multiplayer(c, depth)) method_at(c, depth, civ3_mp_request_end, globals::mp_object);
+			if (multiplayer(c, depth)) civ3::direct_at<civ3::net::request_end>(c, depth, civ3::the_mp_object(c));
 			return false;
 		}
 		float best = 0.0f;

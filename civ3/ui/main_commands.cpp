@@ -12,6 +12,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/mp_screens.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
@@ -22,7 +23,6 @@ CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(popup_form_set_text);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(text_param_int);
-CIV3_RECOMPILED(mp_check_current_combat);
 CIV3_HAND_WRITTEN(unit_skip_turn);
 CIV3_HAND_WRITTEN(unit_attack_tile);
 CIV3_HAND_WRITTEN(unit_rescue_captive);
@@ -109,7 +109,7 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 	}
 	if (multiplayer(c) &&
 	    (find_unit(the_unit_list(c), u.opponent()) ||
-	     static_cast<uint8_t>(call_method(c, civ3_mp_check_current_combat, globals::mp_object, {u32(u.x()), u32(u.y())}))))
+	     direct<net::check_current_combat>(c, the_mp_object(c), u.x(), u.y())))
 		return 0;
 	if (!direct<units::can_perform_command>(c, u, command)) return 0;
 	const auto can = [&](uint32_t cmd) { return direct<units::can_perform_command>(c, u, cmd); };

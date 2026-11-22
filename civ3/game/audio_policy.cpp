@@ -10,6 +10,7 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/prefs.h"
 #include "civ3/game/install.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 
 #include <bit>
@@ -59,7 +60,6 @@ CIV3_HAND_WRITTEN(tutorial_set_on);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(scroll_bar_reset);
-CIV3_RECOMPILED(mp_send_preferences);
 CIV3_HAND_WRITTEN(advisor_close);
 CIV3_HAND_WRITTEN(check_box_set_checked);
 CIV3_HAND_WRITTEN(window_set_cursor);
@@ -467,7 +467,8 @@ CIV3_THISCALL(preferences_close, 0) {
 				else game.preferences() &= ~flag;
 				if (static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer)) && flag == 0x20000 &&
 				    rc::rd8(c.mem, g::mp_running))
-					civ3::call_method(c, civ3_mp_send_preferences, g::mp_object, {rd(c, g::screen_player), checked});
+					civ3::direct<civ3::net::send_preferences>(c, civ3::the_mp_object(c), rd(c, g::screen_player),
+					                                          checked);
 			} else if (flag == 0xfffffffeu)
 				civ3::call_method(c, civ3_tutorial_set_on, g::tutorial, {prefs.box(i).checked()});
 		}

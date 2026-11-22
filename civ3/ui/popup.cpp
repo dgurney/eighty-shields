@@ -8,6 +8,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
+#include "civ3/net/mp_screens.h"
 #include "civ3/override.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
@@ -37,7 +38,6 @@ CIV3_HAND_WRITTEN(button_set_text_style0);
 CIV3_HAND_WRITTEN(button_set_text_style1);
 CIV3_HAND_WRITTEN(button_set_text_style2);
 CIV3_HAND_WRITTEN(text_param_string);
-CIV3_RECOMPILED(screens_free);
 CIV3_HAND_WRITTEN(message_log_add);
 CIV3_HAND_WRITTEN(window_frame_set_defaults);
 CIV3_HAND_WRITTEN(window_set_margin);
@@ -589,7 +589,7 @@ int32_t popup_begin_showing(rc::Cpu& c, GamePopup self) {
 	constexpr uint32_t depth = 0x110;
 	const auto screens_taken = [&] {
 		return (the_game(c).preferences() & 0x20000000) ||
-		       !(method_at(c, depth, civ3_screens_free, globals::mp_object, {1, 1}) & 0xff);
+		       !direct_at<net::screens_free>(c, depth, the_mp_object(c), true, true);
 	};
 	if ((call_at(c, depth, civ3_is_multiplayer) & 0xff) && screens_taken() && (popup.flags() & Popup::not_now)) {
 		// Its lines, a space between them, as far as 0x100 bytes take them.

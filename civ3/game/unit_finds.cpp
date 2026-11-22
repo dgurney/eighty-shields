@@ -24,6 +24,7 @@
 #include "civ3/game/sight.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
@@ -44,10 +45,6 @@ CIV3_HAND_WRITTEN(player_count_aggression);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_HAND_WRITTEN(city_add_population);
-CIV3_RECOMPILED(mp_send_city);
-CIV3_RECOMPILED(mp_send_city_owner);
-CIV3_RECOMPILED(mp_send_city_name);
-CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(race_player);
 CIV3_HAND_WRITTEN(replay_add);
@@ -58,11 +55,8 @@ CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_HAND_WRITTEN(player_can_build_unit);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_HAND_WRITTEN(main_screen_show_tile);
-CIV3_RECOMPILED(mp_send_capture);
-CIV3_RECOMPILED(mp_send_pillage);
 CIV3_HAND_WRITTEN(map_territory_near);
 CIV3_HAND_WRITTEN(main_screen_watches_unit_at);
-CIV3_RECOMPILED(unit_play_attack_animation);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(player_spawn_at_capital);
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -331,10 +325,10 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 			}
 			const City made = direct_at<create_city>(c, depth, p, x, y, -1, -1, gaddr<const char>(0), true);
 			if (multiplayer(c, depth)) {
-				method_at(c, depth, civ3_mp_send_city, globals::mp_object, {u32(made.id()), 0});
+				direct_at<net::send_city>(c, depth, the_mp_object(c), made.id(), 0);
 				if (int32_t{made.owner()} == screen_player(c)) {
-					method_at(c, depth, civ3_mp_send_city_owner, globals::mp_object, {u32(made.id()), u32(screen_player(c))});
-					method_at(c, depth, civ3_mp_send_city_name, globals::mp_object, {made.addr, made.name().addr});
+					direct_at<net::send_city_owner>(c, depth, the_mp_object(c), made.id(), screen_player(c));
+					direct_at<net::send_city_name>(c, depth, the_mp_object(c), made, made.name().addr);
 				}
 			}
 			if (!made) {
@@ -432,7 +426,7 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 			call_at(c, depth, civ3_main_screen_hut_message,
 			        {globals::main_screen, u32(p.id()), at, up, u32(tribe), tech, tech_of(c, best).name().addr, u32(best)});
 			if (multiplayer(c, depth))
-				method_at(c, depth, civ3_mp_unlock_technology, globals::mp_object, {u32(p.id()), u32(best), 0, 1, 1});
+				direct_at<net::unlock_technology>(c, depth, the_mp_object(c), p.id(), best, 0, 1, 1);
 			else
 				direct_at<players::unlock_technology>(c, depth, p, best, 0, 1, 1);
 			rc::wr8(c.mem, done.addr, 1);
@@ -685,7 +679,7 @@ void attack_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool bombard) {
 			method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(x), u32(y)});
 			u.unknown_1dc() = 1;
 			const uint32_t facing = method_at(c, depth, civ3_map_direction, globals::unit_art, {u32(minus(x, u.x())), u32(minus(y, u.y()))});
-			method_at(c, depth, civ3_unit_play_attack_animation, u.addr, {facing});
+			direct_at<units::play_attack_animation>(c, depth, u, static_cast<int32_t>(facing));
 			u.unknown_1dc() = 0;
 		}
 	}
@@ -708,7 +702,7 @@ void attack_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool bombard) {
 		return;
 	}
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_is_multiplayer_host, globals::mp_host)))
-		method_at(c, depth, civ3_mp_send_pillage, globals::mp_object, {u32(u.id()), u32(bombard), u32(x), u32(y), u32(territory)});
+		direct_at<net::send_pillage>(c, depth, the_mp_object(c), u.id(), bombard, x, y, territory);
 }
 
 
@@ -919,7 +913,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 			}
 			const uint32_t facing = method_at(c, depth, civ3_map_direction, globals::unit_art,
 			                                  {u32(minus(x, u.x())), u32(minus(y, u.y()))});
-			method_at(c, depth, civ3_mp_send_capture, globals::mp_object, {u.addr, facing});
+			direct_at<net::send_capture>(c, depth, the_mp_object(c), u, facing);
 			nothing_captured = 0;
 		}
 	}

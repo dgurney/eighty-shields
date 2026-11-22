@@ -26,6 +26,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/game/scenario.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
 
@@ -45,7 +46,6 @@ CIV3_HAND_WRITTEN(city_count_citizens_of_race);
 CIV3_HAND_WRITTEN(culture_opinion);
 CIV3_HAND_WRITTEN(player_ai_propaganda_target);
 CIV3_HAND_WRITTEN(player_ai_sabotage_target);
-CIV3_RECOMPILED(mp_send_espionage);
 CIV3_HAND_WRITTEN(window_refresh);
 
 namespace {
@@ -196,8 +196,8 @@ void choice_text(Cpu& c, uint32_t depth, const Espionage& e, uint32_t name, int3
 // to the host.
 bool go(Cpu& c, uint32_t depth, const Espionage& e, int32_t chance, int32_t city, int32_t cost, int32_t m) {
 	if (multiplayer(c, depth) && human(c, e.owner())) {
-		civ3::method_at(c, depth, civ3_mp_send_espionage, globals::mp_object,
-		                {u32(chance), u32(city), none, u32(cost), u32(m), u32(e.kind())});
+		civ3::direct_at<civ3::net::send_espionage>(c, depth, civ3::the_mp_object(c), chance, city, none, cost, m,
+		                                           e.kind());
 		return true;
 	}
 	civ3::direct_at<civ3::espionage::set_up>(c, depth, e, chance, city, -1, cost, m);

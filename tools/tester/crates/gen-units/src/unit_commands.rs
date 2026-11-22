@@ -208,6 +208,31 @@ fn table_vtable(cx: &mut Cx) -> Result<i64, GenError> {
 }
 
 /// The commands' world (the module's doc), and its unit.
+/// The players' treaties and wars, both ways and none with itself (invariants::relations), which a command against
+/// another's unit asks, and a move's confirmation of a war (unit_confirm_war).
+pub fn relations(cx: &mut Cx) {
+    let treaties = invariants::mutual(cx.rng, &mut |rng| rng.choice(&[0, 0, 1, 4, 5, 2]), 32, 0, None, 0);
+    let wars = invariants::wars(cx.rng, 1.0 / 3.0, invariants::PLAYERS);
+    let wars_i64: Vec<Vec<i64>> = wars.iter().map(|r| r.iter().map(|v| *v as i64).collect()).collect();
+    let rows: Vec<usize> = (0..PLAYERS as usize).collect();
+    let at_players = cx.places["players"];
+    invariants::toward(cx.st, at_players, PLAYER_TREATIES, &treaties, &rows, 4);
+    invariants::toward(cx.st, at_players, PLAYER_AT_WAR, &wars_i64, &rows, 1);
+    let (treaties_at, wars_at) = (cx.places.get("players_treaties").copied(), cx.places.get("players_at_war").copied());
+    for k in 0..PLAYERS {
+        let off = PLAYER_SIZE * k;
+        let row = le_words(treaties[k as usize].iter().copied());
+        cx.st.write(at_players + off + PLAYER_TREATIES, &row);
+        if let Some(g) = treaties_at {
+            cx.st.write(g + off, &row);
+        }
+        cx.st.write(at_players + off + PLAYER_AT_WAR, &wars[k as usize]);
+        if let Some(g) = wars_at {
+            cx.st.write(g + off, &wars[k as usize]);
+        }
+    }
+}
+
 pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     let city = cq::make_world(cx, None, true)?;
     let q = cx.ctx.get::<Query>().expect("the world just made").clone();
@@ -348,27 +373,10 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
 
     // The players.
     uq::player_ids(cx);
-    // Their treaties and wars, both ways and none with itself (invariants::relations), which a command against
-    // another's unit asks.
-    let treaties = invariants::mutual(cx.rng, &mut |rng| rng.choice(&[0, 0, 1, 4, 5, 2]), 32, 0, None, 0);
-    let wars = invariants::wars(cx.rng, 1.0 / 3.0, invariants::PLAYERS);
-    let wars_i64: Vec<Vec<i64>> = wars.iter().map(|r| r.iter().map(|v| *v as i64).collect()).collect();
-    let rows: Vec<usize> = (0..PLAYERS as usize).collect();
+    relations(cx);
     let at_players = cx.places["players"];
-    invariants::toward(cx.st, at_players, PLAYER_TREATIES, &treaties, &rows, 4);
-    invariants::toward(cx.st, at_players, PLAYER_AT_WAR, &wars_i64, &rows, 1);
-    let (treaties_at, wars_at) = (cx.places.get("players_treaties").copied(), cx.places.get("players_at_war").copied());
     for k in 0..PLAYERS {
         let off = PLAYER_SIZE * k;
-        let row = le_words(treaties[k as usize].iter().copied());
-        cx.st.write(at_players + off + PLAYER_TREATIES, &row);
-        if let Some(g) = treaties_at {
-            cx.st.write(g + off, &row);
-        }
-        cx.st.write(at_players + off + PLAYER_AT_WAR, &wars[k as usize]);
-        if let Some(g) = wars_at {
-            cx.st.write(g + off, &wars[k as usize]);
-        }
         // Its scientific age (player.h's 0x15d0, 0 or 1 in the games) and the turn it ends (0x15d4, 0 without one).
         // Its tiles discovered, which a hut's or a camp's capture counts up.
         let discovered = cx.rng.choice(&[0, 10, 150, 800, 3000]);

@@ -8,8 +8,10 @@
 // (civ3/game/animation_queue.cpp).
 #pragma once
 
+#include "civ3/engine/dataio.h"
 #include "civ3/net/net_queue.h"
 #include "civ3/override.h"
+#include "civ3/ui/main_screen.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -17,7 +19,9 @@ namespace civ3 {
 struct MpObjectLayout {
 	static constexpr bool partial = true;
 
-	uint8_t pad0[0x1c];
+	// "PEER": its block is the steps' fields, 0x20 to 0x34 (the constructor,
+	// 0x00468100).
+	embed<DataIO> io;                  // 0x00
 	// Whether mp_local_player_slot (0x00495ab0) finds this machine's player
 	// by its DirectPlay id among the players' records rather than taking the
 	// screen player [what: who sets it; mp_setup_screen clears it,
@@ -34,7 +38,11 @@ struct MpObjectLayout {
 	// The game's clock in ms, which the panel adds the time since
 	// `clock_started` to as it draws.
 	int32_t clock;                     // 0x24
-	int32_t unknown_28;                // 0x28, cleared by the resynchronisation's reset (mp_restart) [what: not known]
+	// The network game's type, which the setup copies to globals::mp_game_type
+	// (0x004856df..0x004856ea, 0x00486722) and a load turns from 2 to 0
+	// (0x004695d0); the constructor sets it to -1, and the reset and the
+	// resynchronisation's reset (mp_restart) clear it.
+	int32_t game_type;                 // 0x28
 	int32_t unknown_2c;                // 0x2c, so too
 	int32_t progress_from;             // 0x30
 	int32_t progress_to;               // 0x34
@@ -89,7 +97,7 @@ struct MpObjectLayout {
 	uint32_t deferred_popup;           // 0x2064
 	int32_t deferred_args[4];          // 0x2068
 	uint32_t clock_started;            // 0x2078, timeGetTime's when the clock last ran on, or 0 while it stands
-	uint8_t pad7[0x2080 - 0x207c];
+	int32_t turn_player;               // 0x207c, globals::mp_turn_player
 	// The most units without orders and the most cities that any player
 	// has, which mp_weigh_players counts once a step (`weighed_step`) and the
 	// go weighs with the rules' times of a unit and a city
@@ -98,7 +106,12 @@ struct MpObjectLayout {
 	int32_t most_idle_units;           // 0x2080
 	int32_t most_cities;               // 0x2084
 	int32_t weighed_step;              // 0x2088
-	uint8_t pad8[0x209c - 0x208c];
+	// The pauses left, by a player's era (Player::era, 0x00474f7e), which a
+	// pause takes one of where more than one person plays (mp_send_pause,
+	// 0x00474fc7), and which mp_reset sets to 3 each (0x004683ae..0x004683c3)
+	// [guess: by the era is how the original indexes a count of each
+	// player's].
+	int32_t pauses[4];                 // 0x208c
 	// By player: the turns before the player may ask this machine's person
 	// for an audience again, which the person's refusal for twenty turns
 	// sets (0x004778f6); while it is not 0 the audience is refused at once
@@ -114,12 +127,23 @@ struct MpObjectLayout {
 	// free (mp_show_deferred_popup, 0x0046cf92), whether one waits or not, so
 	// that it comes once a poll; the poll clears it after (0x00468c63).
 	uint8_t unknown_2128;              // 0x2128
-	uint8_t pad10[0x213e - 0x2129];
+	uint8_t turn_done[9];              // 0x2129, globals::mp_turn_done, by player: 0 from the reset
+	uint8_t player_marks[9];           // 0x2132, globals::mp_player_marks, by player: 1 from the reset
+	uint8_t online_rand_noise;         // 0x213b, globals::online_rand_noise
+	uint8_t pad10;
+	// Whether the game is paused (globals::mp_paused): the pause's message
+	// toggles it (0x00478e71).
+	uint8_t paused;                    // 0x213d
 	// While a resynchronisation by saved game runs (0x0046f020): the poll
 	// takes no message (0x00468b86).
 	uint8_t resynching;                // 0x213e
 	uint8_t unknown_213f;              // 0x213f, cleared by mp_restart [what: not known]
-	uint8_t pad11[0x2164 - 0x2140];
+	uint8_t game_end_running;          // 0x2140, globals::game_end_running
+	// By player: whether the run of its unit orders has been asked of the
+	// others since the reset (mp_run_game, 0x004696f6), which mp_reset
+	// clears.
+	uint8_t run_sent[32];              // 0x2141
+	uint8_t pad11[0x2164 - 0x2161];
 	// A byte by pair of tiles of the map (half its width by its height),
 	// which mp_fight clears and marks where a battle of its queue's has been
 	// fought this round, so that only one battle a tile is fought (0x00469bc7)
@@ -129,7 +153,9 @@ struct MpObjectLayout {
 	// which the poll does not start again meanwhile (0x00468c25, 0x00468c48).
 	uint8_t fighting;                  // 0x2168
 	uint8_t animating;                 // 0x2169
-	uint8_t pad12[0x216b - 0x216a];
+	// Whether this machine waits for the others (globals::mp_waiting), which
+	// keeps it from ending its turn (mp_send_end_turn, 0x0047171b).
+	uint8_t waiting;                   // 0x216a
 	// Set by the first request_end message, whose handler runs the victory
 	// check once for it (0x0047a51c).
 	uint8_t end_requested;             // 0x216b
@@ -139,8 +165,9 @@ struct MpObjectLayout {
 	// The units whose attacks the other players' messages have queued
 	// (globals::mp_attacks, a UnitIdList: civ3/include/civ3/ui/main_screen.h),
 	// which mp_fight fights.
-	uint8_t attacks[0x10];             // 0x2190
-	uint8_t pad13[0x21a8 - 0x21a0];
+	embed<UnitIdList> attacks;         // 0x2190
+	int32_t we_have_not_accepted;      // 0x21a0, globals::mp_we_have_not_accepted
+	int32_t they_have_not_accepted;    // 0x21a4, globals::mp_they_have_not_accepted
 	int32_t unknown_21a8[32];          // 0x21a8, by player, -1 from mp_restart [what: not known]
 	uint8_t unknown_2228[32];          // 0x2228, by player, cleared by mp_restart [what: not known]
 };
@@ -174,18 +201,30 @@ static_assert(offsetof(MpObjectLayout, deferred_popup) == 0x2064);
 static_assert(offsetof(MpObjectLayout, audience_wait) == 0x209c);
 static_assert(offsetof(MpObjectLayout, battle_tiles) == 0x2164);
 static_assert(offsetof(MpObjectLayout, attacks) == 0x2190);
-static_assert(offsetof(MpObjectLayout, unknown_28) == 0x28);
+static_assert(offsetof(MpObjectLayout, game_type) == 0x28);
+static_assert(offsetof(MpObjectLayout, turn_player) == 0x207c);
+static_assert(offsetof(MpObjectLayout, pauses) == 0x208c);
+static_assert(offsetof(MpObjectLayout, turn_done) == 0x2129);
+static_assert(offsetof(MpObjectLayout, player_marks) == 0x2132);
+static_assert(offsetof(MpObjectLayout, online_rand_noise) == 0x213b);
+static_assert(offsetof(MpObjectLayout, paused) == 0x213d);
+static_assert(offsetof(MpObjectLayout, game_end_running) == 0x2140);
+static_assert(offsetof(MpObjectLayout, run_sent) == 0x2141);
+static_assert(offsetof(MpObjectLayout, waiting) == 0x216a);
+static_assert(offsetof(MpObjectLayout, we_have_not_accepted) == 0x21a0);
 static_assert(offsetof(MpObjectLayout, unknown_213f) == 0x213f);
 static_assert(offsetof(MpObjectLayout, unknown_21a8) == 0x21a8);
 static_assert(offsetof(MpObjectLayout, unknown_2228) == 0x2228);
 
 struct MpObject : View<MpObject, MpObjectLayout> {
 	using View::View;
-	CIV3_FIELDS(unknown_1c, step, clock, progress_from, progress_to, running, turn_begun, fought, go_replied, draw_kept,
+	CIV3_FIELDS(io, unknown_1c, step, clock, progress_from, progress_to, running, turn_begun, fought, go_replied, draw_kept,
 	            dropped, go_replied_at, draws, go_at, step_began, latency, latency_step, steps_since_reset, clock_started,
 	            most_idle_units, most_cities, weighed_step, interval, elimination_step, end_turn_step, unknown_2128,
 	            resynching, fighting, animating, end_requested, queue, attacks, in_audience, audience_wait, battle_tiles, deferred_popup,
-	            deferred_args, unknown_28, unknown_2c, unknown_213f, unknown_21a8, unknown_2228)
+	            deferred_args, game_type, unknown_2c, unknown_213f, unknown_21a8, unknown_2228, turn_player, pauses, turn_done,
+	            player_marks, online_rand_noise, paused, game_end_running, run_sent, waiting, we_have_not_accepted,
+	            they_have_not_accepted)
 
 	// Its parts far past its layout's, which [globals] names too: what the
 	// start of an AI's turn leaves for this machine's person (mp_meetings,

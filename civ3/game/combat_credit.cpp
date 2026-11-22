@@ -8,6 +8,7 @@
 #include "civ3/game/random.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 
 #include <cstring>
@@ -20,8 +21,6 @@ CIV3_HAND_WRITTEN(player_start_golden_age);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_HAND_WRITTEN(animator_play_unit);
-CIV3_RECOMPILED(mp_send_unit_experience);
-CIV3_RECOMPILED(mp_send_unit_status);
 CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_HAND_WRITTEN(replay_add);
 CIV3_HAND_WRITTEN(main_screen_name_unit);
@@ -60,7 +59,7 @@ bool at_loser(Cpu& c, Unit loser, bool advancing) {
 }
 void status(Cpu& c, Unit u, uint32_t flag) {
 	if (!multiplayer(c)) u.status() |= flag;
-	else if (host(c)) civ3::call_method(c, civ3_mp_send_unit_status, civ3::globals::mp_object, {u32(u.id()), flag});
+	else if (host(c)) civ3::direct<civ3::net::send_unit_status>(c, civ3::the_mp_object(c), u.id(), flag);
 }
 Unit spawn(Cpu& c, Unit u, int32_t type, int32_t x, int32_t y, bool leader, int32_t race) {
 	return {c, civ3::call_method(c, civ3_player_spawn_unit, civ3::player(c, u32(u.owner())).addr,
@@ -105,7 +104,7 @@ void score_kill(Cpu& c, Unit u, Unit loser, bool advancing) {
 					}
 				}
 			} else if (host(c)) {
-				call_method(c, civ3_mp_send_unit_experience, globals::mp_object, {u32(u.id()), u32(experience + 1)});
+				direct<net::send_unit_experience>(c, the_mp_object(c), u.id(), experience + 1);
 			}
 		} else {
 			status(c, u, 2);

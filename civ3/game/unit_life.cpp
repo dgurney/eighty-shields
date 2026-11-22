@@ -24,6 +24,7 @@
 #include "civ3/game/random.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/mp_queries.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(main_screen_unit_on_screen);
@@ -54,9 +55,6 @@ CIV3_HAND_WRITTEN(int_vector_size);
 CIV3_HAND_WRITTEN(int_vector_resize);
 CIV3_HAND_WRITTEN(unit_fortification_bonus);
 CIV3_HAND_WRITTEN(unit_moves_left);
-CIV3_RECOMPILED(mp_unit_busy);
-CIV3_RECOMPILED(mp_holds_unit);
-CIV3_RECOMPILED(mp_forget_unit);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(unit_set_state);
@@ -497,7 +495,7 @@ bool can_heal_at(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 void heal(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x10;
 	if (multiplayer(c, depth) &&
-	    static_cast<uint8_t>(method_at(c, depth, civ3_mp_unit_busy, globals::mp_object, {u32(u.id())})))
+	    static_cast<uint8_t>(direct_at<net::unit_busy>(c, depth, the_mp_object(c), u.id())))
 		return;
 	const bool bonus = has(c, depth, u, UnitType::army) &&
 	                   direct_at<players::count_wonders_with_small_flag>(c, depth, player_of(c, u.owner()), heals,
@@ -613,8 +611,8 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 	constexpr uint32_t depth = 0x24;
 	const Game game = the_game(c);
 	if (multiplayer(c, depth) &&
-	    static_cast<uint8_t>(method_at(c, depth, civ3_mp_holds_unit, globals::mp_object, {u.addr})))
-		method_at(c, depth, civ3_mp_forget_unit, globals::mp_object, {u32(u.id())});
+	    static_cast<uint8_t>(direct_at<net::holds_unit>(c, depth, the_mp_object(c), u)))
+		direct_at<net::forget_unit>(c, depth, the_mp_object(c), u.id());
 	const auto landmass = static_cast<int16_t>(
 		tile_call(c, depth, direct_at<map::tile_at>(c, depth, u.x(), u.y()), Tile::get_landmass));
 	const int32_t id = u.id(), owner = u.owner(), type = u.type();

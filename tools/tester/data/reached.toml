@@ -1161,7 +1161,7 @@ why = "a network game's state, which the network session's hosting and joining s
 ["g:mp_object+0x3a268"]
 any = true
 evidence = [0x00470ec1, 0x004a2e30]
-why = "a network game's queue of messages, which its sends fill (mp_send_build_city, 0x00470ec1; fighter_missile_bombard, 0x004a2e30; civ3/game/animation_queue.cpp)"
+why = "a network game's queue of messages, which its sends fill (mp_queue_build_city, 0x00470ec1; fighter_missile_bombard, 0x004a2e30; civ3/game/animation_queue.cpp)"
 
 ["g:mp_object+0x6a268"]
 any = true

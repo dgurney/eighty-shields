@@ -9,6 +9,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/game_popup.h"
@@ -19,7 +20,6 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(timer_stop);
 CIV3_HAND_WRITTEN(close_popups);
-CIV3_RECOMPILED(mp_send_mobilization);
 
 namespace civ3::ui {
 
@@ -155,7 +155,7 @@ void main_screen_m_key(rc::Cpu& c, MainScreen self) {
 	const int32_t chosen = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup, {0, 0}));
 	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) {
 		if (chosen)
-			method_at(c, depth, civ3_mp_send_mobilization, globals::mp_object, {u32(self.screen_player()), u32(chosen)});
+			direct_at<net::send_mobilization>(c, depth, the_mp_object(c), self.screen_player(), chosen);
 	} else if (chosen) {
 		const Player q = player(c, u32(self.screen_player()));
 		q.mobilized() = chosen;

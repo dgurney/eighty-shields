@@ -23,6 +23,7 @@
 #include "civ3/game/biq/government.h"
 #include "civ3/game/biq/tech.h"
 #include "civ3/game/biq/unit_type.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
 
@@ -44,8 +45,6 @@ CIV3_HAND_WRITTEN(city_order_cost);
 CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
 CIV3_HAND_WRITTEN(player_best_tech_from);
 CIV3_HAND_WRITTEN(player_unlock_technology);
-CIV3_RECOMPILED(mp_unlock_technology);
-CIV3_RECOMPILED(mp_send_diplomacy);
 CIV3_HAND_WRITTEN(advisors_open);
 
 namespace {
@@ -349,7 +348,7 @@ void steal_tech(rc::Cpu& c, Espionage e) {
 			method_at(c, depth, civ3_player_best_tech_from, player_at(c, e.owner()).addr, {u32(victim)}));
 		if (tech == -1) return;
 		if (multiplayer(c, depth))
-			method_at(c, depth, civ3_mp_unlock_technology, globals::mp_object, {u32(e.owner()), u32(tech), 0, 1, 1});
+			direct_at<net::unlock_technology>(c, depth, the_mp_object(c), e.owner(), tech, 0, 1, 1);
 		else
 			method_at(c, depth, civ3_player_unlock_technology, player_at(c, e.owner()).addr, {u32(tech), 0, 1, 1});
 		return;
@@ -450,7 +449,7 @@ void steal_plans(rc::Cpu& c, Espionage e) {
 		key_exposed(c, inner, e, plans_exposed, exposed);
 		const int32_t victim = city.owner();
 		if (multiplayer(c, inner) && (human(c, e.owner()) || human(c, victim)))
-			method_at(c, inner, civ3_mp_send_diplomacy, globals::mp_object, {u32(e.owner()), u32(victim), mp_contact_plans, 0});
+			direct_at<net::send_diplomacy>(c, inner, the_mp_object(c), e.owner(), victim, mp_contact_plans, 0);
 		else
 			player_at(c, e.owner()).contact()[u32(victim)] |= contact_plans;
 	} else if (e.owner() == screen_player(c)) {

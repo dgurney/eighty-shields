@@ -5,9 +5,9 @@
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/net/mp_connect.h"
+#include "civ3/net/setup_resets.h"
 #include "civ3/ui/controls.h"
 
-CIV3_RECOMPILED(mp_player_records_clear);
 CIV3_RECOMPILED(mp_connect);
 CIV3_HAND_WRITTEN(mp_joining_setup);
 CIV3_RECOMPILED(fprintf);
@@ -29,7 +29,7 @@ uint32_t cancel_connect(rc::Cpu& c) {
 uint8_t connect_direct(rc::Cpu& c, MpConnecting self, gaddr<const char> name, gaddr<const char> address) {
 	// The log's line, where the original's frame has it.
 	constexpr uint32_t line_at = 0x100;
-	call_method(c, civ3_mp_player_records_clear, globals::mp_session);
+	direct<player_records_clear>(c, the_mp_session(c));
 	self.connect_result() = call_at(c, line_at, civ3_mp_connect, {name.addr, address.addr, 0, static_cast<uint32_t>(self.attempts().get())});
 	self.attempts() += 1;
 	call_method(c, civ3_mp_joining_setup, self.addr);

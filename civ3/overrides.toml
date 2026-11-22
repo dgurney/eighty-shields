@@ -313,6 +313,10 @@ main_screen_cnsl_vtable = { address = 0x0066b3b0, size = 4 }
 main_gui_vtable = { address = 0x0066b570, size = 4 }
 main_gui_part_vtable = { address = 0x0066b558, size = 4 }
 unit_ids_vtable = { address = 0x00666b2c, size = 4 }
+# The network object's vtable (its DataIO's: slot 0 its scalar deleting
+# destructor, mp_object_delete) and its record's code, "PEER".
+mp_object_vtable = { address = 0x00666b18, size = 4 }
+str_peer = { address = 0x00684aec, size = 5 }
 main_gui = { address = 0x009fdb50 }
 map_redraw = { address = 0x00a281c4, size = 1 }
 # Bits of the main screen's map view [guess: what needs redrawing]: a
@@ -625,6 +629,9 @@ players_gold_key = { address = 0x00a52edc }
 players_gold_rest = { address = 0x00a52ee0 }
 players_unknown_e30 = { address = 0x00a53cc8, size = 0x80 }
 mp_game_type = { address = 0x00990390 }
+# The setup's kind of turn limit [guess], of which 2 times the turns: the
+# reset works out the turn's interval for it alone (mp_reset, 0x0046848f).
+mp_turn_limit_kind = { address = 0x00990394 }
 palaces = { address = 0x00b71288, size = 0x1600 }
 palace_view = { address = 0x00b6de38, size = 0x344c }
 palace_view_vtable = { address = 0x0066e0f8 }
@@ -748,6 +755,9 @@ game_setup_map_visible = { address = 0x009c5b41, size = 1 }
 # to win and alliance victories.
 game_setup_unknown_1a72 = { address = 0x009c5b42, size = 1 }
 game_setup_alliance_victory_type = { address = 0x009c5b38 }
+# The GAME record's times of a network game's turn (GameSetup::mp_base_time,
+# mp_city_time and mp_unit_time), which mp_reset weighs.
+game_setup_mp_times = { address = 0x009c71c4, size = 0xc }
 game_setup_debug_mode = { address = 0x009c40f4 }
 # The GAME section's time unit of its dates (Date::Unit), which a new date
 # takes (date_construct).
@@ -1277,6 +1287,10 @@ mp_paused = { address = 0x0074d09d, size = 1 }
 # disorder's report 0x80, the population limit's 0x100, ...) and four dwords
 # of what it shows (MpObject::deferred_popup, civ3/include/civ3/net/mp_object.h).
 mp_deferred_popup = { address = 0x0074cfc4, size = 0x14 }
+# Whether a spy's mission waits for its outcome [guess]: the espionage
+# message's handler clears it (0x00478180), and screens_free tests it where
+# asked (0x0046bcd9).
+mp_espionage_pending = { address = 0x00a46398, size = 1 }
 # The game's three radio button sprites, 0x2c bytes each: off, under the
 # mouse and chosen, as the diplomacy screen's expressions draw them.
 radio_button_sprites = { address = 0x00b3dd68, size = 0x84 }
@@ -2071,6 +2085,7 @@ save_minor = { address = 0x00a32bc8 }
 # sets start_pending (saved_search_folder), and the debug string of a
 # player's corrupt unit count.
 str_fixing_corrupt_save = { address = 0x0072d894, size = 47 }
+str_faction_upkeep = { address = 0x00684c70, size = 104 }
 # The engine's memory: the arena of the object being made
 # or deleted, which operator new hands to the constructor and the destructor
 # to operator delete; the game's temporary string, at least 0x1000 bytes; and
@@ -2517,6 +2532,15 @@ str_their_unit_captured = { address = 0x0072ef40, size = 18 }
 # that a capture on a city's tile clears on the host [guess: a city's
 # pending change].
 mp_city_flags = { address = 0x007c6d34, size = 0x200 }
+# The network game's bytes by tech, which mp_unlock_technology sets where it
+# sends an unlock (0x004754bd) and the unlock's handler clears (0x00479c86)
+# [guess: an unlock sent and not yet handled].
+mp_tech_flags = { address = 0x007c6b34, size = 0x200 }
+# The network game's pending abandonments of cities, 0x200 of them: the
+# city's id (-1 for none), the steps it waits [guess] and the player that
+# abandons it, which the abandonment's handler adds (0x004787e0), the step
+# counts down and carries out (0x00476330, main_screen_abandon_city), and
+# mp_forget_city and mp_reset clear.
 # A popup of the network game's [guess], which close_popups resets where it
 # is shown and forgets; nothing in the original writes it by its address.
 mp_popup = { address = 0x007c6f34 }
@@ -2766,6 +2790,7 @@ str_mp_choose_gametype = { address = 0x0072c450, size = 19 }
 str_location = { address = 0x00684f94, size = 9 }
 str_mp_quick = { address = 0x0072c448, size = 8 }
 str_mp_got_kicked = { address = 0x0072c438, size = 14 }
+str_mp_dialog = { address = 0x00684d1c, size = 10 }
 str_mp_game_cancelled = { address = 0x00685790, size = 18 }
 str_mp_game_full = { address = 0x0072c428, size = 13 }
 str_mp_bad_version = { address = 0x0072c418, size = 15 }
@@ -2880,7 +2905,6 @@ str_ip_log_format = { address = 0x00684e4c, size = 22 }
 str_load_tournament_error = { address = 0x00685490, size = 22 }
 str_close_window_received = { address = 0x00685464, size = 23 }
 str_receiving_setup_message = { address = 0x00685338, size = 26 }
-mp_unknown_bytes = { address = 0x007c6b34, size = 0x200 }
 mp_connecting = { address = 0x007c6f38, size = 0xcf0 }
 # The popups of a join (mp_connecting above; civ3/ui/mp_joining.cpp) and of a network game's
 # wait for its players (civ3/ui/mp_waiting.cpp), and the lobby's filters
@@ -6102,7 +6126,11 @@ level = "native"
 
 [mp_despawn]
 address = 0x00474140
-recompiled = true
+args = ["ecx=mp-object", "mp-unit-id", "int32", "int32", "int32", "int32", "int32"]
+globals = { map = "map-world", screen_player = "span:1,31", multiplayer_state = "enum:7", "game+0x64" = "mp-human-players" }
+evidence = { "g:screen_player" = [0x00474187, 0x0059ab50], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 # The class of every call is a PRTO record's unit_class (+0x9c), which the
 # reader takes from the file unchecked (unit_type_read, 0x005e54b0): the
@@ -6251,15 +6279,23 @@ level = "native"
 
 [mp_forget_unit]
 address = 0x0046be70
-recompiled = true
+args = ["ecx=mp-object", "mp-queued-unit"]
+returns = "none"
+level = "native"
 
 [mp_send_battle]
 address = 0x00471180
-recompiled = true
+args = ["ecx=mp-object", "attack-unit", "move-direction"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "popup_vtable+0x170" = "callback:thiscall6", "mp_object+0x6a268" = "mp-move-queue", "game+0x28" = "one-of:0,0,4,8,0xc", path_opposite = "image", direction_next = "image", direction_previous = "image", text_labels = "label-table", text_buffer = "text-buffer", stealth_target_candidates = "int-vector-global", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool", screen_player = "span:1,31" }
+evidence = { "g:game+0x28" = [0x004eb970, 0x004e05f0, 0x004dfb90, 0x004e3210], "g:mp_game_type" = [0x00471183, 0x0048673a, 0x0054ff2d, 0x00486724], "g:screen_player" = [0x00471288, 0x0059ab50], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [mp_send_defensive_bombard]
 address = 0x004748c0
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32"]
+returns = "none"
+level = "native"
 
 # What they call: the choice of the weaker of two defenders (the mirror of
 # fighter_prefer_defender), which the tester copies, and a unit's release
@@ -6441,15 +6477,21 @@ level = "native"
 
 [mp_send_air_bombard]
 address = 0x00474d10
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
 
 [mp_send_missile_tile]
 address = 0x00474a90
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
 
 [mp_send_missile_bombard]
 address = 0x00474b60
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32"]
+returns = "none"
+level = "native"
 
 [unit_animate_cruise_missile]
 address = 0x005c8b30
@@ -6629,15 +6671,23 @@ level = "native"
 
 [mp_send_wake_all]
 address = 0x00474510
-recompiled = true
+args = ["ecx=mp-object", "mp-unit-id"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [mp_send_wake_transported]
 address = 0x00475180
-recompiled = true
+args = ["ecx=mp-object", "int32"]
+returns = "none"
+level = "native"
 
 [mp_send_fortify_all]
 address = 0x004743d0
-recompiled = true
+args = ["ecx=mp-object", "mp-unit-id"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [main_screen_wake_all]
 address = 0x004ea590
@@ -6684,14 +6734,17 @@ globals = { map = "map-world", float_100 = "image" }
 returns = "none"
 level = "native"
 
-# The network's message of a change of a city's citizens: a draft (kind,
-# citizens and flag -1, -1, -1, 0: city_form_button, main_screen's
-# draft, city_citizen_menu), a specialist's new kind (kind, the citizen,
-# -1, 1) and a worker made a specialist (kind, the citizen or -1, the
-# worker, 0: city_citizen_menu).
 [mp_send_city_citizens]
 address = 0x004732a0
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
+
+[mp_send_upgrade_all]
+address = 0x00473380
+args = ["ecx=mp-object", "int32", "int32"]
+returns = "none"
+level = "native"
 
 [city_can_conduct_espionage]
 address = 0x004b9e40
@@ -6719,7 +6772,16 @@ level = "native"
 
 [mp_send_abandon_city]
 address = 0x004742b0
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
+
+[mp_send_pause]
+address = 0x00474f20
+args = ["ecx=mp-object", "mp-pause-player"]
+globals = { "mp_object+0x213d" = "bool", "mp_object+0x208c" = "int32", "mp_object+0x2090" = "int32", "mp_object+0x2094" = "int32", "mp_object+0x2098" = "int32" }
+returns = "none"
+level = "native"
 
 [main_screen_abandon_city]
 address = 0x004ea8e0
@@ -6852,39 +6914,69 @@ level = "native"
 
 [mp_send_goto]
 address = 0x00471b10
-recompiled = true
+args = ["ecx=mp-object", "mp-unit-or-null", "int32", "int32"]
+globals = { map = "map-world", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool", screen_player = "span:1,31" }
+evidence = { "g:mp_game_type" = [0x00471b13, 0x0048673a, 0x0054ff2d, 0x00486724], "g:screen_player" = [0x00471b3d, 0x0059ab50] }
+returns = "none"
+level = "native"
 
 [mp_send_teleport]
 address = 0x00471c20
-recompiled = true
+args = ["ecx=mp-object", "mp-unit-or-null", "mp-unit-or-null", "int32", "int32"]
+globals = { map = "map-world", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool", screen_player = "span:1,31" }
+evidence = { "g:mp_game_type" = [0x00471c20, 0x0048673a, 0x0054ff2d, 0x00486724], "g:screen_player" = [0x00471c58, 0x0059ab50] }
+returns = "none"
+level = "native"
 
 [mp_send_unit_target]
 address = 0x00472d80
-recompiled = true
+args = ["ecx=mp-object", "mp-unit-id", "int32", "int32", "int32"]
+globals = { map = "map-world", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool" }
+evidence = { "g:mp_game_type" = [0x00472d80, 0x0048673a, 0x0054ff2d, 0x00486724] }
+returns = "none"
+level = "native"
 
 [mp_send_bombard]
 address = 0x00472ec0
-recompiled = true
+args = ["ecx=mp-object", "mp-unit-id", "map-x", "map-y", "int32"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "popup_vtable+0x170" = "callback:thiscall6", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool" }
+evidence = { "g:mp_game_type" = [0x00472ec0, 0x0048673a, 0x0054ff2d, 0x00486724], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [mp_send_join]
 address = 0x00473520
-recompiled = true
+args = ["ecx=mp-object", "mp-unit-id", "map-x", "map-y", "int32", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "popup_vtable+0x170" = "callback:thiscall6", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool" }
+evidence = { "g:mp_game_type" = [0x00473520, 0x0048673a, 0x0054ff2d, 0x00486724], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [mp_send_air_action]
 address = 0x004738f0
-recompiled = true
+args = ["ecx=mp-object", "mp-unit-id", "map-x", "map-y", "span:1,7"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "popup_vtable+0x170" = "callback:thiscall6", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool" }
+evidence = { "g:mp_game_type" = [0x004738f3, 0x0048673a, 0x0054ff2d, 0x00486724], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], "s3" = [0x00473951, 0x004e6db0] }
+returns = "none"
+level = "native"
 
 [mp_send_create_unit]
 address = 0x00473ea0
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
 
 [mp_send_city_rally]
 address = 0x00474720
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
 
 [mp_send_landmass_rally]
 address = 0x00475f70
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
 
 # The road, railroad or colony to a tile: its callers pass the mode, of which
 # only 0x11 to 0x13 give an order.
@@ -7082,7 +7174,33 @@ level = "readable"
 
 [mp_key_down]
 address = 0x0046a3e0
-recompiled = true
+args = ["ecx=mp-object-keys", "key-char", "key-code"]
+states = 8192
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,2,0xc,0xf", screen_player = "span:1,31", "right_click_menu_scroll+4" = "one-of:1,0xffffffff", "right_click_menu_scroll+8" = "bool", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool", "mp_object+0x213d" = "bool", "mp_object+0x216a" = "bool", "popup_vtable+0x170" = "callback:thiscall6" }
+evidence = { "g:mp_game_type" = [0x0046a6a7, 0x0048673a, 0x0054ff2d, 0x00486724], "g:screen_player" = [0x0046a5fe, 0x0059ab50], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], "g:game+0x28" = [0x004eb970, 0x004e05f0, 0x004dfb90, 0x004e3210], "g:right_click_menu_scroll+4" = [0x004d7bbb, 0x004e07e8, 0x004e7a4d, 0x004e9977, 0x004ea3d6] }
+returns = "none"
+level = "native"
+
+# The network game's chat, which only its ~ key opens (mp_key_down).
+[mp_chat]
+address = 0x00472410
+args = ["ecx=mp-object-chat"]
+globals = { screen_player = "span:1,31", script_path = "saves-popup", str_mp_dialog = "image", popup_vtable = "callback:thiscall1" }
+evidence = { "g:screen_player" = [0x004725ee, 0x0059ab50] }
+heap = 0x8000
+returns = "none"
+level = "native"
+
+# A player's upgrade of a type's units in a network game, which only its U key asks
+# (mp_key_down).
+[player_upgrade_all_units]
+address = 0x0056aae0
+args = ["ecx=mp-upgrade-player", "command-type"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_upgrade_all = "image", str_no_units_to_upgrade_all = "image", str_no_gold_to_upgrade_all = "image" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+states = 8192
+returns = "none"
+level = "native"
 
 [context_menu_reset]
 address = 0x00619e10
@@ -7501,7 +7619,11 @@ level = "readable"
 
 [mp_save_game]
 address = 0x00473040
-recompiled = true
+args = ["ecx=mp-object-save"]
+globals = { multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [main_screen_m_key]
 address = 0x004ded80
@@ -7573,21 +7695,45 @@ returns = "none"
 level = "native"
 states = 768
 
+[mp_queue_build_city]
+address = 0x00470c90
+args = ["ecx=mp-object"]
+globals = { map = "map-world", current_unit = "command-unit", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool", "mp_object+0x213d" = "bool", "mp_object+0x3a268" = "mp-queue", "mp_object+0x4268" = "mp-animation-ids" }
+evidence = { "g:mp_game_type" = [0x00470c90, 0x0048673a, 0x0054ff2d, 0x00486724] }
+returns = "none"
+level = "native"
+
 [mp_send_unit_command]
 address = 0x004714c0
-recompiled = true
+args = ["ecx=mp-object", "command-unit-id", "command"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "popup_vtable+0x170" = "callback:thiscall6", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool", screen_player = "span:1,31", map_zoomed = "map-view" }
+evidence = { "g:mp_game_type" = [0x004714c3, 0x0048673a, 0x0054ff2d, 0x00486724], "g:screen_player" = [0x00471631, 0x0059ab50], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [mp_send_build_city]
-address = 0x00470c90
-recompiled = true
+address = 0x00470ee0
+args = ["ecx=mp-object", "mp-founder"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", entered_text = "image", "popup_vtable+0x170" = "callback:thiscall6", str_newcity = "image", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool", map_zoomed = "map-view", "new_game+0xd8" = "int32", "new_game+0xdc" = "int32", "new_game+0xe0" = "int32", script_path = "saves-popup" }
+evidence = { "g:mp_game_type" = [0x00470f04, 0x0048673a, 0x0054ff2d, 0x00486724], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [mp_unit_wait]
 address = 0x004688f0
-recompiled = true
+args = ["ecx=mp-object-screen"]
+globals = { map = "map-world", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool" }
+evidence = { "g:mp_game_type" = [0x0046890e, 0x0048673a, 0x0054ff2d, 0x00486724] }
+returns = "none"
+level = "native"
 
 [mp_send_end_turn]
 address = 0x00471700
-recompiled = true
+args = ["ecx=mp-object"]
+globals = { mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool", screen_player = "span:1,31", "mp_object+0x216a" = "bool", "mp_object+0x2124" = "int32" }
+evidence = { "g:mp_game_type" = [0x00471700, 0x0048673a, 0x0054ff2d, 0x00486724], "g:screen_player" = [0x00471740, 0x0059ab50] }
+returns = "none"
+level = "native"
 
 # Its one caller, the main interface's button of the navigator (0x00557990), toggles its navigator.
 [navigator_toggle]
@@ -7934,7 +8080,20 @@ level = "native"
 
 [mp_check_current_combat]
 address = 0x004697b0
-recompiled = true
+args = ["ecx=mp-object", "map-x", "map-y"]
+globals = { map = "map-world", "mp_object+0x2198" = "mp-battles" }
+returns = "al"
+level = "native"
+
+# The name of the screen player's next city, asked where the game is not a
+# network game.
+[main_screen_ask_city_name]
+address = 0x004da070
+args = ["ecx=main-screen"]
+globals = { map = "map-world", multiplayer_state = "enum:7", entered_text = "image", "popup_vtable+0x170" = "callback:thiscall6", str_newcity = "image", script_path = "saves-popup" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "al"
+level = "native"
 
 # A network game's tick of the main screen (civ3/ui/main_screen_view.cpp),
 # as input_tick's: the main screen's turn waiting and selected unit, the
@@ -8010,9 +8169,12 @@ level = "readable"
 returns = "none"
 
 
-[mp_send_unit_animation]
+[mp_queue_animation]
 address = 0x0046b9f0
-recompiled = true
+args = ["ecx=mp-object", "mp-unit-or-null", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32"]
+globals = { map = "map-world", "mp_object+0x3a268" = "mp-queue" }
+returns = "none"
+level = "native"
 
 # What a battle asks of its units (civ3/game/combat_units.cpp): the defensive
 # bombard's round (C3X's Fighter_damage_by_defensive_bombard), of a unit of a
@@ -8549,15 +8711,18 @@ args = ["ecx=tile:tile_dword0@0xa0"]
 returns = "al"
 level = "native"
 
-# The network game's messages that the moves send: a unit leaving its
-# group, a war declared, an attack queued and sent [guess], and its battle.
 [mp_send_leave_group]
 address = 0x004736b0
-recompiled = true
+args = ["ecx=mp-object", "mp-unit-id"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [mp_send_war]
 address = 0x00473d00
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32"]
+returns = "none"
+level = "native"
 
 [unit_id_list_append]
 address = 0x0047a780
@@ -8565,7 +8730,9 @@ recompiled = true
 
 [mp_send_attack]
 address = 0x00475c20
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
 
 # The battles of a network game's waiting attacks (civ3/net/battles.cpp), in
 # an attack's world (unit_attack's) with the network object's list of them.
@@ -8892,11 +9059,44 @@ level = "native"
 
 [mp_send_city]
 address = 0x00470bd0
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32"]
+globals = { mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool", multiplayer_state = "enum:7", mp_turn_timer = "one-of:-1,1", "mp_object+0x211c" = "int32" }
+evidence = { "g:mp_game_type" = [0x00470bf7, 0x0048673a, 0x0054ff2d, 0x00486724], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], "g:mp_turn_timer" = [0x00470c38, 0x00486710, 0x004849e8] }
+returns = "none"
+level = "native"
+
+[mp_send_step]
+address = 0x00470a60
+args = ["ecx=mp-object", "int32"]
+globals = { mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool", multiplayer_state = "enum:7", mp_turn_timer = "one-of:-1,1", "mp_object+0x211c" = "int32", "mp_object+0x216c" = "mp-held", str_faction_upkeep = "image" }
+evidence = { "g:mp_game_type" = [0x00470a90, 0x0048673a, 0x0054ff2d, 0x00486724], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], "g:mp_turn_timer" = [0x00470acc, 0x00486710, 0x004849e8] }
+returns = "none"
+level = "native"
+
+[mp_due_step]
+address = 0x0046f640
+args = ["ecx=mp-object"]
+returns = "eax"
+level = "native"
+
+[mp_step_time]
+address = 0x0046f650
+args = ["ecx=mp-object"]
+returns = "eax"
+level = "native"
+
+[mp_moves_held]
+address = 0x0046f7d0
+args = ["ecx=mp-object", "int32"]
+returns = "al"
+level = "native"
 
 [mp_send_city_owner]
 address = 0x00475240
-recompiled = true
+args = ["ecx=mp-object", "mp-capital-city", "int32"]
+globals = { map = "map-world", "new_game+0xd8" = "int32", "new_game+0xdc" = "int32", "new_game+0xe0" = "int32" }
+returns = "none"
+level = "native"
 
 [map_direction]
 address = 0x004066e0
@@ -8906,17 +9106,23 @@ level = "native"
 
 [mp_send_capture]
 address = 0x00471370
-recompiled = true
+args = ["ecx=mp-object", "attack-unit", "move-direction"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "popup_vtable+0x170" = "callback:thiscall6", "mp_object+0x6a268" = "mp-move-queue", "game+0x28" = "one-of:0,0,4,8,0xc", path_opposite = "image", direction_next = "image", direction_previous = "image", text_labels = "label-table", text_buffer = "text-buffer", stealth_target_candidates = "int-vector-global", screen_player = "span:1,31" }
+evidence = { "g:game+0x28" = [0x004eb970, 0x004e05f0, 0x004dfb90, 0x004e3210], "g:screen_player" = [0x004713e3, 0x0059ab50], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
-# The network message 0x61 of a pillage or bombard of a tile: the unit's
-# id, the bombard's bool, the tile and its owner.
 [mp_send_pillage]
 address = 0x00475750
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
 
 [mp_send_city_name]
 address = 0x004720b0
-recompiled = true
+args = ["ecx=mp-object", "mp-city", "mp-city-name"]
+returns = "none"
+level = "native"
 
 # The buildings' removals (#180, civ3/game/map_buildings.cpp): the colonies',
 # airbases', radar towers' and outposts', an airbase's change of owner, and
@@ -9356,34 +9562,86 @@ level = "readable"
 
 [mp_send_unit_action]
 address = 0x00473f80
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
+
+[mp_send_step_delay]
+address = 0x00474080
+args = ["ecx=mp-object", "int32"]
+returns = "none"
+level = "native"
 
 [mp_send_rebase]
 address = 0x00476110
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32"]
+returns = "none"
+level = "native"
 
-# The network game's message of a player's mobilization (#234's).
+# The builders, on a message of the tester's of their kind's size.
+[mp_make_bombard_tile]
+address = 0x0047a990
+args = ["ecx=buffer:72", "int32", "int32", "int32", "int32", "int32", "int32"]
+globals = { mp_object = "mp-steps" }
+returns = "eax"
+level = "native"
+
+[mp_make_government]
+address = 0x0047a9d0
+args = ["ecx=buffer:56", "int32", "int32"]
+globals = { mp_object = "mp-steps" }
+returns = "eax"
+level = "native"
+
+[mp_make_unit_action]
+address = 0x0047aa00
+args = ["ecx=buffer:84", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32", "int32"]
+globals = { mp_object = "mp-steps" }
+returns = "eax"
+level = "native"
+
+[mp_make_despawn]
+address = 0x0047aa60
+args = ["ecx=buffer:60", "int32", "int32", "int32", "int32", "int32", "int32"]
+globals = { mp_object = "mp-steps" }
+returns = "eax"
+level = "native"
+
+[mp_make_capture]
+address = 0x0047aaa0
+args = ["ecx=buffer:68", "int32", "int32", "int32", "int32", "int32"]
+globals = { mp_object = "mp-steps" }
+returns = "eax"
+level = "native"
+
 [mp_send_mobilization]
 address = 0x00473450
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32"]
+returns = "none"
+level = "native"
 
 [mp_send_interception]
 address = 0x00474c30
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
 
+# The senders of a message in the heap's block, and the network object's queries.
 [mp_send_unit_moved]
 address = 0x00470700
-recompiled = true
+args = ["ecx=mp-object", "mp-unit", "int32"]
+globals = { map = "map-world", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool", screen_player = "span:1,31", multiplayer_state = "enum:7", "game+0x64" = "mp-human-players", mp_turn_timer = "one-of:-1,1", "mp_object+0x211c" = "int32" }
+evidence = { "g:mp_game_type" = [0x00470718, 0x0048673a, 0x0054ff2d, 0x00486724], "g:screen_player" = [0x0047077d, 0x0059ab50], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], "g:mp_turn_timer" = [0x00470789, 0x00486710, 0x004849e8] }
+returns = "none"
+level = "native"
 
-# A unit's whole state to the other machines (kind 0x0b, 0x14c bytes), which
-# mp_play_animations sends at an action 0's end.
-[mp_send_unit_state]
-address = 0x00470ee0
-recompiled = true
 
 [mp_unit_busy]
 address = 0x00469590
-recompiled = true
+args = ["ecx=mp-object", "mp-unit-id"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
 
 # Upgrades, disbanding and the unit's turn (#183, civ3/game/unit_life.cpp):
 # C3X's Unit_upgrade, Unit_disband, Unit_join_city,
@@ -9500,7 +9758,10 @@ level = "native"
 
 [mp_holds_unit]
 address = 0x0046be30
-recompiled = true
+args = ["ecx=mp-object", "mp-unit"]
+globals = { map = "map-world", "mp_object+0x4268" = "mp-animation-ids" }
+returns = "al"
+level = "native"
 
 # Its one caller, unit_despawn, loses one unit (civ3/game/unit_life.cpp).
 [player_unit_type_lost]
@@ -9753,7 +10014,19 @@ returns = "none"
 
 [mp_forget_city]
 address = 0x0046f7e0
-recompiled = true
+args = ["ecx=mp-object", "mp-named-city"]
+globals = { mp_turn_timer = "one-of:-1,1", "mp_object+0x211c" = "int32", "mp_object+0x216c" = "mp-held", mp_abandons = "mp-abandonments" }
+evidence = { "g:mp_turn_timer" = [0x0046f822, 0x00486710, 0x004849e8] }
+returns = "none"
+level = "native"
+
+# Whether a unit's move into a player's holding starts a war, and the senders that ask it.
+[unit_needs_war]
+address = 0x005b5c20
+args = ["ecx=query-unit", "query-owner", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 # The razing of cities, their losses and a player's end (#188,
 # civ3/game/city_raze.cpp, player_end.cpp): a city razed (C3X's
@@ -10312,7 +10585,15 @@ level = "readable"
 
 [mp_drop_player]
 address = 0x0046f880
-recompiled = true
+args = ["ecx=mp-object", "mp-record"]
+returns = "none"
+level = "native"
+
+[net_queue_remove]
+address = 0x004845c0
+args = ["ecx=net-queue-read"]
+returns = "none"
+level = "native"
 
 [unit_type_has_action]
 address = 0x00437730
@@ -11548,10 +11829,13 @@ level = "native"
 
 
 
-# a network game's message of a unit [guess].
 [mp_send_unit]
 address = 0x004708b0
-recompiled = true
+args = ["ecx=mp-object", "mp-unit", "int32"]
+globals = { map = "map-world", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool", screen_player = "span:1,31", multiplayer_state = "enum:7", "game+0x64" = "mp-human-players", mp_turn_timer = "one-of:-1,1", "mp_object+0x211c" = "int32" }
+evidence = { "g:mp_game_type" = [0x004708c8, 0x0048673a, 0x0054ff2d, 0x00486724], "g:screen_player" = [0x0047091c, 0x0059ab50], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], "g:mp_turn_timer" = [0x0047093a, 0x00486710, 0x004849e8] }
+returns = "none"
+level = "native"
 
 # [what: not known], before an order's message.
 [advisor_close]
@@ -11809,6 +12093,15 @@ level = "native"
 
 [mp_message_send]
 address = 0x0047b490
+recompiled = true
+
+# The network object's held messages (MpObject::held): the message at the
+# cursor of their walk, and the cursor moved on to the next message of a
+# kind; and a slot of the setup added with a name, an id and a flag.
+# A message sent to every player, as the senders' test of the steps sends
+# it.
+[mp_slot_add]
+address = 0x0047b300
 recompiled = true
 
 # The network game's messages (civ3/net/, civ3/include/civ3/net/message.h):
@@ -12611,10 +12904,13 @@ args = ["ecx=phase-player", "phase-tech"]
 globals = { map = "map-world" }
 level = "native"
 
-# a tech given, in a network game and not (C3X's Leader_unlock_technology).
 [mp_unlock_technology]
 address = 0x00475460
-recompiled = true
+args = ["ecx=mp-object", "mp-player", "mp-tech", "int32", "int32", "int32"]
+globals = { screen_player = "span:1,31", multiplayer_state = "enum:7", "game+0x64" = "mp-human-players" }
+evidence = { "g:screen_player" = [0x00475460, 0x0059ab50], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [player_unlock_technology]
 address = 0x00561860
@@ -13283,11 +13579,11 @@ globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state
 returns = "al"
 level = "native"
 
-# The network's message of a diplomatic change (from, to, kind, flag):
-# contact, the AI's contact bit, war.
 [mp_send_diplomacy]
 address = 0x00475670
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
 
 # The AI's attitude and war plans (civ3/game/attitude.cpp), in a world of the
 # start of a player's turn with the relations, units of the players' races,
@@ -14757,16 +15053,19 @@ returns = "none"
 level = "native"
 
 # What they call: the destructor of a popup's member at 0x1468 (of those at
-# 0x1674 and 0x1bec), the network's message of a revolution [guess], the
+# 0x1674 and 0x1bec), the
 # rest of the test of a military unit (ability 0x10, or a bombard with
 # ability 3), the owner of the first military
 # unit at (x, y) that a player sees, other than the barbarians [guess: its
 # use], a city's upkeep of a turn (its improvements, pollution, culture and
 # yields) [guess: its extent], and an airbase's airlift of the turn
 # cleared (its byte at 0x30, tools/tester/crates/gen-units/src/unit_commands.rs's).
+
 [mp_start_revolution]
 address = 0x004731e0
-recompiled = true
+args = ["ecx=mp-object", "int32"]
+returns = "none"
+level = "native"
 
 [unit_has_military_ability]
 address = 0x0044a950
@@ -14795,10 +15094,19 @@ globals = { map = "map-world" }
 returns = "none"
 level = "readable"
 
-# The network's message of a player's research [guess].
 [mp_send_research]
 address = 0x00475390
-recompiled = true
+args = ["ecx=mp-object", "int32"]
+globals = { screen_player = "span:1,31" }
+evidence = { "g:screen_player" = [0x00475394, 0x0059ab50] }
+returns = "none"
+level = "native"
+
+[mp_send_check_elimination]
+address = 0x00475590
+args = ["ecx=mp-object", "mp-player"]
+returns = "none"
+level = "native"
 
 [player_recompute_economy]
 address = 0x005612f0
@@ -15048,11 +15356,23 @@ level = "native"
 
 [mp_unit_set_state]
 address = 0x00472190
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32"]
+globals = { mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool", screen_player = "span:1,31" }
+evidence = { "g:mp_game_type" = [0x00472190, 0x0048673a, 0x0054ff2d, 0x00486724], "g:screen_player" = [0x004721c0, 0x0059ab50] }
+returns = "none"
+level = "native"
 
+# The senders of one message each (civ3/net/senders.cpp), on the network
+# object of mp-object, with the units of unit_queries' world (mp-unit and
+# the others, tools/tester/crates/gen-ui/src/net.rs) and the game's type and
+# the turn's begun flag, which the senders of a unit's orders test.
 [mp_unit_wake]
 address = 0x00471a20
-recompiled = true
+args = ["ecx=mp-object", "mp-unit"]
+globals = { map = "map-world", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool" }
+evidence = { "g:mp_game_type" = [0x00471a23, 0x0048673a, 0x0054ff2d, 0x00486724] }
+returns = "none"
+level = "native"
 
 [unit_upgrade_type]
 address = 0x005c04a0
@@ -15376,7 +15696,10 @@ level = "native"
 
 [mp_un_election]
 address = 0x0046e3c0
-recompiled = true
+args = ["ecx=mp-election"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 # The parts of a popup's destructor that the victory check and the hotseat
 # vote inline: the clear of a list (name_list_vtable's) and its base's
@@ -15628,7 +15951,11 @@ level = "readable"
 
 [mp_run_game]
 address = 0x004695f0
-recompiled = true
+args = ["ecx=mp-object"]
+globals = { map = "map-world", current_unit = "mp-command-unit-or-null", screen_player = "span:1,31", quit_game = "bool", mp_game_type = "one-of:0,1,2,3,4", "mp_object+0x39" = "bool", "mp_object+0x2141" = "table:8:int32", "game+0x20" = "span:0,0x7fffffff" }
+evidence = { "g:mp_game_type" = [0x0046967d, 0x0048673a, 0x0054ff2d, 0x00486724], "g:screen_player" = [0x0046965b, 0x0059ab50], "g:game+0x20" = [0x0046962b, 0x005882e0, 0x00585bc0] }
+returns = "none"
+level = "native"
 
 [mp_host_end]
 address = 0x0047b520
@@ -21394,18 +21721,28 @@ globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state
 returns = "none"
 level = "native"
 
-# What the AI's negotiations call beyond the value of a deal's (#205): the
-# network's messages of a relation, and of a deal's item ended; whether two
-# players trade a resource both ways [guess]; the difficulty's margin of
+# What the AI's negotiations call beyond the value of a deal's (#205):
+# whether two players trade a resource both ways [guess]; the difficulty's margin of
 # the AIs' trades (on the game: its DIFF record's +0x70); the scenario
 # setup's alliances; and the AI's makeweight of gold.
+
 [mp_send_relation]
 address = 0x00473b50
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
 
 [mp_send_end_deal_item]
 address = 0x00475d00
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
+
+[mp_send_drop_player]
+address = 0x00475de0
+args = ["ecx=mp-object", "mp-player"]
+returns = "none"
+level = "native"
 
 [player_exchanges_resource_with]
 address = 0x0055e940
@@ -21578,7 +21915,11 @@ level = "native"
 
 [mp_send_espionage]
 address = 0x00472c90
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32", "int32", "int32", "int32"]
+globals = { screen_player = "span:1,31" }
+evidence = { "g:screen_player" = [0x00472c94, 0x0059ab50] }
+returns = "none"
+level = "native"
 
 [espionage_establish_embassy]
 address = 0x00526870
@@ -23346,14 +23687,6 @@ globals = { multiplayer_state = "enum:7", "game+0x20" = "one-of:0,0x20000000", j
 heap = 0x3000
 level = "native"
 
-# Whether no screen is open that a network game's popups and meetings wait
-# for (the diplomacy screen, the advisors' and the others', 0x0046bc0c..):
-# 1 where they are all closed, else 0.
-[screens_free]
-address = 0x0046bbf0
-recompiled = true
-
-
 [window_set_margin]
 address = 0x00606a10
 args = ["ecx=window-tree", "only-of:0,1"]
@@ -24900,17 +25233,17 @@ globals = { map = "map-world", map_zoomed = "map-view" }
 returns = "none"
 level = "native"
 
-# The network's messages of a change of a city's production queue (kind
-# 0x19: the city, the order, its row, whether it is added, and the queue's
-# chosen row) and of its production (kind 0xf, where the player confirms
-# the switch), which the city screen sends in a network game.
 [mp_send_queue_set]
 address = 0x00471eb0
-recompiled = true
+args = ["ecx=mp-object", "mp-city", "int32", "int32", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
 
 [mp_send_production]
 address = 0x00471fb0
-recompiled = true
+args = ["ecx=mp-object", "mp-city", "int32", "int32"]
+returns = "none"
+level = "native"
 
 [city_form_queue_set]
 address = 0x0041c170
@@ -25866,11 +26199,12 @@ returns = "none"
 level = "native"
 
 # A tile of the city's area (by its index) worked or let go.
-# The network's message of a specialist's new kind (the citizen, the city's
-# id, the kind).
+
 [mp_send_specialist_type]
 address = 0x00472340
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
 
 # The city screen's controls' draws and right press
 # (civ3/ui/city_form_controls.cpp).
@@ -26062,21 +26396,26 @@ globals = { map = "map-world", screen_player = "trader-screen" }
 returns = "none"
 level = "readable"
 
-# A network game's messages of the diplomacy screen: the audience ended,
-# for the other and, with 1, the player too; an expression of the
-# player's [guess] for the other to see; and the slot of the session's
-# record that plays a player (one past the eight for none).
 [mp_send_end_audience]
 address = 0x004728b0
-recompiled = true
+args = ["ecx=mp-object", "mp-machine-player", "bool"]
+returns = "none"
+level = "native"
 
+# The string "PNG" at .data 0x00739220, among GameSpy's, reads as a place
+# inside mp_send_expression.
 [mp_send_expression]
 address = 0x00474df0
-recompiled = true
+args = ["ecx=mp-object", "int32", "mp-machine-player", "int32"]
+stray = [0x00474e50]
+returns = "none"
+level = "native"
 
 [mp_slot_of_player]
 address = 0x00469780
-recompiled = true
+args = ["ecx=mp-object", "mp-machine-player"]
+returns = "eax"
+level = "native"
 
 # Wrapped text and the paragraph cursor (civ3/engine/text_flow.cpp).
 [surface_draw_text_in]
@@ -26240,7 +26579,9 @@ level = "native"
 
 [mp_send_end_deals]
 address = 0x00473c30
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32"]
+returns = "none"
+level = "native"
 
 [diplomacy_form_close]
 address = 0x0050d830
@@ -26784,10 +27125,14 @@ returns = "eax"
 level = "native"
 
 # A sprite's vector deleting destructor (its vtable's slot 0).
-# A network game's message of a change of the science (1) or luxury (0) rate.
+
 [mp_send_rate_change]
 address = 0x00471de0
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32"]
+globals = { screen_player = "span:1,31" }
+evidence = { "g:screen_player" = [0x00471de4, 0x0059ab50] }
+returns = "none"
+level = "native"
 
 [tech_tree_paint]
 address = 0x005a79b0
@@ -28446,7 +28791,11 @@ level = "readable"
 
 [mp_send_audience]
 address = 0x004726a0
-recompiled = true
+args = ["ecx=mp-object", "int32", "mp-machine-player"]
+globals = { screen_player = "span:1,31", "mp_object+0x423" = "bool", "mp_object+0x30" = "int32", game_setup = "image", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer", script_path = "saves-popup" }
+evidence = { "g:screen_player" = [0x004726cb, 0x0059ab50] }
+returns = "none"
+level = "native"
 
 [diplomacy_form_choose_player]
 address = 0x0050df80
@@ -28454,9 +28803,28 @@ args = ["ecx=diplomacy-form", "diplomacy-me"]
 globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
 level = "readable"
 
+# The network game's waits for the screens and the units, its loop, and its
+# test of a battle shown at a tile (civ3/net/mp_screens.cpp).
 [mp_pump]
 address = 0x00469880
-recompiled = true
+args = ["ecx=mp-object-diplomacy"]
+globals = { map = "map-world", screen_player = "span:1,31", multiplayer_state = "enum:7" }
+evidence = { "g:screen_player" = [0x00505da0, 0x0059ab50], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+# Whether no screen is open that a network game's popups and meetings wait
+# for (the diplomacy screen, the advisors' and the others', 0x0046bc0c..):
+# 1 where they are all closed, else 0.
+[screens_free]
+address = 0x0046bbf0
+args = ["ecx=mp-object", "bool", "bool"]
+globals = { diplomacy_form_is_open = "bool", mp_espionage_pending = "bool", popup_running = "mp-popup" }
+returns = "al"
+level = "native"
+# The test returns at the first screen shown, whose stubbed answer is a draw
+# of 0 or 1: its last blocks need some 15 answers of 0 in a row.
+states = 40000
 
 # A leader's animated head (civ3/ui/leader_art.cpp), the diplomacy screen's
 # and the player setup screen's: an object whose two animations are closed
@@ -28659,7 +29027,9 @@ level = "native"
 
 [mp_send_deal]
 address = 0x00472a90
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "mp-dwords-1836", "mp-dwords-1836"]
+returns = "none"
+level = "native"
 
 [diplomacy_form_show_drawn]
 address = 0x0051b270
@@ -29751,7 +30121,10 @@ level = "native"
 # a network game's setup reset [guess]: its type, its session, its players and the network.
 [mp_game_type_reset]
 address = 0x004848a0
-recompiled = true
+args = ["ecx=mp-setup-at", "bool"]
+returns = "none"
+globals = { map = "map-world", version_major = "image", version_minor = "image", version_letter = "image", str_conquests_biq = "image" }
+level = "native"
 
 [mp_session_reset]
 address = 0x004858f0
@@ -29761,14 +30134,71 @@ recompiled = true
 # it reads nothing else, not even ecx.
 [mp_player_records_clear]
 address = 0x00485870
-recompiled = true
+args = ["ecx=mp-session-at"]
+returns = "none"
+level = "native"
 
 [mp_reset_players]
 address = 0x00467d20
-recompiled = true
+args = ["ecx=mp-players-reset"]
+returns = "none"
+level = "native"
 
 [mp_reset]
 address = 0x00468330
+args = ["ecx=mp-object"]
+globals = { "mp_object+0x2164" = "mp-lists", mp_turn_limit_kind = "one-of:0,1,2,2,3", mp_turn_timer = "int32", mp_game_type = "one-of:0,1,2,3,4", "game_setup_mp_times" = "int32", "game_setup_mp_times+4" = "int32", "game_setup_mp_times+8" = "int32" }
+evidence = { "g:mp_game_type" = [0x004684e4, 0x0048673a, 0x0054ff2d, 0x00486724], "g:mp_turn_limit_kind" = [0x0046848f, 0x00484eaf, 0x00485109, 0x0048570c] }
+returns = "none"
+level = "native"
+
+# The network object's class: its static object's initialiser and end, its
+# constructor, destructors and record's read (civ3/net/mp_object.cpp).
+[mp_object_init]
+address = 0x004680d0
+globals = { unit_ids_vtable = "image", triple_list_vtable = "image", mp_object_vtable = "image", str_peer = "image" }
+level = "native"
+
+[mp_object_end]
+address = 0x004680f0
+globals = { "mp_object+0x2164" = "mp-lists" }
+returns = "none"
+level = "native"
+
+[mp_object_construct]
+address = 0x00468100
+args = ["ecx=mp-object"]
+globals = { unit_ids_vtable = "image", triple_list_vtable = "image", mp_object_vtable = "image", str_peer = "image" }
+level = "native"
+
+[mp_object_delete]
+address = 0x004681f0
+args = ["ecx=mp-object", "int32"]
+globals = { "mp_object+0x2164" = "mp-lists" }
+level = "native"
+
+[mp_object_destruct]
+address = 0x00468210
+args = ["ecx=mp-object"]
+globals = { "mp_object+0x2164" = "mp-lists" }
+returns = "none"
+level = "native"
+
+[mp_object_read]
+address = 0x004695d0
+args = ["ecx=mp-object", "pointer:0x20"]
+globals = { "mp_object+0x28" = "one-of:0,1,2,2,3,4", "mp_object+0xc" = "only-of:24" }
+evidence = { "g:mp_object+0x28" = [0x004695dd, 0x0048673a, 0x0054ff2d, 0x00486724], "g:mp_object+0xc" = [0x004681c3, 0x004fcaf7, 0x004fcbb4] }
+level = "native"
+
+# The network object's list of held messages (#237's area): its
+# constructor, destructor and clear, which the object's class calls.
+[net_queue_construct]
+address = 0x00483fb0
+recompiled = true
+
+[net_queue_destruct]
+address = 0x00484000
 recompiled = true
 
 # the host started with the game's GUID [guess].
@@ -30055,15 +30485,22 @@ level = "native"
 
 [mp_send_nuke]
 address = 0x00474990
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "int32", "int32", "mp-dwords-8", "int32"]
+returns = "none"
+level = "native"
 
 [mp_send_unit_experience]
 address = 0x00475940
-recompiled = true
+args = ["ecx=mp-object", "mp-unit-id", "int32"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [mp_send_unit_status]
 address = 0x00475a60
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32"]
+returns = "none"
+level = "native"
 
 [main_screen_name_unit]
 address = 0x004da770
@@ -34497,18 +34934,12 @@ address = 0x0046f8b0
 recompiled = true
 
 
-[mp_send_step]
-address = 0x00470a60
-recompiled = true
-
-[mp_send_step_delay]
-address = 0x00474080
-recompiled = true
-
 
 [mp_send_preferences]
 address = 0x004750b0
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32"]
+returns = "none"
+level = "native"
 
 
 [eh_vector_vb_constructor_iterator]
@@ -35962,11 +36393,11 @@ globals = { map = "map-world" }
 returns = "none"
 level = "readable"
 
-# The settings sent to the host: (city, player, the General tab's settings,
-# the Production tab's), which the host applies (0x0046fe6e).
 [mp_send_governor]
 address = 0x004737c0
-recompiled = true
+args = ["ecx=mp-object", "int32", "int32", "mp-dwords-14", "mp-dwords-30"]
+returns = "none"
+level = "native"
 
 # The popup shown while the lobby connects to GameSpy
 # (civ3/ui/gamespy_connecting.cpp): its drawing, its key, its button, its
@@ -36211,7 +36642,7 @@ level = "native"
 [mp_waiting_on_button]
 address = 0x0047dd70
 args = ["ecx=mp-waiting", "only-of:-2,-1,0"]
-globals = { screen_player = "span:1,31" }
+globals = { screen_player = "span:1,31", mp_object = "mp-steps" }
 evidence = { s0 = [0x0047da61, 0x00666f4c], "g:screen_player" = [0x0047dd8b, 0x0059ab50] }
 returns = "none"
 level = "native"
@@ -36219,7 +36650,7 @@ level = "native"
 [mp_waiting_poll]
 address = 0x0047ddb0
 args = ["ecx=mp-waiting"]
-globals = { screen_player = "span:1,31" }
+globals = { screen_player = "span:1,31", mp_object = "mp-steps" }
 evidence = { "g:screen_player" = [0x0047de49, 0x0059ab50] }
 returns = "eax"
 level = "native"
@@ -36709,9 +37140,6 @@ recompiled = true
 address = 0x0049ad80
 recompiled = true
 
-[mp_send_drop_player]
-address = 0x00475de0
-recompiled = true
 
 # The City View (civ3/ui/aerial_view.cpp, aerial_view_art.cpp and
 # aerial_view_draw.cpp): the global view's window and methods, its art and

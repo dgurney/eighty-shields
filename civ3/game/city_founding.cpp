@@ -25,6 +25,7 @@
 #include "civ3/game/territory.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"
 
@@ -46,7 +47,6 @@ CIV3_HAND_WRITTEN(unit_owner_on_military_map_of);
 CIV3_HAND_WRITTEN(main_screen_show_tile);
 CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
 CIV3_HAND_WRITTEN(animator_play_unit);
-CIV3_RECOMPILED(mp_despawn);
 CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(map_view_refresh);
 CIV3_HAND_WRITTEN(city_stop_working_tile);
@@ -314,7 +314,7 @@ City create_city(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t race, int32
 		const Unit u = find_unit(units, i);
 		if (!u || u.owner() == p.id() || u.x() != x || u.y() != y) continue;
 		if (multiplayer(c, depth))
-			method_at(c, depth, civ3_mp_despawn, globals::mp_object, {u32(u.id()), u32(p.id()), 0, 0, 0, 1});
+			direct_at<net::despawn>(c, depth, the_mp_object(c), u.id(), p.id(), 0, 0, 0, 1);
 		else
 			direct_at<units::despawn>(c, depth, u, p.id(), false, false, false, true, false, false);
 	}

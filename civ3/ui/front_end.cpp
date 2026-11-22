@@ -13,11 +13,13 @@
 #include <utility>
 
 #include "civ3/crt/runtime.h"
+#include "civ3/net/setup_resets.h"
 #include "civ3/crt/strings.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/game.h"
 #include "civ3/game/labels.h"
+#include "civ3/net/mp_object_life.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/game/new_game.h"
 #include "civ3/game/paths.h"
@@ -99,12 +101,8 @@ CIV3_HAND_WRITTEN(main_screen_preferences);
 CIV3_HAND_WRITTEN(credits_run);
 CIV3_HAND_WRITTEN(sound_open_device);
 CIV3_HAND_WRITTEN(sound_set_up);
-CIV3_RECOMPILED(mp_game_type_reset);
 CIV3_RECOMPILED(mp_session_reset);
-CIV3_RECOMPILED(mp_player_records_clear);
 CIV3_RECOMPILED(mp_session_run);
-CIV3_RECOMPILED(mp_reset_players);
-CIV3_RECOMPILED(mp_reset);
 CIV3_RECOMPILED(mp_host_begin);
 CIV3_RECOMPILED(mp_host_end);
 CIV3_RECOMPILED(mp_host_session);
@@ -841,7 +839,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			return method_at(c, depth, civ3_scenario_load, globals::scenario, {path, 0, choices, flag}) != 0;
 		};
 		const auto mp_end = [&] { method_at(c, depth, civ3_mp_host_end, globals::mp_host); };
-		const auto clear_player_records = [&] { method_at(c, depth, civ3_mp_player_records_clear, globals::mp_session); };
+		const auto clear_player_records = [&] { direct_at<net::player_records_clear>(c, depth, net::the_mp_session(c)); };
 		const auto leave = [&] { civ3::platform_at<platform::sync::destroy>(c, depth, globals::mp_lock); };
 		// One of the network's messages (kicked, cancelled, full, a bad
 		// version) in the game's popup.
@@ -921,11 +919,11 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 				rc::wr8(c.mem, globals::sound_opened, 1);
 			}
 			rc::wr32(c.mem, globals::unknown_00b64a00, 0);
-			method_at(c, depth, civ3_mp_game_type_reset, globals::mp_game_type, {1});
+			direct_at<net::game_type_reset>(c, depth, mp_setup::the_mp_setup(c), true);
 			method_at(c, depth, civ3_mp_session_reset, globals::mp_session);
 			clear_player_records();
-			method_at(c, depth, civ3_mp_reset_players, globals::mp_players_state);
-			method_at(c, depth, civ3_mp_reset, globals::mp_object);
+			direct_at<net::reset_players>(c, depth, the_mp_players(c));
+			direct_at<net::reset>(c, depth, the_mp_object(c));
 			load_default(0);
 			rc::wr32(c.mem, globals::map_civ_count, mp_setup::slots);
 			mp_setup::clear_slots(c);

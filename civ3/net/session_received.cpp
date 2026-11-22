@@ -10,12 +10,14 @@
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_player.h"
+#include "civ3/net/mp_queries.h"
 #include "civ3/net/session_messages.h"
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
 #include "civ3/hand_written.h"
+#include "civ3/net/mp_screens.h"
 #include "platform/timer.h"
 
 #include <charconv>
@@ -23,7 +25,6 @@
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(screens_free);
 
 namespace civ3::net {
 
@@ -36,7 +37,7 @@ int32_t screen_player(const rc::Cpu& c) { return static_cast<int32_t>(rc::rd32(c
 bool diplomacy_open(const rc::Cpu& c) { return Field<uint8_t>(c.mem, globals::diplomacy_form_is_open) != 0; }
 
 bool screens_free(rc::Cpu& c, uint32_t depth, MpObject self, uint32_t a, uint32_t b) {
-	return (method_at(c, depth, civ3_screens_free, self.addr, {a, b}) & 0xff) != 0;
+	return direct_at<net::screens_free>(c, depth, self, a != 0, b != 0);
 }
 
 // The text's parameters of an audience's popups: the screen player's leader's
@@ -138,7 +139,7 @@ void audience_reply_received(rc::Cpu& c, MpObject self, AudienceReplyMessage mes
 		direct_at<message_make>(c, depth, end.head(), end.kind, u32(sizeof(EndAudienceMessage::Layout)), 0u,
 		                        int32_t{to_all});
 		end.player() = record;
-		const uint32_t slot = method_at(c, depth, civ3_mp_slot_of_player, self.addr, {u32(record)});
+		const uint32_t slot = u32(direct_at<slot_of_player>(c, depth, self, static_cast<int32_t>(record)));
 		call_at(c, depth, civ3_mp_message_send, {slot, end.addr, guaranteed});
 		return;
 	}

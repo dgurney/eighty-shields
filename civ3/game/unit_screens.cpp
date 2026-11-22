@@ -12,6 +12,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
@@ -21,7 +22,6 @@ CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(mp_unit_wake);
 CIV3_HAND_WRITTEN(main_screen_redraw_explored_tile);
 CIV3_HAND_WRITTEN(text_open);
 CIV3_HAND_WRITTEN(text_read_line);
@@ -73,7 +73,7 @@ void select(rc::Cpu& c, Unit u) {
 		if (choice != 0) return;
 	}
 	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) {
-		method_at(c, depth, civ3_mp_unit_wake, globals::mp_object, {u.addr});
+		direct_at<net::unit_wake>(c, depth, the_mp_object(c), u);
 		return;
 	}
 	if (u.group_move()) direct_at<leave_group>(c, depth, u);

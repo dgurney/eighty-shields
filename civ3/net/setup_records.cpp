@@ -8,12 +8,12 @@
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/net/session.h"
+#include "civ3/net/setup_resets.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/scroll_bar.h"
 
 #include <cstring>
 
-CIV3_RECOMPILED(mp_game_type_reset);
 CIV3_HAND_WRITTEN(picker_select);
 
 namespace civ3::net {
@@ -139,7 +139,7 @@ void session_remove_player(rc::Cpu& c, MpSession self, int32_t slot) {
 		self.joined()[1] = 0;
 		self.joined_at()[1] = ~0u;
 		for (uint32_t r = 0; r < mp_player::records; ++r) mp_player::record(c, r).reset();
-		call_method(c, civ3_mp_game_type_reset, globals::mp_game_type, {1});
+		direct<game_type_reset>(c, mp_setup::the_mp_setup(c), true);
 		self.result() = host_left;
 		self.call_virtual(c, Window::end_modal);
 		return;

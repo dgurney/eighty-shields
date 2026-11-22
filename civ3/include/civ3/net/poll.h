@@ -16,12 +16,6 @@
 #include <cstdint>
 
 CIV3_RECOMPILED(mp_message_send);
-CIV3_RECOMPILED(mp_slot_of_player);
-CIV3_RECOMPILED(mp_send_step);
-CIV3_RECOMPILED(mp_send_step_delay);
-CIV3_RECOMPILED(mp_send_unit_moved);
-CIV3_RECOMPILED(mp_send_unit);
-CIV3_RECOMPILED(mp_send_city);
 
 namespace civ3 {
 
@@ -33,7 +27,13 @@ struct MpPlayersLayout {
 
 	// The gos received since the step began (0x00467f00).
 	int32_t gos;                       // 0x00
-	uint8_t pad0[0x14 - 0x04];
+	// Set by the reset alone (-1, -1, 0), which no code reads.
+	int32_t unknown_04;                // 0x04
+	int32_t unknown_08;                // 0x08
+	int32_t unknown_0c;                // 0x0c
+	// timeGetTime's as the host's start of the game sends its first step
+	// (0x00495292).
+	uint32_t started_at;               // 0x10
 	// In a game of kind 1 (globals::mp_game_type), the player whose turn the
 	// host has begun (0x00467e54), and the one it began last (0x00467e57):
 	// the host's poll begins the next player's once the turn's end has moved
@@ -46,12 +46,14 @@ struct MpPlayersLayout {
 	// (0x00467ee8).
 	uint8_t turn_ended[9];             // 0x1c
 };
+static_assert(offsetof(MpPlayersLayout, unknown_04) == 0x04);
+static_assert(offsetof(MpPlayersLayout, started_at) == 0x10);
 static_assert(offsetof(MpPlayersLayout, turn_player) == 0x14);
 static_assert(offsetof(MpPlayersLayout, turn_ended) == 0x1c);
 
 struct MpPlayers : View<MpPlayers, MpPlayersLayout> {
 	using View::View;
-	CIV3_FIELDS(gos, turn_player, turn_begun, turn_ended)
+	CIV3_FIELDS(gos, unknown_04, unknown_08, unknown_0c, started_at, turn_player, turn_begun, turn_ended)
 };
 
 inline MpPlayers the_mp_players(const rc::Cpu& c) { return {c.mem, globals::mp_players_state}; }

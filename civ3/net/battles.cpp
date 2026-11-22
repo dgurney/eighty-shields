@@ -29,8 +29,6 @@ CIV3_HAND_WRITTEN(main_screen_edge_scroll);
 CIV3_HAND_WRITTEN(animation_set_position);
 CIV3_HAND_WRITTEN(player_is_human);
 CIV3_HAND_WRITTEN(unit_animate_move);
-CIV3_RECOMPILED(mp_send_unit_moved);
-CIV3_RECOMPILED(mp_send_unit_state);
 
 namespace civ3::net {
 
@@ -101,7 +99,10 @@ void send_death(rc::Cpu& c, int32_t id, bool inlined) {
 	                        int32_t{to_all});
 	m.unit() = id;
 	m.player() = 0;
-	for (uint32_t k = 0; k < 4; ++k) m.flags()[k] = 0;
+	m.count_loss() = 0;
+	m.lose_aircraft_passengers() = 0;
+	m.keep_landmass() = 0;
+	m.keep_landmass_too() = 0;
 	if (inlined) send_to_all(c, fight_depth, the_mp_object(c), m.head());
 	else direct_at<send_message_to_all>(c, fight_depth, the_mp_object(c), m.head());
 }
@@ -203,12 +204,12 @@ void end_attack(rc::Cpu& c, MpObject self, Unit u) {
 	forget_opponent(u);
 	direct_at<units::set_network_ready>(c, depth, u, true);
 	if (hit_points(c, depth, u) > 0) {
-		method_at(c, depth, civ3_mp_send_unit_moved, self.addr, {u.addr, 0});
+		direct_at<send_unit_moved>(c, depth, self, u, 0);
 		forget_opponent(u);
 		direct_at<units::set_network_ready>(c, depth, u, true);
 	}
 	if (o && hit_points(c, depth, o) > 0) {
-		method_at(c, depth, civ3_mp_send_unit_moved, self.addr, {o.addr, 0});
+		direct_at<send_unit_moved>(c, depth, self, o, 0);
 		forget_opponent(o);
 		direct_at<units::set_network_ready>(c, depth, o, true);
 	}
@@ -343,10 +344,10 @@ void send_despawn(rc::Cpu& c, MpObject self, uint32_t at, int32_t id, int32_t pl
 	const DespawnMessage m = make_at<DespawnMessage>(c, at, DespawnMessage::kind);
 	m.unit() = id;
 	m.player() = player;
-	m.flags()[0] = 0;
-	m.flags()[1] = flag_1;
-	m.flags()[2] = 0;
-	m.flags()[3] = 0;
+	m.count_loss() = 0;
+	m.lose_aircraft_passengers() = flag_1;
+	m.keep_landmass() = 0;
+	m.keep_landmass_too() = 0;
 	direct_at<send_message_to_all>(c, play_depth, self, m.head());
 }
 
@@ -504,7 +505,7 @@ void Walk::after(uint32_t a, Unit u) {
 	if (q.unit()[a] == -1 || !plays(c, u)) return;
 	switch (q.action()[a]) {
 	case 0:
-		if (self.steps_since_reset() > 3) method_at(c, play_depth, civ3_mp_send_unit_state, self.addr, {u.addr});
+		if (self.steps_since_reset() > 3) direct_at<send_build_city>(c, play_depth, self, u);
 		else set_kind(u, battle_over);
 		break;
 	case 1: {

@@ -27,6 +27,7 @@
 #include "civ3/game/territory.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(city_recompute_cultural_level);
@@ -41,7 +42,6 @@ CIV3_HAND_WRITTEN(map_view_redraw_tiles);
 CIV3_HAND_WRITTEN(map_view_refresh);
 CIV3_HAND_WRITTEN(message_log_begin_progress);
 CIV3_HAND_WRITTEN(message_log_progress);
-CIV3_RECOMPILED(mp_send_city);
 CIV3_HAND_WRITTEN(player_add_colony);
 CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_HAND_WRITTEN(player_spawn_unit);
@@ -545,7 +545,7 @@ void place_scenario_city(Cpu& c, Map, int32_t player, int32_t civ, biq::City rec
 		direct_at<players::create_city>(c, depth, p, record.x(), record.y(), civ, -1, gaddr<const char>(chosen), false);
 	if (!city) return;
 	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)))
-		method_at(c, depth, civ3_mp_send_city, globals::mp_object, {u32(city.id()), 0});
+		direct_at<net::send_city>(c, depth, the_mp_object(c), city.id(), 0);
 	if (record.size() > 1) direct_at<cities::add_population>(c, depth, city, record.size() - 1, -1);
 	const int32_t culture = record.culture();
 	city.culture()[city.owner()] = culture > 0 ? culture : 0;

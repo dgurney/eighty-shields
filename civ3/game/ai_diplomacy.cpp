@@ -27,6 +27,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 
 #include <climits>
@@ -36,11 +37,8 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(resource_is_tradable);
-CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
-CIV3_RECOMPILED(mp_send_relation);
-CIV3_RECOMPILED(mp_send_diplomacy);
 CIV3_HAND_WRITTEN(player_queue_ai_deal);
 CIV3_HAND_WRITTEN(resource_is_luxury);
 CIV3_HAND_WRITTEN(resource_is_strategic);
@@ -49,7 +47,6 @@ CIV3_HAND_WRITTEN(player_ai_map_value);
 CIV3_HAND_WRITTEN(player_ai_tech_value);
 CIV3_HAND_WRITTEN(flavors_affinity);
 CIV3_HAND_WRITTEN(count_bits);
-CIV3_RECOMPILED(mp_send_end_deal_item);
 
 namespace {
 
@@ -303,7 +300,7 @@ bool knows(const Cpu& c, int32_t q, int32_t third) {
 // here.
 void clear_contact_new(Cpu& c, Player p, int32_t q) {
 	if (multiplayer(c, 0) && (human(c, p.id()) || human(c, player_id(c, q)))) {
-		civ3::call_method(c, civ3_mp_send_diplomacy, civ3::globals::mp_object, {u32(p.id()), u32(q), contact_new, 1});
+		civ3::direct<civ3::net::send_diplomacy>(c, civ3::the_mp_object(c), p.id(), q, contact_new, 1);
 		return;
 	}
 	p.contact()[u32(q)] &= ~contact_new;
@@ -379,8 +376,7 @@ void threaten_intruder(Cpu& c, Player p, int32_t q) {
 	if (human(c, player_id(c, q))) {
 		Field<int32_t> threats{c.mem, (globals::players_relations + 4 * 18) + u32(q) * player_size + u32(p.id()) * 19 * 4};
 		if (multiplayer(c, 0)) {
-			call_method(c, civ3_mp_send_relation, globals::mp_object,
-			            {u32(q), u32(p.id()), Player::threats, u32(threats) + 1});
+			direct<net::send_relation>(c, the_mp_object(c), q, p.id(), Player::threats, threats + 1);
 		} else {
 			threats = static_cast<int32_t>(u32(threats) + 1);
 		}
@@ -883,7 +879,7 @@ void negotiate_with(Cpu& c, Player p, int32_t q) {
 			if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) {
 				traded = false;
 				if (static_cast<uint8_t>(method_at(c, depth, civ3_is_multiplayer_host, globals::mp_host)))
-					method_at(c, depth, civ3_mp_unlock_technology, globals::mp_object, {u32(to_id), u32(tech), 0, 1, 1});
+					direct_at<net::unlock_technology>(c, depth, the_mp_object(c), to_id, tech, 0, 1, 1);
 			} else {
 				direct_at<unlock_technology>(c, depth, to, tech, false, true, true);
 			}
@@ -956,8 +952,8 @@ void expire_deals(Cpu& c, Player p) {
 		const TripleNode n{c.mem, node};
 		if (multiplayer(c, depth)) {
 			if (p.id() == screen_player(c) || (!human(c, p.id()) && host()))
-				method_at(c, depth, civ3_mp_send_end_deal_item, globals::mp_object,
-				          {u32(from), u32(to), u32(n.item()[0]), u32(n.item()[1]), u32(n.item()[2])});
+				direct_at<net::send_end_deal_item>(c, depth, the_mp_object(c), from, to, n.item()[0], n.item()[1],
+				                                   n.item()[2]);
 		} else {
 			direct_at<end_deal_item>(c, depth, who, other, n.item()[0], n.item()[1], n.item()[2]);
 		}
@@ -1303,8 +1299,8 @@ void hold_meeting(Cpu& c, Player p, int32_t q, bool propose) {
 		return;
 	}
 	if (multiplayer(c, 0) && (human(c, p.id()) || human(c, player_id(c, q)))) {
-		call_method(c, civ3_mp_send_diplomacy, globals::mp_object, {u32(p.id()), u32(q), contact_meeting, 1});
-		call_method(c, civ3_mp_send_diplomacy, globals::mp_object, {u32(q), u32(p.id()), contact_meeting, 1});
+		direct<net::send_diplomacy>(c, the_mp_object(c), p.id(), q, contact_meeting, 1);
+		direct<net::send_diplomacy>(c, the_mp_object(c), q, p.id(), contact_meeting, 1);
 	} else {
 		p.contact()[u32(q)] &= ~contact_meeting;
 		Field<uint32_t>(c.mem, globals::players_contact + u32(q) * player_size + u32(p.id()) * 4) &= ~contact_meeting;

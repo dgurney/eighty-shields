@@ -23,11 +23,11 @@
 #include "civ3/game/random.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 
 #include <cstring>
 
-CIV3_RECOMPILED(mp_send_unit_moved);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_HAND_WRITTEN(player_can_do_worker_job);
@@ -280,8 +280,8 @@ void group_turn(rc::Cpu& c, Unit u) {
 				e.moves_used() = direct_at<max_move_points>(c, depth, e);
 			}
 			if (multiplayer(c, depth) && !moving)
-				method_at(c, depth, civ3_mp_send_unit_moved, globals::mp_object,
-				          {e.addr, e.addr == u.addr ? u32(e.id()) + moved_id_mark : 0});
+				direct_at<net::send_unit_moved>(c, depth, the_mp_object(c), e,
+				                                e.addr == u.addr ? e.id() + moved_id_mark : 0);
 			e = direct_at<has_escorters>(c, depth, e) ? find_unit(units, direct_at<next_escorter>(c, depth, e, gaddr<int32_t>(cursor), true)) : Unit{c, 0};
 			if (leaving) direct_at<leave_group>(c, depth, leaving);
 		}

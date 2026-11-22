@@ -11,12 +11,10 @@
 #include "civ3/game/unit.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/controls.h"
+#include "civ3/net/mp_screens.h"
+#include "civ3/net/senders.h"
 #include "civ3/ui/main_screen.h"
 
-CIV3_RECOMPILED(mp_unit_wait);
-CIV3_RECOMPILED(mp_send_unit);
-CIV3_RECOMPILED(mp_check_current_combat);
-CIV3_RECOMPILED(mp_send_unit_moved);
 CIV3_RECOMPILED(unit_id_list_append);
 CIV3_HAND_WRITTEN(unit_opponent);
 CIV3_HAND_WRITTEN(window_shown);
@@ -42,10 +40,10 @@ void move_to(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 bool sends_units(const rc::Cpu& c) { return Field<int32_t>(c.mem, globals::mp_game_type) == 2; }
 
 // The unit's state sent to the other players (mp_send_unit).
-void send_unit(rc::Cpu& c, MpObject self, Unit u) { call_method(c, civ3_mp_send_unit, self.addr, {u.addr, 0}); }
+void send_unit(rc::Cpu& c, MpObject self, Unit u) { direct<net::send_unit>(c, self, u, 0); }
 
 // The unit's move sent to the other players (mp_send_unit_moved).
-void send_moved(rc::Cpu& c, MpObject self, Unit u) { call_method(c, civ3_mp_send_unit_moved, self.addr, {u.addr, 0}); }
+void send_moved(rc::Cpu& c, MpObject self, Unit u) { direct<net::send_unit_moved>(c, self, u, 0); }
 
 // Whether a battle of the network game holds the unit: its opponent one the
 // unit list holds (unit_opponent).
@@ -65,7 +63,7 @@ int32_t hit_points_left(rc::Cpu& c, Unit u) {
 void after_command(rc::Cpu& c, MpObject self, Unit u) {
 	if (the_main_screen(c).current_unit() != u.addr) return;
 	if (the_game(c).preferences() & 0x40000000u) direct<ui::main_screen_select_unit>(c, the_main_screen(c), 0u, 0u);
-	else call_method(c, civ3_mp_unit_wait, self.addr);
+	else direct<unit_wait>(c, self);
 }
 
 } // namespace
@@ -113,7 +111,7 @@ void receive_join(rc::Cpu& c, MpObject self, JoinMessage message) {
 		// tile.
 		if (in_battle(c, u)) return;
 		const auto fighting = [&](int32_t x, int32_t y) {
-			return static_cast<uint8_t>(call_method(c, civ3_mp_check_current_combat, self.addr, {u32(x), u32(y)})) != 0;
+			return direct<check_current_combat>(c, self, x, y);
 		};
 		if (fighting(message.target_x(), message.target_y()) || fighting(u.x(), u.y())) return;
 		if (message.air())
@@ -197,7 +195,7 @@ void receive_unit_wake(rc::Cpu& c, MpObject, UnitWakeMessage message) {
 	if (Field<uint8_t>(c.mem, globals::main_gui_open)) direct<ui::window_refresh>(c, Form(c, globals::main_gui));
 }
 
-void receive_unit_order(rc::Cpu& c, MpObject self, UnitOrderMessage message) {
+void receive_unit_order(rc::Cpu& c, MpObject self, BombardTileMessage message) {
 	const Unit u = unit_of(c, message.unit());
 	if (u && hit_points_left(c, u) != 0) {
 		move_to(c, u, message.x(), message.y());

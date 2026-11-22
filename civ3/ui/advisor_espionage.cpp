@@ -1,6 +1,7 @@
 // The espionage screen (civ3/include/civ3/ui/advisor_espionage.h).
 
 #include "civ3/crt/format.h"
+#include "civ3/net/senders.h"
 #include "civ3/ui/advisor_espionage.h"
 
 #include <charconv>

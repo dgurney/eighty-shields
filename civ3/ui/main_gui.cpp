@@ -28,6 +28,9 @@
 #include "civ3/game/unit.h"
 #include "civ3/crt/strings.h"
 #include "civ3/engine/audio.h"
+#include "civ3/net/mp_queries.h"
+#include "civ3/net/mp_screens.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/ui/main_screen.h"
@@ -62,10 +65,6 @@ CIV3_HAND_WRITTEN(player_leader_name);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(timer_reset);
 CIV3_HAND_WRITTEN(main_screen_confirm_disband);
-CIV3_RECOMPILED(mp_send_unit_command);
-CIV3_RECOMPILED(mp_send_build_city);
-CIV3_RECOMPILED(mp_unit_wait);
-CIV3_RECOMPILED(mp_send_end_turn);
 CIV3_HAND_WRITTEN(window_redraw_rect);
 CIV3_HAND_WRITTEN(button_set_text);
 CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
@@ -228,13 +227,13 @@ void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button) {
 		}
 		if (command == 8) {
 			if (static_cast<uint8_t>(call_method(c, civ3_main_screen_confirm_disband, screen.addr, {unit.addr})))
-				call_method(c, civ3_mp_send_unit_command, globals::mp_object, {u32(unit.id()), command});
+				direct<net::send_unit_command>(c, the_mp_object(c), unit.id(), command);
 		} else if (command == 0x20000002) {
-			call_method(c, civ3_mp_send_build_city, globals::mp_object);
+			direct<net::queue_build_city>(c, the_mp_object(c));
 		} else if (command == 2) {
-			call_method(c, civ3_mp_unit_wait, globals::mp_object);
+			direct<net::unit_wait>(c, the_mp_object(c));
 		} else {
-			call_method(c, civ3_mp_send_unit_command, globals::mp_object, {u32(unit.id()), command});
+			direct<net::send_unit_command>(c, the_mp_object(c), unit.id(), command);
 		}
 		return;
 	}
@@ -525,7 +524,7 @@ void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y)
 				             u32(self.status_left()), u32(middle()), 0});
 			direct_at<main_screen_select_unit>(c, depth, screen, 0u, 0u);
 			if (sent || multiplayer(c))
-				call_method(c, civ3_mp_send_end_turn, globals::mp_object);
+				direct<net::send_end_turn>(c, the_mp_object(c));
 			else
 				Field<uint8_t>(c.mem, globals::turn_waiting) = 0;
 		};

@@ -18,11 +18,11 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(advisor_close);
-CIV3_RECOMPILED(mp_send_diplomacy);
 CIV3_HAND_WRITTEN(player_recompute_landmasses);
 CIV3_HAND_WRITTEN(player_cities_rush_unit);
 CIV3_HAND_WRITTEN(trade_net_recompute_player_connections);
@@ -231,21 +231,21 @@ void make_contact(Cpu& c, Player p, int32_t q, bool local) {
 		return multiplayer(c) && !local && (human(c, p.id()) || human(c, player_id(c, q)));
 	};
 	if (networked()) {
-		call_method(c, civ3_mp_send_diplomacy, globals::mp_object, {u32(p.id()), u32(q), mp_contact, 0});
-		call_method(c, civ3_mp_send_diplomacy, globals::mp_object, {u32(q), u32(p.id()), mp_contact, 0});
+		direct<net::send_diplomacy>(c, the_mp_object(c), p.id(), q, mp_contact, 0);
+		direct<net::send_diplomacy>(c, the_mp_object(c), q, p.id(), mp_contact, 0);
 	} else {
 		p.contact()[u32(q)] |= Player::has_contact;
 		player_at(c, q).contact()[u32(p.id())] |= Player::has_contact;
 	}
 	if (!human(c, p.id())) {
 		if (networked())
-			call_method(c, civ3_mp_send_diplomacy, globals::mp_object, {u32(p.id()), u32(q), mp_contact_ai, 0});
+			direct<net::send_diplomacy>(c, the_mp_object(c), p.id(), q, mp_contact_ai, 0);
 		else
 			p.contact()[u32(q)] |= contact_ai;
 	}
 	if (!human(c, player_id(c, q))) {
 		if (networked())
-			call_method(c, civ3_mp_send_diplomacy, globals::mp_object, {u32(q), u32(p.id()), mp_contact_ai, 0});
+			direct<net::send_diplomacy>(c, the_mp_object(c), q, p.id(), mp_contact_ai, 0);
 		else
 			others<uint32_t>(c, globals::players_contact, q, u32(p.id()) * 4) |= contact_ai;
 	}
@@ -284,8 +284,8 @@ void declare_war(Cpu& c, Player p, int32_t q, int32_t reason) {
 	others<uint8_t>(c, globals::players_at_war, q, u32(p.id())) = 1;
 	p.at_war()[u32(q)] = 1;
 	if (multiplayer(c) && (human(c, p.id()) || human(c, player_id(c, q)))) {
-		call_method(c, civ3_mp_send_diplomacy, globals::mp_object, {u32(q), u32(p.id()), mp_war, 1});
-		call_method(c, civ3_mp_send_diplomacy, globals::mp_object, {u32(p.id()), u32(q), mp_war, 1});
+		direct<net::send_diplomacy>(c, the_mp_object(c), q, p.id(), mp_war, 1);
+		direct<net::send_diplomacy>(c, the_mp_object(c), p.id(), q, mp_war, 1);
 	} else {
 		others<uint32_t>(c, globals::players_contact, q, u32(p.id()) * 4) &= ~contact_war_clears;
 		p.contact()[u32(q)] &= ~contact_war_clears;

@@ -8,13 +8,13 @@
 #include "civ3/game/new_game.h"
 #include "civ3/game/save.h"
 #include "civ3/game/scenario_load.h"
+#include "civ3/net/mp_object_life.h"
 #include "civ3/net/session.h"
 #include "civ3/ui/popup.h"
 #include "platform/process.h"
 #include "platform/timer.h"
 
 CIV3_RECOMPILED(mp_message_send);
-CIV3_RECOMPILED(mp_reset);
 CIV3_RECOMPILED(mp_local_player_slot);
 CIV3_RECOMPILED(color_from_rgb);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
@@ -31,7 +31,7 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 bool hosting(rc::Cpu& c) { return static_cast<uint8_t>(call(c, civ3_is_multiplayer_host)) != 0; }
 bool shown(rc::Cpu& c, uint32_t window) { return call_method(c, civ3_window_shown, window) != 0; }
-void reset_mp(rc::Cpu& c) { call_method(c, civ3_mp_reset, globals::mp_object); }
+void reset_mp(rc::Cpu& c) { direct<reset>(c, the_mp_object(c)); }
 
 // The game's popup closed where it is shown.
 void close_popup(rc::Cpu& c) {

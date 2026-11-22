@@ -8,6 +8,7 @@
 #include "civ3/game/map_queries.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
@@ -26,7 +27,6 @@ CIV3_HAND_WRITTEN(main_screen_mode_path);
 CIV3_HAND_WRITTEN(main_screen_job_to_tile);
 CIV3_HAND_WRITTEN(main_screen_go_to_city_popup);
 CIV3_HAND_WRITTEN(main_screen_name_unit);
-CIV3_RECOMPILED(mp_send_rebase);
 CIV3_HAND_WRITTEN(unit_check_teleport_target);
 CIV3_HAND_WRITTEN(sprite_draw_scaled);
 
@@ -253,7 +253,7 @@ void main_screen_load(rc::Cpu& c, MainScreen, Unit u) {
 		if (the_game(c).human_players() & 1u << (race & 31)) return;
 		if (!static_cast<uint8_t>(call_method(c, civ3_is_multiplayer_host, globals::mp_host))) return;
 	}
-	call_method(c, civ3_mp_send_rebase, globals::mp_object, {u32(u.id()), u32(transport.id())});
+	direct<net::send_rebase>(c, the_mp_object(c), u.id(), transport.id());
 }
 
 void main_screen_build_barricade(rc::Cpu& c, MainScreen, Unit u) { job_order(c, u, 0x20010000, 0xc, 0xe); }

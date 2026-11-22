@@ -31,6 +31,8 @@
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
+#include "civ3/net/mp_queries.h"
+#include "civ3/net/mp_screens.h"
 #include "platform/file.h"
 #include "platform/process.h"
 #include "platform/timer.h"
@@ -43,9 +45,7 @@ CIV3_HAND_WRITTEN(window_shown);
 CIV3_RECOMPILED(mp_receive);
 CIV3_RECOMPILED(mp_message_next);
 CIV3_RECOMPILED(mp_message_return);
-CIV3_RECOMPILED(screens_free);
 CIV3_HAND_WRITTEN(window_open);
-CIV3_RECOMPILED(mp_pump);
 CIV3_HAND_WRITTEN(window_set_rect);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
@@ -63,10 +63,8 @@ namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-int32_t game_type(const rc::Cpu& c) { return static_cast<int32_t>(rc::rd32(c.mem, globals::mp_game_type)); }
 int32_t machine_count(const rc::Cpu& c) { return static_cast<int32_t>(rc::rd32(c.mem, globals::mp_machine_count)); }
 int32_t turn_timer(const rc::Cpu& c) { return static_cast<int32_t>(rc::rd32(c.mem, globals::mp_turn_timer)); }
-int32_t screen_player(const rc::Cpu& c) { return static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player)); }
 
 bool multiplayer(rc::Cpu& c) { return static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer)) != 0; }
 bool host(rc::Cpu& c) { return static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer_host)) != 0; }
@@ -81,7 +79,7 @@ bool human(const rc::Cpu& c, int32_t player_index) {
 // The slot (1 to 8) of the machine that plays the player (mp_slot_of_player,
 // on the network object), `depth` below the entry esp.
 int32_t slot_of(rc::Cpu& c, uint32_t depth, int32_t player) {
-	return static_cast<int32_t>(method_at(c, depth, civ3_mp_slot_of_player, globals::mp_object, {u32(player)}));
+	return direct_at<slot_of_player>(c, depth, the_mp_object(c), player);
 }
 
 // Whether a machine plays the record (1 to 8): its DirectPlay id, before it.
@@ -152,7 +150,7 @@ constexpr uint32_t poll_frame = sizeof(GoReplyMessage::Layout);
 // Whether the screens that the network game's popups wait for are all
 // closed (screens_free, on the network object), `depth` below the entry esp.
 bool screens_free(rc::Cpu& c, uint32_t depth, MpObject self, uint32_t a, uint32_t b) {
-	return (method_at(c, depth, civ3_screens_free, self.addr, {a, b}) & 0xff) != 0;
+	return direct_at<net::screens_free>(c, depth, self, a != 0, b != 0);
 }
 
 bool paused(const rc::Cpu& c) { return Field<uint8_t>(c.mem, globals::mp_paused) != 0; }
@@ -195,7 +193,7 @@ void client_go(rc::Cpu& c, MpObject self) {
 	self.step_began() = platform::timer::milliseconds(c);
 	if (!waiting(c)) send_go_reply(c, self);
 	self.clock_started() = platform::timer::milliseconds(c);
-	if (self.step() < 2) method_at(c, poll_frame, civ3_mp_send_step, self.addr, {0});
+	if (self.step() < 2) direct_at<send_step>(c, poll_frame, self, 0);
 	if (game_type(c) == 2) {
 		direct_at<queue_clear>(c, poll_frame, self.queue());
 		direct_at<send_world>(c, poll_frame, self);
@@ -606,7 +604,7 @@ void check_draws(rc::Cpu& c, MpObject self, int32_t step, int32_t draw, int32_t 
 			}
 			guest_strcat(c, path, globals::str_backslash);
 			guest_strcat(c, path, globals::str_resynch_save);
-			method_at(c, depth, civ3_mp_pump, self.addr);
+			direct_at<pump>(c, depth, self);
 			direct_at<save::save_game>(c, depth, gaddr<const char>(path), true, gaddr<const uint8_t>(0));
 			self.resynching() = 0;
 			Field<uint8_t>(c.mem, globals::turn_waiting) = 1;
@@ -660,7 +658,7 @@ void host_poll(rc::Cpu& c, MpPlayers self) {
 			m.player() = i;
 			m.head().due_step() = u32(step + 3);
 			call_at(c, host_frame, civ3_mp_message_send, {u32(slot_of(c, host_frame, i)), m.addr, guaranteed});
-			method_at(c, host_frame, civ3_mp_send_step_delay, globals::mp_object, {u32(i)});
+			direct_at<send_step_delay>(c, host_frame, the_mp_object(c), i);
 			self.turn_player() = i;
 			self.turn_begun() = i;
 			break;
@@ -700,7 +698,7 @@ void host_go(rc::Cpu& c, MpPlayers self) {
 		m.draw() = direct_at<random::draw>(c, frame, the_game(c).random(), 0x400u) & 0xffff;
 		direct_at<send_message_to_all>(c, frame, mp, m.head());
 		mp.clock_started() = platform::timer::milliseconds(c);
-		if (mp.step() < 2) method_at(c, frame, civ3_mp_send_step, globals::mp_object, {0});
+		if (mp.step() < 2) direct_at<send_step>(c, frame, the_mp_object(c), 0);
 		if (game_type(c) == 2) {
 			direct_at<queue_clear>(c, frame, mp.queue());
 			direct_at<send_world>(c, frame, mp);
@@ -729,7 +727,7 @@ void turn_end_received(rc::Cpu& c, MpPlayers self, MessageHead message) {
 	if (ended) return;
 	ended = 1;
 	// The original's tail jump to the delay's send, its argument the player.
-	call_method(c, civ3_mp_send_step_delay, globals::mp_object, {u32(player)});
+	direct<send_step_delay>(c, the_mp_object(c), player);
 }
 
 void send_message_to_all(rc::Cpu& c, MpObject self, MessageHead message) {
@@ -773,18 +771,21 @@ void send_world(rc::Cpu& c, MpObject self) {
 			direct<queue_next_of_kind>(c, q, MessageKind::step);
 		} while (direct<queue_current>(c, q));
 	}
-	if (!has_step) call_method(c, civ3_mp_send_step, self.addr, {0});
+	if (!has_step) direct<send_step>(c, self, 0);
 	const IdList unit_list = the_unit_list(c);
 	for (int32_t i = 0; i <= unit_list.last(); ++i) {
 		const Unit u = find_unit(unit_list, i);
 		// And not the unit of 0x0046f7d0, which holds none (it answers 0).
 		if (!u || !human(c, u.owner())) continue;
-		call_method(c, u.state() == 0 ? civ3_mp_send_unit_moved : civ3_mp_send_unit, self.addr, {u.addr, 0});
+		if (u.state() == 0)
+			direct<send_unit_moved>(c, self, u, 0);
+		else
+			direct<send_unit>(c, self, u, 0);
 	}
 	const IdList city_list = the_city_list(c);
 	for (int32_t i = 0; i <= city_list.last(); ++i) {
 		const City city = find_city(city_list, i);
-		if (city && human(c, city.owner())) call_method(c, civ3_mp_send_city, self.addr, {u32(city.id()), 0});
+		if (city && human(c, city.owner())) direct<send_city>(c, self, city.id(), 0);
 	}
 }
 

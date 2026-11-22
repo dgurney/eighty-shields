@@ -21,6 +21,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"
 
@@ -31,7 +32,6 @@ CIV3_RECOMPILED(player_in_game);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(popup_show);
-CIV3_RECOMPILED(mp_despawn);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace {
@@ -322,7 +322,7 @@ void pay_unit_maintenance(rc::Cpu& c, Player p) {
 					call_method(c, civ3_popup_show, popup, {0, 0});
 				}
 				if (multiplayer(c))
-					call_method(c, civ3_mp_despawn, globals::mp_object, {u32(u.id()), 0, 0, 0, 0, 0});
+					direct<net::despawn>(c, the_mp_object(c), u.id(), 0, 0, 0, 0, 0);
 				else
 					direct<units::despawn>(c, u, 0, false, false, false, false, false, false);
 			}

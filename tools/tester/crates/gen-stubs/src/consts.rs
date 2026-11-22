@@ -89,6 +89,25 @@ pub const RESULT_EDGES: [i64; 6] = [0, 1, 10, 0xFFFF, M32, 0x80000000];
 // ANIMATION_INFO's, not among the data region's fixed slots, each a dword, which
 // it ran over.
 pub const FONT: i64 = OUT + 0xFC0;
+// The line that popup_show's stub leaves in the game's field of entered text (entered_text), as a
+// popup's edit field does while the person types, where a state's world gives one (net.rs's chat
+// world, whose function clears the field before it shows its popup): the line's place, then the
+// field's, which the stub copies the line into up to its NUL once and then forgets; none (0) in the
+// others' states. In room of OUT that no slot has, between ANIMATION_INFO's 0x220 bytes and FONT.
+pub const POPUP_ENTERED: i64 = OUT + 0xFA0;
+// The room that unit_id_list_append's stub appends its nodes in, where a state's world gives it
+// (net.rs's screen world, whose function rebuilds the main screen's list of selectable units and
+// walks it, mp_unit_wait): the next node's place, the room's end and the nodes' vtable, the
+// append then doing as the list's (0x0047a780: a node of 0x10 bytes, its vtable, the id and no
+// next, linked after the last, the count one more, which it returns); none (0) in the others'
+// states, whose stub appends nothing. In room of OUT after POPUP_ENTERED's.
+pub const APPEND_ROOM: i64 = OUT + 0xFA8;
+// Whether main_screen_select_unit's stub selects its unit, where a state's world asks (net.rs's
+// screen world, whose function reads the selected unit back, mp_unit_wait): non-zero to set the
+// screen's selected unit (main_screen.h's current_unit, 0x4d74) to the unit given, the part of the
+// selection that its callers read (civ3/ui/main_screen.cpp's main_screen_select_unit); 0 in the
+// others' states, whose stub selects nothing. In room of OUT after APPEND_ROOM's.
+pub const SELECT_SETS: i64 = OUT + 0xFB4;
 // The hash of the texts of the context menu's items that its stubs add, which
 // memory compares.
 pub const MENU_TEXT_HASH: i64 = DATA + 0xE8;

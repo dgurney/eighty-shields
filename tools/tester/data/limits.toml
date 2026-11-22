@@ -7630,3 +7630,66 @@ why = "an argument it does not read, which its four calls push as constants: 0 (
 values = [0, 1]
 evidence = [0x00485478, 0x0048b935, 0x0048c0fe, 0x00490509, 0x00490ebc, 0x00491388]
 why = "an argument it does not read, which its six calls push as constants: 0 (0x00485478, 0x0048b935, 0x00490509, 0x00490ebc, 0x00491388) or 1 (0x0048c0fe)"
+
+# The row of the network game's senders (#236): the inputs that the hot seat
+# and PBEM sessions now record of its functions.
+
+["screens_free:s0"]
+lo = 0
+hi = 1
+evidence = [0x0046bd43, 0x0046cf77, 0x0046eb53, 0x004777c5, 0x00477940, 0x00477a94, 0x00477acf, 0x00478158, 0x0049f5e4]
+why = "whether the espionage's pending flag counts too: each of its nine calls pushes 0 or 1 for it, the last of its two pushes (0x0046bd45, 0x0046cf79, 0x0046eb55, 0x004777c7, 0x00477942, 0x00477a94, 0x00477acf, 0x00478158, 0x0049f5e6)"
+
+["screens_free:s1"]
+lo = 0
+hi = 1
+evidence = [0x0046bd43, 0x0046cf77, 0x0046eb53, 0x004777c5, 0x00477940, 0x00477a92, 0x00477acd, 0x00478156, 0x0049f5e4]
+why = "whether the advisors count too: each of its nine calls pushes 0 or 1 for it, the first of its two pushes (0x0046bd43, 0x0046cf77, 0x0046eb53, 0x004777c5, 0x00477940, 0x00477a92, 0x00477acd, 0x00478156, 0x0049f5e4)"
+
+["g:mp_espionage_pending"]
+lo = 0
+hi = 255
+evidence = [0x0046bcd9, 0x00478180]
+why = "a byte (globals::mp_espionage_pending, size 1), which screens_free tests for any value but 0 (0x0046bcd9) and a handler of the network game's espionage clears (0x00478180)"
+
+["mp_game_type_reset:s0"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x004848a0, 0x00485078, 0x0048517f, 0x004857de, 0x0049176f, 0x0054fe32]
+why = "whether the reset is a fresh one, of which the reset reads the low byte alone (0x004848a0's mov al,[esp+4]): its calls push 0 (0x00485078, 0x004857de), 1 (0x0054fe32) and registers (0x0048517f, 0x0049176f), whose upper bytes nothing reads"
+
+["mp_forget_unit:s0"]
+lo = 0
+hi = 2147483647
+evidence = [0x004700a4, 0x004a56b4, 0x004a56c5, 0x00569b80, 0x005bbbe1]
+why = "a unit's id, its slot in the unit list (id_list.h), the first unit's 0: each of its five calls pushes a unit's own id (Unit::id, its 0x20: 0x004700a4, 0x004a56b4, 0x004a56c5, 0x00569b80, 0x005bbbe1)"
+
+["g:game_setup_mp_times"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x005e26e0, 0x00468499]
+why = "the GAME record's mp_base_time (scenario|game_setup.mp_base_time's limit), an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0), which the reset reads (0x00468499)"
+
+["g:game_setup_mp_times+4"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x005e26e0, 0x004684b2]
+why = "the GAME record's mp_city_time (scenario|game_setup.mp_city_time's limit), an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0), which the reset reads (0x004684b2)"
+
+["g:game_setup_mp_times+8"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x005e26e0, 0x004684b9]
+why = "the GAME record's mp_unit_time (scenario|game_setup.mp_unit_time's limit), an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0), which the reset reads (0x004684b9)"
+
+["g:mp_turn_timer"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x004856f5, 0x00486710, 0x0048fd63, 0x0048fd6a]
+why = "the setup's turn timer: -1 for none (0x0048fd6a), else the network object's 0x2c as the setup's code copies it (0x004856f5, 0x00486710) or a setup message's value (0x0048fd63), a dword that the network's messages carry unchecked"
+
+["g:mp_turn_limit_kind"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x00484ea5, 0x00484eaf, 0x00485109, 0x0048570c, 0x0046848f]
+why = "the setup's kind of turn limit [guess]: a dword of the staging screen's (mp_session's 0x41ac, 0x00484ea5) that the lobby copies unchecked (0x00484eaf), or a register of the setup's (0x00485109, 0x0048570c); the reset compares it with 2 alone (0x0046848f)"

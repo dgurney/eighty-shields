@@ -22,6 +22,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 
 #include <climits>
@@ -43,8 +44,6 @@ CIV3_HAND_WRITTEN(game_city_site_value);
 CIV3_HAND_WRITTEN(city_largest_adjacent_sea);
 CIV3_HAND_WRITTEN(city_reaches_capital);
 CIV3_HAND_WRITTEN(unit_upgrade_type);
-CIV3_RECOMPILED(mp_unit_set_state);
-CIV3_RECOMPILED(mp_unit_wake);
 
 namespace {
 
@@ -190,7 +189,7 @@ void review_units(Cpu& c, Player p) {
 				continue;
 			const auto stop = [&] {
 				if (multiplayer())
-					method_at(c, depth, civ3_mp_unit_set_state, globals::mp_object, {u32(u.id()), 0});
+					direct_at<net::unit_set_state>(c, depth, the_mp_object(c), u.id(), 0);
 				else
 					direct_at<units::set_state>(c, depth, u, state_none);
 			};
@@ -205,7 +204,7 @@ void review_units(Cpu& c, Player p) {
 		if (!(status & status_watch) || !scan(u, false, (status & status_watch_near) != 0, false)) continue;
 		if (multiplayer() && human(c, p.id())) {
 			if (static_cast<uint8_t>(method_at(c, depth, civ3_is_multiplayer_host, globals::mp_host)))
-				method_at(c, depth, civ3_mp_unit_wake, globals::mp_object, {u.addr});
+				direct_at<net::unit_wake>(c, depth, the_mp_object(c), u);
 		} else {
 			direct_at<units::wake>(c, depth, u);
 		}

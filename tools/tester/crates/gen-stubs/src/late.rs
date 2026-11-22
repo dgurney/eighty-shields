@@ -324,6 +324,11 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0054ec40, "main_menu_pick", Loop, 1, false),
     (0x0054ee20, "main_menu_draw", Output, 0, false),
     (0x0046a3e0, "mp_key_down", Host, 2, true),
+    // The network game's chat and a player's upgrade of a type's units, which its keys open (civ3/net/mp_keys.cpp):
+    // each a popup that waits for the person, its sending its own tests', and the upgrade's own, of the type's units.
+    (0x00472410, "mp_chat", Loop, 0, true),
+    (0x0056aae0, "player_upgrade_all_units", Loop, 1, true),
+    (0x0056af00, "player_upgrade_all", World, 1, true),
     (0x00619e10, "context_menu_reset", Output, 0, true),
     (0x0061b320, "context_menu_draw_item", Output, 2, true),
     (0x0047a880, "units_control_toggle", Output, 1, true),
@@ -463,7 +468,7 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x00474650, "mp_send_unit_name", Host, 2, true),
     (0x004d9c40, "main_screen_rename_unit", Loop, 1, true),
     (0x004714c0, "mp_send_unit_command", Host, 2, true),
-    (0x00470c90, "mp_send_build_city", Host, 0, true),
+    (0x00470c90, "mp_queue_build_city", Host, 0, true),
     (0x004688f0, "mp_unit_wait", Host, 0, true),
     (0x00471700, "mp_send_end_turn", Host, 0, true),
     (0x00579f00, "navigator_toggle", Output, 0, true),
@@ -875,14 +880,13 @@ pub const NET_POLL_STUBS: &[(i64, &str, Why, i64)] = &[
     (0x00478eb0, "mp_apply_resynch", World, 1),
 ];
 /// The network layer's functions that the lobby's popups call (civ3/ui/mp_joining.cpp,
-/// mp_waiting.cpp): the joins of a listed session, of an IPv4 address as a number and as text, the
-/// connect's state asked again, and the drop of a player that the wait sends.
+/// mp_waiting.cpp): the joins of a listed session, of an IPv4 address as a number and as text, and
+/// the connect's state asked again.
 /// (entry, name, why, stack arguments, thiscall).
 pub const MP_POPUP_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0049ae60, "mp_join_listed", Host, 3, false),
     (0x0049af60, "mp_join_ip_number", Host, 4, false),
     (0x0049ad80, "mp_connect_poll", Host, 0, false),
-    (0x00475de0, "mp_send_drop_player", Host, 1, true),
     // The network layer's debug remark (0x00499900), printf's arguments after a level, which its
     // host list's functions that the lobby's list asks call (0x0049b5c4, 0x0049b634): those run
     // (civ3/ui/mp_lobby.cpp), over the world's list (gen-ui's mp_lobby.rs), and the remark is the
@@ -950,7 +954,7 @@ fn late_0(t: &mut Tables) {
         (0x004ef410, "animator_collect_units", Output), (0x004eeb20, "animator_run", Output), (0x004f0010, "animator_wait", Output),
         (0x004f00f0, "animator_play_unit", Output), (0x004697b0, "mp_check_current_combat", Host),
         (0x005540d0, "message_log_add", Output),
-        (0x00537700, "play_sound_effect", Output), (0x0046b9f0, "mp_send_unit_animation", Host),
+        (0x00537700, "play_sound_effect", Output), (0x0046b9f0, "mp_queue_animation", Host),
         (0x005c8180, "unit_play_attack_animation", Output), (0x005babb0, "unit_animate_battle_move", Output),
         (0x005cd490, "unit_set_network_ready", Output), (0x004a4b30, "fighter_animate_end", Output),
         (0x004a8240, "fighter_animate_start", Output), (0x0056d040, "find_nearest_city", Answer), (0x00471180, "mp_send_battle", Host),
@@ -1661,6 +1665,10 @@ fn late_4(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
     }
+    // A group's move takes its Ctrl as a byte, which the network game's keys push as the dword of their
+    // frame that holds the byte, with what the dead stack held above it (mp_key_down, 0x0046b572); the
+    // move reads the byte alone (main_screen_group_move's 0x004ed2d0, civ3/ui/main_screen.h's uint8_t).
+    t.game_mut("main_screen_group_move").bytes = vec![1];
     // The session's send of a message records the message (messages.rs).
     t.game("mp_message_send", crate::messages::send_stub());
     // The network game's setup (#238, civ3/net/): what the staging screen's poll, the setup's

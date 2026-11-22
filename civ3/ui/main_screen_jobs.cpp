@@ -6,6 +6,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/city_citizens.h"
 #include "civ3/ui/civilopedia.h"
@@ -20,7 +21,6 @@ CIV3_HAND_WRITTEN(main_screen_tile_from_point);
 CIV3_HAND_WRITTEN(main_screen_mode_target);
 CIV3_HAND_WRITTEN(main_screen_mode_path);
 CIV3_HAND_WRITTEN(context_menu_split);
-CIV3_RECOMPILED(mp_send_production);
 
 namespace civ3::ui {
 
@@ -111,7 +111,7 @@ void main_screen_production_menu(rc::Cpu& c, MainScreen self, City city, int32_t
 	const int32_t record = direct_at<civilopedia_link_record>(c, depth, pedia, id);
 	const int32_t kind = direct_at<civilopedia_link_kind>(c, depth, pedia, id) != 9 ? 1 : 2;
 	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) {
-		method_at(c, depth, civ3_mp_send_production, globals::mp_object, {city.addr, u32(kind), u32(record)});
+		direct_at<net::send_production>(c, depth, the_mp_object(c), city, kind, record);
 		return;
 	}
 	direct_at<cities::set_production>(c, depth, city, kind, record, 1u);

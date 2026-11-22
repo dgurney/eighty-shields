@@ -17,6 +17,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(replay_add);
@@ -34,7 +35,6 @@ CIV3_HAND_WRITTEN(trade_net_recompute_player_connections);
 CIV3_HAND_WRITTEN(trade_net_recompute_resources);
 CIV3_HAND_WRITTEN(unit_move);
 CIV3_HAND_WRITTEN(unit_set_state);
-CIV3_RECOMPILED(mp_despawn);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace {
@@ -572,7 +572,7 @@ void bounce_trespassers(Cpu& c, Player p, int32_t other) {
 			method_at(c, depth, civ3_unit_move, u.addr, {u32(best_x), u32(best_y)});
 			method_at(c, depth, civ3_unit_set_state, u.addr, {0});
 		} else if (multiplayer(c, depth)) {
-			method_at(c, depth, civ3_mp_despawn, globals::mp_object, {u32(u.id()), 0, 0, 0, 0, 0});
+			direct_at<net::despawn>(c, depth, the_mp_object(c), u.id(), 0, 0, 0, 0, 0);
 		} else {
 			method_at(c, depth, civ3_unit_despawn, u.addr, {0, 0, 0, 0, 0, 0, 0});
 		}

@@ -72,6 +72,10 @@ struct Queues : View<Queues, QueuesLayout> {
 // defender sets the entry's byte at 0x1e268 (flag_b), the others clear it.
 void queue_animation(rc::Cpu& c, int32_t unit, int32_t kind, int32_t player, uint32_t time, uint32_t apart = ~0u,
                      uint32_t by = ~0u, uint32_t facing = ~0u, uint8_t flag_b = 0);
+// The same of every field of the entry, as mp_queue_animation (0x0046b9f0)
+// takes them: the byte at 0x38268 (flag_c) and the last dword too.
+void queue_entry(rc::Cpu& c, int32_t unit, int32_t kind, int32_t player, uint8_t flag_b, uint32_t apart, uint32_t by,
+                 uint32_t facing, uint8_t flag_c, uint32_t time, uint32_t last);
 // Queues a unit's move from (x, y) to the neighbour `step` (map_neighbor_index's)
 // facing `direction`, at a time, in the queue of moves, arrays of 0x2000 after
 // the animations': before the first entry with a later time, the entries up to
@@ -83,5 +87,15 @@ void queue_move(rc::Cpu& c, int32_t unit, int32_t x, int32_t y, int32_t step, ui
 // the queue of animations.
 bool move_queued(const rc::Cpu& c, int32_t unit);
 bool animation_queued(const rc::Cpu& c, int32_t unit);
+// Every entry of the unit of an id in both queues emptied (mp_forget_unit,
+// 0x0046be70): the ids, players and the dwords of what they do -1, the rest
+// 0, as the queues' reset leaves them, but for the animations' started
+// bytes, their byte at 0x38268 and last dword, and the queue of moves'
+// changed byte, which it leaves.
+void forget_unit(rc::Cpu& c, int32_t unit);
+// Both queues emptied, as mp_reset (0x00468570..0x004685ff) clears them:
+// the moves' changed byte, then every entry's fields, the ids, players,
+// places and directions -1 and the rest 0, but the animations' last dword.
+void reset_queues(rc::Cpu& c);
 
 } // namespace civ3::mp

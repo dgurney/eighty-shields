@@ -1,7 +1,7 @@
 //! Game functions that need the rest of the process, by name.
 
 use crate::answers;
-use crate::consts::ORDER_TEXT;
+use crate::consts::{ORDER_TEXT, SELECT_SETS};
 use crate::guest::*;
 use crate::helpers::*;
 use crate::marks::*;
@@ -65,7 +65,9 @@ fn game_stubs_1_0(t: &mut Tables) {
     t.game("sound_fade_out", g(1, rl(&["ret 4"])).this().game());
     t.game("map_music_stop", g(0, rl(&["ret"])).game());
     t.game("initialize_map_music", g(3, rl(&["ret"])).game());
-    t.game("main_screen_select_unit", g(2, rl(&["ret 8"])).this().game());
+    // A world may ask it to select the unit (SELECT_SETS).
+    t.game("main_screen_select_unit", g(2, rl(&[&format!("cmp dword ptr [{SELECT_SETS:#x}], 0"), "jz 76f", "push eax",
+        "mov eax, dword ptr [esp+8]", "mov dword ptr [ecx+0x4d74], eax", "pop eax", "76:", "ret 8"])).this().game());
     t.game("main_screen_center_on", g(5, rl(&["ret 20"])).this().game());
     t.game("main_screen_scroll_to", g(4, rl(&["ret 16"])).this().game());
     t.game("message_log_progress", g(2, rl(&["ret 8"])).this().game());

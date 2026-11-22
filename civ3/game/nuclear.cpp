@@ -7,6 +7,7 @@
 #include "civ3/game/random.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 
 #include <algorithm>
@@ -24,8 +25,6 @@ CIV3_HAND_WRITTEN(main_screen_watches_unit_at);
 CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_HAND_WRITTEN(unit_disembark);
-CIV3_RECOMPILED(mp_despawn);
-CIV3_RECOMPILED(mp_send_nuke);
 CIV3_HAND_WRITTEN(city_has_unprotected_improvement);
 CIV3_HAND_WRITTEN(city_add_or_remove_improvement);
 CIV3_HAND_WRITTEN(city_remove_population);
@@ -71,7 +70,7 @@ void detach(Cpu& c, Unit u) {
 }
 void remove_unit(Cpu& c, Unit u) {
 	if (multiplayer(c))
-		civ3::call_method(c, civ3_mp_despawn, civ3::globals::mp_object, {u32(u.id()), 0, 0, 0, 0, 0});
+		civ3::direct<civ3::net::despawn>(c, civ3::the_mp_object(c), u.id(), 0, 0, 0, 0, 0);
 	else
 		civ3::call_method(c, civ3_unit_despawn, u.addr, {0, 0, 0, 0, 0, 0, 0});
 }
@@ -171,7 +170,7 @@ void nuke(Cpu& c, Unit u, int32_t x, int32_t y) {
 		else direct<animate_nuke_blast>(c, u, x, y);
 	}
 	if (ours_to_send(c, u))
-		call_method(c, civ3_mp_send_nuke, globals::mp_object, {u32(u.id()), u32(x), u32(y), u32(sdi), globals::nuke_victims, u32(roll)});
+		direct<net::send_nuke>(c, the_mp_object(c), u.id(), x, y, sdi, globals::nuke_victims, roll);
 }
 
 void nuke_intercepted(Cpu& c, Unit u, int32_t x, int32_t y, int32_t sdi, gaddr<uint8_t> victims) {
@@ -181,7 +180,7 @@ void nuke_intercepted(Cpu& c, Unit u, int32_t x, int32_t y, int32_t sdi, gaddr<u
 		if (watches(c, u, x, y)) direct<animate_sdi>(c, u, x, y);
 		remove_unit(c, u);
 	} else {
-		call_method(c, civ3_mp_despawn, globals::mp_object, {u32(u.id()), 0, 0, 0, 0, 0});
+		direct<net::despawn>(c, the_mp_object(c), u.id(), 0, 0, 0, 0, 0);
 	}
 	uint32_t key;
 	if (u.owner() == screen(c)) {

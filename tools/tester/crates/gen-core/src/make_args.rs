@@ -74,6 +74,10 @@ const PLAYER_CULTURE_TOTAL: i64 = 0x183C;
 /// commands' world, unit_commands::make_world) though no input names a unit,
 /// and the helpers of its commands, whose unit (command-actor) is one of it.
 pub const COMMAND_WORLDS: &[&str] = &[
+    "mp_send_unit_command",
+    "mp_run_game",
+    "mp_key_down",
+    "player_upgrade_all_units",
     "main_screen_unit_at",
     "main_screen_perform_action",
     "main_screen_open_right_click_menu",
@@ -1537,6 +1541,18 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
             (MENU_TEXT_HASH, FNV),
         ] {
             st.write32(a, v);
+        }
+        // No line in a popup's field, where no world gave one (net.rs's chat world).
+        if !st.contains_write(civ3_gen_stubs::consts::POPUP_ENTERED) {
+            st.write32(civ3_gen_stubs::consts::POPUP_ENTERED, 0);
+        }
+        // No room for the appends' nodes, where no world gave it (net.rs's screen world).
+        if !st.contains_write(civ3_gen_stubs::consts::APPEND_ROOM) {
+            st.write32(civ3_gen_stubs::consts::APPEND_ROOM, 0);
+        }
+        // No selection by the selection's stub, where no world asked (net.rs's screen world).
+        if !st.contains_write(civ3_gen_stubs::consts::SELECT_SETS) {
+            st.write32(civ3_gen_stubs::consts::SELECT_SETS, 0);
         }
     }
     if let Some(then) = &s.then {

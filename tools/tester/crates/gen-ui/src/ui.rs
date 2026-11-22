@@ -145,7 +145,7 @@ struct PlayersClick(i64, i64);
 /// function has a window before it.
 struct WindowControls(Vec<i64>);
 /// The same of main-screen-units, for main-screen-unit.
-struct ScreenUnits(Vec<i64>);
+pub(crate) struct ScreenUnits(pub(crate) Vec<i64>);
 /// Where the labels' text is, and how long.
 struct TextLabels(i64, i64);
 
@@ -816,10 +816,14 @@ fn window(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(a)
 }
 
-fn main_screen(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+/// The main screen at its global (globals::main_screen) rather than a place of its own, for the
+/// functions that reach it there (the network game's, net.rs).
+pub struct MainScreenAtGlobal;
+
+pub(crate) fn main_screen(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     // Random bytes but the fields below: the driver's fill's, as the object is too large to write
     // whole into every state.
-    let a = place(cx, MAIN_SCREEN_SIZE)?;
+    let a = if cx.ctx.get::<MainScreenAtGlobal>().is_some() { cx.places["main_screen"] } else { place(cx, MAIN_SCREEN_SIZE)? };
     let m = cx.ctx.world_map.clone();
     main_screen_view(cx, a, m.as_ref());
     // Whether J or X is issuing its command and with Ctrl (0x4e95, set and cleared by the keys), the
@@ -1015,7 +1019,7 @@ fn main_screen_view(cx: &mut Cx, a: i64, m: Option<&WorldMap>) {
     cx.st.write(a + VIEW_CENTER, &words(&[px, py]));
 }
 
-fn main_screen_units(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+pub(crate) fn main_screen_units(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = main_screen(cx, None)?;
     let n = match edge {
         Some(e) => [0, 1, 8][e],
@@ -1059,11 +1063,19 @@ fn main_screen_units(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let last = if cx.rng.random() < 0.9 { n - 1 } else { n + 1 };
     cx.st.write(cx.places["unit_list"] + 0x10, &d(last));
     cx.ctx.set(ScreenUnits(units.clone()));
-    // The screen's list of selectable units: ids of its units, and now and then of none; nodes whose
-    // slot 0 (their deleting destructor) is a callback.
-    let mut ids: Vec<i64> = (0..n).filter(|_| cx.rng.random() < 0.8).collect();
+    let ids: Vec<i64> = (0..n).collect();
+    screen_over_units(cx, a, &units, &ids, n + 1)?;
+    Ok(a)
+}
+
+/// The screen's parts over its units (`units`, the list's, whose ids are `ids`), of main-screen-units
+/// and of the network game's screen over a unit world (net.rs): its list of selectable units, ids of
+/// its units and now and then `absent`, an id of none; nodes whose slot 0 (their deleting destructor)
+/// is a callback; the selected unit, its tiles and selection, and its interface's refresh.
+pub(crate) fn screen_over_units(cx: &mut Cx, a: i64, units: &[i64], ids: &[i64], absent: i64) -> R<()> {
+    let mut ids: Vec<i64> = ids.iter().copied().filter(|_| cx.rng.random() < 0.8).collect();
     if cx.rng.random() < 0.2 {
-        ids.push(n + 1);
+        ids.push(absent);
     }
     cx.rng.shuffle(&mut ids);
     let node_vtable = table(cx, &[(0, "thiscall1")])?;
@@ -1089,7 +1101,7 @@ fn main_screen_units(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let current = if units.is_empty() {
         0
     } else {
-        let mut any = units.clone();
+        let mut any = units.to_vec();
         any.push(0);
         cx.rng.choice(&any)
     };
@@ -1113,7 +1125,7 @@ fn main_screen_units(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     for k in 0..50 {
         cx.st.write(a + 0x590 + 0x170 * k + 4, &[0]);
     }
-    Ok(a)
+    Ok(())
 }
 
 /// The screen of a person's turn (main_screen_end_human_turn, civ3/ui/main_screen.cpp): the keys' screen over the
@@ -1469,7 +1481,7 @@ fn main_screen_cities(cx: &mut Cx) -> R<i64> {
     Ok(a)
 }
 
-fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+pub(crate) fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = main_screen(cx, None)?;
     // The map's renderer (map_renderer, a global object), whose redraw of the whole map (its slot
     // 0x110) a key asks for.

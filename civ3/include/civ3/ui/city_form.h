@@ -5,6 +5,7 @@
 #include "civ3/engine/animation.h"
 #include "civ3/engine/flc.h"
 #include "civ3/game/city.h"
+#include "civ3/net/message.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/override.h"
 #include "civ3/native.h"
@@ -423,7 +424,7 @@ static_assert(sizeof(MpWorkTileLayout) == 0x3c);
 struct MpWorkTile : View<MpWorkTile, MpWorkTileLayout> {
 	using View::View;
 	CIV3_FIELDS(owner, index, city)
-	static constexpr uint32_t kind = 0x15;
+	static constexpr net::MessageKind kind = net::MessageKind::work_tile;
 };
 
 struct MpSellImprovementLayout {
@@ -441,7 +442,7 @@ static_assert(sizeof(MpSellImprovementLayout) == 0x3c);
 struct MpSellImprovement : View<MpSellImprovement, MpSellImprovementLayout> {
 	using View::View;
 	CIV3_FIELDS(city, building, flag)
-	static constexpr uint32_t kind = 0x43;
+	static constexpr net::MessageKind kind = net::MessageKind::sell_improvement;
 };
 
 struct MpClearQueueLayout {
@@ -454,7 +455,7 @@ static_assert(sizeof(MpClearQueueLayout) == 0x34);
 struct MpClearQueue : View<MpClearQueue, MpClearQueueLayout> {
 	using View::View;
 	CIV3_FIELDS(city)
-	static constexpr uint32_t kind = 0x50;
+	static constexpr net::MessageKind kind = net::MessageKind::clear_queue;
 };
 
 // The luxuries the city screen draws, a static std::vector of {good,

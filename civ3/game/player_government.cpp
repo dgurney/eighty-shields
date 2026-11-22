@@ -24,6 +24,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
 
@@ -34,7 +35,6 @@ CIV3_HAND_WRITTEN(popup_add_choice);
 CIV3_HAND_WRITTEN(popup_form_set_text);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
-CIV3_RECOMPILED(mp_start_revolution);
 CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_HAND_WRITTEN(replay_add);
 CIV3_HAND_WRITTEN(unit_has_military_ability);
@@ -434,7 +434,7 @@ void confirm_revolution(rc::Cpu& c, gaddr<void> screen) {
 	                 {globals::script_path, globals::str_confirm_revolution, none, 0, 0, 0});
 	if (method_at(c, depth, civ3_popup_show, popup_local, {0, 0}) == 0) {
 		if (multiplayer(c, depth))
-			method_at(c, depth, civ3_mp_start_revolution, globals::mp_object, {u32(who())});
+			direct_at<net::start_revolution>(c, depth, the_mp_object(c), who());
 		else
 			direct_at<players::start_revolution>(c, depth, Player{c.mem, player_at(who())});
 	}

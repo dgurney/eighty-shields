@@ -2,13 +2,83 @@
 
 #include "civ3/net/senders.h"
 
+#include "civ3/crt/format.h"
+#include "civ3/crt/runtime.h"
+#include "civ3/game/city.h"
+#include "civ3/game/biq/game_rules.h"
+#include "civ3/game/biq/government.h"
+#include "civ3/game/biq/unit_type.h"
+#include "civ3/game/game.h"
+#include "civ3/game/map.h"
+#include "civ3/game/player.h"
+#include "civ3/game/prefs.h"
+#include "civ3/game/save.h"
+#include "civ3/game/scenario.h"
+#include "civ3/game/tile.h"
+#include "civ3/game/unit.h"
+#include "civ3/net/mp_queries.h"
+#include "civ3/net/mp_screens.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/ui/popup.h"
+#include "civ3/ui/game_popup.h"
+#include "platform/file.h"
+#include "platform/process.h"
 #include "civ3/net/mp_player.h"
+#include "civ3/net/poll.h"
+#include "platform/timer.h"
+
+CIV3_HAND_WRITTEN(is_multiplayer_host);
+CIV3_HAND_WRITTEN(clamp_int);
+CIV3_HAND_WRITTEN(text_param_string);
+CIV3_HAND_WRITTEN(city_get_governor);
+CIV3_HAND_WRITTEN(city_get_build_never);
+CIV3_HAND_WRITTEN(city_get_build_often);
 
 namespace civ3::net {
 
 namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+// strcpy's copy, to the NUL and no further: the text's bytes past it stay
+// what the frame held.
+void copy_text(rc::Cpu& c, uint32_t to, uint32_t from) {
+	for (uint8_t b = 1; b;) rc::wr8(c.mem, to++, b = rc::rd8(c.mem, from++));
+}
+
+// `text` and its terminator written at `to`.
+void put_text(rc::Cpu& c, uint32_t to, const std::string& text) {
+	for (const char ch : text) rc::wr8(c.mem, to++, static_cast<uint8_t>(ch));
+	rc::wr8(c.mem, to, 0);
+}
+
+// `n` dwords copied from `from` to `to`.
+void copy_dwords(rc::Cpu& c, uint32_t to, gaddr<const int32_t> from, uint32_t n) {
+	for (uint32_t k = 0; k < n; ++k) rc::wr32(c.mem, to + 4 * k, rc::rd32(c.mem, from.addr + 4 * k));
+}
+
+Unit unit_of(const rc::Cpu& c, int32_t id) { return find_unit(the_unit_list(c), id); }
+
+// The unit with id `unit` and its tile into a message whose fields `unit`,
+// `x` and `y` follow one another.
+template <class M> void unit_and_tile(rc::Cpu& c, M message, int32_t unit) {
+	const Unit u = unit_of(c, unit);
+	message.unit() = unit;
+	message.x() = u.x().get();
+	message.y() = u.y().get();
+}
+
+// The units of a unit's tile fortified or woken: where the list holds the
+// unit (its slot not the item base alone, 0x004743f4), its id and tile.
+template <class M> void tile_units(rc::Cpu& c, MpObject self, int32_t unit) {
+	const IdList units = the_unit_list(c);
+	if (!units.slots().get() || unit < 0 || unit > units.last()) return;
+	const uint32_t item = units.slots()[u32(unit)].item();
+	if (!item || item == IdList::item_base) return;
+	const M message = make_in_frame<M>(c);
+	unit_and_tile(c, message, unit);
+	send(c, self, message);
+}
 
 } // namespace
 
@@ -30,10 +100,7 @@ void send_hurry(rc::Cpu& c, MpObject self, int32_t city, int32_t reason) {
 void send_unit_name(rc::Cpu& c, MpObject self, int32_t unit, gaddr<const char> name) {
 	const UnitNameMessage message = make_in_frame<UnitNameMessage>(c);
 	message.unit() = unit;
-	// strcpy's copy, to the NUL and no further: the name's bytes past it
-	// stay what the frame held.
-	uint32_t from = name.addr, to = message.name().addr;
-	for (uint8_t b = 1; b;) rc::wr8(c.mem, to++, b = rc::rd8(c.mem, from++));
+	copy_text(c, message.name().addr, name.addr);
 	send_to_all(c, sizeof(UnitNameMessageLayout), self, message.head());
 }
 
@@ -46,9 +113,1154 @@ void send_clear_deal(rc::Cpu& c, MpObject, int32_t player) {
 	call_at(c, size, civ3_mp_message_send, {u32(to_self), message.addr, guaranteed});
 }
 
+void unit_wake(rc::Cpu& c, MpObject self, Unit unit) {
+	if (!may_act(c, self)) return;
+	const UnitWakeMessage message = make_in_frame<UnitWakeMessage>(c);
+	message.owner() = unit.owner().get();
+	message.unit() = unit.id().get();
+	message.x() = unit.x().get();
+	message.y() = unit.y().get();
+	send(c, self, message);
+}
+
+void send_goto(rc::Cpu& c, MpObject self, Unit unit, int32_t x, int32_t y) {
+	if (!may_act(c, self) || !unit) return;
+	const GoToMessage message = make_in_frame<GoToMessage>(c);
+	message.player() = screen_player(c);
+	message.unit() = unit.id().get();
+	message.goto_x() = x;
+	message.goto_y() = y;
+	message.x() = unit.x().get();
+	message.y() = unit.y().get();
+	send(c, self, message);
+}
+
+void send_teleport(rc::Cpu& c, MpObject self, Unit unit, Unit by, int32_t x, int32_t y) {
+	if (!may_act(c, self) || !unit) return;
+	const TeleportMessage message = make_in_frame<TeleportMessage>(c);
+	message.player() = screen_player(c);
+	message.unit() = unit.id().get();
+	message.x() = x;
+	message.y() = y;
+	message.by() = by ? by.id().get() : -1;
+	send(c, self, message);
+}
+
+void send_rate_change(rc::Cpu& c, MpObject self, int32_t change, uint8_t science) {
+	const RateChangeMessage message = make_in_frame<RateChangeMessage>(c);
+	message.player() = screen_player(c);
+	message.change() = change;
+	message.science() = science;
+	send(c, self, message);
+}
+
+void send_queue_set(rc::Cpu& c, MpObject self, City city, int32_t type, int32_t id, int32_t row, int32_t add,
+                    int32_t selected) {
+	const QueueSetMessage message = make_in_frame<QueueSetMessage>(c);
+	message.owner() = city.owner().get();
+	message.city() = city.id().get();
+	message.type() = type;
+	message.id() = id;
+	message.row() = row;
+	message.add() = add;
+	message.selected() = selected;
+	send(c, self, message);
+}
+
+void send_city_name(rc::Cpu& c, MpObject self, City city, gaddr<const char> name) {
+	const CityNameMessage message = make_in_frame<CityNameMessage>(c);
+	message.city() = city.id().get();
+	copy_text(c, message.name().addr, name.addr);
+	send(c, self, message);
+}
+
+void unit_set_state(rc::Cpu& c, MpObject self, int32_t unit, int32_t state) {
+	if (!may_act(c, self)) return;
+	const UnitSetStateMessage message = make_in_frame<UnitSetStateMessage>(c);
+	message.unit() = unit;
+	message.state() = state;
+	message.player() = screen_player(c);
+	send(c, self, message);
+}
+
+void send_specialist_type(rc::Cpu& c, MpObject self, int32_t citizen, int32_t city, int32_t type) {
+	const SpecialistTypeMessage message = make_in_frame<SpecialistTypeMessage>(c);
+	message.citizen() = citizen;
+	message.city() = city;
+	message.worker_type() = type;
+	send(c, self, message);
+}
+
+void send_end_audience(rc::Cpu& c, MpObject, int32_t player, bool here) {
+	constexpr uint32_t size = sizeof(EndAudienceMessageLayout);
+	const EndAudienceMessage message = make_in_frame<EndAudienceMessage>(c);
+	message.player() = player;
+	call_at(c, size, civ3_mp_message_send, {u32(mp_player::machine_of(c, player)), message.addr, guaranteed});
+	if (!here) return;
+	direct_at<message_make>(c, size, message.head(), EndAudienceMessage::kind, size, 0u, int32_t{to_all});
+	message.player() = player;
+	call_at(c, size, civ3_mp_message_send, {u32(to_self), message.addr, guaranteed});
+}
+
+void send_espionage(rc::Cpu& c, MpObject self, int32_t chance, int32_t city, int32_t unknown_3c, int32_t cost,
+                    int32_t mission, int32_t spy_kind) {
+	const EspionageMessage message = make_in_frame<EspionageMessage>(c);
+	message.player() = screen_player(c);
+	message.chance() = chance;
+	message.city() = city;
+	message.unknown_3c() = unknown_3c;
+	message.cost() = cost;
+	message.mission() = mission;
+	message.spy_kind() = spy_kind;
+	send(c, self, message);
+}
+
+void send_unit_target(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, int32_t target) {
+	if (!may_act(c, self)) return;
+	const Unit u = unit_of(c, unit);
+	const int32_t uy = u.y(), ux = u.x();
+	const UnitTargetMessage message = make_in_frame<UnitTargetMessage>(c);
+	message.unit() = unit;
+	message.target_x() = x;
+	message.target_y() = y;
+	message.mode() = target;
+	message.x() = ux;
+	message.y() = uy;
+	send(c, self, message);
+}
+
+void start_revolution(rc::Cpu& c, MpObject self, int32_t player) {
+	const StartRevolutionMessage message = make_in_frame<StartRevolutionMessage>(c);
+	message.player() = player;
+	send(c, self, message);
+}
+
+void send_city_citizens(rc::Cpu& c, MpObject self, int32_t city, int32_t specialist, int32_t citizen, int32_t worker,
+                        uint8_t flag) {
+	const CityCitizensMessage message = make_in_frame<CityCitizensMessage>(c);
+	message.city() = city;
+	message.specialist() = specialist;
+	message.citizen() = citizen;
+	message.worker() = worker;
+	message.flag() = flag;
+	send(c, self, message);
+}
+
+void send_upgrade_all(rc::Cpu& c, MpObject self, int32_t player, int32_t unit_type) {
+	const UpgradeAllMessage message = make_in_frame<UpgradeAllMessage>(c);
+	message.player() = player;
+	message.unit_type() = unit_type;
+	send(c, self, message);
+}
+
+void send_mobilization(rc::Cpu& c, MpObject self, int32_t player, int32_t mobilized) {
+	const MobilizationMessage message = make_in_frame<MobilizationMessage>(c);
+	message.player() = player;
+	message.mobilized() = mobilized;
+	send(c, self, message);
+}
+
+void send_leave_group(rc::Cpu& c, MpObject self, int32_t unit) {
+	const Unit u = unit_of(c, unit);
+	const int32_t uy = u.y(), ux = u.x();
+	const LeaveGroupMessage message = make_in_frame<LeaveGroupMessage>(c);
+	message.unit() = unit;
+	message.x() = ux;
+	message.y() = uy;
+	send(c, self, message);
+}
+
+void send_governor(rc::Cpu& c, MpObject self, int32_t city, int32_t player, gaddr<const int32_t> general,
+                   gaddr<const int32_t> production) {
+	const GovernorMessage message = make_in_frame<GovernorMessage>(c);
+	message.city() = city;
+	message.player() = player;
+	copy_dwords(c, message.general().addr, general, decltype(message.general())::count);
+	copy_dwords(c, message.production().addr, production, decltype(message.production())::count);
+	send(c, self, message);
+}
+
+void send_relation(rc::Cpu& c, MpObject self, int32_t from, int32_t to, int32_t which, int32_t value) {
+	const RelationMessage message = make_in_frame<RelationMessage>(c);
+	message.from() = from;
+	message.to() = to;
+	message.which() = which;
+	message.value() = value;
+	send(c, self, message);
+}
+
+void send_end_deals(rc::Cpu& c, MpObject self, int32_t player, int32_t other) {
+	const EndDealsMessage message = make_in_frame<EndDealsMessage>(c);
+	message.player() = player;
+	message.other() = other;
+	send(c, self, message);
+}
+
+void send_war(rc::Cpu& c, MpObject self, int32_t player, int32_t other) {
+	const WarMessage message = make_in_frame<WarMessage>(c);
+	message.player() = player;
+	message.other() = other;
+	send(c, self, message);
+}
+
+void send_create_unit(rc::Cpu& c, MpObject self, int32_t owner, int32_t type, int32_t experience, int32_t x,
+                      int32_t y) {
+	const CreateUnitMessage message = make_in_frame<CreateUnitMessage>(c);
+	message.x() = x;
+	message.y() = y;
+	message.player() = owner;
+	message.type() = type;
+	message.experience() = experience;
+	send(c, self, message);
+}
+
+void send_unit_action(rc::Cpu& c, MpObject self, int32_t unit, int32_t unknown_34, int32_t other, uint8_t flag,
+                      int32_t action, int32_t x, int32_t y, uint8_t flag_b, int32_t target) {
+	const UnitActionMessage message = make_in_frame<UnitActionMessage>(c);
+	message.unit() = unit;
+	message.unknown_34() = unknown_34;
+	message.other() = other;
+	message.action() = action;
+	message.flag() = flag;
+	message.x() = x;
+	message.y() = y;
+	message.flag_b() = flag_b;
+	message.target() = target;
+	send(c, self, message);
+}
+
+void send_step_delay(rc::Cpu& c, MpObject self, int32_t delay) {
+	const StepDelayMessage message = make_in_frame<StepDelayMessage>(c);
+	message.delay() = delay;
+	send(c, self, message);
+}
+
+void send_fortify_all(rc::Cpu& c, MpObject self, int32_t unit) { tile_units<FortifyAllMessage>(c, self, unit); }
+
+void send_wake_all(rc::Cpu& c, MpObject self, int32_t unit) { tile_units<WakeAllMessage>(c, self, unit); }
+
+void send_city_rally(rc::Cpu& c, MpObject self, int32_t city, int32_t x, int32_t y) {
+	const CityRallyMessage message = make_in_frame<CityRallyMessage>(c);
+	message.city() = city;
+	message.x() = x;
+	message.y() = y;
+	send(c, self, message);
+}
+
+void send_defensive_bombard(rc::Cpu& c, MpObject self, int32_t bombarder, int32_t attacker) {
+	const DefensiveBombardMessage message = make_in_frame<DefensiveBombardMessage>(c);
+	message.bombarder() = bombarder;
+	message.attacker() = attacker;
+	send(c, self, message);
+}
+
+void send_nuke(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, int32_t sdi, gaddr<const int32_t> victims,
+               int32_t roll) {
+	const NukeMessage message = make_in_frame<NukeMessage>(c);
+	message.unit() = unit;
+	message.x() = x;
+	message.y() = y;
+	message.sdi() = sdi;
+	message.intercepted() = roll;
+	copy_dwords(c, message.victims().addr, victims, sizeof(NukeMessageLayout::victims) / 4);
+	send(c, self, message);
+}
+
+void send_missile_tile(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y) {
+	const MissileTileMessage message = make_in_frame<MissileTileMessage>(c);
+	message.unit() = unit;
+	message.x() = x;
+	message.y() = y;
+	send(c, self, message);
+}
+
+void send_missile_bombard(rc::Cpu& c, MpObject self, int32_t unit, int32_t direction) {
+	const MissileBombardMessage message = make_in_frame<MissileBombardMessage>(c);
+	message.unit() = unit;
+	message.direction() = direction;
+	send(c, self, message);
+}
+
+void send_interception(rc::Cpu& c, MpObject self, int32_t interceptor, int32_t unit, int32_t x, int32_t y) {
+	const InterceptionMessage message = make_in_frame<InterceptionMessage>(c);
+	message.interceptor() = interceptor;
+	message.unit() = unit;
+	message.x() = x;
+	message.y() = y;
+	send(c, self, message);
+}
+
+void send_air_bombard(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, int32_t direction) {
+	const AirBombardMessage message = make_in_frame<AirBombardMessage>(c);
+	message.unit() = unit;
+	message.x() = x;
+	message.y() = y;
+	message.direction() = direction;
+	send(c, self, message);
+}
+
+void send_expression(rc::Cpu& c, MpObject, int32_t player, int32_t other, int32_t expression) {
+	const ExpressionMessage message = make_in_frame<ExpressionMessage>(c);
+	message.player() = player;
+	message.other() = other;
+	message.expression() = expression;
+	call_at(c, sizeof(ExpressionMessageLayout), civ3_mp_message_send,
+	        {u32(mp_player::machine_of(c, other)), message.addr, guaranteed});
+}
+
+void send_preferences(rc::Cpu& c, MpObject self, int32_t player, uint8_t checked) {
+	const PreferencesMessage message = make_in_frame<PreferencesMessage>(c);
+	message.player() = player;
+	message.set() = checked;
+	send(c, self, message);
+}
+
+void send_wake_transported(rc::Cpu& c, MpObject self, int32_t unit) {
+	const WakeTransportedMessage message = make_in_frame<WakeTransportedMessage>(c);
+	message.transport() = unit;
+	send(c, self, message);
+}
+
+void send_research(rc::Cpu& c, MpObject self, int32_t bulbs) {
+	const ResearchMessage message = make_in_frame<ResearchMessage>(c);
+	message.player() = screen_player(c);
+	message.bulbs() = bulbs;
+	send(c, self, message);
+}
+
+void send_check_elimination(rc::Cpu& c, MpObject self, int32_t player) {
+	const uint32_t id = static_cast<uint32_t>(civ3::player(c, u32(player)).id().get());
+	if (!(the_game(c).player_bits() & 1u << (id & 0x1f))) return;
+	const CheckEliminationMessage message = make_in_frame<CheckEliminationMessage>(c);
+	message.player() = player;
+	send(c, self, message);
+}
+
+void send_diplomacy(rc::Cpu& c, MpObject self, int32_t player, int32_t other, int32_t bits, uint8_t clear) {
+	const DiplomacyMessage message = make_in_frame<DiplomacyMessage>(c);
+	message.player() = player;
+	message.other() = other;
+	message.bits() = bits;
+	message.clear() = clear;
+	send(c, self, message);
+}
+
+void send_pillage(rc::Cpu& c, MpObject self, int32_t unit, uint8_t bombard, int32_t x, int32_t y, int32_t territory) {
+	const PillageMessage message = make_in_frame<PillageMessage>(c);
+	message.bombard() = bombard;
+	message.x() = x;
+	message.y() = y;
+	message.player() = territory;
+	message.unit() = unit;
+	send(c, self, message);
+}
+
+void send_unit_experience(rc::Cpu& c, MpObject self, int32_t unit, int32_t experience) {
+	const Unit u = unit_of(c, unit);
+	const int32_t uy = u.y(), ux = u.x();
+	const UnitExperienceMessage message = make_in_frame<UnitExperienceMessage>(c);
+	message.unit() = unit;
+	message.experience() = experience;
+	message.x() = ux;
+	message.y() = uy;
+	send(c, self, message);
+}
+
+void send_unit_status(rc::Cpu& c, MpObject self, int32_t unit, int32_t flag) {
+	const UnitStatusMessage message = make_in_frame<UnitStatusMessage>(c);
+	message.unit() = unit;
+	message.bits() = flag;
+	send(c, self, message);
+}
+
+void send_attack(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, int32_t unknown_230) {
+	const AttackMessage message = make_in_frame<AttackMessage>(c);
+	message.unit() = unit;
+	message.x() = x;
+	message.y() = y;
+	message.unknown_230() = unknown_230;
+	send(c, self, message);
+}
+
+void send_end_deal_item(rc::Cpu& c, MpObject self, int32_t player, int32_t other, int32_t item_kind, int32_t id,
+                        int32_t amount) {
+	const EndDealItemMessage message = make_in_frame<EndDealItemMessage>(c);
+	message.player() = player;
+	message.other() = other;
+	message.item_kind() = item_kind;
+	message.id() = id;
+	message.amount() = amount;
+	send(c, self, message);
+}
+
+void send_drop_player(rc::Cpu& c, MpObject self, int32_t player) {
+	// The step 97 on, modulo 100 as idiv takes it: below 0 for a step whose
+	// sum wraps (0x00475e01).
+	const int32_t at = static_cast<int32_t>(u32(self.step()) + 0x61) % 100;
+	self.go_replied_at()[u32(player + at * 9)] = platform::timer::milliseconds(c);
+	const SlotJoinedMessage message = make_in_frame<SlotJoinedMessage>(c);
+	message.slot() = player;
+	send(c, self, message);
+}
+
+void send_landmass_rally(rc::Cpu& c, MpObject self, int32_t city, int32_t x, int32_t y) {
+	const LandmassRallyMessage message = make_in_frame<LandmassRallyMessage>(c);
+	message.city() = city;
+	message.x() = x;
+	message.y() = y;
+	send(c, self, message);
+}
+
+void send_rebase(rc::Cpu& c, MpObject self, int32_t unit, int32_t carrier) {
+	const RebaseMessage message = make_in_frame<RebaseMessage>(c);
+	message.unit() = unit;
+	message.carrier() = carrier;
+	send(c, self, message);
+}
+
+template <class M> M made(rc::Cpu& c, M m) {
+	direct<message_make>(c, m.head(), M::kind, static_cast<uint32_t>(sizeof(typename M::Layout)), 0u, int32_t{to_all});
+	return m;
+}
+
+BombardTileMessage make_bombard_tile(rc::Cpu& c, BombardTileMessage m, int32_t unit, int32_t x, int32_t y,
+                                     uint8_t shown, int32_t from_x, int32_t from_y) {
+	made(c, m);
+	m.unit() = unit;
+	m.target_x() = x;
+	m.target_y() = y;
+	m.by_command() = shown;
+	m.x() = from_x;
+	m.y() = from_y;
+	return m;
+}
+
+GovernmentMessage make_government(rc::Cpu& c, GovernmentMessage m, int32_t player, int32_t government) {
+	made(c, m);
+	m.player() = player;
+	m.government() = government;
+	return m;
+}
+
+UnitActionMessage make_unit_action(rc::Cpu& c, UnitActionMessage m, int32_t unit, int32_t unknown_34, int32_t other,
+                                   uint8_t flag, int32_t action, int32_t x, int32_t y, uint8_t flag_b, int32_t target) {
+	made(c, m);
+	m.unit() = unit;
+	m.unknown_34() = unknown_34;
+	m.other() = other;
+	m.flag() = flag;
+	m.action() = action;
+	m.x() = x;
+	m.y() = y;
+	m.flag_b() = flag_b;
+	m.target() = target;
+	return m;
+}
+
+DespawnMessage make_despawn(rc::Cpu& c, DespawnMessage m, int32_t unit, int32_t killer, uint8_t count_loss,
+                            uint8_t lose_aircraft_passengers, uint8_t keep_landmass, uint8_t keep_landmass_too) {
+	made(c, m);
+	m.unit() = unit;
+	m.player() = killer;
+	m.count_loss() = count_loss;
+	m.lose_aircraft_passengers() = lose_aircraft_passengers;
+	m.keep_landmass() = keep_landmass;
+	m.keep_landmass_too() = keep_landmass_too;
+	return m;
+}
+
+CaptureMessage make_capture(rc::Cpu& c, CaptureMessage m, int32_t player, int32_t unit, int32_t direction, int32_t x,
+                            int32_t y) {
+	made(c, m);
+	m.player() = player;
+	m.unit() = unit;
+	m.direction() = direction;
+	m.x() = x;
+	m.y() = y;
+	return m;
+}
+
+bool speaks_for(rc::Cpu& c, int32_t player) {
+	if (player == screen_player(c)) return true;
+	if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer_host))) return false;
+	const uint32_t id = static_cast<uint32_t>(civ3::player(c, u32(player)).id().get());
+	return !(the_game(c).human_players() & 1u << (id & 0x1f));
+}
+
+void despawn(rc::Cpu& c, MpObject self, int32_t unit, int32_t killer, uint8_t count_loss,
+             uint8_t lose_aircraft_passengers, uint8_t keep_landmass, uint8_t keep_landmass_too) {
+	const IdList units = the_unit_list(c);
+	if (!units.slots().get() || unit < 0 || unit > units.last()) return;
+	const uint32_t item = units.slots()[u32(unit)].item();
+	if (!item || item == IdList::item_base) return;
+	if (!speaks_for(c, Unit(c, item - IdList::item_base).owner())) return;
+	const DespawnMessage message = make_in_frame<DespawnMessage>(c);
+	message.unit() = unit;
+	message.player() = killer;
+	message.count_loss() = count_loss;
+	message.lose_aircraft_passengers() = lose_aircraft_passengers;
+	message.keep_landmass() = keep_landmass;
+	message.keep_landmass_too() = keep_landmass_too;
+	send(c, self, message);
+}
+
+void unlock_technology(rc::Cpu& c, MpObject self, int32_t player, int32_t tech, uint8_t researched, uint8_t silent,
+                       uint8_t era_check) {
+	if (!speaks_for(c, player)) return;
+	Field<uint8_t>(c.mem, globals::mp_tech_flags + u32(tech)) = 1;
+	const UnlockTechnologyMessage message = make_in_frame<UnlockTechnologyMessage>(c);
+	message.player() = player;
+	message.tech() = tech;
+	message.flags()[0] = researched;
+	message.flags()[1] = silent;
+	message.flags()[2] = era_check;
+	send(c, self, message);
+}
+
+void send_abandon_city(rc::Cpu& c, MpObject self, int32_t city, int32_t player, int32_t delay) {
+	constexpr uint32_t size = sizeof(AbandonCityMessageLayout);
+	// The allocation is unchecked: the head's due step is written whatever
+	// it gave (0x0047431d).
+	const AbandonCityMessage message(c, direct<crt::operator_new>(c, size).addr);
+	if (message) {
+		direct<message_make>(c, message.head(), AbandonCityMessage::kind, size, 0u, int32_t{to_all});
+		message.city() = city;
+		message.player() = player;
+	}
+	message.head().due_step() = u32(self.step()) + 2 + u32(delay);
+	if (self.started() || sent_before_start(message.head().kind()))
+		call(c, civ3_mp_message_send, {u32(to_all), message.addr, guaranteed});
+	direct<crt::operator_delete>(c, gaddr<void>(message.addr));
+}
+
+void send_pause(rc::Cpu& c, MpObject self, int32_t player) {
+	const Game game = the_game(c);
+	int32_t people = 0;
+	for (uint32_t k = 0; k < Player::count; ++k) {
+		const uint32_t bit = 1u << (static_cast<uint32_t>(civ3::player(c, k).id().get()) & 0x1f);
+		if ((game.player_bits() & bit) && (game.human_players() & bit)) ++people;
+	}
+	const auto left = [&] { return self.pauses()[u32(civ3::player(c, u32(player)).era().get())]; };
+	if (!self.paused() && player != -1) {
+		if (left() < 1) return;
+		if (people > 1) left() -= 1;
+	}
+	const int32_t pauses_left = player == -1 ? 0 : left().get();
+	const PauseMessage message = make_in_frame<PauseMessage>(c);
+	message.player() = player;
+	message.pauses_left() = pauses_left;
+	send(c, self, message);
+}
+
+namespace {
+
+// The governor's settings a new city of the screen player's starts with
+// (cities::set_default_governor's): its capital's where the preferences
+// say so and it has one, else the setup's.
+template <class M> void set_governor(rc::Cpu& c, uint32_t depth, M message) {
+	const City capital = (the_game(c).preferences() & Game::capital_governor)
+	                         ? find_city(the_city_list(c), civ3::player(c, u32(screen_player(c))).capital())
+	                         : City(c, 0u);
+	if (capital) {
+		message.governor() = method_at(c, depth, civ3_city_get_governor, capital.addr);
+		message.build_never() = method_at(c, depth, civ3_city_get_build_never, capital.addr);
+		message.build_often() = method_at(c, depth, civ3_city_get_build_often, capital.addr);
+	} else {
+		const NewGame setup = the_new_game(c);
+		message.governor() = setup.governor().get();
+		message.build_never() = setup.governor_never().get();
+		message.build_often() = setup.governor_often().get();
+	}
+}
+
+// The territory of the unit's tile (Tile::get_territory, in al), called
+// with `depth` bytes of the frame kept.
+int32_t territory_under(rc::Cpu& c, uint32_t depth, Unit unit) {
+	const Map map = the_map(c);
+	const int32_t index = static_cast<int32_t>((u32((map.width() >> 1) * unit.y()) + ((u32(unit.x()) & 0xffff) >> 1)) & 0xffff);
+	return static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, map, index).addr, Tile::get_territory));
+}
+
+} // namespace
+
+void send_build_city(rc::Cpu& c, MpObject self, Unit unit) {
+	// Build city's action (UnitType::actions' third word's second bit,
+	// units::can_perform_command's 0x20000002), which the original reads
+	// from the type itself (0x00470f3d).
+	constexpr uint32_t build_city_bit = 1u << 1;
+	constexpr uint32_t depth = sizeof(BuildCityMessageLayout);
+	const BuildCityMessage message = make_in_frame<BuildCityMessage>(c);
+	message.player() = screen_player(c);
+	if (!may_act(c, self) || !unit) return;
+	if (!(the_scenario(c).unit_types()[u32(unit.type())].actions()[2] & build_city_bit)) return;
+	if (direct_at<unit_needs_war>(c, depth, unit, territory_under(c, depth, unit), false) &&
+	    !direct_at<units::confirm_war>(c, depth, unit, territory_under(c, depth, unit), true))
+		return;
+	if (unit.status() & Unit::founding_sent) return;
+	if (!direct_at<ask_city_name>(c, depth, the_main_screen(c))) return;
+	copy_text(c, message.name().addr, globals::entered_text);
+	message.unit() = unit.id().get();
+	message.x() = unit.x().get();
+	message.y() = unit.y().get();
+	direct_at<prefs::read_setup>(c, depth, 0);
+	set_governor(c, depth, message);
+	unit.status() |= Unit::founding_sent;
+	message.head().due_step() = u32(self.step()) + 2;
+	send(c, self, message);
+}
+
+void un_election(rc::Cpu& c, MpObject self) {
+	// The original's frame (0x0046e3c0, 0x27f8 below its entry's esp): the
+	// message 0x38 above its bottom and the popup at its top.
+	constexpr uint32_t depth = 0x27f8, message_at = 0x27c0, popup_at = 0x26c0;
+	// The wonder that makes its owner a candidate (BuildingCharacteristics'
+	// 0x2000, the United Nations, as victory.cpp's election takes it) and
+	// the terrain of a lake, which counts as land.
+	constexpr uint32_t united_nations_flag = 0x2000;
+	constexpr int32_t lake = 0xb;
+	// The owners' citizens and land, two arrays of 32 one after the other on
+	// the original's frame (0x38 and 0xb8): an owner past the 32 players,
+	// which the game never has, counts past its array where the original's
+	// does, an owner's citizens from 32 on in the land, and past both into
+	// what the popup's constructor writes over.
+	int32_t counts[0x20 + 0x100] = {};
+	int32_t* const people = counts;
+	int32_t* const land = counts + 0x20;
+	uint32_t total_land = 0, total_people = 0;
+	const Map map = the_map(c);
+	for (uint32_t i = 0; i < map.tile_count(); ++i) {
+		const Tile t = direct_at<map::tile>(c, depth, map, static_cast<int32_t>(i));
+		if (static_cast<uint8_t>(t.call_virtual(c, Tile::is_water)) &&
+		    static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type)) != lake)
+			continue;
+		++land[t.call_virtual(c, Tile::get_territory) & 0xff];
+		++total_land;
+	}
+	const IdList cities = the_city_list(c);
+	for (int32_t id = 0; id <= cities.last(); ++id) {
+		const City city{c.mem, cities.object(id)};
+		if (!city) continue;
+		const int32_t citizens = city.population().size();
+		people[city.owner()] = static_cast<int32_t>(u32(people[city.owner()]) + u32(citizens));
+		total_people += u32(citizens);
+	}
+	const auto in_game = [&](int32_t p) {
+		return (the_game(c).player_bits() & (1u << (u32(civ3::player(c, u32(p)).id()) & 0x1f))) != 0;
+	};
+	const auto quarter = [](uint32_t total) { return static_cast<int32_t>(total) / 4; };
+	uint8_t candidates[Player::count] = {};
+	int32_t count = 0;
+	for (int32_t p = 1; p < static_cast<int32_t>(Player::count); ++p) {
+		if (!in_game(p)) continue;
+		if (direct_at<players::count_wonders_with_flag>(c, depth, civ3::player(c, u32(p)), united_nations_flag,
+		                                                 City{c.mem, 0}) ||
+		    land[p] > quarter(total_land) || people[p] > quarter(total_people)) {
+			++count;
+			candidates[p] = 1;
+		}
+	}
+	// The popup the original makes and destroys around the message, which
+	// it never shows.
+	const GamePopup popup(c, c.esp - popup_at);
+	ui::construct_game_popup(c, depth, popup);
+	if (count == 1) {
+		// The most populous other player in the game, where there is one.
+		int32_t most = 0, other = -1;
+		for (int32_t p = 1; p < static_cast<int32_t>(Player::count); ++p) {
+			if (!in_game(p) || candidates[p] || people[p] <= most) continue;
+			most = people[p];
+			other = p;
+		}
+		if (other != -1) candidates[other] = 1;
+	}
+	const UnElectionMessage message(c, c.esp - message_at);
+	direct_at<message_make>(c, depth, message.head(), UnElectionMessage::kind, sizeof(UnElectionMessageLayout), 0u,
+	                        int32_t{to_all});
+	for (uint32_t p = 0; p < Player::count; ++p) message.candidates()[p] = candidates[p];
+	send_to_all(c, depth, self, message.head());
+	ui::destruct_game_popup<ui::popup_destruct_inlines>(c, depth, popup);
+}
+
+void save_game(rc::Cpu& c, MpObject self) {
+	// The original's frame (0x00473040): the GUID at its bottom, the
+	// message above it and the dialog's path above that, which the calls
+	// keep.
+	constexpr uint32_t frame = 0x390, message_at = 0x380, path_at = 0x240;
+	constexpr uint32_t path_room = 0xfe, head_time = 0x4c80;
+	if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer_host))) return;
+	const uint32_t path = c.esp - path_at;
+	if (direct_at<save::save_file_dialog>(c, frame, gaddr<char>(path), path_room) != 0) return;
+	// strrchr's '\\': the name moved to the path's start.
+	uint32_t name = path;
+	for (uint32_t at = path; rc::rd8(c.mem, at); ++at)
+		if (rc::rd8(c.mem, at) == '\\') name = at + 1;
+	copy_text(c, path, name);
+	const platform::file::Found found = platform_at<platform::file::find_first>(c, frame, path);
+	if (found.error == platform::file::Error::none) {
+		put_text(c, path, found.entry.name);
+		platform_at<platform::file::find_close>(c, frame, found.search);
+	}
+	const uint32_t guid = c.esp - frame;
+	platform_at<platform::process::make_guid>(c, frame, guid);
+	const SaveGameMessage message(c, c.esp - message_at);
+	direct_at<message_make>(c, frame, message.head(), SaveGameMessage::kind, sizeof(SaveGameMessageLayout), 0u,
+	                        int32_t{to_all});
+	copy_text(c, message.name().addr, path);
+	for (uint32_t k = 0; k < sizeof(SaveGameMessageLayout::guid); ++k)
+		rc::wr8(c.mem, message.guid().addr + k, rc::rd8(c.mem, guid + k));
+	message.head().time() = head_time;
+	send_to_all(c, frame, self, message.head());
+}
+
+void send_city_owner(rc::Cpu& c, MpObject self, int32_t city, int32_t player) {
+	const CityOwnerMessage message = make_in_frame<CityOwnerMessage>(c);
+	message.city() = city;
+	message.owner() = player;
+	set_governor(c, sizeof(CityOwnerMessageLayout), message);
+	send(c, self, message);
+}
+
+void send_end_turn(rc::Cpu& c, MpObject self) {
+	const int32_t type = game_type(c);
+	if (!((type != game_type_2 && self.turn_begun()) || type == 0)) return;
+	if (self.waiting() || self.step() - self.end_turn_step() <= 2) return;
+	self.turn_begun() = 0;
+	const EndTurnMessage message = make_in_frame<EndTurnMessage>(c);
+	message.player() = screen_player(c);
+	call_at(c, sizeof(EndTurnMessageLayout), civ3_mp_message_send, {u32(to_host), message.addr, guaranteed});
+	self.end_turn_step() = self.step().get();
+	if (game_type(c) == game_type_1) direct<ui::main_screen_select_unit>(c, the_main_screen(c), 0u, 0u);
+}
+
+void send_production(rc::Cpu& c, MpObject self, City city, int32_t type, int32_t id) {
+	if (!direct<cities::confirm_production_switch>(c, city, type, id)) return;
+	const ProductionMessage message = make_in_frame<ProductionMessage>(c);
+	message.owner() = city.owner().get();
+	message.id() = id;
+	message.city() = city.id().get();
+	message.type() = type;
+	send(c, self, message);
+}
+
+// Whether the move in `direction` that starts a war is confirmed, or starts
+// none: the battle's and the capture's test (0x004711e2..0x00471207). The
+// holders of the tile there are a local of the original's frame, `depth`
+// deep, which holders_toward fills.
+bool war_confirmed(rc::Cpu& c, Unit unit, int32_t direction, uint32_t depth) {
+	// Into the territory of a player it is at peace with
+	// (can_move_to_adjacent_tile's 9).
+	constexpr int32_t peace_territory = 9;
+	if (direct_at<units::can_move_to_adjacent_tile>(c, depth, unit, direction, false) != peace_territory) return true;
+	const TileHolders holders(c, c.esp - depth);
+	direct_at<units::holders_toward>(c, depth, unit, direction, gaddr<TileHolders>(holders.addr));
+	return direct_at<units::confirm_war>(c, depth, unit, holders.holder(), true);
+}
+
+void send_battle(rc::Cpu& c, MpObject self, Unit unit, int32_t direction) {
+	// The holders' place in the original's frame (0x004711ec).
+	constexpr uint32_t depth = 0x58;
+	if (!may_act(c, self) || !unit || unit.moving()) return;
+	const int32_t used = unit.moves_used();
+	const int32_t max = direct_at<units::max_move_points>(c, depth, unit);
+	if (!call_at(c, depth, civ3_clamp_int, {u32(max) - u32(used), 0, 9999})) return;
+	if (!war_confirmed(c, unit, direction, depth)) return;
+	// Why the step fails, which the main screen shows on the unit's tile
+	// (can_move_to_adjacent_tile's 3 to 8, the switch at 0x00471221).
+	uint32_t why = 0;
+	switch (direct_at<units::can_move_to_adjacent_tile>(c, depth, unit, direction, false)) {
+	case 3: why = globals::str_combatconquer; break;
+	case 4: why = globals::str_landconquer; break;
+	case 5: case 6: why = globals::str_notamphib; break;
+	case 7: why = globals::str_noncombatant; break;
+	case 8: why = globals::str_blitzlimit; break;
+	default: break;
+	}
+	if (why)
+		direct_at<ui::main_screen_map_message>(c, depth, the_main_screen(c), unit.x(), unit.y(),
+		                                       gaddr<const char>(why), 0);
+	const BattleMessage message = make_in_frame<BattleMessage>(c);
+	message.player() = screen_player(c);
+	message.unit() = unit.id().get();
+	message.direction() = direction;
+	message.x() = unit.x().get();
+	message.y() = unit.y().get();
+	send(c, self, message);
+}
+
+void send_capture(rc::Cpu& c, MpObject self, Unit unit, int32_t direction) {
+	constexpr uint32_t depth = 0x58;
+	if (!unit) return;
+	const int32_t used = unit.moves_used();
+	// clamp_int's test inlined: moves left above none (0x0047138f..0x0047139e).
+	const auto left = static_cast<int32_t>(u32(direct_at<units::max_move_points>(c, depth, unit)) - u32(used));
+	if (left <= 0) return;
+	if (!war_confirmed(c, unit, direction, depth)) return;
+	const CaptureMessage message = make_in_frame<CaptureMessage>(c);
+	message.player() = screen_player(c);
+	message.unit() = unit.id().get();
+	message.direction() = direction;
+	message.x() = unit.x().get();
+	message.y() = unit.y().get();
+	send(c, self, message);
+}
+
+namespace {
+
+// The heap's message of `M`, made where its allocation gives one: the
+// allocation is unchecked, and the head's due step and time are written
+// whatever it gave (0x004707ab).
+template <class M> M heap_message(rc::Cpu& c) {
+	constexpr uint32_t size = sizeof(typename M::Layout);
+	const M message(c, direct<crt::operator_new>(c, size).addr);
+	if (message) direct<message_make>(c, message.head(), M::kind, size, 0u, int32_t{to_all});
+	return message;
+}
+
+// The move's and the unit's: their fields, due step and time, and their
+// send where this machine speaks for the unit's owner, as their senders
+// test it (0x004707ba..0x004707ff, the human players first).
+template <class M> void send_unit_message(rc::Cpu& c, MpObject self, Unit unit, uint32_t time) {
+	if (game_type(c) != game_type_2) return;
+	const M message = heap_message<M>(c);
+	if (message) {
+		message.x() = unit.x().get();
+		message.unit() = unit.id().get();
+		message.y() = unit.y().get();
+		message.player() = screen_player(c);
+	}
+	message.head().due_step() = u32(self.step()) + u32(due_after(c, self));
+	message.head().time() = u32(unit.id()) + time;
+	if (direct<moves_held>(c, self, unit.id())) return;
+	const int32_t owner = unit.owner();
+	if (owner != screen_player(c)) {
+		const uint32_t id = static_cast<uint32_t>(civ3::player(c, u32(owner)).id().get());
+		if (the_game(c).human_players() & 1u << (id & 0x1f)) return;
+		if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer_host))) return;
+	}
+	if (self.started() || sent_before_start(message.head().kind()))
+		call(c, civ3_mp_message_send, {u32(to_all), message.addr, guaranteed});
+}
+
+} // namespace
+
+void send_unit_moved(rc::Cpu& c, MpObject self, Unit unit, int32_t mark) {
+	send_unit_message<UnitMovedMessage>(c, self, unit, u32(mark));
+}
+
+void send_unit(rc::Cpu& c, MpObject self, Unit unit, int32_t mark) {
+	send_unit_message<UnitMessage>(c, self, unit, u32(mark) + 10000);
+}
+
+void send_city(rc::Cpu& c, MpObject self, int32_t city, int32_t) {
+	if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer_host)) || game_type(c) != game_type_2) return;
+	const CityMessage message = heap_message<CityMessage>(c);
+	if (message) message.city() = city;
+	message.head().due_step() = u32(self.step()) + u32(due_after(c, self));
+	message.head().time() = u32(city) + 50000;
+	call(c, civ3_mp_message_send, {u32(to_all), message.addr, guaranteed});
+}
+
+void send_step(rc::Cpu& c, MpObject self, int32_t time) {
+	if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer_host)) || game_type(c) != game_type_2) return;
+	const MessageHead message = heap_message<StepMessage>(c).head();
+	message.due_step() = u32(self.step()) + u32(due_after(c, self));
+	message.time() = u32(time) + 999999;
+	const NetQueue queue = self.queue();
+	queue.cursor().set(queue.head().get());
+	bool held_one = false;
+	for (uint32_t at = direct<queue_current>(c, queue); at;) {
+		if (held_one) break;
+		if (MessageHead(c, at).kind() == MessageKind::step) held_one = true;
+		direct<queue_next_of_kind>(c, queue, MessageKind::step);
+		at = direct<queue_current>(c, queue);
+	}
+	if (!held_one) call(c, civ3_mp_message_send, {u32(to_all), message.addr, guaranteed});
+	// The debugger's line, in the original's frame (0x00470b6e).
+	const uint32_t line = c.esp - 0x10c;
+	const int32_t interval = due_after(c, self);
+	crt::format(c, line, globals::str_faction_upkeep, self.step().get(), interval, self.step() + interval);
+	self.progress_from() = self.step().get();
+	self.progress_to() = self.step() + due_after(c, self);
+	platform::process::debug_output(c, line);
+}
+
+bool unit_needs_war(rc::Cpu& c, Unit unit, int32_t player, bool hidden_too) {
+	const int32_t army = direct<units::army_type>(c, unit);
+	const auto hidden = [&](int32_t type) {
+		return direct<biq::unit_type::has_ability>(c, the_scenario(c).unit_types()[u32(type)], biq::UnitType::hidden_nationality);
+	};
+	const bool hidden_unit = army != -1 ? (hidden(unit.type()) || hidden(army)) : hidden(unit.type());
+	if (hidden_unit && !hidden_too) return false;
+	const int32_t owner = unit.owner();
+	return player > 0 && player != owner && !civ3::player(c, u32(owner)).at_war()[u32(player)];
+}
+
+namespace {
+
+// Whether the move onto what `holder` holds starts no war, or the war it
+// starts is confirmed: the senders' test (mp_send_bombard's at 0x00472f38).
+bool holder_war_confirmed(rc::Cpu& c, Unit unit, int32_t holder) {
+	if (!direct<unit_needs_war>(c, unit, holder, false)) return true;
+	return direct<units::confirm_war>(c, unit, holder, true);
+}
+
+// The holder of (x, y) for a strike: its city's owner, or the occupier as the
+// unit's owner sees it, -1 for neither.
+int32_t strike_holder(rc::Cpu& c, Unit unit, int32_t x, int32_t y) {
+	const int32_t owner = direct<map::city_owner_at>(c, x, y);
+	return owner != -1 ? owner : direct<map::occupier_at>(c, x, y, unit.owner(), false);
+}
+
+// The unit with id `unit` where the list holds it, and not the item base
+// alone (0x004714f8..0x00471513).
+Unit held_unit(const rc::Cpu& c, int32_t unit) {
+	const IdList units = the_unit_list(c);
+	if (!units.slots().get() || unit < 0 || unit > units.last()) return {c, 0u};
+	const uint32_t item = units.slots()[u32(unit)].item();
+	return {c, item ? item - IdList::item_base : 0u};
+}
+
+// The commands that mp_send_unit_command tells apart (units::can_perform_command's).
+constexpr uint32_t pillage_command = 0x10000008, upgrade_command = 0x10000100;
+
+} // namespace
+
+void send_unit_command(rc::Cpu& c, MpObject self, int32_t unit, uint32_t command) {
+	// The unit's action's place in the original's frame (0x004715d7), the
+	// frame's top.
+	constexpr uint32_t depth = sizeof(UnitActionMessageLayout);
+	if (!may_act(c, self)) return;
+	const Unit u = held_unit(c, unit);
+	if (!u || !direct<units::can_perform_command>(c, u, command)) return;
+	if (command == pillage_command) {
+		if (direct<unit_needs_war>(c, u, territory_under(c, 0, u), false) &&
+		    !direct<units::confirm_war>(c, u, territory_under(c, 0, u), true))
+			return;
+		const UnitActionMessage action(c, c.esp - depth);
+		direct_at<make_unit_action>(c, depth, action, u.id().get(), 3, -1, uint8_t{0}, 4, -1, -1, uint8_t{0}, -1);
+		direct_at<send_message_to_all>(c, depth, self, action.head());
+		return;
+	}
+	if (command == upgrade_command &&
+	    !direct<ui::main_screen_confirm_upgrade>(c, the_main_screen(c), find_unit(the_unit_list(c), unit)))
+		return;
+	const int32_t y = u.y(), x = u.x();
+	const UnitCommandMessage message = make_in_frame<UnitCommandMessage>(c);
+	message.command() = command;
+	message.player() = screen_player(c);
+	message.unit() = unit;
+	message.x() = x;
+	message.y() = y;
+	send(c, self, message);
+}
+
+void send_bombard(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, uint8_t flag_b) {
+	if (!may_act(c, self)) return;
+	if (const Unit u = held_unit(c, unit)) {
+		const int32_t holder = strike_holder(c, u, x, y);
+		if (holder != -1 && !holder_war_confirmed(c, u, holder)) return;
+	}
+	const UnitActionMessage message = make_in_frame<UnitActionMessage>(c);
+	message.unit() = unit;
+	message.unknown_34() = 3;
+	message.other() = -1;
+	message.action() = 1;
+	message.flag() = 0;
+	message.x() = x;
+	message.y() = y;
+	message.flag_b() = flag_b;
+	message.target() = -1;
+	// The test of the global's steps (0x00472fc4), the same object.
+	send(c, the_mp_object(c), message);
+}
+
+void send_join(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, uint8_t kind_of_join, uint8_t control) {
+	// The holders' place in the original's frame (0x0047359f).
+	constexpr uint32_t depth = 0x6c;
+	if (!may_act(c, self)) return;
+	const Unit u = held_unit(c, unit);
+	if (!u) return;
+	const int32_t direction = direct_at<map::neighbor_index>(c, depth, the_map(c), u.x(), u.y(), x, y, 9);
+	if (direction != -1) {
+		const TileHolders holders(c, c.esp - depth);
+		direct_at<units::holders_toward>(c, depth, u, direction, gaddr<TileHolders>(holders.addr));
+		if (!direct_at<units::confirm_war>(c, depth, u, holders.holder(), true)) return;
+	}
+	const int32_t from_y = u.y(), from_x = u.x();
+	const JoinMessage message = make_in_frame<JoinMessage>(c);
+	message.unit() = unit;
+	message.air() = kind_of_join;
+	message.y() = from_y;
+	message.target_x() = x;
+	message.target_y() = y;
+	message.like() = control;
+	message.x() = from_x;
+	send(c, self, message);
+}
+
+void send_air_action(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, int32_t action) {
+	if (!may_act(c, self)) return;
+	if (const Unit u = held_unit(c, unit)) {
+		switch (action) {
+		case 1: case 6: {
+			const int32_t holder = strike_holder(c, u, x, y);
+			if (holder != -1 && !holder_war_confirmed(c, u, holder)) return;
+			if (direct<units::has_ability>(c, u, biq::UnitType::nuclear) && !direct<units::prepare_nuke>(c, u, x, y))
+				return;
+			break;
+		}
+		case 5: case 7: {
+			const int32_t owner = direct<map::city_owner_at>(c, x, y);
+			if (owner != -1 && !holder_war_confirmed(c, u, owner)) return;
+			break;
+		}
+		default: break;
+		}
+	}
+	// The unit looked up anew, as none where the list lacks it (0x00473a25).
+	const Unit u = find_unit(the_unit_list(c), unit);
+	const int32_t from_y = u.y(), from_x = u.x();
+	const AirActionMessage message = make_in_frame<AirActionMessage>(c);
+	message.x() = x;
+	message.unit() = unit;
+	message.y() = y;
+	message.action() = action;
+	message.from_x() = from_x;
+	message.from_y() = from_y;
+	send(c, self, message);
+}
+
+void send_deal(rc::Cpu& c, MpObject self, int32_t player, int32_t other, gaddr<const int32_t> theirs,
+               gaddr<const int32_t> ours) {
+	const DealMessage message = make_in_frame<DealMessage>(c);
+	message.player() = player;
+	message.other() = other;
+	copy_dwords(c, message.ours().addr, ours, decltype(message.ours())::count);
+	copy_dwords(c, message.theirs().addr, theirs, decltype(message.theirs())::count);
+	send(c, self, message);
+}
+
+namespace {
+
+// Whether the scenario's alliances put the screen player's and `other`'s
+// civilizations at war (biq::GameSetup::alliance_wars, by each one's
+// alliance), which keeps their leaders from meeting.
+bool alliances_at_war(rc::Cpu& c, int32_t other) {
+	const biq::GameSetup setup(c, globals::game_setup);
+	const auto alliance = [&](int32_t player) {
+		return direct<biq::game_setup::civ_alliance>(c, setup, civ3::player(c, u32(player)).race().get());
+	};
+	const int32_t mine = alliance(screen_player(c));
+	const int32_t theirs = alliance(other);
+	return setup.alliance_wars()[u32(mine)][u32(theirs)] != 0;
+}
+
+} // namespace
+
+void send_audience(rc::Cpu& c, MpObject self, int32_t asker, int32_t asked) {
+	if (self.step() - self.progress_from() <= 2) return;
+	const biq::GameSetup setup(c, globals::game_setup);
+	if (!self.in_audience() && (!direct<biq::game_setup::has_alliances>(c, setup) || !alliances_at_war(c, asked))) {
+		const AudienceMessage message = make_in_frame<AudienceMessage>(c);
+		message.asked() = asked;
+		message.asker() = asker;
+		call_at(c, sizeof(AudienceMessageLayout), civ3_mp_message_send,
+		        {u32(mp_player::machine_of(c, asked)), message.addr, guaranteed});
+		self.in_audience() = 1;
+		return;
+	}
+	if (!direct<biq::game_setup::has_alliances>(c, setup) || !alliances_at_war(c, asked)) return;
+	// The refusal: the screen player's leader's title and the asked's formal
+	// name, in the game's popup (MP_DIPLOREJECT).
+	const Player me = civ3::player(c, u32(screen_player(c)));
+	const int32_t government = me.government();
+	const gaddr<char> title = direct<biq::government::leader_title>(c, globals::leader_titles, government,
+	                                                                 direct<players::leader_gender>(c, me));
+	call(c, civ3_text_param_string, {0, title.addr, ~0u, ~0u});
+	const gaddr<char> name = direct<players::civ_formal_name>(c, civ3::player(c, u32(asked)));
+	call(c, civ3_text_param_string, {1, name.addr, ~0u, ~0u});
+	const Popup popup(c, direct<ui::get_popup_form>(c).addr);
+	call_virtual(c, popup.addr, Popup::text_slot, {globals::script_path, globals::str_mp_diploreject, ~0u, 0, 0x4000, 0});
+	direct<ui::popup_show>(c, popup, 0, 0);
+}
+
 } // namespace civ3::net
 
 CIV3_ADAPTER(mp_request_end, civ3::net::request_end);
 CIV3_ADAPTER(mp_send_hurry, civ3::net::send_hurry);
 CIV3_ADAPTER(mp_send_unit_name, civ3::net::send_unit_name);
 CIV3_ADAPTER(mp_send_clear_deal, civ3::net::send_clear_deal);
+CIV3_ADAPTER(mp_unit_wake, civ3::net::unit_wake);
+CIV3_ADAPTER(mp_send_goto, civ3::net::send_goto);
+CIV3_ADAPTER(mp_send_teleport, civ3::net::send_teleport);
+CIV3_ADAPTER(mp_send_rate_change, civ3::net::send_rate_change);
+CIV3_ADAPTER(mp_send_queue_set, civ3::net::send_queue_set);
+CIV3_ADAPTER(mp_send_city_name, civ3::net::send_city_name);
+CIV3_ADAPTER(mp_unit_set_state, civ3::net::unit_set_state);
+CIV3_ADAPTER(mp_send_specialist_type, civ3::net::send_specialist_type);
+CIV3_ADAPTER(mp_send_end_audience, civ3::net::send_end_audience);
+CIV3_ADAPTER(mp_send_espionage, civ3::net::send_espionage);
+CIV3_ADAPTER(mp_send_unit_target, civ3::net::send_unit_target);
+CIV3_ADAPTER(mp_start_revolution, civ3::net::start_revolution);
+CIV3_ADAPTER(mp_send_city_citizens, civ3::net::send_city_citizens);
+CIV3_ADAPTER(mp_send_upgrade_all, civ3::net::send_upgrade_all);
+CIV3_ADAPTER(mp_send_mobilization, civ3::net::send_mobilization);
+CIV3_ADAPTER(mp_send_leave_group, civ3::net::send_leave_group);
+CIV3_ADAPTER(mp_send_governor, civ3::net::send_governor);
+CIV3_ADAPTER(mp_send_relation, civ3::net::send_relation);
+CIV3_ADAPTER(mp_send_end_deals, civ3::net::send_end_deals);
+CIV3_ADAPTER(mp_send_war, civ3::net::send_war);
+CIV3_ADAPTER(mp_send_create_unit, civ3::net::send_create_unit);
+CIV3_ADAPTER(mp_send_unit_action, civ3::net::send_unit_action);
+CIV3_ADAPTER(mp_send_step_delay, civ3::net::send_step_delay);
+CIV3_ADAPTER(mp_send_fortify_all, civ3::net::send_fortify_all);
+CIV3_ADAPTER(mp_send_wake_all, civ3::net::send_wake_all);
+CIV3_ADAPTER(mp_send_city_rally, civ3::net::send_city_rally);
+CIV3_ADAPTER(mp_send_defensive_bombard, civ3::net::send_defensive_bombard);
+CIV3_ADAPTER(mp_send_nuke, civ3::net::send_nuke);
+CIV3_ADAPTER(mp_send_missile_tile, civ3::net::send_missile_tile);
+CIV3_ADAPTER(mp_send_missile_bombard, civ3::net::send_missile_bombard);
+CIV3_ADAPTER(mp_send_interception, civ3::net::send_interception);
+CIV3_ADAPTER(mp_send_air_bombard, civ3::net::send_air_bombard);
+CIV3_ADAPTER(mp_send_expression, civ3::net::send_expression);
+CIV3_ADAPTER(mp_send_preferences, civ3::net::send_preferences);
+CIV3_ADAPTER(mp_send_wake_transported, civ3::net::send_wake_transported);
+CIV3_ADAPTER(mp_send_research, civ3::net::send_research);
+CIV3_ADAPTER(mp_send_check_elimination, civ3::net::send_check_elimination);
+CIV3_ADAPTER(mp_send_diplomacy, civ3::net::send_diplomacy);
+CIV3_ADAPTER(mp_send_pillage, civ3::net::send_pillage);
+CIV3_ADAPTER(mp_send_unit_experience, civ3::net::send_unit_experience);
+CIV3_ADAPTER(mp_send_unit_status, civ3::net::send_unit_status);
+CIV3_ADAPTER(mp_send_attack, civ3::net::send_attack);
+CIV3_ADAPTER(mp_send_end_deal_item, civ3::net::send_end_deal_item);
+CIV3_ADAPTER(mp_send_drop_player, civ3::net::send_drop_player);
+CIV3_ADAPTER(mp_send_landmass_rally, civ3::net::send_landmass_rally);
+CIV3_ADAPTER(mp_send_rebase, civ3::net::send_rebase);
+CIV3_ADAPTER(mp_make_bombard_tile, civ3::net::make_bombard_tile);
+CIV3_ADAPTER(mp_make_government, civ3::net::make_government);
+CIV3_ADAPTER(mp_make_unit_action, civ3::net::make_unit_action);
+CIV3_ADAPTER(mp_make_despawn, civ3::net::make_despawn);
+CIV3_ADAPTER(mp_make_capture, civ3::net::make_capture);
+CIV3_ADAPTER(mp_despawn, civ3::net::despawn);
+CIV3_ADAPTER(mp_unlock_technology, civ3::net::unlock_technology);
+CIV3_ADAPTER(mp_send_abandon_city, civ3::net::send_abandon_city);
+CIV3_ADAPTER(mp_send_pause, civ3::net::send_pause);
+CIV3_ADAPTER(mp_un_election, civ3::net::un_election);
+CIV3_ADAPTER(mp_save_game, civ3::net::save_game);
+CIV3_ADAPTER(mp_send_build_city, civ3::net::send_build_city);
+CIV3_ADAPTER(mp_send_city_owner, civ3::net::send_city_owner);
+CIV3_ADAPTER(mp_send_end_turn, civ3::net::send_end_turn);
+CIV3_ADAPTER(mp_send_production, civ3::net::send_production);
+CIV3_ADAPTER(mp_send_battle, civ3::net::send_battle);
+CIV3_ADAPTER(mp_send_capture, civ3::net::send_capture);
+CIV3_ADAPTER(mp_send_unit_moved, civ3::net::send_unit_moved);
+CIV3_ADAPTER(mp_send_unit, civ3::net::send_unit);
+CIV3_ADAPTER(mp_send_city, civ3::net::send_city);
+CIV3_ADAPTER(mp_send_step, civ3::net::send_step);
+CIV3_ADAPTER(unit_needs_war, civ3::net::unit_needs_war);
+CIV3_ADAPTER(mp_send_unit_command, civ3::net::send_unit_command);
+CIV3_ADAPTER(mp_send_bombard, civ3::net::send_bombard);
+CIV3_ADAPTER(mp_send_join, civ3::net::send_join);
+CIV3_ADAPTER(mp_send_air_action, civ3::net::send_air_action);
+CIV3_ADAPTER(mp_send_deal, civ3::net::send_deal);
+CIV3_ADAPTER(mp_send_audience, civ3::net::send_audience);

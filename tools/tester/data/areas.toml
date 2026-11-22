@@ -1363,12 +1363,13 @@ addresses = [0x00538960, 0x00538d30, 0x00542330, 0x00542450]
 [subsystems.mp_senders]
 title = "the network game's senders and the rules' queries of it"
 issue = 236
-rest = [236]
-entries = ["mp_message_make", "mp_send_*", "mp_request_end", "mp_unit_wake", "mp_unit_set_state", "mp_despawn",
-           "mp_unlock_technology", "mp_start_revolution", "mp_save_game", "mp_key_down", "mp_reset",
+done = true
+entries = ["mp_message_make", "mp_send_*", "mp_queue_*", "mp_request_end", "mp_unit_wake", "mp_unit_set_state",
+           "mp_despawn", "mp_unlock_technology", "mp_start_revolution", "mp_save_game", "mp_key_down", "mp_reset",
            "mp_unit_wait", "mp_unit_busy", "mp_run_game", "mp_slot_of_player", "mp_check_current_combat",
            "mp_pump", "mp_holds_unit", "mp_forget_unit", "mp_forget_city", "mp_drop_player", "mp_un_election",
-           "screens_free", "mp_game_type_reset", "mp_player_records_clear", "mp_reset_players"]
+           "screens_free", "mp_game_type_reset", "mp_player_records_clear", "mp_reset_players", "mp_chat",
+           "player_upgrade_all_units"]
 # The senders without a name: of a unit's whole state (kind 0x0b), the
 # host's step (0x0c), a kind 0x2f, a step's delay (0x3c), kind 0x52, a
 # check of elimination (0x5f), a slot joined (0x68), the chat (0x1f); the

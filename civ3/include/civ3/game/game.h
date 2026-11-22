@@ -236,6 +236,10 @@ struct Game : View<Game, GameLayout> {
 	// preferences: a person's new city takes its capital's governor settings
 	// (cities::set_default_governor) [likely].
 	static constexpr uint32_t capital_governor = 1u << 20;
+	// preferences: in a network game, no unit is selected once the current
+	// one has no moves left, rather than the next (mp_run_game, 0x0046962b;
+	// the bombard's handler, 0x00478250) [guess: the person's own choice].
+	static constexpr uint32_t no_unit_cycle = 1u << 30;
 	// preferences: the map shows the tiles' yields (tnt.pcx's pictures) and
 	// marks landmark terrain [community: C3X's P_SHOW_YIELDS_ON_MAP].
 	static constexpr uint32_t yields_shown = 1u << 12;

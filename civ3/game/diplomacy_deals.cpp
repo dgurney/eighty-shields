@@ -19,6 +19,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"
 
@@ -31,8 +32,6 @@ CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_spawn_unit);
-CIV3_RECOMPILED(mp_send_diplomacy);
-CIV3_RECOMPILED(mp_despawn);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace {
@@ -436,7 +435,7 @@ void apply_deal_item(Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub,
 		} else if (sub == passage) {
 			p.treaties()[u32(other)] |= treaty_passage;
 			if (multiplayer(c) && ((the_game(c).human_players() & bit(id)) || (the_game(c).human_players() & bit(player_id(c, other))))) {
-				call_method(c, civ3_mp_send_diplomacy, globals::mp_object, {u32(id), u32(other), mp_passage, 1});
+				direct<net::send_diplomacy>(c, the_mp_object(c), id, other, mp_passage, 1);
 			} else {
 				p.contact()[u32(other)] &= ~contact_intruders;
 			}
@@ -513,7 +512,7 @@ void apply_deal_item(Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub,
 		if (!u || !capital) return;
 		call_method(c, civ3_player_spawn_unit, p.addr,
 		            {u32(u.type()), u32(int32_t{capital.x()}), u32(int32_t{capital.y()}), none, none, 0, 0, u32(u.race())});
-		if (multiplayer(c)) call_method(c, civ3_mp_despawn, globals::mp_object, {u32(u.id()), 0, 0, 0, 0, 0});
+		if (multiplayer(c)) direct<net::despawn>(c, the_mp_object(c), u.id(), 0, 0, 0, 0, 0);
 		else direct<units::despawn>(c, u, 0, false, false, false, false, false, false);
 		return;
 	}

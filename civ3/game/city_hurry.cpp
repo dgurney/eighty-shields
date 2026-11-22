@@ -14,6 +14,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/net/senders.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/game_popup.h"
 
@@ -26,7 +27,6 @@ CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(player_spawn_unit);
-CIV3_RECOMPILED(mp_send_hurry);
 
 namespace {
 
@@ -391,7 +391,7 @@ void hurry(rc::Cpu& c, City city, int32_t reason) {
 	constexpr uint32_t depth = 8;
 	if (!direct_at<can_hurry>(c, depth, city, reason)) return;
 	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)))
-		method_at(c, depth, civ3_mp_send_hurry, globals::mp_object, {u32(city.id()), u32(reason)});
+		direct_at<net::send_hurry>(c, depth, the_mp_object(c), city.id(), reason);
 	else
 		direct_at<pay_hurry>(c, depth, city, reason);
 }

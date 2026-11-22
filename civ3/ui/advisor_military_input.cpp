@@ -7,6 +7,7 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/advisor_military.h"
 #include "civ3/ui/advisor_military_text.h"
@@ -30,8 +31,6 @@ CIV3_HAND_WRITTEN(main_screen_center_on);
 CIV3_HAND_WRITTEN(main_screen_confirm_disband);
 CIV3_HAND_WRITTEN(main_screen_production_menu);
 CIV3_HAND_WRITTEN(military_advisor_hit);
-CIV3_RECOMPILED(mp_send_unit_command);
-CIV3_RECOMPILED(mp_unit_wake);
 CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
@@ -405,13 +404,13 @@ void military_advisor_unit_menu(rc::Cpu& c, uint32_t self, int32_t x, int32_t y,
 	const int32_t action = chosen >= 0 && chosen < 0x100 ? i32(c, menu + 0x580 + 0x1c * u32(chosen)) : -1;
 	const auto mp = [&] { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0; };
 	const auto send = [&](uint32_t command) {
-		method_at(c, depth, civ3_mp_send_unit_command, globals::mp_object, {rc::rd32(c.mem, unit + 0x20), command});
+		direct_at<net::send_unit_command>(c, depth, the_mp_object(c), rc::rd32(c.mem, unit + 0x20), command);
 	};
 	switch (action) {
 	case 0:
 		close_advisors(c, depth);
 		if (mp()) {
-			method_at(c, depth, civ3_mp_unit_wake, globals::mp_object, {unit});
+			direct_at<net::unit_wake>(c, depth, the_mp_object(c), Unit(c, unit));
 		} else {
 			method_at(c, depth, civ3_unit_select, unit);
 			center_on(c, depth, unit);

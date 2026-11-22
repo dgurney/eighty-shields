@@ -5,6 +5,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -12,8 +13,6 @@ CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_HAND_WRITTEN(main_screen_watches_unit_at);
-CIV3_RECOMPILED(mp_send_unit_action);
-CIV3_RECOMPILED(mp_despawn);
 
 namespace {
 
@@ -54,7 +53,7 @@ void finish_air_combat(Cpu& c, Fighter, Unit interceptor, Unit bomber, int32_t, 
 	const Unit loser = won ? bomber : interceptor;
 	direct<units::score_kill>(c, winner, loser, false);
 	if (multiplayer(c))
-		call_method(c, civ3_mp_despawn, globals::mp_object, {u32(loser.id()), u32(winner.owner()), 0, 1, 0, 0});
+		direct<net::despawn>(c, the_mp_object(c), loser.id(), winner.owner(), 0, 1, 0, 0);
 	else
 		call_method(c, civ3_unit_despawn, loser.addr, {u32(winner.owner()), 0, 1, 0, 0, 0, 0});
 }
@@ -88,8 +87,7 @@ void air_combat(Cpu& c, Fighter f, Unit interceptor, Unit bomber, int32_t x, int
 		const uint32_t id = Field<uint32_t>(c.mem, globals::players_id + u32(owner) * sizeof(PlayerLayout));
 		if (the_game(c).human_players() & (1u << (id & 31))) return;
 	}
-	call_method(c, civ3_mp_send_unit_action, globals::mp_object,
-	            {u32(interceptor.id()), 0, ~0u, won, 6, u32(x), u32(y), 0, u32(bomber.id())});
+	direct<net::send_unit_action>(c, the_mp_object(c), interceptor.id(), 0, ~0u, won, 6, x, y, 0, bomber.id());
 }
 
 } // namespace civ3::fighter

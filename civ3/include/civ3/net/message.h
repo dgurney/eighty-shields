@@ -43,7 +43,7 @@ enum class MessageKind : uint32_t {
 	// The session's, which the poll acts on at once.
 	go = 0x09,                    // mp_setup_screen (0x00494630, at 0x0049519a and 0x00495271); 0x00468b70: a client's step starts
 	go_reply = 0x0a,              // 0x00467f00 and 0x00468b70 (with rand_int(0x400) of the game's generator); 0x00468b70 marks the player's step, 0x0046ebf0 on the host, 0x0046f020 (Saves\resynch.sav)
-	unit_state = 0x0b,            // 0x00470ee0 (0x14c bytes); 0x004761e0 [guess: a unit's whole state]
+	build_city = 0x0b,            // 0x00470ee0 (0x14c bytes); 0x004761e0, which founds the city (unit_found_city)
 	step = 0x0c,                  // the host's 0x00467d50 and 0x00470a60 ("Faction Upkeep, m_iTurnSlice"); 0x00476330 [guess: the host's step of the turn]
 	battle = 0x0d,                // mp_send_battle (0x00471180); 0x004768c0
 	unit_moved = 0x0e,            // mp_send_unit_moved (0x00470700); 0x0046f8b0's case
@@ -72,7 +72,7 @@ enum class MessageKind : uint32_t {
 	deal = 0x25,                  // mp_send_deal (0x00472a90, 0x3998 bytes); 0x00477e90 (player_apply_trade)
 	espionage = 0x26,             // mp_send_espionage (0x00472c90); 0x00478110
 	unit_target = 0x27,           // mp_send_unit_target (0x00472d80); 0x00478190
-	unit_order = 0x28,            // 0x0047a990 fills one, which nothing sends itself; 0x00478250 [guess]
+	unit_order = 0x28,          // 0x0047a990 fills one for the queue of animations (0x0046bf10); 0x00478250 (unit_bombard_tile)
 	save_game = 0x29,             // mp_save_game (0x00473040); 0x0046f8b0's case
 	start_revolution = 0x2a,      // mp_start_revolution (0x004731e0) and 0x0046cf40; 0x0046f8b0's case (player_start_revolution)
 	government = 0x2b,            // 0x0047a9d0 fills one; 0x0046f8b0's case (player_set_government)
@@ -90,8 +90,8 @@ enum class MessageKind : uint32_t {
 	war = 0x38,                   // mp_send_war (0x00473d00); 0x0046f8b0's case (player_declare_war)
 	bounce_trespassers = 0x39,    // mp_send_bounce_trespassers (0x00473dd0); 0x0046f8b0's case (territory_bounce_trespassers)
 	create_unit = 0x3a,           // mp_send_create_unit (0x00473ea0); 0x0046f8b0's case
-	unit_action = 0x3b,           // mp_send_bombard (0x00472ec0), mp_send_unit_action (0x00473f80), 0x0047aa00; 0x0046f8b0's case (mp_send_unit_animation)
-	step_delay = 0x3c,            // 0x00474080 (from the host's 0x00467d50 and 0x00468080); 0x0046f8b0's case [guess]
+	unit_action = 0x3b,           // mp_send_bombard (0x00472ec0), mp_send_unit_action (0x00473f80), 0x0047aa00; 0x0046f8b0's case (mp_queue_animation)
+	step_delay = 0x3c,            // mp_send_step_delay (0x00474080, from the host's 0x00467d50 and 0x00468080); 0x0046f8b0's case [guess]
 	despawn = 0x3d,               // mp_despawn (0x00474140), mp_fight (0x00469b70), 0x0047aa60; 0x0046f8b0's case
 	abandon_city = 0x3e,          // mp_send_abandon_city (0x004742b0); 0x004787e0
 	fortify_all = 0x3f,           // mp_send_fortify_all (0x004743d0); 0x0046f8b0's case (main_screen_fortify_all)
@@ -126,7 +126,7 @@ enum class MessageKind : uint32_t {
 	capture = 0x5c,               // mp_send_capture (0x00471370), 0x0046bf10, 0x0047aaa0; 0x00476a90
 	unlock_technology = 0x5d,     // mp_unlock_technology (0x00475460); 0x00479c70
 	clear_deal = 0x5e,            // mp_send_clear_deal (0x00472c10, to a player's machine and to this one); 0x004780f0 clears the diplomacy screen's offers [guess]
-	check_elimination = 0x5f,     // 0x00475590; 0x00479cc0 (player_check_elimination)
+	check_elimination = 0x5f,     // mp_send_check_elimination (0x00475590); 0x00479cc0 (player_check_elimination)
 	diplomacy = 0x60,             // mp_send_diplomacy (0x00475670); 0x00479d30
 	pillage = 0x61,               // mp_send_pillage (0x00475750); 0x00479e00
 	palace = 0x62,                // mp_send_palace (0x00475830); 0x00479da0
@@ -135,7 +135,7 @@ enum class MessageKind : uint32_t {
 	spaceship_choice = 0x65,      // mp_send_spaceship_choice (0x00475b30); 0x0047a230
 	attack = 0x66,                // mp_send_attack (0x00475c20); 0x0047a440
 	end_deal_item = 0x67,         // mp_send_end_deal_item (0x00475d00); 0x0047a4c0
-	slot_joined = 0x68,           // 0x00475de0; 0x00468b70 copies the player's name into its slot [guess]
+	slot_joined = 0x68,           // mp_send_drop_player (0x00475de0); 0x00468b70 copies the player's name into its slot [guess]
 	setup_ready = 0x69,           // mp_session_handle, once a machine has the game's files; mp_session_handle marks the machines up to its slot ready
 	setup_records = 0x6a,         // mp_send_records (0x0048f7d0, 0x384c bytes); mp_session_handle takes every record
 	request_end = 0x6b,           // mp_request_end (0x00475ec0); 0x0047a510 (game_check_victory)

@@ -13,6 +13,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/city_citizens.h"
 #include "civ3/ui/context_menu.h"
@@ -33,8 +34,6 @@ CIV3_HAND_WRITTEN(city_update_food_consumption);
 CIV3_HAND_WRITTEN(city_resisting_citizens);
 CIV3_HAND_WRITTEN(city_can_draft);
 CIV3_HAND_WRITTEN(city_draft);
-CIV3_RECOMPILED(mp_send_specialist_type);
-CIV3_RECOMPILED(mp_send_city_citizens);
 
 namespace civ3::ui {
 
@@ -192,8 +191,7 @@ bool city_cycle_specialist_type(rc::Cpu& c, City city, int32_t, int32_t, Citizen
 		const int32_t t = s32(u32(citizen.worker_type()) + u32(k) + 1) % kinds;
 		if (t == default_citizen(c) || !can_be(c, depth, city, t)) continue;
 		if (multiplayer(c, depth)) {
-			method_at(c, depth, civ3_mp_send_specialist_type, globals::mp_object,
-			          {u32(citizen.index()), u32(city.id()), u32(t)});
+			direct_at<net::send_specialist_type>(c, depth, the_mp_object(c), citizen.index(), city.id(), t);
 			return true;
 		}
 		citizen.worker_type() = t;
@@ -249,7 +247,7 @@ void city_citizen_menu(rc::Cpu& c, City city, int32_t x, int32_t y, Citizen citi
 	const int32_t chosen = row < ContextMenu::capacity && row >= 0 ? menu.items()[u32(row)].id().get() : -1;
 	if (chosen == draft) {
 		if (multiplayer(c, depth))
-			method_at(c, depth, civ3_mp_send_city_citizens, globals::mp_object, {u32(city.id()), ~0u, ~0u, ~0u, 0});
+			direct_at<net::send_city_citizens>(c, depth, the_mp_object(c), city.id(), ~0u, ~0u, ~0u, 0);
 		else
 			method_at(c, depth, civ3_city_draft, city.addr);
 		return done();
@@ -265,8 +263,7 @@ void city_citizen_menu(rc::Cpu& c, City city, int32_t x, int32_t y, Citizen citi
 	if (kind < 0) return done();
 	if (is_specialist(c, depth, citizen)) {
 		if (multiplayer(c, depth)) {
-			method_at(c, depth, civ3_mp_send_city_citizens, globals::mp_object,
-			          {u32(city.id()), u32(kind), u32(citizen.index()), ~0u, 1});
+			direct_at<net::send_city_citizens>(c, depth, the_mp_object(c), city.id(), kind, citizen.index(), ~0u, 1);
 			return done();
 		}
 		set_kind(c, citizen, kind);
@@ -280,15 +277,14 @@ void city_citizen_menu(rc::Cpu& c, City city, int32_t x, int32_t y, Citizen citi
 	const bool network = multiplayer(c, depth);
 	if (worker.addr == citizen.addr) {
 		if (network)
-			method_at(c, depth, civ3_mp_send_city_citizens, globals::mp_object,
-			          {u32(city.id()), u32(kind), ~0u, u32(worker.index()), 0});
+			direct_at<net::send_city_citizens>(c, depth, the_mp_object(c), city.id(), kind, ~0u, worker.index(), 0);
 		else
 			method_at(c, depth, civ3_city_make_specialist, city.addr, {worker.addr, u32(kind)});
 		return done();
 	}
 	if (network) {
-		method_at(c, depth, civ3_mp_send_city_citizens, globals::mp_object,
-		          {u32(city.id()), u32(kind), u32(citizen.index()), u32(worker.index()), 0});
+		direct_at<net::send_city_citizens>(c, depth, the_mp_object(c), city.id(), kind, citizen.index(), worker.index(),
+		                                   0);
 		return done();
 	}
 	const int32_t freed = int32_t{citizen.tile()};

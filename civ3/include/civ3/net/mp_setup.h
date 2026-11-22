@@ -53,7 +53,8 @@ struct MpSetupLayout {
 	int32_t age;                       // 0x020, 0 to 3
 	int32_t world_size;                // 0x024, 0 to 4
 	uint32_t seed;                     // 0x028
-	uint8_t pad0[0x130 - 0x02c];
+	// The rules' file, conquests.biq from the reset (0x00484942).
+	char rules_file[0x104];            // 0x02c
 	// globals::mp_load_path: the saved game the host loads, of at most 0xff
 	// characters, as the setup's next field follows it.
 	char load_path[0x100];             // 0x130
@@ -87,6 +88,7 @@ static_assert(offsetof(MpSetupLayout, kind) == 0x004);
 static_assert(offsetof(MpSetupLayout, aridity) == 0x00c);
 static_assert(offsetof(MpSetupLayout, world_size) == 0x024);
 static_assert(offsetof(MpSetupLayout, seed) == 0x028);
+static_assert(offsetof(MpSetupLayout, rules_file) == 0x02c);
 static_assert(offsetof(MpSetupLayout, load_path) == 0x130);
 static_assert(offsetof(MpSetupLayout, rules) == 0x230);
 static_assert(offsetof(MpSetupLayout, speed) == 0x234);
@@ -106,7 +108,7 @@ static_assert(sizeof(MpSetupLayout) == 0x390);
 struct MpSetup : View<MpSetup, MpSetupLayout> {
 	using View::View;
 	CIV3_FIELDS(type, kind, game_rules, aridity, barbarians, landmass, ocean_coverage, temperature, age, world_size, seed,
-	            load_path, rules, speed, player_count, session_address, difficulty, turn_limit, victory_points,
+	            rules_file, load_path, rules, speed, player_count, session_address, difficulty, turn_limit, victory_points,
 	            time_limit, ai_patrol, version_major, version_minor, version_letter, victory, gold_for_capture, aggression)
 };
 

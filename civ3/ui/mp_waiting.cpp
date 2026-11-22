@@ -12,6 +12,8 @@
 #include "civ3/net/mp_player.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/net/poll.h"
+#include "civ3/net/senders.h"
 
 CIV3_HAND_WRITTEN(surface_draw_sprite_frame);
 CIV3_HAND_WRITTEN(surface_draw_wrapped_at);
@@ -22,8 +24,6 @@ CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(atexit);
-CIV3_RECOMPILED(mp_poll);
-CIV3_RECOMPILED(mp_send_drop_player);
 
 namespace civ3::ui {
 
@@ -46,7 +46,7 @@ int32_t seconds_since(rc::Cpu& c, MpWaiting self) {
 // for all; then the popup ended.
 void drop(rc::Cpu& c, MpWaiting self) {
 	const int32_t player = self.player() == -1 ? Field<int32_t>(c.mem, globals::screen_player).get() : self.player();
-	call_method(c, civ3_mp_send_drop_player, globals::mp_object, {u32(player)});
+	direct<net::send_drop_player>(c, the_mp_object(c), player);
 }
 
 void end(rc::Cpu& c, MpWaiting self) {
@@ -130,7 +130,7 @@ void mp_waiting_on_button(rc::Cpu& c, MpWaiting self, int32_t id) {
 }
 
 int32_t mp_waiting_poll(rc::Cpu& c, MpWaiting self) {
-	call(c, civ3_mp_poll);
+	direct<net::poll>(c);
 	if (seconds_since(c, self) != self.seconds()) {
 		self.seconds() = seconds_since(c, self);
 		call_virtual(c, self.addr, Window::refresh);

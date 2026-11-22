@@ -9,6 +9,7 @@
 #include "civ3/ui/map_renderer.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/popup.h"
@@ -32,7 +33,6 @@ CIV3_HAND_WRITTEN(main_screen_load_game);
 CIV3_HAND_WRITTEN(main_screen_leave);
 CIV3_HAND_WRITTEN(main_screen_preferences);
 CIV3_HAND_WRITTEN(main_screen_cancel);
-CIV3_RECOMPILED(mp_save_game);
 CIV3_HAND_WRITTEN(main_screen_retire);
 CIV3_HAND_WRITTEN(save_game_dialog);
 CIV3_HAND_WRITTEN(form_construct);
@@ -225,7 +225,10 @@ CIV3_THISCALL(game_menu_show, 0) {
 	case 3: return civ3::method_at(c, 0, civ3_main_screen_preferences, civ3::globals::main_screen);
 	case 4: return civ3::method_at(c, 0, civ3_main_screen_retire, civ3::globals::main_screen);
 	case 5:
-		if (multiplayer()) return civ3::method_at(c, 0, civ3_mp_save_game, civ3::globals::mp_object);
+		if (multiplayer()) {
+			civ3::direct<civ3::net::save_game>(c, civ3::the_mp_object(c));
+			return c.eax;
+		}
 		if (!game.is_pbem()) return civ3::call_at(c, 0, civ3_save_game_dialog);
 		return c.eax;
 	case 6: return civ3::method_at(c, 0, civ3_main_screen_cancel, civ3::globals::main_screen);

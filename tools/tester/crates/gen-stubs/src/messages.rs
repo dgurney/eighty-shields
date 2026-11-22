@@ -53,10 +53,21 @@ pub const UNSET: &[Unset] = &[
     Unset { kind: 0x43, at: 0x38, mask: 0xff, why: "mp_send_sell_improvement's flag, a byte (0x00474827); 0x0046f8b0's case reads the byte alone (0x00470216)" },
     Unset { kind: 0x61, at: 0x30, mask: 0xff, why: "mp_send_pillage's bombard flag, a byte (0x00475773); its handler reads the byte alone (0x00479e3b)" },
     Unset { kind: 0x70, at: 0x34, mask: 0xff, why: "the saved game's answer's flag of a missing one, a byte (0x00491280); the host's handler reads the byte alone (0x00491319)" },
+    Unset { kind: 0x2d, at: 0x40, mask: 0xff, why: "mp_send_city_citizens' flag, a byte (0x004732df); its handler (0x00478350) reads the message's 0x30 to 0x3c alone" },
+    Unset { kind: 0x3b, at: 0x40, mask: 0xff, why: "mp_send_unit_action's first flag, a byte (0x00473fb3); 0x0046f8b0's case reads the byte alone (0x0046ffcc)" },
+    Unset { kind: 0x3b, at: 0x4c, mask: 0xff, why: "mp_send_unit_action's second flag, a byte (0x00473fdb); 0x0046f8b0's case reads the byte alone (0x0046ffb9)" },
+    Unset { kind: 0x53, at: 0x34, mask: 0xff, why: "mp_send_preferences' flag, a byte (0x004750d7); its handler reads the byte alone (0x00478e87)" },
+    Unset { kind: 0x28, at: 0x3c, mask: 0xff, why: "0x0047a990's flag, a byte (0x0047a9c1); its handler reads the byte alone (0x004782df)" },
+    Unset { kind: 0x5d, at: 0x38, mask: 0xff_ffff, why: "mp_unlock_technology's three flags, bytes (0x004754d6..0x004754f2); its handler reads the three bytes alone (0x00479c8e, 0x00479c91, 0x00479c95)" },
+    Unset { kind: 0x31, at: 0x3c, mask: 0xffff, why: "mp_send_join's two flags, bytes (0x004735f4, 0x0047360c); its handler reads the two bytes alone (0x00478568, 0x0047855d)" },
+    Unset { kind: 0x60, at: 0x3c, mask: 0xff, why: "mp_send_diplomacy's flag, a byte (0x004756a3); its handler reads the byte alone (0x00479d35)" },
 ];
 
 pub const TEXTS: &[Text] = &[
     Text { kind: 0x1f, at: 0x34, len: 0x100, why: "a chat's text, which 0x00468b70 hands to message_log_add_chat, whose copy stops at the NUL (0x00554067..0x0055406f)" },
+    Text { kind: 0x1a, at: 0x34, len: 0x100, why: "a city's name, which mp_send_city_name copies to its NUL (0x004720e9..0x004720ef) and 0x0046f8b0's case copies with strncpy into the city's, which reads no byte past the NUL (0x0046faa7)" },
+    Text { kind: 0x0b, at: 0x40, len: 0x100, why: "a founded city's name, which mp_send_build_city copies to its NUL (0x00470ffd..0x0047100a) and 0x004761e0 hands to unit_found_city, whose city takes it by lstrcpyn, which reads no byte past the NUL (civ3/game/city_founding.cpp's create_city)" },
+    Text { kind: 0x29, at: 0x30, len: 0x100, why: "a saved game's file name, which mp_save_game copies to its NUL (0x00473103..0x00473111) and 0x0046f8b0's case measures and copies to its NUL (0x0046fc27)" },
     Text { kind: 0x41, at: 0x34, len: 0x3c, why: "a unit's name, which mp_send_unit_name copies to its NUL (0x00474679..0x00474681) and 0x0046f8b0's case copies so into the unit's (0x004701a8..0x004701b0)" },
     Text { kind: 0x04, at: 0x30, len: 0x104, why: "a line of the staging screen's log, which its senders copy to its NUL (0x004919b6..0x004919c4, 0x00491d19..0x00491d27) and the setup's handler hands to mp_session_add_line (0x00490c89), whose copy stops at the NUL (0x0049147b..0x00491483)" },
     Text { kind: 0x4d, at: 0x30, len: 0x104, why: "the scenario's path, which lstrcpynA copies to its NUL (0x00493665) and the setup's handler passes as a path, scenario_load's folder (0x00490ecc, 0x00493972)" },

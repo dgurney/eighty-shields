@@ -210,6 +210,9 @@ struct Unit : View<Unit, UnitLayout> {
 	// The flag of `status` that a unit which made a great military leader
 	// has (combat_credit.cpp), which keeps it from making another.
 	static constexpr uint32_t made_leader = 0x20;
+	// The flag of `status` that mp_send_build_city (0x00470fd6) sets once
+	// it sends the unit's founding of a city, and sends none while it is set.
+	static constexpr uint32_t founding_sent = 0x200;
 
 	// The orders in `state` that the code compares with. Its other values
 	// are workers' jobs, automation and the like.

@@ -14,6 +14,7 @@
 #include "civ3/game/random.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/mp_queries.h"
 #include "civ3/override.h"
 
 #include <cstdint>
@@ -26,7 +27,6 @@ CIV3_HAND_WRITTEN(animator_run);
 CIV3_HAND_WRITTEN(animator_wait);
 CIV3_HAND_WRITTEN(animator_play_unit);
 CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_RECOMPILED(mp_send_unit_animation);
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
@@ -139,9 +139,8 @@ void animate(Cpu& c, civ3::Fighter f, const Unit& by, const Unit& u, int32_t to_
 	}
 	if (multiplayer(c)) {
 		const uint32_t tick = ticks(c);
-		civ3::method_at(c, depth, civ3_mp_send_unit_animation, civ3::globals::mp_object,
-		                {by.addr, Animation::attack, 0xFFFFFFFFu, 1, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0, tick,
-		                 0xFFFFFFFFu});
+		civ3::direct_at<civ3::net::queue_animation>(c, depth, civ3::the_mp_object(c), by, Animation::attack, -1,
+		                                            uint8_t{1}, -1, -1, -1, uint8_t{0}, tick, -1);
 	} else {
 		civ3::method_at(c, depth, civ3_animator_play_unit, effects, {by.addr, Animation::attack, 0});
 		rc::wr8(c.mem, playing, 0);

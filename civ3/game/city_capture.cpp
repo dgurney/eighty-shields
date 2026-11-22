@@ -29,6 +29,8 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/mp_queries.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"
 
@@ -67,9 +69,6 @@ CIV3_HAND_WRITTEN(map_sea_direction);
 CIV3_HAND_WRITTEN(map_view_refresh);
 CIV3_HAND_WRITTEN(tile_road_bonus);
 CIV3_HAND_WRITTEN(replay_add);
-CIV3_RECOMPILED(mp_forget_city);
-CIV3_RECOMPILED(mp_send_city);
-CIV3_RECOMPILED(mp_send_city_owner);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(dataio_destruct);
 
@@ -373,7 +372,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 	if (multiplayer(c, depth)) {
 		const uint32_t listed = direct_at<id_list::object>(c, depth, the_city_list(c), city.id());
 		if (listed) Field<uint8_t>(c.mem, globals::mp_city_flags + u32(City(c.mem, listed).id())) = 1;
-		method_at(c, depth, civ3_mp_forget_city, globals::mp_object, {u32(city.id())});
+		direct_at<net::forget_city>(c, depth, the_mp_object(c), city.id());
 	}
 
 	if (converted) {
@@ -653,7 +652,7 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 		if (u.x() == city.x() && u.y() == city.y())
 			direct_at<units::despawn>(c, depth, u, owner, false, false, false, false, false, false);
 	}
-	if (multiplayer(c, depth)) method_at(c, depth, civ3_mp_send_city, globals::mp_object, {u32(city.id()), 0});
+	if (multiplayer(c, depth)) direct_at<net::send_city>(c, depth, the_mp_object(c), city.id(), 0);
 
 	// The taker's first city is its capital, with the palace.
 	if (p.city_count() == 1) {
@@ -688,7 +687,7 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	// Its governor, a network game's person's left to the network.
 	if (multiplayer(c, depth) && human(c, of_player<int32_t>(c, globals::players_id, city.owner()))) {
 		if (int32_t{city.owner()} == screen_player(c))
-			method_at(c, depth, civ3_mp_send_city_owner, globals::mp_object, {u32(city.id()), u32(screen_player(c))});
+			direct_at<net::send_city_owner>(c, depth, the_mp_object(c), city.id(), screen_player(c));
 	} else {
 		direct_at<cities::set_default_governor>(c, depth, city);
 	}

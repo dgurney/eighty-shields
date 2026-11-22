@@ -537,6 +537,71 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x65 (0x00475b43), past the switch's range check (0x65 - 9 > 0x4b at 0x00475b7f), so the jump is always taken",
     },
     Unreachable {
+        name: "mp_send_attack",
+        blocks: &[0x00475C65, 0x00475C74],
+        reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x66 (0x00475c2c), past the switch's range check (0x66 - 9 > 0x4b at 0x00475c60), so the jump is always taken",
+    },
+    Unreachable {
+        name: "mp_send_diplomacy",
+        blocks: &[0x004756B5, 0x004756C4],
+        reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x60 (0x0047567c), past the switch's range check (0x60 - 9 > 0x4b at 0x004756b0), so the jump is always taken",
+    },
+    Unreachable {
+        name: "mp_send_end_deal_item",
+        blocks: &[0x00475D4D, 0x00475D5C],
+        reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x67 (0x00475d0c), past the switch's range check (0x67 - 9 > 0x4b at 0x00475d48), so the jump is always taken",
+    },
+    Unreachable {
+        name: "mp_send_landmass_rally",
+        blocks: &[0x00475FAD, 0x00475FBC],
+        reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x71 (0x00475f7c), past the switch's range check (0x71 - 9 > 0x4b at 0x00475fa4), so the jump is always taken",
+    },
+    Unreachable {
+        name: "mp_send_pillage",
+        blocks: &[0x0047579D, 0x004757AC],
+        reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x61 (0x0047575c), past the switch's range check (0x61 - 9 > 0x4b at 0x00475798), so the jump is always taken",
+    },
+    Unreachable {
+        name: "mp_send_rebase",
+        blocks: &[0x00476145, 0x00476154],
+        reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x73 (0x0047611c), past the switch's range check (0x73 - 9 > 0x4b at 0x00476140), so the jump is always taken",
+    },
+    Unreachable {
+        name: "mp_send_research",
+        blocks: &[0x004753C8, 0x004753D7],
+        reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x5b (0x004753a3), past the switch's range check (0x5b - 9 > 0x4b at 0x004753c3), so the jump is always taken",
+    },
+    Unreachable {
+        name: "mp_send_drop_player",
+        blocks: &[0x00475E30, 0x00475E3F],
+        reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x68 (0x00475e07), past the switch's range check (0x68 - 9 > 0x4b at 0x00475e2b), so the jump is always taken",
+    },
+    Unreachable {
+        name: "mp_send_unit_status",
+        blocks: &[0x00475A95, 0x00475AA4],
+        reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x64 (0x00475a6c), past the switch's range check (0x64 - 9 > 0x4b at 0x00475a90), so the jump is always taken",
+    },
+    Unreachable {
+        name: "mp_send_wake_transported",
+        blocks: &[0x004751AD, 0x004751BC],
+        reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x57 (0x0047518c), past the switch's range check (0x57 - 9 > 0x4b at 0x004751a8), so the jump is always taken",
+    },
+    Unreachable {
+        name: "mp_send_check_elimination",
+        blocks: &[0x004755E4, 0x004755F3],
+        reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x5f (0x004755c7), past the switch's range check (0x5f - 9 > 0x4b at 0x004755df), so the jump is always taken",
+    },
+    Unreachable {
+        name: "mp_send_teleport",
+        blocks: &[0x00471C9A, 0x00471CF1, 0x00471D00],
+        reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x6e (0x00471c64 and 0x00471cb8), past the switch's range check (0x6e - 9 > 0x4b at 0x00471c8c and 0x00471cd8), so the jump is always taken",
+    },
+    Unreachable {
+        name: "mp_send_unit_experience",
+        blocks: &[0x004759CA, 0x004759D9],
+        reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x63 (0x0047599b), past the switch's range check (0x63 - 9 > 0x4b at 0x004759c0), so the jump is always taken",
+    },
+    Unreachable {
         name: "mp_send_palace",
         blocks: &[0x004758AF, 0x004758BE],
         reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x62 (0x00475844), past the switch's range check (0x62 - 9 > 0x4b at 0x004758aa), so the jump is always taken",

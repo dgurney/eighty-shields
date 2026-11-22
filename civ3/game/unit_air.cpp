@@ -25,6 +25,8 @@
 #include "civ3/game/sight.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/mp_queries.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"
 
@@ -55,12 +57,6 @@ CIV3_HAND_WRITTEN(int_vector_resize);
 CIV3_HAND_WRITTEN(int_vector_size);
 CIV3_HAND_WRITTEN(int_vector_at);
 CIV3_HAND_WRITTEN(vector_out_of_range);
-CIV3_RECOMPILED(mp_despawn);
-CIV3_RECOMPILED(mp_send_unit_action);
-CIV3_RECOMPILED(mp_send_rebase);
-CIV3_RECOMPILED(mp_send_interception);
-CIV3_RECOMPILED(mp_send_unit_moved);
-CIV3_RECOMPILED(mp_unit_busy);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(unit_set_state);
@@ -191,8 +187,8 @@ bool sends_for(Cpu& c, uint32_t depth, const Unit& u) {
 	return host(c, depth) && !human(c, u.owner());
 }
 void unit_action(Cpu& c, uint32_t depth, const Unit& u, uint32_t kind, int32_t x, int32_t y) {
-	civ3::method_at(c, depth, civ3_mp_send_unit_action, civ3::globals::mp_object,
-	                {u32(u.id()), 0, none, 0, kind, u32(x), u32(y), 0, none});
+	civ3::direct_at<civ3::net::send_unit_action>(c, depth, civ3::the_mp_object(c), u.id(), 0, none, 0, kind, x, y, 0,
+	                                             none);
 }
 // The game's debug bit of showing others' fights, which a network game
 // clears first.
@@ -270,11 +266,11 @@ int32_t disembark_passengers(rc::Cpu& c, Unit t, int32_t x, int32_t y) {
 				const Unit v = find_unit(units, id);
 				if (!v || v.container() != t.id()) continue;
 				if (multiplayer(c, depth) &&
-				    static_cast<uint8_t>(method_at(c, depth, civ3_mp_unit_busy, globals::mp_object, {u32(v.id())})))
+				    static_cast<uint8_t>(direct_at<net::unit_busy>(c, depth, the_mp_object(c), v.id())))
 					stop = true;
 				else
 					method_at(c, depth, civ3_unit_disembark, v.addr, {u32(x), u32(y)});
-				if (multiplayer(c, depth)) method_at(c, depth, civ3_mp_send_unit_moved, globals::mp_object, {v.addr, 0});
+				if (multiplayer(c, depth)) direct_at<net::send_unit_moved>(c, depth, the_mp_object(c), v, 0);
 			}
 		}
 	};
@@ -399,7 +395,7 @@ void land_airdrop(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	const auto fail = [&] {
 		if (u.owner() == screen_player(c)) message(globals::str_airdrop_failed);
 		if (multiplayer(c, depth))
-			method_at(c, depth, civ3_mp_despawn, globals::mp_object, {u32(u.id()), 0, 1, 0, 0, 0});
+			direct_at<net::despawn>(c, depth, the_mp_object(c), u.id(), 0, 1, 0, 0, 0);
 		else
 			method_at(c, depth, civ3_unit_despawn, u.addr, {0, 1, 0, 0, 0, 0, 0});
 	};
@@ -451,7 +447,7 @@ void rebase(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	if (!carrier) return;
 	if (multiplayer(c, depth)) {
 		if (u.owner() != screen_player(c) && (human(c, u.owner()) || !host(c, depth))) return;
-		method_at(c, depth, civ3_mp_send_rebase, globals::mp_object, {u32(u.id()), u32(carrier.id())});
+		direct_at<net::send_rebase>(c, depth, the_mp_object(c), u.id(), carrier.id());
 		return;
 	}
 	u.container() = carrier.id();
@@ -568,7 +564,7 @@ bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		if (u.owner() == screen_player(c))
 			method_at(c, depth, civ3_main_screen_map_message, globals::main_screen, {u32(x), u32(y), key, 0});
 		if (multiplayer(c, depth))
-			method_at(c, depth, civ3_mp_despawn, globals::mp_object, {u32(u.id()), 0, 0, 1, 0, 0});
+			direct_at<net::despawn>(c, depth, the_mp_object(c), u.id(), 0, 0, 1, 0, 0);
 		else
 			method_at(c, depth, civ3_unit_despawn, u.addr, {0, 0, 1, 0, 0, 0, 0});
 		return true;
@@ -649,8 +645,7 @@ bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		method_at(c, depth, civ3_unit_set_state, v.addr, {0});
 		if (multiplayer(c, depth)) {
 			if (sends_for(c, depth, u))
-				method_at(c, depth, civ3_mp_send_interception, globals::mp_object,
-				          {u32(v.id()), u32(u.id()), u32(x), u32(y)});
+				direct_at<net::send_interception>(c, depth, the_mp_object(c), v.id(), u.id(), x, y);
 			return true;
 		}
 		direct_at<fighter::air_combat>(c, depth, the_fighter(c), v, u, x, y);

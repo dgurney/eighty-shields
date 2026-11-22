@@ -1,5 +1,6 @@
 // The city governor's dialog (civ3/include/civ3/ui/governor.h).
 
+#include "civ3/net/senders.h"
 #include "civ3/ui/governor.h"
 
 #include <cstring>
@@ -55,7 +56,6 @@ CIV3_HAND_WRITTEN(picker_destruct);
 CIV3_HAND_WRITTEN(picker_close);
 CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(close_popups);
-CIV3_RECOMPILED(mp_send_governor);
 
 namespace civ3::ui {
 
@@ -160,8 +160,7 @@ void finish(rc::Cpu& c, Governor self, bool apply) {
 	if (static_cast<uint8_t>(call(c, civ3_is_multiplayer))) {
 		// A network game's settings go to the host, which applies them.
 		if (apply)
-			call_method(c, civ3_mp_send_governor, globals::mp_object,
-			            {u32(self.city()), u32(player), general, production});
+			direct<net::send_governor>(c, the_mp_object(c), self.city(), player, general, production);
 	} else if (apply) {
 		direct<governor_apply>(c, self, self.city().get(), player, gaddr<int32_t>(general), gaddr<int32_t>(production));
 	}

@@ -30,6 +30,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/city_draw.h"
 #include "civ3/ui/city_form.h"
@@ -56,8 +57,6 @@ CIV3_HAND_WRITTEN(surface_set_style0);
 CIV3_HAND_WRITTEN(surface_draw_text_centered_in);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(city_queue_set);
-CIV3_RECOMPILED(mp_send_queue_set);
-CIV3_RECOMPILED(mp_send_production);
 CIV3_HAND_WRITTEN(citizen_set_tip);
 CIV3_HAND_WRITTEN(sort_by_values);
 CIV3_HAND_WRITTEN(popup_clear_choices);
@@ -332,8 +331,7 @@ void city_form_queue_set(rc::Cpu& c, CityForm self, int32_t type, int32_t id, in
 	// (city_form_queue_changed).
 	if (multiplayer(c)) {
 		const int32_t selected = list_part(self.queue_list()).selected();
-		call_method(c, civ3_mp_send_queue_set, globals::mp_object,
-		            {city.addr, u32(type), u32(id), u32(row), add, u32(selected)});
+		direct<net::send_queue_set>(c, the_mp_object(c), city, type, id, row, add, selected);
 		return;
 	}
 	call_virtual(c, queue_list_form(self).addr, Window::close);
@@ -432,7 +430,7 @@ void city_form_choose_order(rc::Cpu& c, CityForm self, int32_t id) {
 	// An improvement the city has queued or builds is not chosen again.
 	if (chosen_type(self) == City::improvement && queued_or_built(City(c, self.city()), id)) return;
 	if (multiplayer(c)) {
-		call_method(c, civ3_mp_send_production, globals::mp_object, {self.city(), chosen_type(self), u32(id)});
+		direct<net::send_production>(c, the_mp_object(c), City(c, self.city()), chosen_type(self), id);
 		self.adding_to_queue() = 0;
 		return;
 	}

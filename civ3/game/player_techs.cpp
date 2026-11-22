@@ -29,6 +29,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/era_splash.h"
 #include "civ3/ui/popup.h"
@@ -54,8 +55,6 @@ CIV3_HAND_WRITTEN(trade_net_recompute_resources);
 CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_HAND_WRITTEN(replay_add);
-CIV3_RECOMPILED(mp_unlock_technology);
-CIV3_RECOMPILED(mp_send_research);
 CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_HAND_WRITTEN(espionage_screen_open);
 CIV3_HAND_WRITTEN(city_upgrade_type);
@@ -185,8 +184,8 @@ Tile tile_at(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 // A tech to a player, by the network in a network game but for `local`.
 void give(Cpu& c, uint32_t depth, const Player& p, int32_t t, uint32_t researched, uint32_t silent, uint32_t era_check, bool local) {
 	if (multiplayer(c, depth) && !local)
-		civ3::method_at(c, depth, civ3_mp_unlock_technology, civ3::globals::mp_object,
-		                {u32(p.id()), u32(t), researched, silent, era_check});
+		civ3::direct_at<civ3::net::unlock_technology>(c, depth, civ3::the_mp_object(c), p.id(), t, researched, silent,
+		                                              era_check);
 	else
 		civ3::direct_at<civ3::players::unlock_technology>(c, depth, p, t, researched, silent, era_check);
 }
@@ -312,7 +311,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 			p.research_turns() = 0;
 		}
 		if (multiplayer(c, inner) && p.id() == screen_player(c))
-			method_at(c, inner, civ3_mp_send_research, globals::mp_object, {u32(p.research())});
+			direct_at<net::send_research>(c, inner, the_mp_object(c), p.research());
 	}
 	// What the screen's player hears of, but while the diplomacy screen is
 	// open.

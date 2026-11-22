@@ -181,7 +181,12 @@ fn game_stubs_0_0(t: &mut Tables) {
     // of the choices added to its list since it was made, or with none (the
     // choices of its text's, or a message) one of the first three, or -1 for
     // none (cancelled). The choices are then the next popup's to add.
-    t.game("popup_show", g(2, rl(&["push edx", "mov edx, eax", "and edx, 3", "mov dword ptr [ecx+0x1fd8], edx",
+    // A line a world gives for the popup's field (POPUP_ENTERED) is copied into it first.
+    t.game("popup_show", g(2, rl(&["push esi", "push edi", "push eax", &format!("mov esi, dword ptr [{POPUP_ENTERED:#x}]"),
+        "test esi, esi", "jz 72f", &format!("mov edi, dword ptr [{:#x}]", POPUP_ENTERED + 4), "71:", "mov al, byte ptr [esi]",
+        "mov byte ptr [edi], al", "inc esi", "inc edi", "test al, al", "jnz 71b", &format!("mov dword ptr [{POPUP_ENTERED:#x}], 0"),
+        "72:", "pop eax", "pop edi", "pop esi",
+        "push edx", "mov edx, eax", "and edx, 3", "mov dword ptr [ecx+0x1fd8], edx",
         "push ecx", &format!("lea edx, [ecx+{POPUP_CHOICES_AT:#x}]"),
         &format!("cmp edx, dword ptr [{POPUP_CHOICES_LIST:#x}]"), "je 6f",
         &format!("mov dword ptr [{SLOT_POPUP_CHOICES:#x}], 0"), "6:",
@@ -445,7 +450,7 @@ fn game_stubs_0_2(t: &mut Tables) {
     // And what the zone of control plays and sends (civ3/game/zone_of_control.cpp):
     // a sound and a network game's message of a unit's animation.
     t.game("play_sound_effect", g(1, rl(&["ret"])).game());
-    t.game("mp_send_unit_animation", g(0xa, rl(&["ret 40"])).this().game());
+    t.game("mp_queue_animation", g(0xa, rl(&["ret 40"])).this().game());
     // And what the battle calls (civ3/game/fight.cpp): the units' animations,
     // those of its start and end, the nearest city (whose distance the
     // globals give), the network game's messages, and the Surface it
@@ -649,7 +654,13 @@ fn game_stubs_0_3(t: &mut Tables) {
     t.game("unit_add_to_army", g(1, rl(&["ret 4"])).this().game());
     t.game("mp_send_leave_group", g(1, rl(&["ret 4"])).this().game());
     t.game("mp_send_war", g(2, rl(&["ret 8"])).this().game());
-    t.game("unit_id_list_append", g(1, rl(&["ret 4"])).this().game());
+    t.game("unit_id_list_append", g(1, rl(&["push edx", &format!("mov edx, dword ptr [{APPEND_ROOM:#x}]"), "test edx, edx",
+        "jz 79f", &format!("cmp edx, dword ptr [{:#x}]", APPEND_ROOM + 4), "jae 79f", "lea eax, [edx+0x10]",
+        &format!("mov dword ptr [{APPEND_ROOM:#x}], eax"), &format!("mov eax, dword ptr [{:#x}]", APPEND_ROOM + 8),
+        "mov dword ptr [edx], eax", "mov eax, dword ptr [esp+8]", "mov dword ptr [edx+4], eax", "mov dword ptr [edx+8], 0",
+        "mov eax, dword ptr [ecx+0xc]", "mov dword ptr [edx+0xc], eax", "test eax, eax", "jz 77f", "mov dword ptr [eax+8], edx",
+        "jmp 78f", "77:", "mov dword ptr [ecx+8], edx", "78:", "mov dword ptr [ecx+0xc], edx", "mov eax, dword ptr [ecx+4]",
+        "inc eax", "mov dword ptr [ecx+4], eax", "79:", "pop edx", "ret 4"])).this().game());
     t.game("mp_send_attack", g(4, rl(&["ret 16"])).this().game());
 }
 

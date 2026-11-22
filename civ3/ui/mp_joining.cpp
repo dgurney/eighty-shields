@@ -16,6 +16,7 @@
 #include "civ3/net/mp_connect.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/net/setup_resets.h"
 
 CIV3_HAND_WRITTEN(surface_draw_sprite_frame);
 CIV3_HAND_WRITTEN(surface_draw_wrapped_at);
@@ -31,7 +32,6 @@ CIV3_HAND_WRITTEN(sprite_copy_surface);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(atexit);
-CIV3_RECOMPILED(mp_player_records_clear);
 CIV3_RECOMPILED(mp_join_listed);
 CIV3_RECOMPILED(mp_join_ip_number);
 CIV3_RECOMPILED(mp_connect_poll);
@@ -145,7 +145,7 @@ void mp_joining_setup(rc::Cpu& c, MpJoining self) {
 }
 
 uint8_t mp_joining_run_listed(rc::Cpu& c, MpJoining self, gaddr<const char> player, int32_t game) {
-	call_method(c, civ3_mp_player_records_clear, globals::mp_session);
+	direct<net::player_records_clear>(c, net::the_mp_session(c));
 	self.connect() = static_cast<int32_t>(call(c, civ3_mp_join_listed, {player.addr, u32(game), 0}));
 	direct<mp_joining_setup>(c, self);
 	open_and_run(c, 0, self);
@@ -153,7 +153,7 @@ uint8_t mp_joining_run_listed(rc::Cpu& c, MpJoining self, gaddr<const char> play
 }
 
 uint8_t mp_joining_run_address(rc::Cpu& c, MpJoining self, gaddr<const char> player, uint32_t ip) {
-	call_method(c, civ3_mp_player_records_clear, globals::mp_session);
+	direct<net::player_records_clear>(c, net::the_mp_session(c));
 	self.connect() = static_cast<int32_t>(call(c, civ3_mp_join_ip_number, {player.addr, ip, 0, u32(self.attempts())}));
 	++self.attempts();
 	direct<mp_joining_setup>(c, self);

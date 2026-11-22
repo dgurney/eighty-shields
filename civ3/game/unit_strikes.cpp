@@ -6,6 +6,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 
 #include <algorithm>
@@ -24,9 +25,6 @@ CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(map_direction);
 CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_HAND_WRITTEN(unit_attack_tile);
-CIV3_RECOMPILED(mp_send_air_bombard);
-CIV3_RECOMPILED(mp_send_missile_tile);
-CIV3_RECOMPILED(mp_send_missile_bombard);
 CIV3_HAND_WRITTEN(unit_disembark);
 CIV3_HAND_WRITTEN(unit_despawn);
 
@@ -136,7 +134,7 @@ int32_t bombard_direction(Cpu& c, Unit u, int32_t x, int32_t y) {
 			direct<animate_strike>(c, u, x, y);
 		if (multiplayer(c)) {
 			if (static_cast<uint8_t>(call(c, civ3_is_multiplayer_host)))
-				call_method(c, civ3_mp_send_air_bombard, globals::mp_object, {u32(u.id()), u32(x), u32(y), u32(direction)});
+				direct<net::send_air_bombard>(c, the_mp_object(c), u.id(), x, y, direction);
 			u.network_ready() = 0;
 			return -1;
 		}
@@ -191,9 +189,9 @@ void cruise_missile(Cpu& c, Unit u, int32_t x, int32_t y) {
 		direct<animate_cruise_missile>(c, u, x, y);
 	if (multiplayer(c)) {
 		if (empty)
-			call_method(c, civ3_mp_send_missile_tile, globals::mp_object, {u32(u.id()), u32(x), u32(y)});
+			direct<net::send_missile_tile>(c, the_mp_object(c), u.id(), x, y);
 		else
-			call_method(c, civ3_mp_send_missile_bombard, globals::mp_object, {u32(u.id()), u32(direction)});
+			direct<net::send_missile_bombard>(c, the_mp_object(c), u.id(), direction);
 	} else if (empty) {
 		call_method(c, civ3_unit_attack_tile, u.addr, {u32(x), u32(y), 1});
 		call_method(c, civ3_unit_despawn, u.addr, {0, 0, 0, 0, 0, 0, 0});

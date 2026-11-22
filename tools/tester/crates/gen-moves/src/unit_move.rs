@@ -705,8 +705,8 @@ fn mp_animations_object(cx: &mut Cx, _edge: Option<usize>) -> R<i64> {
     let q = query(cx.ctx);
     let ids: Vec<i64> = q.ids.iter().map(|(_, id)| *id).collect();
     let gone = ids.iter().copied().max().unwrap_or(0) + 1;
-    // At most 3, past the game's first steps (3) or not: an action 0's end past them sends the unit's whole state
-    // (mp_send_unit_state, 0x0046c470), whose message of 0x14c bytes carries bytes its sender never sets, which the
+    // At most 3, past the game's first steps (3) or not: an action 0's end past them sends the unit's founding
+    // (mp_send_build_city, called at 0x0046c470), whose message of 0x14c bytes carries bytes its sender never sets, which the
     // call log would record from the frames' fill (the sender's to account for, issue #237).
     cx.st.write32(base + STEPS_SINCE_RESET, cx.rng.choice(&[0, 2, 3]));
     cx.st.write32(base + ATTACK_COUNT, if cx.rng.random() < 0.7 { 0 } else { cx.rng.randrange(1, 4) });

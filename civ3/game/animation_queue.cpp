@@ -47,8 +47,8 @@ void put(rc::Cpu& c, const Array a, uint32_t i, uint32_t v) {
 
 } // namespace
 
-void queue_animation(rc::Cpu& c, int32_t unit, int32_t kind, int32_t player, uint32_t now, uint32_t apart, uint32_t by,
-                     uint32_t facing, uint8_t flag_b_value) {
+void queue_entry(rc::Cpu& c, int32_t unit, int32_t kind, int32_t player, uint8_t flag_b_value, uint32_t apart, uint32_t by,
+                 uint32_t facing, uint8_t flag_c, uint32_t now, uint32_t last) {
 	uint32_t count = 0;
 	for (uint32_t i = 0; i < entries; ++i)
 		if (rc::rd32(c.mem, at(times, i, 4))) count = i + 1;
@@ -59,11 +59,16 @@ void queue_animation(rc::Cpu& c, int32_t unit, int32_t kind, int32_t player, uin
 			for (const Array a : moved) move_up(c, a, j);
 	}
 	const uint32_t values[] = {static_cast<uint32_t>(unit), static_cast<uint32_t>(kind), static_cast<uint32_t>(player),
-	                           0, flag_b_value, by, facing, 0, now, ~0u};
+	                           0, flag_b_value, by, facing, flag_c, now, last};
 	for (size_t k = 0; k < std::size(moved); ++k) {
 		put(c, moved[k], i, values[k]);
 		if (moved[k].offset == flag_b) rc::wr32(c.mem, at(unmoved, i, 4), apart);
 	}
+}
+
+void queue_animation(rc::Cpu& c, int32_t unit, int32_t kind, int32_t player, uint32_t now, uint32_t apart, uint32_t by,
+                     uint32_t facing, uint8_t flag_b_value) {
+	queue_entry(c, unit, kind, player, flag_b_value, apart, by, facing, 0, now, ~0u);
 }
 
 // The original looks for the next free entry from the one after, as far as
@@ -93,6 +98,41 @@ bool move_queued(const rc::Cpu& c, int32_t unit) {
 	for (uint32_t i = 0; i < entries; ++i)
 		if (rc::rd32(c.mem, at(moves[0].offset, i, 4)) == static_cast<uint32_t>(unit)) return true;
 	return false;
+}
+
+void reset_queues(rc::Cpu& c) {
+	rc::wr8(c.mem, civ3::globals::mp_object + move_changed, 0);
+	// The other byte array, at 0x42268, which nothing here reads.
+	constexpr uint32_t bytes_42268 = 0x42268;
+	const uint32_t none = ~0u;
+	const uint32_t words[][2] = {{0x4268, none},   {0xc268, 0},       {0x14268, none},   {unmoved, none},
+	                             {0x28268, none},  {0x30268, none},   {times, 0},        {0x44268, none},
+	                             {0x4c268, none},  {0x54268, none},   {0x5c268, 0},      {move_times, 0}};
+	const uint32_t bytes[] = {started, bytes_42268, 0x1c268, flag_b, 0x38268, 0x64268, 0x66268, 0x68268};
+	for (uint32_t i = 0; i < entries; ++i) {
+		for (const auto& [offset, v] : words) rc::wr32(c.mem, at(offset, i, 4), v);
+		for (const uint32_t offset : bytes) rc::wr8(c.mem, at(offset, i, 1), 0);
+	}
+}
+
+void forget_unit(rc::Cpu& c, int32_t unit) {
+	const uint32_t id = static_cast<uint32_t>(unit);
+	for (uint32_t i = 0; i < entries; ++i) {
+		if (rc::rd32(c.mem, at(moved[0].offset, i, 4)) == id) {
+			// The animation's entry emptied but for its started byte, its
+			// byte at 0x38268 and its last dword.
+			const uint32_t cleared[][2] = {{0x4268, ~0u},   {0xc268, 0},     {0x14268, ~0u},  {unmoved, ~0u},
+			                               {0x28268, ~0u}, {0x30268, ~0u}, {times, 0}};
+			for (const auto& [offset, v] : cleared) rc::wr32(c.mem, at(offset, i, 4), v);
+			rc::wr8(c.mem, at(0x1c268, i, 1), 0);
+			rc::wr8(c.mem, at(flag_b, i, 1), 0);
+		}
+		if (rc::rd32(c.mem, at(moves[0].offset, i, 4)) == id) {
+			const uint32_t cleared[][2] = {{0x44268, ~0u}, {0x4c268, ~0u}, {0x54268, ~0u}, {0x5c268, 0}, {move_times, 0}};
+			for (const auto& [offset, v] : cleared) rc::wr32(c.mem, at(offset, i, 4), v);
+			for (const uint32_t offset : {0x64268u, 0x66268u, 0x68268u}) rc::wr8(c.mem, at(offset, i, 1), 0);
+		}
+	}
 }
 
 bool animation_queued(const rc::Cpu& c, int32_t unit) {

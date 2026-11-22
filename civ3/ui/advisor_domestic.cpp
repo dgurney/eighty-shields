@@ -2,6 +2,7 @@
 
 #include "platform/input.h"
 #include "platform/timer.h"
+#include "civ3/net/senders.h"
 #include "civ3/ui/advisor_domestic.h"
 
 #include "civ3/crt/runtime.h"
@@ -39,7 +40,6 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(scroll_bar_set_position);
 CIV3_HAND_WRITTEN(scroll_bar_set_range);
 CIV3_HAND_WRITTEN(button_set_tooltip);
-CIV3_RECOMPILED(mp_send_rate_change);
 CIV3_HAND_WRITTEN(player_gnp);
 CIV3_HAND_WRITTEN(player_total_income);
 CIV3_HAND_WRITTEN(player_research_name);
@@ -1302,7 +1302,7 @@ void set_rate(rc::Cpu& c, Form self, int32_t delta, bool science) {
 	if (delta < 1) {
 		const int32_t down = -delta != now && now <= -delta ? now : -delta;
 		if (network) {
-			method_at(c, depth, civ3_mp_send_rate_change, globals::mp_object, {u32(-down), science});
+			direct_at<net::send_rate_change>(c, depth, the_mp_object(c), -down, science);
 		} else {
 			rate() = rate() - down;
 			economy();
@@ -1313,7 +1313,7 @@ void set_rate(rc::Cpu& c, Form self, int32_t delta, bool science) {
 	} else {
 		if (cap < now + delta) delta = cap - now;
 		if (network) {
-			method_at(c, depth, civ3_mp_send_rate_change, globals::mp_object, {u32(delta), science});
+			direct_at<net::send_rate_change>(c, depth, the_mp_object(c), delta, science);
 		} else {
 			rate() = rate() + delta;
 			economy();

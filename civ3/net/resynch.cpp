@@ -6,10 +6,10 @@
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/game/save.h"
+#include "civ3/net/mp_screens.h"
 #include "civ3/net/session.h"
 #include "civ3/ui/map_view.h"
 
-CIV3_RECOMPILED(mp_pump);
 
 namespace civ3::net {
 
@@ -63,7 +63,7 @@ void mp_restart(rc::Cpu& c, MpObject self) {
 	self.clock() = 0;
 	self.unknown_2128() = 0;
 	self.unknown_213f() = 0;
-	self.unknown_28() = 0;
+	self.game_type() = 0;
 	self.unknown_2c() = 0;
 	Field<uint8_t>(c.mem, globals::game_end_running) = 0;
 	// The pending deal and its lists.
@@ -83,7 +83,7 @@ void mp_restart(rc::Cpu& c, MpObject self) {
 		self.draws()[k] = -1;
 		self.go_replied_at()[k] = 0;
 	}
-	guest_fill(c, globals::mp_unknown_bytes, 0, 0x200);
+	guest_fill(c, globals::mp_tech_flags, 0, 0x200);
 	guest_fill(c, globals::mp_city_flags, 1, 0x200);
 	Field<uint8_t>(c.mem, self.addr + move_changed) = 0;
 	for (const Fill& f : queues) guest_fill(c, self.addr + f.at, f.byte, f.size * queue);
@@ -120,7 +120,7 @@ void apply_resynch(rc::Cpu& c, MpObject self, ResynchMessage message) {
 	direct_at<crt::fwrite>(c, temp_at, gaddr<const void>(message.data().addr), 1u, message.head().size() - head_size,
 	                       stream);
 	direct_at<crt::fclose>(c, temp_at, stream);
-	method_at(c, temp_at, civ3_mp_pump, self.addr);
+	direct_at<pump>(c, temp_at, self);
 	direct_at<mp_restart>(c, temp_at, self);
 	direct_at<save::load_game_dialog>(c, temp_at, gaddr<char>(save.addr));
 	self.resynching() = 0;

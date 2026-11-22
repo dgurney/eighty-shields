@@ -22,14 +22,13 @@
 #include "civ3/ui/advisor_espionage.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/popup.h"
+#include "civ3/net/mp_screens.h"
 
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(text_param_link);
 CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_HAND_WRITTEN(popup_picture_set);
-CIV3_RECOMPILED(screens_free);
-CIV3_RECOMPILED(mp_un_election);
 
 namespace civ3::net {
 
@@ -41,7 +40,6 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 constexpr uint32_t none = 0xffffffffu;
 constexpr uint32_t depth = 0x272c, popup_at = 0x26c0, message_at = 0x2700;
 
-int32_t screen_player(const rc::Cpu& c) { return static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player)); }
 
 // How the function's end inlines the game popup's destructor
 // (0x0046de6c..0x0046e24e): the choices' members whole and both name lists with their bases (four clears),
@@ -339,7 +337,7 @@ void Shower::show_un_vote() {
 	c.ecx = popup.addr;
 	call_indirect_at(c, depth, rc::rd32(c.mem, globals::popup_vtable + Popup::text_slot),
 	                 {globals::script_path, globals::str_diplo_victory_vote_option, none, 0, 0, 0});
-	if (show() == 0) method_at(c, depth, civ3_mp_un_election, self.addr);
+	if (show() == 0) direct_at<un_election>(c, depth, self);
 	self.unknown_213f() = 0;
 }
 
@@ -380,7 +378,7 @@ void Shower::show_convert_city(bool wonder, City city) {
 
 void show_deferred_popup(rc::Cpu& c, MpObject self) {
 	if (self.unknown_2128()) return;
-	if (!(method_at(c, depth, civ3_screens_free, self.addr, {1, 1}) & 0xff)) return;
+	if (!direct_at<screens_free>(c, depth, self, true, true)) return;
 	self.unknown_2128() = 1;
 	if (!self.deferred_popup()) {
 		self.deferred_popup() = 0;

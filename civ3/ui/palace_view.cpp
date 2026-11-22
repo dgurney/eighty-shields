@@ -51,7 +51,6 @@ CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(palace_view_destruct);
 CIV3_HAND_WRITTEN(palace_view_delete);
-CIV3_RECOMPILED(mp_message_make);
 CIV3_RECOMPILED(mp_message_send);
 
 namespace civ3::ui {
@@ -441,7 +440,7 @@ void mp_send_palace(rc::Cpu& c, MpObject self, int32_t player, uint32_t achievem
 	// Its local that the original passes on: the message.
 	constexpr uint32_t depth = sizeof(PalaceMessageLayout);
 	const PalaceMessage message(c, c.esp - depth);
-	method_at(c, depth, civ3_mp_message_make, message.addr, {PalaceMessage::kind, depth, 0, 0});
+	direct_at<net::message_make>(c, depth, net::MessageHead(c, message.addr), PalaceMessage::kind, depth, 0u, int32_t{net::to_all});
 	guest_copy(c, message.parts().addr, parts.addr, Palace::count * 4);
 	message.achievements() = achievements;
 	message.levels_built() = levels_built;

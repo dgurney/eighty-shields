@@ -35,6 +35,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/net/battles.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
 
@@ -47,10 +48,7 @@ CIV3_HAND_WRITTEN(unit_disembark);
 CIV3_HAND_WRITTEN(unit_disembark_passengers);
 CIV3_HAND_WRITTEN(unit_add_to_army);
 CIV3_HAND_WRITTEN(unit_owner_on_military_map_of);
-CIV3_RECOMPILED(mp_send_leave_group);
-CIV3_RECOMPILED(mp_send_war);
 CIV3_RECOMPILED(unit_id_list_append);
-CIV3_RECOMPILED(mp_send_attack);
 CIV3_HAND_WRITTEN(main_screen_show_tile);
 CIV3_HAND_WRITTEN(main_screen_redraw_explored_tile);
 CIV3_HAND_WRITTEN(main_screen_map_message);
@@ -374,7 +372,7 @@ void set_state(rc::Cpu& c, Unit u, int32_t state) {
 					const auto next = static_cast<int32_t>(
 						method_at(c, depth, civ3_unit_escorters_next, top.escorters().addr, {at, 1}));
 					if (multiplayer(c, depth))
-						method_at(c, depth, civ3_mp_send_leave_group, globals::mp_object, {u32(top.id())});
+						direct_at<net::send_leave_group>(c, depth, the_mp_object(c), top.id());
 					else
 						method_at(c, depth, civ3_unit_leave_group, top.addr);
 					top = next == -1 ? Unit{c, 0} : unit_by_id(c, next);
@@ -472,7 +470,7 @@ bool confirm_war(rc::Cpu& c, Unit u, int32_t player, bool tell) {
 		destruct_popup(c, depth, popup);
 		return false;
 	}
-	if (multiplayer(c, depth)) method_at(c, depth, civ3_mp_send_war, globals::mp_object, {u32(u.owner()), u32(player)});
+	if (multiplayer(c, depth)) direct_at<net::send_war>(c, depth, the_mp_object(c), u.owner(), player);
 	destruct_popup(c, depth, popup);
 	return true;
 }
@@ -561,8 +559,7 @@ int32_t attack(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player, int32_t
 		if (human(c, u.owner()))
 			method_at(c, depth, civ3_unit_id_list_append, globals::mp_attacks, {u32(u.id())});
 		else if (static_cast<uint8_t>(method_at(c, depth, civ3_is_multiplayer_host, globals::mp_host)))
-			method_at(c, depth, civ3_mp_send_attack, globals::mp_object,
-			          {u32(u.id()), u32(u.x()), u32(u.y()), u32(u.unknown_230())});
+			direct_at<net::send_attack>(c, depth, the_mp_object(c), u.id(), u.x(), u.y(), u.unknown_230());
 		if (human(c, u.owner())) direct_at<net::fight_attacks>(c, depth, the_mp_object(c), false);
 		return 1;
 	}

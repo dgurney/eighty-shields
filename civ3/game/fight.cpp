@@ -7,6 +7,8 @@
 // again and again; those read only and are asked where it asks them.
 
 #include "platform/timer.h"
+#include "civ3/net/mp_queries.h"
+#include "civ3/net/senders.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/experience.h"
@@ -36,10 +38,6 @@ CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(message_log_add);
 CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_RECOMPILED(mp_despawn);
-CIV3_RECOMPILED(mp_forget_unit);
-CIV3_RECOMPILED(mp_send_battle);
-CIV3_RECOMPILED(mp_send_defensive_bombard);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(clamp_int);
@@ -279,8 +277,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 			const uint32_t id = Field<uint32_t>(c.mem, globals::players_id + static_cast<uint32_t>(owner) * player_size);
 			if (!(Field<uint32_t>(c.mem, globals::game + offsetof(GameLayout, human_players)) & 1u << (id & 31)) &&
 			    owner == b.def().owner() && static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer_host)))
-				method_at(c, depth, civ3_mp_send_battle, globals::mp_object,
-				          {b.att().addr, static_cast<uint32_t>(direction)});
+				direct_at<net::send_battle>(c, depth, the_mp_object(c), b.att(), static_cast<uint32_t>(direction));
 			b.set_ready(b.att(), true);
 			return end(false);
 		}
@@ -289,8 +286,8 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 
 	b.att().status() = b.att().status() | attacked;
 	if (b.multiplayer()) {
-		method_at(c, depth, civ3_mp_forget_unit, globals::mp_object, {static_cast<uint32_t>(b.att().id().get())});
-		method_at(c, depth, civ3_mp_forget_unit, globals::mp_object, {static_cast<uint32_t>(b.def().id().get())});
+		direct_at<net::forget_unit>(c, depth, the_mp_object(c), b.att().id());
+		direct_at<net::forget_unit>(c, depth, the_mp_object(c), b.def().id());
 	}
 	// The animation the defender returns to: its fortification, or idle. A
 	// sentry keeps its orders, and the original never sets its animation,
@@ -306,8 +303,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 	const Unit bombarder = direct_at<defensive_bombarder>(c, depth, f, b.att(), b.def());
 	if (bombarder && began && !b.att().unknown_244()) {
 		if (b.multiplayer()) {
-			method_at(c, depth, civ3_mp_send_defensive_bombard, globals::mp_object,
-			          {static_cast<uint32_t>(bombarder.id().get()), static_cast<uint32_t>(b.att().id().get())});
+			direct_at<net::send_defensive_bombard>(c, depth, the_mp_object(c), bombarder.id(), b.att().id());
 		} else {
 			if (b.shows()) {
 				b.def().unknown_1dc() = 0;
@@ -451,9 +447,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 				}
 				direct_at<units::score_kill>(c, depth, fighting, defending, true);
 				if (b.multiplayer())
-					method_at(c, depth, civ3_mp_despawn, globals::mp_object,
-					          {static_cast<uint32_t>(b.def().id().get()), static_cast<uint32_t>(b.att().owner().get()), 0,
-					           0, 0, 0});
+					direct_at<net::despawn>(c, depth, the_mp_object(c), b.def().id(), b.att().owner(), 0, 0, 0, 0);
 				else
 					method_at(c, depth, civ3_unit_despawn, b.def().addr,
 					          {static_cast<uint32_t>(b.att().owner().get()), 0, 0, 0, 0, 0, 0});
@@ -526,9 +520,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 				}
 				direct_at<units::score_kill>(c, depth, defending, fighting, false);
 				if (b.multiplayer())
-					method_at(c, depth, civ3_mp_despawn, globals::mp_object,
-					          {static_cast<uint32_t>(b.att().id().get()), static_cast<uint32_t>(b.def().owner().get()), 0,
-					           0, 0, 0});
+					direct_at<net::despawn>(c, depth, the_mp_object(c), b.att().id(), b.def().owner(), 0, 0, 0, 0);
 				else
 					method_at(c, depth, civ3_unit_despawn, b.att().addr,
 					          {static_cast<uint32_t>(b.def().owner().get()), 0, 0, 0, 0, 0, 0});

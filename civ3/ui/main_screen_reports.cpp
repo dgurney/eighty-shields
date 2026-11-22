@@ -10,6 +10,7 @@
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/net/senders.h"
 #include "civ3/ui/popup.h"
 
 #include <string_view>
@@ -19,7 +20,6 @@ CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(city_can_add_specialist);
 CIV3_HAND_WRITTEN(city_restore_order);
-CIV3_RECOMPILED(mp_send_unit_name);
 
 namespace civ3::ui {
 
@@ -134,7 +134,7 @@ void main_screen_name_unit(rc::Cpu& c, MainScreen, Unit u, uint8_t leader) {
 	virtual_at(c, depth, popup, Popup::text_slot, {globals::script_path, key, 0x38, offered, 0x44, 0});
 	if (!method_at(c, depth, civ3_popup_show, popup, {0, 0})) {
 		if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) {
-			method_at(c, depth, civ3_mp_send_unit_name, globals::mp_object, {u32(u.id()), globals::entered_text});
+			direct_at<net::send_unit_name>(c, depth, the_mp_object(c), u.id(), gaddr<const char>(globals::entered_text));
 		} else {
 			uint32_t from = globals::entered_text, to = u.name().addr;
 			for (uint8_t b = 1; b;) rc::wr8(c.mem, to++, b = rc::rd8(c.mem, from++));

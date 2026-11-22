@@ -3,6 +3,7 @@
 // part of one of five styles at a place of the picture (civ3/ui/palace_view.cpp).
 #pragma once
 
+#include "civ3/net/message.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/game/palace.h"
 #include "civ3/native.h"
@@ -32,7 +33,7 @@ struct PalaceMessage : View<PalaceMessage, PalaceMessageLayout> {
 	using View::View;
 	CIV3_FIELDS(head, player, achievements, parts, levels_offered, levels_built, built)
 
-	static constexpr uint32_t kind = 0x62;
+	static constexpr net::MessageKind kind = net::MessageKind::palace;
 };
 
 } // namespace civ3

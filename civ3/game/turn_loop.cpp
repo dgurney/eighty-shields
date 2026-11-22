@@ -29,6 +29,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/game/victory.h"
+#include "civ3/net/mp_screens.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/history_book.h"
@@ -84,7 +85,6 @@ CIV3_HAND_WRITTEN(game_prepare_start);
 CIV3_HAND_WRITTEN(game_start_single);
 CIV3_HAND_WRITTEN(timer_set);
 CIV3_HAND_WRITTEN(advisor_close);
-CIV3_RECOMPILED(mp_run_game);
 CIV3_RECOMPILED(mp_host_end);
 CIV3_HAND_WRITTEN(pump_messages_idle);
 CIV3_HAND_WRITTEN(window_close);
@@ -721,7 +721,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 		          {civ3::entries::main_screen_timer_tick, globals::main_screen, 30000, 5});
 		call_at(c, depth, civ3_advisor_close);
 		if (multiplayer(c, depth)) {
-			method_at(c, depth, civ3_mp_run_game, globals::mp_object);
+			direct_at<net::run_game>(c, depth, the_mp_object(c));
 			if (multiplayer(c, depth)) method_at(c, depth, civ3_mp_host_end, globals::mp_host);
 		} else {
 			while (!quit) {

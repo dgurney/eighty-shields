@@ -15,6 +15,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/mp_queries.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(operator_new);
@@ -28,7 +29,6 @@ CIV3_HAND_WRITTEN(unit_animation_path);
 CIV3_HAND_WRITTEN(unit_art_load_animation);
 CIV3_HAND_WRITTEN(animation_set_position);
 CIV3_HAND_WRITTEN(animation_hold_position);
-CIV3_RECOMPILED(mp_forget_unit);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace {
@@ -342,7 +342,7 @@ Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_
 	}
 	direct_at<units::move>(c, depth, u, x, y);
 	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)))
-		method_at(c, depth, civ3_mp_forget_unit, globals::mp_object, {u32(u.id())});
+		direct_at<net::forget_unit>(c, depth, the_mp_object(c), u.id());
 	civ3::platform_at<platform::input::set_cursor>(c, depth, cursor);
 	return u;
 }

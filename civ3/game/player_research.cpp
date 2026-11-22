@@ -21,12 +21,11 @@
 #include "civ3/game/labels.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"
 
 CIV3_HAND_WRITTEN(city_specialist_commerce);
-CIV3_RECOMPILED(mp_unlock_technology);
-CIV3_RECOMPILED(mp_send_research);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(advisor_close);
 CIV3_HAND_WRITTEN(government_leader_title);
@@ -332,7 +331,7 @@ void advance_research(rc::Cpu& c, Player p) {
 			if (t == -1) t = static_cast<int32_t>(call_virtual(c, p.addr, Player::choose_research, {1}));
 			if (t != -1) {
 				if (multiplayer(c))
-					call_method(c, civ3_mp_unlock_technology, globals::mp_object, {u32(p.id()), u32(t), 1, 1, 1});
+					direct<net::unlock_technology>(c, the_mp_object(c), p.id(), t, 1, 1, 1);
 				else
 					direct<unlock_technology>(c, p, t, 1, 1, 1);
 			}
@@ -347,7 +346,7 @@ void advance_research(rc::Cpu& c, Player p) {
 		p.research_turns() = 0;
 	}
 	if (multiplayer(c) && p.id() == Field<int32_t>(c.mem, globals::screen_player))
-		call_method(c, civ3_mp_send_research, globals::mp_object, {u32(p.research())});
+		direct<net::send_research>(c, the_mp_object(c), p.research());
 }
 
 // With the Great Library, each tech of its era or before that it lacks and
@@ -383,8 +382,7 @@ void update_great_library(rc::Cpu& c, Player p) {
 			p.unknown_f0() = t;
 		}
 		if (multiplayer(c))
-			call_method(c, civ3_mp_unlock_technology, globals::mp_object,
-			            {u32(p.id()), u32(t), 0, p.research() == t ? 1u : 0u, 1});
+			direct<net::unlock_technology>(c, the_mp_object(c), p.id(), t, 0, p.research() == t ? 1u : 0u, 1);
 		else
 			direct<unlock_technology>(c, p, t, 0, p.research() == t ? 1u : 0u, 1);
 	}

@@ -27,6 +27,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/senders.h"
 #include "civ3/override.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/game_popup.h"
@@ -41,7 +42,6 @@ CIV3_HAND_WRITTEN(deferred_delete);
 CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_HAND_WRITTEN(map_view_refresh);
-CIV3_RECOMPILED(mp_despawn);
 CIV3_HAND_WRITTEN(player_food_cost_factor);
 CIV3_HAND_WRITTEN(player_improvement_cost);
 CIV3_HAND_WRITTEN(player_improvement_is_plain);
@@ -574,7 +574,7 @@ void despawn_sea_and_air_units(rc::Cpu& c, City city, int32_t player) {
 		const int32_t kind = type_of(c, u.type()).unit_class();
 		if (kind != air && kind != sea) continue;
 		if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)))
-			method_at(c, depth, civ3_mp_despawn, globals::mp_object, {u32(u.id()), u32(player), 0, 0, 0, 0});
+			direct_at<net::despawn>(c, depth, the_mp_object(c), u.id(), player, 0, 0, 0, 0);
 		else
 			direct_at<units::despawn>(c, depth, u, player, false, false, false, false, false, false);
 	}

@@ -2,6 +2,7 @@
 // AI's answers to what the player asks and proposes, the deal made, and
 // the foreign advisor's word on a trade.
 
+#include "civ3/net/senders.h"
 #include "civ3/ui/diplomacy_deal.h"
 
 #include "civ3/game/ai_diplomacy.h"
@@ -23,10 +24,6 @@ CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_trade_route_to);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(mp_send_relation);
-CIV3_RECOMPILED(mp_send_end_deals);
-CIV3_RECOMPILED(mp_send_deal);
-CIV3_RECOMPILED(mp_message_make);
 CIV3_RECOMPILED(mp_message_send);
 
 namespace civ3::ui {
@@ -87,7 +84,7 @@ void set_relation(rc::Cpu& c, uint32_t depth, int32_t from, int32_t to, uint32_t
 	const auto count = [&] () -> civ3::Field<int32_t> { return player(c, u32(from)).relations()[u32(to)][which]; };
 	const int32_t value = static_cast<int32_t>(u32(count()) + u32(add));
 	if (multiplayer(c, depth))
-		method_at(c, depth, civ3_mp_send_relation, globals::mp_object, {u32(from), u32(to), which, u32(value)});
+		direct_at<net::send_relation>(c, depth, the_mp_object(c), from, to, which, value);
 	else
 		count() = value;
 }
@@ -161,7 +158,7 @@ void diplomacy_form_accept_deal(rc::Cpu& c, DiplomacyForm self, bool counted) {
 		};
 		copy(theirs, theirs_at);
 		copy(ours, ours_at);
-		method_at(c, depth, civ3_mp_send_deal, globals::mp_object, {u32(me(c)), u32(other()), theirs_at, ours_at});
+		direct_at<net::send_deal>(c, depth, the_mp_object(c), me(c), other(), theirs_at, ours_at);
 	} else {
 		direct_at<players::apply_trade>(c, depth, player(c, u32(me(c))), other(), theirs, ours);
 		direct_at<players::apply_trade>(c, depth, player(c, u32(other())), me(c), ours, theirs);
@@ -184,7 +181,7 @@ void diplomacy_form_accept_deal(rc::Cpu& c, DiplomacyForm self, bool counted) {
 	if (self.meeting()) {
 		self.meeting() = 0;
 		if (multiplayer(c, depth)) {
-			method_at(c, depth, civ3_mp_send_end_deals, globals::mp_object, {u32(me(c)), u32(other())});
+			direct_at<net::send_end_deals>(c, depth, the_mp_object(c), me(c), other());
 		} else {
 			direct_at<players::end_deal_item>(c, depth, player(c, u32(me(c))), other(), 0, 0, 0);
 			direct_at<players::end_deal_item>(c, depth, player(c, u32(other())), me(c), 0, 0, 0);
@@ -297,7 +294,7 @@ void mp_send_alliance_peace(rc::Cpu& c, uint32_t self, int32_t from, int32_t to)
 	// any state of the connection.
 	constexpr uint32_t depth = 0x3c, size = 0x38;
 	const uint32_t message = c.esp - size;
-	method_at(c, depth, civ3_mp_message_make, message, {0x72, size, 0, 0});
+	direct_at<net::message_make>(c, depth, net::MessageHead(c, message), net::MessageKind::alliance_peace, size, 0u, int32_t{net::to_all});
 	rc::wr32(c.mem, message + 0x30, u32(from));
 	rc::wr32(c.mem, message + 0x34, u32(to));
 	if (static_cast<int32_t>(rc::rd32(c.mem, self + 0x2060)) > 2) call_at(c, depth, civ3_mp_message_send, {0, message, 8});
