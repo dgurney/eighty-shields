@@ -1423,7 +1423,7 @@ addresses = [0x00470ee0, 0x00470a60, 0x00473380, 0x00474080, 0x00474f20, 0x00475
 [subsystems.mp_receive]
 title = "the network game's received messages"
 issue = 237
-rest = [237]
+done = true
 entries = ["mp_poll", "mp_fight"]
 # With the list of held messages (its class, 0x00483fb0, which the network
 # object's constructor makes) and the handlers' helpers.

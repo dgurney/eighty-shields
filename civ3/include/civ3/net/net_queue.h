@@ -58,6 +58,20 @@ struct NetQueue : View<NetQueue, NetQueueLayout> {
 	static constexpr uint32_t count_size = 4;
 };
 
+// (0x00483fb0, net_queue_construct) The DataIO "NETQ" (0x00685248), its
+// vtable the queue's (0x006672fc), with no nodes and no cursor. Its eax is
+// the queue.
+NetQueue queue_construct(rc::Cpu& c, NetQueue q);
+// (0x00484000, net_queue_destruct) The queue's vtable put back, then the
+// DataIO's end, which puts the base's back. The nodes stay allocated: no
+// caller clears the queue first (the network object's destructor,
+// 0x00468210, and the end of its static object, 0x004680f0). Its eax is
+// the caller's, as the DataIO's end leaves it.
+void queue_destruct(rc::Cpu& c, NetQueue q);
+// (0x00483fe0, net_queue_delete) The vtable's slot 0, the scalar deleting
+// destructor: the destructor, then the queue freed where bit 0 of `flags`
+// is set. Its eax is the queue.
+NetQueue queue_delete(rc::Cpu& c, NetQueue q, uint32_t flags);
 // (0x00484010, net_queue_clear) Every node freed, the queue left empty.
 void queue_clear(rc::Cpu& c, NetQueue q);
 // (0x00484040, net_queue_add) `message` kept in its place: after those due
@@ -97,6 +111,9 @@ uint32_t queue_current(rc::Cpu& c, NetQueue q);
 
 } // namespace civ3::net
 
+CIV3_NATIVE(thiscall, civ3::net::queue_construct, net_queue_construct);
+CIV3_NATIVE(thiscall, civ3::net::queue_destruct, net_queue_destruct);
+CIV3_NATIVE(thiscall, civ3::net::queue_delete, net_queue_delete);
 CIV3_NATIVE(thiscall, civ3::net::queue_clear, net_queue_clear);
 CIV3_NATIVE(thiscall, civ3::net::queue_add, net_queue_add);
 CIV3_NATIVE(thiscall, civ3::net::queue_take, net_queue_take);

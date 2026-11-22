@@ -29,6 +29,12 @@
 
 # Network games: the sends of a move to the other players.
 
+# Network games: the queue of held messages (#237, civ3/net/net_queue.cpp).
+
+[net_queue_delete]
+why = "the deleting destructor of the network game's queue of held messages, its slot 0 (0x006672fc): the one queue is the network object's member at 0x216c, which the object's constructor makes (0x00468131) and its destructor ends (0x00468305), the vtable set only by the queue's constructor and destructor (0x00483fbf, 0x00484000), so nothing deletes one through it"
+evidence = [0x006672fc, 0x00468131, 0x00468305, 0x00483fbf, 0x00484000]
+
 # The network game's setup and its files (#238, civ3/net/): the staging screen's code and
 # the setup's messages and transfers, which only a network game's session runs.
 

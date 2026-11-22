@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "8d4487e950c38cfb2cd165f223ac36c76c546e0f7db6337798f81eea3797e01b" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "74cd31b308d67e27e8e613f24a4e45620fe3d1b0795bb0b455405de1198596cb" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -3062,7 +3062,10 @@ neighbor_index_of_offset = { frame = [], registers = [] }
 neighbor_offset = { frame = [], registers = [] }
 net_queue_add = { frame = [], registers = [] }
 net_queue_clear = { frame = [], registers = [] }
+net_queue_construct = { frame = [], registers = [] }
 net_queue_current = { frame = [], registers = [] }
+net_queue_delete = { frame = [], registers = [] }
+net_queue_destruct = { frame = [], registers = [] }
 net_queue_next_of_kind = { frame = [], registers = [] }
 net_queue_read = { frame = [], registers = [] }
 net_queue_record_size = { frame = [], registers = [] }

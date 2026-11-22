@@ -6,6 +6,9 @@
 #include "civ3/net/mp_object.h"
 #include "platform/process.h"
 
+CIV3_HAND_WRITTEN(dataio_construct);
+CIV3_HAND_WRITTEN(dataio_destruct);
+
 namespace civ3::net {
 
 namespace {
@@ -38,6 +41,26 @@ bool queue_saves(const rc::Cpu& c, MessageHead m) {
 MessageHead message_of(const rc::Cpu& c, QueueNode node) { return {c.mem, node.message().get()}; }
 
 } // namespace
+
+NetQueue queue_construct(rc::Cpu& c, NetQueue q) {
+	call_method(c, civ3_dataio_construct, q.addr);
+	q.io().vtable() = globals::net_queue_vtable;
+	q.io().fourcc() = record_code(c.mem + globals::str_netq, true);
+	q.head().set(0);
+	q.cursor().set(0);
+	return q;
+}
+
+void queue_destruct(rc::Cpu& c, NetQueue q) {
+	q.io().vtable() = globals::net_queue_vtable;
+	call_method(c, civ3_dataio_destruct, q.addr);
+}
+
+NetQueue queue_delete(rc::Cpu& c, NetQueue q, uint32_t flags) {
+	direct<queue_destruct>(c, q);
+	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(q.addr));
+	return q;
+}
 
 void queue_clear(rc::Cpu& c, NetQueue q) {
 	while (q.head().get()) {
@@ -231,6 +254,9 @@ uint32_t queue_current(rc::Cpu&, NetQueue q) {
 
 } // namespace civ3::net
 
+CIV3_ADAPTER(net_queue_construct, civ3::net::queue_construct);
+CIV3_ADAPTER(net_queue_destruct, civ3::net::queue_destruct);
+CIV3_ADAPTER(net_queue_delete, civ3::net::queue_delete);
 CIV3_ADAPTER(net_queue_clear, civ3::net::queue_clear);
 CIV3_ADAPTER(net_queue_add, civ3::net::queue_add);
 CIV3_ADAPTER(net_queue_take, civ3::net::queue_take);

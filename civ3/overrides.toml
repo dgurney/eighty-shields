@@ -268,6 +268,10 @@ mp_object = { address = 0x0074af60, size = 0x7a26c, container = true }
 # What the network game's queue of held messages tells the debugger where a
 # saved message's block cannot be had (civ3/net/net_queue.cpp).
 str_net_queue_bad_count = { address = 0x00685250, size = 47 }
+# The queue's vtable (slot 0 its scalar deleting destructor,
+# net_queue_delete) and its record's code, "NETQ".
+net_queue_vtable = { address = 0x006672fc, size = 4 }
+str_netq = { address = 0x00685248, size = 5 }
 # The network game's setup that its steps read: the count of machines in the
 # session, which the host's poll waits for (0x00467ec3) [guess: set by the
 # setup screen], and the turn timer's choice, -1 for none, which weighs the
@@ -12771,7 +12775,25 @@ level = "native"
 # The network game's queue of held messages (civ3/net/net_queue.cpp), at
 # the network object's 0x216c, of messages as the poll's adds leave them
 # (net-queue); its walks' callers look for the step's and a city's
-# (0x0046f4f3, 0x0046f803, 0x00470b27).
+# (0x0046f4f3, 0x0046f803, 0x00470b27). Its constructor, destructor and
+# scalar deleting destructor (its vtable's slot 0) run on any queue's bytes.
+[net_queue_construct]
+address = 0x00483fb0
+args = ["ecx=pointer:0x24"]
+globals = { str_netq = "image" }
+level = "native"
+
+[net_queue_destruct]
+address = 0x00484000
+args = ["ecx=pointer:0x24"]
+returns = "none"
+level = "native"
+
+[net_queue_delete]
+address = 0x00483fe0
+args = ["ecx=pointer:0x24", "int32"]
+level = "native"
+
 [net_queue_clear]
 address = 0x00484010
 args = ["ecx=net-queue-read"]
@@ -30534,7 +30556,7 @@ level = "native"
 # constructor, destructors and record's read (civ3/net/mp_object.cpp).
 [mp_object_init]
 address = 0x004680d0
-globals = { unit_ids_vtable = "image", triple_list_vtable = "image", mp_object_vtable = "image", str_peer = "image" }
+globals = { unit_ids_vtable = "image", triple_list_vtable = "image", mp_object_vtable = "image", str_peer = "image", str_netq = "image" }
 level = "native"
 
 [mp_object_end]
@@ -30546,7 +30568,7 @@ level = "native"
 [mp_object_construct]
 address = 0x00468100
 args = ["ecx=mp-object"]
-globals = { unit_ids_vtable = "image", triple_list_vtable = "image", mp_object_vtable = "image", str_peer = "image" }
+globals = { unit_ids_vtable = "image", triple_list_vtable = "image", mp_object_vtable = "image", str_peer = "image", str_netq = "image" }
 level = "native"
 
 [mp_object_delete]
@@ -30568,16 +30590,6 @@ args = ["ecx=mp-object", "pointer:0x20"]
 globals = { "mp_object+0x28" = "one-of:0,1,2,2,3,4", "mp_object+0xc" = "only-of:24" }
 evidence = { "g:mp_object+0x28" = [0x004695dd, 0x0048673a, 0x0054ff2d, 0x00486724], "g:mp_object+0xc" = [0x004681c3, 0x004fcaf7, 0x004fcbb4] }
 level = "native"
-
-# The network object's list of held messages (#237's area): its
-# constructor, destructor and clear, which the object's class calls.
-[net_queue_construct]
-address = 0x00483fb0
-recompiled = true
-
-[net_queue_destruct]
-address = 0x00484000
-recompiled = true
 
 
 # the session run (0 left, 1 started, 2 to 5 kicked, cancelled, full, a bad version).

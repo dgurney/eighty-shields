@@ -15,8 +15,6 @@ CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(atexit);
-CIV3_RECOMPILED(net_queue_construct);
-CIV3_RECOMPILED(net_queue_destruct);
 
 namespace civ3::net {
 
@@ -56,7 +54,7 @@ void empty_list(rc::Cpu& c, UnitIdList list) {
 
 MpObject construct(rc::Cpu& c, MpObject self) {
 	call_method(c, civ3_dataio_construct, self.addr);
-	call_method(c, civ3_net_queue_construct, self.queue().addr);
+	direct<queue_construct>(c, self.queue());
 	const UnitIdList attacks = self.attacks();
 	attacks.vtable() = globals::unit_ids_vtable;
 	attacks.first() = 0;
@@ -90,7 +88,7 @@ void destruct(rc::Cpu& c, MpObject self) {
 	}
 	self.attacks().vtable() = globals::unit_ids_vtable;
 	empty_list(c, self.attacks());
-	call_method(c, civ3_net_queue_destruct, self.queue().addr);
+	direct<queue_destruct>(c, self.queue());
 	call_method(c, civ3_dataio_destruct, self.addr);
 }
 
