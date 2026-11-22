@@ -110,6 +110,7 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     data.put(SURFACE, &[0; SURFACE_SIZE]);
     data.put(SURFACE + 0x5C, &d(font_with(cx, false)?));
     let control = table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x124, "thiscall0")])?;
+    data.put(0x38F0, &d(control));
     data.put(CLOSE_BUTTON, &d(control));
     data.put(SCROLL_BAR, &d(control));
 
@@ -118,6 +119,17 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let at = |p: usize, field: i64| players + invariants::PLAYER_SIZE * p as i64 + field;
     for (p, row) in m.iter().enumerate() {
         cx.st.write(at(p, PLAYER_CONTACT), &words(row));
+    }
+    // Ensure states with > 7 contacted active players exist so foreign_advisor_arrange opens more_civs_button.
+    if cx.ctx.function == "foreign_advisor_arrange" && (edge == Some(0) || cx.rng.random() < 0.5) {
+        let mut bits = read32(cx.st, game + GAME_PLAYER_BITS);
+        for p in 1..=10usize {
+            bits |= 1 << p;
+            cx.st.write32(at(p, 0x1C), p as i64);
+            cx.st.write32(at(me as usize, PLAYER_CONTACT + 4 * p as i64), 1);
+            cx.st.write32(at(p, PLAYER_CONTACT + 4 * me), 1);
+        }
+        cx.st.write32(game + GAME_PLAYER_BITS, bits);
     }
     let mut treaties = vec![vec![0i64; 32]; 32];
     for a in 0..32 {

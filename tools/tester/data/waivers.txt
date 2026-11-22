@@ -51,7 +51,7 @@ gen-stubs:hand-written:heap 9
 gen-stubs:hand-written:host 240
 gen-stubs:hand-written:loop 83
 gen-stubs:hand-written:model 44
-gen-stubs:hand-written:output 410
+gen-stubs:hand-written:output 413
 gen-stubs:hand-written:paired 25
 gen-stubs:hand-written:start-up 93
 gen-stubs:hand-written:uncopyable 1

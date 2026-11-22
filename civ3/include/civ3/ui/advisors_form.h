@@ -15,7 +15,11 @@ struct AdvisorsFormLayout {
 	char tab_names[7][0x104];          // 0x0594, the tabs' names, and the word after them
 	char mood_names[4][0x104];         // 0x0cb0, the advisors' moods (#ADVISOR_MOODS), which a script line's condition may name
 	char tip[0x104];                   // 0x10c0, the hovered tab's tooltip
-	uint8_t pad1[0x2510 - 0x11c4];
+	char loaded_backgrounds[10][0x104]; // 0x11c4, the ten backgrounds' last-loaded paths
+	char loaded_pictures[6][0x104];    // 0x1bec, the six advisors' pictures' last-loaded paths
+	char loaded_tabs[0x104];           // 0x2204, the tabs' last-loaded path
+	char loaded_close[0x104];          // 0x2308, the close button's last-loaded path
+	char loaded_labels[0x104];         // 0x240c, the labels' last-loaded path
 	int32_t current;                   // 0x2510, the screen shown
 	int32_t hovered;                   // 0x2514, the tab under the mouse, or -1
 	int32_t mood;                      // 0x2518, of the advisor's picture [guess]
@@ -33,6 +37,11 @@ static_assert(offsetof(AdvisorsFormLayout, screens) == 0x574);
 static_assert(offsetof(AdvisorsFormLayout, tab_names) == 0x594);
 static_assert(offsetof(AdvisorsFormLayout, mood_names) == 0x0cb0);
 static_assert(offsetof(AdvisorsFormLayout, tip) == 0x10c0);
+static_assert(offsetof(AdvisorsFormLayout, loaded_backgrounds) == 0x11c4);
+static_assert(offsetof(AdvisorsFormLayout, loaded_pictures) == 0x1bec);
+static_assert(offsetof(AdvisorsFormLayout, loaded_tabs) == 0x2204);
+static_assert(offsetof(AdvisorsFormLayout, loaded_close) == 0x2308);
+static_assert(offsetof(AdvisorsFormLayout, loaded_labels) == 0x240c);
 static_assert(offsetof(AdvisorsFormLayout, current) == 0x2510);
 static_assert(offsetof(AdvisorsFormLayout, key_after) == 0x251c);
 static_assert(offsetof(AdvisorsFormLayout, plain_font) == 0x2520);
@@ -42,8 +51,9 @@ static_assert(offsetof(AdvisorsFormLayout, area_bottom) == 0x2534);
 
 struct AdvisorsForm : View<AdvisorsForm, AdvisorsFormLayout> {
 	using View::View;
-	CIV3_FIELDS(form, screens, tab_names, mood_names, tip, current, hovered, mood, key_after, plain_font, bold_font, area_left,
-	            area_top, area_right, area_bottom)
+	CIV3_FIELDS(form, screens, tab_names, mood_names, tip, loaded_backgrounds, loaded_pictures, loaded_tabs, loaded_close,
+	            loaded_labels, current, hovered, mood, key_after, plain_font, bold_font, area_left, area_top, area_right,
+	            area_bottom)
 
 	// Its sprites, 0x2c bytes each: its ten backgrounds (the ninth the word
 	// box's), a tab's three (plain, hovered, shown) and the advisors'
@@ -119,8 +129,9 @@ void advisors_close(rc::Cpu& c, AdvisorsForm self);
 // it is not shown; a key left for the main screen then posted to it.
 void advisors_open(rc::Cpu& c, AdvisorsForm self, int32_t which);
 
-// Its destructor, deleting destructor (slot 0) and that one's thunk for the
-// form's surface.
+// Its constructor, destructor, deleting destructor (slot 0) and that one's
+// thunk for the form's surface.
+AdvisorsForm advisors_construct(rc::Cpu& c, AdvisorsForm self);
 void advisors_destruct(rc::Cpu& c, AdvisorsForm self);
 AdvisorsForm advisors_delete(rc::Cpu& c, AdvisorsForm self, uint32_t flags);
 AdvisorsForm advisors_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
@@ -141,6 +152,7 @@ CIV3_NATIVE(thiscall, civ3::ui::advisors_button, advisors_button);
 CIV3_NATIVE(thiscall, civ3::ui::advisors_pass_on, advisors_pass_on);
 CIV3_NATIVE(thiscall, civ3::ui::advisors_close, advisors_close);
 CIV3_NATIVE(thiscall, civ3::ui::advisors_open, advisors_open);
+CIV3_NATIVE(thiscall, civ3::ui::advisors_construct, advisors_construct);
 CIV3_NATIVE(thiscall, civ3::ui::advisors_destruct, advisors_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::advisors_delete, advisors_delete);
 CIV3_NATIVE(thiscall, civ3::ui::advisors_surface_delete, advisors_surface_delete);

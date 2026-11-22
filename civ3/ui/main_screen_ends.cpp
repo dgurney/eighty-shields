@@ -36,7 +36,6 @@ CIV3_HAND_WRITTEN(animator_destruct);
 CIV3_HAND_WRITTEN(map_list_destroy_range);
 CIV3_HAND_WRITTEN(map_message_destruct);
 CIV3_HAND_WRITTEN(animation_destruct);
-CIV3_RECOMPILED(main_gui_reset_commands);
 
 namespace {
 
@@ -130,7 +129,7 @@ CIV3_THISCALL(main_gui_destruct, 0) {
 	const uint32_t self = c.ecx;
 	wr(c, self, g::main_gui_vtable);
 	wr(c, self + 0x274, g::main_gui_part_vtable);
-	civ3::call_method(c, civ3_main_gui_reset_commands, self);
+	civ3::direct<civ3::ui::main_gui_reset_commands>(c, civ3::MainGui(c, self));
 	if (const uint32_t popup = rd(c, self + gui::popup)) {
 		civ3::call_method(c, civ3_popup_reset, popup);
 		wr(c, self + gui::popup, 0);

@@ -2,6 +2,7 @@
 
 #include "platform/timer.h"
 #include "civ3/ui/advisors.h"
+#include "civ3/ui/advisor_foreign.h"
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/building.h"
@@ -77,7 +78,6 @@ CIV3_HAND_WRITTEN(check_box_reset);
 CIV3_HAND_WRITTEN(check_box_set_text);
 CIV3_HAND_WRITTEN(check_box_set_checked);
 CIV3_HAND_WRITTEN(scroll_bar_create);
-CIV3_RECOMPILED(foreign_advisor_arrange);
 CIV3_HAND_WRITTEN(button_set_text);
 
 namespace civ3::ui {
@@ -911,7 +911,7 @@ bool foreign_advisor_show(rc::Cpu& c, uint32_t self) {
 	show_button(c, depth, bar, false);
 	announce(c, depth, self, 0x15, 0x5ac, 0x57c);
 	virtual_at(c, depth, self, advisor_slot);
-	method_at(c, depth, civ3_foreign_advisor_arrange, self);
+	direct_at<foreign_advisor_arrange>(c, depth, self);
 	virtual_at(c, depth, self, 0x124);
 	const bool result = rc::rd8(c.mem, self + 0x37f0) == 0;
 	destruct_reader(c, depth, reader);

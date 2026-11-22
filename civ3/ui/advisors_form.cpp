@@ -22,9 +22,11 @@ CIV3_HAND_WRITTEN(surface_text_width);
 CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(button_destruct_members);
 CIV3_HAND_WRITTEN(button_base_destruct);
+CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(map_view_tile_destruct);
 CIV3_HAND_WRITTEN(surface_destruct);
+CIV3_HAND_WRITTEN(map_view_construct);
 CIV3_HAND_WRITTEN(map_view_destruct);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(window_shown);
@@ -268,6 +270,43 @@ void advisors_open(rc::Cpu& c, F self, int32_t which) {
 	}
 }
 
+F advisors_construct(rc::Cpu& c, F self) {
+	const auto sprites = [&](uint32_t at, int32_t count) {
+		direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(self.addr + at), F::sprite_size, count,
+		                                            entries::sprite_construct, entries::sprite_destruct);
+	};
+	call_method(c, civ3_form_construct, self.addr);
+	sprites(F::backgrounds, 0xa);
+	sprites(F::tabs, 0x12);
+	sprites(F::close_sprites, 3);
+	direct<button_construct>(c, Button(c, self.addr + F::close_button));
+	sprites(F::pictures, 0x60);
+	call_method(c, civ3_map_view_construct, self.addr + F::map_view);
+	self.form().window().vtable() = globals::advisors_vtable;
+	self.form().surface().vtable() = globals::advisors_part_vtable;
+	for (uint32_t k = 0; k < 10; ++k) rc::wr8(c.mem, self.loaded_backgrounds()[k].addr, 0);
+	for (uint32_t k = 0; k < 6; ++k) rc::wr8(c.mem, self.loaded_pictures()[k].addr, 0);
+	rc::wr8(c.mem, self.loaded_tabs().addr, 0);
+	rc::wr8(c.mem, self.loaded_close().addr, 0);
+	rc::wr8(c.mem, self.loaded_labels().addr, 0);
+	self.screens()[0] = globals::domestic_advisor;
+	self.screens()[6] = 0;
+	self.screens()[1] = globals::trade_advisor;
+	self.screens()[2] = globals::military_advisor;
+	self.screens()[3] = globals::foreign_advisor;
+	self.screens()[4] = globals::culture_advisor;
+	self.screens()[5] = globals::tech_tree;
+	self.screens()[7] = 0;
+	for (uint32_t k = 0; k < 7; ++k) rc::wr8(c.mem, self.tab_names()[k].addr, 0);
+	for (uint32_t k = 0; k < 4; ++k) rc::wr8(c.mem, self.mood_names()[k].addr, 0);
+	self.current() = 0;
+	self.area_top() = 0;
+	self.area_left() = 0;
+	self.area_bottom() = 0;
+	self.area_right() = 0;
+	return self;
+}
+
 void advisors_destruct(rc::Cpu& c, F self) {
 	const auto sprites = [&](uint32_t at, int32_t count) {
 		direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.addr + at), F::sprite_size, count,
@@ -311,6 +350,7 @@ CIV3_ADAPTER(advisors_button, civ3::ui::advisors_button);
 CIV3_ADAPTER(advisors_pass_on, civ3::ui::advisors_pass_on);
 CIV3_ADAPTER(advisors_close, civ3::ui::advisors_close);
 CIV3_ADAPTER(advisors_open, civ3::ui::advisors_open);
+CIV3_ADAPTER(advisors_construct, civ3::ui::advisors_construct);
 CIV3_ADAPTER(advisors_destruct, civ3::ui::advisors_destruct);
 CIV3_ADAPTER(advisors_delete, civ3::ui::advisors_delete);
 CIV3_ADAPTER(advisors_surface_delete, civ3::ui::advisors_surface_delete);

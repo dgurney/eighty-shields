@@ -73,7 +73,7 @@ CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(city_worker_of_tile);
 CIV3_HAND_WRITTEN(map_draw_tile_yields);
 CIV3_HAND_WRITTEN(scroll_bar_defaults_small);
-CIV3_RECOMPILED(method_dword_at_4);
+CIV3_HAND_WRITTEN(method_dword_at_4);
 CIV3_HAND_WRITTEN(window_set_font);
 CIV3_HAND_WRITTEN(window_set_text_color);
 CIV3_HAND_WRITTEN(list_set_selected_text_style);

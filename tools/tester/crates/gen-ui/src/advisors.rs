@@ -560,11 +560,22 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(at)
         }
         "command-gui" => {
-            // The main interface as its command buttons' making reads it: its layout (0x58c, 0 or 1, and
+            // The main interface as its command buttons' making, reset and layout toggle read it: its
+            // surface's jgl surface (0x278, for its colour key, or null), its layout (0x58c, 0 or 1, and
             // one of none), its second to fourth boxes (from 0x13ff8), the size of its picture 60 (at
             // 0x14b80), and its 42 buttons (from 0x16ce4, 0x6dc each), whose making (button_create) is a
-            // stub: each with its vtable's close (8) a callback and the interface its parent (0x130).
+            // stub: each with its vtable's close (8) and reset (0x170) callbacks and the interface its parent (0x130).
             let at = place(cx, 0x28B60)?;
+            let jgl = if cx.rng.random() < 0.7 {
+                let s = place(cx, 4)?;
+                let vt = table(cx, &[(0xC0, "surface_color_key")])?;
+                cx.st.write(s, &d(vt));
+                s
+            } else {
+                0
+            };
+            cx.st.write(at + 0x278, &d(jgl));
+            cx.st.write(at + 0x585, &[cx.rng.randrange_to(2) as u8]);
             let layout = cx.rng.choice(&[0, 1, 0, 1, 2]);
             cx.st.write(at + 0x58C, &d(layout));
             for k in 1..4 {
@@ -574,7 +585,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             }
             let size = cx.rng.choice(&[32, 33, 40]);
             cx.st.write(at + 0x14B80 + 0x18, &words(&[size, size]));
-            let vtable = table(cx, &[(0x8, "thiscall0")])?;
+            let vtable = table(cx, &[(0x8, "thiscall0"), (0x170, "thiscall0")])?;
             for i in 0..42 {
                 let button = at + 0x16CE4 + 0x6DC * i;
                 cx.st.write(button, &d(vtable));
@@ -921,7 +932,7 @@ pub fn module() -> Module {
         KindDecl::new("perf-count", 1),
         KindDecl::new("closing-popup-or-null", 1),
         kind("progress-gui", 1, &["thiscall1", "thiscall4"]).wide(),
-        kind("command-gui", 1, &["thiscall0"]).wide(),
+        kind("command-gui", 1, &["thiscall0", "surface_color_key"]).wide(),
         KindDecl::new("palace-view", 1),
         kind("grid-object", 1, &["thiscall0"]),
         KindDecl::new("tech-picture-sprite", 1),

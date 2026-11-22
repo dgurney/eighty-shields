@@ -21,7 +21,7 @@ struct ForeignScreen {
 	    hover_leader = 0x37d8, shown_leader = 0x37dc, hover_tab = 0x37e0, shown_tab = 0x37e4, cursor_set = 0x37e8,
 	    deals_scroll = 0x37ec, in_diplomacy = 0x37f0, spoken = 0x37f1, hover_all = 0x37f9, hover_none = 0x37fa,
 	    was_all = 0x37fb, was_none = 0x37fc, sounded = 0x37fd, tab_boxes = 0x3800, leader_boxes = 0x3830,
-	    box_all = 0x38c0, box_none = 0x38d0, close_button = 0x3fc4,
+	    box_all = 0x38c0, box_none = 0x38d0, more_civs_button = 0x38f0, close_button = 0x3fc4,
 	    // The check boxes (each its legend's): six of relations, three of trade.
 	    box_war = 0x4698, box_peace = 0x4d2c, box_pact = 0x53c0, box_passage = 0x5a54, box_alliance = 0x60e8, box_mpp = 0x677c,
 	    box_trading = 0x6e10, box_route = 0x74a4, box_embargo = 0x7b38, scroll_bar = 0x81cc, deals_of = 0x958c,
@@ -73,6 +73,9 @@ bool foreign_advisor_in_diplomacy(rc::Cpu& c, uint32_t self);
 void foreign_advisor_scrolled(rc::Cpu& c, uint32_t self, int32_t unused, int32_t position);
 // Its state as it is made (slot 0x184).
 void foreign_advisor_reset(rc::Cpu& c, uint32_t self);
+// Opens the close button and, if the screen player has met more than seven
+// active non-barbarian players, opens the "more civs" button (0x0052fb40).
+void foreign_advisor_arrange(rc::Cpu& c, uint32_t self);
 // The pointer moved (slot 0x6c); a leader newly under it gets a word.
 void foreign_advisor_on_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
 // The left button (slot 0x74): a tab, a leader or the check-all words.
@@ -128,6 +131,7 @@ CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_kind, foreign_advisor_kind);
 CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_in_diplomacy, foreign_advisor_in_diplomacy);
 CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_scrolled, foreign_advisor_scrolled);
 CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_reset, foreign_advisor_reset);
+CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_arrange, foreign_advisor_arrange);
 CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_on_move, foreign_advisor_on_move);
 CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_on_left, foreign_advisor_on_left);
 CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_on_button, foreign_advisor_on_button);

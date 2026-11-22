@@ -1163,7 +1163,7 @@ vtables = [[0x00670194, 4]]
 [subsystems.interface]
 title = "the interface: the game's screens"
 issue = 239
-rest = [430]
+done = true
 entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button_press",
            "main_screen_right_click_tile", "animator_update", "city_form_show", "diplomacy_form_do_diplomacy",
            "popup_show", "game_start", "civilopedia_open",
@@ -1323,10 +1323,11 @@ vtables = [[0x0066a508, 73], [0x0066b3b0, 5], [0x0066b3c4, 5], [0x0066b3d8, 92],
            # 0x004f15cf), whose run of code pointers runs on into the
            # end-of-game screen's, game_end's; the hall of fame's screen
            # (0x0053f4e3, 0x0053f4ed); the palace view (0x0057b35c,
-           # 0x0057b366); and the credits' (0x004f7534, 0x004f753e).
+           # 0x0057b366); the credits' (0x004f7534, 0x004f753e); and the
+           # tile info box's (0x005aa737, 0x005aa73d).
            [0x0066d36c, 5], [0x0066d380, 92], [0x0066d4f0, 3], [0x0066e820, 5], [0x0066e838, 95],
            [0x0066b6ec, 5], [0x0066b700, 92], [0x0066d1dc, 5], [0x0066d1f0, 94], [0x0066e0e4, 5],
-           [0x0066e0f8, 97], [0x0066b9fc, 5], [0x0066ba10, 92]]
+           [0x0066e0f8, 97], [0x0066b9fc, 5], [0x0066ba10, 92], [0x0066f5b4, 5], [0x0066f5c8, 92]]
 # The main screen's constructor and its static constructor, the main GUI's
 # multiplayer players' panel and unit and tile box, the tutorial and the
 # production menu; and the map renderer's constructor, by its name (map_renderer_construct),
@@ -1541,4 +1542,4 @@ addresses = [0x0047b470, 0x00495b00, 0x0047b300, 0x0047b3e0, 0x0047b410, 0x0047b
 rest = [431, 433]
 
 [none]
-rest = [430, 431, 432, 433]
+rest = [431, 432, 433]

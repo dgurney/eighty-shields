@@ -47,7 +47,6 @@ CIV3_HAND_WRITTEN(main_gui_close);
 CIV3_HAND_WRITTEN(game_menu_show);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(text_param_int);
-CIV3_RECOMPILED(units_control_toggle);
 
 namespace civ3::net {
 
@@ -154,7 +153,7 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 	int32_t direction = 0;
 	switch (vk) {
 	case 0x08:
-		method_at(c, depth, civ3_units_control_toggle, gui.addr, {u32(screen.main_gui_units_control() ^ 1)});
+		direct_at<ui::units_control_toggle>(c, depth, gui, screen.main_gui_units_control() ^ 1);
 		break;
 	case 0x0d:
 		if (method_at(c, depth, civ3_window_shown, globals::notice_popup)) {

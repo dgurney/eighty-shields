@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "391a7562517cfc1c3afe6349b25ab3965423940dd0a90139f59846e737a44a3b" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "d36bdddc72c8401cd7f0f2b019c53eed0566187e10d92a6aa4a560cf7f93b162" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -47,13 +47,16 @@ advisor_words_initialize = { frame = [], registers = [] }
 advisors_button = { frame = [], registers = [] }
 advisors_can_close = { frame = [], registers = [] }
 advisors_close = { frame = [], registers = [] }
+advisors_construct = { frame = [], registers = [] }
 advisors_delete = { frame = [], registers = [] }
+advisors_destroy = { frame = [], registers = [] }
 advisors_destruct = { frame = [], registers = [] }
 advisors_draw = { frame = [], registers = [] }
 advisors_evaluate = { frame = [], registers = [] }
 advisors_free_art = { frame = [], registers = [] }
 advisors_hover_tabs = { frame = [], registers = [] }
 advisors_init = { frame = [], registers = [] }
+advisors_initialize = { frame = [], registers = [] }
 advisors_key = { frame = [], registers = [] }
 advisors_left_up = { frame = [], registers = [] }
 advisors_load = { frame = [], registers = [] }
@@ -1600,6 +1603,7 @@ fonts_initialize = { frame = [], registers = [] }
 fonts_shutdown = { frame = [], registers = [] }
 fopen = { frame = [], registers = [] }
 foreign_advice_text = { frame = [], registers = [] }
+foreign_advisor_arrange = { frame = [], registers = [] }
 foreign_advisor_base_delete = { frame = [], registers = [] }
 foreign_advisor_can_close = { frame = [], registers = [] }
 foreign_advisor_construct = { frame = [], registers = [] }
@@ -2199,6 +2203,7 @@ main_gui_open_menu_buttons = { frame = [], registers = [] }
 main_gui_open_progress = { frame = [], registers = [] }
 main_gui_paint = { frame = [], registers = [] }
 main_gui_place_boxes = { frame = [], registers = [] }
+main_gui_reset_commands = { frame = [], registers = [] }
 main_gui_reset_group_buttons = { frame = [], registers = [] }
 main_gui_right_up = { frame = [], registers = [] }
 main_gui_set_up_command_buttons = { frame = [], registers = [] }
@@ -2632,6 +2637,7 @@ method_0x18_4 = { frame = [], registers = [] }
 method_address_of_0x74 = { frame = [], registers = [] }
 method_dword_at_0x20_1 = { frame = [], registers = [] }
 method_dword_at_0x24_1 = { frame = [], registers = [] }
+method_dword_at_4 = { frame = [], registers = [] }
 method_dword_at_8 = { frame = [], registers = [] }
 method_first_argument = { frame = [], registers = [] }
 method_noop_1 = { frame = [], registers = [] }
@@ -4873,12 +4879,15 @@ tile_has_road_for = { frame = [], registers = [] }
 tile_has_units = { frame = [], registers = [] }
 tile_has_victory_location = { frame = [], registers = [] }
 tile_in_stage = { frame = [], registers = [] }
+tile_info_click = { frame = [], registers = [] }
+tile_info_command = { frame = [], registers = [] }
 tile_info_construct = { frame = [], registers = [] }
 tile_info_delete = { frame = [], registers = [] }
 tile_info_delete_from_surface = { frame = [], registers = [] }
 tile_info_destroy = { frame = [], registers = [] }
 tile_info_destruct = { frame = [], registers = [] }
 tile_info_initialize = { frame = [], registers = [] }
+tile_info_key_down = { frame = [], registers = [] }
 tile_io_delete = { frame = [], registers = [] }
 tile_irrigation_bonus = { frame = [], registers = [] }
 tile_is_chokepoint = { frame = [], registers = [] }
@@ -5422,6 +5431,7 @@ unit_wake = { frame = [], registers = [] }
 unit_wake_passengers = { frame = [], registers = [] }
 unit_work_simple_job = { frame = [], registers = [] }
 unit_write = { frame = [], registers = [] }
+units_control_toggle = { frame = [], registers = [] }
 units_load_art = { frame = [], registers = [] }
 units_set_animations = { frame = [], registers = [] }
 unread_dword_initialize = { frame = [], registers = [] }

@@ -1384,7 +1384,21 @@ bool foreign_advice_text(rc::Cpu& c, uint32_t self, int32_t which, int32_t kind)
 	return say(kind == 1 ? globals::str_fa_no_surplus : globals::str_fa_we_no_surplus);
 }
 
+void foreign_advisor_arrange(rc::Cpu& c, uint32_t self) {
+	call_virtual(c, self + ForeignScreen::close_button, Window::open, {0});
+	const int32_t sp = me(c);
+	const uint32_t bits = the_game(c).player_bits();
+	int32_t met = 0;
+	for (int32_t p = 0; p < 32; ++p) {
+		const int32_t id = player(c, u32(p)).id();
+		if ((bits & (1u << (id & 31))) && id != 0 && p != sp && (player(c, u32(sp)).contact()[u32(p)] & 1)) ++met;
+	}
+	if (met > 7) call_virtual(c, self + ForeignScreen::more_civs_button, Window::open, {0});
+}
+
 } // namespace civ3::ui
+
+CIV3_ADAPTER(foreign_advisor_arrange, civ3::ui::foreign_advisor_arrange);
 
 CIV3_ADAPTER(foreign_advisor_knows_pair, civ3::ui::foreign_advisor_knows_pair);
 CIV3_ADAPTER(foreign_advisor_knows_triple, civ3::ui::foreign_advisor_knows_triple);

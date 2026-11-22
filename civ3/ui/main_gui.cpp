@@ -148,6 +148,7 @@ CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(text_params_save);
 CIV3_HAND_WRITTEN(window_register);
 CIV3_HAND_WRITTEN(form_fill_area);
+CIV3_HAND_WRITTEN(main_gui_clear_panel);
 CIV3_HAND_WRITTEN(player_knows_tech_with_flags);
 CIV3_HAND_WRITTEN(player_embassy_or_spy);
 CIV3_HAND_WRITTEN(player_has_tech);
@@ -1246,6 +1247,23 @@ uint32_t main_gui_job_icon(rc::Cpu&, MainGui self, int32_t job) {
 	return job >= 0 && job < 13 ? self.addr + at[job] : 0;
 }
 
+void main_gui_reset_commands(rc::Cpu& c, MainGui self) {
+	for (uint32_t k = 0; k < 42; ++k) call_virtual(c, self.command_buttons()[k].addr, Window::reset);
+}
+
+void units_control_toggle(rc::Cpu& c, MainGui self, int32_t mode) {
+	if (mode == self.units_control()) return;
+	const uint32_t jgl = self.form().surface().jgl_surface();
+	const uint32_t color = jgl ? call_virtual(c, jgl, jgl_surface::clear_colour) : 0xffu;
+	const uint32_t box = self.boxes()[u32(self.units_control() + 1)].addr;
+	call_method(c, civ3_form_fill_area, self.addr, {box, color});
+	self.units_control() = mode;
+	direct<main_gui_reset_commands>(c, self);
+	direct<main_gui_create_command_buttons>(c, self);
+	call_method(c, civ3_main_gui_clear_panel, self.addr);
+	call_method(c, civ3_window_blit, self.addr);
+}
+
 // The interface's 42 command buttons made, each closed, by its layout
 // (units_control): 0 in rows of 14 from its third box's corner, 1 in three
 // columns of 14 ending at its fourth box's right; each of the size of its
@@ -1364,7 +1382,9 @@ CIV3_THISCALL(command_button_construct, 0) {
 	return self;
 }
 CIV3_ADAPTER(main_gui_job_icon, civ3::ui::main_gui_job_icon);
+CIV3_ADAPTER(main_gui_reset_commands, civ3::ui::main_gui_reset_commands);
 CIV3_ADAPTER(main_gui_create_command_buttons, civ3::ui::main_gui_create_command_buttons);
+CIV3_ADAPTER(units_control_toggle, civ3::ui::units_control_toggle);
 CIV3_ADAPTER(main_gui_place_boxes, civ3::ui::main_gui_place_boxes);
 CIV3_ADAPTER(main_gui_open_progress, civ3::ui::main_gui_open_progress);
 CIV3_ADAPTER(main_gui_draw_unit_picture, civ3::ui::main_gui_draw_unit_picture);

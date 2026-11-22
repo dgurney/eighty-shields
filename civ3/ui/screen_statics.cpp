@@ -13,6 +13,7 @@
 #include "civ3/game/hall_of_fame.h"
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/advisors_form.h"
 #include "civ3/ui/civilopedia_form.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/credits.h"
@@ -52,6 +53,8 @@ CIV3_HAND_WRITTEN(hall_of_fame_construct);
 CIV3_HAND_WRITTEN(hall_of_fame_destruct);
 CIV3_HAND_WRITTEN(hall_of_fame_delete);
 CIV3_HAND_WRITTEN(form_destruct);
+CIV3_HAND_WRITTEN(form_reset);
+CIV3_HAND_WRITTEN(advisors_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(campaign_screen_construct);
 CIV3_HAND_WRITTEN(credits_construct);
@@ -200,6 +203,8 @@ CIV3_CDECL(civilopedia_covers_destroy) {
 }
 
 // The screens and forms, constructed by their classes' constructors.
+CIV3_CDECL(advisors_initialize) { return object(c, civ3_advisors_construct, globals::advisors, entries::advisors_destroy); }
+CIV3_CDECL(advisors_destroy) { civ3::direct<civ3::ui::advisors_destruct>(c, civ3::AdvisorsForm(c, globals::advisors)); return c.eax; }
 CIV3_CDECL(campaign_screen_initialize) { return object(c, civ3_campaign_screen_construct, globals::campaign_screen, entries::campaign_screen_destroy); }
 CIV3_CDECL(main_screen_initialize) { return object(c, civ3_main_screen_construct, globals::main_screen, entries::main_screen_destroy); }
 CIV3_CDECL(menu_unit_items_initialize) { return object(c, civ3_menu_unit_items_construct, globals::menu_unit_items, entries::menu_unit_items_destroy); }
@@ -704,6 +709,17 @@ CIV3_THISCALL(tile_info_destruct, 0) {
 CIV3_THISCALL(tile_info_delete, 1) { return delete_with(c, civ3_tile_info_destruct, c.ecx, A(0)); }
 CIV3_THISCALL(tile_info_delete_from_surface, 1) {
 	return civ3::call_method(c, civ3_tile_info_delete, c.ecx - civ3::Form::surface_at, {A(0)});
+}
+// Its click (slots 0x78 and 0x84), command (slot 0xd4) and key-down (slot 0x8c)
+// handlers: a click or Return/Escape sends command 0xa, which resets the form.
+CIV3_THISCALL(tile_info_click, 2) { return civ3::call_virtual(c, c.ecx, 0xd4, {0xa}); }
+CIV3_THISCALL(tile_info_command, 1) {
+	if (A(0) == 0xa) civ3::call_method(c, civ3_form_reset, c.ecx);
+	return c.eax;
+}
+CIV3_THISCALL(tile_info_key_down, 2) {
+	if (A(1) == 0xd || A(1) == 0x1b) civ3::call_virtual(c, c.ecx, 0xd4, {0xa});
+	return 1;
 }
 
 // The wonder's movie: a form with three sprites (0x57c), choices (a radio

@@ -709,8 +709,11 @@ void main_gui_reset_group_buttons(rc::Cpu& c, MainGui self);
 // Its boxes placed on the screen (0x00557720), and its progress window
 // opened (0x005584f0).
 void main_gui_place_boxes(rc::Cpu& c, MainGui self);
-// Its command buttons made for its layout (0x005518c0).
+// Its command buttons made for its layout (0x005518c0), all 42 reset
+// (0x00551890), and toggling the command bar layout (0x0047a880).
+void main_gui_reset_commands(rc::Cpu& c, MainGui self);
 void main_gui_create_command_buttons(rc::Cpu& c, MainGui self);
+void units_control_toggle(rc::Cpu& c, MainGui self, int32_t mode);
 void main_gui_open_progress(rc::Cpu& c, MainGui self, int32_t steps, uint32_t rect, uint32_t font);
 // The command buttons set up for the selected unit (0x00550bb0,
 // C3X's Main_GUI_set_up_unit_command_buttons): all 42 closed,
@@ -1153,7 +1156,9 @@ CIV3_NATIVE(thiscall, civ3::ui::message_log_begin_progress, message_log_begin_pr
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_set_up_command_buttons, main_gui_set_up_command_buttons);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_reset_group_buttons, main_gui_reset_group_buttons);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_place_boxes, main_gui_place_boxes);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_reset_commands, main_gui_reset_commands);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_create_command_buttons, main_gui_create_command_buttons);
+CIV3_NATIVE(thiscall, civ3::ui::units_control_toggle, units_control_toggle);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_open_progress, main_gui_open_progress);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_click_status_panel, main_gui_click_status_panel);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_command_at, main_gui_command_at);

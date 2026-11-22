@@ -841,6 +841,8 @@ scenario_tech_limit = { address = 0x009c3d78 }
 scenario_era_count = { address = 0x009c3d98 }
 scenario_eras = { address = 0x009c40c4 }
 advisors = { address = 0x009afd98 }
+advisors_vtable = { address = 0x006688b8 }
+advisors_part_vtable = { address = 0x006688a0 }
 # The wonders screen's art (civ3/ui/advisor_wonders.cpp): each civilization's
 # heads, by its era, and the records of the buildings' art.
 leader_pictures = { address = 0x00b38ca0 }
@@ -7338,7 +7340,12 @@ level = "native"
 
 [units_control_toggle]
 address = 0x0047a880
-recompiled = true
+args = ["ecx=command-gui", "only-of:0,1"]
+globals = { interface_box_layout = "image" }
+# Its two callers (mp_keys at 0x0046a7e0 and main_screen at 0x004e0a1a) pass units_control ^ 1 (0 or 1).
+evidence = { s0 = [0x0046a7e0, 0x004e0a1a] }
+returns = "none"
+level = "native"
 
 [wonders_screen_show]
 address = 0x005d08a0
@@ -7946,6 +7953,26 @@ args = ["ecx=advisors-window"]
 globals = { map_redraw = "bool" }
 returns = "none"
 level = "native"
+
+[advisors_construct]
+address = 0x0049ddf0
+args = ["ecx=static-object:advisors:0x4cf0"]
+returns = "eax"
+level = "native"
+
+[advisors_initialize]
+address = 0x0049ca40
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[advisors_destroy]
+address = 0x0049ca60
+args = []
+globals = { advisors = "image" }
+returns = "none"
+level = "readable"
 
 [advisors_destruct]
 address = 0x0049ca70
@@ -25899,7 +25926,9 @@ level = "native"
 # 0x00665500).
 [method_dword_at_4]
 address = 0x0054bcb0
-recompiled = true
+args = ["ecx=tile"]
+returns = "eax"
+level = "readable"
 
 [city_form_fill_improvements]
 address = 0x00421cb0
@@ -28928,7 +28957,10 @@ level = "readable"
 
 [foreign_advisor_arrange]
 address = 0x0052fb40
-recompiled = true
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen" }
+returns = "none"
+level = "native"
 
 [foreign_advisor_show]
 address = 0x00533290
@@ -39309,7 +39341,9 @@ level = "readable"
 # The main interface's command buttons each reset (their slot 0x170).
 [main_gui_reset_commands]
 address = 0x00551890
-recompiled = true
+args = ["ecx=command-gui"]
+returns = "none"
+level = "native"
 
 [menu_unit_items_initialize]
 address = 0x004e86d0
@@ -39720,6 +39754,27 @@ level = "readable"
 [tile_info_delete_from_surface]
 address = 0x005ab2e0
 args = ["ecx=tile-info-surface", "one-of:0,1"]
+returns = "eax"
+level = "readable"
+
+[tile_info_click]
+address = 0x005ab2a0
+args = ["ecx=object:thiscall1@0xd4", "int32", "int32"]
+returns = "none"
+level = "readable"
+
+[tile_info_command]
+address = 0x005ab2b0
+args = ["ecx=engine-form", "one-of:-2,-1,0xa"]
+# Called via slot 0xd4 with 0xa (tile_info_click 0x005ab2a2, tile_info_key_down 0x005ab2d0,
+# button id 0xa in open_tile_info) or -1/-2 from window_key_down (0x00605f51, 0x00605f80).
+evidence = { s0 = [0x005ab2a2, 0x005ab2d0, 0x00605f51, 0x00605f80] }
+returns = "none"
+level = "readable"
+
+[tile_info_key_down]
+address = 0x005ab2c0
+args = ["ecx=object:thiscall1@0xd4", "int32", "credits-key"]
 returns = "eax"
 level = "readable"
 

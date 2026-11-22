@@ -69,7 +69,6 @@ CIV3_HAND_WRITTEN(context_menu_find);
 CIV3_HAND_WRITTEN(main_screen_cancel);
 CIV3_HAND_WRITTEN(timer_stop);
 CIV3_HAND_WRITTEN(city_zoom_to);
-CIV3_RECOMPILED(units_control_toggle);
 CIV3_HAND_WRITTEN(advisors_open);
 CIV3_HAND_WRITTEN(wonders_screen_show);
 CIV3_HAND_WRITTEN(spaceship_screen_update);
@@ -1505,8 +1504,8 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		return 1;
 	}
 	if (key == 0x08) {
-		method_at(c, depth, civ3_units_control_toggle, self.addr + MainScreen::main_gui_at,
-		          {u32(self.main_gui_units_control() ^ 1)});
+		direct_at<units_control_toggle>(c, depth, MainGui(c, self.addr + MainScreen::main_gui_at),
+		                                self.main_gui_units_control() ^ 1);
 		return 1;
 	}
 	if (key >= 0x70 && key <= 0x7a) {
