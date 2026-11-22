@@ -126,9 +126,11 @@ void gamespy_connecting_setup(rc::Cpu& c, GamespyConnecting self) {
 uint8_t gamespy_connecting_run(rc::Cpu& c, GamespyConnecting self, gaddr<const char> nick) {
 	direct<gamespy_connecting_setup>(c, self);
 	// peerConnect(peer, nick, profile ID, nick error callback, connect
-	// callback, param, blocking), without blocking.
-	call(c, civ3_gamespy_peer_connect, {rc::rd32(c.mem, globals::gamespy_peer), nick.addr, 0,
-	                                    entries::gamespy_connecting_nick_error, entries::gamespy_connecting_answer, 0, 0});
+	// callback, param, blocking), without blocking. The dropped SDK's
+	// peerConnect never calls the nick error callback (civ3/libs/gamespy.cpp),
+	// so it is passed none where the original passes its own (0x0053a580).
+	call(c, civ3_gamespy_peer_connect,
+	     {rc::rd32(c.mem, globals::gamespy_peer), nick.addr, 0, 0, entries::gamespy_connecting_answer, 0, 0});
 	if (!self.answered()) {
 		direct<window_open>(c, Window(c, self.addr), 0u);
 		call_virtual(c, self.addr, Window::run, {0, 0, 0});

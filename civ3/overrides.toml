@@ -35362,13 +35362,6 @@ globals = { gamespy_connecting = "gamespy-connecting-static" }
 returns = "none"
 level = "readable"
 
-# The connect's nick error callback, which the run passes: the dropped
-# SDK's peerConnect keeps only the connect callback, and never calls this
-# one (civ3/libs/gamespy.cpp), so it stays the original's, unreachable.
-[gamespy_connecting_nick_error]
-address = 0x0053a580
-recompiled = true
-
 # The City View (civ3/ui/aerial_view.cpp, aerial_view_art.cpp and
 # aerial_view_draw.cpp): the global view's window and methods, its art and
 # its drawing.

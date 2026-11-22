@@ -127,11 +127,11 @@ why = "called only in 0x0047ede0 (0x0047f116, 0x0047f17a) behind gamespy_connect
 
 [[libraries.gamespy.waivers]]
 at = [0x006225e0, 0x00623240]
-why = "called only from callbacks ignored by civ3/libs/gamespy.cpp: 0x006225e0 via gamespy_connecting_nick_error (0x0053a580 -> 0x00483310 at 0x0048345f), ignored by gamespy_peer_connect; 0x00623240 in 0x0047f1a0 (0x0047f233, 0x0047f262), passed in PEERCallbacks (0x0047ee04) and ignored by gamespy_peer_initialize (#399)"
+why = "called only from callbacks ignored by civ3/libs/gamespy.cpp: 0x006225e0 in 0x00483310 (at 0x0048345f), which only 0x0053a580, the original's nick error callback, calls, and which nothing takes since the hand-written popup's run passes gamespy_peer_connect none (civ3/ui/gamespy_connecting.cpp, #283); 0x00623240 in 0x0047f1a0 (0x0047f233, 0x0047f262), passed in PEERCallbacks (0x0047ee04) and ignored by gamespy_peer_initialize (#399)"
 
 [[libraries.gamespy.waivers]]
 at = [0x006229c0, 0x006229e0]
-why = "called only behind gamespy_peer_is_connected (0x006229c0 in the gamespy staging screen; 0x006229e0 in 0x00483310 at 0x0048340e behind 0x004833ee and via its callback 0x00483490) or from callbacks ignored by civ3/libs/gamespy.cpp (0x006229c0 in PEERCallbacks entry 0x0047f300 at 0x0047f336; 0x006229e0 in 0x00483310 at 0x0048344f via gamespy_connecting_nick_error; #399)"
+why = "called only behind gamespy_peer_is_connected (0x006229c0 in the gamespy staging screen; 0x006229e0 in 0x00483310 at 0x0048340e behind 0x004833ee and via its callback 0x00483490) or from callbacks ignored by civ3/libs/gamespy.cpp (0x006229c0 in PEERCallbacks entry 0x0047f300 at 0x0047f336; 0x006229e0 in 0x00483310 at 0x0048344f, which only 0x0053a580 calls, as above; #399)"
 
 # The scan of the drives for the game's CD, which the
 # victory movies and the era music ask for only where the registry's

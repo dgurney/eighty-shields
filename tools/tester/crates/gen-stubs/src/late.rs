@@ -1533,7 +1533,10 @@ fn late_4(t: &mut Tables) {
     t.stub(0x00622970, "gamespy_peer_think", Host);
     t.game("gamespy_peer_think", g(1, rl(&["ret"])).game());
     t.stub(0x00622450, "gamespy_peer_connect", Host);
-    t.game("gamespy_peer_connect", g(7, l(&["xor eax, eax", "ret"])).game().returns(answers::one_of(&[0],
+    // Its nick error callback (the fourth argument) it never calls (civ3/libs/gamespy.cpp's
+    // peerConnect), so the hand-written popup's run passes none where the original passes
+    // 0x0053a580 (#283).
+    t.game("gamespy_peer_connect", g(7, l(&["xor eax, eax", "ret"])).game().unread(&[3]).returns(answers::one_of(&[0],
         "GameSpy is dropped: its connect, which the game starts without blocking, reports its failure on the next \
          think (civ3/libs/gamespy.cpp's peerConnect)")));
     t.stub(0x00622620, "gamespy_peer_is_connected", Host);
