@@ -487,8 +487,10 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     // above 0 while the connect goes on, which the join's popup tests by sign only.
     d.insert("mp_join_listed", span(-(1 << 0x1f), MOST, "a join's HRESULT (0x0049ab90)"));
     d.insert("mp_join_ip_number", span(-(1 << 0x1f), MOST, "a join's HRESULT (0x0049ab90)"));
+    d.insert("mp_host_record", pointer("a host's record of the layer's list (0x0049b5d4), or none past its end", true));
+    d.insert("mp_host_ping", span(0, MOST, "a host's ping in ms (0x0049b644), or 0 past the list's end"));
     d.insert("mp_connect_poll", span(-(1 << 0x1f), MOST, "the connect's HRESULT so far (0x0049ad51)"));
-    d.insert("mp_lobby_run", span(0, 3, "the lobby's result, 0 to 3 (ui::game_start's cases)"));
+    d.insert("mp_lobby_run", one_of(&[0, 2], "the lobby's result, 0 or 2: GameSpy's 1 and 3 never come (civ3/ui/mp_lobby.cpp)"));
     d.insert("mp_session_run", span(0, 5, "the session's result, 0 to 5 (ui::game_start's cases)"));
     d.insert("path_finder_find", span(-1, MOST, "a path's length, or -1 for none"));
     d.insert("player_ai_adjust_value", span(-(1 << 0x1f), MOST,
@@ -618,7 +620,7 @@ const BOOLS: &[&str] = &[
     "animation_complete", "city_has_improvements", "city_takes_special_bombard",
     "city_has_unprotected_improvement", "city_next_in_queue", "city_reaches_capital", "city_tile_in_area",
     "culture_advisor_advice", "domestic_advisor_advice", "foreign_advice_text", "game_check_victory",
-    "game_has_setup_kind", "game_setup_has_alliances", "game_wonder_built", "gamespy_connect", "hash_table_look_up",
+    "game_has_setup_kind", "game_setup_has_alliances", "game_wonder_built", "gamespy_staging_run", "hash_table_look_up",
     "labels_load", "main_menu_new_game", "main_screen_confirm_disband", "main_screen_confirm_sacrifice",
     "main_screen_confirm_upgrade", "main_screen_hides_unit", "main_screen_player_sits_out", "main_screen_issue_command",
     "main_screen_mode_target", "main_screen_move_unit", "main_screen_show_tile", "main_screen_tile_on_screen",

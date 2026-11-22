@@ -307,7 +307,7 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x00614280, "popup_set_choices_word_14e4", Output, 1, true),
     (0x00613ba0, "popup_none_shown", Answer, 0, true),
     (0x0048b7e0, "mp_session_poll", Host, 0, true),
-    (0x00498a10, "gamespy_poll", Host, 0, true),
+    (0x00498a10, "gamespy_staging_poll", Host, 0, true),
     (0x0047f4a0, "mp_lobby_poll", Host, 0, true),
     (0x0049fe20, "game_popup_center_on_city", Output, 1, true),
     // The main screen's members whose ends are tested apart (civ3/ui/main_screen_ends.cpp): the
@@ -756,7 +756,9 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0049a920, "mp_host_session", Loop, 2, false),
     (0x0047f3e0, "mp_lobby_run", Loop, 0, true),
     (0x00494630, "mp_setup_screen", Loop, 2, false),
-    (0x00497dc0, "gamespy_connect", Host, 1, true),
+    // GameSpy's staging room's run (0x00497dc0, unreachable): the original main menu's for the
+    // lobby's results 1 and 3, which the lobby's stub never gives.
+    (0x00497dc0, "gamespy_staging_run", Host, 1, true),
     (0x00626ec0, "gamespy_qr_shutdown", Host, 1, false),
     (0x006026e0, "form_blit_rect", Output, 1, true),
     (0x0062c810, "menu_bar_hover", Output, 2, true),
@@ -881,6 +883,13 @@ pub const MP_POPUP_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0049af60, "mp_join_ip_number", Host, 4, false),
     (0x0049ad80, "mp_connect_poll", Host, 0, false),
     (0x00475de0, "mp_send_drop_player", Host, 1, true),
+    // And what the lobby's list asks of the network layer's hosts found (civ3/ui/mp_lobby.cpp):
+    // their list's old entries dropped, a host's record and its ping; and the session's
+    // description given to it.
+    (0x0049b4e0, "mp_hosts_expire", Host, 0, false),
+    (0x0049b580, "mp_host_record", Host, 1, false),
+    (0x0049b5f0, "mp_host_ping", Host, 1, false),
+    (0x0049b660, "mp_session_set_data", Host, 2, false),
 ];
 pub const POLICY_UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0060cd50, "scroll_bar_reset", Output, 0, true),
@@ -1573,6 +1582,30 @@ fn late_4(t: &mut Tables) {
     t.game("gamespy_peer_connect", g(7, l(&["xor eax, eax", "ret"])).game().unread(&[3]).returns(answers::one_of(&[0],
         "GameSpy is dropped: its connect, which the game starts without blocking, reports its failure on the next \
          think (civ3/libs/gamespy.cpp's peerConnect)")));
+    // The dropped SDK's peer's making, title and end (civ3/libs/gamespy.cpp), which the lobby's
+    // connect calls: a peer of the handle 1, a title set, and an end.
+    t.stub(0x00622390, "gamespy_peer_initialize", Host);
+    t.game("gamespy_peer_initialize", g(1, l(&["mov eax, 1", "ret"])).game().returns(answers::one_of(&[1],
+        "GameSpy is dropped: its peer is the handle 1 (civ3/libs/gamespy.cpp's peerInitialize)")));
+    t.stub(0x00622630, "gamespy_peer_set_title", Host);
+    t.game("gamespy_peer_set_title", g(8, l(&["mov eax, 1", "ret"])).game().returns(answers::one_of(&[1],
+        "GameSpy is dropped: its title is set (civ3/libs/gamespy.cpp's peerSetTitle)")));
+    t.stub(0x00622840, "gamespy_peer_shutdown", Host);
+    t.game("gamespy_peer_shutdown", g(1, l(&["xor eax, eax", "ret"])).game());
+    // The GameSpy SDK's functions that the lobby's originals call only where the peer is connected
+    // or the connect's popup succeeded (civ3/ui/mp_lobby.cpp, tools/tester/data/areas.toml's
+    // [libraries.gamespy_lobby]), which the stubs above never allow: stubbed so that the originals
+    // can be copied without the SDK's sockets; a call would be logged as the hand-written code's
+    // missing one.
+    for (addr, name, n) in [(0x00622a70, "gamespy_peer_join_title_room", 4), (0x00625fc0, "gamespy_check_password", 6),
+                            (0x00622d80, "gamespy_peer_create_room", 7), (0x00622d50, "gamespy_peer_join_room", 6),
+                            (0x00622f40, "gamespy_peer_list_rooms", 4), (0x00622fb0, "gamespy_peer_stop_listing", 1),
+                            (0x00623030, "gamespy_peer_send_message", 4), (0x006229e0, "gamespy_peer_change_nick", 5),
+                            (0x006225e0, "gamespy_peer_retry_nick", 2), (0x00626760, "gamespy_value_for_key", 3)] {
+        t.stub(addr, name, Host);
+        t.game(name, g(n, l(&["xor eax, eax", "ret"])).game().returns(answers::one_of(&[0],
+            "never called: only behind GameSpy's connected peer, which the dropped SDK never has")));
+    }
     t.stub(0x00622620, "gamespy_peer_is_connected", Host);
     t.game("gamespy_peer_is_connected", g(1, l(&["xor eax, eax", "ret"])).game().returns(answers::one_of(&[0],
         "GameSpy is dropped: its peer never connects (civ3/libs/gamespy.cpp's peerIsConnected)")));
@@ -1905,10 +1938,10 @@ fn late_5(t: &mut Tables) {
         &l(&["and eax, 3", "mov dword ptr [edx], eax", "pop edx"]), &RESULT, &l(&["ret 12"])])).this().game());
     // The front end's stubs whose flag is a byte that its callers push with
     // what they like above it: a new game's (world_setup_run's 2nd,
-    // world_setup_load_art's), a new game's list (player_setup_list_civs) and a
-    // LAN's (gamespy_connect), and the Civilopedia's remembering of a page (civilopedia_show_entry's 2nd).
+    // world_setup_load_art's), a new game's list (player_setup_list_civs) and the Civilopedia's
+    // remembering of a page (civilopedia_show_entry's 2nd).
     for (name, at) in [("world_setup_run", 1), ("world_setup_load_art", 1), ("player_setup_list_civs", 0),
-                       ("gamespy_connect", 0), ("civilopedia_show_entry", 1)] {
+                       ("civilopedia_show_entry", 1)] {
         t.game_mut(name).bytes = vec![at];
     }
     civilopedia_constructors(t);

@@ -36330,119 +36330,86 @@ level = "native"
 # (0x0048fa60) make.
 [mp_game_construct]
 address = 0x00483f40
-args = ["ecx=mp-game-memory"]
 returns = "eax"
 level = "native"
 
 [mp_game_destruct]
 address = 0x00483f80
-args = ["ecx=mp-game-memory"]
 returns = "none"
 level = "native"
 
 [mp_session_describe]
 address = 0x0048f960
-args = []
-globals = { mp_session_game = "mp-session-game", mp_session_address = "string", mp_game_type = "enum:5", "mp_setup+0x8" = "enum:11", mp_player_records = "mp-session-records", "mp_setup+0x238" = "span:0,8" }
-evidence = { "g:mp_game_type" = [0x0048f9a0, 0x00494630], "g:mp_setup+0x8" = [0x0048f9a5, 0x004850f4], "g:mp_setup+0x238" = [0x0048f9d5, 0x0048cc02] }
 returns = "none"
 level = "native"
 
 [mp_session_game_destroy]
 address = 0x0048fa30
-args = []
-globals = { mp_session_game = "mp-session-game" }
 returns = "none"
 level = "native"
 
 [mp_lobby_construct]
 address = 0x0047dfe0
-args = ["ecx=mp-lobby-memory"]
 returns = "eax"
 level = "native"
 
 [mp_lobby_destruct]
 address = 0x0047e1a0
-args = ["ecx=mp-lobby"]
 returns = "none"
 level = "native"
 
 [mp_lobby_delete]
 address = 0x0047e180
-args = ["ecx=mp-lobby", "only-of:0,1"]
-evidence = { s0 = [0x0047e188, 0x00667000] }
 returns = "eax"
 level = "native"
 
 [mp_lobby_delete_from_surface]
 address = 0x00483f30
-args = ["ecx=mp-lobby-surface", "only-of:0,1"]
-evidence = { s0 = [0x00483f30, 0x00666ff8] }
 returns = "eax"
 level = "native"
 
 [mp_lobby_static_initialize]
 address = 0x0047dea0
-args = []
 returns = "eax"
 level = "native"
 
 [mp_lobby_static_destroy]
 address = 0x0047dec0
-args = []
-globals = { mp_lobby = "mp-lobby-static" }
 returns = "none"
 level = "native"
 
 [mp_lobby_load_art]
 address = 0x0047e4a0
-args = ["ecx=mp-lobby"]
-globals = { str_lobby_background = "image", str_lobby_bar = "image", str_lobby_buttons = "image" }
 returns = "none"
 level = "native"
 
 [mp_lobby_setup]
 address = 0x0047e6a0
-args = ["ecx=mp-lobby"]
-globals = { text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_location = "image", str_type_filters = "image", str_player_filters = "image", str_rules_filters = "image", str_state_filters = "image", str_ping_filters = "image", str_password = "image", str_none = "image", str_civilopedia_description_box = "image" }
-evidence = { "g:screen_width" = [0x0047e6d9, 0x0056c2d3], "g:screen_height" = [0x0047e6ae, 0x0056c2d3] }
 returns = "none"
 level = "native"
 
 [mp_lobby_connect_gamespy]
 address = 0x0047ede0
-args = ["ecx=mp-lobby"]
-globals = { text_labels = "label-table", text_buffer = "text-buffer", str_net_name = "image", str_mp_choose_nick = "image", str_gamespy_win_failed = "image", str_gamespy_title = "image", str_gamespy_key = "image", str_gamespy_no_peer = "image", str_gamespy_no_title = "image", str_gamespy_connect_failed_log = "image" }
 returns = "none"
 level = "native"
 
 [mp_lobby_run]
 address = 0x0047f3e0
-args = ["ecx=mp-lobby"]
-globals = { text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", quit_game = "only-of:0,1", str_net_name = "image", str_none = "image" }
-evidence = { "g:screen_width" = [0x0047e6d9, 0x0056c2d3], "g:screen_height" = [0x0047e6ae, 0x0056c2d3], "g:quit_game" = [0x0047f43c, 0x0054f5d0] }
 returns = "eax"
 level = "native"
 
 [mp_lobby_poll]
 address = 0x0047f4a0
-args = ["ecx=mp-lobby"]
-globals = { gamespy_peer = "only-of:0,1" }
-evidence = { "g:gamespy_peer" = [0x0047f4c9, 0x0047ee59] }
 returns = "eax"
 level = "native"
 
 [mp_lobby_draw]
 address = 0x0047f520
-args = ["ecx=mp-lobby"]
-globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", str_ellipsis = "image", str_comma = "image", str_comma_space = "image", str_colon_space = "image", str_players_of = "image", str_number = "image" }
 returns = "none"
 level = "native"
 
 [mp_lobby_draw_texts]
 address = 0x0047f560
-args = ["ecx=mp-lobby"]
-globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", str_ellipsis = "image", str_comma = "image", str_comma_space = "image", str_colon_space = "image" }
 # A place inside it that the scan for code pointers takes for an entry
 # from two of the 16-bit pairs of tables at .data 0x0073a23c and
 # 0x0073a6d4, which hold no pointer.
@@ -36452,127 +36419,86 @@ level = "native"
 
 [mp_lobby_draw_chat]
 address = 0x00480b80
-args = ["ecx=mp-lobby"]
-globals = { jgl = "drawing-jgl" }
 returns = "none"
 level = "native"
 
 [mp_lobby_draw_games]
 address = 0x00480ec0
-args = ["ecx=mp-lobby"]
-globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", str_ellipsis = "image", str_players_of = "image", str_number = "image" }
 returns = "none"
 level = "native"
 
 [mp_lobby_draw_game]
 address = 0x00480ff0
-args = ["ecx=mp-lobby", "mp-lobby-game", "mp-lobby-row", "mp-lobby-shown"]
-globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", str_ellipsis = "image", str_players_of = "image", str_number = "image" }
 returns = "none"
 level = "native"
 
 [mp_lobby_on_key]
 address = 0x00480e40
-args = ["ecx=mp-lobby", "int32", "mp-lobby-key"]
-globals = { gamespy_peer = "only-of:0,1" }
-evidence = { "g:gamespy_peer" = [0x00480e60, 0x0047ee59] }
 returns = "eax"
 level = "native"
 
 [mp_lobby_on_double_click]
 address = 0x004814b0
-args = ["ecx=mp-lobby", "mp-lobby-x", "mp-lobby-y"]
-globals = { text_labels = "label-table", text_buffer = "text-buffer", str_net_name = "image", gamespy_peer = "only-of:0,1" }
-evidence = { "g:gamespy_peer" = [0x00482276, 0x0047ee59] }
 returns = "none"
 level = "native"
 
 [mp_lobby_on_left_click]
 address = 0x004815c0
-args = ["ecx=mp-lobby", "mp-lobby-x", "mp-lobby-y"]
-globals = { text_labels = "label-table", text_buffer = "text-buffer", str_net_name = "image", str_location = "image", str_password = "image", str_none = "image", gamespy_peer = "only-of:0,1" }
-evidence = { "g:gamespy_peer" = [0x004816ac, 0x0047ee59] }
 returns = "none"
 level = "native"
 
 [mp_lobby_host]
 address = 0x00481b30
-args = ["ecx=mp-lobby"]
-globals = { text_labels = "label-table", text_buffer = "text-buffer", str_net_name = "image", mp_game_type = "enum:5", "mp_setup+0x8" = "enum:11", mp_player_records = "mp-session-records", "mp_setup+0x238" = "span:0,8", mp_session_game = "mp-session-game", gamespy_peer = "only-of:0,1" }
-evidence = { "g:gamespy_peer" = [0x00481cc0, 0x0047ee59], "g:mp_game_type" = [0x0048f9a0, 0x00494630], "g:mp_setup+0x8" = [0x0048f9a5, 0x004850f4], "g:mp_setup+0x238" = [0x0048f9d5, 0x0048cc02] }
 returns = "none"
 level = "native"
 
 [mp_lobby_fill]
 address = 0x00481e30
-args = ["ecx=mp-lobby"]
-globals = { str_none = "image", gamespy_peer = "only-of:0,1" }
-evidence = { "g:gamespy_peer" = [0x00481e47, 0x0047ee59] }
 returns = "none"
 level = "native"
 
 [mp_lobby_join]
 address = 0x00482110
-args = ["ecx=mp-lobby"]
-heap = 0x40000
-globals = { text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_net_name = "image", str_civilopedia_description_box = "image", gamespy_peer = "only-of:0,1" }
-evidence = { "g:gamespy_peer" = [0x00482276, 0x0047ee59], "g:screen_width" = [0x0047ac7b, 0x0056c2d3], "g:screen_height" = [0x0047ac6b, 0x0056c2d3] }
 returns = "none"
 level = "native"
 
 [mp_lobby_on_mouse_move]
 address = 0x004823d0
-args = ["ecx=mp-lobby", "mp-lobby-x", "mp-lobby-y"]
 returns = "none"
 level = "native"
 
 [mp_lobby_send_chat]
 address = 0x00482920
-args = ["ecx=mp-lobby"]
-globals = { str_none = "image", gamespy_peer = "only-of:0,1" }
-evidence = { "g:gamespy_peer" = [0x004829e2, 0x0047ee59] }
 returns = "none"
 level = "native"
 
 [mp_lobby_on_scroll]
 address = 0x00482a20
-args = ["ecx=mp-lobby", "only-of:-1,0,1,2", "int32"]
-evidence = { s0 = [0x00482a25, 0x00482a4f, 0x006670e8] }
 returns = "none"
 level = "native"
 
 [mp_lobby_on_wheel]
 address = 0x00482a80
-args = ["ecx=mp-lobby", "int32", "mp-lobby-x", "mp-lobby-y"]
 returns = "none"
 level = "native"
 
 [mp_lobby_change_nick]
 address = 0x00483310
-args = ["ecx=mp-lobby", "only-of:0", "only-of:0"]
-globals = { str_net_name = "image", str_mp_new_nick = "image", gamespy_peer = "only-of:0,1" }
-evidence = { s0 = [0x00483797, 0x0048179d], s1 = [0x00483799, 0x0048179d], "g:gamespy_peer" = [0x004833e2, 0x0047ee59] }
 returns = "none"
 level = "native"
 
 [mp_lobby_sort]
 address = 0x00483500
-args = ["ecx=mp-lobby"]
 returns = "none"
 level = "native"
 
 [mp_lobby_filtered]
 address = 0x00483730
-args = ["ecx=mp-lobby", "mp-game"]
 returns = "al"
 level = "native"
 
 [mp_lobby_on_button]
 address = 0x00483960
-args = ["ecx=mp-lobby", "only-of:-2,-1,0,4"]
-heap = 0x40000
-globals = { text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_net_name = "image", str_direct_ip_key = "image", str_direct_ip_connect = "image", str_mp_connect_failed = "image", str_none = "image", str_civilopedia_description_box = "image", str_ip_logfile = "image", str_a_plus = "image", str_ip_log_format = "image", dplay_peer = "object:stdcall3@0x14", gamespy_peer = "only-of:0,1" }
-evidence = { s0 = [0x00481717, 0x0047ec1a, 0x006670d4], "g:gamespy_peer" = [0x00483dae, 0x0047ee59], "g:screen_width" = [0x0047ac7b, 0x0056c2d3], "g:screen_height" = [0x0047ac6b, 0x0056c2d3] }
 returns = "none"
 level = "native"
 
@@ -36581,52 +36507,41 @@ level = "native"
 # unreachable (tools/tester/data/areas.toml, [libraries.gamespy_staging]).
 [gamespy_picker_construct]
 address = 0x00496880
-args = ["ecx=gamespy-picker-memory"]
 returns = "eax"
 level = "native"
 
 [gamespy_picker_destruct]
 address = 0x004968a0
-args = ["ecx=gamespy-picker"]
 returns = "none"
 level = "native"
 
 [gamespy_staging_construct]
 address = 0x00496740
-args = ["ecx=gamespy-staging-memory"]
 returns = "eax"
 level = "native"
 
 [gamespy_staging_destruct]
 address = 0x004968e0
-args = ["ecx=gamespy-staging"]
 returns = "none"
 level = "native"
 
 [gamespy_staging_delete]
 address = 0x004968c0
-args = ["ecx=gamespy-staging", "only-of:0,1"]
-evidence = { s0 = [0x004968c8, 0x006676d8] }
 returns = "eax"
 level = "native"
 
 [gamespy_staging_delete_from_surface]
 address = 0x004997e0
-args = ["ecx=gamespy-staging-surface", "only-of:0,1"]
-evidence = { s0 = [0x004997e0, 0x006676cc] }
 returns = "eax"
 level = "native"
 
 [gamespy_staging_static_initialize]
 address = 0x00496720
-args = []
 returns = "eax"
 level = "native"
 
 [gamespy_staging_static_destroy]
 address = 0x00496b70
-args = []
-globals = { gamespy_staging = "gamespy-staging-static" }
 returns = "none"
 level = "native"
 
@@ -36634,7 +36549,6 @@ level = "native"
 # message of a player's record makes in its frame (0x0048fb69).
 [mp_player_record_reset]
 address = 0x00484830
-args = ["ecx=mp-player-record"]
 returns = "none"
 level = "native"
 
