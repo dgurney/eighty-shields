@@ -1012,9 +1012,10 @@ struct UnElectionMessage : View<UnElectionMessage, UnElectionMessageLayout> {
 	static constexpr MessageKind kind = MessageKind::un_election;
 };
 
-// A game saved by the host (mp_save_game's): the save's file name as the
-// folder's search gives it and the GUID made for it, which the handler
-// (0x0046f8b0's case) saves the other players' copies under.
+// The host's order to save the game now (mp_save_game's), with no file: the
+// save's file name as the folder's search gives it and the GUID made for it,
+// under which each machine that handles it saves its own game (0x0046f8b0's
+// case).
 struct SaveGameMessageLayout {
 	embed<MessageHead> head;           // 0x000
 	char name[0x100];                  // 0x030

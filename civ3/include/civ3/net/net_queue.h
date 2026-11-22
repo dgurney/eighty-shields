@@ -10,8 +10,10 @@
 //
 // A node holds a message, a block of the heap that the layer received it
 // in, and the next node. The queue frees its nodes, never their messages:
-// the poll frees a message that has been handled (0x00468cf7), and those
-// that the queue drops unhandled stay where they are.
+// the poll releases a message it took once its handler has run (0x00468cf2),
+// to DirectPlay where it holds DirectPlay's buffer (0x00468d26) or to the
+// heap (0x0046911c); those that the queue drops or clears are neither
+// handled nor freed, and leak.
 #pragma once
 
 #include "civ3/engine/dataio.h"
@@ -72,7 +74,8 @@ void queue_destruct(rc::Cpu& c, NetQueue q);
 // destructor: the destructor, then the queue freed where bit 0 of `flags`
 // is set. Its eax is the queue.
 NetQueue queue_delete(rc::Cpu& c, NetQueue q, uint32_t flags);
-// (0x00484010, net_queue_clear) Every node freed, the queue left empty.
+// (0x00484010, net_queue_clear) Every node freed, the queue left empty;
+// their messages are not freed, and leak.
 void queue_clear(rc::Cpu& c, NetQueue q);
 // (0x00484040, net_queue_add) `message` kept in its place: after those due
 // at an earlier step (the head's due_step), of those due at the same step
@@ -80,15 +83,20 @@ void queue_clear(rc::Cpu& c, NetQueue q);
 // Each comparison is the original's own, unsigned, and each pass compares
 // only the field before it again, not all of them: of the same time, by
 // kind whatever the step; and the last pass compares the others' senders
-// with the new message's kind (0x004841fb), not its sender. Its eax is what
+// with the new message's kind (0x004841fb), not its sender: where a message
+// ties the first's step, time and kind, and the first's sender is at least
+// the new kind and at most the new sender, it is linked after no node, a
+// write to 4 (0x0048424c), which needs senders numbered 11 or more, as the
+// kinds the poll queues are 0x0b and up (0x004690ee). Its eax is what
 // the original's paths leave there: the new message, the new node where the
 // queue was empty, the old first node where a message goes before it by its
 // sender, or the new message's sender.
 uint32_t queue_add(rc::Cpu& c, NetQueue q, MessageHead message);
 // (0x00484260, net_queue_take) The first message if it is due at `step`,
-// its node freed, else none (0). Those before it that were due at an earlier
-// step are dropped on the way, their nodes freed; a node without a message
-// stops the walk.
+// its node freed, else none (0); the caller releases the message
+// (0x0046911c). Those before it that were due at an earlier step are dropped
+// on the way, their nodes freed and their messages neither handled nor
+// freed; a node without a message stops the walk.
 uint32_t queue_take(rc::Cpu& c, NetQueue q, uint32_t step);
 // (0x004842e0, net_queue_read) The queue read from `bytes`, as queue_write
 // wrote it: the count, then the messages one after another, each copied

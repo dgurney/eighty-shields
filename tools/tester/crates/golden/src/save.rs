@@ -43,16 +43,18 @@ pub static UNSET: &[Unset] = &[
 ];
 
 /// A count the game saves that holds what the heap held until the game first sets it,
-/// by FOURCC and size, the offset of the count and the values a set count takes; a
-/// value outside them was never set, and is unset as `UNSET`'s bytes are. A new
-/// city's teleports (CITY of 8 bytes, City+0x36c with the record's version after
-/// it): nothing sets it before the city's first upkeep (0x004be999) but the
-/// rewrite's set-up (docs/re/departures.md, "A new city's teleports"), and a set
-/// count is 0 (the upkeep, the set-up) or 1: a teleport adds one to it (0x004c0ff0,
-/// called at 0x005c4e4d) only after city_can_teleport (0x004c0f00) found it under
-/// 1. A save made before that first upkeep, which a PBEM game makes of a city
-/// founded in its owner's turn (the pbem session), keeps the heap's dword.
-/// tools/tester/data/waivers.txt counts the entries.
+/// by FOURCC and size, the offset of the count and the values that a count descending
+/// from one the game set can take; a value outside them descends from the heap's, and
+/// is unset as `UNSET`'s bytes are. A new city's teleports (CITY of 8 bytes, City+0x36c
+/// with the record's version after it): nothing sets it before the city's first upkeep
+/// (0x004be999) but the rewrite's set-up (docs/re/departures.md, "A new city's
+/// teleports"). From a set 0 (the upkeep, the set-up) a teleport makes it 1 (0x004c0ff0,
+/// called at 0x005c4e50 on the path that city_can_teleport, 0x004c0f00, let through only
+/// where the count was below 1, a signed test): so 0 or 1. Before that upkeep the
+/// original's heap value decides whether the city can be teleported to, and a teleport
+/// adds one to that value; a save made then, which a PBEM game makes of a city founded
+/// in its owner's turn (the pbem session), keeps it, and the next load reads it back
+/// (0x004bc39b). tools/tester/data/waivers.txt counts the entries.
 pub static NEVER_SET: &[(&[u8; 4], usize, usize, &[u32])] = &[(b"CITY", 0x08, 0x00, &[0, 1])];
 
 fn unset_of(tag: &[u8], size: usize) -> &'static [(usize, usize)] {

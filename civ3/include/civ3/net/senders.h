@@ -247,10 +247,11 @@ void send_pause(rc::Cpu& c, MpObject self, int32_t player);
 // land or of the citizens, and where that is one alone the most populous
 // other, sent to every player.
 void un_election(rc::Cpu& c, MpObject self);
-// (0x00473040, mp_save_game) The host's save of a network game, from the
-// game's menu: the file the save dialog chose, by its name alone as a
+// (0x00473040, mp_save_game) The host's order to save a network game, from
+// the game's menu: the file the save dialog chose, by its name alone as a
 // search of the current folder spells it, and a new GUID, sent to every
-// player with the time 0x4c80 in its head.
+// player with the time 0x4c80 in its head; each saves its own game under
+// them (no file goes with it).
 void save_game(rc::Cpu& c, MpObject self);
 // (0x00470ee0, mp_send_build_city) The founding of a city by `unit`, which
 // mp_key_down sends for the build key: where this machine's player acts,

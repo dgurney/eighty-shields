@@ -2,10 +2,11 @@
 // 0x6a, 0x6f and 0x70), which the staging screen's poll passes to its
 // handler (mp_session_handle, 0x00490400), and the resynchronisation's saved
 // game (kind 0x54), which the received messages' poll passes to its own
-// (mp_apply_resynch, 0x00478eb0): one layout per kind, each the head and the
-// fields that its sender writes. The setup's countdown (3) and the
-// session's being full (8) are heads alone (MessageHead), and kind 7 no code
-// makes or handles.
+// (mp_apply_resynch, 0x00478eb0) but no code makes: one layout per kind, each
+// the head and the fields that its sender writes (0x54's, those its handler
+// reads). The setup's countdown (3) and the session's being full (8) are
+// heads alone (MessageHead), and kind 7 no code makes; mp_session_handle's
+// table sends it to its default case (0x004913ab).
 #pragma once
 
 #include "civ3/net/message.h"

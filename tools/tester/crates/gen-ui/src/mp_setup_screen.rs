@@ -305,11 +305,13 @@ fn world(cx: &mut Cx) {
     cx.st.write32(object + 0x2060, cx.rng.randrange(0, 8));
     records(cx, local);
     setup(cx);
-    // A host's click on the AI's or a person's number in a hotseat or e-mail game without a scenario's
-    // leaders: the original reads the leader of the row's player from the scenario's leaders, which are
-    // none (a null array where the file has no LEAD records, civ3/game/biq/sections.cpp's read_leaders,
-    // civ3/game/scenario_load.cpp), and faults (the left click's 0x0048d0f2, the right's 0x0048db34). The
-    // clicks' states keep those rows closed there, as the tests take no state the original cannot end.
+    // A host's click (left or right) on the strip left of a Computer's or an added person's row, where a
+    // loaded game's or a scenario's player number is drawn, in a hotseat or e-mail game without the
+    // scenario's LEAD records of pre-set players (the default rules have none): the original reads the
+    // leader of the row's new number from the LEAD array, which is null (civ3/game/biq/sections.cpp's
+    // read_leaders, civ3/game/scenario_load.cpp), and the first such click faults at the new number times
+    // 0x6c less 0x14 (the left click's 0x0048d0f2, the right's 0x0048db34). The clicks' states keep those
+    // rows closed there, as the tests take no state the original cannot end.
     let offline = matches!(word(cx, cx.places["mp_setup"]), 3 | 4);
     let clicks = matches!(cx.ctx.function.as_str(), "mp_session_left_up" | "mp_session_right_up");
     if clicks && offline && crate::player_setup::world(cx).leaders.is_empty() {

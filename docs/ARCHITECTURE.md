@@ -1394,9 +1394,10 @@ seed, in lockstep (the steps of `0x00484260`, the desync check of `0x0046f020`),
 the machines must compute the same results. The one place the remaster's results
 depend on the host is the x87 transcendentals ("The guest machine"); the game's
 code executes them only to draw the Historical Ranking (`fsin` at `0x00589c82`)
-and in an engine sine table no code builds (`0x00634102`), and jgl.dll only in its
-C runtime's `pow`, which libpng's gamma correction alone calls: none decides game
-state.
+and in an engine sine table that the engine's start builds only for a flag
+(0x4000) its one call never passes (`0x00634102`, `0x0062045c`, `0x0056c30b`),
+and jgl.dll only in its C runtime's `pow`, which libpng's gamma correction alone
+calls: none decides game state.
 
 ## Testing aids
 

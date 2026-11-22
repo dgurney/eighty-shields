@@ -354,7 +354,7 @@ uint8_t mp_session_set_up(rc::Cpu& c, MpSession self) {
 	for (uint32_t k = 0; k <= 8; ++k) {
 		if (k != 8) {
 			const int32_t top = 0x78 + MpSession::row_height * static_cast<int32_t>(k);
-			set_rect(self.row_spots()[k], 0x172, top, 0x188, top + 0x16);
+			set_rect(self.number_spots()[k], 0x172, top, 0x188, top + 0x16);
 		}
 		self.unknown_73f6c()[k] = 0;
 		self.unknown_73f78()[k] = -1;

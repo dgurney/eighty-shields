@@ -573,9 +573,10 @@ void Walk::after(uint32_t a, Unit u) {
 	}
 	case 6: {
 		// The original reads the other unit that an earlier entry of this
-		// walk left, or its frame's unset local where none did: the rewrite
-		// takes the entry's own (docs/re/departures.md, "An interception's
-		// other unit").
+		// walk left, or its frame's unset local where none did, and faults
+		// reading a look-up's none (0x0046c8bf): the rewrite takes the
+		// entry's own where none was left, and sends -1 for none
+		// (docs/re/departures.md, "An interception's other unit").
 		if (!other_set) set_other(unit(q.other()[a]));
 		const int32_t other_id = other ? other.id().get() : -1;
 		const InterceptedMessage m = make_at<InterceptedMessage>(c, intercepted_at, InterceptedMessage::kind);

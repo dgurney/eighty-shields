@@ -39,11 +39,11 @@ evidence = [0x006672fc, 0x00468131, 0x00468305, 0x00483fbf, 0x00484000]
 # the setup's messages and transfers, which only a network game's session runs.
 
 [mp_restart]
-why = "the network object reset for a resynchronisation's saved game: mp_apply_resynch (0x00478eb0) calls it, which only the network game's poll calls for a received message of kind 0x54 (0x0046909b); no session plays a network game"
+why = "the network object reset for a resynchronisation's saved game: mp_apply_resynch (0x00478eb0) calls it, which only the network game's poll calls for a received message of kind 0x54 (0x0046909b), a kind that no code makes (no call of mp_message_make or store of a head's kind gives it), so that no game sends one"
 evidence = [0x00478f4d]
 
 [mp_apply_resynch]
-why = "the handler of a received resynchronisation's saved game (kind 0x54), which only the network game's poll of received messages calls (0x0046909b, 0x00468b70); no session plays a network game"
+why = "the handler of a received resynchronisation's saved game (kind 0x54), which only the network game's poll of received messages calls (0x0046909b, 0x00468b70), a kind that no code makes (no call of mp_message_make or store of a head's kind gives it), so that no game sends one"
 evidence = [0x0046909b]
 
 [mp_connect_direct]

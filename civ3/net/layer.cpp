@@ -290,16 +290,19 @@ void Session::created(rc::Cpu& c, pn::Player p) {
 	platform::sync::enter(c, globals::mp_players_lock);
 	direct_at<session_add_player>(c, name_depth, MpSession(c.mem, globals::mp_session), gaddr<const char>(at), p);
 	platform::sync::leave(c, globals::mp_players_lock);
-	// The name's first four bytes, those after a shorter name's NUL zeros
-	// where the original's frame holds what was there (docs/re/departures.md,
-	// "A player's context past a short name").
+	// The name's first four bytes, zeros after its end: the original copies
+	// the name with its NUL into its frame (0x0049b934..0x0049b948), so only
+	// a name of fewer than three characters leaves bytes of what the frame
+	// held there (docs/re/departures.md, "A player's context past a short
+	// name").
 	uint32_t context = 0;
 	for (size_t k = 0; k < std::min<size_t>(name.size(), 4); ++k) context |= uint32_t{static_cast<uint8_t>(name[k])} << (8 * k);
 	contexts[p] = context;
 }
 
 // DPNMSG_DESTROY_PLAYER (0x0049bb40): the player's name, id and reason in
-// the first free of the setup's slots, which the poll's departures take.
+// the first free of the setup's slots, whose name and id the poll's
+// departures take; nothing reads the reason (stored at 0x0047b34f).
 void Session::destroyed(rc::Cpu& c, pn::Player p, uint32_t reason) {
 	if (const auto info = pn::player_info(p)) {
 		const uint32_t at = place_name(c, narrow(info->name));

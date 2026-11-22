@@ -117,7 +117,7 @@ void mp_session_mouse_move(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 		bool hit = false;
 		for (int32_t k = 0; k < 9; ++k) {
 			const int32_t kind = mp_player::record(c, k + 1).kind();
-			const UiRect spot(c.mem, self.row_spots()[0].addr + 0x10 * u32(k));
+			const UiRect spot(c.mem, self.number_spots()[0].addr + 0x10 * u32(k));
 			if ((kind != mp_player::ai && kind != mp_player::person) || !inside(spot, x, y)) continue;
 			if (self.unknown_73f50() != k) {
 				self.unknown_73f50() = k;
@@ -427,13 +427,16 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 	if (!own().ready() && inside(self.unknown_rects()[2], x, y)) direct_at<mp_session_rules_hit>(c, depth, self, x, y, 0);
 	// The AI's and the people's numbers, in a loaded game or a scenario of
 	// leaders, or a hotseat or e-mail game: the next number, and its
-	// civilization.
+	// civilization. A hotseat or e-mail game without the scenario's LEAD
+	// records (the default rules have none) takes it from their null array:
+	// the original's first click on such a row's strip faults at the new
+	// number times 0x6c less 0x14 (0x0048d0f2), a bug kept.
 	if (!self.unknown_ccc() && !human_leader(c) && !offline(c)) return;
 	if (own().ready()) return;
 	for (int32_t k = 0; k < 8; ++k) {
 		const mp_player::Record r = mp_player::record(c, k + 1);
 		const int32_t kind = r.kind();
-		const UiRect spot = self.row_spots()[u32(k)];
+		const UiRect spot = self.number_spots()[u32(k)];
 		if ((kind != mp_player::ai && kind != mp_player::person) || !inside(spot, x, y)) continue;
 		if (!self.unknown_ccc()) {
 			if (r.player() >= player_limit(c)) r.player() = 0;
@@ -513,11 +516,12 @@ void mp_session_right_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 	if (!human_leader(c) && !offline(c) && !self.unknown_ccc()) return;
 	if (mp_player::record(c, static_cast<int32_t>(call(c, civ3_mp_local_player_slot))).ready()) return;
 	// The AI's and the people's numbers back by one, with their
-	// civilizations.
+	// civilizations: without LEAD records, from their null array, as the
+	// left click's (0x0048db34).
 	for (int32_t k = 0; k < 8; ++k) {
 		const mp_player::Record r = mp_player::record(c, k + 1);
 		const int32_t kind = r.kind();
-		if ((kind != mp_player::ai && kind != mp_player::person) || !inside(self.row_spots()[u32(k)], x, y))
+		if ((kind != mp_player::ai && kind != mp_player::person) || !inside(self.number_spots()[u32(k)], x, y))
 			continue;
 		if (r.player() <= 1) r.player() = direct<mp_session_player_limit>(c) + 1;
 		r.player() -= 1;

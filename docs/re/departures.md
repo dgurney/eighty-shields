@@ -43,7 +43,7 @@ differs from the original and isn't listed here is a bug.
 | [An INI's number that is no number](#an-inis-number-that-is-no-number) | A unit's INI whose number key (its speeds, VERSION, the Show... flags) has no number after it | The key's default | The art's speeds, version and flags |
 | [The victory status of a player out of the game](#the-victory-status-of-a-player-out-of-the-game) | The victory status's first page where the scenario's alliances win together and the screen player is out of the game | 0 | The screen player's score or victory points drawn |
 | [The leaders' names past the last record](#the-leaders-names-past-the-last-record) | A network game's setup takes a scenario's leaders into its records | Not taken | The last leader's player's record: its name and gender |
-| [An interception's other unit](#an-interceptions-other-unit) | A network game's queued animation of action 6 whose end is sent where no earlier entry of the walk named an other unit and its own play was skipped | The entry's own other unit | The other unit's id in the interception's message (kind 0x49) |
+| [An interception's other unit](#an-interceptions-other-unit) | A network game's queued animation of action 6 whose end is sent where no earlier entry of the walk named an other unit and its own play was skipped (the City View or an advisor open), or where the other unit was gone | The entry's own other unit, or -1 | The other unit's id in the interception's message (kind 0x49); where the unit was gone, the original crashes |
 | [A player's context past a short name](#a-players-context-past-a-short-name) | A network game's player whose name is shorter than three characters joins, and a message it sent is held and saved | Zeros | The bytes 0x24 to 0x27 of that message in the save; nothing reads them |
 | [A join's connect data shorter than the game's](#a-joins-connect-data-shorter-than-the-games) | A host asked to admit a machine whose connect data is 1 to 7 bytes, which no build of the game sends | Not the game's | Whether the machine joins |
 | [The setup screen's civilization without leaders](#the-setup-screens-civilization-without-leaders) | A new network game's setup screen drawn as texts, without a scenario's human leaders, for a host's or the AI's row | The record's civilization | Whether the row shows the "none" label |
@@ -314,8 +314,12 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Original:** the city may be teleported to only where the count is under 1: whatever the
   heap's block held there, or what a save made before the upkeep kept of it.
 - **Rewrite:** the set-up sets it to 0, no teleports yet.
-- **Differs:** whether the unit may teleport, where the heap held a count of 1 or more; and
-  that dword of the city, in memory and in a save, until the first upkeep.
+- **Differs:** whether a unit may teleport to a city founded this turn, before the city's
+  first upkeep: the original refuses it where the city's new memory happened to hold 1 or
+  more there (and lets more than one through where it held a negative count), the rewrite lets
+  the first one through. A save made before that upkeep keeps the count, and the next load
+  reads it back (0x004bc39b), so the same holds after a load until the upkeep, which skips
+  the clear in a turn the city flips to another civilization (0x004be983).
 - **Known:** `city_set_up` (`tools/tester/crates/gen/src/known/table.rs`): those four bytes
   of the city in every state; and in every test whose functions make a city (`city_construct`,
   `player_create_city`), those four bytes of each city of the game's vtable, where the
@@ -841,17 +845,20 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Where:** `mp_play_animations`, 0x0046bf10, the end of a queued animation whose action
   is 6 (0x0046c8a4).
 - **When:** the entry's unit is played by this machine (its owner is the screen player, or
-  on the host an AI's, 0x0046c3f2..0x0046c433), and nothing of this call has set the local
-  at esp+0x18: the entry's own play, which looks its other unit up (0x0046c24a..0x0046c274),
-  is skipped where the City View or the advisors are open (0x0046c0f1, 0x0046c103) or the
-  unit is nuclear or a cruise missile (0x0046c115, 0x0046c126), and no earlier entry's
-  action 3 has set it (0x0046c19a, 0x0046c1c3, 0x0046c651).
-- **Original:** reads the local, which nothing set, as the other unit, and its dword at 0x20
-  as that unit's id into the message (0x0046c8bf).
-- **Rewrite:** looks the entry's other unit up (its dword at 0x7226c), as the play would
-  have, and sends -1 where there is none, where the original would read through a null
-  pointer.
-- **Differs:** the other unit's id in the interception's message (kind 0x49, at 0x34).
+  on the host an AI's, 0x0046c3f2..0x0046c433), and the local at esp+0x18 holds no unit:
+  either nothing of this call has set it (the entry's own play, which looks its other unit
+  up, 0x0046c24a..0x0046c274, is skipped where the City View or the advisors are open,
+  0x0046c0f1 and 0x0046c103, or the unit is nuclear or a cruise missile, 0x0046c115 and
+  0x0046c126, and no earlier entry's action 3 has set it, 0x0046c19a, 0x0046c1c3 and
+  0x0046c651), or the look-up that last set it found no unit of its id, which sets it to 0
+  (the entry's own, 0x0046c27a; an action 3's, 0x0046c19a and 0x0046c64d).
+- **Original:** reads the local as the other unit, and its dword at 0x20 as that unit's id
+  into the message (0x0046c8bf): where nothing set the local, what the frame held there;
+  where a look-up found no unit, address 0x20, which faults, and the game crashes.
+- **Rewrite:** where nothing set the local, looks the entry's other unit up (its dword at
+  0x7226c), as the play would have; it sends -1 where there is none, in either case.
+- **Differs:** the other unit's id in the interception's message (kind 0x49, at 0x34); and
+  where the other unit was gone at a look-up, the original crashes and the rewrite plays on.
 - **Known:** none: the tests make no entry of action 6 (gen-moves' `mp_animations_object`),
   as the original's run in the tester reads the frame's fill there.
 

@@ -234,8 +234,8 @@ fn filters_place(cx: &mut Cx, x: bool) -> i64 {
 }
 
 /// The player's name of a join: none, a short name or a long one. The setup screen's Direct IP join
-/// formats it into a line of 0x100 bytes in its frame (0x0047af15), which a name of more than
-/// 0xd0 or so overruns.
+/// formats it into a line of 0x100 bytes in its frame (0x0047af15), "IP is %s, name is %s\n" with
+/// the address, which an address and a name of 239 characters or more together overrun.
 fn player_name(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let n = match edge {
         Some(0) => 0,

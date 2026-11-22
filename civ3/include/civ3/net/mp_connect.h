@@ -37,7 +37,10 @@ struct MpConnecting : View<MpConnecting, MpConnectingLayout> {
 
 // (0x0047aea0, mp_connect_direct) The session at `address` joined as `name`
 // (the records emptied first), "IP is <address>, name is <name>" appended to
-// IPLogfile.txt, and the popup run until the connect ends it. Where it did
+// IPLogfile.txt, and the popup run until the connect ends it. The line is
+// made in 0x100 bytes of the original's frame, right below its return address
+// (0x0047af15), which an address and a name of 239 characters or more
+// together overrun. Where it did
 // not connect and nobody cancelled, the connect cancelled and the join tried
 // again, on the other port, until one of them; the connect cancelled after a
 // cancel too. Whether it connected.

@@ -31,8 +31,11 @@
 //! The add's last pass compares the queue's senders with the new message's kind
 //! (0x004841fb), so that a message of the first's step, time and kind whose sender is not
 //! below the first's, where the first's sender is not below the new kind, is linked after
-//! no node: a write to 4 that crashes the game (0x0048424c), a bug kept. The kinds keep
-//! it out: the model drops such an add from a queue, and draws a new message for the test.
+//! no node: a write to 4 that crashes the game (0x0048424c), a bug kept. It needs the first's
+//! sender to be at least the new kind, which is 0x0b or more for every kind the poll queues
+//! (0x004690ee), so senders numbered 11 or more: the screen players of a game of that many
+//! players. The kinds keep it out: the model drops such an add from a queue, and draws a new
+//! message for the test.
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::state::Sparse;

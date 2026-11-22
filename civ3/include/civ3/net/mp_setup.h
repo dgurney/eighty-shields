@@ -107,8 +107,11 @@ struct MpSessionLayout {
 	embed<UiRect> own_row;             // 0x6201c
 	// The screen's spots, as the set-up places them [what: each one's].
 	embed<UiRect> unknown_rects[5];    // 0x6202c
-	// The players' rows' spots, one a slot [guess: their ready marks].
-	embed<UiRect> row_spots[8];        // 0x6207c
+	// The strip left of each slot's row (x 370 to 392, mp_session_run), where
+	// a loaded game's or a scenario's player numbers are drawn
+	// (mp_session_draw_numbers) and whose clicks change a Computer's or a
+	// person's number (mp_session_left_up, mp_session_right_up).
+	embed<UiRect> number_spots[8];     // 0x6207c
 	// The run's result: 0 left, 1 started, 2 to 5 kicked, cancelled, full
 	// and a bad version (front_end.cpp).
 	int32_t result;                    // 0x620fc
@@ -190,7 +193,7 @@ static_assert(offsetof(MpSessionLayout, messages_bar) == 0x5f89c);
 static_assert(offsetof(MpSessionLayout, rules_bar) == 0x60c5c);
 static_assert(offsetof(MpSessionLayout, own_row) == 0x6201c);
 static_assert(offsetof(MpSessionLayout, unknown_rects) == 0x6202c);
-static_assert(offsetof(MpSessionLayout, row_spots) == 0x6207c);
+static_assert(offsetof(MpSessionLayout, number_spots) == 0x6207c);
 static_assert(offsetof(MpSessionLayout, result) == 0x620fc);
 static_assert(offsetof(MpSessionLayout, unknown_62104) == 0x62104);
 static_assert(offsetof(MpSessionLayout, unknown_6210d) == 0x6210d);
@@ -221,7 +224,7 @@ struct MpSession : View<MpSession, MpSessionLayout> {
 	using View::View;
 	CIV3_FIELDS(form, limits_sprites, limits_button, unknown_ccc, unknown_ccd, session_joining, unknown_ccf, settings, hosting,
 	            close_button, background, ready_sprites, unknown_sprites_25898, unknown_sprites_2591c, surface,
-	            ready_buttons, civs, players, chat_field, messages_bar, rules_bar, own_row, unknown_rects, row_spots,
+	            ready_buttons, civs, players, chat_field, messages_bar, rules_bar, own_row, unknown_rects, number_spots,
 	            result, unknown_62100, unknown_62101, unknown_62102, unknown_62103, unknown_62104, unknown_6210d, unknown_6210e, unknown_6210f, redraw,
 	            unknown_62111, unknown_62112, unknown_62113, unknown_6211c, messages, message_colors, message_lines,
 	            session_name, unknown_72e2c, text, first_message, last_message, messages_scroll, unknown_73f3c,

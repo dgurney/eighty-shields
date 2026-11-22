@@ -38,7 +38,7 @@ enum class MessageKind : uint32_t {
 	setup_chat = 0x04,            // mp_session_add_player (0x004917c0), mp_session_player_left (0x00491be0), mp_session_send_chat (0x00492c10), 0x138 bytes; mp_session_handle adds the line to the log
 	setup_leave = 0x05,           // mp_session_player_left (0x34 bytes); mp_session_handle empties the slot (mp_session_remove_player)
 	setup_save = 0x06,            // mp_send_save_file (0x00493300, the file's size + 0x30); mp_session_handle loads it (mp_receive_save_file)
-	setup_ignored = 0x07,         // no maker found; mp_session_poll passes it on with the setup's kinds, and mp_session_handle has no case for it
+	setup_ignored = 0x07,         // no maker found; mp_session_poll passes it on with the setup's kinds, and mp_session_handle's table sends it to its default case (0x004913ab)
 	setup_full = 0x08,            // no maker found; mp_session_handle ends the screen with SessionResult::full
 	// The session's, which the poll acts on at once.
 	go = 0x09,                    // mp_setup_screen (0x00494630, at 0x0049519a and 0x00495271); 0x00468b70: a client's step starts
@@ -73,7 +73,7 @@ enum class MessageKind : uint32_t {
 	espionage = 0x26,             // mp_send_espionage (0x00472c90); 0x00478110
 	unit_target = 0x27,           // mp_send_unit_target (0x00472d80); 0x00478190
 	unit_order = 0x28,          // 0x0047a990 fills one for the queue of animations (0x0046bf10); 0x00478250 (unit_bombard_tile)
-	save_game = 0x29,             // mp_save_game (0x00473040); 0x0046f8b0's case
+	save_game = 0x29,             // mp_save_game (0x00473040): the host's order to save now, no file with it; 0x0046f8b0's case saves this machine's game
 	start_revolution = 0x2a,      // mp_start_revolution (0x004731e0) and 0x0046cf40; 0x0046f8b0's case (player_start_revolution)
 	government = 0x2b,            // 0x0047a9d0 fills one; 0x0046f8b0's case (player_set_government)
 	city_restore_order = 0x2c,    // 0x0046cf40 (DISORDER_REPORT); 0x0046f8b0's case (city_restore_order)
@@ -115,7 +115,7 @@ enum class MessageKind : uint32_t {
 	kind_51 = 0x51,               // no maker found; 0x00468b70 does nothing with it
 	pause = 0x52,                 // 0x00474f20 (a player's count at mp_object+0x208c); 0x00478c60 toggles the pause (globals::mp_paused) and logs who did it
 	preferences = 0x53,           // mp_send_preferences (0x004750b0); 0x00478e80
-	resynch = 0x54,               // no maker found; 0x00468b70 to mp_apply_resynch (0x00478eb0), which loads the saved game it carries, keeping this machine's rules (TempRulesResynch.sav)
+	resynch = 0x54,               // a handler but no sender: no maker found; 0x00468b70 to mp_apply_resynch (0x00478eb0), which loads the saved game it carries, keeping this machine's rules (TempRulesResynch.sav)
 	un_election = 0x55,           // mp_un_election (0x0046e3c0); 0x00478fe0
 	un_vote = 0x56,               // 0x00478fe0; 0x00479370 [guess: a vote in the election]
 	wake_transported = 0x57,      // mp_send_wake_transported (0x00475180); 0x00479b70

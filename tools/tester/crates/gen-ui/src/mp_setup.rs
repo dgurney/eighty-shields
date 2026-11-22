@@ -595,7 +595,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             Ok(Val::Bytes(deal))
         }
         "mp-resynch-message" => {
-            // A resynchronisation's saved game (kind 0x54), its bytes after the head; and the
+            // A resynchronisation's saved game (kind 0x54, which no code makes), its bytes after the head; and the
             // scenario's rules as the write of them around the load reads them (its default rules'
             // kind, the kind it loaded last, whether the last load succeeded).
             files_hold(cx)?;

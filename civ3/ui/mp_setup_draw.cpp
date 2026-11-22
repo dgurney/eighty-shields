@@ -248,7 +248,7 @@ void mp_session_draw_numbers(rc::Cpu& c, MpSession self) {
 	const Draw d{c, self};
 	// The local row's spot framed (its record's row, 0x0048a584).
 	if (d.has_local_slot()) {
-		const UiRect r(c.mem, self.row_spots()[0].addr + 0x10 * u32(d.local_slot() - 1));
+		const UiRect r(c.mem, self.number_spots()[0].addr + 0x10 * u32(d.local_slot() - 1));
 		const int32_t left = r.left() - 2, top = r.top() - 2, right = r.right() + 2, bottom = r.bottom() + 2;
 		d.fill(left, top, right - left + 2, bottom - top + 1, mark);
 	}
@@ -258,7 +258,7 @@ void mp_session_draw_numbers(rc::Cpu& c, MpSession self) {
 	// eight rows to a ninth, whose spot is the words after them (kept).
 	for (int32_t k = 0; k < 9; ++k) {
 		const mp_player::Record record = mp_player::record(c, k + 1);
-		const UiRect r(c.mem, self.row_spots()[0].addr + 0x10 * u32(k));
+		const UiRect r(c.mem, self.number_spots()[0].addr + 0x10 * u32(k));
 		const int32_t kind = record.kind();
 		bool shown = kind == mp_player::remote ||
 		             ((kind == mp_player::ai || kind == mp_player::person) && offline(c));
