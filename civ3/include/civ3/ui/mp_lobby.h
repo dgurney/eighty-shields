@@ -66,8 +66,9 @@ struct MpLobbyLayout {
 	embed<Sprite> background;          // 0x000c48, art\Multiplayer\x_lobby background.pcx
 	embed<Sprite> bar;                 // 0x000c74, art\Multiplayer\x_lobbybar.pcx
 	// Of art\Multiplayer\x_all buttons.pcx: the sort's column's arrows,
-	// descending and ascending, three small boxes, the third behind a game's
-	// ping, and a wide one that nothing draws.
+	// descending and ascending, three small boxes, behind a game's ping by
+	// how long it is (below 200 ms, below 400, more), and a wide one that
+	// nothing draws.
 	embed<Sprite> arrow_descending;          // 0x000ca0
 	embed<Sprite> arrow_ascending;        // 0x000ccc
 	embed<Sprite> small_boxes[3];      // 0x000cf8

@@ -313,7 +313,11 @@ void mp_lobby_draw_game(rc::Cpu& c, MpLobby self, int32_t game, int32_t row, int
 	rc::wr8(c.mem, temp, 0);
 	crt::format(c, temp, globals::str_players_of, g.players().get(), g.most_players().get());
 	draw(0x32f);
-	call_method(c, civ3_sprite_draw, self.small_boxes()[2].addr, {surface, 0x391, u32(y + 0x82), 0});
+	// The ping's box by its ping: below 200, below 400, or more
+	// (0x0048136b to 0x004813c1).
+	const int32_t ping = g.ping();
+	const uint32_t box = ping < 200 ? 0 : ping < 400 ? 1 : 2;
+	call_method(c, civ3_sprite_draw, self.small_boxes()[box].addr, {surface, 0x391, u32(y + 0x82), 0});
 	rc::wr8(c.mem, temp, 0);
 	crt::format(c, temp, globals::str_number, g.ping().get());
 	style(c, 0, surface, black);

@@ -90,10 +90,11 @@ void append(rc::Cpu& c, uint32_t to, uint32_t text) { copy_str(c, to + length(c,
 
 bool empty(const rc::Cpu& c, uint32_t text) { return rc::rd8(c.mem, text) == 0; }
 
-// The nick's spaces made '_', but for its last character, which the
-// originals' loop leaves (0x0047efc1, 0x004833b4: up to the length less one).
+// The nick's spaces made '_', each character's up to its length, which the
+// originals measure again after each (0x0047efc1 to 0x0047efed, 0x004833b4
+// to 0x004833d6).
 void underscore_spaces(rc::Cpu& c, uint32_t nick) {
-	for (uint32_t k = 0; static_cast<int32_t>(k) < static_cast<int32_t>(length(c, nick)) - 1; ++k)
+	for (uint32_t k = 0; k < length(c, nick); ++k)
 		if (rc::rd8(c.mem, nick + k) == ' ') rc::wr8(c.mem, nick + k, '_');
 }
 
@@ -492,11 +493,11 @@ void mp_lobby_connect_gamespy(rc::Cpu& c, MpLobby self) {
 	}
 	rc::wr8(c.mem, nick_default, 0);
 	append(c, nick_default, label(c, depth, labels::player_word));
-	const gaddr<char> net_name =
-	    direct_at<prefs::read_string>(c, depth, gaddr<const char>(globals::str_net_name), gaddr<const char>(nick_default), 0);
+	// The nick from the reader's buffer (0x0047eeea), not its result.
+	direct_at<prefs::read_string>(c, depth, gaddr<const char>(globals::str_net_name), gaddr<const char>(nick_default), 0);
 	const uint32_t nick = self.nick().addr;
 	rc::wr8(c.mem, nick, 0);
-	copy_str(c, nick, net_name.addr);
+	copy_str(c, nick, rc::rd32(c.mem, globals::prefs_value));
 	// A nick asked for where conquests.ini has none, until one is given.
 	if (std::strcmp(ptr(c, nick), ptr(c, nick_default)) == 0) {
 		do {
