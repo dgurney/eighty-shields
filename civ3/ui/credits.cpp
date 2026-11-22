@@ -7,24 +7,36 @@
 #include "platform/input.h"
 #include "platform/timer.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/drawing.h"
+#include "civ3/game/labels.h"
+#include "civ3/game/paths.h"
+#include "civ3/game/scenario.h"
 #include "civ3/ui/game_popup.h"
 
 #include <cstring>
 
 CIV3_HAND_WRITTEN(free);
+CIV3_HAND_WRITTEN(malloc);
 CIV3_HAND_WRITTEN(operator_delete);
+CIV3_HAND_WRITTEN(sprite_construct);
+CIV3_HAND_WRITTEN(sprite_copy_surface);
 CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(credits_entry_destruct);
 CIV3_HAND_WRITTEN(font_get);
+CIV3_HAND_WRITTEN(font_text_width);
+CIV3_HAND_WRITTEN(surface_construct);
+CIV3_HAND_WRITTEN(surface_release);
 CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(surface_set_style0);
 CIV3_HAND_WRITTEN(surface_set_clip);
 CIV3_HAND_WRITTEN(surface_line_height);
 CIV3_HAND_WRITTEN(surface_draw_text_centered);
 CIV3_HAND_WRITTEN(surface_draw_text_centered_at_with_font);
+CIV3_HAND_WRITTEN(pcx_read);
 CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(sprite_draw_direct);
 CIV3_HAND_WRITTEN(sprite_draw_tinted);
+CIV3_HAND_WRITTEN(window_create);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(form_reset);
@@ -39,8 +51,10 @@ CIV3_HAND_WRITTEN(window_open);
 CIV3_HAND_WRITTEN(pump_mouse);
 CIV3_HAND_WRITTEN(pump_keyboard);
 CIV3_HAND_WRITTEN(flush_paint_messages);
-CIV3_RECOMPILED(credits_set_up);
-CIV3_RECOMPILED(credits_load);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(text_open);
+CIV3_HAND_WRITTEN(text_read_line);
+CIV3_HAND_WRITTEN(text_close);
 
 namespace civ3::ui {
 
@@ -102,6 +116,11 @@ uint32_t float_bits(double v) {
 	return bits;
 }
 
+uint32_t label_text(rc::Cpu& c, uint32_t depth, uint32_t offset) {
+	return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
+	                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset)});
+}
+
 } // namespace
 
 void credits_free(rc::Cpu& c, Credits self) {
@@ -126,6 +145,151 @@ void credits_free(rc::Cpu& c, Credits self) {
 	}
 	self.count() = 0;
 	self.scrolled() = first_scrolled;
+}
+
+void credits_set_up(rc::Cpu& c, Credits self) {
+	const int32_t y = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_height) - u32(screen_h)) / 2;
+	const int32_t x = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_width) - u32(screen_w)) / 2;
+	call_method(c, civ3_window_create, self.addr, {u32(x), u32(y), u32(screen_w), u32(screen_h), 0, 0, 0, 0, 0});
+	self.scrolled() = first_scrolled;
+	self.ticked() = 0;
+	const DrawingFont font(c, call(c, civ3_font_get, {scroll_font, 0, 0}));
+	self.scroll_font() = font.addr;
+	const int32_t extra = font.extra_height();
+	self.line_height() = extra < 0 ? font.line_height().get() : font.baseline_height() + extra;
+	const Button button = self.button_59c();
+	direct<button_create>(c, button, gaddr<const char>(0), 0, 0x3b8, 0x2ce, 0x48, 0x30, gaddr<void>(self.addr), 0u);
+	for (uint32_t k = 0; k < 3; ++k) button.images()[k] = globals::advisor_close_sprites + Sprite::size * k;
+	rc::wr8(c.mem, globals::temp_str, 0);
+	copy_str(c, globals::temp_str, label_text(c, 0, labels::exit_word));
+	direct<button_set_tooltip>(c, button, gaddr<const char>(globals::temp_str));
+	call_virtual(c, button.addr, Window::close);
+	call_method(c, civ3_surface_set_font, self.form().surface().addr, {self.scroll_font().get(), 0, 0, 0});
+}
+
+void credits_load(rc::Cpu& c, Credits self) {
+	// Original frame: 12-byte SEH record, 0x2c4-byte locals (Surface at esp+0x1c = entry_esp-0x2c4),
+	// and four saved registers (total depth 0x2e0).
+	constexpr uint32_t depth = 0x2e0;
+	const uint32_t surf = c.esp - 0x2c4;
+	const auto resolve = [&](uint32_t name) {
+		return direct_at<paths::scenario_resolve>(c, depth, the_scenario(c), gaddr<const char>(name), true);
+	};
+	const auto read_pcx = [&](uint32_t name) {
+		const gaddr<char> path = resolve(name);
+		method_at(c, depth, civ3_pcx_read, surf, {path.addr, 0, 0, 0x100, 1});
+	};
+	const auto copy_surface_sized = [&](uint32_t sprite) {
+		const Surface s(c, surf);
+		int32_t h = 0, w = 0;
+		if (const uint32_t jgl = s.jgl_surface()) {
+			h = static_cast<int32_t>(virtual_at(c, depth, jgl, jgl_surface::height));
+			if (const uint32_t jgl2 = s.jgl_surface()) w = static_cast<int32_t>(virtual_at(c, depth, jgl2, jgl_surface::width));
+		}
+		method_at(c, depth, civ3_sprite_copy_surface, sprite, {surf, 0, 0, u32(w), u32(h), 1, 1});
+	};
+	const auto load_logo = [&](uint32_t index, uint32_t name) {
+		read_pcx(name);
+		if (self.sprites()[index]) return;
+		const uint32_t mem = direct_at<crt::operator_new>(c, depth, Sprite::size).addr;
+		const uint32_t sprite = mem ? method_at(c, depth, civ3_sprite_construct, mem) : 0;
+		self.sprites()[index] = sprite;
+		copy_surface_sized(self.sprites()[index].get());
+	};
+
+	method_at(c, depth, civ3_surface_construct, surf);
+	self.count() = 0;
+	self.entries() = 0;
+	direct_at<credits_free>(c, depth, self);
+
+	read_pcx(globals::str_credits_complete_back);
+	method_at(c, depth, civ3_sprite_copy_surface, self.sprite_1498().addr, {surf, 0, 0, u32(screen_w), u32(screen_h), 1, 1});
+
+	read_pcx(globals::str_credits_background);
+	if (!self.sprites()[0]) {
+		const uint32_t mem = direct_at<crt::operator_new>(c, depth, Sprite::size).addr;
+		const uint32_t sprite = mem ? method_at(c, depth, civ3_sprite_construct, mem) : 0;
+		self.sprites()[0] = sprite;
+		method_at(c, depth, civ3_sprite_copy_surface, sprite, {surf, 0, 0, u32(screen_w), u32(screen_h), 1, 1});
+	}
+
+	load_logo(bink_logo, globals::str_credits_bink);
+	load_logo(mss_logo, globals::str_credits_mss);
+
+	const gaddr<char> xcredit_path = resolve(globals::str_credits_file);
+	if (call_at(c, depth, civ3_text_open, {xcredit_path.addr, globals::str_credits_xcredit}) == 0) {
+		uint32_t tail = 0;
+		for (uint32_t line = call_at(c, depth, civ3_text_read_line); rc::rd8(c.mem, line) != 0;
+		     line = call_at(c, depth, civ3_text_read_line)) {
+			if (rc::rd8(c.mem, line) == '#') break;
+			const int32_t len = static_cast<int32_t>(std::strlen(ptr(c, line)));
+			int32_t first_sep = 0;
+			while (first_sep < len && rc::rd8(c.mem, line + u32(first_sep)) != ';') ++first_sep;
+			if (first_sep >= len) break;
+			rc::wr8(c.mem, line + u32(first_sep), 0);
+			const uint32_t first_line = line;
+			const uint32_t second_line = line + u32(first_sep + 1);
+			const int32_t rem = len - (first_sep + 1);
+			int32_t second_sep = 0;
+			while (second_sep < rem && rc::rd8(c.mem, second_line + u32(second_sep)) != ';') ++second_sep;
+			if (second_sep >= rem) break;
+			rc::wr8(c.mem, second_line + u32(second_sep), 0);
+			const uint32_t art_name = second_line + u32(second_sep + 1);
+
+			rc::wr8(c.mem, globals::temp_str, 0);
+			copy_str(c, globals::temp_str, globals::str_credits_art_dir);
+			copy_str(c, globals::temp_str + u32(std::strlen(ptr(c, globals::temp_str))), art_name);
+			read_pcx(globals::temp_str);
+
+			const uint32_t mem = direct_at<crt::operator_new>(c, depth, CreditsEntry::size).addr;
+			if (mem) method_at(c, depth, civ3_sprite_construct, CreditsEntry(c, mem).sprite().addr);
+			if (self.entries()) {
+				CreditsEntry(c, tail).next() = mem;
+			} else {
+				self.entries() = mem;
+			}
+			tail = mem;
+			const CreditsEntry entry(c, tail);
+			copy_str(c, entry.first_line().addr, first_line);
+			copy_str(c, entry.second_line().addr, second_line);
+			copy_surface_sized(entry.sprite().addr);
+			entry.next() = 0;
+		}
+	}
+
+	method_at(c, depth, civ3_surface_release, surf);
+
+	const gaddr<char> credits_path = resolve(globals::str_credits_file);
+	if (call_at(c, depth, civ3_text_open, {credits_path.addr, globals::str_credits_section}) == 0) {
+		self.max_line_width() = 0;
+		for (uint32_t line = call_at(c, depth, civ3_text_read_line); rc::rd8(c.mem, line) != '#';
+		     line = call_at(c, depth, civ3_text_read_line)) {
+			const uint32_t raw = rc::rd32(c.mem, globals::prefs_value);
+			const uint32_t block = call_at(c, depth, civ3_malloc, {u32(std::strlen(ptr(c, raw))) + 1});
+			self.stack()[u32(self.count().get())] = static_cast<int32_t>(block);
+			const uint32_t stored = static_cast<uint32_t>(self.stack()[u32(self.count().get())].get());
+			if (stored) {
+				self.count() = self.count() + 1;
+				copy_str(c, stored, rc::rd32(c.mem, globals::prefs_value));
+				// Original uses a max() macro (0x004f7d00..0x004f7d3a) that evaluates
+				// font_text_width a second time when max_line_width <= width.
+				const uint32_t saved = static_cast<uint32_t>(self.stack()[u32(self.count() - 1)].get());
+				const int32_t cur_max = self.max_line_width();
+				const int32_t w = static_cast<int32_t>(
+				    method_at(c, depth, civ3_font_text_width, self.scroll_font().get(), {saved}));
+				if (cur_max > w) {
+					self.max_line_width() = cur_max;
+				} else {
+					const uint32_t saved2 = static_cast<uint32_t>(self.stack()[u32(self.count() - 1)].get());
+					self.max_line_width() = static_cast<int32_t>(
+					    method_at(c, depth, civ3_font_text_width, self.scroll_font().get(), {saved2}));
+				}
+			}
+		}
+		call_at(c, depth, civ3_text_close);
+	}
+
+	method_at(c, depth, civ3_surface_destruct, surf);
 }
 
 void credits_draw(rc::Cpu& c, Credits self) {
@@ -329,11 +493,11 @@ void credits_run(rc::Cpu& c, Credits self) {
 		call(c, civ3_pump_keyboard);
 		call(c, civ3_flush_paint_messages);
 	};
-	method_at(c, 0, civ3_credits_set_up, self.addr);
+	direct<credits_set_up>(c, self);
 	call(c, civ3_window_show, {self.addr});
 	call(c, civ3_play_sound_effect, {whoosh});
 	self.done() = 0;
-	method_at(c, 0, civ3_credits_load, self.addr);
+	direct<credits_load>(c, self);
 	self.stage() = 0;
 	self.alpha() = 1.0f;
 	direct<window_open>(c, self.form().window(), 0u);
@@ -374,6 +538,8 @@ void credits_entry_destruct(rc::Cpu& c, uint32_t entry) {
 
 CIV3_ADAPTER(credits_free, civ3::ui::credits_free);
 CIV3_ADAPTER(credits_entry_destruct, civ3::ui::credits_entry_destruct);
+CIV3_ADAPTER(credits_set_up, civ3::ui::credits_set_up);
+CIV3_ADAPTER(credits_load, civ3::ui::credits_load);
 CIV3_ADAPTER(credits_draw, civ3::ui::credits_draw);
 CIV3_ADAPTER(credits_paint, civ3::ui::credits_paint);
 CIV3_ADAPTER(credits_key, civ3::ui::credits_key);

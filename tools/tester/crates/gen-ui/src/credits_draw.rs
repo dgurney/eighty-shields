@@ -31,7 +31,9 @@ use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_engine::drawing;
 use civ3_gen_stubs::answers;
+use civ3_gen_stubs::consts::{TEXT_LEFT, TEXT_LINES, TEXT_LINE_AT};
 use civ3_gen_stubs::guest::{g, l, rl, Guest};
+use civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE;
 use civ3_gen_stubs::marks::spaceship::CLOCK;
 use civ3_gen_stubs::marks::waits::{EARLY_WAKE, JUMP, WAIT_MODEL, WAIT_STEP};
 use civ3_gen_stubs::tables::{Contribution, ImportStub};
@@ -54,6 +56,7 @@ const LINE_HEIGHT: usize = 0x1488;
 const STARTED: usize = 0x1490;
 const ENTRY_SHOWN: usize = 0x1494;
 const BACKGROUND: usize = 0x1498;
+const SCROLL_FONT: usize = 0x1A38;
 // An entry's lines, picture and next.
 const ENTRY_SIZE: i64 = 0xB0;
 const ENTRY_SECOND: i64 = 0x40;
@@ -260,10 +263,123 @@ fn run(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(at)
 }
 
+/// The credits as their set-up finds them: a zeroed or prior object with the close button's vtable (slot 8).
+fn setup(cx: &mut Cx) -> R<i64> {
+    let at = cx.places["credits"];
+    let mut data = Sparse::new(SIZE);
+    data.put(BUTTON, &d(table(cx, &[(0x8, "thiscall0")])?));
+    cx.st.write_sparse(at, &data);
+    Ok(at)
+}
+
+/// The credits as their loading finds them: previously loaded stack lines, sprites and entries that
+/// credits_free clears, the scroll font set up by credits_set_up, a PCX image surface (or null when a
+/// read leaves no jgl surface), and #XCREDIT / #CREDITS lines for the text reader stub.
+fn load(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let at = cx.places["credits"];
+    let mut data = Sparse::new(SIZE);
+    let old_count = cx.rng.choice(&[0, 1, 3]);
+    let mut stack = vec![0i64; LINES_MOST as usize];
+    for slot in stack.iter_mut().take(old_count as usize) {
+        *slot = place(cx, 0x20)?;
+    }
+    data.put(COUNT, &d(old_count));
+    data.put(STACK, &words(&stack));
+    let mut old_sprites = [0i64; 4];
+    for s in &mut old_sprites {
+        if cx.rng.random() < 0.5 {
+            let o = place(cx, 0x2C)?;
+            let vt = table(cx, &[(0, "thiscall1")])?;
+            cx.st.write(o, &d(vt));
+            *s = o;
+        }
+    }
+    data.put(SPRITES, &words(&old_sprites));
+    let old_entries = cx.rng.randrange_to(3);
+    data.put(ENTRIES, &d(entries(cx, old_entries)?));
+    let font = place(cx, 0x20)?;
+    data.put(SCROLL_FONT, &d(font));
+    cx.st.write_sparse(at, &data);
+
+    // PCX read result image (HOF_IMAGE): a jgl surface with width/height slots, or 0 to exercise the null check.
+    let has_img = match edge {
+        Some(0) => false,
+        Some(_) => true,
+        None => cx.rng.random() < 0.8,
+    };
+    if has_img {
+        let jgl = place(cx, 4)?;
+        let vt = table(cx, &[(0xD8, "surface_width"), (0xDC, "surface_height")])?;
+        cx.st.write(jgl, &d(vt));
+        cx.st.write(HOF_IMAGE, &d(jgl));
+        cx.ctx.pcx_reads_hold = cx.rng.random() < 0.85;
+    } else {
+        cx.st.write(HOF_IMAGE, &d(0));
+        cx.ctx.pcx_reads_hold = false;
+    }
+
+    // Lines for #XCREDIT (0..3 entries, ending with "", "#", missing 1st ';', or missing 2nd ';')
+    // followed by #CREDITS lines ending with "#". Always append a spare "#" so if #XCREDIT fails to open,
+    // #CREDITS still terminates cleanly.
+    let mut lines: Vec<&[u8]> = Vec::new();
+    let x_count = match edge {
+        Some(0) => 0,
+        Some(1) => 1,
+        Some(2) => 2,
+        Some(_) => 3,
+        None => cx.rng.randrange_to(4),
+    };
+    let sample_x: [&[u8]; 4] = [
+        b"Sid Meier;Director;sid.pcx",
+        b"Jeff Briggs;Lead Designer;jeff.pcx",
+        b"Soren Johnson;Lead Programmer;soren.pcx",
+        b"Alex Mantzaris;Programmer;alex.pcx",
+    ];
+    for k in 0..x_count as usize {
+        lines.push(sample_x[k % sample_x.len()]);
+    }
+    let x_end: &[u8] = match edge {
+        Some(0) => b"",
+        Some(1) => b"#",
+        Some(2) => b"no_semicolon_here",
+        Some(3) => b"only_one;semicolon",
+        _ => cx.rng.choice(&[&b""[..], b"#", b"no_semicolon", b"one;semi"]),
+    };
+    lines.push(x_end);
+    if x_end != b"#" {
+        // #XCREDIT stops at x_end without reading past it; #CREDITS then reads what follows.
+        lines.push(b"#");
+    }
+    let c_count = match edge {
+        Some(0) => 0,
+        Some(_) => 3,
+        None => cx.rng.randrange_to(6),
+    };
+    let sample_c: [&[u8]; 5] = [b"Sid Meier", b"", b"$bink", b"$mss", b"Jeffery Briggs"];
+    for _ in 0..c_count {
+        lines.push(cx.rng.choice(&sample_c));
+    }
+    lines.push(b"#");
+    lines.push(b"#");
+
+    let raw: Vec<u8> = lines.iter().flat_map(|s| [*s, &[0]].concat()).collect();
+    let buf = place(cx, raw.len() as i64)?;
+    cx.st.write(buf, &raw);
+    cx.st.write(TEXT_LINES, &d(buf));
+    cx.st.write(TEXT_LEFT, &d(lines.len() as i64));
+    let line_buf = place(cx, 0x200)?;
+    cx.st.write(line_buf, &[0]);
+    cx.st.write(TEXT_LINE_AT, &d(line_buf));
+    cx.st.write(cx.places["prefs_value"], &d(line_buf));
+    Ok(at)
+}
+
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "credits-shown" => int(shown(cx, edge)?),
         "credits-run" => int(run(cx, edge)?),
+        "credits-setup" => int(setup(cx)?),
+        "credits-load" => int(load(cx, edge)?),
         "credits-button" => int(0),
         "credits-key" => {
             // Escape and Return, which end the credits, often; else any key, now and then with a modifier's bits
@@ -317,7 +433,15 @@ fn callbacks() -> Vec<(String, Guest)> {
 fn kinds() -> Vec<KindDecl> {
     let names = common::distinct(&[&["thiscall0", "thiscall1"][..], drawing::GUEST_NAMES].concat());
     let run = common::distinct(&[&["thiscall0", "thiscall1", "credits_refresh"][..], drawing::GUEST_NAMES].concat());
-    vec![kind("credits-shown", 5, &names).wide(), KindDecl::new("credits-button", 1), KindDecl::new("credits-key", 4), kind("credits-run", 4, &run)]
+    let load_names = common::distinct(&[&["thiscall1", "surface_width", "surface_height"][..], drawing::GUEST_NAMES].concat());
+    vec![
+        kind("credits-shown", 5, &names).wide(),
+        KindDecl::new("credits-button", 1),
+        KindDecl::new("credits-key", 4),
+        kind("credits-run", 4, &run),
+        kind("credits-setup", 1, &["thiscall0"]),
+        kind("credits-load", 4, &load_names).wide(),
+    ]
 }
 
 pub fn module() -> Module {

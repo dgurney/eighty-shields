@@ -13,9 +13,25 @@ namespace civ3 {
 // starts them, 1 the pictures of the people one after another, each with its
 // two lines of text; 2 and 3 the lines of text scrolled up over the
 // background; 4 the background faded out (credits_draw has why the
-// original's 5 to 7 never come). Its set-up (credits_set_up, 0x004f7670) and
-// its loading (credits_load, 0x004f77b0) are still recompiled, so some parts
-// are named by their offsets.
+// original's 5 to 7 never come).
+struct CreditsEntryLayout {
+	char first_line[0x40];             // 0x00
+	char second_line[0x40];            // 0x40
+	embed<Sprite> sprite;              // 0x80
+	uint32_t next;                     // 0xac
+};
+static_assert(offsetof(CreditsEntryLayout, second_line) == 0x40);
+static_assert(offsetof(CreditsEntryLayout, sprite) == 0x80);
+static_assert(offsetof(CreditsEntryLayout, next) == 0xac);
+static_assert(sizeof(CreditsEntryLayout) == 0xb0);
+
+struct CreditsEntry : View<CreditsEntry, CreditsEntryLayout> {
+	using View::View;
+	CIV3_FIELDS(first_line, second_line, sprite, next)
+
+	static constexpr uint32_t size = 0xb0;
+};
+
 struct CreditsLayout {
 	embed<Form> form;                  // 0x0000
 	// Sprites the loading makes (credits_load), deleted by their slot 0; 0 when
@@ -30,8 +46,7 @@ struct CreditsLayout {
 	float alpha;                       // 0x0590, the fade's share of the background, by sixteenths
 	uint8_t done;                      // 0x0594, 1 once the fade ended or a key or the button ended them
 	uint8_t pad0a[0x598 - 0x595];
-	// The loading's list of entries (0xb0 bytes each: two lines of text,
-	// at 0 and 0x40, its picture, a Sprite at 0x80, and the next at 0xac).
+	// The loading's list of entries (CreditsEntry, 0xb0 bytes each).
 	uint32_t entries;                  // 0x0598
 	embed<Button> button_59c;          // 0x059c
 	// How far the lines have scrolled up: the first is drawn at the
@@ -45,12 +60,12 @@ struct CreditsLayout {
 	int32_t stack[0x200];              // 0x0c78, zeros when made: the lines of text, each a C string
 	uint8_t pad1[0x1488 - 0x1478];
 	int32_t line_height;               // 0x1488, the lines' spacing
-	uint8_t pad1a[0x1490 - 0x148c];
+	int32_t max_line_width;            // 0x148c, widest line loaded from #CREDITS
 	uint32_t started;                  // 0x1490, timeGetTime as the pictures or the scroll started
 	int32_t entry_shown;               // 0x1494, the entry of the pictures' stage shown first
 	embed<Sprite> sprite_1498;         // 0x1498, the scroll's background
 	embed<Form> form_14c4;             // 0x14c4
-	uint8_t pad2[0x1a3c - 0x1a38];
+	uint32_t scroll_font;              // 0x1a38, 24 pt font set up for the scroll
 	embed<Surface> surface_1a3c;       // 0x1a3c
 	embed<Button> button_1cf4;         // 0x1cf4
 	uint8_t timer[0x30];               // 0x23c8, timer_construct's
@@ -63,6 +78,7 @@ static_assert(offsetof(CreditsLayout, alpha) == 0x590);
 static_assert(offsetof(CreditsLayout, done) == 0x594);
 static_assert(offsetof(CreditsLayout, entries) == 0x598);
 static_assert(offsetof(CreditsLayout, line_height) == 0x1488);
+static_assert(offsetof(CreditsLayout, max_line_width) == 0x148c);
 static_assert(offsetof(CreditsLayout, started) == 0x1490);
 static_assert(offsetof(CreditsLayout, entry_shown) == 0x1494);
 static_assert(offsetof(CreditsLayout, button_59c) == 0x59c);
@@ -70,6 +86,7 @@ static_assert(offsetof(CreditsLayout, scrolled) == 0xc70);
 static_assert(offsetof(CreditsLayout, stack) == 0xc78);
 static_assert(offsetof(CreditsLayout, sprite_1498) == 0x1498);
 static_assert(offsetof(CreditsLayout, form_14c4) == 0x14c4);
+static_assert(offsetof(CreditsLayout, scroll_font) == 0x1a38);
 static_assert(offsetof(CreditsLayout, surface_1a3c) == 0x1a3c);
 static_assert(offsetof(CreditsLayout, button_1cf4) == 0x1cf4);
 static_assert(offsetof(CreditsLayout, timer) == 0x23c8);
@@ -77,8 +94,8 @@ static_assert(sizeof(CreditsLayout) == 0x23f8);
 
 struct Credits : View<Credits, CreditsLayout> {
 	using View::View;
-	CIV3_FIELDS(form, sprites, ticked, step_time, stage, alpha, done, entries, button_59c, scrolled, count, stack, line_height, started,
-	            entry_shown, sprite_1498, form_14c4, surface_1a3c, button_1cf4, timer)
+	CIV3_FIELDS(form, sprites, ticked, step_time, stage, alpha, done, entries, button_59c, scrolled, count, stack, line_height,
+	            max_line_width, started, entry_shown, sprite_1498, form_14c4, scroll_font, surface_1a3c, button_1cf4, timer)
 
 	// An entry's lines, picture and next.
 	static constexpr uint32_t entry_second_line = 0x40, entry_sprite = 0x80, entry_next = 0xac;
@@ -92,6 +109,12 @@ namespace ui {
 // count, and the scroll back at 0x54.
 void credits_free(rc::Cpu& c, Credits self);
 void credits_entry_destruct(rc::Cpu& c, uint32_t entry);
+// (0x004f7670) The credits' window centred on the screen, its scroll font and
+// line height, and its close button with its sprites and Exit tooltip.
+void credits_set_up(rc::Cpu& c, Credits self);
+// (0x004f77b0) Its background, logos, #XCREDIT entries and #CREDITS lines
+// loaded from Text\complete_credits.txt and art\Credits\.
+void credits_load(rc::Cpu& c, Credits self);
 // (0x004f7d80) A frame of the credits' stage: the text's font and colour
 // set; in the pictures' stage the background, then 2 s after it started each
 // entry for 5 s, faded in over 2 s with its lines in their grey, then held,
@@ -125,6 +148,8 @@ void credits_run(rc::Cpu& c, Credits self);
 
 CIV3_NATIVE(thiscall, civ3::ui::credits_free, credits_free);
 CIV3_NATIVE(thiscall, civ3::ui::credits_entry_destruct, credits_entry_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::credits_set_up, credits_set_up);
+CIV3_NATIVE(thiscall, civ3::ui::credits_load, credits_load);
 CIV3_NATIVE(thiscall, civ3::ui::credits_draw, credits_draw);
 CIV3_NATIVE(thiscall, civ3::ui::credits_paint, credits_paint);
 CIV3_NATIVE(thiscall, civ3::ui::credits_key, credits_key);

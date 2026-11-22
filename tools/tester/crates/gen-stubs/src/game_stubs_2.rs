@@ -179,9 +179,13 @@ fn game_stubs_2_1(t: &mut Tables) {
     t.game("window_set_font", g(3, rl(&["ret 12"])).this().game());
     t.game("window_set_text_color", g(4, rl(&["ret 16"])).this().game());
     // A font of the table (ui.rs's font): one the stub writes at FONT, its
-    // jgl font itself, as the surface's set_font takes it.
+    // jgl font itself, as the surface's set_font takes it. extra_height (+8)
+    // is -1 by default (font_release) or non-negative when set; vary between
+    // -1 and 10 via the queue while keeping line height 12 in both cases.
     t.game("font_get", g(3, rl(&[&format!("mov dword ptr [{:#x}], {FONT:#x}", FONT + 4),
-        &format!("mov dword ptr [{:#x}], 10", FONT + 8), &format!("mov dword ptr [{:#x}], 12", FONT + 0xc),
+        "test al, 1", "jz 1f", &format!("mov dword ptr [{:#x}], -1", FONT + 8), "jmp 2f",
+        "1:", &format!("mov dword ptr [{:#x}], 10", FONT + 8),
+        "2:", &format!("mov dword ptr [{:#x}], 12", FONT + 0xc),
         &format!("mov dword ptr [{:#x}], 2", FONT + 0x10), &format!("mov eax, {FONT:#x}"), "ret"])).game());
     t.game("scenario_reload", g(2, rl(&["ret 8"])).this().game());
     t.game("scenario_screen_describe", g(0, rl(&["ret"])).this().game());

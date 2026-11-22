@@ -3421,6 +3421,15 @@ name_item_vtable = { address = 0x006653d4, size = 4 }
 scenario_extensions = { address = 0x0072e57c, size = 12 }
 str_latest_scenario = { address = 0x0072e56c, size = 16 }
 str_none = { address = 0x0073da38, size = 1 }
+# Credits screen asset paths and section keys (civ3/ui/credits.cpp).
+str_credits_complete_back = { address = 0x00729840, size = 37 }
+str_credits_background = { address = 0x0072981c, size = 35 }
+str_credits_bink = { address = 0x00729804, size = 23 }
+str_credits_mss = { address = 0x007297ec, size = 22 }
+str_credits_xcredit = { address = 0x007297e4, size = 8 }
+str_credits_file = { address = 0x007297c8, size = 26 }
+str_credits_art_dir = { address = 0x007297b8, size = 13 }
+str_credits_section = { address = 0x007297b0, size = 8 }
 # The directives a line of a popup's script may start with
 # (game_popup_read_directive, script_line_condition): eight strings'
 # addresses, "advisor " to "timer ".
@@ -41624,17 +41633,25 @@ waits.tick = { spin = [0x004f8a96, 0x004f8ac4], clock = "timeGetTime", why = "on
 
 # Its set-up: the window placed in the middle of the screen, the scroll and
 # the tick's time cleared, its font and line height, its button made and its
-# text set.
+# text set. Screen dimensions come from WinMain (0x0056c2d3..0x0056c3f0):
+# 1024..8192 wide by 768..8192 high.
 [credits_set_up]
 address = 0x004f7670
-recompiled = true
+args = ["ecx=credits-setup"]
+globals = { screen_width = "span:1024,8192", screen_height = "span:768,8192", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:screen_width" = [0x004f768b, 0x0056c2d3], "g:screen_height" = [0x004f7670, 0x0056c2d3] }
+returns = "none"
+level = "native"
 
 # Its art and text loaded: what credits_free lets go of, the background's,
-# the logos' and the entries' sprites, and the lines of Text/credits.txt's
-# #XCREDIT or #CREDITS.
+# the logos' and the entries' sprites, and the lines of Text/complete_credits.txt's
+# #XCREDIT and #CREDITS.
 [credits_load]
 address = 0x004f77b0
-recompiled = true
+args = ["ecx=credits-load"]
+globals = { scenario = "image", str_credits_complete_back = "image", str_credits_background = "image", str_credits_bink = "image", str_credits_mss = "image", str_credits_xcredit = "image", str_credits_file = "image", str_credits_art_dir = "image", str_credits_section = "image", str_none = "image", jgl = "drawing-jgl" }
+returns = "none"
+level = "native"
 
 [command_button_construct]
 address = 0x00558c10
