@@ -1491,6 +1491,7 @@ pub const UI_ORDER: &[&str] = &[
     "mp-game-memory",
     "mp-session-game",
     "mp-session-records",
+    "mp-session-address",
     "mp-player-record",
     "gamespy-staging",
     "gamespy-staging-surface",

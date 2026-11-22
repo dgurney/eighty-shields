@@ -25,6 +25,7 @@
 //! - mp-session-game: the session's description at `mp_session_game`, made or not yet (its guard's
 //!   bit 0, 0x0048f96a).
 //! - mp-session-records: the players' records' kinds of slot, which the description counts.
+//! - mp-session-address: the session's address, its name, which the description copies.
 //! - mp-player-record: a record's memory, which its reset makes (the setup's message's, 0x0048fb69).
 //! - gamespy-staging, gamespy-staging-surface, gamespy-staging-static, gamespy-staging-memory: the
 //!   staging room's object at `gamespy_staging` as its constructor leaves it (nothing else runs of
@@ -122,7 +123,7 @@ fn game_name(cx: &mut Cx) -> Vec<u8> {
 }
 
 /// A game's bytes as a host's session description makes it (0x0048f960): its name, its turns of the
-/// setup's game type (mp_game_type, 0 to 4: 0x00494630's), its rules (the setup's game_rules, 0 to 10:
+/// setup's game type (mp_game_type, 0 to 4: 0x00494630's), its rules (the setup's game_rules, 0 to 9:
 /// 0x004850f4's), its state open (0, 0x0048f9ce: only GameSpy's rooms have the others), its players
 /// (at least 1) and slots open (0 to 8, of the eight records), its ping as the layer's list measures
 /// it, and its version, this one's or another's.
@@ -133,7 +134,7 @@ fn game_bytes(cx: &mut Cx, ours: bool) -> Vec<u8> {
     let most = cx.rng.randrange(0, 9);
     let players = cx.rng.randrange(1, 9);
     let ping = cx.rng.choice(&[0, 1, 50, 199, 200, 201, 399, 400, 401, 1500, -1]);
-    let fields = [cx.rng.randrange(0, 5), cx.rng.randrange(0, 11), 0, players, most, ping];
+    let fields = [cx.rng.randrange(0, 5), cx.rng.randrange(0, 10), 0, players, most, ping];
     g[GAME_TURNS..GAME_TURNS + 24].copy_from_slice(&words(&fields));
     let version = if ours || cx.rng.random() < 0.7 { VERSION } else { [cx.rng.choice(&[0, 1, 2]), cx.rng.choice(&[0, 21, 22, 23])] };
     g[GAME_VERSION..GAME_VERSION + 8].copy_from_slice(&words(&version));
@@ -496,14 +497,28 @@ fn session_game(cx: &mut Cx) -> R<i64> {
     Ok(at)
 }
 
-/// The players' records' kinds of slot (+0x630), of players 1 to 8: the reset's 1 and the setup
-/// screen's others, 0 to 4 [what: the kinds].
+/// The machines' records' kinds (mp_player::Kind, +0x630 from the global, the record's +0x634), of
+/// records 1 to 8: open, closed, the AI, a person at the host's machine or at another's (0 to 4).
+/// The global's own first dword is the barbarians' record's name, which no setup names: empty.
 fn session_records(cx: &mut Cx) -> R<i64> {
     let records = cx.places["mp_player_records"];
     for p in 1..9 {
         cx.st.write(records + 0x63C * p + 0x630, &d(cx.rng.randrange(0, 5)));
     }
-    Ok(records)
+    Ok(0)
+}
+
+/// The session's address (mp_session_address), its name as the host's button makes it, a Net Name
+/// and "'s game" (0x00481c3b), up to the field's 0xff characters; the global's first dword is its text's.
+fn session_address(cx: &mut Cx) -> R<i64> {
+    let at = cx.places["mp_session_address"];
+    let tail = if cx.rng.random() < 0.15 { "x".repeat(0xE0) } else { String::new() };
+    let name = format!("{}{}'s game", cx.rng.choice(&["Player", "Player 2", "Play"]), tail);
+    let mut bytes = name.into_bytes();
+    bytes.truncate(0xFF);
+    bytes.push(0);
+    cx.st.write(at, &bytes);
+    Ok(i64::from(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])))
 }
 
 /// GameSpy's staging room's object as its constructor leaves it (0x00496740): its vtables, its
@@ -570,6 +585,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "mp-game-memory" => int(place(cx, GAME_SIZE as i64)?),
         "mp-session-game" => int(session_game(cx)?),
         "mp-session-records" => int(session_records(cx)?),
+        "mp-session-address" => int(session_address(cx)?),
         "mp-player-record" => int(place(cx, 0x63C)?),
         "gamespy-staging" => int(staging(cx)?),
         "gamespy-staging-surface" => int(staging(cx)? + SURFACE as i64),
@@ -610,6 +626,7 @@ pub fn module() -> Module {
         KindDecl::new("mp-game-memory", 1),
         KindDecl::new("mp-session-game", 1),
         KindDecl::new("mp-session-records", 1),
+        KindDecl::new("mp-session-address", 1),
         KindDecl::new("mp-player-record", 1),
         kind("gamespy-staging", 1, names).wide(),
         kind("gamespy-staging-surface", 1, names).wide(),

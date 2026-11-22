@@ -6,7 +6,6 @@
 #include "platform/sync.h"
 #include "civ3/crt/format.h"
 #include "civ3/ui/front_end.h"
-#include "civ3/ui/mp_lobby.h"
 
 #include <algorithm>
 #include <array>
@@ -109,6 +108,7 @@ CIV3_RECOMPILED(mp_reset);
 CIV3_RECOMPILED(mp_host_begin);
 CIV3_RECOMPILED(mp_host_end);
 CIV3_RECOMPILED(mp_host_session);
+CIV3_HAND_WRITTEN(mp_lobby_run);
 CIV3_RECOMPILED(mp_setup_screen);
 CIV3_HAND_WRITTEN(gamespy_qr_shutdown);
 CIV3_HAND_WRITTEN(text_reader_construct);
@@ -986,7 +986,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			for (;;) {
 				int32_t lobby;
 				if (!rc::rd8(c.mem, globals::mp_email_chosen) && !rc::rd8(c.mem, globals::mp_hotseat_chosen)) {
-					lobby = direct_at<mp_lobby_run>(c, depth, MpLobby(c, globals::mp_lobby));
+					lobby = static_cast<int32_t>(method_at(c, depth, civ3_mp_lobby_run, globals::mp_lobby));
 				} else {
 					const uint32_t game_name = c.esp - 0x2be8, player_name = c.esp - 0x2ae4, fallback = c.esp - 0x29e0;
 					rc::wr8(c.mem, game_name, 0);

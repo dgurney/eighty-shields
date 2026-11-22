@@ -1362,6 +1362,18 @@ why = "the file's 32 bits, which the VER# reader takes unchecked (it ends the lo
 # player games at one resolution, the map not zoomed out, no debug mode)
 # have one value of.
 
+["g:mp_setup+0x8"]
+lo = 0
+hi = 9
+evidence = [0x0047f42d, 0x00484ebd, 0x00484ff2, 0x004850e9, 0x004850f4, 0x0048e54d, 0x0048e631, 0x0048e63d, 0x00484fd1, 0x00484fdc]
+why = "the setup's rules kind (MpSetup::game_rules), which mp_session_describe gives its game (0x0048f9a5): the lobby's run clears it (0x0047f42d), the staging screen's handler and the game's start set it to 0 (0x00484ff2, 0x0048e631), the setup's kind, 1 to 3 (0x00484ebd, 0x0048e54d), a rule's index of the flags' tests, at most 8 (0x00484fd1 to 0x00484fdc, stored at 0x004850e9 and 0x0048e63d), or 9 (0x004850f4)"
+
+["g:mp_setup+0x238"]
+lo = 0
+hi = 8
+evidence = [0x0048f9d5, 0x0048cc02, 0x00491b45, 0x004916bd, 0x00495c55, 0x004978e2]
+why = "the machines in the network game's setup (MpSetup::player_count), past the exe's raw data, the loader's 0 until a setup counts them; the host's description reads it at least as 1 (0x0048f9d5), so a lobby's host before any setup reads the 0; the setup's code sets it (0x0048cc02, 0x004978e2) and counts machines in and out (0x00491b45, 0x004916bd, 0x00495c55), of the eight records' machines"
+
 ["g:multiplayer_state"]
 lo = 0
 hi = 6

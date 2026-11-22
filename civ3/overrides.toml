@@ -36350,7 +36350,7 @@ level = "native"
 [mp_session_describe]
 address = 0x0048f960
 args = []
-globals = { mp_session_game = "mp-session-game", mp_session_address = "string", mp_game_type = "enum:5", "mp_setup+0x8" = "enum:11", mp_player_records = "mp-session-records", "mp_setup+0x238" = "span:0,8" }
+globals = { mp_session_game = "mp-session-game", mp_session_address = "mp-session-address", mp_game_type = "enum:5", "mp_setup+0x8" = "enum:10", mp_player_records = "mp-session-records", "mp_setup+0x238" = "span:0,8" }
 evidence = { "g:mp_game_type" = [0x0048f9a0, 0x00494630], "g:mp_setup+0x8" = [0x0048f9a5, 0x004850f4], "g:mp_setup+0x238" = [0x0048f9d5, 0x0048cc02] }
 returns = "none"
 level = "native"
@@ -36498,7 +36498,7 @@ level = "native"
 [mp_lobby_on_left_click]
 address = 0x004815c0
 args = ["ecx=mp-lobby", "mp-lobby-x", "mp-lobby-y"]
-globals = { mp_game_type = "enum:5", "mp_setup+0x8" = "enum:11", mp_player_records = "mp-session-records", "mp_setup+0x238" = "span:0,8", mp_session_game = "mp-session-game", str_filters_background = "image", mp_filter_players = "span:0,3", mp_filter_types = "span:0,7", mp_filter_states = "span:0,7", mp_filter_rules = "span:0,0x7f", mp_filter_ping = "span:0,2", _pctype = "image:-2:0x202", str_zero = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_format_key = "image", text_labels = "label-table", text_buffer = "text-buffer", str_net_name = "image", str_location = "image", str_password = "image", str_none = "image", gamespy_peer = "only-of:0" }
+globals = { mp_game_type = "enum:5", "mp_setup+0x8" = "enum:10", mp_player_records = "mp-session-records", "mp_setup+0x238" = "span:0,8", mp_session_game = "mp-session-game", str_filters_background = "image", mp_filter_players = "span:0,3", mp_filter_types = "span:0,7", mp_filter_states = "span:0,7", mp_filter_rules = "span:0,0x7f", mp_filter_ping = "span:0,2", _pctype = "image:-2:0x202", str_zero = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_format_key = "image", text_labels = "label-table", text_buffer = "text-buffer", str_net_name = "image", str_location = "image", str_password = "image", str_none = "image", gamespy_peer = "only-of:0" }
 evidence = { "g:mp_game_type" = [0x0048f9a0, 0x00494630], "g:mp_setup+0x8" = [0x0048f9a5, 0x004850f4], "g:mp_setup+0x238" = [0x0048f9d5, 0x0048cc02], "g:mp_filter_players" = [0x0047baf2, 0x0047d6ed], "g:mp_filter_types" = [0x0047bb12, 0x0047d6f3], "g:mp_filter_states" = [0x0047bb45, 0x0047d701], "g:mp_filter_rules" = [0x0047bb74, 0x0047d6f9], "g:mp_filter_ping" = [0x0047bbe3, 0x0047d708], "g:gamespy_peer" = [0x0047ee59, 0x0047f07e, 0x0047f0f9] }
 returns = "none"
 level = "native"
@@ -36506,7 +36506,7 @@ level = "native"
 [mp_lobby_host]
 address = 0x00481b30
 args = ["ecx=mp-lobby"]
-globals = { _pctype = "image:-2:0x202", str_zero = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_format_key = "image", text_labels = "label-table", text_buffer = "text-buffer", str_net_name = "image", mp_game_type = "enum:5", "mp_setup+0x8" = "enum:11", mp_player_records = "mp-session-records", "mp_setup+0x238" = "span:0,8", mp_session_game = "mp-session-game", gamespy_peer = "only-of:0" }
+globals = { _pctype = "image:-2:0x202", str_zero = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_format_key = "image", text_labels = "label-table", text_buffer = "text-buffer", str_net_name = "image", mp_game_type = "enum:5", "mp_setup+0x8" = "enum:10", mp_player_records = "mp-session-records", "mp_setup+0x238" = "span:0,8", mp_session_game = "mp-session-game", gamespy_peer = "only-of:0" }
 evidence = { "g:gamespy_peer" = [0x0047ee59, 0x0047f07e, 0x0047f0f9], "g:mp_game_type" = [0x0048f9a0, 0x00494630], "g:mp_setup+0x8" = [0x0048f9a5, 0x004850f4], "g:mp_setup+0x238" = [0x0048f9d5, 0x0048cc02] }
 returns = "none"
 level = "native"

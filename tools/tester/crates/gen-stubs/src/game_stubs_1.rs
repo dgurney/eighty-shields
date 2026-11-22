@@ -424,7 +424,11 @@ fn game_stubs_1_6(t: &mut Tables) {
     t.game("main_gui_start", g(0, rl(&["ret"])).this().game());
     t.game("map_place_scenario_things", g(0, rl(&["ret"])).this().game());
     t.game("main_screen_debug_start", g(0, rl(&["ret"])).this().game());
-    t.game("window_shown", g(0, rl(&["ret"])).this().game());
+    // Whether a window is shown: GameSpy's staging room (gamespy_staging, 0x00990f90) never is, as
+    // nothing opens it (only gamespy_connect, 0x00497dc0, does, for the lobby's results of GameSpy's
+    // rooms: tools/tester/data/areas.toml's [libraries.gamespy_staging]); the others' answer.
+    t.game("window_shown", g(0, cat(&[&l(&[&format!("cmp ecx, {:#x}", civ3_gen::harness::game_place(0x00990f90)),
+        "jne 1f", "xor eax, eax", "ret", "1:"]), &RESULT, &l(&["ret"])])).this().game());
     t.game("form_reset", g(0, rl(&["ret"])).this().game());
     t.game("input_pause", g(0, rl(&["ret"])).game());
     t.game("input_resume", g(0, rl(&["ret"])).game());
