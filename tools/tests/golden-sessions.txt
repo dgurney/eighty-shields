@@ -1874,3 +1874,76 @@ session samintercept 2 autosaves=0 save=saves/rome_sam_interception.SAV script=$
 kamikaze = $load;click 512 380 right;wait idle;click 636 441;wait idle
 kamikaze += ;key b;wait idle;move 640 445;wait idle;click 640 445;wait idle;hash;quit
 session kamikaze 1 autosaves=0 save=saves/pacific_kamikaze.SAV script=$kamikaze
+
+# hotseat, hotseatload and pbem (#235): two human players on one machine,
+# set up from Multiplayer on the main menu. The game type's choice (Hotseat
+# 338 269, PBEM 338 295) hosts a session that game_start closes at Launch,
+# so these games run with multiplayer_state 0 and send nothing (#89); what
+# they reach is the setup screen, the game type 3 or 4 at 0x00990390, the
+# hand-over between the people and, for PBEM, its save and load each turn.
+# The setup: slot 2 made a human player named Second, a tiny Pangaea, the
+# other six slots closed and the civilizations random (India for Player,
+# the Vikings for Second), then Launch.
+def mpgame choice = wait idle;click 287 635;wait idle;click 287 635;wait idle;click 338 $choice;wait idle;click 669 323;wait idle
+def mpclose slot closed = ;click 665 $slot;wait idle;click 432 $closed;wait idle
+mpsetup = ;click 665 167;wait idle;click 477 246;wait idle;type Second;wait idle;click 815 313;wait idle;click 642 220;wait idle
+mpsetup += ;click 307 272;wait idle;click 66 351;wait idle;click 307 317;wait idle;click 60 339;wait idle;click 307 407;wait idle
+mpsetup += ;click 78 467;wait idle$(mpclose 202 243)$(mpclose 237 278)$(mpclose 272 313)$(mpclose 307 348)$(mpclose 342 383)
+mpsetup += $(mpclose 377 418)$(mpclose 307 348);click 790 411;wait idle
+settle = ;wait idle;wait 1000;wait idle
+# A person's turn ended and the next person's "it is your turn" taken.
+hsturn = ;key SPACE$settle;key RETURN$settle
+
+# hotseat: the game's administrator password (abc) set at Launch, then each
+# founds a capital and automates its worker; India's turn hands over to the
+# Vikings' and back from 4000 BC to 3400 BC. A Warrior of each walks towards the
+# other's land (goto), the Vikings' steps next to India's, and India's
+# Warrior contacts the Vikings from the right-click menu: the multiplayer
+# diplomacy table, where India offers 10 gold and sends it. India attacks
+# (declaring war through the foreign advisor's question), and the Vikings,
+# at the start of their turn, accept the offer still on the table; the
+# Vikings save the game (Ctrl+S): saves/hotseat_vikings_3400bc.SAV, which
+# hotseatload starts from.
+hotseat = $(mpgame 269)$mpsetup;type abc;key RETURN;wait idle;key RETURN;wait idle;key RETURN$settle;wait idle
+hotseat += ;key b;wait idle;key RETURN;wait idle;key RETURN;wait idle;key ESCAPE;wait idle;key shift+RETURN;wait idle;hash
+hotseat += ;key SPACE;wait idle;key RETURN;wait idle;key RETURN$settle;key b;wait idle;key RETURN$settle;key ESCAPE$settle
+hotseat += ;key a;wait idle$hsturn;key RETURN$settle;key a;wait idle$hsturn;key RETURN$settle
+hotseat += 7*{$hsturn};key g;wait idle;move 130 300;wait idle;click 130 300$settle$hsturn
+hotseat += ;key g;wait idle;move 960 420;wait idle;click 960 420$settle
+hotseat += 8*{$hsturn};key g;wait idle;move 330 330;wait idle;click 330 330$settle;key RETURN$settle
+hotseat += ;key g;wait idle;move 700 480;wait idle;click 700 480$settle;key RETURN$settle;key RETURN$settle;key f$settle
+hotseat += ;key RETURN$settle;key RETURN$settle;key RETURN$settle;wait 2000;wait idle;click 960 462 right;wait idle
+hotseat += ;click 880 506$settle$hsturn;key UP$settle;key RETURN$settle;hash;key END$settle;key RETURN$settle;key f$settle
+hotseat += ;click 638 372 right;wait idle;click 760 416;wait idle;click 860 234;wait idle;click 835 268;wait idle
+hotseat += ;key BACKSPACE;type 10;key RETURN;wait idle;click 586 666;wait idle;click 676 666$settle;hash
+hotseat += ;key RIGHT;wait idle;click 660 245;wait idle;key RETURN;wait idle;wait 2000;wait idle;key RETURN$settle
+hotseat += ;click 586 666;wait idle;click 676 666$settle;hash;key ctrl+s;wait idle;key RETURN;wait idle;hash;quit
+session hotseat 5 autosaves=6 saved=1 script=$hotseat
+
+# hotseatload: saves/hotseat_vikings_3400bc.SAV loaded from the main menu,
+# a hot seat game in the Vikings' turn: the load hands the turn to them
+# ("it is your turn"); they fortify their Archer, and the turns go round
+# to India, back to the Vikings and to India again.
+hotseatload = $load;wait 1000;wait idle;hash;key RETURN$settle;key f;wait idle$hsturn$hsturn$hsturn;hash;quit
+session hotseatload 2 autosaves=2 save=saves/hotseat_vikings_3400bc.SAV script=$hotseatload
+
+# pbem: as hotseat but Play by E-mail (game type 4), with a password for
+# India (abc). At the end of each person's turn the game asks whether to
+# save for the next one (MP_PBEM_QUESTION, turn_loop.cpp): Save & Exit
+# saves through the Save dialog and returns to the main menu, and the save
+# loaded from there gives the next person the turn, India's after its
+# password. Each founds a capital and automates its worker, India's
+# Warrior fortifies, and on India's third turn the question's Continue
+# Game (432 230) plays on before the Vikings' turn is saved; India's
+# fourth turn is loaded last. Five saves in all, two of India's and three
+# of the Vikings'.
+pbsave = ;key RETURN;wait idle;key RETURN;wait idle
+pbload = ;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle;click 726 232;wait idle
+pbem = $(mpgame 295)$mpsetup;key RETURN;wait idle;type abc;key RETURN;wait idle;key RETURN;wait idle;key b;wait idle
+pbem += ;key RETURN;wait idle;key RETURN$settle;key ESCAPE;wait idle;key a;wait idle;key SPACE$settle;hash$pbsave$pbload
+pbem += ;key RETURN;wait idle;key RETURN;wait idle;key b;wait idle;key RETURN$settle;key ESCAPE;wait idle;key a;wait idle
+pbem += ;key SPACE$settle$pbsave$pbload;type abc;key RETURN;wait idle;key RETURN$settle;hash;key RETURN$settle;key f;wait idle
+pbem += ;key SPACE$settle$pbsave$pbload;key RETURN$settle;key RETURN$settle;key f;wait idle;key SPACE$settle$pbsave$pbload
+pbem += ;type abc;key RETURN;wait idle;key RETURN$settle;key SPACE$settle;click 432 230;wait idle;key RETURN;wait idle
+pbem += ;key RETURN$settle;key SPACE$settle$pbsave$pbload;type abc;key RETURN;wait idle;key RETURN$settle$settle;hash;quit
+session pbem 3 autosaves=2 saved=5 script=$pbem
