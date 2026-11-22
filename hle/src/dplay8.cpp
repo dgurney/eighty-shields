@@ -212,6 +212,9 @@ template <uint32_t (*F)(rc::Cpu&), int N> inline constexpr rc::HostFn method = s
 
 // ---------------------------------------------------------- addresses
 
+// The components of a TCP/IP address that the game sets and reads.
+constexpr std::u16string_view kHostName = u"hostname", kPort = u"port";
+
 struct Component {
 	std::u16string name;
 	uint32_t type;
@@ -227,10 +230,24 @@ struct Address : Object {
 			if (k.name == name) return &k;
 		return nullptr;
 	}
+	// The TCP/IP address of the platform's `at`: its host name widened, as
+	// to_net narrows it, and its port.
+	static Address from_net(const net::Address& at) {
+		Address a;
+		a.sp = CLSID_DP8SP_TCPIP;
+		std::vector<uint8_t> name;
+		for (char ch : at.host) name.push_back(static_cast<uint8_t>(ch)), name.push_back(0);
+		name.push_back(0), name.push_back(0);
+		a.components.push_back({std::u16string(kHostName), DPNA_DATATYPE_STRING, std::move(name)});
+		const uint32_t port = at.port;
+		a.components.push_back({std::u16string(kPort), DPNA_DATATYPE_DWORD,
+		                        {uint8_t(port), uint8_t(port >> 8), uint8_t(port >> 16), uint8_t(port >> 24)}});
+		return a;
+	}
 	// The platform's view: the host name narrowed, as the game widened it.
 	net::Address to_net() const {
 		net::Address a;
-		if (const auto* h = find(u"hostname")) {
+		if (const auto* h = find(kHostName)) {
 			if (h->type == DPNA_DATATYPE_STRING)
 				for (size_t i = 0; i + 1 < h->data.size(); i += 2) {
 					if (!h->data[i] && !h->data[i + 1]) break;
@@ -242,7 +259,7 @@ struct Address : Object {
 					a.host.push_back(static_cast<char>(ch));
 				}
 		}
-		if (const auto* p = find(u"port"); p && p->type == DPNA_DATATYPE_DWORD && p->data.size() == 4)
+		if (const auto* p = find(kPort); p && p->type == DPNA_DATATYPE_DWORD && p->data.size() == 4)
 			a.port = static_cast<uint16_t>(p->data[0] | p->data[1] << 8);
 		return a;
 	}
@@ -585,16 +602,7 @@ struct Peer : Object, net::Listener {
 		case net::Event::Kind::host_found: {
 			// DPNMSG_ENUM_HOSTS_RESPONSE. The game keeps the sender's
 			// address (it adds a reference) and copies the rest.
-			Address host;
-			host.sp = CLSID_DP8SP_TCPIP;
-			std::vector<uint8_t> name;
-			for (char ch : e.found.host.host) name.push_back(static_cast<uint8_t>(ch)), name.push_back(0);
-			name.push_back(0), name.push_back(0);
-			host.components.push_back({u"hostname", DPNA_DATATYPE_STRING, name});
-			const uint32_t port = e.found.host.port;
-			host.components.push_back({u"port", DPNA_DATATYPE_DWORD,
-			                           {uint8_t(port), uint8_t(port >> 8), uint8_t(port >> 16), uint8_t(port >> 24)}});
-			Address* sender = make_address(std::move(host));
+			Address* sender = make_address(Address::from_net(e.found.host));
 			Address device_address;
 			device_address.sp = CLSID_DP8SP_TCPIP;
 			Address* device = make_address(std::move(device_address));
@@ -867,18 +875,7 @@ uint32_t peer_get_local_host_addresses(rc::Cpu& c) {
 	const uint32_t room = rd32(count);
 	wr32(count, n);
 	if (room < n || (n && !out)) return DPNERR_BUFFERTOOSMALL;
-	for (uint32_t i = 0; i < n; ++i) {
-		Address a;
-		a.sp = CLSID_DP8SP_TCPIP;
-		std::vector<uint8_t> name;
-		for (char ch : addresses[i].host) name.push_back(static_cast<uint8_t>(ch)), name.push_back(0);
-		name.push_back(0), name.push_back(0);
-		a.components.push_back({u"hostname", DPNA_DATATYPE_STRING, name});
-		const uint32_t port = addresses[i].port;
-		a.components.push_back({u"port", DPNA_DATATYPE_DWORD,
-		                        {uint8_t(port), uint8_t(port >> 8), uint8_t(port >> 16), uint8_t(port >> 24)}});
-		wr32(out + 4 * i, make_address(std::move(a))->guest);
-	}
+	for (uint32_t i = 0; i < n; ++i) wr32(out + 4 * i, make_address(Address::from_net(addresses[i]))->guest);
 	return S_OK;
 }
 
