@@ -46,6 +46,7 @@ differs from the original and isn't listed here is a bug.
 | [An interception's other unit](#an-interceptions-other-unit) | A network game's queued animation of action 6 whose end is sent where no earlier entry of the walk named an other unit and its own play was skipped | The entry's own other unit | The other unit's id in the interception's message (kind 0x49) |
 | [A player's context past a short name](#a-players-context-past-a-short-name) | A network game's player whose name is shorter than three characters joins, and a message it sent is held and saved | Zeros | The bytes 0x24 to 0x27 of that message in the save; nothing reads them |
 | [A join's connect data shorter than the game's](#a-joins-connect-data-shorter-than-the-games) | A host asked to admit a machine whose connect data is 1 to 7 bytes, which no build of the game sends | Not the game's | Whether the machine joins |
+| [The setup screen's civilization without leaders](#the-setup-screens-civilization-without-leaders) | A new network game's setup screen drawn as texts, without a scenario's human leaders, for a host's or the AI's row | The record's civilization | Whether the row shows the "none" label |
 
 ## Adding a case
 
@@ -893,3 +894,23 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Differs:** whether that machine joins, and the answer it is given
   (`str_mp_join_welcome` or `str_mp_join_refusal`).
 - **Known:** none: the handler is no override, and no session sends such data.
+
+## The setup screen's civilization without leaders
+
+- **Where:** the multiplayer setup screen's settings as texts, `mp_session_draw_settings`
+  (0x00488ca0): the civilization of a new network game's row, a host's that is not this
+  machine's own while it is not ready (0x00489a97) or the AI's (0x00489e0a).
+- **When:** a network game (not hotseat or e-mail, 0x004893e3), not a saved one
+  (0x0048940e), without a scenario's human leaders (0x00489aad and 0x00489ab6, 0x00489e11
+  and 0x00489e1a), and the record's civilization below the civilizations' count
+  (0x00489af9, 0x00489e59).
+- **Original:** compares its local at esp+0x18 with -1 (0x00489b18, 0x00489e78) to draw
+  the "none" label (label 0x1e0); only the leaders' branch sets the local, to the record's
+  civilization (0x00489ac1, 0x00489c1a, 0x00489e25), so without them it is what the stack
+  held there.
+- **Rewrite:** takes the record's civilization, as the leaders' branch does.
+- **Differs:** the row's civilization text: the "none" label, against the civilization's
+  name or no text.
+- **Known:** the entry of `mp_session_draw_settings` and of the screen's draw that calls it: the
+  call log and the screen's text, in the states that reach 0x00489b18 or 0x00489e78 without
+  the leaders' branch.

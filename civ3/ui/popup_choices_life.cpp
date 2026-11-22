@@ -66,15 +66,16 @@ uint32_t destruct_members(Cpu& c, uint32_t depth, uint32_t self) {
 	civ3::method_at(c, depth, civ3_choice_grid_destruct, self + 0x180);
 	civ3::method_at(c, depth, civ3_check_box_form_part_destruct, self + 0xa4);
 	const Form radio_list(c, self + 0x60 + civ3::RadioList::form_at);
-	if constexpr (inlined_radio_list) civ3::ui::radio_list_destruct(c, radio_list);
+	if constexpr (inlined_radio_list) civ3::ui::destruct_radio_list(c, depth, radio_list);
 	else civ3::direct_at<civ3::ui::radio_list_destruct>(c, depth, radio_list);
 	return civ3::method_at(c, depth, civ3_list_box_destruct, self + 0x64);
 }
 
 } // namespace
 
-void civ3::ui::destruct_popup_choices_members(Cpu& c, uint32_t depth, uint32_t choices) {
-	destruct_members<false>(c, depth, choices);
+void civ3::ui::destruct_popup_choices_members(Cpu& c, uint32_t depth, uint32_t choices, bool inlined_radio_list) {
+	if (inlined_radio_list) destruct_members<true>(c, depth, choices);
+	else destruct_members<false>(c, depth, choices);
 }
 
 // The members' destructor, `this` the choices' form.

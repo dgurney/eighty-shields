@@ -117,7 +117,7 @@ void send_records(rc::Cpu& c, MpSession self, int32_t mode) {
 		// every record over it, as the original's.
 		const gaddr<void> records(message.records().addr);
 		direct_at<crt::eh_vector_constructor_iterator>(c, depth, records, mp_player::size, int32_t{mp_player::records},
-		                                               entries::mp_record_construct, entries::biq_record_destruct);
+		                                               entries::mp_player_record_construct, entries::biq_record_destruct);
 		guest_copy(c, records.addr, mp_player::record(c, 0).addr, mp_player::size * mp_player::records);
 		send(c, depth, static_cast<int32_t>(k), message.addr);
 		direct_at<crt::eh_vector_destructor_iterator>(c, depth, records, mp_player::size, int32_t{mp_player::records},

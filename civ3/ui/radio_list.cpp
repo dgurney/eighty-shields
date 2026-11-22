@@ -153,7 +153,9 @@ CIV3_THISCALL(radio_list_forget_hover, 2) {
 	return civ3::call_virtual(c, vbase(c, self, 4), civ3::Window::refresh);
 }
 
-void civ3::ui::radio_list_destruct(rc::Cpu& c, Form form) {
+void civ3::ui::radio_list_destruct(rc::Cpu& c, Form form) { destruct_radio_list(c, 0, form); }
+
+void civ3::ui::destruct_radio_list(rc::Cpu& c, uint32_t depth, Form form) {
 	const uint32_t self = form.addr - radio_form;
 	const uint32_t window = vbase(c, self, 4), base = vbase(c, self, 8);
 	rc::wr32(c.mem, window, civ3::globals::radio_list_form_vtable);
@@ -161,7 +163,7 @@ void civ3::ui::radio_list_destruct(rc::Cpu& c, Form form) {
 	rc::wr32(c.mem, base, civ3::globals::radio_list_part_vtable);
 	rc::wr32(c.mem, window - 4, rd(c, rd(c, self) + 4) - radio_form);
 	rc::wr32(c.mem, base - 4, rd(c, rd(c, self) + 8) - radio_base);
-	civ3::call_method(c, civ3_radio_list_reset, self);
+	civ3::method_at(c, depth, civ3_radio_list_reset, self);
 }
 
 CIV3_ADAPTER(radio_list_destruct, civ3::ui::radio_list_destruct);

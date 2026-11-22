@@ -146,8 +146,8 @@ struct MpObjectLayout {
 	uint8_t pad11[0x2164 - 0x2161];
 	// A byte by pair of tiles of the map (half its width by its height),
 	// which mp_fight clears and marks where a battle of its queue's has been
-	// fought this round, so that only one battle a tile is fought (0x00469bc7)
-	// [what: who allocates it].
+	// fought this round, so that only one battle a tile is fought (0x00469bc7);
+	// the game's start makes it anew (mp_setup_screen, 0x00495121..0x0049514b).
 	gaddr<uint8_t> battle_tiles;       // 0x2164
 	// While the poll's battles (mp_fight) and animations (0x0046bf10) run,
 	// which the poll does not start again meanwhile (0x00468c25, 0x00468c48).

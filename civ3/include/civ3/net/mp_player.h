@@ -36,6 +36,9 @@ inline constexpr uint32_t machines = 8;
 // and mp_player_records_clear clears (0x00485870).
 inline constexpr uint32_t records = machines + 1;
 inline constexpr uint32_t all = 32;
+// The records the static initialiser constructs (0x0048467a), from the
+// barbarians' on.
+inline constexpr uint32_t count = 33;
 
 // Who plays a record's player (`kind`): nobody, a slot the host closed, the
 // AI, a person at the host's machine [guess: a hotseat game's, which the

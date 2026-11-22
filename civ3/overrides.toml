@@ -632,6 +632,8 @@ str_mp_wonder_completion = { address = 0x00686160, size = 21 }
 players_gold_key = { address = 0x00a52edc }
 players_gold_rest = { address = 0x00a52ee0 }
 players_unknown_e30 = { address = 0x00a53cc8, size = 0x80 }
+# The network game's settings (civ3/include/civ3/net/mp_setup.h), from
+# its type on.
 mp_game_type = { address = 0x00990390 }
 # The setup's kind of turn limit [guess], of which 2 times the turns: the
 # reset works out the turn's interval for it alone (mp_reset, 0x0046848f),
@@ -2554,11 +2556,11 @@ str_really_retire = { address = 0x0072949c, size = 13 }
 # player id (0x62c) and kind (0x630: 4 and 3 a person, 2 the AI), which a
 # player's end and a hotseat game's start read (civ3/game/player_end.cpp,
 # civ3/game/game_start.cpp).
-# The 32 records run on from there to 0x0091bd88 (mp_player_records_clear
-# clears all of them, 0x00485870); the setup uses the first nine (its slots,
-# civ3/include/civ3/net/mp_player.h), and each record's machine's id is the
-# dword before its name, the first record's before this global.
-mp_player_records = { address = 0x0090f60c, size = 0xc77c }
+# The static initialiser constructs 33 of them (0x0048467a), to 0x0091c3c4;
+# the setup uses the first nine (its slots, civ3/include/civ3/net/mp_player.h),
+# and each record's machine's id is the dword before its name, the first
+# record's before this global.
+mp_player_records = { address = 0x0090f60c, size = 0xcdb8 }
 str_bomb_succeeded = { address = 0x0072eeb8, size = 14 }
 str_their_bomb_succeeded = { address = 0x0072eea4, size = 19 }
 str_bombard_succeeded = { address = 0x0072ee90, size = 17 }
@@ -2900,7 +2902,51 @@ unknown_00b64a00 = { address = 0x00b421e8 }
 # session's address, name, its flag of a name and of joining, the hotseat
 # or e-mail game chosen, and the setup's slots (their count, names and
 # words).
-mp_session = { address = 0x0091c3c8 }
+# The setup screen's vtables (mp_session_construct): its window's and its
+# surface's; and its pickers' (mp_setup_slot_construct).
+mp_session_vtable = { address = 0x00667540, size = 0x170 }
+# The rules that the setup screen lists, their Game::flags' bits in its
+# order, whose labels follow each other from 0x89c (mp_session_draw_rules).
+mp_setup_rules = { address = 0x00667318, size = 0x48 }
+# The setup screen's art: its background, the players' buttons and the
+# espionage screen's parts it takes two of; and the popup's key where a
+# join fails.
+str_mp_setup_background = { address = 0x0068530c, size = 40 }
+str_espionage_parts2 = { address = 0x006852e4, size = 37 }
+# The setup screen's popups' keys of Text\script.txt.
+str_mp_no_load_while_loading = { address = 0x006852c8, size = 25 }
+str_mp_change_session_name = { address = 0x00685354, size = 23 }
+str_mp_no_exit = { address = 0x0068536c, size = 11 }
+str_mp_too_many_players = { address = 0x00685378, size = 20 }
+str_mp_no_ai_in_turnless = { address = 0x0068538c, size = 21 }
+str_mp_not_everyone_ready = { address = 0x006853a4, size = 22 }
+str_mp_other_players_connected = { address = 0x006853bc, size = 27 }
+str_mp_hotseat_player_in_normal_game = { address = 0x006853d8, size = 33 }
+str_mp_two_players_with_same_number = { address = 0x00685604, size = 32 }
+str_mp_no_same_races = { address = 0x006855f0, size = 17 }
+str_mp_tournament = { address = 0x006852ac, size = 27 }
+str_waiting_for_session = { address = 0x00685624, size = 18 }
+# The popup that mp_setup_screen shows while it waits for the other
+# machines: a game popup of its own class, whose text slot (0x170) is
+# game_popup_read_script's.
+mp_waiting_popup_vtable = { address = 0x00667378, size = 0x174 }
+mp_waiting_popup_part_vtable = { address = 0x00667364, size = 4 }
+# timeGetTime's as the host's start tells the clients to go (0x0049528d)
+# [what: not known, its reader].
+mp_players_go_at = { address = 0x0074af44, size = 4 }
+str_mp_end_game_limits = { address = 0x006855a4, size = 19 }
+str_mp_end_game_limits_server = { address = 0x006855b8, size = 26 }
+str_mp_no_kick_while_loading = { address = 0x006854c4, size = 25 }
+str_mp_no_kick_while_joining = { address = 0x006854a8, size = 25 }
+# The network object's copies of the network game's type and turn timer
+# (mp_game), which the setup screen's run reads back and writes; and a
+# flag of the GameSpy peer's that the run clears with it [what: not known].
+mp_object_game_type = { address = 0x0074af88 }
+mp_object_turn_timer = { address = 0x0074af8c }
+gamespy_peer_flag = { address = 0x0090ec50, size = 1 }
+mp_session_surface_vtable = { address = 0x00667528, size = 0x18 }
+mp_setup_slot_vtable = { address = 0x006676b0, size = 0xc }
+mp_session = { address = 0x0091c3c8, size = 0x73fc8, container = { type = "civ3::MpSessionLayout", header = "civ3/net/mp_setup.h", prefix = "mp_" } }
 mp_lobby = { address = 0x007cd440 }
 gamespy_staging = { address = 0x00990f90 }
 gamespy_staging_vtable = { address = 0x006676d8, size = 0x170 }
@@ -3261,6 +3307,7 @@ str_end_game_limits = { address = 0x0072d0a4, size = 16 }
 str_end_game_limits_scenario = { address = 0x0072d088, size = 25 }
 str_limit_turn = { address = 0x00685598, size = 11 }
 str_limit_vp = { address = 0x00685580, size = 9 }
+str_limit_time = { address = 0x0068558c, size = 11 }
 str_limit_elim = { address = 0x00685574, size = 11 }
 str_limit_city = { address = 0x00685568, size = 11 }
 str_limit_civ = { address = 0x0068555c, size = 10 }
@@ -4139,7 +4186,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
 user32 = ["IntersectRect", "MapVirtualKeyA", "GetSystemMetrics", "GetForegroundWindow", "ClipCursor", "MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
           "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor", "InflateRect", "OffsetRect", "DestroyWindow", "CreateWindowExA",
           "OpenClipboard", "EmptyClipboard", "SetClipboardData", "GetClipboardData", "CloseClipboard", "MessageBeep",
-          "GetFocus", "GetWindowLongA", "SetRectEmpty"]
+          "GetFocus", "GetWindowLongA", "SetRectEmpty", "IsRectEmpty"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime", "timeSetEvent", "timeKillEvent"]
 gdi32 = ["StretchBlt", "ChoosePixelFormat", "SetPixelFormat"]
 ole32 = ["CoCreateGuid"]
@@ -7858,7 +7905,8 @@ level = "native"
 [advisors_draw]
 address = 0x0049d8d0
 args = ["ecx=advisors-window"]
-globals = { screen_player = "one-of:1,2", science_advisor_page = "only-of:0,1,2,3" }
+globals = { screen_player = "one-of:0,1,2", science_advisor_page = "only-of:0,1,2,3" }
+evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
 returns = "none"
 level = "native"
 
@@ -12061,7 +12109,8 @@ level = "native"
 [spaceship_screen_draw]
 address = 0x005a3e80
 args = ["ecx=spaceship-screen"]
-globals = { map = "map-world", screen_player = "only-of:1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+globals = { map = "map-world", screen_player = "only-of:0,1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
 returns = "none"
 level = "native"
 
@@ -12096,7 +12145,8 @@ level = "native"
 [spaceship_screen_click]
 address = 0x005a4b70
 args = ["ecx=spaceship-screen", "span:0,8", "span:0,8"]
-globals = { map = "map-world", screen_player = "only-of:1,2", multiplayer_state = "only-of:0,0,0,4,5", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+globals = { map = "map-world", screen_player = "only-of:0,1,1,1,2,2,2", multiplayer_state = "only-of:0,0,0,4,5", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
 returns = "none"
 level = "native"
 states = 4096
@@ -12111,14 +12161,16 @@ level = "native"
 [spaceship_screen_button]
 address = 0x005a5370
 args = ["ecx=spaceship-screen", "only-of:0xfc,0xfd,0xfe,0,5"]
-globals = { map = "map-world", screen_player = "only-of:1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+globals = { map = "map-world", screen_player = "only-of:0,1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
 returns = "none"
 level = "native"
 
 [spaceship_screen_parts_popup]
 address = 0x005a5400
 args = ["ecx=spaceship-screen"]
-globals = { map = "map-world", screen_player = "only-of:1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+globals = { map = "map-world", screen_player = "only-of:0,1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
 returns = "none"
 level = "native"
 
@@ -13183,7 +13235,8 @@ level = "native"
 [wonder_splash_draw]
 address = 0x005cfc70
 args = ["ecx=wonders-splash"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
 returns = "none"
 level = "native"
 
@@ -13204,7 +13257,8 @@ level = "native"
 [wonders_screen_draw]
 address = 0x005d0940
 args = ["ecx=wonders-screen"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
 returns = "none"
 level = "native"
 
@@ -13218,14 +13272,16 @@ level = "native"
 [wonders_screen_fill]
 address = 0x005d0b30
 args = ["ecx=wonders-screen"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
 returns = "none"
 level = "native"
 
 [wonders_screen_draw_row]
 address = 0x005d0cc0
 args = ["ecx=wonders-screen", "wonders-player", "wonders-building", "only-of:0,1"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
 returns = "none"
 level = "native"
 
@@ -30526,10 +30582,6 @@ returns = "none"
 globals = { map = "map-world", version_major = "image", version_minor = "image", version_letter = "image", str_conquests_biq = "image" }
 level = "native"
 
-[mp_session_reset]
-address = 0x004858f0
-recompiled = true
-
 # the network game's 32 player records (0x63c bytes each, from 0x0090f608) cleared;
 # it reads nothing else, not even ecx.
 [mp_player_records_clear]
@@ -30592,16 +30644,482 @@ evidence = { "g:mp_object+0x28" = [0x004695dd, 0x0048673a, 0x0054ff2d, 0x0048672
 level = "native"
 
 
-# the session run (0 left, 1 started, 2 to 5 kicked, cancelled, full, a bad version).
+# The lobby's connects that the setup screen's set-up joins a session
+# with, by its address and by its name (the connecting popup's, mp_connecting),
+# and the network layer's DirectPlay id of this machine (mp_local_id).
+# The network game's setup screen's life (civ3/ui/mp_setup_session.cpp):
+# its static constructor and destructor, an empty static object's, the
+# players' records' and the slots of names'; its constructor on the
+# global before it (mp-session-memory), its destructor and deleting
+# destructors on the screen as its set-up leaves it, its pickers' and a
+# record's constructor and destructor, and its limit of players
+# (tools/tester/crates/gen-ui/src/mp_setup.rs).
+[mp_session_static_initialize]
+address = 0x00484620
+args = []
+returns = "eax"
+level = "native"
+
+[mp_session_static_destroy]
+address = 0x00484640
+args = []
+globals = { mp_session = "mp-screen-static" }
+returns = "none"
+level = "native"
+
+[mp_empty_static_initialize]
+address = 0x00484650
+args = []
+returns = "eax"
+level = "native"
+
+[mp_empty_static_destroy]
+address = 0x00484660
+args = []
+returns = "eax"
+level = "native"
+
+[mp_player_records_static_initialize]
+address = 0x00484670
+args = []
+returns = "eax"
+level = "native"
+
+[mp_player_records_static_destroy]
+address = 0x004846a0
+args = []
+returns = "none"
+level = "native"
+
+[mp_slots_static_initialize]
+address = 0x004846c0
+args = []
+returns = "none"
+level = "native"
+
+[mp_session_construct]
+address = 0x00496010
+args = ["ecx=mp-screen-memory"]
+returns = "eax"
+level = "native"
+
+[mp_session_destruct]
+address = 0x00496220
+args = ["ecx=mp-screen"]
+returns = "none"
+level = "native"
+
+[mp_session_delete]
+address = 0x004966d0
+args = ["ecx=mp-screen", "one-of:0,1"]
+evidence = { s0 = [0x004966d8, 0x00667540] }
+returns = "eax"
+level = "native"
+
+[mp_session_delete_from_surface]
+address = 0x004961d0
+args = ["ecx=mp-screen-surface", "one-of:0,1"]
+evidence = { s0 = [0x004966d8, 0x00667534] }
+returns = "eax"
+level = "native"
+
+[mp_setup_slot_construct]
+address = 0x004961e0
+args = ["ecx=mp-setup-slot-memory"]
+returns = "eax"
+level = "native"
+
+[mp_setup_slot_destruct]
+address = 0x00496200
+args = ["ecx=mp-setup-slot"]
+returns = "none"
+level = "native"
+
+[mp_player_record_construct]
+address = 0x00495fa0
+args = ["ecx=pointer:0x63c"]
+returns = "eax"
+level = "native"
+
+[mp_session_player_limit]
+address = 0x004966b0
+args = []
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "eax"
+level = "native"
+
+[mp_player_record_swap]
+address = 0x004847f0
+args = ["ecx=mp-screen-record", "mp-screen-record"]
+returns = "none"
+level = "native"
+
+[mp_sort_player_records]
+address = 0x00494220
+args = []
+globals = { multiplayer_state = "one-of:2,4,5", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", mp_session = "mp-screen-static", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules", mp_setup = "mp-screen-game", mp_player_records = "mp-screen-records" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+# Its reset and run from the main menu, set-up, art and pickers' fills
+# (civ3/ui/mp_setup_run.cpp), on the screen as its constructor leaves it
+# (mp-screen-new) or its set-up (mp-screen).
+[mp_session_reset]
+address = 0x004858f0
+args = ["ecx=mp-screen-new"]
+globals = { multiplayer_state = "enum:7", screen_player = "one-of:0,1,3,8", mp_join_connect = "image", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200] }
+returns = "al"
+level = "native"
+
 [mp_session_run]
 address = 0x00486710
+args = ["ecx=mp-screen-new"]
+globals = { mp_email_chosen = "bool", mp_hotseat_chosen = "bool", "game_setup+0x4" = "bool", mp_join_connect = "image", multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "eax"
+level = "native"
+
+[mp_session_load_art]
+address = 0x00485a90
+args = ["ecx=mp-screen-new"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_set_up]
+address = 0x00485d30
+args = ["ecx=mp-screen-new"]
+globals = { mp_join_connect = "image", multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "al"
+level = "native"
+
+[mp_session_make_ready_buttons]
+address = 0x004865d0
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_place_own_row]
+address = 0x00486650
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_fill_civs]
+address = 0x0048f5c0
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_fill_settings]
+address = 0x0048ac90
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_fill_players]
+address = 0x0048b340
+args = ["ecx=mp-screen", "int32"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_draw]
+address = 0x00486990
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_draw_frame]
+address = 0x00486a70
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_draw_numbers]
+address = 0x0048a500
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_draw_rules]
+address = 0x0048a820
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_draw_messages]
+address = 0x00492df0
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+# Its input (civ3/ui/mp_setup_input.cpp), on the screen as its set-up
+# leaves it, with the mouse over its spots.
+[mp_session_wheel]
+address = 0x00493210
+args = ["ecx=mp-screen", "int32", "mp-screen-x", "mp-screen-y"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_mouse_move]
+address = 0x0048f250
+args = ["ecx=mp-screen", "mp-screen-x", "mp-screen-y"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_rules_hit]
+address = 0x0048e450
+args = ["ecx=mp-screen", "mp-screen-x", "mp-screen-y", "one-of:0,1"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s2 = [0x0048cf24, 0x0048f449] }
+returns = "none"
+level = "native"
+
+[mp_session_mouse_leave]
+address = 0x0048f210
+args = ["ecx=mp-screen", "int32", "int32"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "eax"
+level = "native"
+
+[mp_session_scrolled]
+address = 0x004931b0
+args = ["ecx=mp-screen", "one-of:0,1", "span:0,255"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s0 = [0x0048607e, 0x004860a2, 0x0060d6f6, 0x0060deba], s1 = [0x004860c9, 0x0049153c, 0x0049155a, 0x0060d72b, 0x0060deef] }
+returns = "none"
+level = "native"
+
+[mp_session_key_down]
+address = 0x0048b690
+args = ["ecx=mp-screen", "int32", "one-of:0xd,0x1b,0x41"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s1 = [0x0048b690, 0x00605f10] }
+returns = "eax"
+level = "native"
+
+[mp_session_left_up]
+address = 0x0048bdf0
+args = ["ecx=mp-screen", "mp-screen-x", "mp-screen-y"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", entered_text = "setup-entered-names", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_right_up]
+address = 0x0048d200
+args = ["ecx=mp-screen", "mp-screen-x", "mp-screen-y"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_command]
+address = 0x00491db0
+args = ["ecx=mp-screen", "only-of:1,2,3,4,5,6,7,16,17"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", entered_text = "setup-limit-entry", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+# The network layer's states the screen runs in: hosting, the host's session or another's (2, 4
+# and 5; the layer's writers, limits.toml's).
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], s0 = [0x00485988, 0x00486179, 0x0048651b, 0x00486601, 0x0060b893], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_check_exit]
+address = 0x00496610
+args = ["ecx=mp-screen", "bool"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "al"
+level = "native"
+
+[mp_session_check_ready]
+address = 0x00493140
+args = ["ecx=mp-screen", "bool"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "al"
+level = "native"
+
+[mp_session_check_turnless_ai]
+address = 0x00493c60
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "al"
+level = "native"
+
+[mp_session_check_numbers]
+address = 0x00493d80
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "al"
+level = "native"
+
+[mp_session_check_races]
+address = 0x00493cc0
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "al"
+level = "native"
+
+[mp_session_check_people]
+address = 0x0048dc10
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "al"
+level = "native"
+
+[mp_session_check_player_count]
+address = 0x0048dba0
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "al"
+level = "native"
+
+[mp_session_check_all_received]
+address = 0x004965a0
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "al"
+level = "native"
+
+[mp_session_fit_world_size]
+address = 0x00495f00
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_name_leader]
+address = 0x0048e6a0
+args = ["ecx=mp-screen", "span:0,8"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", entered_text = "setup-entered-names", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s0 = [0x0048bf41, 0x004901ea] }
+returns = "none"
+level = "native"
+
+[mp_setup_slot_open]
+address = 0x00484a00
+args = ["ecx=mp-setup-slot"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_setup_slot_chosen]
+address = 0x00484dc0
+args = ["ecx=mp-setup-slot"]
+globals = { save_guid = "table:4:int32", "game+0x15c" = "bool", "game+0x339" = "bool", scenario_file = "image", multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_settings_changed]
+address = 0x0048fc80
+args = ["ecx=mp-screen", "span:0,26"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s0 = [0x00484ddd] }
+returns = "none"
+level = "native"
+
+[mp_session_take_loaded_players]
+address = 0x0048dd40
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_take_leader]
+address = 0x00490280
+args = ["ecx=mp-screen", "span:1,8"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s0 = [0x004901bc] }
+returns = "none"
+level = "native"
+
+[mp_session_load_scenario]
+address = 0x00493b40
 recompiled = true
 
+[mp_session_draw_host_settings]
+address = 0x00487590
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
+
+[mp_session_draw_settings]
+address = 0x00488ca0
+args = ["ecx=mp-screen"]
+globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
+evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 # the network game's setup screen (the multiplayer issue's).
 [mp_setup_screen]
 address = 0x00494630
-recompiled = true
+# Its code reads neither argument: ecx makes the scenario's world that the
+# start's calls read (as game_set_up's and mp_start_players').
+args = ["ecx=scen-map", "int32", "int32"]
+globals = { map = "map-world", "mp_waiting_popup_vtable+0x170" = "callback:thiscall6", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", mp_session = "mp-screen-static", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules", mp_setup = "mp-screen-game", mp_player_records = "scen-mp-records", scenario_map_sections_loaded = "one-of:0,1" }
+# The mask is 0 or holds the map sections' bits: scenario_set_up and the default
+# rules' load clear it, the loader adds each section's bit (limits.toml's).
+evidence = { "g:scenario_map_sections_loaded" = [0x005940f0, 0x0059b030] }
+returns = "eax"
+level = "native"
+
+[mp_start_players]
+address = 0x005a1b20
+# Its code reads no argument: ecx makes the scenario's world that the other kinds read (as game_start_players').
+args = ["ecx=scen-map"]
+globals = { map = "map-world", mp_setup = "mp-screen-game", "game_setup+0x10" = "scen-alliance-count", str_none = "image", mp_player_records = "scen-mp-records", mp_slot_words = "table:16:one-of:0,7,7", mp_slot_names = "image", text_labels = "label-table", text_buffer = "text-buffer", "game+0x68" = "only-of:0", "game+0x6c" = "only-of:0" }
+# Its call of game_reset (0x005a1b82), a stub in its tests, clears the game's players' and races'
+# bits (0x0059ffc1, 0x0059ffc7) before the players' start reads them.
+evidence = { "g:mp_slot_words" = [0x005a2150, 0x004952a1, 0x00495b00], "g:game+0x68" = [0x005a1b82, 0x0059ffc1], "g:game+0x6c" = [0x005a1b82, 0x0059ffc7] }
+# The players' starts' blocks, as game_start_players' (each start appends a deal's nodes for each other
+# player, player_start.cpp's reset_relations).
+heap = 0x20000
+returns = "none"
+level = "native"
 
 # The scenario of the game's own rules loaded (civ3/game/scenario_load.cpp);
 # not 0 where that fails.
@@ -40121,7 +40639,7 @@ level = "readable"
 address = 0x0048b7e0
 args = ["ecx=mp-session"]
 returns = "eax"
-globals = { jgl = "object:jgl_is_rgb565@0xb4", mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", mp_received_count = "mp-arrivals", mp_session_poll_once = "bool", mp_session_poll_ticks = "int32", save_guid = "image" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4", mp_player_records = "mp-screen-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", mp_received_count = "mp-arrivals", mp_session_poll_once = "bool", mp_session_poll_ticks = "int32", save_guid = "image" }
 evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50], "g:multiplayer_state" = [0x00499fc0, 0x0049a920] }
 level = "native"
 
@@ -40167,7 +40685,7 @@ level = "native"
 address = 0x00492c10
 args = ["ecx=mp-session"]
 returns = "none"
-globals = { jgl = "object:jgl_is_rgb565@0xb4", mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4", mp_player_records = "mp-screen-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8" }
 evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50] }
 level = "native"
 
@@ -40183,7 +40701,7 @@ level = "native"
 address = 0x0048fa60
 args = ["ecx=mp-session", "only-of:0,1"]
 returns = "none"
-globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup", multiplayer_state = "enum:7" }
+globals = { mp_player_records = "mp-screen-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,8", mp_setup = "mp-setup", multiplayer_state = "enum:7" }
 # Its four calls push 0 (the poll's, 0x0048b97b; 0x0048cc0f; the load's,
 # 0x005931a0) or 1 (mp_send_records', 0x0048f826).
 evidence = { s0 = [0x0048b97b, 0x0048cc0f, 0x0048f826, 0x005931a0], "g:screen_player" = [0x00495abc, 0x0059ab50], "g:multiplayer_state" = [0x00499fc0, 0x0049a920] }
@@ -40294,7 +40812,7 @@ level = "native"
 address = 0x00493ea0
 args = ["ecx=mp-session"]
 returns = "none"
-globals = { scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", mp_player_records = "mp-records", mp_local_id = "mp-local-id" }
+globals = { scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", mp_player_records = "mp-screen-records", mp_local_id = "mp-local-id" }
 level = "native"
 
 [mp_setup_take_game_rules]
@@ -40368,21 +40886,7 @@ heap = 0x20000
 level = "native"
 
 # a network game's player's record constructed (as 0x00484830): the records' messages' arrays.
-[mp_record_construct]
-address = 0x00495fa0
-recompiled = true
-
-
-
-
-
 # the records of the people and the AI moved down over the open and closed slots before the game's start.
-[mp_records_compact]
-address = 0x00494220
-recompiled = true
-
-
-
 [history_book_initialize]
 address = 0x0053e0c0
 args = []
@@ -43070,7 +43574,7 @@ level = "native"
 [mp_local_player_slot]
 address = 0x00495ab0
 args = []
-globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,31" }
+globals = { mp_player_records = "mp-screen-records", mp_local_id = "mp-local-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,31" }
 evidence = { "g:screen_player" = [0x00495abc, 0x0059ab50] }
 level = "native"
 
@@ -43087,7 +43591,7 @@ level = "native"
 [mp_message_send]
 address = 0x0047b490
 args = ["span:-2,9", "mp-message", "only-of:8"]
-globals = { mp_player_records = "mp-records", mp_local_id = "mp-local-id", mp_host_id = "mp-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,31" }
+globals = { mp_player_records = "mp-screen-records", mp_local_id = "mp-local-id", mp_host_id = "mp-id", "mp_object+0x1c" = "mp-by-machine", screen_player = "span:1,31" }
 # Its destination: to_all, to_host, to_self (0x0047b4a4..0x0047b4b3) or a
 # record, which the senders take from machine_of's loop (0x00472c32) and
 # mp_slot_of_player's (0x004697a2), 1 to 9.

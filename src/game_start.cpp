@@ -24,10 +24,10 @@ const rc::HostFn initialize[] = {
 	civ3_0047b5a0,
 	civ3_0047d7d0,
 	civ3_0047dea0,
-	civ3_00484620,
-	civ3_00484650,
-	civ3_00484670,
-	civ3_004846c0,
+	civ3_00484620, // mp_session_static_initialize
+	civ3_00484650, // mp_empty_static_initialize
+	civ3_00484670, // mp_player_records_static_initialize
+	civ3_004846c0, // mp_slots_static_initialize
 	civ3_00496720,
 	civ3_00499810,
 	civ3_0049b030,

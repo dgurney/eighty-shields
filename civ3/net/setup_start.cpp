@@ -14,7 +14,7 @@
 #include "civ3/net/session.h"
 #include "civ3/ui/main_screen.h"
 
-CIV3_RECOMPILED(mp_records_compact);
+CIV3_HAND_WRITTEN(mp_sort_player_records);
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(initialize_map_music);
@@ -146,7 +146,7 @@ void setup_start_game(rc::Cpu& c, MpSession self) {
 	game.is_offline_mp() = 1;
 	if (mp_setup::the_mp_setup(c).type() == mp_setup::email) game.is_pbem() = 1;
 	if (!self.from_save()) take_limits(c);
-	call(c, civ3_mp_records_compact);
+	call(c, civ3_mp_sort_player_records);
 	if (self.from_save()) {
 		start_saved(c);
 		return;

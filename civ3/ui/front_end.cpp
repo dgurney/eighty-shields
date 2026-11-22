@@ -7,6 +7,7 @@
 #include "platform/sync.h"
 #include "civ3/crt/format.h"
 #include "civ3/ui/front_end.h"
+#include "civ3/ui/mp_setup_screen.h"
 
 #include <algorithm>
 #include <array>
@@ -102,10 +103,7 @@ CIV3_HAND_WRITTEN(main_screen_preferences);
 CIV3_HAND_WRITTEN(credits_run);
 CIV3_HAND_WRITTEN(sound_open_device);
 CIV3_HAND_WRITTEN(sound_set_up);
-CIV3_RECOMPILED(mp_session_reset);
-CIV3_RECOMPILED(mp_session_run);
 CIV3_HAND_WRITTEN(mp_lobby_run);
-CIV3_RECOMPILED(mp_setup_screen);
 CIV3_HAND_WRITTEN(gamespy_qr_shutdown);
 CIV3_HAND_WRITTEN(text_reader_construct);
 CIV3_HAND_WRITTEN(text_reader_base_destruct);
@@ -918,7 +916,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			}
 			rc::wr32(c.mem, globals::unknown_00b64a00, 0);
 			direct_at<net::game_type_reset>(c, depth, mp_setup::the_mp_setup(c), true);
-			method_at(c, depth, civ3_mp_session_reset, globals::mp_session);
+			direct_at<mp_session_reset>(c, depth, the_mp_session(c));
 			clear_player_records();
 			direct_at<net::reset_players>(c, depth, the_mp_players(c));
 			direct_at<net::reset>(c, depth, the_mp_object(c));
@@ -961,13 +959,13 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 					rc::wr32(c.mem, globals::mp_session_name_flag, 0);
 					rc::wr8(c.mem, globals::mp_session_joining, 1);
 				}
-				const auto r = static_cast<int32_t>(method_at(c, depth, civ3_mp_session_run, globals::mp_session));
+				const auto r = direct_at<mp_session_run>(c, depth, the_mp_session(c));
 				if (r == 0) {
 					mp_end();
 					clear_player_records();
 				} else if (r == 1) {
 					bl = false;
-					call_at(c, depth, civ3_mp_setup_screen, {0, u32(prefs_int(globals::str_mp_quick, 0))});
+					direct_at<mp_setup_screen>(c, depth, 0, prefs_int(globals::str_mp_quick, 0));
 				} else if (r >= 2 && r <= 5) {
 					mp_end();
 					clear_player_records();
@@ -1009,7 +1007,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 				// peer is connected, which the dropped SDK's never is
 				// (civ3/libs/gamespy.cpp, civ3/ui/mp_lobby.cpp).
 				rc::wr8(c.mem, globals::mp_session_joining, 0);
-				const auto r = static_cast<int32_t>(method_at(c, depth, civ3_mp_session_run, globals::mp_session));
+				const auto r = direct_at<mp_session_run>(c, depth, the_mp_session(c));
 				bl = r == 1;
 				if (r >= 2 && r <= 5) message(r);
 				break;
@@ -1024,7 +1022,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 					break;
 				}
 			} else if (bl) {
-				call_at(c, depth, civ3_mp_setup_screen, {0, u32(prefs_int(globals::str_mp_quick, 0))});
+				direct_at<mp_setup_screen>(c, depth, 0, prefs_int(globals::str_mp_quick, 0));
 				leave();
 				again = false;
 				break;

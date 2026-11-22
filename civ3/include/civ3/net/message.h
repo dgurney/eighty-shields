@@ -34,7 +34,7 @@ enum class MessageKind : uint32_t {
 	// (0x0048b7e0) passes on while no game runs.
 	setup_player = 0x01,          // mp_send_player (0x0048fb30, 0x66c bytes); mp_session_handle (0x00490400) puts it in its slot
 	setup_game = 0x02,            // mp_send_game_setup (0x0048fa60, 0x3c0 bytes); mp_session_handle takes the host's setup
-	setup_countdown = 0x03,       // no maker found; mp_session_handle ("Close Window Received") starts the game's countdown of ten seconds
+	setup_countdown = 0x03,       // mp_session_left_up at Launch (0x0048cd16); mp_session_handle ("Close Window Received") starts the game's countdown of ten seconds
 	setup_chat = 0x04,            // mp_session_add_player (0x004917c0), mp_session_player_left (0x00491be0), mp_session_send_chat (0x00492c10), 0x138 bytes; mp_session_handle adds the line to the log
 	setup_leave = 0x05,           // mp_session_player_left (0x34 bytes); mp_session_handle empties the slot (mp_session_remove_player)
 	setup_save = 0x06,            // mp_send_save_file (0x00493300, the file's size + 0x30); mp_session_handle loads it (mp_receive_save_file)

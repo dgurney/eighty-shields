@@ -66,8 +66,8 @@ struct GamePopupInlines {
 // 0x00425850) as an original inlines it, from the choices: its vtables,
 // then its members' destructors, the radio list's called
 // (radio_list_destruct, 0x004259d0) where the members' destructor inlines
-// it.
-void destruct_popup_choices_members(rc::Cpu& c, uint32_t depth, uint32_t choices);
+// it, or inlined too (`inlined_radio_list`: its vtables and reset).
+void destruct_popup_choices_members(rc::Cpu& c, uint32_t depth, uint32_t choices, bool inlined_radio_list = false);
 
 // The destructor's first steps, which every original inlines alike: the
 // head, then the popup's (destruct_popup_start).

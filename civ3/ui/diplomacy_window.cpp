@@ -281,8 +281,7 @@ void diplomacy_form_route_key(rc::Cpu& c, DiplomacyForm self, int32_t key, uint3
 	// Tab is the voice chat's key: held, the player talks to the other.
 	if (key == 9) {
 		if (down) {
-			const uint32_t id =
-			    rc::rd32(c.mem, globals::mp_player_records + u32(self.other()) * mp_player::size - mp_player::id_before);
+			const uint32_t id = mp_player::record(c, self.other()).id();
 			direct<net::voice_transmit_to>(c, id);
 			call_method(c, civ3_window_route_key, self.addr, {9, down});
 			return;

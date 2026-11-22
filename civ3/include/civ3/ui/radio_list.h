@@ -52,6 +52,9 @@ namespace ui {
 // The destructor of the list's own part (0x004259d0), `this` its form: the
 // virtual bases' vtables and vtordisps, then the list's reset.
 void radio_list_destruct(rc::Cpu& c, Form form);
+// The same steps inlined in a caller whose frame is `depth` deep, which the
+// reset's call goes below.
+void destruct_radio_list(rc::Cpu& c, uint32_t depth, Form form);
 
 } // namespace ui
 } // namespace civ3
