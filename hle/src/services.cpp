@@ -87,12 +87,7 @@ HLE_API("advapi32", RegCreateKeyExA, 9) {
 HLE_API("advapi32", RegSetValueExA, 6) { return ERROR_INVALID_HANDLE; }
 
 // ----------------------------------------------------------------- OLE32
-// Only multiplayer (DirectPlay 8, XAudio2 voice) creates COM objects.
-
-HLE_API("ole32", CoCreateInstance, 5) {
-	wrnz32(A(4), 0);
-	return 0x80040154; // REGDB_E_CLASSNOTREG
-}
+// CoCreateInstance is DirectPlay's (dplay8.cpp).
 
 HLE_API("ole32", CoCreateGuid, 1) {
 	platform::process::make_guid(c, A(0));
