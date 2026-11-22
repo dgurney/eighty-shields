@@ -653,3 +653,250 @@ evidence = [0x0046f50a, 0x0046f807, 0x00470b2b]
 why = "the walk of a network game's held messages: mp_send_world (0x0046f4ea, 0x0046f511), mp_forget_city (0x0046f7f6, 0x0046f80e) and mp_send_step (0x00470b0e, 0x00470b32) call it, each in a network game's session; no session plays a network game"
 evidence = [0x0046f4ea, 0x0046f511, 0x0046f7f6, 0x0046f80e, 0x00470b0e, 0x00470b32]
 
+# The network game's lobby, its popups and filters (#283).
+
+[gamespy_staging_delete]
+why = "the deleting destructor of a global's only object (its vtable's slot 0 and its surface's thunk), which nothing calls: the object is the global's, made and ended by its static constructor and destructor, never deleted"
+evidence = [0x004997e6, 0x006676d8]
+
+[gamespy_staging_delete_from_surface]
+why = "the deleting destructor's thunk of a global's only object's surface (its surface vtable's slot 0), which nothing calls: the object is the global's, never deleted"
+evidence = [0x006676cc]
+
+
+[mp_filters_apply]
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0047bf71, 0x0047d78b]
+
+[mp_filters_delete]
+why = "the deleting destructor of a global's only object (its vtable's slot 0 and its surface's thunk), which nothing calls: the object is the global's, made and ended by its static constructor and destructor, never deleted"
+evidence = [0x0047d7c6, 0x00666ce0]
+
+[mp_filters_delete_from_surface]
+why = "the deleting destructor's thunk of a global's only object's surface (its surface vtable's slot 0), which nothing calls: the object is the global's, never deleted"
+evidence = [0x00666cd4]
+
+[mp_filters_draw]
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00666d38]
+
+[mp_filters_draw_boxes]
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0047bf2d]
+
+[mp_filters_draw_headings]
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0047bf25]
+
+[mp_filters_load_background]
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0047beb3]
+
+[mp_filters_on_button]
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00666db4]
+
+[mp_filters_on_key]
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00666d6c]
+
+[mp_filters_on_left_click]
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00666d54]
+
+[mp_filters_on_mouse_move]
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00666d4c]
+
+[mp_filters_ping_chosen]
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00666e58]
+
+[mp_filters_poll]
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00666df8]
+
+[mp_filters_run]
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0048175b]
+
+[mp_filters_setup]
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0047beba]
+
+[mp_joining_delete]
+why = "the deleting destructor of a global's only object (its vtable's slot 0 and its surface's thunk), which nothing calls: the object is the global's, made and ended by its static constructor and destructor, never deleted"
+evidence = [0x0047b2d6, 0x00666b50]
+
+[mp_joining_delete_from_surface]
+why = "the deleting destructor's thunk of a global's only object's surface (its surface vtable's slot 0), which nothing calls: the object is the global's, never deleted"
+evidence = [0x00666b48]
+
+[mp_joining_draw]
+why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50); no session plays a network game"
+evidence = [0x00666ba8]
+
+[mp_joining_on_button]
+why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50); no session plays a network game"
+evidence = [0x00666c24]
+
+[mp_joining_on_key]
+why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50); no session plays a network game"
+evidence = [0x00666bdc]
+
+[mp_joining_poll]
+why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50); no session plays a network game"
+evidence = [0x00666c68]
+
+[mp_joining_run_address]
+why = "the setup screen's join by an address (0x00486291 in 0x00485d30), of a network game's client; no session plays a network game"
+evidence = [0x00486291]
+
+
+[mp_joining_run_listed]
+why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50); no session plays a network game"
+evidence = [0x00482240]
+
+[mp_joining_setup]
+why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50); no session plays a network game"
+evidence = [0x0047ae69, 0x0047aeec, 0x0047afdf]
+
+[mp_lobby_change_nick]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0048179d, 0x004834df, 0x0053a5a6, 0x0053a5c0]
+
+[mp_lobby_connect_gamespy]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0047f41f]
+
+[mp_lobby_delete]
+why = "the deleting destructor of a global's only object (its vtable's slot 0 and its surface's thunk), which nothing calls: the object is the global's, made and ended by its static constructor and destructor, never deleted"
+evidence = [0x00483f36, 0x00667000]
+
+[mp_lobby_delete_from_surface]
+why = "the deleting destructor's thunk of a global's only object's surface (its surface vtable's slot 0), which nothing calls: the object is the global's, never deleted"
+evidence = [0x00666ff8]
+
+[mp_lobby_draw]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00667058]
+
+[mp_lobby_draw_chat]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0047f554]
+
+[mp_lobby_draw_game]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00480f73]
+
+[mp_lobby_draw_games]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0047f54c]
+
+[mp_lobby_draw_texts]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0047f545]
+
+[mp_lobby_fill]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0047f437, 0x0047f50d, 0x00481630, 0x004816fd, 0x00481762]
+
+[mp_lobby_filtered]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00481f49, 0x00482eac, 0x00483238]
+
+[mp_lobby_host]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x004815f9]
+
+[mp_lobby_join]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x004815ae, 0x00481671]
+
+[mp_lobby_load_art]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0047f3e3]
+
+[mp_lobby_on_button]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x006670d4]
+
+[mp_lobby_on_double_click]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00667098]
+
+[mp_lobby_on_key]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0066708c]
+
+[mp_lobby_on_left_click]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00667074]
+
+[mp_lobby_on_mouse_move]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0066706c]
+
+[mp_lobby_on_scroll]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x006670e8]
+
+[mp_lobby_on_wheel]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00667064]
+
+[mp_lobby_poll]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0049f4dd, 0x00667118]
+
+[mp_lobby_run]
+why = "the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00550145]
+
+[mp_lobby_send_chat]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00480ea7]
+
+[mp_lobby_setup]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x0047f3ea]
+
+[mp_lobby_sort]
+why = "a part of the network game's lobby, which only the main menu's multiplayer game of neither PBEM nor hot seat runs (0x00550145 in 0x0054f5d0, behind mp_email_chosen and mp_hotseat_chosen) (mp_lobby_run, 0x0047f3e0), reached only while it runs: its set-up, draw, input, list and slots of its vtable (0x00667000); no session opens the multiplayer menu's Internet or LAN game"
+evidence = [0x00481981, 0x00482eda, 0x00483071, 0x004832da]
+
+[mp_player_record_reset]
+why = "a player's record's reset, of the network game's setup's message of a record (0x0048fb69 in 0x0048fb30) and GameSpy's staging room's join (0x004976dc, unreachable: areas.toml's [libraries.gamespy_staging]); no session plays a network game"
+evidence = [0x0048fb69, 0x004976dc]
+
+[mp_session_describe]
+why = "the network game's description of itself (mp_session_describe), which only a LAN host's button (0x00481c64 in the lobby's host) and the setup screen's sender of a network game's setup (0x0048fad0) make; no session plays a network game"
+evidence = [0x00481c64, 0x0048fad0]
+
+[mp_session_game_destroy]
+why = "the destructor of the network game's description of itself, which mp_session_describe gives atexit once it is made (0x0048f97e); no session plays a network game"
+evidence = [0x0048f97e]
+
+[mp_waiting_delete]
+why = "the deleting destructor of a global's only object (its vtable's slot 0 and its surface's thunk), which nothing calls: the object is the global's, made and ended by its static constructor and destructor, never deleted"
+evidence = [0x0047de96, 0x00666e78]
+
+[mp_waiting_delete_from_surface]
+why = "the deleting destructor's thunk of a global's only object's surface (its surface vtable's slot 0), which nothing calls: the object is the global's, never deleted"
+evidence = [0x00666e6c]
+
+[mp_waiting_draw]
+why = "the network game's wait for its players' popup, whose draw, input and poll are slots of its vtable (0x00666e78), opened only by the network poll's wait for a player (0x0046eaff); no session plays a network game"
+evidence = [0x00666ed0]
+
+[mp_waiting_on_button]
+why = "the network game's wait for its players' popup, whose draw, input and poll are slots of its vtable (0x00666e78), opened only by the network poll's wait for a player (0x0046eaff); no session plays a network game"
+evidence = [0x00666f4c]
+
+[mp_waiting_on_key]
+why = "the network game's wait for its players' popup, whose draw, input and poll are slots of its vtable (0x00666e78), opened only by the network poll's wait for a player (0x0046eaff); no session plays a network game"
+evidence = [0x00666f04]
+
+[mp_waiting_poll]
+why = "the network game's wait for its players' popup, whose draw, input and poll are slots of its vtable (0x00666e78), opened only by the network poll's wait for a player (0x0046eaff); no session plays a network game"
+evidence = [0x00666f90]

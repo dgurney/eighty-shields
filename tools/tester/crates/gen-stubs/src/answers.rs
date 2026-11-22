@@ -487,8 +487,8 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     // above 0 while the connect goes on, which the join's popup tests by sign only.
     d.insert("mp_join_listed", span(-(1 << 0x1f), MOST, "a join's HRESULT (0x0049ab90)"));
     d.insert("mp_join_ip_number", span(-(1 << 0x1f), MOST, "a join's HRESULT (0x0049ab90)"));
-    d.insert("mp_host_record", pointer("a host's record of the layer's list (0x0049b5d4), or none past its end", true));
-    d.insert("mp_host_ping", span(0, MOST, "a host's ping in ms (0x0049b644), or 0 past the list's end"));
+    d.insert("mp_remark", span(-(1 << 0x1f), MOST,
+        "no result: its returns leave eax as the flags it tested (0x00499909, 0x0049991e) or the print left it"));
     d.insert("mp_connect_poll", span(-(1 << 0x1f), MOST, "the connect's HRESULT so far (0x0049ad51)"));
     d.insert("mp_lobby_run", one_of(&[0, 2], "the lobby's result, 0 or 2: GameSpy's 1 and 3 never come (civ3/ui/mp_lobby.cpp)"));
     d.insert("mp_session_run", span(0, 5, "the session's result, 0 to 5 (ui::game_start's cases)"));
@@ -663,9 +663,11 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("surface_color_key", span(0, 0xffff, "a surface's colour key, a 16-bit colour"));
     d.insert("wonders_run", one_of(&[0, 0, 0x70, 0x75, 0x77, 0x7b],
         "the key the wonders screen kept as it ran: none, or F1 to F12 but F7 (wonders_screen_key)"));
+    d.insert("gamespy_connecting_fails", one_of(&[0], "the modal loop's result, which the connect's run ignores, returning its connected (0x0053a4df)"));
     d.insert("mp_joining_run", span(0, 1, "whether the join was cancelled, which the loop leaves in eax"));
     d.insert("victory_status_run", one_of(&[0, 0, 0x70, 0x76, 0x78, 0x7a],
         "the key the victory status kept as it ran: none, or F1 to F11 but F8 (victory_status_key_down, victory_status_raw_key)"));
+    d.insert("mp_nick_typed", one_of(&[0], "the popup's text set, as popup_text's (its slot 0x170), leaves eax 0 here"));
     d.insert("popup_text", span(0, 1,
         "popup_read_script's: 0 at its section's end, 1 where the section is not found (popup.h); its callers give a key"));
     d.insert("surface_width", span(0, 0x7fff, "a surface's width"));

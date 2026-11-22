@@ -75,6 +75,15 @@ fn callbacks_0(t: &mut Tables) {
     // which the stubs of popup_set_text_key and popup_form_set_text call too:
     // the compiler inlines those wrappers in some places.
     t.callback("popup_text", g(6, rl(&["ret 24"])).this());
+    // The lobby's prompts for a nick (civ3/ui/mp_lobby.cpp, 0x0047ef6d and 0x00483399): the popup's
+    // text set (its slot 0x170), after which the player types into its field, which leaves the
+    // name in entered_text as the popup closes: none to seven letters and spaces, every other one a
+    // space and the last one too, by the result, so that the
+    // prompts' loops, which ask again while it is empty, ask once or a few times.
+    t.callback("mp_nick_typed", g(6, rl(&["push edi", &format!("mov edi, {:#x}", civ3_gen::harness::game_place(0x00cb8b38)),
+        "and eax, 7", "1:", "test eax, eax", "jz 2f", "mov byte ptr [edi], 0x6e", "test eax, 1", "jz 3f",
+        "mov byte ptr [edi], 0x20", "3:", "inc edi", "dec eax", "jmp 1b", "2:",
+        "mov byte ptr [edi], 0", "pop edi", "ret 24"])).this());
     t.callback("thiscall7", g(7, rl(&["ret 28"])).this());
     t.callback("thiscall8", g(8, rl(&["ret 32"])).this());
     t.callback("thiscall10", g(0xa, rl(&["ret 40"])).this());
@@ -196,6 +205,12 @@ fn callbacks_1(t: &mut Tables) {
         "mov byte ptr [ecx+0xced], 0", "xor eax, eax", "ret 12", "2:", "mov byte ptr [ecx+0xcec], 0",
         "mov byte ptr [ecx+0xced], 1", "mov eax, 1", "ret 12", "1:", "mov byte ptr [ecx+0xcec], 0",
         "mov byte ptr [ecx+0xced], 0", "ret 12"])).this());
+    // GameSpy's connect's popup's modal loop (gamespy_connecting's slot 0x110) as the lobby's connect
+    // runs it with the dropped SDK (civ3/ui/gamespy_connecting.cpp): its poll's think answers the
+    // connect's failure (civ3/libs/gamespy.cpp's peerConnect), which leaves it answered, unconnected
+    // and of no success (0xce4, 0xce5, 0xce8), or the player cancels, which leaves it unconnected.
+    t.callback("gamespy_connecting_fails", g(3, rl(&["mov byte ptr [ecx+0xce4], 0", "test eax, 1", "jz 1f",
+        "mov byte ptr [ecx+0xce5], 1", "mov dword ptr [ecx+0xce8], 0", "1:", "xor eax, eax", "ret 12"])).this());
     // A civilization's leader's title (its slot 0x14): the record's field, as the game's getter gives it.
     t.callback("civ_leader_title", g(0, l(&["lea eax, [ecx+0x3c]", "ret"])).this());
     // A sprite's art's palette (its slot 0x14): the object after the vtable.

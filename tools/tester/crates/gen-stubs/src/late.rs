@@ -883,13 +883,11 @@ pub const MP_POPUP_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0049af60, "mp_join_ip_number", Host, 4, false),
     (0x0049ad80, "mp_connect_poll", Host, 0, false),
     (0x00475de0, "mp_send_drop_player", Host, 1, true),
-    // And what the lobby's list asks of the network layer's hosts found (civ3/ui/mp_lobby.cpp):
-    // their list's old entries dropped, a host's record and its ping; and the session's
-    // description given to it.
-    (0x0049b4e0, "mp_hosts_expire", Host, 0, false),
-    (0x0049b580, "mp_host_record", Host, 1, false),
-    (0x0049b5f0, "mp_host_ping", Host, 1, false),
-    (0x0049b660, "mp_session_set_data", Host, 2, false),
+    // The network layer's debug remark (0x00499900), printf's arguments after a level, which its
+    // host list's functions that the lobby's list asks call (0x0049b5c4, 0x0049b634): those run
+    // (civ3/ui/mp_lobby.cpp), over the world's list (gen-ui's mp_lobby.rs), and the remark is the
+    // platform's debug output.
+    (0x00499900, "mp_remark", Output, 2, false),
 ];
 pub const POLICY_UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0060cd50, "scroll_bar_reset", Output, 0, true),

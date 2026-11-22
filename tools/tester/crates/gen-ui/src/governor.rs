@@ -374,7 +374,7 @@ fn place_on(cx: &mut Cx, x: bool) -> i64 {
     cx.rng.choice(&[lo - 1, lo, (lo + hi) / 2, hi, hi + 1])
 }
 
-fn gamespy(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+pub(crate) fn gamespy(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let at = cx.places["gamespy_connecting"];
     popup_frame_art(cx)?;
     let mut data = Sparse::new(POPUP_SIZE);

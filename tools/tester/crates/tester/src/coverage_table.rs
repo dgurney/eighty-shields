@@ -467,6 +467,56 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the second and later characters' compare of a leader's name with str_none, which is empty (0x0073da38, a NUL): a name whose first character is the NUL equals it at once (0x00493e44, 0x00493e46 jumps past), and any other differs at its first (0x00493e40, 0x00493e42), so the loop never reaches its second character",
     },
     Unreachable {
+        name: "mp_lobby_connect_gamespy",
+        blocks: &[0x0047ee60, 0x0047ef95, 0x0047ef9f, 0x0047f059, 0x0047f108, 0x0047f127, 0x0047f15c, 0x0047f164, 0x0047f186, 0x0047f191],
+        reason: "the dropped SDK's answers (civ3/libs/gamespy.cpp): peerInitialize gives the peer 1, never none (0x0047ee5e's branch), so the peer stored is never none at the title (0x0047f026's), peerSetTitle succeeds (0x0047f057's), and the connect's popup never connects, its think answering failure (0x0047f0a3's branch to GameSpy's title room); and the inline strcmp's second byte against the empty string (str_none, 0x0047ef82), which only an equal non-NUL first byte reaches",
+    },
+    Unreachable {
+        name: "mp_lobby_draw",
+        blocks: &[0x0047f52f],
+        reason: "the background's surface of a null `this` (MSVC's test of the form's base, 0x0047f523): the slot is the lobby's vtable's paint (0x00667058), which the window system calls on the window it paints, the global mp_lobby",
+    },
+    Unreachable {
+        name: "mp_lobby_draw_chat",
+        blocks: &[0x00480c37, 0x00480c56, 0x00480c81, 0x00480c8b, 0x00480c99, 0x00480ca6, 0x00480cfa, 0x00480d1f, 0x00480d49, 0x00480d5d, 0x00480d6a, 0x00480d8d, 0x00480dab, 0x00480db1, 0x00480db6, 0x00480dc0, 0x00480e0a, 0x00480e1e],
+        reason: "the chat's ring: its places' fix-ups of a negative remainder (0x00480c37, 0x00480c56), of a ring whose first, last and scroll stay 0 (the set-up's, 0x0047e78d to 0x0047e799; only GameSpy's chat's add moves the first and last, and the chat's bar, which only that add opens, 0x00482bfc, the scroll), the inline strcmp's second byte against the empty string (0x00480c81, 0x00480c8b), and its lines past the test of the ring's line being empty (0x00480ca0): the set-up empties the ring (0x0047e76e to 0x0047e799) and only GameSpy's chat's add writes it (0x00482b7a to 0x00482bd0, in 0x00482b60, which only GameSpy's callbacks call: areas.toml's [libraries.gamespy_lobby])",
+    },
+    Unreachable {
+        name: "mp_lobby_poll",
+        blocks: &[0x0047f4b8, 0x0047f4d2, 0x0047f4df],
+        reason: "the chat's redraw where its lines outgrew its box, a flag only the chat's draw sets past a line of the ring (0x00480d5d), which stays empty without GameSpy's chat (mp_lobby_draw_chat's entry above); and GameSpy's think, behind GameSpy's peer, which is none (gamespy_peer 0) whenever the lobby takes input: the lobby's connect stores peerInitialize's (0x0047ee59) and clears it on every way out but the connected one (0x0047f07e, 0x0047f0f9), which the dropped SDK's connect never takes (civ3/libs/gamespy.cpp's peerConnect fails)",
+    },
+    Unreachable {
+        name: "mp_lobby_on_key",
+        blocks: &[0x00480e69, 0x00480e76],
+        reason: "ESC's shutdown of GameSpy's peer, behind GameSpy's peer, which is none (gamespy_peer 0) whenever the lobby takes input: the lobby's connect stores peerInitialize's (0x0047ee59) and clears it on every way out but the connected one (0x0047f07e, 0x0047f0f9), which the dropped SDK's connect never takes (civ3/libs/gamespy.cpp's peerConnect fails)",
+    },
+    Unreachable {
+        name: "mp_lobby_send_chat",
+        blocks: &[0x00482944, 0x0048294e, 0x004829ec, 0x004829f9],
+        reason: "the inline strcmp's second byte against the empty string (str_none, 0x00482931), which only an equal non-NUL first byte reaches; and the line's send to GameSpy's room, behind GameSpy's peer, which is none (gamespy_peer 0) whenever the lobby takes input: the lobby's connect stores peerInitialize's (0x0047ee59) and clears it on every way out but the connected one (0x0047f07e, 0x0047f0f9), which the dropped SDK's connect never takes (civ3/libs/gamespy.cpp's peerConnect fails)",
+    },
+    Unreachable {
+        name: "mp_lobby_host",
+        blocks: &[0x00481ccd, 0x00481cde, 0x00481ce6, 0x00481d16, 0x00481d18, 0x00481d2a, 0x00481d33, 0x00481d40, 0x00481d6f, 0x00481d77, 0x00481d85, 0x00481d91, 0x00481d99, 0x00481d9d, 0x00481da7, 0x00481db1, 0x00481db5, 0x00481dba, 0x00481dbe, 0x00481dca],
+        reason: "a room of GameSpy's hosted with GameSpy's Location (0x00481cc0 on), behind GameSpy's peer, which is none (gamespy_peer 0) whenever the lobby takes input: the lobby's connect stores peerInitialize's (0x0047ee59) and clears it on every way out but the connected one (0x0047f07e, 0x0047f0f9), which the dropped SDK's connect never takes (civ3/libs/gamespy.cpp's peerConnect fails)",
+    },
+    Unreachable {
+        name: "mp_lobby_join",
+        blocks: &[0x00482160, 0x0048216a, 0x0048227f, 0x0048228c, 0x004822d8, 0x00482308, 0x0048230d, 0x00482311, 0x00482347, 0x00482359],
+        reason: "the inline strcmp's second byte against the empty string (str_none, 0x0048213f), which only an equal non-NUL first byte reaches; and a room of GameSpy's joined with GameSpy's Location (0x00482276 on), behind GameSpy's peer, which is none (gamespy_peer 0) whenever the lobby takes input: the lobby's connect stores peerInitialize's (0x0047ee59) and clears it on every way out but the connected one (0x0047f07e, 0x0047f0f9), which the dropped SDK's connect never takes (civ3/libs/gamespy.cpp's peerConnect fails)",
+    },
+    Unreachable {
+        name: "mp_lobby_change_nick",
+        blocks: &[0x0048335b, 0x0048336d, 0x00483374, 0x00483379, 0x004833ed, 0x004833fa, 0x00483434, 0x00483438, 0x00483441, 0x00483459],
+        reason: "GameSpy's nick errors' kinds (1 and 2), which only its callbacks pass (0x004834df in 0x00483490, 0x0053a5a6 and 0x0053a5c0 in 0x0053a580, areas.toml's [libraries.gamespy_lobby]); the Nick button passes 0 (0x00481797); and the nick's change for GameSpy, behind GameSpy's peer, which is none (gamespy_peer 0) whenever the lobby takes input: the lobby's connect stores peerInitialize's (0x0047ee59) and clears it on every way out but the connected one (0x0047f07e, 0x0047f0f9), which the dropped SDK's connect never takes (civ3/libs/gamespy.cpp's peerConnect fails)",
+    },
+    Unreachable {
+        name: "mp_filters_poll",
+        blocks: &[0x0047bf49],
+        reason: "GameSpy's think (0x0047bf4a), behind GameSpy's peer, which is none (gamespy_peer 0) whenever the lobby and its filters take input: the lobby's connect stores peerInitialize's (0x0047ee59) and clears it on every way out but the connected one (0x0047f07e, 0x0047f0f9), which the dropped SDK's connect never takes (civ3/libs/gamespy.cpp's peerConnect fails)",
+    },
+    Unreachable {
         name: "mp_filters_draw",
         blocks: &[0x0047bf0f],
         reason: "the background's surface of a null `this` (MSVC's test of the form's base, 0x0047bf03): the slot is the filters' vtable's paint (0x00666d38), which the window system calls on the window it paints, the global mp_filters (0x00481756 runs it)",

@@ -37,6 +37,9 @@ use civ3_gen_controls::ui_parts::{begin, font_with};
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_engine::drawing;
+use civ3_gen_files::hall_of_fame::free_stream;
+use civ3_gen_files::saves::set_file;
+use civ3_gen_stubs::files_stubs::{ATTR_NORMAL, FS_FAIL};
 use civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE;
 use civ3_gen_units::place as place_bytes;
 use civ3_gen_world::cx::Cx;
@@ -86,7 +89,7 @@ const CONNECT_STATES: [i64; 4] = [0x0015_800E, 0, 0x8015_8370, 0x8000_4005];
 
 /// The form's surface, one of drawing's, with its vtable's slot 0 and its font; its jgl surface none
 /// now and then (before the window is made).
-fn surface(cx: &mut Cx, data: &mut Sparse) -> R<()> {
+pub(crate) fn surface(cx: &mut Cx, data: &mut Sparse) -> R<()> {
     let surface = drawing::value_int(cx, "drawing-surface-live", None)?;
     let mut bytes = read(cx, surface, SURFACE_SIZE);
     bytes[0..4].copy_from_slice(&d(table(cx, &[(0, "thiscall1")])?));
@@ -99,7 +102,7 @@ fn surface(cx: &mut Cx, data: &mut Sparse) -> R<()> {
 }
 
 /// Three sprites of drawing's at `at`: the button's images.
-fn sprites(cx: &mut Cx, data: &mut Sparse, at: usize) -> R<()> {
+pub(crate) fn sprites(cx: &mut Cx, data: &mut Sparse, at: usize) -> R<()> {
     for k in 0..3 {
         let sprite = drawing::value_int(cx, "drawing-sprite", None)?;
         let bytes = read(cx, sprite, SPRITE_SIZE);
@@ -108,7 +111,7 @@ fn sprites(cx: &mut Cx, data: &mut Sparse, at: usize) -> R<()> {
     Ok(())
 }
 
-fn joining(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+pub(crate) fn joining(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let at = cx.places["mp_connecting"];
     popup_frame_art(cx)?;
     let mut data = Sparse::new(JOINING_SIZE);
@@ -178,7 +181,7 @@ fn names(cx: &mut Cx) -> R<i64> {
     Ok(records)
 }
 
-fn filters(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+pub(crate) fn filters(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let at = cx.places["mp_filters"];
     let mut data = Sparse::new(FILTERS_SIZE);
     data.put(0, &d(table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x110, "window_run"), (0x114, "thiscall0"), (0x124, "thiscall0")])?));
@@ -242,6 +245,26 @@ fn player_name(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let mut name: Vec<u8> = (0..n).map(|_| cx.rng.choice(b"abcXYZ019_ ")).collect();
     name.push(0);
     place_bytes(cx, &name)
+}
+
+/// The stdio world's IPLogfile.txt of a Direct IP join: none (fopen's "a+" makes it), there with a
+/// line, or the world failing the open.
+pub(crate) fn ip_log(cx: &mut Cx, edge: Option<usize>) -> R<()> {
+    let w = cx.world.as_deref_mut().expect("the Direct IP's kind has the stdio world");
+    let e = match edge {
+        Some(e) => e,
+        None => cx.rng.randrange_to(3) as usize,
+    };
+    cx.st.write32(w.fs + FS_FAIL, if e == 2 { 1 } else { 0 });
+    free_stream(cx.rng, cx.lay, cx.st, cx.places, w)?;
+    if e == 1 {
+        let room: Vec<usize> = (0..w.files.len()).filter(|i| w.records[*i].2 >= 0x40).collect();
+        if !room.is_empty() {
+            let i = cx.rng.choice(&room);
+            set_file(cx.st, w, i, Some(b"IP is 1.2.3.4, name is x\r\n"), Some(b"IPLogfile.txt"), Some(ATTR_NORMAL));
+        }
+    }
+    Ok(())
 }
 
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {

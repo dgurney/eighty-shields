@@ -41,6 +41,7 @@ pub mod net;
 pub mod net_poll;
 pub mod net_queue;
 pub mod net_received;
+pub mod mp_lobby;
 pub mod mp_popups;
 pub mod pedia_entries;
 pub mod pedia_records;
@@ -115,5 +116,6 @@ pub fn modules() -> Vec<Module> {
         mp_setup::module(),
         net_poll::module(),
         mp_popups::module(),
+        mp_lobby::module(),
     ]
 }
