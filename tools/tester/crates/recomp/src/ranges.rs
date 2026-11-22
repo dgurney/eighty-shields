@@ -1159,11 +1159,16 @@ impl Record {
     /// base the sessions given now do not walk, whose name the code does not have in
     /// its parent, which they walk, of the kind, size, offset and strides of the one
     /// base of that parent that they walk and that the record has no other base like.
+    /// A base whose field the code still has is not renamed, only not walked now (a
+    /// list's items where the sessions given now have none: a unit type's telepads,
+    /// beside its stealth targets, which they walk), and keeps its name.
     fn join_renamed_bases(&mut self, current: &Current) -> Vec<(String, String)> {
         let strides = |d: &Dims| d.iter().map(|x| x.0).collect::<Vec<i64>>();
         let mut pairs = Vec::new();
         for (key, b) in &self.bases {
-            if current.walks(key) || !current.walks(&b.parent) || current.has(&b.parent, relative(key, &b.parent)) {
+            let name = relative(key, &b.parent);
+            let field = name.split('[').next().unwrap_or("");
+            if current.walks(key) || !current.walks(&b.parent) || current.has(&b.parent, name) || current.has(&b.parent, field) {
                 continue;
             }
             let like: Vec<&String> = current
@@ -1913,6 +1918,25 @@ mod tests {
         assert_eq!(r.join_renamed_bases(&current), vec![("cities[].people[]".to_owned(), "cities[].citizen_objects[]".to_owned())]);
         assert_eq!(r.drop_renamed(&current), vec![("cities[].citizen_objects[]".to_owned(), "unknown_8".to_owned(), "mood".to_owned())]);
         assert_eq!(r.bases["cities[].citizen_objects[]"].fields["mood"].n, 3);
+    }
+
+    // A list's items that the sessions given now do not walk, whose field they still name,
+    // keep their name though they walk one base like it: the unit types' telepads, of no
+    // unit type outside the telepads session, are not their stealth targets.
+    #[test]
+    fn an_unwalked_list_keeps_its_name() {
+        let ty = "base\tunit_types[]\th\t\t0\t312\t0\t2\t-\nfield\tunit_telepads.items.items\tp\t4\t232\t-\t2\t1\nfield\tstealth_targets.items.items\tp\t4\t260\t-\t2\t0";
+        let items = |list: &str, v: i64| format!("base\tunit_types[].{list}.items.items[]\th\tunit_types[]\t0\t4\t0\t1\t-\nfield\t\ti\t4\t0\t-\t1\t0\t{v}\t{v}\t{v}");
+        let old = format!("record\t1\t10\n{ty}\n{}\n{}\n", items("unit_telepads", 2), items("stealth_targets", 7));
+        let new = format!("record\t1\t10\n{ty}\n{}\n", items("stealth_targets", 9));
+        let (mut r, current, _) = merged(&old, &new);
+        let renamed = r.drop_renamed(&current);
+        r.join_renamed_arrays(&renamed);
+        assert_eq!(r.join_renamed_bases(&current), Vec::<(String, String)>::new());
+        let telepads = &r.bases["unit_types[].unit_telepads.items.items[]"];
+        assert_eq!((telepads.n, telepads.fields[""].lo, telepads.fields[""].hi), (1, Some(Num::Int(2)), Some(Num::Int(2))));
+        let targets = &r.bases["unit_types[].stealth_targets.items.items[]"];
+        assert_eq!((targets.n, targets.fields[""].lo, targets.fields[""].hi), (2, Some(Num::Int(7)), Some(Num::Int(9))));
     }
 
     // An array whose field the code no longer has goes with it, where its parent is walked.
