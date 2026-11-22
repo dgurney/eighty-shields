@@ -1123,7 +1123,10 @@ fn main_screen_units(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 /// round (0x004dfc70) and the turn's end without a unit after one moved (0x004dfd2f) are the golden sessions'. Its caller clears the screen's
 /// `loading` just before (game_people_turns, 0x004f5d94), and its hotseat victory check and vote may have ended the
 /// game then (0x004f5d0c, 0x004f5d18). No unit's move is being animated, on the screen's animator or the global's,
-/// as the animator's run's stub ends none (the waits at 0x004dfd06 and 0x004dfd80 are the golden sessions' too); the
+/// as the animator's run's stub ends none; outside a network game the waits at 0x004dfd06 and 0x004dfd80 find none
+/// either: what adds a moving unit (animator_add_moving, 0x004f0290, called at 0x005bac55, 0x005baf99, 0x005bb30f,
+/// 0x005bb406, 0x005cba12 and by unit_set_moving at 0x005ccb79, itself called to set at 0x004a4baf and 0x004a4cb1) drops
+/// it or waits the list out before it returns, but at a network game's caps, and no golden session enters them with one; the
 /// tutorial is off, whose lessons are tutorial_unit_lessons' own tests'; the debug bits without the one the function
 /// sets and clears (0x004dfcf3, 0x004dfe11); the turns still to end without a moved unit none, as only the function's
 /// decrement writes them (0x004dfd3f); and the person's end of the turn at the first frame of the message pump

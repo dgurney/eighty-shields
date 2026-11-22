@@ -90,11 +90,13 @@ constexpr uint32_t vk_capital = 0x14, vk_shift = 0x10;
 } // namespace
 
 // A battle's slide (0x005babb0) to the tile (x, y) in `steps` steps of the
-// map's pixels, ms milliseconds each (a tenth of that where Shift is held
-// against Caps Lock), each first shown as soon as the clock is past its
-// time: the unit among the animator's moving units, facing (x, y), at each
-// step (an army's top defender with it), and then put at (x, y) and the
-// animator run once.
+// map's pixels over `ms` milliseconds (a tenth of that where Shift is held
+// against Caps Lock): the unit among the animator's moving units, facing
+// (x, y), put at each step but the last (an army's top defender with it),
+// which the animator shows only while the clock is before the step's time,
+// its share of `ms`; so the slide never waits, and lasts as
+// long as its shown steps take to present. Then the unit is put at (x, y)
+// and the animator run once.
 void animate_battle_move(Cpu& c, Unit u, int32_t x, int32_t y, int32_t steps, int32_t ms) {
 	// The clock's frequency and its counts at the start and at each step,
 	// where the original's frame has them, as their addresses are passed on.
@@ -146,7 +148,7 @@ void animate_battle_move(Cpu& c, Unit u, int32_t x, int32_t y, int32_t steps, in
 // A step's animation (0x005bae60) from (x, y) toward the tile in
 // `direction` (one of 9 and up taken as neighbor_direction's), nothing for
 // a unit that moves with escorters that has some: the battle's slide in 9
-// steps of 100 or (fast) 50 milliseconds, or with `follow` the animator
+// steps over 100 or (fast) 50 milliseconds, or with `follow` the animator
 // played until no unit moves (at most 200 times in a network game, where
 // each turn of it also pumps the input and polls the network), facing the
 // tile, an army's top defender with it. Across the map's seam, where the
