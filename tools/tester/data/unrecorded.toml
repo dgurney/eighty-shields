@@ -48,41 +48,9 @@ evidence = [0x0047af67, 0x00483b1a, 0x00486277]
 why = "the staging screen's picker of the game's speed: the setup screen (0x00484dc0, 0x0048fc80) and the setup's handler (0x00490400) call it; no session plays a network game"
 evidence = [0x004856f0, 0x0048fcbc, 0x0049080d]
 
-[mp_session_poll]
-why = "the staging screen's poll: game_popup_poll calls it (0x0049f49d) only where no game runs and the staging screen is shown (window_shown of mp_session), which only a network game's setup shows; no session plays a network game"
-evidence = [0x0049f49d, 0x00667658]
-
-[mp_setup_start_game]
-why = "the game's start from the network game's setup: the staging screen's run (0x0048bdf0, a vtable's slot) calls it once the countdown ends; no session plays a network game"
-evidence = [0x0048ce5e]
-
-[mp_send_records]
-why = "the records sent to the machines of a network game's session: the staging screen's poll calls it (0x0048ba36); no session plays a network game"
-evidence = [0x0048ba36]
-
-[mp_send_game_setup]
-why = "the host's setup sent to the machines of a network game's session: the staging screen's poll and run, the records' send and the Load command of a network game's host (load_game_dialog, 0x005931a7, where is_multiplayer, 0x00499fe0, says the game is one) call it; no session plays a network game"
-evidence = [0x0048b97f, 0x0048cc13, 0x0048f82a, 0x005931a7]
-
-[mp_send_player]
-why = "a record sent to the machines of a network game's session: the setup screen, the staging screen's poll and run and the setup's handler call it; no session plays a network game"
-evidence = [0x00485480, 0x0048b93a, 0x0048c101, 0x0049050e, 0x00490ec1, 0x0049138d]
-
-[mp_session_handle]
-why = "the handler of the setup's messages: the staging screen's poll calls it (0x0048bad4) for a setup message that came; no session plays a network game"
-evidence = [0x0048bad4]
-
-[mp_session_add_line]
-why = "a line of the staging screen's log: the setup screen, the staging screen's poll, run and handler, the players' joining and leaving and the files' arrival call it; no session plays a network game"
-evidence = [0x0048545d, 0x0048557a, 0x0048bc33, 0x0048bd18, 0x0048cd8b, 0x0048cdf1, 0x00490bb6, 0x00490c1c, 0x00490c89, 0x00491a0b, 0x00491d70, 0x0049380d, 0x004938a7, 0x00493a05, 0x00493c40]
-
 [mp_session_remove_player]
 why = "a slot emptied as its machine leaves a network game's session: the setup's handler (0x00490ccd) and the network layer's handler of a player's destruction (0x00495e64) call it; no session plays a network game"
 evidence = [0x00490ccd, 0x00495e64]
-
-[mp_session_add_player]
-why = "a machine joining a network game's session: the network layer's handler of a player's creation calls it (0x0047b2ef); no session plays a network game"
-evidence = [0x0047b2ef]
 
 [mp_session_player_left]
 why = "a machine leaving a network game's session: the staging screen's code and the setup's handler call it; no session plays a network game"
