@@ -40,11 +40,18 @@
 #   "Yes, immediately!"): Alice's game says that Lincoln has left the game,
 #   and she ends a turn alone.
 # - directip: as lan, but Bob joins by Direct IP, typing 127.0.0.1 (the
-#   Legionary wins here, and Rome has a golden age), and at the end Alice's
-#   game, the host's, ends: Bob's game becomes the session's host, says that
-#   Caesar has left the game, and Bob ends a turn alone. (The game's own quit
-#   on the host closes its prompt here without ending the game, which is not
-#   looked into yet; the joiner's quit in lan is the game's own.)
+#   Legionary wins here, and Rome has a golden age), and at the end Alice,
+#   the host, quits the game (Escape, "Yes, immediately!"): Bob's game
+#   becomes the session's host, says that Caesar has left the game, and Bob
+#   ends a turn alone. Her game ends some 70 s of its time after the prompt
+#   closes, as the original's does: the prompt opens from a key that a
+#   message's animation pumped (mp_key_down, 0x0046a3e0, under
+#   mp_play_animations, 0x0046bf10, under the message processor 0x00468b70),
+#   and once the quit flag is set the processor returns at once
+#   (0x00468b70's test at 0x00468b80), so the outer processor's wait for
+#   Bob's step (mp_check_replies, 0x0046e900, and its dialog) reads none of
+#   his replies and ends only when it gives him up, 60 s after his last;
+#   then mp_run_game's loop (0x004695ff) sees the flag.
 # - refused: Bob's game claims another build (CIV3R_NET_BUILD_KEY, a test
 #   aid) and tries to join Alice's new game from the lobby's list: Alice's
 #   transport turns it away, both logs say why, and the game's own join from
@@ -101,10 +108,7 @@ play = $launch$save$found$talk$battle$turns
 def quits g h = $g: key ESCAPE;wait idle;$(both 2 300)$g: move 440 224;wait 200;click 440 224;wait 300;click 440 224;exit $g;10*{$h: wait 300;}$(r $h)4*{$h: wait 300;}$(ends $h)16*{$h: wait 300;}$h: hash
 
 session lan games=2 hashes=a:4 b:3 saved=a:1 b:1 save=a:saves/rome_golden_ages.SAV script=$lobby$hostload;$joinlist;$play$(quits b a)
-# The host's process ends (the harness's quit, which leaves the session as the
-# game's own exit does: platform/host/net.h's leave), Bob's game goes on.
-def ended g h = $g: quit;10*{$h: wait 300;}$(r $h)4*{$h: wait 300;}$(ends $h)16*{$h: wait 300;}$h: hash
-session directip games=2 hashes=a:3 b:4 saved=a:1 b:1 save=a:saves/rome_golden_ages.SAV script=$lobby$hostload;$joinip;$play$(ended a b)
+session directip games=2 hashes=a:3 b:4 saved=a:1 b:1 save=a:saves/rome_golden_ages.SAV script=$lobby$hostload;$joinip;$play$(quits a b)
 
 hostnew = a: click 115 156;wait idle;$(both 14 500)
 session refused games=2 hashes=a:1 b:1 env=b:CIV3R_NET_BUILD_KEY=0000000000000000000000000000000000000000 says=b:This game's host runs another build of Civ3 Remaster | b:was made from other source code | a:tried to join this game and was turned away script=$lobby$hostnew;$joinlist;ab: hash

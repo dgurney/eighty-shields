@@ -57,7 +57,10 @@ pub enum Step {
     /// Ends the game's process without a word, as a machine whose network goes.
     Kill(usize),
     /// Lets the game run, a step of 300 ms at a time and the others in turn, until it
-    /// ends of itself: the player quit it.
+    /// ends of itself: the player quit it. A host that quits while its message
+    /// processor waits for another machine's step ends only once that wait gives
+    /// the machine up, 60 s after its last reply (0x0046e900), so the game has
+    /// twice that.
     Exit(usize),
 }
 
@@ -440,10 +443,10 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
                 games[g].ended = true;
             }
             Step::Exit(g) => {
-                let mut left = 200;
+                let mut left = 400;
                 while !games[g].ended && result.is_ok() {
                     if left == 0 {
-                        result = Err(format!("{}: did not end after 60 s of its time", letter(g)));
+                        result = Err(format!("{}: did not end after 120 s of its time", letter(g)));
                         break;
                     }
                     left -= 1;
