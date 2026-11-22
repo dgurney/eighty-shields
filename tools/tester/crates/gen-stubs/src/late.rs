@@ -757,7 +757,6 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x00486710, "mp_session_run", Loop, 0, true),
     (0x00467d20, "mp_reset_players", Host, 0, true),
     (0x00468330, "mp_reset", Host, 0, true),
-    (0x0047b560, "mp_host_begin", Host, 2, true),
     (0x0049a920, "mp_host_session", Loop, 2, false),
     (0x0047f3e0, "mp_lobby_run", Loop, 0, true),
     (0x00494630, "mp_setup_screen", Loop, 2, false),
@@ -1665,6 +1664,10 @@ fn late_4(t: &mut Tables) {
     // frame that holds the byte, with what the dead stack held above it (mp_key_down, 0x0046b572); the
     // move reads the byte alone (main_screen_group_move's 0x004ed2d0, civ3/ui/main_screen.h's uint8_t).
     t.game_mut("main_screen_group_move").bytes = vec![1];
+    // The layer's start for the game's GUID (0x0047b560), stdcall: it reads no ecx, which its
+    // native callers leave (civ3/ui/front_end.cpp).
+    t.stub(0x0047b560, "mp_host_begin", Host);
+    t.game("mp_host_begin", g(2, rl(&["ret 8"])).game());
     // The session's send of a message records the message (messages.rs).
     t.game("mp_message_send", crate::messages::send_stub());
     // The network game's setup (#238, civ3/net/): what the staging screen's poll, the setup's

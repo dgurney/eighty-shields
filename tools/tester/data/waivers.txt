@@ -19,19 +19,19 @@
 # of them stubbed in every test but their own.
 
 civ3/overrides.toml:frame 0
-civ3/overrides.toml:keeps 25
+civ3/overrides.toml:keeps 26
 civ3/overrides.toml:rounds 2
 civ3/overrides.toml:waits 1
 consistent::QUEUED 22
-coverage::EXCEPTIONS 261
-coverage::EXCEPTIONS:blocks 1717
+coverage::EXCEPTIONS 265
+coverage::EXCEPTIONS:blocks 1742
 coverage::JGL_EXCEPTIONS 35
 coverage::JGL_EXCEPTIONS:blocks 1642
 data/areas.toml:output 3
-data/areas.toml:unreachable 402
+data/areas.toml:unreachable 435
 data/areas.toml:waivers 242
-data/dead-copies.toml 41
-data/evidence-baseline.txt:civ3/overrides.toml 4598
+data/dead-copies.toml 43
+data/evidence-baseline.txt:civ3/overrides.toml 4596
 data/evidence-baseline.txt:jgl/overrides.toml 217
 data/evidence-baseline.txt:limits.toml 436
 data/evidence-baseline.txt:unrecorded.toml 728
@@ -39,17 +39,17 @@ data/heap-reads.toml 21
 data/jgl-areas.toml:output 0
 data/jgl-areas.toml:unreachable 188
 data/jgl-areas.toml:waivers 124
-data/kept.toml:hand-written 20
+data/kept.toml:hand-written 21
 data/limits.toml 1364
 data/reached.toml 572
 data/reads.toml 3
 data/stack-reads.toml 8
-data/unrecorded.toml 308
-gen-stubs:hand-written:answer 180
+data/unrecorded.toml 317
+gen-stubs:hand-written:answer 181
 gen-stubs:hand-written:exit 6
 gen-stubs:hand-written:heap 9
-gen-stubs:hand-written:host 220
-gen-stubs:hand-written:loop 80
+gen-stubs:hand-written:host 234
+gen-stubs:hand-written:loop 81
 gen-stubs:hand-written:model 44
 gen-stubs:hand-written:output 408
 gen-stubs:hand-written:paired 25
@@ -62,7 +62,7 @@ golden::save::UNSET 23
 jgl/overrides.toml:frame 0
 jgl/overrides.toml:keeps 0
 known::ALSO 2
-known::KNOWN 114
+known::KNOWN 116
 messages::LAST_BYTES 2
 messages::TEXTS 8
 messages::UNSET 16

@@ -437,7 +437,8 @@ fn game_stubs_1_6(t: &mut Tables) {
     t.game("game_start_single", g(0, rl(&["ret"])).game());
     t.game("timer_set", g(4, rl(&["ret 16"])).this().game());
     t.game("mp_run_game", g(0, rl(&["ret"])).this().game());
-    t.game("mp_host_end", g(0, rl(&["ret"])).this().game());
+    // mp_host_end reads no ecx (a jump to mp_close, 0x0047b520), which its native callers leave.
+    t.game("mp_host_end", g(0, rl(&["ret"])).game());
     // The messages' pump, which where the main menu's mark is moves the mouse or picks an item
     // (marks::main_menu).
     {

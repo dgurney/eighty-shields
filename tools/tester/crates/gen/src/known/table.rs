@@ -31,7 +31,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override mp_hosts_initialize \\| civ3_mp_hosts_initialize against ",
         reason: "the network layer's hosts found (mp_hosts, 0x009afa18): its list's allocator, an empty class's byte, which the original copies from the top byte of the dword that its `push ecx` reserves (0x0049b441, stored at 0x0049b447, dead-copies.toml) and the rewrite writes 0; the list's code takes only the sentinel and the count: that byte only",
         allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x215afa18, size: 0x1 }], ..NONE },
-        states: Count::Recorded(48),
+        states: Count::Recorded(51),
     },
     Known {
         pattern: "^override stealth_target_candidates_initialize \\| civ3_stealth_target_candidates_initialize against ",

@@ -3318,3 +3318,25 @@ why = "the palace view's end at exit with jgl still loaded: the C runtime's exit
 except = [0x0]
 evidence = [0x0057b29a, 0x0057b2b5, 0x0056c31a, 0x0056c3f9, 0x0056c423, 0x0056c43a, 0x005f7b1b, 0x00601847, 0x0064a130]
 why = "the palace view's end at exit (palace_view_destroy, registered at 0x0057b29a, its jump 0x0057b2b5) with jgl still loaded, as palace_view_destroy's"
+
+["mp_message_send:g:mp_host_id"]
+except = [0x0]
+evidence = [0x0049b914, 0x0049bc12]
+why = "the host's id, which the handler takes from the platform's player as each is created and as the host migrates (0x0049b914, 0x0049bc12): any of the platform's ids, never 0 (platform/net.h's Player)"
+
+["mp_message_send:s0"]
+values = [0xfffffffe, 0xffffffff, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9]
+evidence = [0x0047b4ae, 0x0047b4b3, 0x00472c32, 0x004697a2]
+why = "to_self and to_host (0x0047b4ae, 0x0047b4b3), which network games' senders pass, and the records 1 to 9 of machine_of's and mp_slot_of_player's loops (0x00472c32, 0x004697a2)"
+
+["mp_slot_add:s1"]
+except = [0x0]
+evidence = [0x0049bbd2, 0x0046f896]
+why = "a departed player's id, the platform's (the handler's destroy, 0x0049bbd2), or a record's id (0x0046f896): never 0 (platform/net.h's Player)"
+
+["mp_slot_add:s2"]
+lo = 1
+hi = 4
+evidence = [0x0049bbcc, 0x0046f884]
+why = "DirectPlay's reason of a player's destruction, 1 to 4, which platform/net.h's reason_* keep (the handler's destroy, 0x0049bbcc), or 0x0046f880's 1"
+
