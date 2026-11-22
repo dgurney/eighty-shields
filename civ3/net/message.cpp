@@ -2,6 +2,8 @@
 
 #include "civ3/net/message.h"
 
+#include "civ3/net/mp_object.h"
+
 #include "platform/timer.h"
 
 namespace civ3::net {

@@ -216,6 +216,17 @@ pub mod scenario_life {
     pub const PALETTE_FIELD: i64 = 0x3e3c;
 }
 
+pub mod net {
+    use super::DATA;
+    // The network layer's received messages, which the stub of its receive (0x0047b470,
+    // messages.rs) answers where RECEIVED_MARK_AT holds RECEIVED_MARK: RECEIVED_AT holds the
+    // place of a table of the test's messages, ended by none, which each call moves on by
+    // one; past its end the stub answers none, as the layer does with its queue empty.
+    pub const RECEIVED_AT: i64 = DATA + 0x180;
+    pub const RECEIVED_MARK_AT: i64 = DATA + 0x184;
+    pub const RECEIVED_MARK: i64 = 0x5245_4356;
+}
+
 pub mod win_main {
     use super::DATA;
     // The command line that GetCommandLineA's stub answers, which win-command-args places.

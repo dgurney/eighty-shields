@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "76af9708f022de480e897ac59a3119e48b9c371cb7f6d0b7dcac67109dca2e6c" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "f262540d04a1ee6b1543b5e34fdd865e4560331835efdfea932a496cbb9ab3a1" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -2777,6 +2777,14 @@ navigator_toggle = { frame = [], registers = [] }
 neighbor_direction = { frame = [], registers = [] }
 neighbor_index_of_offset = { frame = [], registers = [] }
 neighbor_offset = { frame = [], registers = [] }
+net_queue_add = { frame = [], registers = [] }
+net_queue_clear = { frame = [], registers = [] }
+net_queue_current = { frame = [], registers = [] }
+net_queue_next_of_kind = { frame = [], registers = [] }
+net_queue_read = { frame = [], registers = [] }
+net_queue_record_size = { frame = [], registers = [] }
+net_queue_take = { frame = [], registers = [] }
+net_queue_write = { frame = [], registers = [] }
 noise_map_at = { frame = [], registers = [] }
 noise_map_carve = { frame = [], registers = [] }
 noise_map_fill = { frame = [], registers = [] }

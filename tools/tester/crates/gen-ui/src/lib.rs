@@ -38,6 +38,7 @@ pub mod leader_art;
 pub mod map_view;
 pub mod mp_setup;
 pub mod net;
+pub mod net_queue;
 pub mod net_received;
 pub mod pedia_entries;
 pub mod pedia_records;
@@ -107,6 +108,7 @@ pub fn modules() -> Vec<Module> {
         screen_statics::module(),
         replay_screen::module(),
         net::module(),
+        net_queue::module(),
         net_received::module(),
         mp_setup::module(),
     ]

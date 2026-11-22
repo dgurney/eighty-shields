@@ -265,6 +265,9 @@ str_flavor_tech_base_portion = { address = 0x006849fc, size = 22 }
 # (civ3/game/animation_queue.cpp, its last array ends at
 # 0x7a26c, where the meetings begin).
 mp_object = { address = 0x0074af60, size = 0x7a26c, container = true }
+# What the network game's queue of held messages tells the debugger where a
+# saved message's block cannot be had (civ3/net/net_queue.cpp).
+str_net_queue_bad_count = { address = 0x00685250, size = 47 }
 # The in-game menu's script entries and its font size's key.
 str_gmenu_main = { address = 0x0072cdd0, size = 11 }
 str_gmenu_map = { address = 0x0072cddc, size = 10 }
@@ -11934,6 +11937,59 @@ level = "native"
 address = 0x0047a8f0
 args = ["ecx=mp-main-screen", "int32", "int32", "int32"]
 returns = "none"
+level = "native"
+
+# The network game's queue of held messages (civ3/net/net_queue.cpp), at
+# the network object's 0x216c, of messages as the poll's adds leave them
+# (net-queue); its walks' callers look for the step's and a city's
+# (0x0046f4f3, 0x0046f803, 0x00470b27).
+[net_queue_clear]
+address = 0x00484010
+args = ["ecx=net-queue-read"]
+returns = "none"
+level = "native"
+
+[net_queue_add]
+address = 0x00484040
+args = ["ecx=net-queue", "net-queue-message"]
+returns = "eax"
+level = "native"
+
+[net_queue_take]
+address = 0x00484260
+args = ["ecx=net-queue-read", "net-queue-step"]
+returns = "eax"
+level = "native"
+
+[net_queue_read]
+address = 0x004842e0
+args = ["ecx=net-queue", "net-queue-record"]
+returns = "eax"
+level = "native"
+
+[net_queue_write]
+address = 0x00484420
+args = ["ecx=net-queue-read", "net-queue-room"]
+returns = "eax"
+level = "native"
+
+[net_queue_record_size]
+address = 0x00484520
+args = ["ecx=net-queue-read"]
+returns = "eax"
+level = "native"
+
+[net_queue_next_of_kind]
+address = 0x00484580
+args = ["ecx=net-queue-read", "only-of:0xc,0x2e"]
+evidence = { s0 = [0x0046f4f3, 0x0046f803, 0x00470b27] }
+returns = "eax"
+level = "native"
+
+[net_queue_current]
+address = 0x004845b0
+args = ["ecx=net-queue-read"]
+returns = "eax"
 level = "native"
 
 # a player's new capital.
@@ -38566,11 +38622,6 @@ recompiled = true
 # the records of the people and the AI moved down over the open and closed slots before the game's start.
 [mp_records_compact]
 address = 0x00494220
-recompiled = true
-
-# the network object's held messages cleared.
-[mp_held_clear]
-address = 0x00484010
 recompiled = true
 
 # the network layer's connect to an address, on port 0x8fe or 0x8ff by the attempt.

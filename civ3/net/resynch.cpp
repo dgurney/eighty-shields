@@ -9,7 +9,6 @@
 #include "civ3/net/session.h"
 #include "civ3/ui/map_view.h"
 
-CIV3_RECOMPILED(mp_held_clear);
 CIV3_RECOMPILED(mp_pump);
 
 namespace civ3::net {
@@ -50,7 +49,7 @@ void clear_list(rc::Cpu& c, TripleList list) {
 } // namespace
 
 void mp_restart(rc::Cpu& c, MpObject self) {
-	call_method(c, civ3_mp_held_clear, self.held().addr);
+	direct<net::queue_clear>(c, self.queue());
 	Field<uint8_t>(c.mem, globals::online_rand_noise) = 0;
 	self.step() = 0;
 	self.latency() = 50;
@@ -58,9 +57,9 @@ void mp_restart(rc::Cpu& c, MpObject self) {
 	self.steps_since_reset() = 0;
 	Field<int32_t>(c.mem, globals::mp_diplomacy_request) = 0;
 	Field<int32_t>(c.mem, globals::mp_turn_player) = 0;
-	self.interval_factor_a() = 0;
-	self.interval_factor_b() = 0;
-	self.unknown_2088() = 0;
+	self.most_idle_units() = 0;
+	self.most_cities() = 0;
+	self.weighed_step() = 0;
 	self.clock() = 0;
 	self.unknown_2128() = 0;
 	self.unknown_213f() = 0;
@@ -72,16 +71,16 @@ void mp_restart(rc::Cpu& c, MpObject self) {
 	Field<uint8_t>(c.mem, deal) = 0;
 	for (uint32_t k = 0; k < 3; ++k) Field<int32_t>(c.mem, deal + 4 + 4 * k) = -1;
 	for (uint32_t k = 0; k < 3; ++k) Field<uint8_t>(c.mem, deal + 0x10 + k) = 0;
-	self.unknown_2168() = 0;
+	self.fighting() = 0;
 	clear_list(c, TripleList(c.mem, deal + 0x14));
 	clear_list(c, TripleList(c.mem, deal + 0x24));
 	Field<int32_t>(c.mem, globals::mp_we_have_not_accepted) = 1;
 	Field<int32_t>(c.mem, globals::mp_they_have_not_accepted) = 1;
-	self.unknown_423() = 0;
-	for (uint32_t k = 0; k < 100; ++k) self.unknown_3bf()[k] = 0;
+	self.in_audience() = 0;
+	for (uint32_t k = 0; k < 100; ++k) self.draw_kept()[k] = 0;
 	for (uint32_t k = 0; k < 900; ++k) {
 		self.go_replied()[k] = 0;
-		self.unknown_1240()[k] = -1;
+		self.draws()[k] = -1;
 		self.go_replied_at()[k] = 0;
 	}
 	guest_fill(c, globals::mp_unknown_bytes, 0, 0x200);
@@ -98,7 +97,7 @@ void mp_restart(rc::Cpu& c, MpObject self) {
 		self.dropped()[k] = 0;
 	}
 	for (uint32_t k = 0; k < 32; ++k) {
-		self.unknown_209c()[k] = 0;
+		self.audience_wait()[k] = 0;
 		self.unknown_21a8()[k] = -1;
 		self.unknown_2228()[k] = 0;
 	}
@@ -124,7 +123,7 @@ void apply_resynch(rc::Cpu& c, MpObject self, ResynchMessage message) {
 	method_at(c, temp_at, civ3_mp_pump, self.addr);
 	direct_at<mp_restart>(c, temp_at, self);
 	direct_at<save::load_game_dialog>(c, temp_at, gaddr<char>(save.addr));
-	self.unknown_213e() = 0;
+	self.resynching() = 0;
 	direct_at<crt::remove>(c, temp_at, save);
 	rc::wr8(c.mem, globals::turn_waiting, 1);
 	rc::wr32(c.mem, globals::screen_player, screen);

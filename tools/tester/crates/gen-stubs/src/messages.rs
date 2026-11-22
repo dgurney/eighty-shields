@@ -21,8 +21,10 @@
 //! original's message carries garbage, which is a departure to document
 //! (docs/re/departures.md) rather than a byte to leave out here.
 
+use crate::answers;
 use crate::consts::{FNV_PRIME, LOG_END, LOG_HASH, LOG_PTR};
 use crate::guest::{cat, g, l, Guest, RESULT};
+use crate::marks::net::{RECEIVED_AT, RECEIVED_MARK, RECEIVED_MARK_AT};
 
 /// The bits of a message's dword that the stub keeps: `mask` of the dword at `at` of a message
 /// of `kind`, the others unset by its sender and unread by its receiver (`why`).
@@ -140,6 +142,22 @@ pub fn send_stub() -> Guest {
     body.extend(log_eax());
     body.extend(l(&["add edi, 4", "jmp 70b", "78:", "pop ecx", "pop edi", "pop esi", "pop ebx"]));
     g(3, cat(&[&body, &RESULT, &l(&["ret"])])).game()
+}
+
+/// The stub of the network layer's receive (mp_message_receive, 0x0047b470, cdecl with one
+/// argument, the poll's 0: 0x00468b94): the next message of the test's table (marks::net),
+/// a block the layer received, or none where the table has ended or the state has none, as
+/// the layer's answers with its queue empty (0x0049b10c).
+pub fn receive_stub() -> Guest {
+    g(1, l(&[
+        "xor eax, eax",
+        &format!("cmp dword ptr [{RECEIVED_MARK_AT:#x}], {RECEIVED_MARK:#x}"), "jne 1f",
+        "push ecx", &format!("mov ecx, dword ptr [{RECEIVED_AT:#x}]"), "mov eax, dword ptr [ecx]",
+        "test eax, eax", "jz 2f", "add ecx, 4", &format!("mov dword ptr [{RECEIVED_AT:#x}], ecx"),
+        "2:", "pop ecx", "1:", "ret",
+    ]))
+    .game()
+    .returns(answers::pointer("a message of the test's table (marks::net), or none once it has ended", true))
 }
 
 #[cfg(test)]

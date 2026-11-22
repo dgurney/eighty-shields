@@ -15,7 +15,6 @@
 #pragma once
 
 #include "civ3/native.h"
-#include "civ3/net/mp_object.h"
 #include "civ3/view.h"
 
 #include <cstdint>

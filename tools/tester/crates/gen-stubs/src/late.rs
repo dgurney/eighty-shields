@@ -1654,6 +1654,13 @@ fn late_4(t: &mut Tables) {
     t.stub(0x0047b470, "mp_message_next", Host);
     t.game("mp_message_next", g(1, l(&["xor eax, eax", "cmp dword ptr [{mp_received_count}], 0", "je 1f",
         "mov eax, dword ptr [{mp_received_front}]", "mov eax, dword ptr [eax]", "1:", "ret"])).game());
+    // The layer's receive answers the test's messages (messages.rs); its free of a message
+    // (0x0047b480, cdecl, the message), which hands the block back to DirectPlay
+    // (ReturnBuffer, 0x0049b282), frees nothing of the test's.
+    t.stub(0x0047b470, "mp_message_receive", Host);
+    t.game("mp_message_receive", crate::messages::receive_stub());
+    t.stub(0x0047b480, "mp_message_free", Host);
+    t.game("mp_message_free", g(1, l(&["ret"])).game());
     {
         use crate::marks::unit_art::{FLC_OPEN_HEADER, FLC_OPEN_MAGIC, FLC_OPEN_MARK};
         // Only an open that succeeds: a failed one's caller closes the FLC, which would free its data.

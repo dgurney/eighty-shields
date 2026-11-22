@@ -1440,4 +1440,10 @@ pub const UI_ORDER: &[&str] = &[
     "mp-resynch-name",
     "mp-players",
     "mp-world-sizes",
+    "net-queue",
+    "net-queue-read",
+    "net-queue-message",
+    "net-queue-step",
+    "net-queue-record",
+    "net-queue-room",
 ];
