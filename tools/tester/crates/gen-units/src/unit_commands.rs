@@ -704,6 +704,20 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             }
             chosen
         }
+        // The player whose units of a type player_upgrade_all upgrades: the owner of the commands'
+        // world's unit, its id its index (the invariants'), now and then the screen player with the
+        // unit selected, as the main screen leaves a unit it shows.
+        "upgrade-player" => {
+            let unit = cx.ctx.get::<Query>().expect("a command's world").unit;
+            let owner = read32(cx.st, unit + uq::UNIT_OWNER);
+            let player = cx.places["players"] + 0x20E4 * owner;
+            cx.st.write32(player + 0x1C, owner);
+            if cx.rng.random() < 0.5 {
+                cx.st.write32(cx.places["screen_player"], owner);
+                cx.st.write32(cx.places["current_unit"], unit);
+            }
+            player
+        }
         "command-type" => {
             popup_form(cx)?;
             let q = cx.ctx.get::<Query>().expect("a command's world").unit_type;
@@ -920,6 +934,7 @@ pub fn module() -> Module {
             KindDecl::new("command-list", 3),
             KindDecl::new("command-list-int", 3),
             KindDecl::new("command-type", 2).guests(COMMAND_TYPE_GUEST),
+            KindDecl::new("upgrade-player", 1),
         ],
         looping: Some(Loop::First(FIRST)),
         value: Some(value),

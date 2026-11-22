@@ -544,7 +544,7 @@ bool destroy_building(rc::Cpu& c, City city, int32_t player) {
 		direct_at<add_or_remove_improvement>(c, depth, city, b, 0u, 0u);
 		if (int32_t{city.owner()} != screen_player(c)) return true;
 		if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) {
-			const uint32_t r = globals::mp_diplomacy_request;
+			const uint32_t r = globals::mp_deferred_popup;
 			rc::wr32(c.mem, r, mp_request_sale);
 			rc::wr32(c.mem, r + 4, u32(b));
 			rc::wr32(c.mem, r + 8, u32(city.id()));

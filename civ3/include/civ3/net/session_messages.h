@@ -104,4 +104,76 @@ struct SlotJoinedMessage : View<SlotJoinedMessage, SlotJoinedMessageLayout> {
 	static constexpr MessageKind kind = MessageKind::slot_joined;
 };
 
+// An audience asked for (mp_send_audience, 0x004726a0): the player who asks
+// and the one asked, on whose machine the poll answers it (0x00477740).
+struct AudienceMessageLayout {
+	embed<MessageHead> head;           // 0x00
+	int32_t asker;                     // 0x30
+	int32_t asked;                     // 0x34
+};
+static_assert(sizeof(AudienceMessageLayout) == 0x38);
+
+struct AudienceMessage : View<AudienceMessage, AudienceMessageLayout> {
+	using View::View;
+	CIV3_FIELDS(head, asker, asked)
+	static constexpr MessageKind kind = MessageKind::audience;
+};
+
+// An audience's answer (0x00477740), to the asker's machine: the audience's
+// players, and the answer (AudienceAnswer).
+struct AudienceReplyMessageLayout {
+	embed<MessageHead> head;           // 0x00
+	int32_t asker;                     // 0x30
+	int32_t asked;                     // 0x34
+	int32_t answer;                    // 0x38
+};
+static_assert(sizeof(AudienceReplyMessageLayout) == 0x3c);
+
+struct AudienceReplyMessage : View<AudienceReplyMessage, AudienceReplyMessageLayout> {
+	using View::View;
+	CIV3_FIELDS(head, asker, asked, answer)
+	static constexpr MessageKind kind = MessageKind::audience_reply;
+};
+
+// What the asked player's machine answers an audience (0x00477740): met, the
+// person refused or gave no answer, refused for twenty turns (the person's
+// third choice, which also makes the asker wait twenty turns before asking
+// again), the diplomacy screen open there already, or its screens busy; the
+// asker's machine shows each refusal's text (0x00477a30).
+enum class AudienceAnswer : int32_t { met = 0, refused = 1, twenty_turns = 2, in_diplomacy = 3, busy = 4 };
+
+// An audience's end (mp_send_end_audience, 0x004728b0, to the player's
+// machine and to its own): the player whose audience ends. An audience's
+// reply that was accepted where the asker's machine cannot open the
+// diplomacy screen sends one too (0x00477a30), with the index of a record
+// there instead, the record whose slot is the asked player's (0x00477aef):
+// the original's, kept.
+struct EndAudienceMessageLayout {
+	embed<MessageHead> head;           // 0x00
+	int32_t player;                    // 0x30
+};
+static_assert(sizeof(EndAudienceMessageLayout) == 0x34);
+
+struct EndAudienceMessage : View<EndAudienceMessage, EndAudienceMessageLayout> {
+	using View::View;
+	CIV3_FIELDS(head, player)
+	static constexpr MessageKind kind = MessageKind::end_audience;
+};
+
+// A pause or its end (0x00474f20): the player who paused or resumed the game
+// (-1 for the pause of a resynchronisation by saved game), and the pauses it
+// has left (mp_object+0x208c's by player), which the log shows.
+struct PauseMessageLayout {
+	embed<MessageHead> head;           // 0x00
+	int32_t player;                    // 0x30
+	int32_t pauses_left;               // 0x34
+};
+static_assert(sizeof(PauseMessageLayout) == 0x38);
+
+struct PauseMessage : View<PauseMessage, PauseMessageLayout> {
+	using View::View;
+	CIV3_FIELDS(head, player, pauses_left)
+	static constexpr MessageKind kind = MessageKind::pause;
+};
+
 } // namespace civ3::net

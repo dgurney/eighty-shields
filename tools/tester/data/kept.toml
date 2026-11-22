@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "3772ac52eed75bb779cb183fdea827b60740bfa1921b5a5a7977b74fa09b0586" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "716a51fe5a7bd713b9926882c7fcf8a72764968b943d8ea75b0b471642f61266" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -2285,6 +2285,7 @@ main_screen_mode_reset = { frame = [], registers = [] }
 main_screen_mode_target = { frame = [], registers = [] }
 main_screen_mouse_move = { frame = [], registers = [] }
 main_screen_move_unit = { frame = [], registers = [] }
+main_screen_mp_tick = { frame = [], registers = [] }
 main_screen_name_unit = { frame = [], registers = [] }
 main_screen_needs_improvement = { frame = [], registers = [] }
 main_screen_new_game = { frame = [], registers = [] }
@@ -2603,6 +2604,7 @@ menu_units_before = { frame = [], registers = [] }
 message_list_append = { frame = [], registers = [] }
 message_list_delete = { frame = [], registers = [] }
 message_log_add = { frame = [], registers = [] }
+message_log_add_chat = { frame = [], registers = [] }
 message_log_begin_progress = { frame = [], registers = [] }
 message_log_jump = { frame = [], registers = [] }
 message_log_progress = { frame = [], registers = [] }
@@ -2684,13 +2686,19 @@ movie_player_destruct = { frame = [], registers = [] }
 movie_player_frame = { frame = [], registers = [] }
 movie_player_play = { frame = [], registers = [] }
 mp_apply_resynch = { frame = [], registers = [] }
+mp_audience_received = { frame = [], registers = [] }
+mp_audience_reply_received = { frame = [], registers = [] }
+mp_check_draws = { frame = [], registers = [] }
 mp_check_replies = { frame = [], registers = [] }
 mp_connect_direct = { frame = [], registers = [] }
 mp_game_poll = { frame = [], registers = [] }
+mp_hold_meetings = { frame = [], registers = [] }
 mp_host_go = { frame = [], registers = [] }
 mp_host_poll = { frame = [], registers = [] }
 mp_join_initialize = { frame = [], registers = [] }
 mp_message_make = { frame = [], registers = [] }
+mp_open_pending_diplomacy = { frame = [], registers = [] }
+mp_pause_received = { frame = [], registers = [] }
 mp_poll = { frame = [], registers = [] }
 mp_receive_abandon_city = { frame = [], registers = [] }
 mp_receive_air_bombard = { frame = [], registers = [] }
@@ -2766,6 +2774,7 @@ mp_setup_take_game_rules = { frame = [], registers = [] }
 mp_setup_take_rules_flags = { frame = [], registers = [] }
 mp_step_interval = { frame = [], registers = [] }
 mp_turn_end_received = { frame = [], registers = [] }
+mp_wait_dialog_build = { frame = [], registers = [] }
 mp_wait_dialog_close = { frame = [], registers = [] }
 mp_wait_dialog_open = { frame = [], registers = [] }
 mp_weigh_players = { frame = [], registers = [] }
@@ -3304,6 +3313,7 @@ player_update_cities_and_units = { frame = [], registers = [] }
 player_update_government = { frame = [], registers = [] }
 player_update_great_library = { frame = [], registers = [] }
 player_update_war_weariness = { frame = [], registers = [] }
+player_upgrade_all = { frame = [], registers = [] }
 player_uses_received_resource = { frame = [], registers = [] }
 player_war_count = { frame = [], registers = [] }
 player_war_target_value = { frame = [], registers = [] }

@@ -80,6 +80,7 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_key_down",
     "main_screen_issue_command",
     "main_screen_upgrade_all_units",
+    "player_upgrade_all",
     "main_gui_button_press",
     "main_gui_set_up_command_buttons",
     "main_screen_load",

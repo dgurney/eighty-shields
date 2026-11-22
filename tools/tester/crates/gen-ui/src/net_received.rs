@@ -66,6 +66,49 @@ pub struct Sender {
     pub to_id: i64,
 }
 
+/// The size of each kind's messages, as its makers give mp_message_make (net::message_make,
+/// 0x0047b420), with a maker's entry: every maker of a kind gives the same. Kinds 0x35, 0x4c, 0x4d,
+/// 0x51 and 0x54 have no maker that mp_message_make makes (0x4c and 0x4d the layer's files,
+/// 0x00493480 and 0x004935b0), and the setup's kinds below 9 are the setup's poll's.
+pub const SIZES: &[(i64, usize, i64)] = &[
+    (0x09, 0x34, 0x00494630), (0x0a, 0x3c, 0x00467f00), (0x0b, 0x14c, 0x00470ee0), (0x0c, 0x30, 0x00467d50),
+    (0x0d, 0x44, 0x00471180), (0x0e, 0x40, 0x00470700), (0x0f, 0x40, 0x00471fb0), (0x10, 0x44, 0x0046bf10),
+    (0x11, 0x40, 0x004708b0), (0x12, 0x34, 0x00468b70), (0x13, 0x34, 0x00467d50), (0x14, 0x444, 0x00471790),
+    (0x15, 0x3c, 0x00471940), (0x16, 0x40, 0x00471a20), (0x17, 0x48, 0x00471b10), (0x18, 0x3c, 0x00471de0),
+    (0x19, 0x4c, 0x00471eb0), (0x1a, 0x134, 0x004720b0), (0x1b, 0x3c, 0x00472190), (0x1c, 0x3c, 0x00472270),
+    (0x1d, 0x38, 0x0046ebf0), (0x1e, 0x3c, 0x00472340), (0x1f, 0x134, 0x00472410), (0x20, 0x38, 0x004726a0),
+    (0x21, 0x3c, 0x00477740), (0x22, 0x34, 0x004728b0), (0x23, 0x34, 0x00472940), (0x24, 0x48, 0x004729c0),
+    (0x25, 0x3998, 0x00472a90), (0x26, 0x4c, 0x00472c90), (0x27, 0x48, 0x00472d80), (0x28, 0x48, 0x0047a990),
+    (0x29, 0x140, 0x00473040), (0x2a, 0x34, 0x004731e0), (0x2b, 0x38, 0x0047a9d0), (0x2c, 0x34, 0x0046cf40),
+    (0x2d, 0x44, 0x004732a0), (0x2e, 0x34, 0x00470bd0), (0x2f, 0x38, 0x00473380), (0x30, 0x38, 0x00473450),
+    (0x31, 0x48, 0x00473520), (0x32, 0x3c, 0x004736b0), (0x33, 0xe8, 0x004737c0), (0x34, 0x48, 0x004738f0),
+    (0x36, 0x40, 0x00473b50), (0x37, 0x38, 0x00473c30), (0x38, 0x38, 0x00473d00), (0x39, 0x38, 0x00473dd0),
+    (0x3a, 0x44, 0x00473ea0), (0x3b, 0x54, 0x00472ec0), (0x3c, 0x34, 0x00474080), (0x3d, 0x3c, 0x00469b70),
+    (0x3e, 0x38, 0x004742b0), (0x3f, 0x3c, 0x004743d0), (0x40, 0x3c, 0x00474510), (0x41, 0x70, 0x00474650),
+    (0x42, 0x3c, 0x00474720), (0x43, 0x3c, 0x004747f0), (0x44, 0x38, 0x0046bf10), (0x45, 0x64, 0x00474990),
+    (0x46, 0x3c, 0x00474a90), (0x47, 0x38, 0x00474b60), (0x48, 0x40, 0x00474c30), (0x49, 0x44, 0x0046bf10),
+    (0x4a, 0x40, 0x00474d10), (0x4b, 0x40, 0x0046bf10), (0x4e, 0x40, 0x0046cf40), (0x4f, 0x3c, 0x00474df0),
+    (0x50, 0x34, 0x00474e60), (0x52, 0x38, 0x00474f20), (0x53, 0x38, 0x004750b0), (0x55, 0x50, 0x0046e3c0),
+    (0x56, 0x38, 0x00478fe0), (0x57, 0x34, 0x00475180), (0x58, 0x34, 0x004695f0), (0x59, 0x44, 0x00475240),
+    (0x5a, 0x34, 0x00476330), (0x5b, 0x38, 0x00475390), (0x5c, 0x44, 0x0046bf10), (0x5d, 0x3c, 0x00475460),
+    (0x5e, 0x30, 0x00472c10), (0x5f, 0x34, 0x00475590), (0x60, 0x40, 0x00475670), (0x61, 0x44, 0x00475750),
+    (0x62, 0xc4, 0x00475830), (0x63, 0x40, 0x00475940), (0x64, 0x38, 0x00475a60), (0x65, 0x48, 0x00475b30),
+    (0x66, 0x40, 0x00475c20), (0x67, 0x44, 0x00475d00), (0x68, 0x34, 0x00475de0), (0x69, 0x34, 0x00490400),
+    (0x6a, 0x384c, 0x0048f7d0), (0x6b, 0x30, 0x00475ec0), (0x6c, 0x38, 0x0046cf40), (0x6d, 0x1030, 0x00476330),
+    (0x6e, 0x44, 0x00471c20), (0x6f, 0x144, 0x0048b7e0), (0x70, 0x38, 0x00490400), (0x71, 0x3c, 0x00475f70),
+    (0x72, 0x38, 0x00476040), (0x73, 0x38, 0x00476110),
+];
+
+/// The size of a message of `kind` (SIZES), or of one of a kind without a maker: a head and
+/// a few words, which the code does not bound and the poll reads none of (0x00468b70's cases
+/// of 0x51 and 0x54).
+pub fn size_of_kind(cx: &mut Cx, kind: i64) -> usize {
+    match SIZES.iter().find(|(k, _, _)| *k == kind) {
+        Some((_, size, _)) => *size,
+        None => HEAD + 4 * cx.rng.choice(&[0, 0, 1, 3]) as usize,
+    }
+}
+
 /// The size and the fields of a message of `kind` from its sender (the module's doc), at
 /// `step` of the receiver's: for the kinds the poll acts on at once.
 pub fn body(cx: &mut Cx, kind: i64, s: &Sender) -> (usize, Vec<(usize, i64)>) {
@@ -95,16 +138,25 @@ pub fn body(cx: &mut Cx, kind: i64, s: &Sender) -> (usize, Vec<(usize, i64)>) {
             }
             (0x134, f)
         }
-        // An audience (mp_send_audience, 0x004726a0): the player who asks, the one asked.
-        0x20 => (0x38, vec![(0x30, s.from), (0x34, cx.rng.randrange(1, 9))]),
-        // Its reply (0x0047798e): the one asked, the one who asked, and the answer (0 to 4).
-        0x21 => (0x3c, vec![(0x30, cx.rng.randrange(1, 9)), (0x34, s.from), (0x38, cx.rng.randrange_to(5))]),
-        // 0x52 (0x00474f20): a player or -1, and a count.
-        0x52 => (0x38, vec![(0x30, cx.rng.choice(&[-1, s.from])), (0x34, cx.rng.randrange_to(100))]),
+        // An audience (mp_send_audience, 0x004726a0): the player who asks, the sender's, and
+        // the one asked, any of the game's.
+        0x20 => (0x38, vec![(0x30, s.from), (0x34, cx.rng.randrange_to(32))]),
+        // Its reply (0x0047798e), from the asked player's machine: the one who asked, any of the
+        // game's, the one asked, the sender's, and the answer (session_messages.h's
+        // AudienceAnswer, 0 to 4: 0x004778e1..0x0047794f).
+        0x21 => (0x3c, vec![(0x30, cx.rng.randrange_to(32)), (0x34, s.from), (0x38, cx.rng.randrange_to(5))]),
+        // A pause (0x00474f20): the pausing player, the sender's, or -1 for a resynchronisation's;
+        // and its pauses left, which it counts down from the setup's only while above 0
+        // (0x00474f8e): none or more.
+        0x52 => {
+            let any = cx.rng.randrange(0, 0x8000_0000);
+            let left = cx.rng.choice(&[0, 0, 1, 2, 3, any]);
+            (0x38, vec![(0x30, cx.rng.choice(&[-1, s.from])), (0x34, left)])
+        }
         // A slot joined (0x00475de0): the slot.
         0x68 => (0x34, vec![(0x30, cx.rng.randrange(1, 9))]),
-        // The others: a head alone, or the sender's words.
-        _ => (HEAD + 4 * cx.rng.choice(&[0, 0, 1, 3]) as usize, Vec::new()),
+        // The others: their size (SIZES), the sender's bytes.
+        _ => (size_of_kind(cx, kind), Vec::new()),
     }
 }
 
@@ -770,6 +822,10 @@ fn any_message(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<i64> {
     let step = cx.rng.randrange(0, 0x1_0000);
     let local_id = cx.rng.randrange(1, 0x1_0000_0000);
     let s = sender(cx, step, local_id);
+    // A refused audience's answer shows on the game's popup (get_popup_form's, 0x00477baf).
+    if kind == 0x21 {
+        crate::ui::popup_form(cx)?;
+    }
     received(cx, kind, &s)
 }
 
@@ -793,7 +849,14 @@ fn value(cx: &mut Cx, base: &str, k: &Kind, edge: Option<usize>) -> R<Val> {
 /// A kind's guests: the commands' world's for the kinds that take it.
 fn guests(text: &str) -> Vec<(&'static str, Option<i64>)> {
     let kind = text.split_once(':').map(|(_, p)| i64::from_str_radix(p.trim_start_matches("0x"), 16).unwrap_or(0));
-    if kind.is_some_and(|k| WORLD_KINDS.contains(&k)) { COMMAND_GUESTS.to_vec() } else { Vec::new() }
+    if kind.is_some_and(|k| WORLD_KINDS.contains(&k)) {
+        COMMAND_GUESTS.to_vec()
+    } else if kind == Some(0x21) {
+        // The game's popup's (ui::popup_form's).
+        vec![("popup_text", None), ("thiscall0", None), ("thiscall1", None), ("surface_width", None), ("surface_height", None)]
+    } else {
+        Vec::new()
+    }
 }
 
 pub fn module() -> Module {

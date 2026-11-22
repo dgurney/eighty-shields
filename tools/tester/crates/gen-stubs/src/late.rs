@@ -170,7 +170,7 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0060b1c0, "button_set_text_style0", Output, 4, true),
     (0x0060b200, "button_set_text_style1", Output, 4, true),
     (0x0060b240, "button_set_text_style2", Output, 4, true),
-    (0x0046bbf0, "screens_busy", Answer, 2, true),
+    (0x0046bbf0, "screens_free", Answer, 2, true),
     (0x005f82e0, "sprite_draw", Output, 4, true),
     (0x005a3a80, "spaceship_screen_close", Output, 0, true),
     (0x005a3ce0, "spaceship_screen_fill", Output, 0, true),
@@ -860,24 +860,15 @@ pub const LOAD_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0059dab0, "scenario_screen_load_art", Host, 0, true),
     (0x0059d150, "scenario_screen_make_buttons", Output, 0, true),
 ];
-/// The game poll's callees (civ3/net/poll.cpp), as (entry, name, reason, stack arguments), all
-/// thiscall on the network object or the interface: the step's animations and cities' events,
-/// the AI's meetings, the diplomacy pending, the host's latency, the check of a step's draws,
-/// an audience and its reply, a pause, the wait dialog's close, a chat's line, the held
-/// messages' handlers, the rules' resynchronisation and the step's battles.
+/// The game poll's callees (civ3/net/poll.cpp) that its world does not hold, as (entry, name,
+/// reason, stack arguments), all thiscall on the network object: the step's animations and
+/// cities' events, the host's latency, the wait dialog's close,
+/// the held messages' handlers and the rules' resynchronisation.
 pub const NET_POLL_STUBS: &[(i64, &str, Why, i64)] = &[
     (0x0046bf10, "mp_play_animations", World, 0),
     (0x0046cf40, "mp_city_events", World, 0),
-    (0x0046bd40, "mp_hold_meetings", World, 0),
-    (0x0046eb30, "mp_open_pending_diplomacy", Loop, 0),
     (0x0046ebf0, "mp_send_latency", World, 1),
-    (0x0046f020, "mp_check_draws", World, 3),
-    (0x00477740, "mp_audience_received", Loop, 1),
-    (0x00477a30, "mp_audience_reply_received", Loop, 1),
-    (0x00478c60, "mp_pause_received", World, 1),
     (0x0047de70, "mp_wait_dialog_close", Output, 0),
-    (0x0047d940, "mp_wait_dialog_build", Output, 0),
-    (0x00554050, "message_log_add_chat", Output, 2),
     (0x0046f8b0, "mp_handle_message", World, 1),
     (0x00478eb0, "mp_apply_resynch", World, 1),
 ];

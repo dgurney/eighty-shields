@@ -39,7 +39,7 @@ constexpr uint32_t grows_cities = 0x200;
 // The preference that keeps the screen's player from hearing that a city
 // needs an improvement to grow, which its popup's fourth choice sets.
 constexpr uint32_t no_growth_reports = 0x400000;
-// The multiplayer request of that popup (mp_diplomacy_request's kind).
+// The multiplayer request of that popup (mp_deferred_popup's kind).
 constexpr uint32_t mp_request_population_limit = 0x100;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
@@ -187,7 +187,7 @@ namespace civ3::ui {
 void main_screen_needs_improvement(rc::Cpu& c, MainScreen self, City city, int32_t building) {
 	constexpr uint32_t depth = 0x1c;
 	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) {
-		const uint32_t r = globals::mp_diplomacy_request;
+		const uint32_t r = globals::mp_deferred_popup;
 		rc::wr32(c.mem, r, mp_request_population_limit);
 		rc::wr32(c.mem, r + 4, u32(building));
 		rc::wr32(c.mem, r + 8, u32(city.id()));

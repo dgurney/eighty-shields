@@ -625,7 +625,7 @@ const BOOLS: &[&str] = &[
     "player_can_build_unit", "player_can_do_worker_job", "player_can_import_from",
     "player_exchanges_resource_with", "player_has_resources_for_job", "player_has_wonder", "player_imports_resource",
     "player_in_game", "player_is_enemy_unit", "player_roll_to_declare_war", "player_trade_route_to",
-    "player_uses_received_resource", "player_would_trade_tech", "science_advisor_advice", "screens_busy",
+    "player_uses_received_resource", "player_would_trade_tech", "science_advisor_advice", "screens_free",
     "startup_init", "trade_advisor_advice", "trade_net_connected", "trade_net_tile_connected", "unit_add_escorter",
     "unit_can_build_railroad_at", "unit_can_move", "unit_can_pillage",
     "unit_check_bombard_target", "unit_check_rebase_target", "unit_has_military_ability", "unit_owner_on_military_map_of",

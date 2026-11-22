@@ -1316,7 +1316,7 @@ entries = ["mp_message_make", "mp_send_*", "mp_request_end", "mp_unit_wake", "mp
            "mp_unlock_technology", "mp_start_revolution", "mp_save_game", "mp_key_down", "mp_reset",
            "mp_unit_wait", "mp_unit_busy", "mp_run_game", "mp_slot_of_player", "mp_check_current_combat",
            "mp_pump", "mp_holds_unit", "mp_forget_unit", "mp_forget_city", "mp_drop_player", "mp_un_election",
-           "screens_busy", "mp_game_type_reset", "mp_player_records_clear", "mp_reset_players"]
+           "screens_free", "mp_game_type_reset", "mp_player_records_clear", "mp_reset_players"]
 # The senders without a name: of a unit's whole state (kind 0x0b), the
 # host's step (0x0c), a kind 0x2f, a step's delay (0x3c), kind 0x52, a
 # check of elimination (0x5f), a slot joined (0x68), the chat (0x1f); the

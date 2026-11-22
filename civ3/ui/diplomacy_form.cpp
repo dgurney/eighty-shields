@@ -942,7 +942,7 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 						                               static_cast<int32_t>(rc::rd32(c.mem, o + 8)),
 						                               static_cast<int32_t>(rc::rd32(c.mem, o + 0xc)));
 				}
-				const uint32_t request = globals::mp_diplomacy_request;
+				const uint32_t request = globals::mp_deferred_popup;
 				rc::wr32(c.mem, request, 0x400);
 				rc::wr32(c.mem, request + 4, u32(arg));
 				rc::wr32(c.mem, request + 8, u32(message));

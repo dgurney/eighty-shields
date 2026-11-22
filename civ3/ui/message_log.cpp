@@ -59,6 +59,20 @@ void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x
 	virtual_at(c, depth, self.addr, Window::refresh);
 }
 
+void message_log_add_chat(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t player) {
+	const uint32_t to = self.messages()[u32(self.next_message())].addr;
+	for (uint32_t k = 0;; ++k) {
+		const uint8_t b = rc::rd8(c.mem, text.addr + k);
+		rc::wr8(c.mem, to + k, b);
+		if (!b) break;
+	}
+	self.message_from()[u32(self.next_message())] = player;
+	self.message_time()[u32(self.next_message())] = platform::timer::milliseconds(c);
+	self.next_message() += 1;
+	if (self.next_message() >= messages_kept) self.next_message() = 0;
+	virtual_at(c, 0, self.addr, Window::refresh);
+}
+
 // (0x005541f0) The main screen centred on the place of the message the jump
 // is at, the newest again past the twelfth or a place off the map, and the
 // jump on to the next.
@@ -112,6 +126,7 @@ void message_log_begin_progress(rc::Cpu& c, MainGui self, uint32_t steps, int32_
 } // namespace civ3::ui
 
 CIV3_ADAPTER(message_log_add, civ3::ui::message_log_add);
+CIV3_ADAPTER(message_log_add_chat, civ3::ui::message_log_add_chat);
 CIV3_ADAPTER(message_log_jump, civ3::ui::message_log_jump);
 CIV3_ADAPTER(message_log_progress, civ3::ui::message_log_progress);
 CIV3_ADAPTER(message_log_begin_progress, civ3::ui::message_log_begin_progress);

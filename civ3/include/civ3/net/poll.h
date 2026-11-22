@@ -6,7 +6,10 @@
 #include "civ3/native.h"
 #include "civ3/net/message.h"
 #include "civ3/net/mp_object.h"
+#include "civ3/engine/flc.h"
+#include "civ3/game/player.h"
 #include "civ3/net/session_messages.h"
+#include "civ3/ui/controls.h"
 #include "civ3/override.h"
 #include "civ3/view.h"
 
@@ -53,6 +56,36 @@ struct MpPlayers : View<MpPlayers, MpPlayersLayout> {
 
 inline MpPlayers the_mp_players(const rc::Cpu& c) { return {c.mem, globals::mp_players_state}; }
 
+// The dialog that waits for a machine that has not replied
+// (globals::mp_wait_dialog), a form: its Drop Player button and the
+// button's three pictures, cut from the Civilopedia's description box
+// (mp_wait_dialog_build), the player it waits for, its rectangle and when it
+// opened.
+struct MpWaitDialogLayout {
+	static constexpr bool partial = true;
+
+	embed<Form> form;                  // 0x000
+	embed<Button> drop;                // 0x574
+	embed<Sprite> drop_images[3];      // 0xc48
+	// The player waited for, -1 for every one (mp_wait_dialog_open), for
+	// whom alone the dialog has its button.
+	int32_t player;                    // 0xccc
+	int32_t rect[4];                   // 0xcd0, its left, top, right and bottom
+	uint32_t opened_at;                // 0xce0, timeGetTime's
+	int32_t unknown_ce4;               // 0xce4, cleared as it is built [what: who reads it]
+};
+static_assert(offsetof(MpWaitDialogLayout, drop) == 0x574);
+static_assert(offsetof(MpWaitDialogLayout, drop_images) == 0xc48);
+static_assert(offsetof(MpWaitDialogLayout, player) == 0xccc);
+static_assert(offsetof(MpWaitDialogLayout, rect) == 0xcd0);
+static_assert(offsetof(MpWaitDialogLayout, opened_at) == 0xce0);
+static_assert(offsetof(MpWaitDialogLayout, unknown_ce4) == 0xce4);
+
+struct MpWaitDialog : View<MpWaitDialog, MpWaitDialogLayout> {
+	using View::View;
+	CIV3_FIELDS(form, drop, drop_images, player, rect, opened_at, unknown_ce4)
+};
+
 namespace net {
 
 // (0x00495a70, mp_poll) In a network game: the layer's receive, the host's
@@ -76,9 +109,50 @@ void game_poll(rc::Cpu& c, MpObject self);
 bool check_replies(rc::Cpu& c, MpObject self);
 // (0x0047db00, mp_wait_dialog_open) The wait dialog (globals::mp_wait_dialog)
 // for the player (-1 for every one), built (0x0047d940) and opened.
-void wait_dialog_open(rc::Cpu& c, uint32_t self, int32_t player);
+void wait_dialog_open(rc::Cpu& c, MpWaitDialog self, int32_t player);
 // (0x0047de70, mp_wait_dialog_close) The wait dialog's slots 0x08 and 0x114.
-void wait_dialog_close(rc::Cpu& c, uint32_t self);
+void wait_dialog_close(rc::Cpu& c, MpWaitDialog self);
+// (0x0047d940, mp_wait_dialog_build) The wait dialog's window placed (50,
+// 500 to 350, 580 on the main screen), its button's pictures cut from the
+// Civilopedia's description box, and where it waits for one player its Drop
+// Player button made, centred above its bottom, and drawn; then its time of
+// opening.
+void wait_dialog_build(rc::Cpu& c, MpWaitDialog self);
+// (0x0046f020, mp_check_draws) A go reply's draw of `step` from `player`'s
+// machine: the first of the step kept; each other machine's kept draw of the
+// step that differs from it ends the game's run, the host saving the game to
+// Saves\resynch.sav for the others first (MP_RESYNCH) and a client waiting
+// for it (MP_CLIENT_RESYNCH); then the draw kept as the player's.
+void check_draws(rc::Cpu& c, MpObject self, int32_t step, int32_t draw, int32_t player);
+// (0x0046bd40, mp_hold_meetings) Once the screens are free, the first AI
+// of the players 1 to 8 whom no person plays that asks this machine's
+// person for a meeting has it (MpMeetings), its ask cleared.
+void hold_meetings(rc::Cpu& c, MpObject self);
+// (0x0046eb30, mp_open_pending_diplomacy) Once the screens are free and no
+// deferred popup of kind 0x400 waits, an AI's pending deal opens the
+// diplomacy screen (MpPendingDeal), and is cleared.
+void open_pending_diplomacy(rc::Cpu& c, MpObject self);
+// (0x00477740, mp_audience_received) An audience asked of this machine's
+// person: refused where it was refused for twenty turns, the diplomacy
+// screen is open or the screens are busy, else asked (MP_DIPLOCONTACT); the
+// answer sent to the asker's machine, and where it was met the diplomacy
+// screen opened with the asker.
+void audience_received(rc::Cpu& c, MpObject self, AudienceMessage message);
+// (0x00477a30, mp_audience_reply_received) An audience's answer: where it
+// was met, the diplomacy screen opened with the asked, or where it cannot
+// open the audience's end sent; else the refusal shown.
+void audience_reply_received(rc::Cpu& c, MpObject self, AudienceReplyMessage message);
+// (0x00478c60, mp_pause_received) A pause or its end: the clock stopped or
+// started again, who did it logged (with the pauses left where two or more
+// persons play), and the game's pause turned over.
+void pause_received(rc::Cpu& c, MpObject self, PauseMessage message);
+// (0x0056af00, player_upgrade_all) Every unit of the player's of `type`
+// that can upgrade upgraded (unit_upgrade, paid), the main screen's selected
+// unit selected again as the upgraded one where it is the screen player's
+// and the game is not a network game: the handler of kind upgrade_all
+// (0x0046f8b0's case) and the main screen's upgrade of all of a type
+// (0x0056aae0) in a network game.
+void player_upgrade_all(rc::Cpu& c, Player self, int32_t type);
 // (0x0046ebf0, mp_send_latency) The host's answer to a go reply of another
 // machine: the steps' delay of the machine that is ahead of the host's own
 // latest reply lengthened, or of every machine shortened where one is behind;
@@ -128,3 +202,11 @@ CIV3_NATIVE(thiscall, civ3::net::send_message_to_all, mp_send_to_all);
 CIV3_NATIVE(thiscall, civ3::net::weigh_players, mp_weigh_players);
 CIV3_NATIVE(thiscall, civ3::net::step_interval, mp_step_interval);
 CIV3_NATIVE(thiscall, civ3::net::send_world, mp_send_world);
+CIV3_NATIVE(thiscall, civ3::net::wait_dialog_build, mp_wait_dialog_build);
+CIV3_NATIVE(thiscall, civ3::net::hold_meetings, mp_hold_meetings);
+CIV3_NATIVE(thiscall, civ3::net::check_draws, mp_check_draws);
+CIV3_NATIVE(thiscall, civ3::net::open_pending_diplomacy, mp_open_pending_diplomacy);
+CIV3_NATIVE(thiscall, civ3::net::audience_received, mp_audience_received);
+CIV3_NATIVE(thiscall, civ3::net::audience_reply_received, mp_audience_reply_received);
+CIV3_NATIVE(thiscall, civ3::net::pause_received, mp_pause_received);
+CIV3_NATIVE(thiscall, civ3::net::player_upgrade_all, player_upgrade_all);

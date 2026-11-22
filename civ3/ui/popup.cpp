@@ -37,7 +37,7 @@ CIV3_HAND_WRITTEN(button_set_text_style0);
 CIV3_HAND_WRITTEN(button_set_text_style1);
 CIV3_HAND_WRITTEN(button_set_text_style2);
 CIV3_HAND_WRITTEN(text_param_string);
-CIV3_RECOMPILED(screens_busy);
+CIV3_RECOMPILED(screens_free);
 CIV3_HAND_WRITTEN(message_log_add);
 CIV3_HAND_WRITTEN(window_frame_set_defaults);
 CIV3_HAND_WRITTEN(window_set_margin);
@@ -587,11 +587,11 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 int32_t popup_begin_showing(rc::Cpu& c, GamePopup self) {
 	const Popup popup = self.popup();
 	constexpr uint32_t depth = 0x110;
-	const auto quiet_screens = [&] {
+	const auto screens_taken = [&] {
 		return (the_game(c).preferences() & 0x20000000) ||
-		       !(method_at(c, depth, civ3_screens_busy, globals::mp_object, {1, 1}) & 0xff);
+		       !(method_at(c, depth, civ3_screens_free, globals::mp_object, {1, 1}) & 0xff);
 	};
-	if ((call_at(c, depth, civ3_is_multiplayer) & 0xff) && quiet_screens() && (popup.flags() & Popup::not_now)) {
+	if ((call_at(c, depth, civ3_is_multiplayer) & 0xff) && screens_taken() && (popup.flags() & Popup::not_now)) {
 		// Its lines, a space between them, as far as 0x100 bytes take them.
 		const uint32_t line = c.esp - 0x100;
 		rc::wr8(c.mem, line, 0);

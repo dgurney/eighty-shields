@@ -41,7 +41,7 @@ constexpr uint32_t none = 0xFFFFFFFFu;
 // after which it hears of it in the map's messages.
 constexpr uint32_t disease_told = 0x10;
 // The multiplayer requests of the disease's and the meltdown's popups, which
-// the network game shows later (mp_diplomacy_request's kind).
+// the network game shows later (mp_deferred_popup's kind).
 constexpr uint32_t mp_request_disease = 4, mp_request_meltdown = 8;
 // The tech that lets the cities of terrains that the cure spares escape
 // their disease [guess: Medicine].
@@ -79,7 +79,7 @@ void disease_popup(rc::Cpu& c, City city, uint32_t, int32_t terrain_index) {
 	if (int32_t{own} != screen_player(c)) return;
 	// Its test of a network game is before two of its pushes.
 	if (static_cast<uint8_t>(call_at(c, depth - 8, civ3_is_multiplayer))) {
-		const uint32_t r = globals::mp_diplomacy_request;
+		const uint32_t r = globals::mp_deferred_popup;
 		rc::wr32(c.mem, r, mp_request_disease);
 		rc::wr32(c.mem, r + 4, u32(city.id()));
 		rc::wr32(c.mem, r + 8, none);
@@ -270,7 +270,7 @@ void meltdown(rc::Cpu& c, City city) {
 	}
 	if (int32_t{city.owner()} != screen_player(c)) return;
 	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) {
-		const uint32_t r = globals::mp_diplomacy_request;
+		const uint32_t r = globals::mp_deferred_popup;
 		rc::wr32(c.mem, r, mp_request_meltdown);
 		rc::wr32(c.mem, r + 4, u32(city.id()));
 		rc::wr32(c.mem, r + 8, none);

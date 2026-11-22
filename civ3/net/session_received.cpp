@@ -1,0 +1,227 @@
+// The handlers of the session's messages that the game poll acts on at once
+// (civ3/net/poll.cpp, civ3/include/civ3/net/poll.h): an audience asked for and
+// its reply, a pause, and a player's upgrade of all its units of a type.
+
+#include "civ3/net/poll.h"
+
+#include "civ3/game/biq/government.h"
+#include "civ3/game/game.h"
+#include "civ3/game/id_list.h"
+#include "civ3/game/player.h"
+#include "civ3/game/unit.h"
+#include "civ3/net/mp_player.h"
+#include "civ3/net/session_messages.h"
+#include "civ3/ui/diplomacy_form.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/ui/popup.h"
+#include "civ3/hand_written.h"
+#include "platform/timer.h"
+
+#include <charconv>
+
+CIV3_HAND_WRITTEN(text_param_string);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_RECOMPILED(screens_free);
+
+namespace civ3::net {
+
+namespace {
+
+uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+constexpr uint32_t none = 0xffffffffu;
+
+int32_t screen_player(const rc::Cpu& c) { return static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player)); }
+bool diplomacy_open(const rc::Cpu& c) { return Field<uint8_t>(c.mem, globals::diplomacy_form_is_open) != 0; }
+
+bool screens_free(rc::Cpu& c, uint32_t depth, MpObject self, uint32_t a, uint32_t b) {
+	return (method_at(c, depth, civ3_screens_free, self.addr, {a, b}) & 0xff) != 0;
+}
+
+// The text's parameters of an audience's popups: the screen player's leader's
+// title, and the other's civilization's formal name.
+void audience_params(rc::Cpu& c, uint32_t depth, int32_t other) {
+	const Player screen = player(c, u32(screen_player(c)));
+	const int32_t government = screen.government();
+	const int32_t gender = direct_at<players::leader_gender>(c, depth, screen);
+	const uint32_t title = direct_at<biq::government::leader_title>(c, depth, globals::leader_titles, government, gender).addr;
+	call_at(c, depth, civ3_text_param_string, {0, title, none, none});
+	const uint32_t name = direct_at<players::civ_formal_name>(c, depth, player(c, u32(other))).addr;
+	call_at(c, depth, civ3_text_param_string, {1, name, none, none});
+}
+
+// The diplomacy screen opened with `civ` for an audience.
+void open_audience(rc::Cpu& c, uint32_t depth, MpObject self, int32_t civ) {
+	self.in_audience() = 1;
+	direct_at<ui::diplomacy_form_do_diplomacy>(c, depth, DiplomacyForm(c, globals::diplomacy_form), -1, 0, civ,
+	                                           uint8_t{0}, uint8_t{0}, uint8_t{0}, 0u, 0u);
+}
+
+// A label of the text (Text\labels.txt's, by its offset in the table).
+uint32_t label(rc::Cpu& c, uint32_t offset) {
+	return call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer,
+	                   {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset)});
+}
+
+// The pause's labels: the pause of a resynchronisation, a player's resume,
+// the pauses left and a player's pause.
+constexpr uint32_t label_resynch_pause = 0x60, label_resumed = 0x74, label_pauses_remain = 0x78, label_paused = 0x7c;
+
+// The upgrade's command (unit_can_perform_command's).
+constexpr uint32_t upgrade_command = 0x10000100;
+
+} // namespace
+
+void audience_received(rc::Cpu& c, MpObject self, AudienceMessage message) {
+	// The reply sits 0x26fc below the entry esp and the popup 0x26c0 below
+	// it (0x00477753's frame), the calls under both.
+	constexpr uint32_t depth = 0x2714, reply_at = 0x26fc, popup_at = 0x26c0;
+	if (!player(c, u32(message.asker())).id() || !player(c, u32(message.asked())).id()) return;
+	const auto unavailable = [&] {
+		if (diplomacy_open(c)) return AudienceAnswer::in_diplomacy;
+		if (!screens_free(c, depth, self, 1, 1)) return AudienceAnswer::busy;
+		return AudienceAnswer::met;
+	};
+	AudienceAnswer answer = unavailable();
+	if (answer == AudienceAnswer::met) {
+		if (self.audience_wait()[u32(message.asker())]) {
+			answer = AudienceAnswer::refused;
+		} else {
+			const GamePopup popup(c, c.esp - popup_at);
+			ui::construct_game_popup(c, depth, popup);
+			audience_params(c, depth, message.asker());
+			virtual_at(c, depth, popup.addr, Popup::text_slot,
+			           {globals::script_path, globals::str_mp_diplocontact, none, 0, 0, 0});
+			int32_t chosen = direct_at<ui::popup_show>(c, depth, Popup(c, popup.addr), 0, 0);
+			if (chosen < 0) {
+				chosen = static_cast<int32_t>(AudienceAnswer::refused);
+			} else if (chosen == static_cast<int32_t>(AudienceAnswer::twenty_turns)) {
+				self.audience_wait()[u32(message.asker())] = 0x14;
+			}
+			ui::destroy_game_popup(c, depth, popup);
+			answer = static_cast<AudienceAnswer>(chosen);
+			if (answer == AudienceAnswer::met) answer = unavailable();
+		}
+	}
+	const int32_t asker = message.asker();
+	const int32_t record = mp_player::machine_of(c, asker);
+	const AudienceReplyMessage reply(c, c.esp - reply_at);
+	direct_at<message_make>(c, depth, reply.head(), reply.kind, u32(sizeof(AudienceReplyMessage::Layout)), 0u,
+	                        int32_t{to_all});
+	reply.asker() = asker;
+	reply.asked() = message.asked();
+	reply.answer() = static_cast<int32_t>(answer);
+	call_at(c, depth, civ3_mp_message_send, {u32(record), reply.addr, guaranteed});
+	if (answer != AudienceAnswer::met) return;
+	const int32_t id = player(c, u32(message.asker())).id();
+	if (!(the_game(c).player_bits() >> (u32(id) & 31) & 1) || !id) return;
+	open_audience(c, depth, self, message.asker());
+}
+
+void audience_reply_received(rc::Cpu& c, MpObject self, AudienceReplyMessage message) {
+	// The audience's end sits 0x34 below the entry esp (0x00477a30's frame).
+	constexpr uint32_t depth = 0x40, end_at = 0x34;
+	if (!player(c, u32(message.asked())).id() || !player(c, u32(message.asker())).id()) return;
+	if (message.answer() == static_cast<int32_t>(AudienceAnswer::met)) {
+		if (!diplomacy_open(c) && screens_free(c, depth, self, 1, 0)) {
+			open_audience(c, depth, self, message.asked());
+			return;
+		}
+		if (!screens_free(c, depth, self, 1, 0)) self.in_audience() = 0;
+		// The record whose slot is the asked player (0x00477aef), or 9 past them.
+		const int32_t asked = message.asked();
+		int32_t record = 1;
+		for (; record <= static_cast<int32_t>(mp_player::machines); ++record)
+			if (mp_player::slot_of(c, record) == asked && mp_player::id_of(c, record)) break;
+		const EndAudienceMessage end(c, c.esp - end_at);
+		direct_at<message_make>(c, depth, end.head(), end.kind, u32(sizeof(EndAudienceMessage::Layout)), 0u,
+		                        int32_t{to_all});
+		end.player() = record;
+		const uint32_t slot = method_at(c, depth, civ3_mp_slot_of_player, self.addr, {u32(record)});
+		call_at(c, depth, civ3_mp_message_send, {slot, end.addr, guaranteed});
+		return;
+	}
+	audience_params(c, depth, message.asked());
+	const Popup form(c, direct_at<ui::get_popup_form>(c, depth).addr);
+	const auto show = [&](uint32_t key) {
+		virtual_at(c, depth, form.addr, Popup::text_slot, {globals::script_path, key, none, 0, 0x4000, 0});
+	};
+	switch (static_cast<AudienceAnswer>(message.answer().get())) {
+	case AudienceAnswer::refused: show(globals::str_mp_diploreject); break;
+	case AudienceAnswer::twenty_turns: show(globals::str_mp_diploreject_twenty_turns); break;
+	case AudienceAnswer::in_diplomacy: show(globals::str_mp_diploreject_busy); break;
+	case AudienceAnswer::busy: show(globals::str_mp_diplo_busy); break;
+	default: break;
+	}
+	direct_at<ui::popup_show>(c, depth, form, 0, 0);
+	self.in_audience() = 0;
+}
+
+void pause_received(rc::Cpu& c, MpObject self, PauseMessage message) {
+	if (self.clock_started()) {
+		if (!Field<uint8_t>(c.mem, globals::mp_paused))
+			self.clock() += static_cast<int32_t>(platform::timer::milliseconds(c) - self.clock_started());
+		self.clock_started() = platform::timer::milliseconds(c);
+	}
+	const uint32_t text = globals::temp_str;
+	rc::wr8(c.mem, text, 0);
+	const bool paused = Field<uint8_t>(c.mem, globals::mp_paused) != 0;
+	const auto log = [&] {
+		direct<ui::message_log_add>(c, MainGui(c, globals::main_gui), gaddr<const char>(text), -1, -1);
+		Field<uint8_t>(c.mem, globals::mp_paused) = !Field<uint8_t>(c.mem, globals::mp_paused);
+	};
+	if (message.player() == -1) {
+		guest_strcat(c, text, label(c, label_resynch_pause));
+		log();
+		return;
+	}
+	guest_strcat(c, text, direct<players::leader_name>(c, player(c, u32(message.player()))).addr);
+	guest_strcat(c, text, globals::str_space);
+	if (paused) {
+		guest_strcat(c, text, label(c, label_resumed));
+		log();
+		return;
+	}
+	guest_strcat(c, text, label(c, label_paused));
+	// The players in the game whom persons play: their pauses are counted
+	// only where there are two or more (0x00474f20's count too).
+	const Game game = the_game(c);
+	int32_t persons = 0;
+	for (uint32_t p = 0; p < 32; ++p) {
+		const uint32_t bit = 1u << (u32(player(c, p).id()) & 31);
+		if (game.player_bits() & bit && game.human_players() & bit) ++persons;
+	}
+	if (persons > 1) {
+		guest_strcat(c, text, globals::str_space);
+		char digits[12];
+		*std::to_chars(digits, digits + 11, message.pauses_left().get()).ptr = 0;
+		guest_strcat(c, text, digits);
+		guest_strcat(c, text, globals::str_space);
+		guest_strcat(c, text, label(c, label_pauses_remain));
+	}
+	log();
+}
+
+void player_upgrade_all(rc::Cpu& c, Player self, int32_t type) {
+	const IdList units = the_unit_list(c);
+	for (int32_t i = 0; i <= units.last(); ++i) {
+		const Unit u = find_unit(units, i);
+		if (!u || u.owner() != self.id() || u.type() != type) continue;
+		if (!direct<units::can_perform_command>(c, u, upgrade_command)) continue;
+		if (u.addr == rc::rd32(c.mem, globals::current_unit) && self.id() == screen_player(c) &&
+		    !static_cast<uint8_t>(call(c, civ3_is_multiplayer))) {
+			const Unit upgraded = direct<units::upgrade>(c, u, false);
+			direct<ui::main_screen_select_unit>(c, the_main_screen(c), upgraded.addr, 0u);
+		} else {
+			direct<units::upgrade>(c, u, false);
+		}
+	}
+}
+
+} // namespace civ3::net
+
+CIV3_ADAPTER(mp_audience_received, civ3::net::audience_received);
+CIV3_ADAPTER(mp_audience_reply_received, civ3::net::audience_reply_received);
+CIV3_ADAPTER(mp_pause_received, civ3::net::pause_received);
+CIV3_ADAPTER(player_upgrade_all, civ3::net::player_upgrade_all);

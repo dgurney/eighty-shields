@@ -43,7 +43,7 @@ void main_screen_disorder_report(rc::Cpu& c, MainScreen self, City city, uint8_t
 	if (!(city.status() & 1) || self.screen_player() != city.owner()) return;
 	// A network game's report is the host's to ask for.
 	if (static_cast<uint8_t>(call(c, civ3_is_multiplayer))) {
-		const uint32_t req = globals::mp_diplomacy_request;
+		const uint32_t req = globals::mp_deferred_popup;
 		rc::wr32(c.mem, req, 0x80);
 		rc::wr32(c.mem, req + 8, u32(city.id()));
 		rc::wr32(c.mem, req + 4, deferred);

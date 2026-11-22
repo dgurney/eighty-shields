@@ -1206,7 +1206,7 @@ why = "a scenario of an older format (PTW's, the original's), which the BIC read
 ["g:diplomacy_form_is_open"]
 any = true
 evidence = [0x00469880, 0x0046bbf0, 0x005056c4, 0x00505daa, 0x0050722e, 0x0050b451]
-why = "the diplomacy form's open byte (the form at 0x00a35200, +0xea7), which its opening sets (0x0050722e, 0x0050b451) and its close clears (0x005056c4, 0x00505daa), and the screens' tests read (screens_busy, 0x0046bbf0; mp_pump, 0x00469880): a tech, an era or a government that a deal gives while the form is open"
+why = "the diplomacy form's open byte (the form at 0x00a35200, +0xea7), which its opening sets (0x0050722e, 0x0050b451) and its close clears (0x005056c4, 0x00505daa), and the screens' tests read (screens_free, 0x0046bbf0; mp_pump, 0x00469880): a tech, an era or a government that a deal gives while the form is open"
 
 ["g:mp_paused"]
 any = true

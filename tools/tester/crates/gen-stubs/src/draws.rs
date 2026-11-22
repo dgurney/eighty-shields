@@ -139,6 +139,13 @@ pub const DRAWS: &[Draw] = &[
     d("leader_art_draw", "rand", Own, "its stub draws as its sway can (late.rs, leader_art_draw's body)"),
     d("government_leader_title", "rand", Own, "its stub draws once where the record has titles to choose from"),
     d("scenario_researcher_name", "rand", Own, "its stub draws once where the era has names to choose from"),
+    d("mp_pump", "game", Several(MANY),
+        "the game's generator by leaving the diplomacy screen where it is open (0x00a360a7, diplomacy_form_leave, \
+         0x00505da0) and by closing the screens it finds open (window_close, 0x006051c0): mp_check_draws calls it \
+         (0x0046f145) in a network game whose screens its world does not hold"),
+    d("save_game", "rand", Several(MANY),
+        "the C runtime's rand by what writing the game reaches (its sections' writers, the progress shown), which \
+         mp_check_draws's world (0x0046f152) does not hold"),
     d("mp_pump", "rand", Never,
         "rand only by leaving the diplomacy screen where it is open (0x00a360a7, the form's open byte at +0xea7, \
          then diplomacy_form_leave's advisor's words); its tested caller diplomacy_form_do_diplomacy calls it only \
@@ -162,23 +169,21 @@ pub const DRAWS: &[Draw] = &[
     d("mp_city_events", "game", Several(MANY),
         "the cities' events of the other players' messages (DISORDER_REPORT, production, revolution and capture: \
          0x0046cf40's calls of the cities' and players' rules), which no world holds"),
-    d("mp_hold_meetings", "game", Several(MANY),
-        "an AI's meeting of the screen player that the start of its turn left (mp_object+0x7a26c: \
-         player_hold_meeting, player_ai_threaten_intruder and player_ai_warn_intruder), which no world holds"),
-    d("mp_open_pending_diplomacy", "game", Several(MANY),
-        "the diplomacy screen of an AI's pending deal (mp_object+0x7a3a0, diplomacy_form_do_diplomacy), which no \
+    // And of the C runtime's rand, which the poll draws after them where an AI's meeting it hands on draws
+    // (mp_hold_meetings' player_hold_meeting and the warnings, their words and the diplomacy screen).
+    d("mp_play_animations", "rand", Several(MANY),
+        "the other players' battles' animations of the session's queue: the units' animations' frames, which no \
          world holds"),
-    d("mp_check_draws", "game", Several(MANY),
-        "a resynchronisation where the go replies' draws differ: the game saved and loaded again (0x0046f020's \
-         save_game and the resynch's load), which no world holds"),
+    d("mp_city_events", "rand", Several(MANY),
+        "the cities' events' popups of the other players' messages and their advisors' words, which no world holds"),
+    d("mp_apply_resynch", "rand", Several(MANY),
+        "the rules sent again with the game and loaded, which no world holds"),
+    d("units_set_animations", "rand", Several(MANY),
+        "each unit's animation set again (0x0058ff50), its frames' draws, as many as the units the game holds, \
+         which the game poll's world does not hold"),
     d("mp_handle_message", "game", Several(MANY),
         "the held messages' handlers (0x0046f8b0's cases: the other players' moves, battles, cities and diplomacy), \
          which no world holds"),
-    d("mp_audience_received", "game", Several(MANY),
-        "an audience's popup and the diplomacy screen it opens (MP_DIPLOCONTACT, diplomacy_form_do_diplomacy), \
-         which no world holds"),
-    d("mp_audience_reply_received", "game", Several(MANY),
-        "an audience's reply and the diplomacy screen it opens (diplomacy_form_do_diplomacy), which no world holds"),
     d("mp_apply_resynch", "game", Several(MANY),
         "the rules sent again with the game (TempRulesResynch.sav, 0x00478eb0's load), which no world holds"),
     d("player_check_elimination", "game", Several(MANY),

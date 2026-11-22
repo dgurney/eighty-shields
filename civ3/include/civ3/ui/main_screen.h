@@ -687,6 +687,10 @@ void main_screen_upgrade_all_units(rc::Cpu& c, MainScreen self, int32_t type);
 // The message log's (civ3/ui/message_log.cpp): a message at a place, the
 // jump to the places, and its progress window stepped and opened.
 void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x, int32_t y);
+// (0x00554050) A chat's line of a network game (the game poll's kind chat):
+// `text` in the next slot as it is, its player and time, and the interface
+// refreshed; unlike message_log_add it compares nothing and has no place.
+void message_log_add_chat(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t player);
 void message_log_jump(rc::Cpu& c, MainGui self);
 void message_log_progress(rc::Cpu& c, MainGui self, uint32_t step, uint32_t text);
 void message_log_begin_progress(rc::Cpu& c, MainGui self, uint32_t steps, int32_t where, uint32_t flags);
@@ -921,6 +925,12 @@ void input_pause(rc::Cpu& c);
 // input timer's tick (0x004de5c0), which input_resume sets it to call.
 void main_screen_edge_scroll(rc::Cpu& c, MainScreen self);
 void input_tick(rc::Cpu& c);
+// (0x004dd740) A network game's tick of the main screen, as the game poll's
+// animations run it: input_tick's blink of the selected unit where the turn
+// waits with no unit selected and no modal window open, without input_tick's
+// tests of the game and with the screen's own interface and animator; then
+// the sound stopped and the animations run.
+void main_screen_mp_tick(rc::Cpu& c, MainScreen self);
 // The input timer started again; the main screen left for the menu; and the
 // map view to be drawn anew.
 void input_resume(rc::Cpu& c);
@@ -1136,6 +1146,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_issue_command, main_screen_issue_com
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_upgrade_all_units, main_screen_upgrade_all_units);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_button_press, main_gui_button_press);
 CIV3_NATIVE(thiscall, civ3::ui::message_log_add, message_log_add);
+CIV3_NATIVE(thiscall, civ3::ui::message_log_add_chat, message_log_add_chat);
 CIV3_NATIVE(thiscall, civ3::ui::message_log_jump, message_log_jump);
 CIV3_NATIVE(thiscall, civ3::ui::message_log_progress, message_log_progress);
 CIV3_NATIVE(thiscall, civ3::ui::message_log_begin_progress, message_log_begin_progress);
@@ -1207,6 +1218,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_preferences, main_screen_preferences
 CIV3_NATIVE(cdecl, civ3::ui::input_pause, input_pause);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_edge_scroll, main_screen_edge_scroll);
 CIV3_NATIVE(cdecl, civ3::ui::input_tick, input_tick);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_mp_tick, main_screen_mp_tick);
 CIV3_NATIVE(cdecl, civ3::ui::input_resume, input_resume);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_leave, main_screen_leave);
 CIV3_NATIVE(cdecl, civ3::ui::request_redraw, request_redraw);

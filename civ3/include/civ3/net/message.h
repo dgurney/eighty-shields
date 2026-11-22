@@ -79,7 +79,7 @@ enum class MessageKind : uint32_t {
 	city_restore_order = 0x2c,    // 0x0046cf40 (DISORDER_REPORT); 0x0046f8b0's case (city_restore_order)
 	city_citizens = 0x2d,         // mp_send_city_citizens (0x004732a0); 0x00478350
 	city = 0x2e,                  // mp_send_city (0x00470bd0); 0x0046f8b0's case
-	kind_2f = 0x2f,               // 0x00473380; 0x0056af00 [what: not known]
+	upgrade_all = 0x2f,           // 0x00473380 (the main screen's upgrade of all of a type, 0x0056aae0); 0x0046f8b0's case (player_upgrade_all)
 	mobilization = 0x30,          // mp_send_mobilization (0x00473450); 0x0046f8b0's case (player_recompute_gains)
 	join = 0x31,                  // mp_send_join (0x00473520); 0x004784d0
 	leave_group = 0x32,           // mp_send_leave_group (0x004736b0); 0x0046f8b0's case

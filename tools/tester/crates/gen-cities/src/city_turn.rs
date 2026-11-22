@@ -328,6 +328,7 @@ pub const FIRST: &[&str] = &[
     "phase-negotiator",
     "phase-valuer",
     "phase-trader",
+    "phase-meetings",
     "trader-screen",
     "phase-spy",
     "phase-palace",
@@ -3401,6 +3402,40 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             int(a)
         }
         "phase-other" => phase_other(cx, edge),
+        // The network object for the game poll's AI meetings (civ3/net/poll.cpp's hold_meetings):
+        // the AIs' meetings' world (phase-trader's, whose AI the meeting's, the world of
+        // player_hold_meeting, player_ai_threaten_intruder and player_ai_warn_intruder alike) with
+        // this machine's person another of its players (phase-other's) as the screen player; the
+        // players past the world's with their index as their id (the invariants'); and the
+        // meetings that the start of the AI's turn leaves for the person (civ3/game/player_turn.cpp,
+        // 0x0044708e..): the AI's ask of one of the three kinds now and then, and a person's
+        // player's ask, which nothing writes but a save of a game whose player a person took
+        // over may hold.
+        "phase-meetings" => {
+            kind_value(cx, "phase-trader", edge)?;
+            let other = phase_other(cx, None)?.int();
+            cx.st.write32(cx.places["screen_player"], other);
+            let id = phase_id(cx.ctx, base);
+            let players = cx.places["players"];
+            for i in cq::PLAYERS..9 {
+                cx.st.write32(players + cq::PLAYER_SIZE * i + 0x1c, i);
+            }
+            let mut asked = [0u8; 0xc];
+            let mut kinds = [0i64; 32];
+            if (1..9).contains(&id) && cx.rng.random() < 0.8 {
+                asked[id as usize] = 1;
+                kinds[id as usize] = cx.rng.randrange_to(3);
+            }
+            let humans = read32(cx.st, cx.places["game"] + GAME_HUMANS);
+            let k = cx.rng.randrange(1, 9);
+            if humans >> k & 1 != 0 && cx.rng.random() < 0.3 {
+                asked[k as usize] = 1;
+            }
+            let meetings = cx.places["mp_meetings"];
+            cx.st.write(meetings, &asked);
+            cx.st.write(meetings + 0xc, &le_words(kinds));
+            int(cx.places["mp_object"])
+        }
         "cityless-war-other" => cityless_war(cx, edge),
         "end-labels" | "turn-labels" => {
             phase_id(cx.ctx, base);
@@ -4320,6 +4355,7 @@ pub fn module() -> Module {
             plain("end-labels", 1),
             plain("turn-labels", 1),
             phase("phase-reviewer", PHASE_EDGES),
+            phase("phase-meetings", PHASE_EDGES),
             plain("start-race", 2),
             phase("phase-dealer", PHASE_EDGES),
             plain("deal-list", 1),

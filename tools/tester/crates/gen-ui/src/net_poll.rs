@@ -31,6 +31,7 @@ const TURN_BEGUN: i64 = 0x18;
 const TURN_ENDED: i64 = 0x1c;
 /// MpObject's (mp_object.h).
 const STEP: i64 = 0x20;
+const CLOCK: i64 = 0x24;
 const RUNNING: i64 = 0x38;
 const STEP_BEGAN: i64 = 0x2054;
 const LATENCY: i64 = 0x2058;
@@ -52,7 +53,7 @@ const GO_REPLIED_AT: i64 = 0x430;
 const DRAWS: i64 = 0x1240;
 const GO_AT: i64 = 0x2050;
 const LATENCY_STEP: i64 = 0x205c;
-const UNKNOWN_2120: i64 = 0x2120;
+const ELIMINATION_STEP: i64 = 0x2120;
 const END_TURN_STEP: i64 = 0x2124;
 const UNKNOWN_2128: i64 = 0x2128;
 const RESYNCHING: i64 = 0x213e;
@@ -61,7 +62,23 @@ const ANIMATING: i64 = 0x2169;
 /// The game's preferences and turn (game.h); the wait dialog's player (poll.cpp).
 const GAME_PREFERENCES: i64 = 0x20;
 const GAME_TURN: i64 = 0x54;
+/// The wait dialog's (poll.h's MpWaitDialog): its button, the button's pictures and the player.
+const WAIT_DIALOG_DROP: i64 = 0x574;
+const WAIT_DIALOG_IMAGES: i64 = 0xc48;
 const WAIT_DIALOG_PLAYER: i64 = 0xccc;
+const SPRITE_SIZE: i64 = 0x2c;
+const SPRITE_WIDTH: i64 = 0x18;
+/// MpObject's audience's (mp_object.h): the turns before each player may ask again, and the
+/// byte of an audience under way; its deferred popup; and its pending deal (meetings.h).
+const AUDIENCE_WAIT: i64 = 0x209c;
+const IN_AUDIENCE: i64 = 0x423;
+const DEFERRED_POPUP: i64 = 0x2064;
+const PENDING_DEAL: i64 = 0x7a3a0;
+const MEETINGS: i64 = 0x7a26c;
+/// The main interface's message log (main_screen.h's MainGui): its next slot.
+const GUI_NEXT_MESSAGE: i64 = 0x10630;
+/// A player's government (player.h).
+const PLAYER_GOVERNMENT: i64 = 0xa0;
 /// The players' records (player.h): their size and id; the game's (game.h) generator and
 /// bits of human players and of players in the game.
 const PLAYER_SIZE: i64 = 0x20e4;
@@ -101,9 +118,12 @@ pub fn session(cx: &mut Cx, edge: Option<usize>) -> Session {
     if cx.rng.random() < 0.2 {
         humans &= !(1 << cx.rng.randrange(1, machines + 1));
     }
+    // Every player's id its index (the invariants'), and its government: the session's
+    // handlers look players up by any index a message names (0x00477740's, 0x00478d7b's).
     let players = places(cx, "players");
-    for i in 0..9 {
+    for i in 0..32 {
         cx.st.write32(players + PLAYER_SIZE * i + PLAYER_ID, i);
+        cx.st.write32(players + PLAYER_SIZE * i + PLAYER_GOVERNMENT, cx.rng.randrange_to(4));
     }
     let game = places(cx, "game");
     cx.st.write32(game + GAME_HUMANS, humans);
@@ -118,10 +138,22 @@ pub fn session(cx: &mut Cx, edge: Option<usize>) -> Session {
         let here = slot <= machines;
         let id = if here && cx.rng.random() < 0.9 { cx.rng.randrange(1, 0x1_0000_0000) } else { 0 };
         cx.st.write32(record - 4, id);
+        // Its player's name, from the record's start, which a slot joined copies (0x00468fd5).
+        cx.st.write(record, format!("Player {slot}\0").as_bytes());
         cx.st.write32(record + RECORD_PLAYER, if here { slot } else { -1 });
         // The record's slot (its dword at 0x61c, which the reply check looks the slots up by,
         // 0x0046e95e), the setup's, as its player.
         cx.st.write32(record + RECORD_SLOT, if here { slot } else { 0 });
+    }
+    // The setup's slots (globals::mp_slot_words): by slot the DirectPlay id of a machine that
+    // joined, or none for a free one, then its flag of having joined, which a slot joined fills
+    // (0x00468f99..).
+    let slots = places(cx, "mp_slot_words");
+    for k in 0..8 {
+        let taken = k < machines && cx.rng.random() < 0.8;
+        let id = if taken { cx.rng.randrange(1, 0x1_0000_0000) } else { 0 };
+        cx.st.write32(slots + 4 * k, id);
+        cx.st.write32(slots + 0x20 + 4 * k, taken as i64);
     }
     let done = places(cx, "mp_turn_done");
     for k in 0..9 {
@@ -133,10 +165,14 @@ pub fn session(cx: &mut Cx, edge: Option<usize>) -> Session {
     cx.st.write32(places(cx, "mp_turn_player"), cx.rng.randrange(0, machines + 1));
     cx.st.write32(places(cx, "quit_game"), (cx.rng.random() < 0.03) as i64);
     cx.st.write(places(cx, "main_gui_open"), &[(cx.rng.random() < 0.5) as u8]);
+    // The diplomacy screen open or not, which an audience's handlers test (0x004777b0,
+    // 0x00477a89).
+    cx.st.write(places(cx, "diplomacy_form_is_open"), &[(cx.rng.random() < 0.25) as u8]);
     cx.st.write(places(cx, "turn_waiting"), &[(cx.rng.random() < 0.5) as u8]);
     cx.st.write32(game + GAME_TURN, cx.rng.choice(&[0, 1, 5, 100]));
-    // The preferences a game holds: those of the new game's setup or a save's, within the record's.
-    cx.st.write32(game + GAME_PREFERENCES, cx.rng.randrange(0, 330934272));
+    // The preferences a game holds: any of the preferences dialog's bits (limits.toml's
+    // game|preferences: bits 0 to 30, its table at 0x0066e480).
+    cx.st.write32(game + GAME_PREFERENCES, cx.rng.randrange(0, 0x8000_0000));
     let step = match cx.rng.randrange_to(4) {
         0 => cx.rng.choice(&[0, 1, 2]),
         _ => cx.rng.randrange(0, 0x1_0000),
@@ -153,6 +189,8 @@ fn object(cx: &mut Cx, s: &Session) -> R<()> {
     cx.st.write32(at + STEPS_SINCE_RESET, cx.rng.choice(&[0, 1, 2, 3, 4, 5, 100]));
     let clock = if cx.rng.random() < 0.3 { 0 } else { cx.rng.randrange(1, 0x1_0000_0000) };
     cx.st.write32(at + CLOCK_STARTED, clock);
+    // The game's clock in ms, which a pause adds the time since clock_started to (0x00478c92).
+    cx.st.write32(at + CLOCK, cx.rng.randrange(0, 0x1_0000_0000));
     cx.st.write32(at + MOST_IDLE_UNITS, cx.rng.randrange_to(60));
     cx.st.write32(at + MOST_CITIES, cx.rng.randrange_to(30));
     cx.st.write32(at + WEIGHED_STEP, if cx.rng.random() < 0.3 { s.step } else { s.step - 1 });
@@ -183,12 +221,25 @@ fn object(cx: &mut Cx, s: &Session) -> R<()> {
     cx.st.write(at + FOUGHT, &[(cx.rng.random() < 0.3) as u8]);
     cx.st.write32(at + GO_AT, now - cx.rng.randrange_to(10000));
     cx.st.write32(at + LATENCY_STEP, s.step - cx.rng.randrange_to(12));
-    cx.st.write32(at + UNKNOWN_2120, s.step - cx.rng.randrange_to(8));
+    cx.st.write32(at + ELIMINATION_STEP, s.step - cx.rng.randrange_to(8));
     cx.st.write32(at + END_TURN_STEP, s.step - cx.rng.randrange_to(6));
     cx.st.write(at + UNKNOWN_2128, &[(cx.rng.random() < 0.5) as u8]);
     cx.st.write(at + RESYNCHING, &[(cx.rng.random() < 0.05) as u8]);
     cx.st.write(at + FIGHTING, &[(cx.rng.random() < 0.05) as u8]);
     cx.st.write(at + ANIMATING, &[(cx.rng.random() < 0.05) as u8]);
+    // The audiences: the turns before each player may ask again (0x004778f6 sets 20), mostly
+    // none, and whether one is under way; no deferred popup waits, or one of a kind.
+    for p in 0..32 {
+        let wait = if cx.rng.random() < 0.8 { 0 } else { cx.rng.randrange(1, 21) };
+        cx.st.write32(at + AUDIENCE_WAIT + 4 * p, wait);
+    }
+    cx.st.write(at + IN_AUDIENCE, &[(cx.rng.random() < 0.3) as u8]);
+    let deferred = if cx.rng.random() < 0.6 { 0 } else { 1 << cx.rng.randrange_to(11) };
+    cx.st.write32(at + DEFERRED_POPUP, deferred);
+    // No AI asks this machine's person for a meeting (meetings.h's MpMeetings), and its pending
+    // deal is the start of an AI's turn's (pending_deal).
+    cx.st.write(at + MEETINGS, &[0u8; 0xc]);
+    pending_deal(cx)?;
     // The step's clock against the reading's: now and then past the steps' delay.
     cx.st.write32(at + STEP_BEGAN, now - cx.rng.choice(&[0, 30, 60, 600]));
     if cx.rng.random() < 0.5 {
@@ -202,7 +253,10 @@ fn object(cx: &mut Cx, s: &Session) -> R<()> {
 
 /// The wait dialog (globals::mp_wait_dialog), a window whose vtable's slots 0x08, 0x110 and 0x114
 /// its open and close call (0x0047db1c, 0x0047de72, 0x0047de7d): callbacks of the window's own
-/// conventions; and the player it waits for.
+/// conventions; its Drop Player button, whose refresh (0x124) and slot 0x08 its build calls
+/// (0x0047daa8, 0x0047dab2), and the button's pictures as the dialog's constructor leaves them,
+/// of no size, or as an earlier build cut them; and the player it waits for: -1 or a record's
+/// player (mp_check_replies' opens, 0x0046eaba..0x0046eaf9), which nothing bounds.
 fn wait_dialog(cx: &mut Cx) -> R<()> {
     let at = cx.places["mp_wait_dialog"];
     let mut slots = vec![0i64; 0x118 / 4];
@@ -211,8 +265,67 @@ fn wait_dialog(cx: &mut Cx) -> R<()> {
     }
     let vtable = civ3_gen_units::place(cx, &words(&slots))?;
     cx.st.write32(at, vtable);
-    cx.st.write32(at + WAIT_DIALOG_PLAYER, cx.rng.randrange(-1, 9));
+    write_table(cx, at + WAIT_DIALOG_DROP, &[(0x08, "thiscall0"), (0x124, "thiscall0")])?;
+    for k in 0..3 {
+        let (w, h) = if cx.rng.random() < 0.5 { (0, 0) } else { (0x66, 0x11) };
+        cx.st.write(at + WAIT_DIALOG_IMAGES + SPRITE_SIZE * k + SPRITE_WIDTH, &words(&[w, h]));
+    }
+    let player = match cx.rng.randrange_to(4) {
+        0 => -1,
+        1 => cx.rng.randrange(1, 9),
+        2 => cx.rng.randrange_to(32),
+        _ => cx.rng.randrange(-0x8000_0000, 0x8000_0000),
+    };
+    cx.st.write32(at + WAIT_DIALOG_PLAYER, player & 0xffff_ffff);
     Ok(())
+}
+
+/// An AI's pending deal (meetings.h's MpPendingDeal) as the start of an AI's turn leaves it
+/// (civ3/game/player_turn.cpp's, ai_diplomacy.cpp's): none, or a diplomacy message, its
+/// argument and the AI, its three flags and the deal's two lists, empty or of a few nodes.
+fn pending_deal(cx: &mut Cx) -> R<()> {
+    let at = cx.places["mp_object"] + PENDING_DEAL;
+    let open = cx.rng.random() < 0.7;
+    cx.st.write(at, &[open as u8, 0, 0, 0]);
+    let message = *cx.rng.choice_ref(&[-1, 0, 2, 0x18, 0x1a, 0x1d, 0x1e]);
+    let arg = cx.rng.choice(&[-1, 0, 1, 5, 100]);
+    let civ = cx.rng.randrange(1, 9);
+    cx.st.write(at + 4, &words(&[message, arg, civ]));
+    let flags: Vec<u8> = (0..3).map(|_| (cx.rng.random() < 0.5) as u8).collect();
+    cx.st.write(at + 0x10, &flags);
+    // The lists' vtable, of their one slot, a destructor that nothing here calls.
+    let vtable = civ3_gen_units::place(cx, &words(&[entry(cx, "thiscall0")]))?;
+    for list in [at + 0x14, at + 0x24] {
+        let n = cx.rng.choice(&[0, 0, 1, 2]);
+        let mut head = 0;
+        let mut nodes = Vec::new();
+        for _ in 0..n {
+            nodes.push(civ3_gen_units::place(cx, &words(&[0, 0, 0, 0, 0]))?);
+        }
+        for (i, node) in nodes.iter().enumerate() {
+            let next = nodes.get(i + 1).copied().unwrap_or(0);
+            cx.st.write32(node + 0xc, next);
+        }
+        if let Some(first) = nodes.first() {
+            head = *first;
+        }
+        let tail = nodes.last().copied().unwrap_or(0);
+        cx.st.write(list, &words(&[vtable, n, head, tail]));
+    }
+    Ok(())
+}
+
+/// A chat's text as its sender's popup gives it (0x00472410, MP_DIALOG's field): none to 0xff
+/// characters to its NUL, within the message's 0x100 bytes.
+fn chat_text(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let n = match edge {
+        Some(0) => 0,
+        Some(_) => 0xff,
+        None => cx.rng.choice(&[0, 1, 10, 0x40, 0xc7, 0xff]),
+    };
+    let mut text: Vec<u8> = (0..n).map(|_| cx.rng.randrange(0x20, 0x7f) as u8).collect();
+    text.push(0);
+    civ3_gen_units::place(cx, &text)
 }
 
 /// The players' side of the steps (MpPlayers): the gos come so far, the turn's players and
@@ -225,6 +338,13 @@ fn players(cx: &mut Cx, s: &Session) -> i64 {
     cx.st.write32(at + TURN_BEGUN, if cx.rng.random() < 0.3 { turn } else { cx.rng.randrange(-1, 10) });
     for k in 0..9 {
         cx.st.write(at + TURN_ENDED + k, &[(cx.rng.random() < 0.6) as u8]);
+    }
+    // The bytes past them that a turn's end of a player past 8 reads as its flag (0x004680ad:
+    // the sender's player, up to 31), the players' side's other fields and the network
+    // object's first: what the game left there.
+    for k in 9..32 {
+        let b = cx.rng.randrange_to(0x100) as u8;
+        cx.st.write(at + TURN_ENDED + k, &[b]);
     }
     at
 }
@@ -244,6 +364,10 @@ fn received(cx: &mut Cx, s: &Session) -> R<()> {
         messages.push(crate::net_received::received(cx, kind, &from)?);
     }
     cx.st.write32(cx.places["mp_local_id"], local_id);
+    // The main interface whose message log a chat goes to (message_log_add_chat): its refresh
+    // and its next slot.
+    write_table(cx, cx.places["main_gui"], &[(0x124, "thiscall0")])?;
+    cx.st.write32(cx.places["main_gui"] + GUI_NEXT_MESSAGE, cx.rng.randrange_to(12));
     crate::net_received::queue_received(cx, &messages)
 }
 
@@ -293,6 +417,27 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "mp-wait-dialog" => {
             int(cx.places["mp_wait_dialog"])
         }
+        "mp-pending-deal-object" => {
+            let s = session(cx, edge);
+            object(cx, &s)?;
+            cx.ctx.set(s);
+            int(cx.places["mp_object"])
+        }
+        "mp-chat-text" => int(chat_text(cx, edge)?),
+        // A go reply's step, draw and player as the poll hands them to mp_check_draws (0x00468f4b):
+        // the sender's step about the session's, a draw of the game's generator below 0x400 (the
+        // reply's low word of random_int, 0x00468dd0) or one of the step's kept, and the sender's
+        // player (net_received.rs's Sender: a record's, 1 to 8, or the screen player, 1 to 31).
+        "mp-draw-step" => {
+            let step = cx.ctx.get::<Session>().map_or(10, |s| s.step);
+            int((step + cx.rng.randrange(-2, 3)).max(0))
+        }
+        "mp-draw" => int(match edge {
+            Some(0) => 0,
+            Some(_) => 0x3ff,
+            None => cx.rng.randrange_to(0x400),
+        }),
+        "mp-draw-player" => int(if cx.rng.random() < 0.85 { cx.rng.randrange(1, 9) } else { cx.rng.randrange(1, 32) }),
         _ => panic!("net_poll: no kind {base}"),
     }
 }
@@ -304,6 +449,11 @@ pub fn module() -> Module {
         KindDecl::new("mp-game-poll", 3).guests(&[("thiscall0", None), ("thiscall3", None)]),
         KindDecl::new("mp-go-reply", 1),
         KindDecl::new("mp-wait-dialog", 1).guests(&[("thiscall0", None), ("thiscall3", None)]),
+        KindDecl::new("mp-pending-deal-object", 3).guests(&[("thiscall0", None), ("thiscall3", None)]),
+        KindDecl::new("mp-chat-text", 2),
+        KindDecl::new("mp-draw-step", 1),
+        KindDecl::new("mp-draw", 2),
+        KindDecl::new("mp-draw-player", 1),
     ];
     common::module("net_poll", kinds, |cx, k: &Kind, edge| {
         begin(cx, k);

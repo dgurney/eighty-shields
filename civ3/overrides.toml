@@ -280,6 +280,17 @@ str_go_received = { address = 0x00684ad4, size = 22 }
 # and the script key of a turn's begin in a network game.
 mp_wait_dialog = { address = 0x007cc748 }
 str_mp_turn_begin = { address = 0x00684b08, size = 14 }
+# The keys of an audience's popups (civ3/net/session_received.cpp).
+str_mp_diplocontact = { address = 0x00684d38, size = 16 }
+# The resynchronisation of a network game whose go replies' draws differ
+# (mp_check_draws): the host's save and the two machines' popups' keys.
+str_saves_resynch = { address = 0x00684af4, size = 18 }
+str_mp_resynch = { address = 0x00684c58, size = 11 }
+str_mp_client_resynch = { address = 0x00684c44, size = 18 }
+str_mp_diploreject = { address = 0x00684d28, size = 15 }
+str_mp_diploreject_twenty_turns = { address = 0x00684d6c, size = 28 }
+str_mp_diploreject_busy = { address = 0x00684d58, size = 20 }
+str_mp_diplo_busy = { address = 0x00684d48, size = 14 }
 # The in-game menu's script entries and its font size's key.
 str_gmenu_main = { address = 0x0072cdd0, size = 11 }
 str_gmenu_map = { address = 0x0072cddc, size = 10 }
@@ -1253,10 +1264,13 @@ str_confirm_diplomacy = { address = 0x00684b6c, size = 17 }
 str_no_diplomacy = { address = 0x00729cf4, size = 12 }
 # Whether a network game is paused, which a player's pause (kind 0x52)
 # toggles (0x00478e58): its clock stands meanwhile (0x00478c7a), the players'
-# panel says so (main_gui.cpp), and the poll holds no message (0x004690f3);
-# and the request a network game sends for an AI's audience (5 dwords).
+# panel says so (main_gui.cpp), and the poll holds no message (0x004690f3).
 mp_paused = { address = 0x0074d09d, size = 1 }
-mp_diplomacy_request = { address = 0x0074cfc4, size = 0x14 }
+# A popup that a network game shows later rather than at once, once the
+# screens are free (mp_city_events, 0x0046cf88): its kind's bit (the
+# disorder's report 0x80, the population limit's 0x100, ...) and four dwords
+# of what it shows (MpObject::deferred_popup, civ3/include/civ3/net/mp_object.h).
+mp_deferred_popup = { address = 0x0074cfc4, size = 0x14 }
 # The game's three radio button sprites, 0x2c bytes each: off, under the
 # mouse and chosen, as the diplomacy screen's expressions draw them.
 radio_button_sprites = { address = 0x00b3dd68, size = 0x84 }
@@ -7854,6 +7868,31 @@ level = "native"
 [mp_check_current_combat]
 address = 0x004697b0
 recompiled = true
+
+# A network game's tick of the main screen (civ3/ui/main_screen_view.cpp),
+# as input_tick's: the main screen's turn waiting and selected unit, the
+# blink's counts and the interface.
+[main_screen_mp_tick]
+address = 0x004dd740
+args = ["ecx=mp-main-screen"]
+globals = { map = "map-world", turn_waiting = "bool", current_unit = "gui-unit", "ui_defaults+0x90" = "span:0,4", input_blink_since = "perf-count", float_half = "image", main_gui = "refresh-table" }
+# The modal windows' count, which window_run_modal raises to 4 at most and
+# window_end_modal lowers to 0.
+evidence = { "g:ui_defaults+0x90" = [0x00605400, 0x00605500] }
+returns = "none"
+level = "native"
+
+# A player's upgrade of all its units of a type (civ3/net/session_received.cpp),
+# in the upgrade's world (main_screen_upgrade_all_units'): the screen player's
+# units of the commands' world.
+[player_upgrade_all]
+address = 0x0056af00
+args = ["ecx=upgrade-player", "command-type"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+states = 8192
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [message_log_add]
 address = 0x005540d0
@@ -23224,7 +23263,10 @@ globals = { multiplayer_state = "enum:7", "game+0x20" = "one-of:0,0x20000000", j
 heap = 0x3000
 level = "native"
 
-[screens_busy]
+# Whether no screen is open that a network game's popups and meetings wait
+# for (the diplomacy screen, the advisors' and the others', 0x0046bc0c..):
+# 1 where they are all closed, else 0.
+[screens_free]
 address = 0x0046bbf0
 recompiled = true
 
@@ -34264,24 +34306,38 @@ recompiled = true
 address = 0x0046cf40
 recompiled = true
 
+# What the game poll hands on once the screens are free (civ3/net/poll.cpp):
+# an AI's meeting asked of this machine's person, in the players' world of
+# the AIs' meetings (phase-trader's, city_turn.rs), and an AI's pending deal.
 [mp_hold_meetings]
 address = 0x0046bd40
-recompiled = true
+args = ["ecx=phase-meetings"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [mp_open_pending_diplomacy]
 address = 0x0046eb30
-recompiled = true
+args = ["ecx=mp-pending-deal-object"]
+globals = { multiplayer_state = "enum:7" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [mp_check_replies]
 address = 0x0046e900
 args = ["ecx=mp-poll-object"]
+globals = { text_labels = "label-table", str_civilopedia_description_box = "image" }
 returns = "al"
 level = "native"
 
+# The player it waits for is -1 or a record's player (mp_check_replies,
+# 0x0046eaba, 0x0046eadc, 0x0046eaf9), which nothing here bounds: any.
 [mp_wait_dialog_open]
 address = 0x0047db00
-args = ["ecx=mp-wait-dialog", "one-of:-1,1,2,3,4,5,6,7,8"]
-evidence = { s0 = [0x0046eaba, 0x0046eadc, 0x0046eaf9] }
+args = ["ecx=mp-wait-dialog", "int32"]
+globals = { text_labels = "label-table", str_civilopedia_description_box = "image" }
 returns = "none"
 level = "native"
 
@@ -34293,7 +34349,10 @@ level = "native"
 
 [mp_wait_dialog_build]
 address = 0x0047d940
-recompiled = true
+args = ["ecx=mp-wait-dialog"]
+globals = { text_labels = "label-table", str_civilopedia_description_box = "image" }
+returns = "none"
+level = "native"
 
 [mp_send_latency]
 address = 0x0046ebf0
@@ -34301,26 +34360,53 @@ args = ["ecx=mp-poll-object", "mp-go-reply"]
 returns = "none"
 level = "native"
 
+# A go reply's draw checked against the step's others (civ3/net/poll.cpp),
+# on the network object of the session's draws (mp-poll-object's) and a reply
+# of the session's: its step about the object's, its draw below 0x400 and its
+# record (mp-draw-*).
 [mp_check_draws]
 address = 0x0046f020
-recompiled = true
+args = ["ecx=mp-poll-object", "mp-draw-step", "mp-draw", "mp-draw-player"]
+globals = { multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_backslash = "image", str_saves_resynch = "image", str_mp_resynch = "image", str_mp_client_resynch = "image" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
+# The session's messages that the game poll acts on at once
+# (civ3/net/session_received.cpp): an audience and its reply, a pause, on the
+# network object (mp-poll-object) and a message of its kind (mp-received).
 [mp_audience_received]
 address = 0x00477740
-recompiled = true
+args = ["ecx=mp-poll-object", "mp-received:0x20"]
+globals = { multiplayer_state = "enum:7", diplomacy_form_is_open = "bool", "popup_vtable+0x170" = "callback:thiscall6", str_mp_diplocontact = "image" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [mp_audience_reply_received]
 address = 0x00477a30
-recompiled = true
+args = ["ecx=mp-poll-object", "mp-received:0x21"]
+globals = { multiplayer_state = "enum:7", diplomacy_form_is_open = "bool", "popup_vtable+0x170" = "callback:thiscall6", str_mp_diploreject = "image", str_mp_diploreject_twenty_turns = "image", str_mp_diploreject_busy = "image", str_mp_diplo_busy = "image" }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+returns = "none"
+level = "native"
 
 [mp_pause_received]
 address = 0x00478c60
-recompiled = true
+args = ["ecx=mp-poll-object", "mp-received:0x52"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", main_gui = "refresh-table", str_space = "image" }
+returns = "none"
+level = "native"
 
 
+# A chat's line of a network game, of the chat's text (mp-chat-text: its
+# sender's, to its NUL within the message's 0x100 bytes) and player.
 [message_log_add_chat]
 address = 0x00554050
-recompiled = true
+args = ["ecx=main-gui", "mp-chat-text", "int32"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [mp_handle_message]
 address = 0x0046f8b0

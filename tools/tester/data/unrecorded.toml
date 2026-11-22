@@ -597,6 +597,46 @@ evidence = [0x0046eaff]
 why = "the network game's wait dialog closed: the game poll (0x00468bc7, 0x0046900d) and mp_check_replies (0x0046eab5) close it where it is shown, in a network game; no session plays a network game"
 evidence = [0x00468bc7, 0x0046900d, 0x0046eab5]
 
+[mp_hold_meetings]
+why = "an AI's meeting asked of a network game's person: only the game poll calls it (0x00468c7d), in a network game that is no PBEM one; no session plays a network game"
+evidence = [0x00468c7d, 0x00499fe0]
+
+[mp_open_pending_diplomacy]
+why = "an AI's pending deal of a network game: the game poll (0x00468c84) and mp_city_events (0x0046db40) call it, in a network game; no session plays a network game"
+evidence = [0x00468c84, 0x0046db40, 0x00499fe0]
+
+[mp_check_draws]
+why = "a go reply's draw checked against the step's: only the game poll's case of kind 10 calls it (0x00468f4e), in a network game; no session plays a network game"
+evidence = [0x00468f4e, 0x00499fe0]
+
+[mp_wait_dialog_build]
+why = "the network game's wait dialog built: only mp_wait_dialog_open calls it (0x0047db0d); no session plays a network game"
+evidence = [0x0047db0d]
+
+[mp_audience_received]
+why = "an audience asked of a network game's person: only the game poll's case of kind 0x20 calls it (0x00469074); no session plays a network game"
+evidence = [0x00469074, 0x00499fe0]
+
+[mp_audience_reply_received]
+why = "an audience's answer in a network game: only the game poll's case of kind 0x21 calls it (0x00469081); no session plays a network game"
+evidence = [0x00469081, 0x00499fe0]
+
+[mp_pause_received]
+why = "a network game's pause: only the game poll's case of kind 0x52 calls it (0x0046908e); no session plays a network game"
+evidence = [0x0046908e, 0x00499fe0]
+
+[message_log_add_chat]
+why = "a network game's chat logged: only the game poll's case of kind 0x1f calls it (0x00469067); no session plays a network game"
+evidence = [0x00469067, 0x00499fe0]
+
+[main_screen_mp_tick]
+why = "a network game's tick of the main screen: only mp_play_animations calls it (0x0046bf45), which only the game poll calls; no session plays a network game"
+evidence = [0x0046bf45, 0x00499fe0]
+
+[player_upgrade_all]
+why = "a player's units of a type upgraded in a network game: the held messages' case of kind upgrade_all (0x0046fd69) and the main screen's upgrade of all of a type in a network game (0x0056ad30, which only mp_key_down calls) call it; no session plays a network game"
+evidence = [0x0046fd69, 0x0056ad30, 0x00499fe0]
+
 [net_queue_add]
 why = "a network game's message held until its step: only the game poll's default case calls it (0x00469112), on a received message; no session plays a network game"
 evidence = [0x00469112]

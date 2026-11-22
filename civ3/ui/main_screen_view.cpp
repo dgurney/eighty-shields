@@ -272,6 +272,35 @@ void main_screen_edge_scroll(rc::Cpu& c, MainScreen self) {
 // ended one released], the animations run and, as the turn waits with no
 // modal window, the map scrolled at its edges. The counter's frequency is a
 // local 8 below the entry esp, as the original's.
+namespace {
+
+// The selected unit's blink flipped and the main interface refreshed where
+// half a second of the performance counter has passed since its last flip
+// (input_tick_now, input_blink_since), the counter's frequency at
+// `frequency`.
+void blink_tick(rc::Cpu& c, uint32_t depth, uint32_t frequency, uint32_t main_gui) {
+	const auto i64 = [&](uint32_t a) { return static_cast<int64_t>(rc::rd32(c.mem, a) | uint64_t{rc::rd32(c.mem, a + 4)} << 32); };
+	const int64_t since = i64(globals::input_tick_now) - i64(globals::input_blink_since);
+	// The quotient and its compare on the x87's stack, as the original's
+	// fild, fdivp and fcomp leave it.
+	rc::fpush(c, static_cast<double>(since));
+	rc::fpush(c, static_cast<double>(i64(frequency)));
+	rc::farith(c, 1, FST(0), '/', false);
+	rc::fpop(c);
+	rc::fcom(c, FST(0), rc::ldf32(c.mem, globals::float_half));
+	rc::fpop(c);
+	if (!(c.fpu.sw & 0x0100)) {
+		virtual_at(c, depth, main_gui, Window::refresh);
+		const MainScreen screen = the_main_screen(c);
+		screen.blink() = screen.blink() == 0;
+		civ3::platform_at<platform::timer::counter>(c, depth, globals::input_blink_since);
+	}
+}
+
+bool modal_open(const rc::Cpu& c) { return rc::rd32(c.mem, globals::ui_defaults + window_state::modal_count) != 0; }
+
+} // namespace
+
 void input_tick(rc::Cpu& c) {
 	constexpr uint32_t depth = 0x14;
 	if (rc::rd32(c.mem, globals::no_game_running) || rc::rd32(c.mem, globals::quit_game)) return;
@@ -279,31 +308,24 @@ void input_tick(rc::Cpu& c) {
 	const uint32_t frequency = c.esp - 8;
 	civ3::platform_at<platform::timer::frequency>(c, depth, frequency);
 	civ3::platform_at<platform::timer::counter>(c, depth, globals::input_tick_now);
-	const auto waiting = [&] {
-		return rc::rd8(c.mem, globals::turn_waiting) &&
-		       !rc::rd32(c.mem, globals::ui_defaults + window_state::modal_count);
-	};
-	if (waiting() && !rc::rd32(c.mem, globals::current_unit)) {
-		const auto i64 = [&](uint32_t a) { return static_cast<int64_t>(rc::rd32(c.mem, a) | uint64_t{rc::rd32(c.mem, a + 4)} << 32); };
-		const int64_t since = i64(globals::input_tick_now) - i64(globals::input_blink_since);
-		// The quotient and its compare on the x87's stack, as the original's
-		// fild, fdivp and fcomp leave it.
-		rc::fpush(c, static_cast<double>(since));
-		rc::fpush(c, static_cast<double>(i64(frequency)));
-		rc::farith(c, 1, FST(0), '/', false);
-		rc::fpop(c);
-		rc::fcom(c, FST(0), rc::ldf32(c.mem, globals::float_half));
-		rc::fpop(c);
-		if (!(c.fpu.sw & 0x0100)) {
-			virtual_at(c, depth, globals::main_gui, Window::refresh);
-			const MainScreen screen = the_main_screen(c);
-			screen.blink() = screen.blink() == 0;
-			civ3::platform_at<platform::timer::counter>(c, depth, globals::input_blink_since);
-		}
-	}
+	const auto waiting = [&] { return rc::rd8(c.mem, globals::turn_waiting) && !modal_open(c); };
+	if (waiting() && !rc::rd32(c.mem, globals::current_unit)) blink_tick(c, depth, frequency, globals::main_gui);
 	call_at(c, depth, civ3_sound_stop);
 	method_at(c, depth, civ3_animator_run, globals::animator);
 	if (waiting()) direct_at<main_screen_edge_scroll>(c, depth - 4, the_main_screen(c));
+}
+
+void main_screen_mp_tick(rc::Cpu& c, MainScreen self) {
+	// The counter's frequency is a local 8 below the entry esp, as the
+	// original's (0x004dd743), the calls under it.
+	constexpr uint32_t depth = 0x18;
+	const uint32_t frequency = c.esp - 8;
+	civ3::platform_at<platform::timer::frequency>(c, depth, frequency);
+	civ3::platform_at<platform::timer::counter>(c, depth, globals::input_tick_now);
+	if (self.turn_waiting() && !self.current_unit() && !modal_open(c))
+		blink_tick(c, depth, frequency, self.addr + MainScreen::main_gui_at);
+	call_at(c, depth, civ3_sound_stop);
+	method_at(c, depth, civ3_animator_run, self.addr + MainScreen::animator_at);
 }
 
 void input_pause(rc::Cpu& c) { call_method(c, civ3_timer_reset, globals::input_timer); }
@@ -343,6 +365,7 @@ CIV3_ADAPTER(main_screen_reset_units, civ3::ui::main_screen_reset_units);
 CIV3_ADAPTER(main_screen_preferences, civ3::ui::main_screen_preferences);
 CIV3_ADAPTER(main_screen_edge_scroll, civ3::ui::main_screen_edge_scroll);
 CIV3_ADAPTER(input_tick, civ3::ui::input_tick);
+CIV3_ADAPTER(main_screen_mp_tick, civ3::ui::main_screen_mp_tick);
 CIV3_ADAPTER(input_pause, civ3::ui::input_pause);
 CIV3_ADAPTER(input_resume, civ3::ui::input_resume);
 CIV3_ADAPTER(main_screen_leave, civ3::ui::main_screen_leave);
