@@ -185,14 +185,23 @@ const NEW_GAME_FACTIONS: i64 = 0x10;
 const GRID_SLOTS: i64 = 0x114 / 4 + 1;
 const GRID_ON: i64 = 0x110;
 // The network game's player records (civ3/include/civ3/net/mp_player.h), nine of them, and their
-// fields that the start reads: the custom leader's texts, the gender, the civilization and the kind
-// of player (2 an AI, 3 a person, 4 the host).
+// fields that the start reads, from the global (each record's name, its id the dword before): the
+// custom leader's texts, the gender, the civilization and the kind of player (2 an AI, 3 a person, 4
+// a machine's).
 const MP_RECORDS: usize = 9;
 const MP_RECORD: usize = 0x63C;
 const MP_TEXTS: [usize; 5] = [0x000, 0x104, 0x208, 0x30C, 0x410];
 const MP_GENDER: usize = 0x514;
 const MP_CIV: usize = 0x628;
 const MP_KIND: usize = 0x630;
+// The rest that the start's caller reads (mp_setup_screen): the player, the slot, the byte at 0x638,
+// which the start copies to the player's 0x130c (the id before each record, written apart); and the
+// constructor's values (0x00495fa0) of the records past the machines' (9 to 32).
+const MP_SLOT: usize = 0x61C;
+const MP_UNKNOWN_628: usize = 0x624;
+const MP_PLAYER: usize = 0x62C;
+const MP_UNKNOWN_638: usize = 0x634;
+const MP_ALL_RECORDS: usize = 33;
 const WORLD_GUESTS: &[(&str, Option<i64>)] = &[("thiscall0", None), ("thiscall1", None), ("thiscall4", None), ("map_continent_count", None)];
 
 struct Scen {
@@ -486,7 +495,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
             cx.st.write_sparse(new_game + NEW_GAME_LEADER, &leader);
         }
     }
-    let starting = cx.ctx.function == "game_start_players";
+    let starting = matches!(cx.ctx.function.as_str(), "game_start_players" | "mp_start_players");
     // The barbarians and a civilization at least, as every scenario has (the install's files have 6
     // RACE records or more); for a start, as many as the flags' and capitals' world keeps whole
     // (gen-units' finds, unit_queries::CIVS), whose records the start's unlocks reach.
@@ -1038,7 +1047,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         }]));
     }
     let ncivs = cx.ctx.get::<Scen>().unwrap_or_else(|| panic!("a {base} argument needs a scen- world before it")).ncivs;
-    let starting = cx.ctx.function == "game_start_players";
+    let starting = matches!(cx.ctx.function.as_str(), "game_start_players" | "mp_start_players");
     let rng = &mut *cx.rng;
     let v = match base {
         "scen-count" => match edge {
@@ -1099,12 +1108,28 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         }
         "scen-colony" | "scen-city" | "scen-unit" => return record_value(cx, base, edge),
         "scen-mp-records" => {
-            let mut data = Sparse::new(MP_RECORD * MP_RECORDS);
+            let mut data = Sparse::new(MP_RECORD * MP_ALL_RECORDS - 4);
+            for i in MP_RECORDS..MP_ALL_RECORDS {
+                let at = MP_RECORD * i;
+                for off in MP_TEXTS {
+                    data.put(at + off, &[0; 0x104]);
+                }
+                put32(&mut data, (at + MP_SLOT) as i64, -1);
+                put32(&mut data, (at + MP_UNKNOWN_628) as i64, 2);
+                put32(&mut data, (at + MP_CIV) as i64, -1);
+                put32(&mut data, (at + MP_PLAYER) as i64, 1);
+                put32(&mut data, (at + MP_KIND) as i64, 0);
+            }
+            // The network game's start and its screen take the records as the setup's sort leaves them
+            // (mp_sort_player_records, before both): the machines' played slots (the AI, a person or a
+            // host) before the open ones.
+            let network = matches!(cx.ctx.function.as_str(), "mp_start_players" | "mp_setup_screen");
+            let mut open_seen = false;
             for i in 0..MP_RECORDS {
                 let at = MP_RECORD * i;
                 for off in MP_TEXTS {
                     let mut text = if rng.randrange_to(3) < 2 { Vec::new() } else { rng.choice(&NAMES).to_vec() };
-                    text.push(0);
+                    text.resize(0x104, 0);
                     data.put(at + off, &text);
                 }
                 put32(&mut data, (at + MP_GENDER) as i64, rng.choice(&[0, 0, 1, 2]));
@@ -1112,10 +1137,20 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 // where it has a start location, and uses anyway, is the setup screen's to resolve before; and
                 // so is none (-1) for an AI with a start location, which the start places and starts with
                 // RACE[-1] (game_start.cpp's chosen civilizations' pass, which tests only for any).
-                let kind = rng.choice(&[0, 2, 2, 3, 4]);
+                let mut kind = rng.choice(&[0, 2, 2, 3, 4]);
+                if network && i != 0 {
+                    if open_seen {
+                        kind = 0;
+                    }
+                    open_seen |= kind == 0;
+                }
                 let mut civs: Vec<i64> = (1..ncivs).collect();
                 let located = read32(cx.st, cx.places["map"] + MAP_START_TILES + 4 * i as i64) != M32;
-                if kind != 2 || !located {
+                // The network game's start and its screen take no played slot's none: the setup screen's draw
+                // makes a chosen civilization of 0 or less the random one on the AI's, a person's and a host's
+                // rows (mp_session_draw_settings, civ3/ui/mp_setup_draw.cpp), and the start would give the
+                // player RACE[-1].
+                if (kind != 2 || !located) && !(network && located && kind >= 2) {
                     civs.push(-1);
                 }
                 if i != 0 && kind == 2 && located {
@@ -1123,6 +1158,17 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 }
                 put32(&mut data, (at + MP_CIV) as i64, rng.choice(&civs));
                 put32(&mut data, (at + MP_KIND) as i64, kind);
+                // A person's or a host's record has its machine (another's id), and each machine's slot
+                // its own player, as the setup's reset and sort leave them (mp_session_reset, the sort's
+                // numbering, civ3/ui/mp_setup_session.cpp).
+                let id = if i != 0 && kind >= 3 { 0x4000_0000 + i as i64 } else { 0 };
+                if at >= 4 {
+                    put32(&mut data, (at - 4) as i64, id);
+                }
+                put32(&mut data, (at + MP_PLAYER) as i64, if i == 0 { 1 } else { i as i64 });
+                put32(&mut data, (at + MP_SLOT) as i64, if i != 0 && rng.random() < 0.7 { i as i64 } else { -1 });
+                put32(&mut data, (at + MP_UNKNOWN_628) as i64, 2);
+                data.put(at + MP_UNKNOWN_638, &[if id != 0 { rng.randrange(0, 2) as u8 } else { 0 }, 0, 0, 0]);
             }
             return Ok(Val::Bytes(data));
         }

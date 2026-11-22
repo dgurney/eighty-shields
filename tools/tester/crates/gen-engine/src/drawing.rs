@@ -27,7 +27,7 @@ pub const GUEST_NAMES: &[&str] = &[
     "drawing_palette_make", "drawing_palette_make_marked", "drawing_get_clip", "drawing_lut555", "drawing_lut565", "drawing_pixel8", "drawing_pixel16",
     "drawing_new_sprite", "drawing_destroy_sprite", "drawing_sprite_create", "drawing_get_scale", "drawing_set_rgb",
     "drawing_clip_rect", "drawing_stretch_rects", "drawing_fill_rect", "drawing_tint_rect", "drawing_shade_rect",
-    "drawing_free_palette_item", "drawing_text_out", "jgl_is_rgb565", "drawing_font_measure",
+    "drawing_free_palette_item", "drawing_text_out", "jgl_is_rgb565", "drawing_font_measure", "engine_pump",
 ];
 
 /// jgl's world.
@@ -338,10 +338,16 @@ pub fn world(cx: &mut Cx) -> R<World> {
     let fmt = place(cx, 8)?;
     cx.st.write(fmt, &words(&[16, 0]));
     let jgl = place(cx, 24)?;
-    let t = table(cx, &[
+    let mut slots = vec![
         (0x78, "drawing_new_palette"), (0x80, "drawing_new_sprite"), (0x88, "drawing_ok1"), (0x90, "drawing_ok1"), (0x94, "drawing_destroy_sprite"), (0x9C, "drawing_ok3"),
         (0xA0, "drawing_get_scale"), (0xB4, "jgl_is_rgb565"), (0xB8, "drawing_ok0"), (0xBC, "drawing_ok0"), (0xC0, "drawing_ok2"), (0xC4, "drawing_ok0"),
-    ])?;
+    ];
+    // The message pump's step (slot 0x128, pump_messages_step's: civ3/engine/message_pump.cpp), which the
+    // network game's start calls in its wait for the other machines (civ3/ui/mp_setup_start.cpp).
+    if cx.ctx.function == "mp_setup_screen" {
+        slots.push((0x128, "engine_pump"));
+    }
+    let t = table(cx, &slots)?;
     cx.st.write(jgl, &words(&[t, palette, sprite, fmt]));
     for name in ["palette_list_vtable", "palette_list_base_vtable"] {
         let free = entry(cx, "drawing_free_palette_item");

@@ -71,7 +71,7 @@ pub const TEXTS: &[Text] = &[
     Text { kind: 0x41, at: 0x34, len: 0x3c, why: "a unit's name, which mp_send_unit_name copies to its NUL (0x00474679..0x00474681) and 0x0046f8b0's case copies so into the unit's (0x004701a8..0x004701b0)" },
     Text { kind: 0x04, at: 0x30, len: 0x104, why: "a line of the staging screen's log, which its senders copy to its NUL (0x004919b6..0x004919c4, 0x00491d19..0x00491d27) and the setup's handler hands to mp_session_add_line (0x00490c89), whose copy stops at the NUL (0x0049147b..0x00491483)" },
     Text { kind: 0x4d, at: 0x30, len: 0x104, why: "the scenario's path, which lstrcpynA copies to its NUL (0x00493665) and the setup's handler passes as a path, scenario_load's folder (0x00490ecc, 0x00493972)" },
-    Text { kind: 0x6f, at: 0x30, len: 0x104, why: "the saved game's path, which mp_session_poll copies to its NUL (0x0048b9d1..0x0048b9de) and the setup's handler passes as a path to save_present_with_guid and load_game_dialog (0x004911fd, 0x0049120a)" },
+    Text { kind: 0x6f, at: 0x30, len: 0x104, why: "the saved game's path, which mp_session_poll and mp_setup_slot_chosen copy to its NUL (0x0048b9d1..0x0048b9de, 0x004854b7..0x004854c5) and the setup's handler passes as a path to save_present_with_guid and load_game_dialog (0x004911fd, 0x0049120a)" },
 ];
 
 /// A message of `kind` whose last byte its sender leaves unset and its receiver never reads

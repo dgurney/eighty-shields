@@ -347,7 +347,6 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x004daa70, "main_screen_issue_command", World, 2, true),
     (0x004cbc20, "civilopedia_show_entry", Loop, 2, true),
     (0x005541f0, "message_log_jump", Output, 0, true),
-    (0x00592d90, "load_game_dialog", Loop, 1, false),
     (0x004ecbd0, "main_screen_cities_popup", Loop, 0, true),
     (0x0056c7f0, "game_menu_show", Loop, 0, true),
     (0x004ded80, "main_screen_m_key", World, 0, true),
@@ -763,7 +762,27 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     // GameSpy's staging room's run (0x00497dc0, unreachable): the original main menu's for the
     // lobby's results 1 and 3, which the lobby's stub never gives.
     (0x00497dc0, "gamespy_staging_run", Host, 1, true),
+    // The join's connects of the setup screen's set-up (mp_session_set_up), which open DirectPlay's
+    // session by its address or its name: whether it joined (al).
+    (0x0047aea0, "mp_connect_direct", Host, 2, true),
+    (0x0047afa0, "mp_joining_run_address", Host, 2, true),
+    // This machine's name in DirectPlay's session, which the leader's names and the start set through
+    // the peer's COM object.
+    (0x0049a850, "mp_set_player_name", Host, 1, false),
+    // The setup screen's chat, which the Enter key sends: its message to every machine through
+    // DirectPlay.
+    (0x00492c10, "mp_session_send_chat", Host, 0, true),
+    // A line added to the setup screen's log, which its scroll bar's range and place follow: the call
+    // log has the line and its colour.
+    (0x00491460, "mp_session_add_line", Output, 2, true),
+    // The new multiplayer game's players (civ3/ui/mp_setup_start.cpp), which the start calls after the
+    // map's generation (whose stubs make none of its draws) and tested apart: it resets the game and
+    // gives the played records' players their civilizations, starts and colours.
+    (0x005a1b20, "mp_start_players", World, 0, false),
     (0x00626ec0, "gamespy_qr_shutdown", Host, 1, false),
+    // GameSpy's peer shut down as the setup screen's run ends (mp_session_run), which closes its sockets
+    // (WinSock's) where the lobby made one.
+    (0x00622840, "gamespy_peer_shutdown", Host, 1, false),
     (0x006026e0, "form_blit_rect", Output, 1, true),
     (0x0062c810, "menu_bar_hover", Output, 2, true),
     // The controls' constructors, whose callers (other controls' and screens'
@@ -1761,7 +1780,7 @@ fn late_4(t: &mut Tables) {
         (0x00490400, "mp_session_handle", World, 1, true),
         (0x005d16f0, "map_generate_world", World, 2, true),
         (0x005d1840, "map_set_up_scenario", World, 2, true),
-        (0x00494220, "mp_records_compact", World, 0, false),
+        (0x00494220, "mp_sort_player_records", World, 0, false),
         (0x00495b00, "mp_departures_handle", Host, 0, false),
         (0x0047b480, "mp_message_return", Host, 1, false),
         (0x0049b290, "mp_layer_send", Host, 1, false),
@@ -1803,8 +1822,17 @@ fn late_4(t: &mut Tables) {
     // mp_poll's world does not hold: their own tests take them.
     t.stub(0x00467d50, "mp_host_poll", World);
     t.game("mp_host_poll", g(0, l(&["ret"])).this().game());
+    // The game poll's messages (0x00468b70): as the game's start waits for the other machines
+    // (civ3/ui/mp_setup_start.cpp), each round brings a go, as its handler takes it: a client's to
+    // the host, which counts it in the players' state (0x00468d57's call of 0x00467f00, its first
+    // dword's increment at 0x00467f13), and the host's to a client, which starts its game (the
+    // network object's running, 0x00468d67). The stub does both at once: the count as all eight
+    // machines' gos leave it, at least the wait's (the hosts less one, at most seven), so both waits
+    // end on the first round. It stores the count rather than adding to it, since mp_poll's world,
+    // which calls it too, holds no players' state.
     t.stub(0x00468b70, "mp_game_poll", World);
-    t.game("mp_game_poll", g(0, l(&["ret"])).this().game());
+    t.game("mp_game_poll", g(0, l(&[&format!("mov dword ptr [{:#x}], 8", civ3_gen::harness::game_place(0x0074af34)),
+        "mov byte ptr [ecx+0x38], 1", "ret"])).this().game());
     // What the game poll hands the messages and the step to (civ3/net/poll.cpp): their own tests take them.
     for (addr, name, why, n) in NET_POLL_STUBS {
         t.stub(*addr, name, *why);
@@ -1893,6 +1921,14 @@ fn late_4(t: &mut Tables) {
     t.stub(0x00626830, "pump_frame", Host);
     t.game("pump_frame", g(0, rl(&["push edx", &format!("mov edx, dword ptr [{PUMP_CLEARS:#x}]"), "test edx, edx",
         "jz 1f", "mov byte ptr [edx], 0", "1:", "pop edx", "ret"])).game());
+    // The load dialog (civ3/game/save_dialogs.cpp), a modal loop: whether a game was chosen (the queue's,
+    // answers.rs), and the chosen file's path where its caller gives a buffer for it, as the setup
+    // screen's choice of a saved game does (mp_setup_slot_chosen, 0x004852a6): a name where a game was
+    // chosen, else none (0x004852ed reads its first byte).
+    t.stub(0x00592d90, "load_game_dialog", Loop);
+    t.game("load_game_dialog", g(1, cat(&[&RESULT, &l(&["push edx", "mov edx, dword ptr [esp+8]", "test edx, edx", "jz 1f",
+        "mov byte ptr [edx], 0", "test eax, eax", "jz 1f", "mov byte ptr [edx], 0x53", "mov byte ptr [edx+1], 0", "1:",
+        "pop edx", "ret"])])).game());
     // A map message's place on the screen, which gives its rectangle (its 0x28) as the message's own code
     // does at both its returns (0x004d7e07, 0x004d7e96).
     t.stub(0x004d7dc0, "map_message_rect", Output);

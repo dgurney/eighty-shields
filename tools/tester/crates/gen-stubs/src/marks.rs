@@ -498,6 +498,12 @@ pub mod list_rows {
     // read the queue's rows again after each change of it (city_form_key_down's Shift+Delete).
     pub const ROWS_MARK: i64 = DATA + 0x60;
     pub const ROWS_MAGIC: i64 = 0x524F_5753;
+    // Where it holds PICKS_MAGIC instead, picker_add's stub adds a row to a picker's drop list as the function
+    // does (civ3/ui/picker.cpp, list_box_add's name_list_add): a node of the stubs' heap with the row's id,
+    // appended to the circle of the rows (the list part's name list, at its 0xc0) and counted, or none and 4
+    // where the heap has no room (answers.rs's list_box_add). The setup screen's fill of the civilizations
+    // walks the rows it added for random's (mp_session_fill_civs, 0x0048f754).
+    pub const PICKS_MAGIC: i64 = 0x5049_434B;
 }
 
 pub mod spaceship {

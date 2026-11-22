@@ -28,7 +28,6 @@ civ3/overrides.toml	advisor_words_delete:s0	one-of:0,1
 civ3/overrides.toml	advisors_button:s0	one-of:-2,-1,0
 civ3/overrides.toml	advisors_delete:s0	one-of:0,1
 civ3/overrides.toml	advisors_draw:g:science_advisor_page	only-of:0,1,2,3
-civ3/overrides.toml	advisors_draw:g:screen_player	one-of:1,2
 civ3/overrides.toml	advisors_free_art:g:hovered_window	only-of:0
 civ3/overrides.toml	advisors_free_art:g:hovered_window2	only-of:0
 civ3/overrides.toml	advisors_free_art:g:timer_selected	only-of:0
@@ -3608,19 +3607,16 @@ civ3/overrides.toml	sound_wave_device_initialize:s0	only-of:0x10010
 civ3/overrides.toml	sound_wave_device_initialize:s1	only-of:2
 civ3/overrides.toml	spaceship_screen_button:g:multiplayer_state	enum:7
 civ3/overrides.toml	spaceship_screen_button:g:screen_height	only-of:768,1024
-civ3/overrides.toml	spaceship_screen_button:g:screen_player	only-of:1,2
 civ3/overrides.toml	spaceship_screen_button:g:screen_width	only-of:1024,1280
 civ3/overrides.toml	spaceship_screen_button:s0	only-of:0xfc,0xfd,0xfe,0,5
 civ3/overrides.toml	spaceship_screen_click:g:multiplayer_state	only-of:0,0,0,4,5
 civ3/overrides.toml	spaceship_screen_click:g:screen_height	only-of:768,1024
-civ3/overrides.toml	spaceship_screen_click:g:screen_player	only-of:1,2
 civ3/overrides.toml	spaceship_screen_click:g:screen_width	only-of:1024,1280
 civ3/overrides.toml	spaceship_screen_click:s0	span:0,8
 civ3/overrides.toml	spaceship_screen_click:s1	span:0,8
 civ3/overrides.toml	spaceship_screen_delete:s0	only-of:0,1
 civ3/overrides.toml	spaceship_screen_draw:g:multiplayer_state	enum:7
 civ3/overrides.toml	spaceship_screen_draw:g:screen_height	only-of:768,1024
-civ3/overrides.toml	spaceship_screen_draw:g:screen_player	only-of:1,2
 civ3/overrides.toml	spaceship_screen_draw:g:screen_width	only-of:1024,1280
 civ3/overrides.toml	spaceship_screen_fill:g:screen_player	only-of:1,2
 civ3/overrides.toml	spaceship_screen_key:s0	only-of:0
@@ -3637,7 +3633,6 @@ civ3/overrides.toml	spaceship_screen_open_page:s0	only-of:0
 civ3/overrides.toml	spaceship_screen_part_delete:s0	only-of:0,1
 civ3/overrides.toml	spaceship_screen_parts_popup:g:multiplayer_state	enum:7
 civ3/overrides.toml	spaceship_screen_parts_popup:g:screen_height	only-of:768,1024
-civ3/overrides.toml	spaceship_screen_parts_popup:g:screen_player	only-of:1,2
 civ3/overrides.toml	spaceship_screen_parts_popup:g:screen_width	only-of:1024,1280
 civ3/overrides.toml	spaceship_screen_right_click:s0	span:0,8
 civ3/overrides.toml	spaceship_screen_right_click:s1	span:0,8
@@ -4573,16 +4568,12 @@ civ3/overrides.toml	wonder_movie_mouse_move:g:game+0x20	one-of:0,0x80000
 civ3/overrides.toml	wonder_movie_mouse_move:g:game_setup_unknown_1a72	one-of:0,0,1
 civ3/overrides.toml	wonder_movie_play:g:game_setup_unknown_1a72	one-of:0,0,1
 civ3/overrides.toml	wonder_splash_draw:g:multiplayer_state	enum:7
-civ3/overrides.toml	wonder_splash_draw:g:screen_player	only-of:1,2
 civ3/overrides.toml	wonders_screen_button:s0	only-of:-2,-1,4
 civ3/overrides.toml	wonders_screen_delete:s0	only-of:0,1
 civ3/overrides.toml	wonders_screen_draw:g:multiplayer_state	enum:7
-civ3/overrides.toml	wonders_screen_draw:g:screen_player	only-of:1,2
 civ3/overrides.toml	wonders_screen_draw_row:g:multiplayer_state	enum:7
-civ3/overrides.toml	wonders_screen_draw_row:g:screen_player	only-of:1,2
 civ3/overrides.toml	wonders_screen_draw_row:s2	only-of:0,1
 civ3/overrides.toml	wonders_screen_fill:g:multiplayer_state	enum:7
-civ3/overrides.toml	wonders_screen_fill:g:screen_player	only-of:1,2
 civ3/overrides.toml	wonders_screen_key:s0	only-of:0
 civ3/overrides.toml	wonders_screen_key:s1	only-of:0x1b,0xd,0x41,0x6f,0x70,0x75,0x76,0x77,0x7b,0x7c
 civ3/overrides.toml	wonders_screen_mouse_move:g:game+0x20	only-of:0,0x80000
@@ -4946,7 +4937,6 @@ tools/tester/data/limits.toml	g:scenario_human_leader	lo=-1 hi=2147483646
 tools/tester/data/limits.toml	g:scenario_leader_count	lo=0 hi=2147483647
 tools/tester/data/limits.toml	g:scenario_road_movement_rate	lo=1 hi=1000
 tools/tester/data/limits.toml	g:screen_height	lo=768 hi=8192
-tools/tester/data/limits.toml	g:screen_player	lo=1 hi=31
 tools/tester/data/limits.toml	g:screen_width	lo=1024 hi=8192
 tools/tester/data/limits.toml	g:sprite_temporary_destructed	values=0,1
 tools/tester/data/limits.toml	g:tutorial_on	values=0,1

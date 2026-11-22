@@ -1609,3 +1609,69 @@ evidence = [0x00477ccb, 0x00477d37, 0x0046fb75, 0x00468cf2, 0x00495229, 0x00495a
 [diplomacy_form_clear_deal]
 why = "clears the diplomacy screen's table: only the handler of a received clearing (0x004780f0, kind 0x5e of 0x0046f8b0) calls it, a network game's; no session plays a network game"
 evidence = [0x004780fe, 0x0047040c, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+# The multiplayer setup screen and the start of its game (#283).
+
+[mp_session_delete]
+why = "the setup screen's deleting destructor, slot 0 of its vtable (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x004961d6, 0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412, 0x00667540]
+
+[mp_session_delete_from_surface]
+why = "the setup screen's deleting destructor from its surface, slot 0 of the surface's vtable (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412, 0x00667534]
+
+[mp_session_player_limit]
+why = "the players' count the setup screen allows, which its draws, clicks and checks ask (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x00484f55, 0x0048daf5, 0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412]
+
+[mp_player_record_swap]
+why = "the swap of two players' records, which only the setup's sort calls (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x0049432a, 0x004943f3, 0x004944e3, 0x00494556, 0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412]
+
+[mp_session_draw_numbers]
+why = "the setup screen's rows' numbers, which its draw draws (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x0048755a, 0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412]
+
+[mp_session_wheel]
+why = "the setup screen's mouse wheel, a slot of its vtable (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412, 0x006675a4]
+
+[mp_session_rules_hit]
+why = "the setup screen's rules' place under the mouse, which its moves and clicks ask (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x0048cf2a, 0x0048f44f, 0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412]
+
+[mp_session_scrolled]
+why = "the setup screen's scroll bars' callback (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412, 0x00667628]
+
+[mp_session_key_down]
+why = "the setup screen's keys, a slot of its vtable (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412, 0x006675cc]
+
+[mp_session_right_up]
+why = "the setup screen's right clicks, a slot of its vtable (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412, 0x006675c0]
+
+[mp_session_command]
+why = "the setup screen's buttons' commands, a slot of its vtable (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412, 0x00667614]
+
+[mp_session_fit_world_size]
+why = "Launch's fit of the world's size to the players (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x0048cc0a, 0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412]
+
+[mp_session_take_loaded_players]
+why = "a loaded game's players taken by the setup screen (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x00485645, 0x0048fcdc, 0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412]
+
+[mp_session_draw_settings]
+why = "the settings the setup screen draws as texts (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x00486a53, 0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412]
+
+[mp_setup_screen]
+why = "the start of a multiplayer game from its setup, which the main menu's multiplayer game calls after the setup screen's run (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x0054fe49, 0x0054ffce, 0x005502ee, 0x0055001c, 0x00550412]
+
+[mp_start_players]
+why = "the players' start of a new multiplayer game, which only mp_setup_screen calls (civ3/ui/mp_setup_*.cpp): the setup screen opens only from the main menu's multiplayer game (its reset at 0x0054fe49 and runs at 0x0054ffce and 0x005502ee, the start at 0x0055001c and 0x00550412), and the screen's own code reaches the rest; no session plays a network game, and no session's hotseat or e-mail game takes this path (their start is mp_setup_start_game's, 0x0048dde0)"
+evidence = [0x00494adf, 0x0054fe49, 0x0054ffce, 0x0055001c, 0x005502ee, 0x00550412]

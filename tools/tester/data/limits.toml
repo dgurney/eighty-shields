@@ -1705,9 +1705,10 @@ evidence = [0x005882e0, 0x00585bc0]
 why = "the player's preferences: the preferences dialog (0x005882e0) sets or clears each of its checkboxes' bits, a single bit each from its table at 0x0066e480, which between them are bits 0 to 30 (0x7fffffff); conquests.ini keeps them, and the new game's setup or's them in (prefs_read_setup, 0x00585bc0)"
 
 ["g:screen_player"]
-lo = 1
+lo = 0
 hi = 31
-why = "the main screen's player (the main screen's 0x4dbc): the person's, player 1 of a single-player game, where the load moves the human first (scenario_load_sequence, 0x0059ab50, with scenario_swap_players, 0x00599cf0), any of the people of a hot seat, PBEM or network game, as game|human_players' bits are"
+evidence = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200]
+why = "the main screen's player (the main screen's 0x4dbc): the person's, player 1 of a single-player game, where the load moves the human first (scenario_load_sequence, 0x0059ab50, with scenario_swap_players, 0x00599cf0), any of the people of a hot seat, PBEM or network game, as game|human_players' bits are; or 0, which the multiplayer start (mp_setup_screen) stores at 0x00494ab3 where mp_reset's flag (0x0074af7c, set at 0x00468330 for every multiplayer setup) is on and no record of 1 to 8 has this machine's id: a saved game without a scenario's human leaders moves each record with a machine to its player's index (0x00494530), past 8 where this machine's number was set above 8 (the setup screen's number, 0x0048d200, takes any player in the game); seen in a hot seat load of an 11-civilization game with this machine as player 11"
 
 ["g:game+0x50"]
 lo = 0
@@ -7693,3 +7694,101 @@ lo = -2147483648
 hi = 2147483647
 evidence = [0x00484ea5, 0x00484eaf, 0x00485109, 0x0048570c, 0x0046848f]
 why = "the setup's kind of turn limit [guess]: a dword of the staging screen's (mp_session's 0x41ac, 0x00484ea5) that the lobby copies unchecked (0x00484eaf), or a register of the setup's (0x00485109, 0x0048570c); the reset compares it with 2 alone (0x0046848f)"
+
+# The multiplayer setup screen (#283), whose inputs the hotseat and e-mail
+# sessions give only a few values of.
+["g:scenario_leaders"]
+lo = 0
+hi = 2147483647
+evidence = [0x00595b80, 0x0059bee0]
+why = "the scenario's LEAD array: null where the file has no LEAD records, else the array of their count that the reader resizes to (scenario_read_leaders, 0x00595b80; scenario_resize_leaders, 0x0059bee0; civ3/game/biq/sections.cpp)"
+
+["g:scenario_civilizations"]
+lo = 0
+hi = 2147483647
+evidence = [0x005961f0, 0x0059c150]
+why = "the scenario's RACE array: the array of the file's count of RACE records that the reader resizes to (scenario_read_civilizations, 0x005961f0; scenario_resize_civilizations, 0x0059c150), null before a scenario is read"
+
+["g:scenario_difficulties"]
+lo = 0
+hi = 2147483647
+evidence = [0x005952c0, 0x0059ba50]
+why = "the scenario's DIFF array: the array of the file's count of DIFF records that the reader resizes to (scenario_read_difficulties, 0x005952c0; scenario_resize_difficulties, 0x0059ba50), null before a scenario is read"
+
+["g:scenario_world_sizes"]
+lo = 0
+hi = 2147483647
+evidence = [0x00596fd0, 0x0059c590]
+why = "the scenario's WSIZ array: the array of the file's count of WSIZ records that the reader resizes to (scenario_read_world_sizes, 0x00596fd0; scenario_resize_world_sizes, 0x0059c590), null before a scenario is read"
+
+["g:mp_setup"]
+lo = 0
+hi = 4
+evidence = [0x004848a0, 0x0047f3e0, 0x00486724]
+why = "the setup's game type (its first dword, globals::mp_game_type): the lobby's choices (0 to 2, mp_lobby_run, 0x0047f3e0) and the main menu's hotseat and e-mail games (3 and 4), which mp_game_type_reset (0x004848a0) and the setup screen's run (0x00486724) keep"
+
+["g:game_setup+0x4"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x00594290, 0x004868a3]
+why = "a GAME record's dword, which the scenario's loader takes from the file unchecked (scenario_load_file, 0x00594290) and the setup screen's run tests against 0 (0x004868a3)"
+
+["kind:mp-screen-x"]
+lo = 0
+hi = 1023
+evidence = [0x00486797, 0x0048d200]
+why = "a click's x on the setup screen, which its run makes 0x400 wide (window_create at 0x00486797) and its clicks take relative to it (mp_session_right_up, 0x0048d200)"
+
+["kind:mp-screen-y"]
+lo = 0
+hi = 767
+evidence = [0x00486797, 0x0048d200]
+why = "a click's y on the setup screen, which its run makes 0x300 high (window_create at 0x00486797) and its clicks take relative to it (mp_session_right_up, 0x0048d200)"
+
+["mp_session_check_exit:s0"]
+lo = 0
+hi = 1
+evidence = [0x0048cb00]
+why = "a bool that Launch's checks pass (mp_session_left_up, 0x0048cb00)"
+
+["mp_session_check_ready:s0"]
+lo = 0
+hi = 1
+evidence = [0x0048cb13]
+why = "a bool that Launch's checks pass (mp_session_left_up, 0x0048cb13)"
+
+["mp_session_fill_players:s0"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x0048508b, 0x0048b2a2, 0x0048fd3f]
+why = "an argument the fill does not read (0x0048b340's code), which its callers pass as they please (0x0048508b, 0x0048b2a2, 0x0048fd3f)"
+
+["mp_session_mouse_leave:s0"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x006675b0]
+why = "an argument of the screen's vtable's slot (0x006675b0) that the function does not read (0x0048f210's code)"
+
+["mp_session_mouse_leave:s1"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x006675b0]
+why = "an argument of the screen's vtable's slot (0x006675b0) that the function does not read (0x0048f210's code)"
+
+["mp_session_name_leader:s0"]
+lo = 0
+hi = 8
+evidence = [0x0048bf41, 0x004901ea]
+why = "a record of the setup's (0 to 8): this machine's (the left click, 0x0048bf41) or a slot's (the settings' change, 0x004901ea)"
+
+["mp_session_settings_changed:s0"]
+lo = 0
+hi = 26
+evidence = [0x00484ddd]
+why = "the id of one of the screen's 27 pickers (mp_setup_slot_chosen, 0x00484ddd, the slot's own id as the set-up gives it)"
+
+["mp_session_take_leader:s0"]
+lo = 1
+hi = 8
+evidence = [0x004901bc]
+why = "a machine's record (1 to 8), as the settings' change passes it (0x004901bc)"

@@ -324,7 +324,7 @@ pub fn hut_defaults(ph: &mut Phase) -> GenResult {
     // The players in the game: the barbarians and a civilization at least, as every game has them (the phase world's
     // rule), which a hut's mercenaries divide the game's cities among (player_hut_outcome, 0x0055ba17: by the others);
     // but none in a game that its start has yet to put them in, after the reset (game_start.cpp's start_players).
-    let starting = cx.ctx.function == "game_start_players";
+    let starting = matches!(cx.ctx.function.as_str(), "game_start_players" | "mp_start_players");
     if let Some(bits) = written32(cx, game + GAME_PLAYERS).map(|b| b & M32).filter(|b| !starting && (b.count_ones() < 2 || b & 1 == 0)) {
         // A civilization of a player that has a race: one with none plays in no game (player_start's slot no one plays),
         // nor the phase's player, whose slot a start may leave out (city_turn's start-race).

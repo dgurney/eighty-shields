@@ -30,6 +30,16 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the fix-ups of a negative remainder of the ring's indices (`and 0x800000ff`, `jns`): the indices are a ring's start and count, which the ring keeps within 0 to 255 and 0 to 256 (the science advisor's pushes and pops, player.cpp, and the handler's own count from 0, 0x004770be), and the goals message's ring is the sender's copy of a player's (mp_send_goals, 0x00471790); their sums stay below 0x80000000",
     },
     Unreachable {
+        name: "mp_session_name_leader",
+        blocks: &[0x0048E790, 0x0048E794, 0x0048E79B, 0x0048E7A5, 0x0048E7B0, 0x0048E7BF, 0x0048E7C1, 0x0048E81A, 0x0048E85E,
+            0x0048E862, 0x0048E869, 0x0048E873, 0x0048E87E, 0x0048E88D, 0x0048E88F, 0x0048E8E3, 0x0048E927, 0x0048E92B,
+            0x0048E932, 0x0048E93C, 0x0048E947, 0x0048E956, 0x0048E958, 0x0048E9B2, 0x0048E9F6, 0x0048E9FA, 0x0048EA01,
+            0x0048EA0B, 0x0048EA16, 0x0048EA25, 0x0048EA27, 0x0048EA84, 0x0048EAC8, 0x0048EACC, 0x0048EAD3, 0x0048EADD,
+            0x0048EAE8, 0x0048EAF7, 0x0048EAF9, 0x0048EB49, 0x0048EB97, 0x0048EB9B, 0x0048EBA2, 0x0048EBAC, 0x0048EBB7,
+            0x0048EBC6, 0x0048EBC8, 0x0048EC00],
+        reason: "each of the six names' default's branch for a null field: the original tests the address of the record's field it takes the default from (lea eax, [ebx+0x90f918], then test eax, eax at 0x0048e73c, and so at 0x0048e800, 0x0048e8cb, 0x0048e994, 0x0048ea66 and 0x0048eb35), an address inside the records' global (mp_player_records, 0x0090f60c, after each record's id) that is never 0, so its branch (from 0x0048e790, 0x0048e85e, 0x0048e927, 0x0048e9f6, 0x0048eac8 and 0x0048eb97) never runs",
+    },
+    Unreachable {
         name: "biq_government_delete",
         blocks: &[0x0040349B, 0x004034B1, 0x004034BA],
         reason: "a single record's delete: the one caller is the array's resize (0x0059be6a), which passes 3 (0x0059be68), an array; the governments are only that array (the resize's vector constructor, 0x0059beb5, the record's one constructor call)",

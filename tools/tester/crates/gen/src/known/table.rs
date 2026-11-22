@@ -734,6 +734,21 @@ pub static KNOWN: &[Known] = &[
         allow: Allow { kinds: 0x3, when: &[Ran { all: &[0x5a086f], none: &[], starts: &[] }, Ran { all: &[0x5a0b9b], none: &[], starts: &[] }], ..NONE },
         states: Count::Recorded(18),
     },
+    Known {
+        pattern: "^override mp_session_draw(_settings)? \\| civ3_mp_session_draw(_settings)? against ",
+        reason: "the settings drawn as texts (mp_session_draw_settings, which the setup screen's draw calls) of a new network game's row of a host not this machine's own and not ready (0x00489a97) or of the AI (0x00489e0a), without a scenario's human leaders (0x00489aad and 0x00489ab6, 0x00489e11 and 0x00489e1a; a game-wide test, so no row of the call takes the leaders' branch): the original compares its local at esp+0x18 with -1 (0x00489b18, 0x00489e78) to draw the \"none\" label, and only the leaders' branch sets it (0x00489ac1, 0x00489c1a, 0x00489e25), so it is what the stack held; the rewrite takes the record's civilization (docs/re/departures.md, \"The setup screen's civilization without leaders\"); only the row's text in the call log and the screen's text (0x72f30) can change",
+        allow: Allow {
+            ranges: &[Range { base: Base::Reg("ecx"), offset: 0x72f30, size: 0x104 }],
+            stub_traces: true,
+            when: &[
+                Ran { all: &[0x489b18], none: &[0x489ac1, 0x489c1a, 0x489e25], starts: &[] },
+                Ran { all: &[0x489e78], none: &[0x489ac1, 0x489c1a, 0x489e25], starts: &[] },
+            ],
+            known_fill: true,
+            ..NONE
+        },
+        states: Count::Unset { recorded: 9, why: "0x00489b18 and 0x00489e78 compare a local nothing set, whose leftover can equal -1 where the record's civilization is -1, or differ from it where it is not" },
+    },
 ];
 
 /// The known differences that hold besides a test's own entry, each where its conditions hold: the bytes of an object

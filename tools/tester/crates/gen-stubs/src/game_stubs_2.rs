@@ -9,7 +9,21 @@ use crate::why::Why::*;
 
 fn game_stubs_2_0(t: &mut Tables) {
     t.game("picker_set_parent", g(1, rl(&["ret 4"])).this().game());
-    t.game("picker_add", g(2, rl(&["ret 8"])).this().game());
+    // A choice added: in a marked world's drop lists (marks::list_rows's PICKS_MAGIC) a row, a node whose id
+    // (0x04) the walks read, linked after the last (its next at 0x0c and prev at 0x10, the circle's), and the
+    // count (0x10) grown; a picker of a popup (flags 4) adds to its popup instead, which no walk reads.
+    let rows = "lea esi, [ecx+esi+0x2e7c]"; // the drop list (0x2db8), its vbptr (4), the part's rows (0xc0)
+    t.game("picker_add", g(2, cat(&[&l(&[&format!("cmp dword ptr [{:#x}], {:#x}", list_rows::ROWS_MARK, list_rows::PICKS_MAGIC),
+        "jne 69f", "test byte ptr [ecx+5], 4", "jnz 69f", "push ebx", "push esi",
+        // No room for the node and the block's alignment: the heap's end, which alloc's overflow block stands for.
+        &format!("mov eax, dword ptr [{HEAP_END:#x}]"), &format!("sub eax, dword ptr [{HEAP:#x}]"), "cmp eax, 0x28", "jb 60f",
+        "push ecx", "mov ecx, 0x1c"]), &alloc(false),
+        &l(&["pop ecx", "test eax, eax", "jnz 61f", "60:", "mov eax, 4", "jmp 68f", "61:", "mov esi, dword ptr [ecx+0x2dbc]",
+        "mov esi, dword ptr [esi+8]", rows, "mov edx, dword ptr [esp+0x10]", "mov dword ptr [eax+4], edx",
+        "mov ebx, dword ptr [esi+8]", "test ebx, ebx", "jnz 62f", "mov dword ptr [esi+8], eax", "mov dword ptr [eax+0xc], eax",
+        "mov dword ptr [eax+0x10], eax", "jmp 63f", "62:", "mov edx, dword ptr [ebx+0x10]", "mov dword ptr [edx+0xc], eax",
+        "mov dword ptr [eax+0x10], edx", "mov dword ptr [eax+0xc], ebx", "mov dword ptr [ebx+0x10], eax", "63:",
+        "inc dword ptr [esi+0x10]", "xor eax, eax", "68:", "pop esi", "pop ebx", "ret 8", "69:"]), &rl(&["ret 8"])])).this().game());
     t.game("picker_select", g(1, rl(&["push edx", "mov edx, dword ptr [esp+8]", "cmp edx, -1", "je 3f",
         "mov dword ptr [ecx+0x1c], edx", "3:", "pop edx", "ret 4"])).this().game());
     t.game("picker_destruct", g(0, rl(&["ret"])).this().game());

@@ -115,6 +115,11 @@ fn import_stubs_1(t: &mut Tables) {
     // constructor's).
     t.import("SetRectEmpty", g(1, l(&["mov eax, dword ptr [esp+4]", "mov dword ptr [eax], 0", "mov dword ptr [eax+4], 0",
         "mov dword ptr [eax+8], 0", "mov dword ptr [eax+12], 0", "mov eax, 1", "ret 4"])));
+    // IsRectEmpty(rect) as Windows does it: whether the right side is not past the left or the bottom
+    // not below the top (the setup screen's local row, mp_session_draw_frame's).
+    t.import("IsRectEmpty", g(1, l(&["mov ecx, dword ptr [esp+4]", "mov eax, dword ptr [ecx+8]",
+        "cmp eax, dword ptr [ecx]", "jle 1f", "mov eax, dword ptr [ecx+12]", "cmp eax, dword ptr [ecx+4]", "jle 1f",
+        "xor eax, eax", "ret 4", "1:", "mov eax, 1", "ret 4"])));
     // DestroyWindow(hwnd): done, logged with the window.
     t.import("DestroyWindow", g(1, l(&["mov eax, 1", "ret 4"])));
     // CreateWindowExA (the file browser's LISTBOX): a handle, or none where

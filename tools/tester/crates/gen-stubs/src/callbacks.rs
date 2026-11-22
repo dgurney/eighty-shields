@@ -8,6 +8,7 @@ use crate::guest::*;
 use crate::helpers::*;
 use crate::marks::*;
 use crate::tables::Tables;
+use civ3_gen::harness::SLOT_POPUP_CHOICES;
 
 fn callbacks_0(t: &mut Tables) {
     // Guest functions that arguments and globals point to (callback:<name>), by
@@ -74,7 +75,6 @@ fn callbacks_0(t: &mut Tables) {
     // A popup's text, its vtable's slot 0x170 (script, key, a, b, flags, c),
     // which the stubs of popup_set_text_key and popup_form_set_text call too:
     // the compiler inlines those wrappers in some places.
-    t.callback("popup_text", g(6, rl(&["ret 24"])).this());
     // The lobby's prompts for a nick (civ3/ui/mp_lobby.cpp, 0x0047ef6d and 0x00483399): the popup's
     // text set (its slot 0x170), after which the player types into its field, which leaves the
     // name in entered_text as the popup closes: none to seven letters and spaces, every other one a
@@ -84,6 +84,23 @@ fn callbacks_0(t: &mut Tables) {
         "and eax, 7", "1:", "test eax, eax", "jz 2f", "mov byte ptr [edi], 0x6e", "test eax, 1", "jz 3f",
         "mov byte ptr [edi], 0x20", "3:", "inc edi", "dec eax", "jmp 1b", "2:",
         "mov byte ptr [edi], 0", "pop edi", "ret 24"])).this());
+    // A popup's text: the call log has it. The setup screen's Game Limits list (mp_session_command's
+    // keys, 0x006855b8 for a host and 0x006855a4 else, 0x00491f92 and 0x00491fba) is its script's fifteen
+    // limits, which popup_show's stub then answers among (their values 0 to 14, the switch at 0x00492311):
+    // the choices kept as the shown popup's, on its first showing only, as the list comes back after each
+    // limit until it is cancelled (0x00491e94), which the later showings' three choices answer sooner.
+    let mut text = vec!["push edx".to_owned(), "mov edx, dword ptr [esp+12]".to_owned(),
+        format!("cmp edx, {:#x}", civ3_gen::harness::game_place(0x006855b8)), "je 7f".to_owned(),
+        format!("cmp edx, {:#x}", civ3_gen::harness::game_place(0x006855a4)), "jne 9f".to_owned(), "7:".to_owned(),
+        format!("lea edx, [ecx+{POPUP_CHOICES_AT:#x}]"), format!("cmp edx, dword ptr [{POPUP_CHOICES_LIST:#x}]"), "je 9f".to_owned(),
+        format!("mov dword ptr [{POPUP_CHOICES_LIST:#x}], edx"),
+        format!("mov dword ptr [{SLOT_POPUP_CHOICES:#x}], 15")];
+    for k in 0..15i64 {
+        text.push(format!("mov dword ptr [{:#x}], {k}", SLOT_POPUP_CHOICES + 4 + 4 * k));
+    }
+    text.extend(["9:".to_owned(), "pop edx".to_owned(), "ret 24".to_owned()]);
+    let text: Vec<&str> = text.iter().map(String::as_str).collect();
+    t.callback("popup_text", g(6, rl(&text)).this());
     t.callback("thiscall7", g(7, rl(&["ret 28"])).this());
     t.callback("thiscall8", g(8, rl(&["ret 32"])).this());
     t.callback("thiscall10", g(0xa, rl(&["ret 40"])).this());

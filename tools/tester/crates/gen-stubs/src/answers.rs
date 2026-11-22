@@ -490,6 +490,8 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("mp_join_complete", span(-(1 << 0x1f), MOST, "the connect's HRESULT so far (0x0049ad51)"));
     d.insert("mp_lobby_run", one_of(&[0, 2], "the lobby's result, 0 or 2: GameSpy's 1 and 3 never come (civ3/ui/mp_lobby.cpp)"));
     d.insert("mp_session_run", span(0, 5, "the session's result, 0 to 5 (ui::game_start's cases)"));
+    d.insert("mp_connect_direct", boolean("whether it joined the session (0x0047af7c, 0x0047af98)"));
+    d.insert("mp_joining_run_address", boolean("whether it joined the session (0x0047b02b, 0x0047b040)"));
     d.insert("path_finder_find", span(-1, MOST, "a path's length, or -1 for none"));
     d.insert("player_ai_adjust_value", span(-(1 << 0x1f), MOST,
         "the value it is given marked up by a draw's share and its attitude, which its stub computes as the original (the products wrap)"));
