@@ -501,7 +501,7 @@ fn a_byte_global_is_checked_at_its_size() {
     assert_eq!(found(0x81, 1), 1);
     // Read as a dword, it would be 128, outside.
     assert_eq!(found(0x80, 4), 1);
-    assert_eq!(input_sizes(1, &["guard", "table+4", "wide"], 1, |n| (n == "guard").then_some(1).or((n == "wide").then_some(0x10))), [4, 1, 4, 4, 4]);
+    assert_eq!(input_sizes(1, &["guard", "table+4", "wide"], 1, 0, |n| (n == "guard").then_some(1).or((n == "wide").then_some(0x10))), [4, 1, 4, 4, 4]);
     assert!(recorded_outside(Some(rec), "f", Some("g:guard"), 1, &[0x80]).is_empty());
     // The record has no list of values here: its least and greatest.
     assert_eq!(recorded_outside(Some(rec), "f", Some("g:guard"), 4, &[0x80]), [-128, -128]);

@@ -983,6 +983,10 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
                 for (j, f) in &plan.calls {
                     let mut cx = Cx { rng: &mut *rng, lay: &mut *lay, st: &mut *st, ctx: &mut *ctx, world: world_.as_mut(), places, guests };
                     vals[*j] = f(&mut cx, &args[*j].1, picks[*j])?;
+                    // A world's value, for the kinds of later slots that take its objects.
+                    if args[*j].0 == Where::World {
+                        ctx.world_args.push((args[*j].1.base, vals[*j].clone()));
+                    }
                 }
                 for h in &plan.hooks {
                     let mut cx = Cx { rng: &mut *rng, lay: &mut *lay, st: &mut *st, ctx: &mut *ctx, world: world_.as_mut(), places, guests };
@@ -1366,6 +1370,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
                 }
             }
             Where::Thread(off) => fields.push((off, v.int())),
+            Where::World => {}
             Where::Global(a) => match v {
                 // A global that is an object (a map, the new-game setup) has the
                 // bytes the state sets of it.

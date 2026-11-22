@@ -308,20 +308,20 @@ pub fn bits(label: &str) -> i64 {
 /// ranges_call, which takes `recomp ranges probes`' sizes): a global's own size up to
 /// a dword, where its name has no offset, and a dword for the others, the registers'
 /// and the stack's. `size` gives a global's declared size, by its name.
-pub fn input_sizes(args: usize, globals: &[&str], thread: usize, size: impl Fn(&str) -> Option<i64>) -> Vec<u32> {
+pub fn input_sizes(args: usize, globals: &[&str], thread: usize, world: usize, size: impl Fn(&str) -> Option<i64>) -> Vec<u32> {
     let mut out = vec![4; args];
     out.extend(globals.iter().map(|g| if g.contains('+') { 4 } else { size(g).unwrap_or(4).clamp(1, 4) as u32 }));
-    out.extend((0..thread).map(|_| 4));
+    out.extend((0..thread + world).map(|_| 4));
     out
 }
 
-/// The record's names of an override's args, globals and thread fields
+/// The record's names of an override's args, globals, thread fields and worlds
 /// (parse_args' order): eax, ecx or edx, s<n> for the n-th stack dword,
 /// g:<global> (overrides.toml's key), and None for what the record has not (the
-/// x87's, a 64-bit pair, the thread's). `args` are overrides.toml's texts,
-/// `globals` the globals' keys.
-pub fn inputs(args: &[&str], globals: &[&str], thread: usize) -> Vec<Option<String>> {
-    let mut out = Vec::with_capacity(args.len() + globals.len() + thread);
+/// x87's, a 64-bit pair, the thread's, a world's). `args` are overrides.toml's
+/// texts, `globals` the globals' keys.
+pub fn inputs(args: &[&str], globals: &[&str], thread: usize, world: usize) -> Vec<Option<String>> {
+    let mut out = Vec::with_capacity(args.len() + globals.len() + thread + world);
     let mut slot = 0;
     for a in args {
         // str.rpartition: no "=" leaves it all the kind.
@@ -335,7 +335,7 @@ pub fn inputs(args: &[&str], globals: &[&str], thread: usize) -> Vec<Option<Stri
         slot += if wide { 2 } else { 1 };
     }
     out.extend(globals.iter().map(|g| Some(format!("g:{g}"))));
-    out.extend((0..thread).map(|_| None));
+    out.extend((0..thread + world).map(|_| None));
     out
 }
 

@@ -80,6 +80,11 @@ pub struct Override {
     /// Fields of the C runtime's per-thread data block that the tester sets, by
     /// byte offset, with their kinds.
     pub thread: Vec<(i64, String)>,
+    /// Kinds whose worlds the tester makes in its states as an argument of
+    /// theirs would, but passes nowhere: the worlds of a callee's own tests,
+    /// for a function that finds their objects itself (a network message's
+    /// handler, which looks its units up by id).
+    pub world: Vec<String>,
     /// Whether the tester compares the frame the function leaves below its esp,
     /// but for return addresses (civ3::push in override.h).
     pub frame: bool,
@@ -206,6 +211,7 @@ impl Override {
             recompiled: false,
             globals: Vec::new(),
             thread: Vec::new(),
+            world: Vec::new(),
             frame: false,
             keeps_frame: Vec::new(),
             keeps_registers: Vec::new(),
@@ -842,6 +848,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 "returns",
                 "globals",
                 "thread",
+                "world",
                 "frame",
                 "keeps",
                 "precision",
@@ -915,6 +922,11 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
             .unwrap_or_default();
         let crash_args: Vec<String> = spec
             .get("crash_args")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+            .unwrap_or_default();
+        let world: Vec<String> = spec
+            .get("world")
             .and_then(Value::as_array)
             .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
             .unwrap_or_default();
@@ -1066,6 +1078,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                     .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
                     .collect(),
                 thread,
+                world,
                 frame,
                 keeps_frame,
                 keeps_registers,

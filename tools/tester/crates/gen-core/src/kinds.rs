@@ -486,6 +486,9 @@ pub fn parse_args(
     for (off, kind) in &ov.thread {
         out.push((Where::Thread(*off), kind.clone()));
     }
+    for kind in &ov.world {
+        out.push((Where::World, kind.clone()));
+    }
     let mut parsed = Vec::with_capacity(out.len());
     for (w, text) in out {
         let k = parse_kind(reg, tables, &text);

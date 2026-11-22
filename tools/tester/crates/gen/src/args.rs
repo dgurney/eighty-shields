@@ -52,6 +52,9 @@ pub enum Where {
     Global(i64),
     /// ("thread", offset): a field of the thread's data block.
     Thread(i64),
+    /// Nowhere: a kind whose world the state makes, which the function finds
+    /// itself (overrides.toml's `world`).
+    World,
 }
 
 /// A value made for an argument: `vals[j]`.

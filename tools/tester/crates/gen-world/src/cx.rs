@@ -50,6 +50,9 @@ pub struct Ctx {
     pub pcx_reads_hold: bool,
     /// "unit-kinds".
     pub unit_kinds: HashSet<&'static str>,
+    /// The values of the test's worlds (overrides.toml's `world`), by kind, as
+    /// their slots make them.
+    pub world_args: Vec<(&'static str, civ3_gen::args::Val)>,
     /// "government-vtable".
     pub government_vtable: Option<i64>,
     /// "map-words": words of the map global that kinds set, in the order set.

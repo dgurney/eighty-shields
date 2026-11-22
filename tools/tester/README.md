@@ -1077,6 +1077,13 @@ entry, which must not be null). Globals have kinds of their own:
   reaches them only through the table;
 - `onexit`, the C runtime's atexit table.
 
+An entry's `world` lists kinds whose values the state makes as an argument's, in their
+module's slot, but passes nowhere (`Where::World`): the worlds of a callee's own tests, for a
+function that finds their objects itself, such as a network message's handler, which looks its
+units up by id. Each value goes to `Ctx::world_args` as its slot makes it, from which a later
+slot's kind takes the world's objects (`crates/gen-ui/src/net_handlers.rs`); the kinds count as
+the test's bases, so their modules' hooks and copies come with them.
+
 The tests keep the C runtime in the C locale, which the game never leaves: the stubs of the
 other locales' functions are never called, and a test that called one would fail by the call
 log.
