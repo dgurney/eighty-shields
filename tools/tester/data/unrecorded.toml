@@ -116,6 +116,42 @@ evidence = [0x004910eb]
 why = "the check of a network game's scenario: the setup's handler calls it (0x004906bc) for a setup of kind 3; no session plays a network game"
 evidence = [0x004906bc]
 
+[mp_join_found_host]
+why = "the join of a host the LAN lobby lists: its one caller, 0x0047ae40, calls it as the lobby's join begins (0x0047ae59); no session plays the LAN lobby or a join"
+evidence = [0x0047ae59]
+
+[mp_connect]
+why = "a Direct IP join by name: mp_connect_direct calls it (0x0047aecf); no session plays the LAN lobby or a join"
+evidence = [0x0047aecf]
+
+[mp_connect_ip]
+why = "a Direct IP join by an address's numbers: its one caller, 0x0047afa0, calls it (0x0047afc2); no session plays the LAN lobby or a join"
+evidence = [0x0047afc2]
+
+[mp_join_complete]
+why = "a join's result, after it came: its one caller, 0x0047b220, calls it (0x0047b2b2) as a join's popup polls; no session plays the LAN lobby or a join"
+evidence = [0x0047b2b2]
+
+[mp_layer_is_multiplayer]
+why = "the network interface's jump to is_multiplayer: of its callers, all but seven are hand-written and call is_multiplayer itself, and those seven (mp_key_down 0x0046a3e0, 0x00479370, mp_setup_screen 0x00494630, 0x004da070, 0x004f5160, 0x0051c6b0, 0x0056aae0) are of network games' keys, messages and setup screen, which no session runs"
+evidence = [0x0046a3e0, 0x00479370, 0x00494630, 0x004da070, 0x004f5160, 0x0051c6b0, 0x0056aae0]
+
+[mp_hosts_expire]
+why = "the hosts found aged: the LAN lobby's refresh (0x00481e30) calls it (0x00481ef2); no session plays the LAN lobby or a join"
+evidence = [0x00481ef2]
+
+[mp_host_reply]
+why = "a found host's answer: the LAN lobby's refresh (0x00481e30) calls it (0x00481f07); no session plays the LAN lobby or a join"
+evidence = [0x00481f07]
+
+[mp_host_round_trip]
+why = "a found host's round trip: the LAN lobby's refresh (0x00481e30) calls it (0x00481f62); no session plays the LAN lobby or a join"
+evidence = [0x00481f62]
+
+[voice_transmit_start]
+why = "the voice chat to every other player: main_screen_route_key calls it while Tab is held in a network game (civ3/ui/main_screen_slots.cpp, the original's 0x004e05b0); no session holds Tab in a network game"
+evidence = [0x004e05b0]
+
 [mp_cancel_connect]
 why = "the join under way ended: the Direct IP joins (mp_connect_direct, 0x0047aea0, and 0x0047afa0) call it where their connect's popup ended without a connection; no session plays a Direct IP join that fails"
 evidence = [0x0047af5b, 0x0047af83, 0x0047b011, 0x0047b032]
