@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "74cd31b308d67e27e8e613f24a4e45620fe3d1b0795bb0b455405de1198596cb" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "c1ddf59a394d8386bafd0ce1e7c9b1e782ae0464fa35b686fd08bcbed7ec1601" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -2718,6 +2718,8 @@ mp_departures_handle = { frame = [], registers = [] }
 mp_despawn = { frame = [], registers = [] }
 mp_drop_player = { frame = [], registers = [] }
 mp_due_step = { frame = [], registers = [] }
+mp_empty_static_destroy = { frame = [], registers = [] }
+mp_empty_static_initialize = { frame = [], registers = [] }
 mp_fight = { frame = [], registers = [] }
 mp_filters_apply = { frame = [], registers = [] }
 mp_filters_construct = { frame = [], registers = [] }
@@ -2831,8 +2833,12 @@ mp_object_read = { frame = [], registers = [] }
 mp_open_pending_diplomacy = { frame = [], registers = [] }
 mp_pause_received = { frame = [], registers = [] }
 mp_play_animations = { frame = [], registers = [] }
+mp_player_record_construct = { frame = [], registers = [] }
 mp_player_record_reset = { frame = [], registers = [] }
+mp_player_record_swap = { frame = [], registers = [] }
 mp_player_records_clear = { frame = [], registers = [] }
+mp_player_records_static_destroy = { frame = [], registers = [] }
+mp_player_records_static_initialize = { frame = [], registers = [] }
 mp_poll = { frame = [], registers = [] }
 mp_pump = { frame = [], registers = [] }
 mp_queue_animation = { frame = [], registers = [] }
@@ -2994,17 +3000,68 @@ mp_send_work_tile = { frame = [], registers = [] }
 mp_send_world = { frame = [], registers = [] }
 mp_session_add_line = { frame = [], registers = [] }
 mp_session_add_player = { frame = [], registers = [] }
+mp_session_check_all_received = { frame = [], registers = [] }
+mp_session_check_exit = { frame = [], registers = [] }
+mp_session_check_numbers = { frame = [], registers = [] }
+mp_session_check_people = { frame = [], registers = [] }
+mp_session_check_player_count = { frame = [], registers = [] }
+mp_session_check_races = { frame = [], registers = [] }
+mp_session_check_ready = { frame = [], registers = [] }
+mp_session_check_turnless_ai = { frame = [], registers = [] }
+mp_session_command = { frame = [], registers = [] }
+mp_session_construct = { frame = [], registers = [] }
+mp_session_delete = { frame = [], registers = [] }
+mp_session_delete_from_surface = { frame = [], registers = [] }
 mp_session_describe = { frame = [], registers = [] }
+mp_session_destruct = { frame = [], registers = [] }
+mp_session_draw = { frame = [], registers = [] }
+mp_session_draw_frame = { frame = [], registers = [] }
+mp_session_draw_host_settings = { frame = [], registers = [] }
+mp_session_draw_messages = { frame = [], registers = [] }
+mp_session_draw_numbers = { frame = [], registers = [] }
+mp_session_draw_rules = { frame = [], registers = [] }
+mp_session_draw_settings = { frame = [], registers = [] }
+mp_session_fill_civs = { frame = [], registers = [] }
+mp_session_fill_players = { frame = [], registers = [] }
+mp_session_fill_settings = { frame = [], registers = [] }
+mp_session_fit_world_size = { frame = [], registers = [] }
 mp_session_game_destroy = { frame = [], registers = [] }
 mp_session_handle = { frame = [], registers = [] }
+mp_session_key_down = { frame = [], registers = [] }
+mp_session_left_up = { frame = [], registers = [] }
+mp_session_load_art = { frame = [], registers = [] }
+mp_session_load_scenario = { frame = [], registers = [] }
+mp_session_make_ready_buttons = { frame = [], registers = [] }
 mp_session_make_speed_picker = { frame = [], registers = [] }
+mp_session_mouse_leave = { frame = [], registers = [] }
+mp_session_mouse_move = { frame = [], registers = [] }
+mp_session_name_leader = { frame = [], registers = [] }
+mp_session_place_own_row = { frame = [], registers = [] }
 mp_session_player_left = { frame = [], registers = [] }
+mp_session_player_limit = { frame = [], registers = [] }
 mp_session_poll = { frame = [], registers = [] }
 mp_session_remove_player = { frame = [], registers = [] }
+mp_session_reset = { frame = [], registers = [] }
+mp_session_right_up = { frame = [], registers = [] }
+mp_session_rules_hit = { frame = [], registers = [] }
+mp_session_run = { frame = [], registers = [] }
+mp_session_scrolled = { frame = [], registers = [] }
 mp_session_send_chat = { frame = [], registers = [] }
+mp_session_set_up = { frame = [], registers = [] }
+mp_session_settings_changed = { frame = [], registers = [] }
+mp_session_static_destroy = { frame = [], registers = [] }
+mp_session_static_initialize = { frame = [], registers = [] }
+mp_session_take_leader = { frame = [], registers = [] }
 mp_session_take_leader_civs = { frame = [], registers = [] }
+mp_session_take_loaded_players = { frame = [], registers = [] }
+mp_session_wheel = { frame = [], registers = [] }
 mp_set_player_name = { frame = [], registers = [] }
 mp_set_search_reply = { frame = [], registers = [] }
+mp_setup_screen = { frame = [], registers = [] }
+mp_setup_slot_chosen = { frame = [], registers = [] }
+mp_setup_slot_construct = { frame = [], registers = [] }
+mp_setup_slot_destruct = { frame = [], registers = [] }
+mp_setup_slot_open = { frame = [], registers = [] }
 mp_setup_start_game = { frame = [], registers = [] }
 mp_setup_take_difficulty = { frame = [], registers = [] }
 mp_setup_take_game_rules = { frame = [], registers = [] }
@@ -3012,6 +3069,9 @@ mp_setup_take_rules_flags = { frame = [], registers = [] }
 mp_show_deferred_popup = { frame = [], registers = [] }
 mp_slot_add = { frame = [], registers = [] }
 mp_slot_of_player = { frame = [], registers = [] }
+mp_slots_static_initialize = { frame = [], registers = [] }
+mp_sort_player_records = { frame = [], registers = [] }
+mp_start_players = { frame = [], registers = [] }
 mp_start_revolution = { frame = [], registers = [] }
 mp_step_interval = { frame = [], registers = [] }
 mp_step_interval_of = { frame = [], registers = [] }
@@ -3035,6 +3095,9 @@ mp_waiting_draw = { frame = [], registers = [] }
 mp_waiting_on_button = { frame = [], registers = [] }
 mp_waiting_on_key = { frame = [], registers = [] }
 mp_waiting_poll = { frame = [], registers = [] }
+mp_waiting_popup_delete = { frame = [], registers = [] }
+mp_waiting_popup_destruct = { frame = [], registers = [] }
+mp_waiting_popup_surface_delete = { frame = [], registers = [] }
 mp_waiting_static_destroy = { frame = [], registers = [] }
 mp_waiting_static_initialize = { frame = [], registers = [] }
 mp_weigh_players = { frame = [], registers = [] }
