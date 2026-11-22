@@ -19,6 +19,7 @@
 #include "platform/clock.h"
 #include "platform/cp1252.h"
 #include "platform/keyboard.h"
+#include "platform/net.h"
 #include "platform/touch.h"
 #include "platform/timer.h"
 #include "platform/input.h"
@@ -629,6 +630,7 @@ void handle_event(const SDL_Event& in) {
 void pump_host_events() {
 	if (!display::ready()) return;
 	timers::run_due();
+	platform::net::dispatch();
 	snd::advance_virtual_time();
 	autotest::tick();
 	SDL_Event ev;
@@ -703,7 +705,8 @@ void wait_for_input(const rc::Cpu& c, uint32_t tid) {
 		uint64_t next = now + 16000;
 		const uint64_t user_due = next_timer_due(tid);
 		if (user_due != UINT64_MAX) next = std::min(next, user_due * 1000);
-		next = std::min({next, timers::next_due_us(), autotest::next_due_us(), platform::touch::deadline_us()});
+		next = std::min({next, timers::next_due_us(), platform::net::next_due_us(), autotest::next_due_us(),
+		                 platform::touch::deadline_us()});
 		platform::clock::advance_us(next > now ? next - now : 1000);
 		pump_host_events();
 		display::present();
