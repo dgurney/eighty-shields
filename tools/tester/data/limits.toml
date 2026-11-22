@@ -1707,8 +1707,8 @@ why = "the player's preferences: the preferences dialog (0x005882e0) sets or cle
 ["g:screen_player"]
 lo = 0
 hi = 31
-evidence = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200]
-why = "the main screen's player (the main screen's 0x4dbc): the person's, player 1 of a single-player game, where the load moves the human first (scenario_load_sequence, 0x0059ab50, with scenario_swap_players, 0x00599cf0), any of the people of a hot seat, PBEM or network game, as game|human_players' bits are; or 0, which the multiplayer start (mp_setup_screen) stores at 0x00494ab3 where mp_reset's flag (0x0074af7c, set at 0x00468330 for every multiplayer setup) is on and no record of 1 to 8 has this machine's id: a saved game without a scenario's human leaders moves each record with a machine to its player's index (0x00494530), past 8 where this machine's number was set above 8 (the setup screen's number, 0x0048d200, takes any player in the game); seen in a hot seat load of an 11-civilization game with this machine as player 11"
+evidence = [0x004df30b, 0x0059014c, 0x005a0228, 0x005a05ee, 0x005a05dd, 0x005a03e6, 0x005a1482, 0x00494ad9, 0x00494d53, 0x0048c577, 0x0048d73e, 0x004f55d8, 0x004f0f2f, 0x00478f85]
+why = "the main screen's player (the main screen's 0x4dbc), which only these stores and the main screen's save block (set up from it at 0x004df30b, read by a load at 0x0059014c) write: 0 from a run's start (it lies past .data's raw bytes, and the main screen's constructor only ties the block to it) until its first game's start or load, which the front end, the multiplayer setup's screen and the start's first read (0x005a0228) see; in a game a person's player, 1 to 31: 1 or the scenario's first human leader's (0x005a05ee, 0x005a05dd), a hot seat game's people from record 1 (0x005a03e6, 0x005a1482, record 0 being no one's), a new network game's record of this machine, 1 to 8 (0x00494ad9), or a loaded one's record's player (0x00494d53, 0x0048c577, 0x0048d73e: 1 from the records' clear, 0x004858c8, or a player in the game, from 1 and wrapping at 32 back to 1), the person whose turn it is (0x004f55d8, a player of game|human_players' bits) or wins (0x004f0f2f), or this machine's own again after a resynch's load (0x00478f85)"
 
 ["g:game+0x50"]
 lo = 0
@@ -7601,8 +7601,8 @@ why = "this machine's DirectPlay id: the handler of DirectPlay's player creation
 
 ["g:mp_object+0x1c"]
 values = [0, 1]
-evidence = [0x0046834e, 0x00494f22]
-why = "MpObject::unknown_1c, a bool: the network object's reset sets it (0x0046834e) and the staging screen's opening clears it (0x00494f22), its only writes"
+evidence = [0x0046834e, 0x0054fe67, 0x00494f22]
+why = "MpObject::unknown_1c, a bool: the network object's reset sets it (0x0046834e), which the multiplayer menu's entrance calls before any setup screen (0x0054fe67), and the setup screen's start of the game clears it (0x00494f22, after its stores of the screen player), its only writes"
 
 ["g:mp_session_poll_ticks"]
 lo = -2147483648

@@ -7907,8 +7907,8 @@ level = "native"
 [advisors_draw]
 address = 0x0049d8d0
 args = ["ecx=advisors-window"]
-globals = { screen_player = "one-of:0,1,2", science_advisor_page = "only-of:0,1,2,3" }
-evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
+globals = { screen_player = "one-of:1,2", science_advisor_page = "only-of:0,1,2,3" }
+evidence = { "g:screen_player" = [0x005a05ee, 0x004f55d8] }
 returns = "none"
 level = "native"
 
@@ -12111,8 +12111,8 @@ level = "native"
 [spaceship_screen_draw]
 address = 0x005a3e80
 args = ["ecx=spaceship-screen"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
-evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
+globals = { map = "map-world", screen_player = "only-of:1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+evidence = { "g:screen_player" = [0x005a05ee, 0x004f55d8] }
 returns = "none"
 level = "native"
 
@@ -12147,8 +12147,8 @@ level = "native"
 [spaceship_screen_click]
 address = 0x005a4b70
 args = ["ecx=spaceship-screen", "span:0,8", "span:0,8"]
-globals = { map = "map-world", screen_player = "only-of:0,1,1,1,2,2,2", multiplayer_state = "only-of:0,0,0,4,5", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
-evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
+globals = { map = "map-world", screen_player = "only-of:1,2", multiplayer_state = "only-of:0,0,0,4,5", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+evidence = { "g:screen_player" = [0x005a05ee, 0x004f55d8] }
 returns = "none"
 level = "native"
 states = 4096
@@ -12163,16 +12163,16 @@ level = "native"
 [spaceship_screen_button]
 address = 0x005a5370
 args = ["ecx=spaceship-screen", "only-of:0xfc,0xfd,0xfe,0,5"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
-evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
+globals = { map = "map-world", screen_player = "only-of:1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+evidence = { "g:screen_player" = [0x005a05ee, 0x004f55d8] }
 returns = "none"
 level = "native"
 
 [spaceship_screen_parts_popup]
 address = 0x005a5400
 args = ["ecx=spaceship-screen"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
-evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
+globals = { map = "map-world", screen_player = "only-of:1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+evidence = { "g:screen_player" = [0x005a05ee, 0x004f55d8] }
 returns = "none"
 level = "native"
 
@@ -13237,8 +13237,8 @@ level = "native"
 [wonder_splash_draw]
 address = 0x005cfc70
 args = ["ecx=wonders-splash"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
-evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:screen_player" = [0x005a05ee, 0x004f55d8] }
 returns = "none"
 level = "native"
 
@@ -13259,8 +13259,8 @@ level = "native"
 [wonders_screen_draw]
 address = 0x005d0940
 args = ["ecx=wonders-screen"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
-evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:screen_player" = [0x005a05ee, 0x004f55d8] }
 returns = "none"
 level = "native"
 
@@ -13274,16 +13274,16 @@ level = "native"
 [wonders_screen_fill]
 address = 0x005d0b30
 args = ["ecx=wonders-screen"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
-evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:screen_player" = [0x005a05ee, 0x004f55d8] }
 returns = "none"
 level = "native"
 
 [wonders_screen_draw_row]
 address = 0x005d0cc0
 args = ["ecx=wonders-screen", "wonders-player", "wonders-building", "only-of:0,1"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
-evidence = { "g:screen_player" = [0x00494ab3, 0x00494530] }
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+evidence = { "g:screen_player" = [0x005a05ee, 0x004f55d8] }
 returns = "none"
 level = "native"
 
@@ -30747,7 +30747,7 @@ level = "native"
 address = 0x004966b0
 args = []
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "eax"
 level = "native"
 
@@ -30772,7 +30772,7 @@ level = "native"
 address = 0x004858f0
 args = ["ecx=mp-screen-new"]
 globals = { multiplayer_state = "enum:7", screen_player = "one-of:0,1,3,8", mp_join_connect = "image", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200] }
+evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53] }
 returns = "al"
 level = "native"
 
@@ -30780,7 +30780,7 @@ level = "native"
 address = 0x00486710
 args = ["ecx=mp-screen-new"]
 globals = { mp_email_chosen = "bool", mp_hotseat_chosen = "bool", "game_setup+0x4" = "bool", mp_join_connect = "image", multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "eax"
 level = "native"
 
@@ -30788,7 +30788,7 @@ level = "native"
 address = 0x00485a90
 args = ["ecx=mp-screen-new"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30796,7 +30796,7 @@ level = "native"
 address = 0x00485d30
 args = ["ecx=mp-screen-new"]
 globals = { mp_join_connect = "image", multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 level = "native"
 
@@ -30804,7 +30804,7 @@ level = "native"
 address = 0x004865d0
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30812,7 +30812,7 @@ level = "native"
 address = 0x00486650
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30820,7 +30820,7 @@ level = "native"
 address = 0x0048f5c0
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30828,7 +30828,7 @@ level = "native"
 address = 0x0048ac90
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30836,7 +30836,7 @@ level = "native"
 address = 0x0048b340
 args = ["ecx=mp-screen", "int32"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30844,7 +30844,7 @@ level = "native"
 address = 0x00486990
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30852,7 +30852,7 @@ level = "native"
 address = 0x00486a70
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30860,7 +30860,7 @@ level = "native"
 address = 0x0048a500
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30868,7 +30868,7 @@ level = "native"
 address = 0x0048a820
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30876,7 +30876,7 @@ level = "native"
 address = 0x00492df0
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30886,7 +30886,7 @@ level = "native"
 address = 0x00493210
 args = ["ecx=mp-screen", "int32", "mp-screen-x", "mp-screen-y"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30894,7 +30894,7 @@ level = "native"
 address = 0x0048f250
 args = ["ecx=mp-screen", "mp-screen-x", "mp-screen-y"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30902,7 +30902,7 @@ level = "native"
 address = 0x0048e450
 args = ["ecx=mp-screen", "mp-screen-x", "mp-screen-y", "one-of:0,1"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s2 = [0x0048cf24, 0x0048f449] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s2 = [0x0048cf24, 0x0048f449] }
 returns = "none"
 level = "native"
 
@@ -30910,7 +30910,7 @@ level = "native"
 address = 0x0048f210
 args = ["ecx=mp-screen", "int32", "int32"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "eax"
 level = "native"
 
@@ -30918,7 +30918,7 @@ level = "native"
 address = 0x004931b0
 args = ["ecx=mp-screen", "one-of:0,1", "span:0,255"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s0 = [0x0048607e, 0x004860a2, 0x0060d6f6, 0x0060deba], s1 = [0x004860c9, 0x0049153c, 0x0049155a, 0x0060d72b, 0x0060deef] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s0 = [0x0048607e, 0x004860a2, 0x0060d6f6, 0x0060deba], s1 = [0x004860c9, 0x0049153c, 0x0049155a, 0x0060d72b, 0x0060deef] }
 returns = "none"
 level = "native"
 
@@ -30926,7 +30926,7 @@ level = "native"
 address = 0x0048b690
 args = ["ecx=mp-screen", "int32", "one-of:0xd,0x1b,0x41"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s1 = [0x0048b690, 0x00605f10] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s1 = [0x0048b690, 0x00605f10] }
 returns = "eax"
 level = "native"
 
@@ -30934,7 +30934,7 @@ level = "native"
 address = 0x0048bdf0
 args = ["ecx=mp-screen", "mp-screen-x", "mp-screen-y"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", entered_text = "setup-entered-names", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30942,7 +30942,7 @@ level = "native"
 address = 0x0048d200
 args = ["ecx=mp-screen", "mp-screen-x", "mp-screen-y"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30952,7 +30952,7 @@ args = ["ecx=mp-screen", "only-of:1,2,3,4,5,6,7,16,17"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", entered_text = "setup-limit-entry", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
 # The network layer's states the screen runs in: hosting, the host's session or another's (2, 4
 # and 5; the layer's writers, limits.toml's).
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], s0 = [0x00485988, 0x00486179, 0x0048651b, 0x00486601, 0x0060b893], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], s0 = [0x00485988, 0x00486179, 0x0048651b, 0x00486601, 0x0060b893], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -30960,7 +30960,7 @@ level = "native"
 address = 0x00496610
 args = ["ecx=mp-screen", "bool"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 level = "native"
 
@@ -30968,7 +30968,7 @@ level = "native"
 address = 0x00493140
 args = ["ecx=mp-screen", "bool"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 level = "native"
 
@@ -30976,7 +30976,7 @@ level = "native"
 address = 0x00493c60
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 level = "native"
 
@@ -30984,7 +30984,7 @@ level = "native"
 address = 0x00493d80
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 level = "native"
 
@@ -30992,7 +30992,7 @@ level = "native"
 address = 0x00493cc0
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 level = "native"
 
@@ -31000,7 +31000,7 @@ level = "native"
 address = 0x0048dc10
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 level = "native"
 
@@ -31008,7 +31008,7 @@ level = "native"
 address = 0x0048dba0
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 level = "native"
 
@@ -31016,7 +31016,7 @@ level = "native"
 address = 0x004965a0
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "al"
 level = "native"
 
@@ -31024,7 +31024,7 @@ level = "native"
 address = 0x00495f00
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -31032,7 +31032,7 @@ level = "native"
 address = 0x0048e6a0
 args = ["ecx=mp-screen", "span:0,8"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", entered_text = "setup-entered-names", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s0 = [0x0048bf41, 0x004901ea] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s0 = [0x0048bf41, 0x004901ea] }
 returns = "none"
 level = "native"
 
@@ -31040,7 +31040,7 @@ level = "native"
 address = 0x00484a00
 args = ["ecx=mp-setup-slot"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -31048,7 +31048,7 @@ level = "native"
 address = 0x00484dc0
 args = ["ecx=mp-setup-slot"]
 globals = { save_guid = "table:4:int32", "game+0x15c" = "bool", "game+0x339" = "bool", scenario_file = "image", multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -31056,7 +31056,7 @@ level = "native"
 address = 0x0048fc80
 args = ["ecx=mp-screen", "span:0,26"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s0 = [0x00484ddd] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s0 = [0x00484ddd] }
 returns = "none"
 level = "native"
 
@@ -31064,7 +31064,7 @@ level = "native"
 address = 0x0048dd40
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -31072,7 +31072,7 @@ level = "native"
 address = 0x00490280
 args = ["ecx=mp-screen", "span:1,8"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s0 = [0x004901bc] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940], s0 = [0x004901bc] }
 returns = "none"
 level = "native"
 
@@ -31112,7 +31112,7 @@ level = "native"
 address = 0x00487590
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
@@ -31120,7 +31120,7 @@ level = "native"
 address = 0x00488ca0
 args = ["ecx=mp-screen"]
 globals = { multiplayer_state = "one-of:2,4,5", screen_player = "one-of:0,1,2,3,8", "popup_vtable+0x170" = "callback:thiscall6", script_path = "image", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", scenario_world_sizes = "biq-records:WSIZ", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", scenario_difficulties = "setup-difficulties", game_setup = "setup-game-rules" }
-evidence = { "g:screen_player" = [0x00494530, 0x00494ab3, 0x00468330, 0x0048d200], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
+evidence = { "g:screen_player" = [0x0054fe67, 0x004df30b, 0x00494ad9, 0x00494d53], "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
 
