@@ -10,6 +10,7 @@
 // record's constructor (0x00484830, 0x00495fa0) does.
 #pragma once
 
+#include "civ3/native.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/override.h"
 #include "civ3/view.h"
@@ -150,3 +151,13 @@ inline int32_t local_slot(const rc::Cpu& c) {
 }
 
 } // namespace civ3::mp_player
+
+namespace civ3::net {
+
+// The record's constructor (0x00484830), which the setup's message of a
+// record makes one in its frame with (0x0048fb69).
+void player_record_reset(rc::Cpu& c, mp_player::Record self);
+
+} // namespace civ3::net
+
+CIV3_NATIVE(thiscall, civ3::net::player_record_reset, mp_player_record_reset);

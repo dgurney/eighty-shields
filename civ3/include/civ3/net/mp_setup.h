@@ -36,7 +36,10 @@ enum Kind : int32_t { new_map = 0, scenario = 1, saved_game = 2, tournament = 3 
 struct MpSetupLayout {
 	int32_t type;                      // 0x000, globals::mp_game_type, a Type
 	int32_t kind;                      // 0x004, a Kind
-	int32_t unknown_008;               // 0x008, the session's description takes it (0x0048f9a8) [what: not known]
+	// The rules' kind that the session's description gives its game
+	// (MpGame::rules, 0x0048f9a5): the lobby's run clears it (0x0047f42d), the
+	// staging screen's handler sets it (0x004850e9, 0x004850f4).
+	int32_t game_rules;                // 0x008
 	// The new map's choices, which the game's start clamps into the map's
 	// world characteristics (0x0048e1cb to 0x0048e31b): its climate,
 	// barbarians, landmass, water, temperature, age and size (a WSIZ record);
@@ -102,7 +105,7 @@ static_assert(sizeof(MpSetupLayout) == 0x390);
 
 struct MpSetup : View<MpSetup, MpSetupLayout> {
 	using View::View;
-	CIV3_FIELDS(type, kind, unknown_008, aridity, barbarians, landmass, ocean_coverage, temperature, age, world_size, seed,
+	CIV3_FIELDS(type, kind, game_rules, aridity, barbarians, landmass, ocean_coverage, temperature, age, world_size, seed,
 	            load_path, rules, speed, player_count, session_address, difficulty, turn_limit, victory_points,
 	            time_limit, ai_patrol, version_major, version_minor, version_letter, victory, gold_for_capture, aggression)
 };

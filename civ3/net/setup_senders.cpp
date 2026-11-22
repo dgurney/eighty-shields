@@ -15,7 +15,7 @@
 
 CIV3_RECOMPILED(mp_message_send);
 CIV3_RECOMPILED(mp_layer_send);
-CIV3_RECOMPILED(mp_session_describe);
+CIV3_HAND_WRITTEN(mp_session_describe);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(name_list_clear);

@@ -6,6 +6,7 @@
 #include "platform/sync.h"
 #include "civ3/crt/format.h"
 #include "civ3/ui/front_end.h"
+#include "civ3/ui/mp_lobby.h"
 
 #include <algorithm>
 #include <array>
@@ -108,9 +109,7 @@ CIV3_RECOMPILED(mp_reset);
 CIV3_RECOMPILED(mp_host_begin);
 CIV3_RECOMPILED(mp_host_end);
 CIV3_RECOMPILED(mp_host_session);
-CIV3_RECOMPILED(mp_lobby_run);
 CIV3_RECOMPILED(mp_setup_screen);
-CIV3_RECOMPILED(gamespy_connect);
 CIV3_HAND_WRITTEN(gamespy_qr_shutdown);
 CIV3_HAND_WRITTEN(text_reader_construct);
 CIV3_HAND_WRITTEN(text_reader_base_destruct);
@@ -987,7 +986,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			for (;;) {
 				int32_t lobby;
 				if (!rc::rd8(c.mem, globals::mp_email_chosen) && !rc::rd8(c.mem, globals::mp_hotseat_chosen)) {
-					lobby = static_cast<int32_t>(method_at(c, depth, civ3_mp_lobby_run, globals::mp_lobby));
+					lobby = direct_at<mp_lobby_run>(c, depth, MpLobby(c, globals::mp_lobby));
 				} else {
 					const uint32_t game_name = c.esp - 0x2be8, player_name = c.esp - 0x2ae4, fallback = c.esp - 0x29e0;
 					rc::wr8(c.mem, game_name, 0);
@@ -1007,18 +1006,13 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 				}
 				bl = lobby != 0;
 				if (!bl) break;
-				// The Internet's (1) or a LAN's (3) through GameSpy, which
-				// back to the lobby where it fails; then the session, after
-				// which the lobby is done.
-				bool connected = true;
-				if (lobby == 1 || lobby == 3) {
-					bl = static_cast<uint8_t>(method_at(c, depth, civ3_gamespy_connect, globals::gamespy, {lobby == 3 ? 1u : 0u})) != 0;
-					connected = bl;
-					call_at(c, depth, civ3_gamespy_qr_shutdown, {rc::rd32(c.mem, globals::gamespy_qr)});
-				} else {
-					rc::wr8(c.mem, globals::mp_session_joining, 0);
-				}
-				if (!connected) continue;
+				// The session, after which the lobby is done. The lobby's
+				// results of GameSpy's rooms, 1 and 3, which went to GameSpy's
+				// staging room (0x00497dc0) and then its query reporting's
+				// end, never come: the lobby gives them only where GameSpy's
+				// peer is connected, which the dropped SDK's never is
+				// (civ3/libs/gamespy.cpp, civ3/ui/mp_lobby.cpp).
+				rc::wr8(c.mem, globals::mp_session_joining, 0);
 				const auto r = static_cast<int32_t>(method_at(c, depth, civ3_mp_session_run, globals::mp_session));
 				bl = r == 1;
 				if (r >= 2 && r <= 5) message(r);

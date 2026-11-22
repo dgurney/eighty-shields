@@ -239,6 +239,11 @@ inline constexpr uint32_t connecting_to_game = 0x18;
 inline constexpr uint32_t waiting_for_players = 0x20;
 inline constexpr uint32_t waiting_on_player = 0x24;
 inline constexpr uint32_t drop_player = 0x28;
+// The lobby's (civ3/ui/mp_lobby.cpp): "Direct IP", the default nick
+// "Player" and a hosted session's name after the nick, "'s_Game".
+inline constexpr uint32_t direct_ip = 0x30;
+inline constexpr uint32_t player_word = 0x5c;
+inline constexpr uint32_t s_game = 0x94;
 // The governor's check box: "Default Setting for New Cities".
 inline constexpr uint32_t default_setting_for_new_cities = 0xab8;
 

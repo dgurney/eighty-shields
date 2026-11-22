@@ -18,6 +18,7 @@
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/ui/mp_lobby.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/regions.h"
 
@@ -54,8 +55,6 @@ CIV3_HAND_WRITTEN(notice_popup_destruct);
 CIV3_HAND_WRITTEN(notice_popup_delete);
 CIV3_HAND_WRITTEN(popup_set_position);
 CIV3_HAND_WRITTEN(advisors_evaluate);
-CIV3_RECOMPILED(gamespy_poll);
-CIV3_RECOMPILED(mp_lobby_poll);
 
 namespace {
 
@@ -242,8 +241,12 @@ CIV3_THISCALL(game_popup_poll, 0) {
 		civ3::call_method(c, civ3_window_register, rd(c, g::modal_window));
 	if (!civ3::the_mp_object(c).running()) {
 		if (civ3::call_method(c, civ3_window_shown, g::mp_session)) civ3::direct<civ3::net::session_poll>(c, civ3::net::the_mp_session(c));
-		else if (civ3::call_method(c, civ3_window_shown, g::gamespy)) civ3::call_method(c, civ3_gamespy_poll, g::gamespy);
-		else if (civ3::call_method(c, civ3_window_shown, g::mp_lobby)) civ3::call_method(c, civ3_mp_lobby_poll, g::mp_lobby);
+		// GameSpy's staging room is never shown (civ3/ui/gamespy_staging.h),
+		// and its poll (0x00498a10) never called.
+		else if (civ3::call_method(c, civ3_window_shown, g::gamespy_staging)) {
+		} else if (civ3::call_method(c, civ3_window_shown, g::mp_lobby)) {
+			civ3::direct<civ3::ui::mp_lobby_poll>(c, civ3::MpLobby(c, g::mp_lobby));
+		}
 	} else {
 		civ3::direct<civ3::net::poll>(c);
 	}

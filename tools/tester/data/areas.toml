@@ -84,9 +84,10 @@ why = "held only by the SSE probes' scope tables (0x00672b5c, 0x00672b6c), which
 
 # The GameSpy SDK: its code, its entries that
 # game code reaches, by name, and those that nothing reaches in the
-# hand-written build (behind gamespy_peer_is_connected, gamespy_connecting_run,
-# or SDK callbacks that civ3/libs/gamespy.cpp ignores), which trap. It was
-# compiled with the game's objects, in seven runs between them.
+# hand-written build, which trap: their callers are the lobby's and the
+# staging room's GameSpy code, unreachable itself (below, #283; #399 checked
+# each call's test). It was compiled with the game's objects, in seven runs
+# between them.
 [libraries.gamespy]
 title = "GameSpy SDK"
 issue = 87
@@ -115,23 +116,74 @@ at = [0x00634ec0, 0x00634ed0, 0x00634f20, 0x00634f80, 0x00634fe0, 0x00634ff0, 0x
       0x00641b90, 0x00641c40, 0x00641cc0, 0x00641d40, 0x00641dc0, 0x00641e40, 0x00641ec0, 0x00641f40]
 why = "held only by the SDK's own tables (0x0067292c to 0x0073951c), which its code reads, all of it dropped but the entries above"
 
-[[libraries.gamespy.waivers]]
-at = [0x006229a0, 0x00622d50, 0x00622d80, 0x00622ee0, 0x00622f40, 0x00622fb0, 0x00623030, 0x00623080,
-      0x006231a0, 0x00623210, 0x00623250, 0x00623320, 0x00623370, 0x006233b0, 0x00623480, 0x006234d0,
-      0x00623540, 0x00623620, 0x006266a0, 0x006266d0, 0x00626760, 0x006285e0]
-why = "called only behind gamespy_peer_is_connected (0x00622620) returning true (directly in 0x00481b30, 0x00481e30, 0x00482110, 0x00482920; via 0x00481e30's callback 0x00482020 in 0x00482c90 and 0x004830a0; or in the gamespy staging screen, opened only when mp_lobby_run returns 1 or 3 from behind gamespy_peer_is_connected in 0x00481b30 and 0x00482110), which never passes (#399)"
+# The lobby's GameSpy code (#283, #399), which runs only where GameSpy's peer
+# is connected, which the dropped SDK's never is (civ3/libs/gamespy.cpp), or
+# from the SDK's callbacks, which it never calls: the peer's callbacks that
+# the lobby's connect gives peerInitialize (0x0047f1a0 to 0x0047f3c0, stored
+# at 0x0047ee04 to 0x0047ee3d), the title room's join's (0x0047f290, given at
+# 0x0047f110 behind gamespy_connecting_run, 0x0047f093), the password check's
+# (0x0047df30, at 0x0047f15c), a room's join's (0x0047ded0, at 0x0048236c
+# behind 0x00482280) and host's (0x00481df0, at 0x00481d50 behind 0x00481d34),
+# the rooms' listing's (0x00482020, at 0x00481fcb behind 0x00481fb8) and what
+# only they call (0x00482b60, 0x00482c90, 0x00482f20, 0x004830a0, and
+# 0x00499670 of the staging room's too), and the nick errors' (0x00483490,
+# given at 0x00483407 behind 0x004833ee, and 0x0053a580, which the
+# hand-written connect's popup no longer passes, civ3/ui/gamespy_connecting.cpp).
+# The hand-written lobby (civ3/ui/mp_lobby.cpp) tests the peer as the
+# original does and leaves these paths out.
+[libraries.gamespy_lobby]
+title = "The lobby's GameSpy code"
+issue = 283
+code = [[0x0047ded0, 0x0047df2f], [0x0047df30, 0x0047dfdf], [0x0047f1a0, 0x0047f284], [0x0047f290,
+        0x0047f29a], [0x0047f2a0, 0x0047f2f1], [0x0047f300, 0x0047f35f], [0x0047f360, 0x0047f375],
+        [0x0047f380, 0x0047f395], [0x0047f3a0, 0x0047f3b5], [0x0047f3c0, 0x0047f3d5], [0x00481df0,
+        0x00481e2c], [0x00482020, 0x00482101], [0x00482b60, 0x00482c86], [0x00482c90, 0x00482f15],
+        [0x00482f20, 0x0048309f], [0x004830a0, 0x0048330d], [0x00483490, 0x004834f8], [0x0053a580,
+        0x0053a5c6]]
+unreachable = [0x0047ded0, 0x0047df30, 0x0047f1a0, 0x0047f290, 0x0047f2a0, 0x0047f300, 0x0047f360, 0x0047f380,
+               0x0047f3a0, 0x0047f3c0, 0x00481df0, 0x00482020, 0x00482b60, 0x00482c90, 0x00482f20, 0x004830a0,
+               0x00483490, 0x0053a580]
 
-[[libraries.gamespy.waivers]]
-at = [0x00622a70, 0x00625fc0]
-why = "called only in 0x0047ede0 (0x0047f116, 0x0047f17a) behind gamespy_connecting_run (0x0047f093, 0x0047f0a3) returning true, which never happens because gamespy_peer_think delivers success = 0 on the first poll and gamespy_peer_is_connected returns 0 (civ3/libs/gamespy.cpp; #399)"
+# GameSpy's staging room (civ3/include/civ3/ui/gamespy_staging.h): the
+# screen of an Internet game's GameSpy room, which only gamespy_connect
+# (0x00497dc0) opens, whose one caller, the main menu's (0x0054f5d0,
+# civ3/ui/front_end.cpp), runs it only for the lobby's results 1 and 3, which
+# come only from GameSpy's connected rooms (0x00481dbe, 0x00481dca,
+# 0x004823ab; above). Its object is made and ended with the process
+# (gamespy_staging_construct and the rest, hand-written); its other slots
+# are its vtable's and its pickers' (0x006676d8, 0x00667848), which nothing
+# calls of a window never opened, and the game popups' poll asks whether it
+# is shown before its poll (0x0049f4aa), which it never is. A player's
+# record's set-up for its room (0x004846f0) has the room's join (0x004976b0)
+# as its only caller.
+[libraries.gamespy_staging]
+title = "GameSpy's staging room"
+issue = 283
+code = [[0x004846f0, 0x004847eb], [0x00496b80, 0x00496bd9], [0x00496be0, 0x00496c2e], [0x00496c30,
+        0x00496c5c], [0x00496c60, 0x00496ca4], [0x00496cb0, 0x00496cdf], [0x00496ce0, 0x00496ef5],
+        [0x00496f00, 0x00496f3b], [0x00496f40, 0x00496f84], [0x00496f90, 0x004971bf], [0x004971c0,
+        0x004976a4], [0x004976b0, 0x00497a82], [0x00497a90, 0x00497b77], [0x00497b80, 0x00497dbb],
+        [0x00497dc0, 0x00497e4a], [0x00497e50, 0x004988c4], [0x004988d0, 0x00498a0f], [0x00498a10,
+        0x00498c70], [0x00498c70, 0x00498fe4], [0x00498ff0, 0x004990e0], [0x004990e0, 0x004990fd],
+        [0x00499100, 0x0049914d], [0x00499150, 0x0049940a], [0x00499410, 0x00499466], [0x00499470,
+        0x00499664], [0x00499670, 0x00499782], [0x00499790, 0x004997d5]]
+unreachable = [0x004846f0, 0x00496b80, 0x00496be0, 0x00496c30, 0x00496c60, 0x00496cb0, 0x00496ce0, 0x00496f00,
+               0x00496f40, 0x00496f90, 0x004971c0, 0x004976b0, 0x00497a90, 0x00497b80, 0x00497dc0, 0x00497e50,
+               0x004988d0, 0x00498a10, 0x00498c70, 0x00498ff0, 0x004990e0, 0x00499100, 0x00499150, 0x00499410,
+               0x00499470, 0x00499670, 0x00499790]
 
-[[libraries.gamespy.waivers]]
-at = [0x006225e0, 0x00623240]
-why = "called only from callbacks ignored by civ3/libs/gamespy.cpp: 0x006225e0 in 0x00483310 (at 0x0048345f), which only 0x0053a580, the original's nick error callback, calls, and which nothing takes since the hand-written popup's run passes gamespy_peer_connect none (civ3/ui/gamespy_connecting.cpp, #283); 0x00623240 in 0x0047f1a0 (0x0047f233, 0x0047f262), passed in PEERCallbacks (0x0047ee04) and ignored by gamespy_peer_initialize (#399)"
+[[libraries.gamespy_staging.waivers]]
+at = [0x00497a90, 0x00497e50, 0x004988d0, 0x00498a10, 0x00498c70, 0x004990e0, 0x00499100, 0x00499410, 0x00499470, 0x00499790]
+why = "held only by the staging room's vtable (0x006676d8) and its pickers' (0x00667848): the window is never opened, as only gamespy_connect opens it (above)"
 
-[[libraries.gamespy.waivers]]
-at = [0x006229c0, 0x006229e0]
-why = "called only behind gamespy_peer_is_connected (0x006229c0 in the gamespy staging screen; 0x006229e0 in 0x00483310 at 0x0048340e behind 0x004833ee and via its callback 0x00483490) or from callbacks ignored by civ3/libs/gamespy.cpp (0x006229c0 in PEERCallbacks entry 0x0047f300 at 0x0047f336; 0x006229e0 in 0x00483310 at 0x0048344f, which only 0x0053a580 calls, as above; #399)"
+# The filters' destructor of an unwinding only (0x0047d720), which only
+# exception funclets call (0x006582b0, 0x0065841a, 0x0065852a): guest
+# throws are fatal (docs/ARCHITECTURE.md, "Exceptions").
+[libraries.mp_filters_unwind_destruct]
+title = "The filters' destructor of unwinding only"
+issue = 283
+code = [[0x0047d720, 0x0047d735]]
+unreachable = [0x0047d720]
 
 # The scan of the drives for the game's CD, which the
 # victory movies and the era music ask for only where the registry's
@@ -1368,8 +1420,7 @@ addresses = [0x00490400, 0x0048dde0, 0x0048fb30, 0x0048f7d0, 0x004917c0, 0x00491
 title = "the network game's setup, lobby and staging screens"
 issue = 283
 rest = [283]
-entries = ["mp_setup_screen", "mp_lobby_run", "mp_lobby_poll", "mp_session_reset", "mp_session_run",
-           "gamespy_connect", "gamespy_poll"]
+entries = ["mp_setup_screen", "mp_lobby_run", "mp_lobby_poll", "mp_session_reset", "mp_session_run"]
 # Every function of their objects: the classes that the static initialisers
 # 0x0047aae0 (0x007c6f38), 0x0047b5a0 (0x007c7c30, the lobby's filters),
 # 0x0047d7d0 (0x007cc748), 0x0047dea0 (mp_lobby), 0x00484620 (mp_session,

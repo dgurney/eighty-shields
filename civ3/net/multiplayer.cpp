@@ -7,6 +7,7 @@
 // shows it: its battle runs fighter_fight, and none of fighter_fight's calls
 // behind is_multiplayer.
 
+#include "civ3/net/mp_player.h"
 #include "civ3/override.h"
 
 namespace {
@@ -41,3 +42,14 @@ CIV3_CDECL(is_multiplayer_host) {
 // The original calls is_multiplayer and inverts al; that returns 0 or 1, so
 // the inverted al is the whole of eax.
 CIV3_CDECL(is_single_player) { return civ3::call(c, civ3_is_multiplayer) == 0; }
+
+namespace civ3::net {
+
+void player_record_reset(rc::Cpu& c, mp_player::Record self) {
+	(void)c;
+	self.reset();
+}
+
+} // namespace civ3::net
+
+CIV3_ADAPTER(mp_player_record_reset, civ3::net::player_record_reset);
