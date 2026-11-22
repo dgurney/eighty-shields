@@ -868,6 +868,8 @@ fn guests(text: &str) -> Vec<(&'static str, Option<i64>)> {
     if text.ends_with(":switch") {
         let mut g = COMMAND_GUESTS.to_vec();
         g.push(("thiscall0", None));
+        // A revolution's AI choice of government (net_handlers::revolution).
+        g.push(("player_best_government", None));
         return g;
     }
     let kind = text.split_once(':').map(|(_, p)| i64::from_str_radix(p.trim_start_matches("0x"), 16).unwrap_or(0));

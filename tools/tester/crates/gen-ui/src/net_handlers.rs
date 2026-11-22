@@ -88,12 +88,11 @@ pub fn size_of(kind: i64) -> Option<i64> {
 
 /// The kinds of the switch's table (0x0046f8b0's, the kinds 0x0b to 0x73) whose cases it has, and
 /// some it has none of, which its default leaves: a message of any of them, as the poll keeps them.
-/// But a revolution's (0x2a): its case calls player_start_revolution (0x0046fc89), whose world (a
-/// phase-player's: the governments, the players' and their cities' turns) the commands' world is not,
-/// and which its own tests have; under the commands' world the original's revolution runs wild.
+/// A revolution's (0x2a) case runs player_start_revolution (0x0046fc89) on the commands' world, its
+/// player's vtable answering the AI's choice of government (`revolution`).
 pub const SWITCH_KINDS: &[i64] = &[
     0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E,
-    0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2B, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x34, 0x36, 0x37,
+    0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x34, 0x36, 0x37,
     0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x4B,
     0x4E, 0x4F, 0x50, 0x53, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x5B, 0x5C, 0x5D, 0x5E, 0x5F, 0x60, 0x61, 0x62, 0x63, 0x64,
     0x65, 0x66, 0x67, 0x6B, 0x6C, 0x6D, 0x6E, 0x71, 0x72, 0x73,
@@ -170,6 +169,32 @@ fn player_of(cx: &mut Cx, base: &str) -> i64 {
     }
 }
 
+
+/// The players' vtable's slot that an AI's choice of government after its anarchy calls
+/// (player_choose_government's best_government_slot, 0x0055cbdd), the AI's answer: a government of
+/// the scenario's or none (answers.rs), as the phase's world has it. Where the commands' world gave the
+/// players their vtable (finds.rs) its slot is set; else every player gets one of random slots but that
+/// one, which the revolution alone calls.
+fn revolution(cx: &mut Cx) -> R<()> {
+    const PLAYER_BEST_GOVERNMENT: i64 = 0x1C;
+    const PLAYER_VTABLE_SLOTS: i64 = 0x40;
+    const PLAYERS: i64 = 32;
+    let players = cx.places["players"];
+    let answer = cx.guests["player_best_government"].entry();
+    let vtable = match cx.st.read_word32(players).filter(|v| *v != 0) {
+        Some(v) => v,
+        None => {
+            let words: Vec<u8> = (0..PLAYER_VTABLE_SLOTS).flat_map(|_| (cx.rng.getrandbits(32) as u32).to_le_bytes()).collect();
+            let v = civ3_gen_units::place(cx, &words)?;
+            for k in 0..PLAYERS {
+                cx.st.write32(players + PLAYER_SIZE * k, v);
+            }
+            v
+        }
+    };
+    cx.st.write32(vtable + PLAYER_BEST_GOVERNMENT, answer);
+    Ok(())
+}
 
 /// A player of the game: the people's 1 to 8 mostly.
 fn a_player(cx: &mut Cx) -> i64 {
@@ -640,6 +665,9 @@ pub fn fill(cx: &mut Cx, kind: i64, m: &mut Sparse, edge: Option<usize>) -> R<bo
             }
         }
         0x2A | 0x2C | 0x2E | 0x3C => {
+            if kind == 0x2A {
+                revolution(cx)?;
+            }
             let id = match kind {
                 0x2A | 0x3C => a_player(cx),
                 _ => {
