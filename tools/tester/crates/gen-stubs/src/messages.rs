@@ -13,9 +13,10 @@
 //! may read back; it answers from the queue, as the layer's send's HRESULT.
 //!
 //! A sender leaves some of its message unset, which its frame or the heap holds whatever it
-//! held: a flag's three bytes after it, a name's bytes after its NUL. The stub leaves out those
-//! that the receiver is shown not to read, by `UNSET` and `TEXTS`, each with the receiver's
-//! code that shows it; data/waivers.txt counts them (`messages::UNSET`). Any other unset byte
+//! held: a flag's three bytes after it, a name's bytes after its NUL, the byte past a file that
+//! the files' messages carry. The stub leaves out those that the receiver is shown not to read,
+//! by `UNSET`, `TEXTS` and `LAST_BYTES`, each with the receiver's code that shows it;
+//! data/waivers.txt counts them (`messages::UNSET` and the others). Any other unset byte
 //! fails a sender's state in the fill check, as it should: where the receiver reads it, the
 //! original's message carries garbage, which is a departure to document
 //! (docs/re/departures.md) rather than a byte to leave out here.
@@ -46,11 +47,29 @@ pub const UNSET: &[Unset] = &[
     Unset { kind: 0x18, at: 0x38, mask: 0xff, why: "mp_send_rate_change's flag, a byte (0x00471e0e); its handler reads the byte alone (0x00477337)" },
     Unset { kind: 0x43, at: 0x38, mask: 0xff, why: "mp_send_sell_improvement's flag, a byte (0x00474827); 0x0046f8b0's case reads the byte alone (0x00470216)" },
     Unset { kind: 0x61, at: 0x30, mask: 0xff, why: "mp_send_pillage's bombard flag, a byte (0x00475773); its handler reads the byte alone (0x00479e3b)" },
+    Unset { kind: 0x70, at: 0x34, mask: 0xff, why: "the saved game's answer's flag of a missing one, a byte (0x00491280); the host's handler reads the byte alone (0x00491319)" },
 ];
 
 pub const TEXTS: &[Text] = &[
     Text { kind: 0x1f, at: 0x34, len: 0x100, why: "a chat's text, which 0x00468b70 hands to message_log_add_chat, whose copy stops at the NUL (0x00554067..0x0055406f)" },
     Text { kind: 0x41, at: 0x34, len: 0x3c, why: "a unit's name, which mp_send_unit_name copies to its NUL (0x00474679..0x00474681) and 0x0046f8b0's case copies so into the unit's (0x004701a8..0x004701b0)" },
+    Text { kind: 0x04, at: 0x30, len: 0x104, why: "a line of the staging screen's log, which its senders copy to its NUL (0x004919b6..0x004919c4, 0x00491d19..0x00491d27) and the setup's handler hands to mp_session_add_line (0x00490c89), whose copy stops at the NUL (0x0049147b..0x00491483)" },
+    Text { kind: 0x4d, at: 0x30, len: 0x104, why: "the scenario's path, which lstrcpynA copies to its NUL (0x00493665) and the setup's handler passes as a path, scenario_load's folder (0x00490ecc, 0x00493972)" },
+    Text { kind: 0x6f, at: 0x30, len: 0x104, why: "the saved game's path, which mp_session_poll copies to its NUL (0x0048b9d1..0x0048b9de) and the setup's handler passes as a path to save_present_with_guid and load_game_dialog (0x004911fd, 0x0049120a)" },
+];
+
+/// A message of `kind` whose last byte its sender leaves unset and its receiver never reads
+/// (`why`): the stub leaves it out.
+pub struct LastByte {
+    pub kind: u32,
+    pub why: &'static str,
+}
+
+/// The files' messages, which their senders make a byte longer than the file they carry and
+/// whose handlers write the file's bytes alone.
+pub const LAST_BYTES: &[LastByte] = &[
+    LastByte { kind: 0x4c, why: "the rules' message is the file's size + 0x39 (0x00493519), its file's bytes from 0x38: the handler writes the file's size of them (0x00490cff, 0x00493777)" },
+    LastByte { kind: 0x4d, why: "the scenario's message is the file's size + 0x139 (0x0049363f), its file's bytes from 0x138: the handler writes the file's size of them (0x00490eda, 0x00493916)" },
 ];
 
 /// The lines that fold eax into the call log and its hash, as every stub's record does
@@ -109,6 +128,15 @@ pub fn send_stub() -> Guest {
             "81:", "add ecx, 8", "cmp ecx, 32", "jb 77b", "75:",
         ]));
     }
+    for b in LAST_BYTES {
+        // The message's last byte, where this dword holds it: size - 1 - the dword's offset,
+        // 0 to 3.
+        body.extend(l(&[
+            &format!("cmp dword ptr [esi+4], {:#x}", b.kind), "jne 82f",
+            "mov ecx, dword ptr [esi]", "dec ecx", "sub ecx, edi", "cmp ecx, 4", "jae 82f", "shl ecx, 3",
+            "push edx", "mov edx, 0xff", "shl edx, cl", "not edx", "and eax, edx", "pop edx", "82:",
+        ]));
+    }
     body.extend(log_eax());
     body.extend(l(&["add edi, 4", "jmp 70b", "78:", "pop ecx", "pop edi", "pop esi", "pop ebx"]));
     g(3, cat(&[&body, &RESULT, &l(&["ret"])])).game()
@@ -130,6 +158,9 @@ mod tests {
             assert!(t.why.contains("0x00"), "{:#x}+{:#x}: no address in its why", t.kind, t.at);
             assert!(t.at >= 0x30 && t.at % 4 == 0 && t.len % 4 == 0, "{:#x}+{:#x}: dwords past the head", t.kind, t.at);
             assert!(!UNSET.iter().any(|u| u.kind == t.kind && u.at >= t.at && u.at < t.at + t.len));
+        }
+        for b in LAST_BYTES {
+            assert!(b.why.contains("0x00"), "{:#x}: no address in its why", b.kind);
         }
         let mut kinds: Vec<u32> = TEXTS.iter().map(|t| t.kind).collect();
         kinds.sort();

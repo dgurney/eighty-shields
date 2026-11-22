@@ -24,6 +24,7 @@ const TABLES: &[(&str, Count)] = &[
     // (crates/gen-stubs/src/messages.rs).
     ("messages::UNSET", |_| Ok(civ3_gen_stubs::messages::UNSET.len())),
     ("messages::TEXTS", |_| Ok(civ3_gen_stubs::messages::TEXTS.len())),
+    ("messages::LAST_BYTES", |_| Ok(civ3_gen_stubs::messages::LAST_BYTES.len())),
     ("coverage::EXCEPTIONS", |_| Ok(crate::coverage::EXCEPTIONS.len())),
     ("coverage::EXCEPTIONS:blocks", |_| Ok(crate::coverage::EXCEPTIONS.iter().map(|e| e.blocks.len()).sum())),
     ("coverage::JGL_EXCEPTIONS", |_| Ok(crate::coverage::JGL_EXCEPTIONS.len())),

@@ -38,6 +38,10 @@ pub struct Guest {
     /// The stack arguments recorded as 0: what the function never reads, so that a caller
     /// may pass anything there (gamespy_peer_connect's nick error callback).
     pub unread: Vec<i64>,
+    /// The stack arguments recorded as 0 where the byte of another (a flag) is set: what the
+    /// function reads only without the flag (game_start_players' custom leader, which a hotseat
+    /// game's start never reads, civ3/game/game_start.cpp).
+    pub unread_if: Option<(i64, Vec<i64>)>,
     /// What a game function's stub answers, as the real function can return it
     /// (answers), checked at its returns; None for one whose callers read no result.
     pub returns: Option<Returns>,
@@ -56,6 +60,7 @@ pub fn g(nargs: i64, body: Vec<String>) -> Guest {
         saves: Vec::new(),
         bytes: Vec::new(),
         unread: Vec::new(),
+        unread_if: None,
         returns: None,
     }
 }
@@ -101,6 +106,10 @@ impl Guest {
         self
     }
 
+    pub fn unread_if(mut self, flag: i64, at: &[i64]) -> Guest {
+        self.unread_if = Some((flag, at.to_vec()));
+        self
+    }
     pub fn returns(mut self, r: Returns) -> Guest {
         self.returns = Some(r);
         self
@@ -301,8 +310,15 @@ pub fn record(tag: i64, g: &Guest) -> Vec<String> {
     // After the two pushes, the first argument is at esp + 12.
     for k in 0..g.nargs {
         let at = 12 + 4 * k;
+        let unread_if = g.unread_if.as_ref().filter(|(_, at)| at.contains(&k)).map(|(flag, _)| 12 + 4 * flag);
         values.push(if g.unread.contains(&k) {
             vec!["xor eax, eax".to_string()]
+        } else if let Some(flag_at) = unread_if {
+            cat(&[
+                &l(&["xor eax, eax", &format!("cmp byte ptr [esp+{flag_at}], 0"), "jne 49f"]),
+                &popup_anchored(&format!("mov eax, dword ptr [esp+{at}]")),
+                &l(&["49:"]),
+            ])
         } else if g.bytes.contains(&k) {
             vec![format!("movzx eax, byte ptr [esp+{at}]")]
         } else {

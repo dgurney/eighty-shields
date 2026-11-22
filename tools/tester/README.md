@@ -1183,10 +1183,11 @@ message it is given as well as its arguments: the head's size and kind and every
 size, a dword at a time, into the call log and its hash, so that a sender's state fails where the message it
 builds differs from the original's, whatever frame or block holds it. The rest of the head is the send's own
 or `mp_message_make`'s, which its own tests compare. Bytes that a sender leaves unset and its receiver never
-reads (a flag's padding, a name's bytes past its NUL) are left out by kind (`messages::UNSET`, `messages::TEXTS`),
-each with the receiver's code that shows it, and counted as waivers; any other unset byte fails the fill
-check. The network game's worlds for its senders are `crates/gen-ui/src/net.rs`'s kinds (`mp-object` and the
-others).
+reads (a flag's padding, a name's bytes past its NUL, the byte that the files' messages carry past their
+file) are left out by kind (`messages::UNSET`, `messages::TEXTS`, `messages::LAST_BYTES`), each with the
+receiver's code that shows it, and counted as waivers; any other unset byte fails the fill check. The network
+game's worlds for its senders are `crates/gen-ui/src/net.rs`'s kinds (`mp-object` and the others), and those
+of its setup and the files it transfers `crates/gen-ui/src/mp_setup.rs`'s.
 
 Those stubs that are hand-written functions are copied for their own tests, where other copies
 that call one reach its stub, as hand-written code does: the tester
