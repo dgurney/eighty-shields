@@ -96,7 +96,7 @@ template <class M, class F> void send(rc::Cpu& c, MpObject self, F fill) {
 	const M message(c, c.esp - size);
 	method_at(c, depth, civ3_mp_message_make, message.addr, {M::kind, size, 0, 0});
 	fill(message);
-	if (self.up()) call_at(c, depth, civ3_mp_message_send, {0, message.addr, 8});
+	if (self.started()) call_at(c, depth, civ3_mp_message_send, {0, message.addr, 8});
 }
 
 // The commands of the units' menu, as unit_can_perform_command and

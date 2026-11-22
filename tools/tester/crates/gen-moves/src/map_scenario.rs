@@ -184,7 +184,7 @@ const NEW_GAME_FACTIONS: i64 = 0x10;
 // The map's grid object (globals::map_renderer) and its slot that turns its grid on.
 const GRID_SLOTS: i64 = 0x114 / 4 + 1;
 const GRID_ON: i64 = 0x110;
-// The network game's player records (civ3/include/civ3/game/mp_player.h), nine of them, and their
+// The network game's player records (civ3/include/civ3/net/mp_player.h), nine of them, and their
 // fields that the start reads: the custom leader's texts, the gender, the civilization and the kind
 // of player (2 an AI, 3 a person, 4 the host).
 const MP_RECORDS: usize = 9;

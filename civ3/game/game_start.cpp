@@ -21,7 +21,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/map.h"
-#include "civ3/game/mp_player.h"
+#include "civ3/net/mp_player.h"
 #include "civ3/game/new_game.h"
 #include "civ3/game/player.h"
 #include "civ3/game/save.h"

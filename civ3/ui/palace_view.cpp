@@ -451,7 +451,7 @@ void mp_send_palace(rc::Cpu& c, MpObject self, int32_t player, uint32_t achievem
 	// Its kind, which the maker stores in the head (0x0049b007), is none of
 	// those the original's switch (0x004758aa) sends in any state of the
 	// connection.
-	if (self.up()) call_at(c, depth, civ3_mp_message_send, {0, message.addr, 8});
+	if (self.started()) call_at(c, depth, civ3_mp_message_send, {0, message.addr, 8});
 }
 
 } // namespace civ3::ui

@@ -5,7 +5,7 @@
 
 #include <array>
 
-#include "civ3/game/mp_player.h"
+#include "civ3/net/mp_player.h"
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(mp_message_make);

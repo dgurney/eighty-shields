@@ -16,7 +16,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
-#include "civ3/game/mp_player.h"
+#include "civ3/net/mp_player.h"
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"

@@ -432,7 +432,7 @@ int32_t civ3::save::load_game_dialog(rc::Cpu& c, gaddr<char> path) {
 			direct_at<prefs::write_string>(c, depth, globals::str_latest_save, latest);
 		folder_before = text(c, globals::saved_search_folder);
 		const bool network = multiplayer(c, depth);
-		if (network && !rd8(c, globals::mp_preferences_enabled)) {
+		if (network && !rd8(c, globals::mp_running)) {
 			put(c, globals::mp_load_path, name);
 			method_at(c, depth, civ3_mp_send_game_setup, globals::mp_session, {0});
 			put(c, path.addr, name);

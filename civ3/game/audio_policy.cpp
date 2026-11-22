@@ -466,7 +466,7 @@ CIV3_THISCALL(preferences_close, 0) {
 				if (checked) game.preferences() |= flag;
 				else game.preferences() &= ~flag;
 				if (static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer)) && flag == 0x20000 &&
-				    rc::rd8(c.mem, g::mp_preferences_enabled))
+				    rc::rd8(c.mem, g::mp_running))
 					civ3::call_method(c, civ3_mp_send_preferences, g::mp_object, {rd(c, g::screen_player), checked});
 			} else if (flag == 0xfffffffeu)
 				civ3::call_method(c, civ3_tutorial_set_on, g::tutorial, {prefs.box(i).checked()});

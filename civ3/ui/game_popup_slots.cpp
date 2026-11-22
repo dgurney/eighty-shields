@@ -9,7 +9,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/override.h"
-#include "civ3/game/mp_object.h"
+#include "civ3/net/mp_object.h"
 #include "civ3/game/player.h"
 #include "civ3/ui/advisors_form.h"
 #include "civ3/ui/civilopedia.h"
@@ -240,7 +240,7 @@ CIV3_THISCALL(game_popup_poll, 0) {
 	const uint32_t modal = rd(c, g::modal_window);
 	if (modal == self && civ3::call_method(c, civ3_window_shown, modal))
 		civ3::call_method(c, civ3_window_register, rd(c, g::modal_window));
-	if (!rc::rd8(c.mem, g::mp_object + civ3::MpObject::session_flag_at)) {
+	if (!civ3::the_mp_object(c).running()) {
 		if (civ3::call_method(c, civ3_window_shown, g::mp_session)) civ3::call_method(c, civ3_mp_session_poll, g::mp_session);
 		else if (civ3::call_method(c, civ3_window_shown, g::gamespy)) civ3::call_method(c, civ3_gamespy_poll, g::gamespy);
 		else if (civ3::call_method(c, civ3_window_shown, g::mp_lobby)) civ3::call_method(c, civ3_mp_lobby_poll, g::mp_lobby);

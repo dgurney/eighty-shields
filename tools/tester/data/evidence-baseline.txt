@@ -3148,7 +3148,7 @@ civ3/overrides.toml	preferences_command:g:screen_player	only-of:1
 civ3/overrides.toml	preferences_command:g:screen_width	only-of:1024
 civ3/overrides.toml	preferences_command:g:scroll_speed	only-of:0,1,2
 civ3/overrides.toml	preferences_construct:g:jgl	only-of:0
-civ3/overrides.toml	preferences_construct:g:mp_preferences_enabled	only-of:0
+civ3/overrides.toml	preferences_construct:g:mp_running	only-of:0
 civ3/overrides.toml	preferences_construct:g:multiplayer_state	enum:7
 civ3/overrides.toml	preferences_construct:g:prefs_value	only-of:0
 civ3/overrides.toml	preferences_construct:g:screen_height	only-of:768
@@ -3182,7 +3182,7 @@ civ3/overrides.toml	preferences_effects:g:screen_player	only-of:1
 civ3/overrides.toml	preferences_effects:g:screen_width	only-of:1024
 civ3/overrides.toml	preferences_effects:g:scroll_speed	only-of:0,1,2
 civ3/overrides.toml	preferences_initialize:g:jgl	only-of:0
-civ3/overrides.toml	preferences_initialize:g:mp_preferences_enabled	only-of:0
+civ3/overrides.toml	preferences_initialize:g:mp_running	only-of:0
 civ3/overrides.toml	preferences_initialize:g:multiplayer_state	enum:7
 civ3/overrides.toml	preferences_initialize:g:prefs_value	only-of:0
 civ3/overrides.toml	preferences_initialize:g:screen_height	only-of:768

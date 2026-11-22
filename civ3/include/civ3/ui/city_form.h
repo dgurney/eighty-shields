@@ -5,7 +5,7 @@
 #include "civ3/engine/animation.h"
 #include "civ3/engine/flc.h"
 #include "civ3/game/city.h"
-#include "civ3/game/mp_object.h"
+#include "civ3/net/mp_object.h"
 #include "civ3/override.h"
 #include "civ3/native.h"
 #include "civ3/ui/list_box.h"

@@ -11,7 +11,7 @@
 #include "civ3/engine/audio.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/game.h"
-#include "civ3/game/mp_player.h"
+#include "civ3/net/mp_player.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"

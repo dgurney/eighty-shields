@@ -4399,10 +4399,10 @@ hi = 2
 evidence = [0x0046b6e3, 0x0046b6fa, 0x005883de, 0x005882e0]
 why = "the units' animation speed: conquests.ini's, clamped to 0..2 (0x0046b6e3..0x0046b6fa), or the preferences' picker's choice of its three (preferences_close, 0x005883de)"
 
-["g:mp_preferences_enabled"]
+["g:mp_running"]
 values = [0, 1]
-evidence = [0x004952c0]
-why = "the multiplayer object's byte (+0x38): 0 until 0x004952c0 sets it to 1"
+evidence = [0x004952c0, 0x00468d67]
+why = "the network object's byte whether its game runs (+0x38, MpObject::running): 0 until 0x004952c0, or on a client the host's go (0x00468d67), sets it to 1"
 
 ["preferences_key:s0"]
 lo = 0
@@ -6353,8 +6353,8 @@ why = "the game's turn (game.h, from 0 at a new game), which each turn's end inc
 ["g:mp_object+0x38"]
 lo = 0
 hi = 1
-evidence = [0x004952c0]
-why = "a byte of the network object (MpObject::session_flag_at): 0 from the static object, set to 1 by the network layer's set-up (0x004952c0), which nothing clears"
+evidence = [0x004952c0, 0x00468d67]
+why = "a byte of the network object (MpObject::running): 0 from the static object, set to 1 by the network layer's set-up (0x004952c0) and on a client by the host's go (0x00468d67), which nothing clears"
 
 ["trade_net|kept_steps"]
 lo = 0

@@ -91,8 +91,8 @@ civ3/game/victory.cpp 4
 civ3/game/win_main.cpp 12
 civ3/include/civ3/engine/flc.h 2
 civ3/include/civ3/engine/list_template.h 5
-civ3/include/civ3/game/mp_setup.h 1
 civ3/include/civ3/hand_written.h 1
+civ3/include/civ3/net/mp_setup.h 1
 civ3/include/civ3/ui/advisor_military_text.h 3
 civ3/include/civ3/ui/advisor_text.h 4
 civ3/include/civ3/ui/check_box.h 2

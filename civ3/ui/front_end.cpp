@@ -18,7 +18,7 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/game/game.h"
 #include "civ3/game/labels.h"
-#include "civ3/game/mp_setup.h"
+#include "civ3/net/mp_setup.h"
 #include "civ3/game/new_game.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"

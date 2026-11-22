@@ -22,7 +22,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
-#include "civ3/game/mp_object.h"
+#include "civ3/net/mp_object.h"
 #include "civ3/game/palace.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
@@ -890,7 +890,7 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 			score(me, row_y, 0x34, true, y + 6);
 		};
 		if (kind == 1) {
-			mp.unknown_39() ? ready() : plain();
+			mp.turn_begun() ? ready() : plain();
 		} else if (kind == 0) {
 			rc::rd8(c.mem, globals::mp_turn_done + u32(screen_player())) ? plain() : ready();
 		} else if (kind == 3 || kind == 4) {
@@ -908,7 +908,7 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 	}
 	// The bar: the progress's share of 48 pixels, none where it has no span.
 	const int32_t span = mp.progress_to() - mp.progress_from();
-	rc::fpush(c, span ? static_cast<double>(mp.progress() - mp.progress_from()) / static_cast<double>(span) * 48.0 : 0.0);
+	rc::fpush(c, span ? static_cast<double>(mp.step() - mp.progress_from()) / static_cast<double>(span) * 48.0 : 0.0);
 	int32_t bar = static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));
 	if (bar > 0x30) bar = 0x30;
 	for (int32_t i = 0; i < bar; ++i) draw(self.player_list_divider().addr, x + 0x151 + i, bar_y);
