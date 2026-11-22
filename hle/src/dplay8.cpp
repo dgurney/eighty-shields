@@ -520,6 +520,12 @@ void write_description(uint32_t a, const net::Description& d) {
 	wr32(a + 0x44, static_cast<uint32_t>(d.application_reserved.size()));
 }
 
+// The handles of the receive buffers, which the game keeps in each received
+// message's head and so in the held messages a saved game holds: counted for
+// the process, as the hand-written layer counts its own (civ3/net/layer.cpp),
+// so that the two layers' saves are the same.
+uint32_t next_buffer = 1;
+
 struct Peer : Object, net::Listener {
 	bool initialized = false;
 	uint32_t handler = 0, context = 0;
@@ -528,15 +534,15 @@ struct Peer : Object, net::Listener {
 	uint32_t local_context = 0; // Host's, for the local player
 	// The local player's information until a session takes it.
 	net::PlayerInfo local;
-	// Receive buffers the game keeps until ReturnBuffer.
-	std::set<uint32_t> buffers;
+	// Receive buffers the game keeps until ReturnBuffer, by their handles.
+	std::map<uint32_t, uint32_t> buffers;
 	// The asynchronous join's context and handle.
 	uint32_t join_context = 0, join_handle = 0;
 	uint32_t next_handle = 0x100;
 
 	~Peer() override {
 		if (initialized) net::stop();
-		for (uint32_t b : buffers) gfree(b);
+		for (const auto& [handle, b] : buffers) gfree(b);
 	}
 
 	uint32_t handle() { return next_handle++; }
@@ -585,9 +591,10 @@ struct Peer : Object, net::Listener {
 			wr32(m + 8, contexts[e.player]);
 			wr32(m + 0xc, buffer);
 			wr32(m + 0x10, size);
-			wr32(m + 0x14, buffer);
+			const uint32_t handle = next_buffer++;
+			wr32(m + 0x14, handle);
 			wr32(m + 0x18, 0);
-			if (call(DPN_MSGID_RECEIVE, m) == DPNSUCCESS_PENDING) buffers.insert(buffer);
+			if (call(DPN_MSGID_RECEIVE, m) == DPNSUCCESS_PENDING) buffers[handle] = buffer;
 			else gfree(buffer);
 			gfree(m);
 			break;
@@ -907,7 +914,7 @@ uint32_t peer_return_buffer(rc::Cpu& c) {
 	PEER(p);
 	const auto it = p->buffers.find(A(1));
 	if (it == p->buffers.end()) return DPNERR_INVALIDHANDLE;
-	gfree(*it);
+	gfree(it->second);
 	p->buffers.erase(it);
 	return S_OK;
 }
