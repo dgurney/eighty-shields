@@ -544,3 +544,75 @@ evidence = [0x0066d468, 0x0060d6fd, 0x0060d72d, 0x0060dec1, 0x0060def1]
 [victory_status_wheel]
 why = "the mouse wheel on the victory status: slot 0x64 of victory_status_vtable (0x0066d3e4), which the engine's wheel sink calls on the window under the mouse (engine_sink_wheel, 0x00630401); it scrolls the page where its scroll bar is shown; the sessions never turn the wheel on the victory status"
 evidence = [0x0066d3e4, 0x00630401]
+
+# The network game's poll (civ3/net/poll.cpp) and its queue of held
+# messages (civ3/net/net_queue.cpp): mp_poll returns at once outside a
+# network game (is_multiplayer, 0x00499fe0), and the rest runs under it.
+
+[mp_host_poll]
+why = "the host's part of a network game's step: mp_poll calls it only where is_multiplayer (0x00499fe0) and is_multiplayer_host (0x00499fc0) say this machine hosts one, and mp_setup_screen (0x0049521f) only in its network game's start; no session plays a network game"
+evidence = [0x0049521f, 0x00495a91, 0x00499fc0]
+
+[mp_host_go]
+why = "a go received by a network game's host: only the game poll's case of kind 9 calls it (0x00468d57), on the host (is_multiplayer_host, 0x00499fc0); no session plays a network game"
+evidence = [0x00468d57, 0x00499fc0]
+
+[mp_turn_end_received]
+why = "a turn's end received in a network game: the game poll's case of kind 0x12 (0x00468bf0) and the layer's receive (0x00495c7f) call it, on another machine's message; no session plays a network game"
+evidence = [0x00468bf0, 0x00495c7f]
+
+[mp_send_to_all]
+why = "a network game's message sent to every player: its callers are the poll's and the handlers' (the host's go, mp_fight, the animations, the cities' events, 0x004714c0, 0x00476330), each of which runs only in a network game; no session plays a network game"
+evidence = [0x00467f6d, 0x00469ed8, 0x0046a1dc, 0x0046c3df, 0x0046c4ec, 0x0046c61a, 0x0046c6cb, 0x0046c7f1, 0x0046c89a, 0x0046d106, 0x0046d5ec, 0x0046d7e9, 0x0046d9de, 0x0046da3d, 0x004715e5, 0x004763a5, 0x00499fe0]
+
+[mp_weigh_players]
+why = "the steps' interval's factors of a network game: the gos (0x00467fd3, 0x00468e5e), mp_reset (0x004684a1) and the step's handler (0x0047684a) call it, each in a network game's session; no session plays a network game"
+evidence = [0x00467fd3, 0x004684a1, 0x00468e5e, 0x0047684a, 0x00499fe0]
+
+[mp_step_interval]
+why = "a network game's steps' interval: the host's go (0x00468039) and the held messages' handler (0x0047003b) call it, on a network game's messages; no session plays a network game"
+evidence = [0x00468039, 0x0047003b]
+
+[mp_send_world]
+why = "a PBEM game's resend of the units and cities at a go: the host's go (0x00467fae) and a client's (0x00468e3a) call it where the game is of kind 2 (globals::mp_game_type, 0x00467f97); no session plays a network game"
+evidence = [0x00467fae, 0x00468e3a, 0x00467f97]
+
+[mp_game_poll]
+why = "the network object's poll: mp_poll calls it only in a network game (is_multiplayer, 0x00499fe0), and mp_setup_screen (0x00495229) only in a network game's start; no session plays a network game"
+evidence = [0x00495229, 0x00495a9b, 0x00499fe0]
+
+[mp_send_latency]
+why = "the host's answer to a go reply: only the game poll's case of kind 10 calls it (0x00468f68), on the host (is_multiplayer_host, 0x00499fc0); no session plays a network game"
+evidence = [0x00468f68, 0x00499fc0]
+
+[mp_check_replies]
+why = "whether a network game's step's go replies have come: only the game poll calls it (0x00468cac, 0x00469185), in a network game; no session plays a network game"
+evidence = [0x00468cac, 0x00469185, 0x00499fe0]
+
+[mp_wait_dialog_open]
+why = "the dialog that waits for a network game's machine: only mp_check_replies opens it (0x0046eaff), for a machine whose reply has not come; no session plays a network game"
+evidence = [0x0046eaff]
+
+[mp_wait_dialog_close]
+why = "the network game's wait dialog closed: the game poll (0x00468bc7, 0x0046900d) and mp_check_replies (0x0046eab5) close it where it is shown, in a network game; no session plays a network game"
+evidence = [0x00468bc7, 0x0046900d, 0x0046eab5]
+
+[net_queue_add]
+why = "a network game's message held until its step: only the game poll's default case calls it (0x00469112), on a received message; no session plays a network game"
+evidence = [0x00469112]
+
+[net_queue_take]
+why = "a network game's held message of the step: only the game poll calls it (0x00468cd3, 0x0046912a), in a network game; no session plays a network game"
+evidence = [0x00468cd3, 0x0046912a]
+
+[net_queue_next_of_kind]
+why = "the walk of a network game's held messages: mp_send_world (0x0046f50a), mp_forget_city (0x0046f807) and mp_send_step (0x00470b2b) call it, each in a network game's session; no session plays a network game"
+evidence = [0x0046f50a, 0x0046f807, 0x00470b2b]
+
+[net_queue_current]
+why = "the walk of a network game's held messages: mp_send_world (0x0046f4ea, 0x0046f511), mp_forget_city (0x0046f7f6, 0x0046f80e) and mp_send_step (0x00470b0e, 0x00470b32) call it, each in a network game's session; no session plays a network game"
+evidence = [0x0046f4ea, 0x0046f511, 0x0046f7f6, 0x0046f80e, 0x00470b0e, 0x00470b32]
+
+[net_queue_clear]
+why = "a network game's held messages dropped: the gos (0x00467fa4, 0x00467fc3, 0x00468e33, 0x00468e51), mp_reset (0x0046833c) and 0x00468690 (0x0046869c, from the rules' resynchronisation) call it, each in a network game's session; no session plays a network game"
+evidence = [0x00467fa4, 0x00467fc3, 0x0046833c, 0x0046869c, 0x00468e33, 0x00468e51]
