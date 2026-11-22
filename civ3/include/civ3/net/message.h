@@ -104,9 +104,9 @@ enum class MessageKind : uint32_t {
 	missile_tile = 0x46,          // mp_send_missile_tile (0x00474a90); 0x00478970
 	missile_bombard = 0x47,       // mp_send_missile_bombard (0x00474b60); 0x0046f8b0's case
 	interception = 0x48,          // mp_send_interception (0x00474c30); 0x004789d0
-	kind_49 = 0x49,               // 0x0046bf10 (AIRSAMINTERCEPTED, AIRFLAKINTERCEPTED); 0x00478a40 [guess: an interception's result]
+	intercepted = 0x49,           // 0x0046bf10 (AIRSAMINTERCEPTED, AIRFLAKINTERCEPTED); 0x00478a40 (fighter_finish_air_combat)
 	air_bombard = 0x4a,           // mp_send_air_bombard (0x00474d10); 0x00478ac0
-	kind_4b = 0x4b,               // 0x0046bf10; 0x00478b30 [what: not known]
+	airdrop = 0x4b,               // 0x0046bf10; 0x00478b30 (unit_airdrop_passengers or unit_land_airdrop)
 	rules_file = 0x4c,            // 0x00493480 (MPRules.tmp, made without mp_message_make); 0x00490400
 	scenario_file = 0x4d,         // 0x004935b0 (MPScenario.tmp, so too); 0x00490400
 	queue_add = 0x4e,             // 0x0046cf40; 0x00478b80 (city_queue_add)
@@ -140,7 +140,7 @@ enum class MessageKind : uint32_t {
 	setup_state = 0x6a,           // 0x0048f7d0 (0x384c bytes); 0x00490400 [guess]
 	request_end = 0x6b,           // mp_request_end (0x00475ec0); 0x0047a510 (game_check_victory)
 	capture_city = 0x6c,          // 0x0046cf40; 0x0047a530 (player_do_capture_city)
-	kind_6d = 0x6d,               // 0x00476330 (0x1030 bytes); 0x0047a590 ORs 32 dwords into each player's [what: not known]
+	contacts = 0x6d,              // 0x00476330 (0x1030 bytes, every player's Player::contact); 0x0047a590 sets the first 8 of the first 8 players'
 	teleport = 0x6e,              // mp_send_teleport (0x00471c20); 0x0046f8b0's case does nothing (engine_noop_argument)
 	setup_request = 0x6f,         // mp_session_poll (0x0048b7e0, 0x144 bytes); 0x00490400 [guess]
 	setup_reply = 0x70,           // 0x00490400 (to the host); 0x00490400 [guess]

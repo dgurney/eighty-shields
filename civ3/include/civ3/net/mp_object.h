@@ -79,13 +79,19 @@ struct MpObjectLayout {
 	int32_t interval_factor_b;         // 0x2084
 	uint8_t pad8[0x211c - 0x2088];
 	int32_t interval;                  // 0x211c, in steps [guess]; the go reads it as -1 where the setup's 0x009905c4 is -1 (0x0046f7b0)
-	uint8_t pad9[0x2124 - 0x2120];
+	// The step at which a check_elimination message last came for a
+	// player in the game (0x00479cf6) [what: who reads it].
+	int32_t elimination_step;          // 0x2120
 	int32_t end_turn_step;             // 0x2124, the step at which the step last sent the turn's end to the host (0x00469358, 0x00469403)
 	uint8_t pad10[0x213e - 0x2128];
 	// While it is set the poll takes no message (0x00468b86) [what: who sets
 	// it].
 	uint8_t unknown_213e;              // 0x213e
-	uint8_t pad11[0x2188 - 0x213f];
+	uint8_t pad11[0x216b - 0x213f];
+	// Set by the first request_end message, whose handler runs the victory
+	// check once for it (0x0047a51c).
+	uint8_t end_requested;             // 0x216b
+	uint8_t pad11b[0x2188 - 0x216c];
 	int32_t unknown_2188;              // 0x2188, the go keeps the held messages (0x00484010) where it is not 0 (0x00468e41) [what: not known]
 };
 static_assert(offsetof(MpObjectLayout, unknown_1c) == 0x1c);
@@ -103,15 +109,18 @@ static_assert(offsetof(MpObjectLayout, steps_since_reset) == 0x2060);
 static_assert(offsetof(MpObjectLayout, clock_started) == 0x2078);
 static_assert(offsetof(MpObjectLayout, interval_factor_b) == 0x2084);
 static_assert(offsetof(MpObjectLayout, interval) == 0x211c);
+static_assert(offsetof(MpObjectLayout, elimination_step) == 0x2120);
 static_assert(offsetof(MpObjectLayout, end_turn_step) == 0x2124);
 static_assert(offsetof(MpObjectLayout, unknown_213e) == 0x213e);
+static_assert(offsetof(MpObjectLayout, end_requested) == 0x216b);
 static_assert(offsetof(MpObjectLayout, unknown_2188) == 0x2188);
 
 struct MpObject : View<MpObject, MpObjectLayout> {
 	using View::View;
 	CIV3_FIELDS(unknown_1c, step, clock, progress_from, progress_to, running, turn_begun, unknown_3a, go_replied,
 	            dropped, go_replied_at, go_at, step_began, latency, latency_step, steps_since_reset, clock_started,
-	            interval_factor_a, interval_factor_b, interval, end_turn_step, unknown_213e, unknown_2188)
+	            interval_factor_a, interval_factor_b, interval, elimination_step, end_turn_step, unknown_213e,
+	            end_requested, unknown_2188)
 
 	// Whether the game's first steps have run since its reset, after which
 	// every kind of message goes out; before them only the session's kinds

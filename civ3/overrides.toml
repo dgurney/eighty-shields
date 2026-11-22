@@ -2132,6 +2132,10 @@ mp_host = { address = 0x007c7c28 }
 # deal's two lists (TripleList), at 0x14 and 0x24.
 mp_meetings = { address = 0x007c51cc, size = 0x8c }
 mp_pending_deal = { address = 0x007c5300, size = 0x34 }
+# The cities whose abandonment the network game's abandon_city messages
+# ask, after the pending deal (civ3/include/civ3/net/received.h,
+# MpAbandons): their ids, the steps left and the players.
+mp_abandons = { address = 0x007c5334, size = 0x1800 }
 # The TripleList's vtable, which a list on the stack takes.
 triple_list_vtable = { address = 0x00666ac0, size = 4 }
 # The AI's negotiations' (civ3/game/ai_diplomacy.cpp; the first player's
@@ -11659,6 +11663,227 @@ level = "native"
 [mp_send_clear_deal]
 address = 0x00472c10
 args = ["ecx=mp-object", "mp-machine-player"]
+returns = "none"
+level = "native"
+
+# The handlers of the network game's received messages (civ3/net/received*.cpp,
+# civ3/include/civ3/net/received.h), each on the network object (mp-object)
+# and a message of its kind (mp-received:<kind>) with what it reads besides:
+# the players', the network object's, and for those that look a unit or a
+# city up the commands' world, whose lists hold them.
+[mp_receive_preferences]
+address = 0x00478e80
+args = ["ecx=mp-object", "mp-received:0x53"]
+returns = "none"
+level = "native"
+
+[mp_receive_research]
+address = 0x00479c40
+args = ["ecx=mp-object", "mp-received:0x5b"]
+returns = "none"
+level = "native"
+
+[mp_receive_diplomacy]
+address = 0x00479d30
+args = ["ecx=mp-object", "mp-received:0x60"]
+returns = "none"
+level = "native"
+
+[mp_receive_palace]
+address = 0x00479da0
+args = ["ecx=mp-object", "mp-received:0x62"]
+returns = "none"
+level = "native"
+
+[mp_receive_unit_status]
+address = 0x0047a1f0
+args = ["ecx=mp-object", "mp-received:0x64"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_contacts]
+address = 0x0047a590
+args = ["ecx=mp-object", "mp-received:0x6d"]
+returns = "none"
+level = "native"
+
+[mp_receive_abandon_city]
+address = 0x004787e0
+args = ["ecx=mp-object", "mp-received:0x3e"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_request_end]
+address = 0x0047a510
+args = ["ecx=mp-object", "mp-received:0x6b"]
+returns = "none"
+level = "native"
+
+[mp_receive_run_game]
+address = 0x00479bb0
+args = ["ecx=mp-object", "mp-received:0x58"]
+returns = "none"
+level = "native"
+
+[mp_receive_wake_transported]
+address = 0x00479b70
+args = ["ecx=mp-object", "mp-received:0x57"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_check_elimination]
+address = 0x00479cc0
+args = ["ecx=mp-object", "mp-received:0x5f"]
+returns = "none"
+level = "native"
+
+[mp_receive_queue_add]
+address = 0x00478b80
+args = ["ecx=mp-object", "mp-received:0x4e"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_landmass_rally]
+address = 0x0047a5f0
+args = ["ecx=mp-object", "mp-received:0x71"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_unit_set_state]
+address = 0x00477590
+args = ["ecx=mp-object", "mp-received:0x1b"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_go_to]
+address = 0x00477260
+args = ["ecx=mp-object", "mp-received:0x17"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_unit_target]
+address = 0x00478190
+args = ["ecx=mp-object", "mp-received:0x27"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_join]
+address = 0x004784d0
+args = ["ecx=mp-object", "mp-received:0x31"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_nuke]
+address = 0x00478900
+args = ["ecx=mp-object", "mp-received:0x45"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_air_bombard]
+address = 0x00478ac0
+args = ["ecx=mp-object", "mp-received:0x4a"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_unit]
+address = 0x00476fb0
+args = ["ecx=mp-object", "mp-received:0x11"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_unit_command]
+address = 0x00476e60
+args = ["ecx=mp-object", "mp-received:0x10"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_unit_wake]
+address = 0x004771a0
+args = ["ecx=mp-object", "mp-received:0x16"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_unit_order]
+address = 0x00478250
+args = ["ecx=mp-object", "mp-received:0x28"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_rebase]
+address = 0x0047a670
+args = ["ecx=mp-object", "mp-received:0x73"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_attack]
+address = 0x0047a440
+args = ["ecx=mp-object", "mp-received:0x66"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_rate_change]
+address = 0x00477330
+args = ["ecx=mp-object", "mp-received:0x18"]
+returns = "none"
+level = "native"
+
+[mp_receive_city_owner]
+address = 0x00479be0
+args = ["ecx=mp-object", "mp-received:0x59"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_specialist_type]
+address = 0x00477620
+args = ["ecx=mp-object", "mp-received:0x1e"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_receive_expression]
+address = 0x00478bd0
+args = ["ecx=mp-object", "mp-received:0x4f"]
+returns = "none"
+level = "native"
+
+[mp_receive_pillage]
+address = 0x00479e00
+args = ["ecx=mp-object", "mp-received:0x61"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+# The diplomacy screen's leader's mood by a received expression, on the
+# screen's global as the expression's handler passes it.
+[diplomacy_form_set_expression]
+address = 0x0051c550
+args = ["ecx=mp-diplomacy-form", "mp-expression"]
+returns = "none"
+level = "native"
+
+# The main screen's player, type and experience of the debug mode's units,
+# which the received create_unit's case sets: it only stores them.
+[main_screen_set_debug_unit]
+address = 0x0047a8f0
+args = ["ecx=mp-main-screen", "int32", "int32", "int32"]
 returns = "none"
 level = "native"
 

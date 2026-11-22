@@ -568,6 +568,12 @@ hi = 1
 evidence = [0x005c12db, 0x005cd4a1, 0x005bb9e0, 0x005cd490]
 why = "the network game's flag that the unit may act: unit_init sets 1 (civ3/game/unit.cpp), the sending of an air strike clears it (civ3/game/unit_strikes.cpp, 0x005c12db), unit_set_network_ready sets its bool argument (0x005cd4a1); nothing else writes it but through the whole unit's copy"
 
+["units[]|opponent"]
+lo = -1
+hi = 2147483647
+evidence = [0x005b28f9, 0x005b2800, 0x00469f22, 0x00469f48, 0x0046a062, 0x0046a07a, 0x0046a0ad, 0x0046a0e8]
+why = "the unit of a network game's battle that the unit fights (its part at 0x22c's 0x1c, civ3/game/unit_opponent.cpp): -1 from the unit's constructor (0x005b28f9), and unit_opponent_set (0x005b2800) writes the other unit's id, its slot in the unit list (id_list.h), or -1 for none, as mp_fight's calls give it (0x00469f22 to 0x0046a0e8)"
+
 ["units[]|spent"]
 lo = 0
 hi = 1

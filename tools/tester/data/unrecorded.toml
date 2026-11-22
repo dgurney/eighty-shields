@@ -57,6 +57,134 @@ evidence = [0x004da891, 0x00499fe0]
 why = "sends the clearing of the diplomacy screen's deal in a network game: 0x0051c300 calls it (0x0051c3cf), which only the handler of a received deal's acceptance calls (0x00477c70, kind 0x23 of 0x0046f8b0), a network game's message; no session plays a network game"
 evidence = [0x0051c3cf, 0x00477ccb, 0x00477d37, 0x00477c70]
 
+[mp_receive_preferences]
+why = "handles a received network message of a player's preference of 0x20000 (kind 0x53): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x00470339, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_research]
+why = "handles a received network message of a player's research bulbs (kind 0x5b): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x004703cd, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_diplomacy]
+why = "handles a received network message of a change of a player's contact bits (kind 0x60): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x00470436, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_palace]
+why = "handles a received network message of a player's palace (kind 0x62): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x00470460, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_unit_status]
+why = "handles a received network message of a unit's status bits (kind 0x64): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0047048a, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_contacts]
+why = "handles a received network message of the players' contacts (kind 0x6d): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x00470508, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_abandon_city]
+why = "handles a received network message of a city's abandonment (kind 0x3e): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x004700de, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_request_end]
+why = "handles a received network message of a request to end the game (kind 0x6b): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x004704de, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_run_game]
+why = "handles a received network message of a player's run of its units' orders (kind 0x58): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0047038d, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_wake_transported]
+why = "handles a received network message of the waking of a transport's units (kind 0x57): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x00470378, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_check_elimination]
+why = "handles a received network message of a check of a player's elimination (kind 0x5f): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x00470421, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_queue_add]
+why = "handles a received network message of an order added to a city's queue (kind 0x4e): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x004702fa, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_landmass_rally]
+why = "handles a received network message of a landmass's rally point (kind 0x71): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0047051d, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_unit_set_state]
+why = "handles a received network message of a unit's orders (kind 0x1b): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0046fac7, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_go_to]
+why = "handles a received network message of a unit's go-to (kind 0x17): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0046fa34, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_unit_target]
+why = "handles a received network message of a unit's command at a tile (kind 0x27): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0046fbc9, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_join]
+why = "handles a received network message of a unit's joining of a tile's units (kind 0x31): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0046fdb2, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_nuke]
+why = "handles a received network message of a nuclear attack (kind 0x45): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0047024a, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_air_bombard]
+why = "handles a received network message of an air unit's bombardment (kind 0x4a): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x004702d0, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_unit]
+why = "handles a received network message of a unit's state (kind 0x11): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0046f9bb, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_unit_command]
+why = "handles a received network message of a unit's command (kind 0x10): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0046f9a6, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_unit_wake]
+why = "handles a received network message of a unit woken (kind 0x16): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0046fa1f, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_unit_order]
+why = "handles a received network message of a unit's bombardment (kind 0x28): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0046fbde, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_rebase]
+why = "handles a received network message of a unit loaded into a carrier (kind 0x73): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x00470547, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_attack]
+why = "handles a received network message of a unit's attack (kind 0x66): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x004704b4, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_rate_change]
+why = "handles a received network message of a player's rate moved (kind 0x18): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0046fa5e, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_city_owner]
+why = "handles a received network message of a city's governor's settings (kind 0x59): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x004703a2, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_specialist_type]
+why = "handles a received network message of a citizen's worker type (kind 0x1e): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0046fb26, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_expression]
+why = "handles a received network message of an expression on the diplomacy screen (kind 0x4f): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0047030f, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[diplomacy_form_set_expression]
+why = "shows a received network message's expression on the diplomacy screen: only the handler of kind 0x4f (0x00478bd0) calls it, which only the held messages' switch (0x0046f8b0) calls, from the network game's poll of its messages (0x00468b70); no session plays a network game"
+evidence = [0x00478bee, 0x0047030f, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[mp_receive_pillage]
+why = "handles a received network message of a tile's improvements destroyed (kind 0x61): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+evidence = [0x0047044b, 0x00468cf2, 0x00495229, 0x00495a9b]
+
+[main_screen_set_debug_unit]
+why = "sets the debug mode's units' player, type and experience on the main screen for a received network message of a unit made (kind 0x3a): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70) calls; no session plays a network game"
+evidence = [0x0046ff74, 0x00468cf2, 0x00495229, 0x00495a9b]
+
 [mp_send_accept_deal]
 why = "sends the player's move to the other players of a network game: diplomacy_form_handle_left_click calls it only where is_multiplayer (0x00499fe0) says the game is one, for an accepted deal with a human player (diplomacy_form_other_is_person, 0x0051cad0) in a game that is not hot-seat (game_is_offline_mp, 0x0051c7f0); no session plays a network game"
 evidence = [0x0050b6ab, 0x0051c7f0, 0x0051cad0]

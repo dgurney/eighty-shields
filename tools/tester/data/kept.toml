@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "ae29b8c6d7b1a8b5c31f70e984cd390300f8cd2faefab1f11e92bc414ac1f0cd" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "851d3a137849c06a1886936967c02cc6aca34f217d15c3b50667fbd281cb7d9d" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -1190,6 +1190,7 @@ diplomacy_form_right_click = { frame = [], registers = [] }
 diplomacy_form_route_key = { frame = [], registers = [] }
 diplomacy_form_run = { frame = [], registers = [] }
 diplomacy_form_send_chat = { frame = [], registers = [] }
+diplomacy_form_set_expression = { frame = [], registers = [] }
 diplomacy_form_set_their_message = { frame = [], registers = [] }
 diplomacy_form_show_drawn = { frame = [], registers = [] }
 diplomacy_form_surface_delete = { frame = [], registers = [] }
@@ -2315,6 +2316,7 @@ main_screen_save_scroll_speed = { frame = [], registers = [] }
 main_screen_scroll_to = { frame = [], registers = [] }
 main_screen_select_unit = { frame = [], registers = [] }
 main_screen_sentry_wait = { frame = [], registers = [] }
+main_screen_set_debug_unit = { frame = [], registers = [] }
 main_screen_set_mode = { frame = [], registers = [] }
 main_screen_set_mode_range = { frame = [], registers = [] }
 main_screen_show_tile = { frame = [], registers = [] }
@@ -2682,6 +2684,36 @@ movie_player_frame = { frame = [], registers = [] }
 movie_player_play = { frame = [], registers = [] }
 mp_join_initialize = { frame = [], registers = [] }
 mp_message_make = { frame = [], registers = [] }
+mp_receive_abandon_city = { frame = [], registers = [] }
+mp_receive_air_bombard = { frame = [], registers = [] }
+mp_receive_attack = { frame = [], registers = [] }
+mp_receive_check_elimination = { frame = [], registers = [] }
+mp_receive_city_owner = { frame = [], registers = [] }
+mp_receive_contacts = { frame = [], registers = [] }
+mp_receive_diplomacy = { frame = [], registers = [] }
+mp_receive_expression = { frame = [], registers = [] }
+mp_receive_go_to = { frame = [], registers = [] }
+mp_receive_join = { frame = [], registers = [] }
+mp_receive_landmass_rally = { frame = [], registers = [] }
+mp_receive_nuke = { frame = [], registers = [] }
+mp_receive_palace = { frame = [], registers = [] }
+mp_receive_pillage = { frame = [], registers = [] }
+mp_receive_preferences = { frame = [], registers = [] }
+mp_receive_queue_add = { frame = [], registers = [] }
+mp_receive_rate_change = { frame = [], registers = [] }
+mp_receive_rebase = { frame = [], registers = [] }
+mp_receive_request_end = { frame = [], registers = [] }
+mp_receive_research = { frame = [], registers = [] }
+mp_receive_run_game = { frame = [], registers = [] }
+mp_receive_specialist_type = { frame = [], registers = [] }
+mp_receive_unit = { frame = [], registers = [] }
+mp_receive_unit_command = { frame = [], registers = [] }
+mp_receive_unit_order = { frame = [], registers = [] }
+mp_receive_unit_set_state = { frame = [], registers = [] }
+mp_receive_unit_status = { frame = [], registers = [] }
+mp_receive_unit_target = { frame = [], registers = [] }
+mp_receive_unit_wake = { frame = [], registers = [] }
+mp_receive_wake_transported = { frame = [], registers = [] }
 mp_request_end = { frame = [], registers = [] }
 mp_send_accept_deal = { frame = [], registers = [] }
 mp_send_alliance_peace = { frame = [], registers = [] }
