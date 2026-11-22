@@ -481,6 +481,13 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("map_direction", span(1, 8, "a direction, 1 to 8"));
     d.insert("unit_bombard_direction", span(-1, MOST,
         "-1 for a network air strike, otherwise map_neighbor_index's 0x005e6d20 search index below the computed range squared, or -1"));
+    // The network layer's joins and the connect's state (#88's): DirectPlay's HRESULTs, any dword, of
+    // IDirectPlay8Peer::Connect (0x0049ab90's 0x0049ad75) or 0x80158370 where there is no session
+    // to join (0x0049aed1, 0x0049aba2), and the state that the message handler leaves (0x0049ad51):
+    // above 0 while the connect goes on, which the join's popup tests by sign only.
+    d.insert("mp_join_listed", span(-(1 << 0x1f), MOST, "a join's HRESULT (0x0049ab90)"));
+    d.insert("mp_join_ip_number", span(-(1 << 0x1f), MOST, "a join's HRESULT (0x0049ab90)"));
+    d.insert("mp_connect_poll", span(-(1 << 0x1f), MOST, "the connect's HRESULT so far (0x0049ad51)"));
     d.insert("mp_lobby_run", span(0, 3, "the lobby's result, 0 to 3 (ui::game_start's cases)"));
     d.insert("mp_session_run", span(0, 5, "the session's result, 0 to 5 (ui::game_start's cases)"));
     d.insert("path_finder_find", span(-1, MOST, "a path's length, or -1 for none"));
@@ -654,6 +661,7 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("surface_color_key", span(0, 0xffff, "a surface's colour key, a 16-bit colour"));
     d.insert("wonders_run", one_of(&[0, 0, 0x70, 0x75, 0x77, 0x7b],
         "the key the wonders screen kept as it ran: none, or F1 to F12 but F7 (wonders_screen_key)"));
+    d.insert("mp_joining_run", span(0, 1, "whether the join was cancelled, which the loop leaves in eax"));
     d.insert("victory_status_run", one_of(&[0, 0, 0x70, 0x76, 0x78, 0x7a],
         "the key the victory status kept as it ran: none, or F1 to F11 but F8 (victory_status_key_down, victory_status_raw_key)"));
     d.insert("popup_text", span(0, 1,

@@ -872,6 +872,16 @@ pub const NET_POLL_STUBS: &[(i64, &str, Why, i64)] = &[
     (0x0046f8b0, "mp_handle_message", World, 1),
     (0x00478eb0, "mp_apply_resynch", World, 1),
 ];
+/// The network layer's functions that the lobby's popups call (civ3/ui/mp_joining.cpp,
+/// mp_waiting.cpp): the joins of a listed session, of an IPv4 address as a number and as text, the
+/// connect's state asked again, and the drop of a player that the wait sends.
+/// (entry, name, why, stack arguments, thiscall).
+pub const MP_POPUP_STUBS: &[(i64, &str, Why, i64, bool)] = &[
+    (0x0049ae60, "mp_join_listed", Host, 3, false),
+    (0x0049af60, "mp_join_ip_number", Host, 4, false),
+    (0x0049ad80, "mp_connect_poll", Host, 0, false),
+    (0x00475de0, "mp_send_drop_player", Host, 1, true),
+];
 pub const POLICY_UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0060cd50, "scroll_bar_reset", Output, 0, true),
     (0x00620c80, "picker_create", Output, 6, true),
@@ -1445,6 +1455,11 @@ fn late_2(t: &mut Tables) {
         t.stub(*addr, name, *why);
         t.game(name, g(*n, rl(&[&ret_n(4 * n)])).this_if(*this).game());
     }
+    for (addr, name, why, n, this) in MP_POPUP_STUBS {
+        t.stub(*addr, name, *why);
+        let pops = if *this { 4 * n } else { 0 };
+        t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
+    }
     // The generation's start locations take two flags as bytes, which slot
     // 0x74 pushes with what its registers held above them.
     t.game_mut("map_place_start_locations").bytes = vec![0, 3];
@@ -1650,7 +1665,7 @@ fn late_4(t: &mut Tables) {
         (0x0048f960, "mp_session_describe", Host, 0, false),
         (0x00484010, "net_queue_clear", World, 0, true),
         (0x0049af20, "mp_connect", Host, 4, false),
-        (0x0047ac50, "mp_connecting_set_up", Output, 0, true),
+        (0x0047ac50, "mp_joining_setup", Output, 0, true),
     ] {
         t.stub(addr, name, why);
         let pops = if this { 4 * n } else { 0 };

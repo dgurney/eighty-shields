@@ -2871,7 +2871,34 @@ str_load_tournament_error = { address = 0x00685490, size = 22 }
 str_close_window_received = { address = 0x00685464, size = 23 }
 str_receiving_setup_message = { address = 0x00685338, size = 26 }
 mp_unknown_bytes = { address = 0x007c6b34, size = 0x200 }
-mp_connecting = { address = 0x007c6f38 }
+mp_connecting = { address = 0x007c6f38, size = 0xcf0 }
+# The popups of a join (mp_connecting above; civ3/ui/mp_joining.cpp) and of a network game's
+# wait for its players (civ3/ui/mp_waiting.cpp), and the lobby's filters
+# (civ3/ui/mp_filters.cpp): the objects, their vtables (the filters' ping
+# picker's too), the filters' globals, which only the filters read and
+# write (0x0047baf2 to 0x0047bbe3, 0x0047d6ed to 0x0047d708), and their
+# texts: the filters' background
+# and the ini keys they keep the filters by.
+mp_joining_vtable = { address = 0x00666b50, size = 0x170 }
+mp_joining_surface_vtable = { address = 0x00666b3c, size = 0x14 }
+mp_waiting_popup = { address = 0x007cc748, size = 0xce8 }
+mp_waiting_vtable = { address = 0x00666e78, size = 0x170 }
+mp_waiting_surface_vtable = { address = 0x00666e60, size = 0x14 }
+mp_filters = { address = 0x007c7c30, size = 0x4b18 }
+mp_filters_vtable = { address = 0x00666ce0, size = 0x170 }
+mp_filters_surface_vtable = { address = 0x00666cc8, size = 0x14 }
+mp_filters_picker_vtable = { address = 0x00666e50, size = 0xc }
+mp_filter_ping = { address = 0x008fe3f0 }
+mp_filter_players = { address = 0x008fe3f4 }
+mp_filter_types = { address = 0x008fe3f8 }
+mp_filter_rules = { address = 0x008fe3fc }
+mp_filter_states = { address = 0x008fe400 }
+str_filters_background = { address = 0x00684e78, size = 41 }
+str_type_filters = { address = 0x00684ee0, size = 12 }
+str_player_filters = { address = 0x00684ed0, size = 14 }
+str_rules_filters = { address = 0x00684ec0, size = 13 }
+str_state_filters = { address = 0x00684eb0, size = 13 }
+str_ping_filters = { address = 0x00684ea4, size = 12 }
 # The world setup screen's pictures (art\worldsetup) and the letter its
 # seed's field is measured by ("W").
 str_world_setup_background = { address = 0x0072f7b4, size = 30 }
@@ -35966,6 +35993,327 @@ globals = { gamespy_connecting = "gamespy-connecting-static" }
 returns = "none"
 level = "readable"
 
+# The popup of a join (civ3/ui/mp_joining.cpp): the global `mp_connecting`,
+# which the lobby's join (0x0048223b) and the setup screen's
+# (0x00486272, 0x0048628c, and 0x00483b15 of the lobby's password) run.
+[mp_joining_construct]
+address = 0x0047ab10
+args = ["ecx=mp-joining-memory"]
+returns = "eax"
+level = "native"
+
+[mp_joining_destruct]
+address = 0x0047abb0
+args = ["ecx=mp-joining"]
+returns = "none"
+level = "native"
+
+[mp_joining_delete]
+address = 0x0047ab90
+args = ["ecx=mp-joining", "only-of:0,1"]
+evidence = { s0 = [0x0047ab98, 0x00666b50] }
+returns = "eax"
+level = "native"
+
+[mp_joining_delete_from_surface]
+address = 0x0047b2d0
+args = ["ecx=mp-joining-surface", "only-of:0,1"]
+evidence = { s0 = [0x0047b2d0, 0x00666b48] }
+returns = "eax"
+level = "native"
+
+[mp_joining_static_initialize]
+address = 0x0047aae0
+args = []
+returns = "eax"
+level = "native"
+
+[mp_joining_static_destroy]
+address = 0x0047ab00
+args = []
+globals = { mp_connecting = "mp-joining-static" }
+returns = "none"
+level = "native"
+
+[mp_joining_setup]
+address = 0x0047ac50
+args = ["ecx=mp-joining"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_civilopedia_description_box = "image" }
+evidence = { "g:screen_width" = [0x0047ac7b, 0x0056c2d3], "g:screen_height" = [0x0047ac6b, 0x0056c2d3] }
+returns = "none"
+level = "native"
+
+[mp_joining_run_listed]
+address = 0x0047ae40
+args = ["ecx=mp-joining", "mp-join-player", "mp-join-game"]
+heap = 0x40000
+globals = { text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_civilopedia_description_box = "image" }
+evidence = { "g:screen_width" = [0x0047ac7b, 0x0056c2d3], "g:screen_height" = [0x0047ac6b, 0x0056c2d3] }
+returns = "al"
+level = "native"
+
+[mp_joining_run_address]
+address = 0x0047afa0
+args = ["ecx=mp-joining", "mp-join-player", "int32"]
+heap = 0x40000
+globals = { text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_civilopedia_description_box = "image", dplay_peer = "object:stdcall3@0x14" }
+evidence = { "g:screen_width" = [0x0047ac7b, 0x0056c2d3], "g:screen_height" = [0x0047ac6b, 0x0056c2d3] }
+returns = "al"
+level = "native"
+
+[mp_joining_draw]
+address = 0x0047b050
+args = ["ecx=mp-joining"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", str_space = "image" }
+returns = "none"
+level = "native"
+
+[mp_joining_on_key]
+address = 0x0047b1b0
+args = ["ecx=mp-joining", "int32", "mp-joining-key"]
+returns = "eax"
+level = "native"
+
+[mp_joining_on_button]
+address = 0x0047b1f0
+args = ["ecx=mp-joining", "only-of:-2,-1,0"]
+evidence = { s0 = [0x0047ad83, 0x00666c24] }
+returns = "none"
+level = "native"
+
+[mp_joining_poll]
+address = 0x0047b220
+args = ["ecx=mp-joining"]
+returns = "eax"
+level = "native"
+
+# The popup of a network game's wait for its players
+# (civ3/ui/mp_waiting.cpp): the global `mp_waiting_popup`.
+[mp_waiting_construct]
+address = 0x0047d800
+args = ["ecx=mp-waiting-memory"]
+returns = "eax"
+level = "native"
+
+[mp_waiting_destruct]
+address = 0x0047d8a0
+args = ["ecx=mp-waiting"]
+returns = "none"
+level = "native"
+
+[mp_waiting_delete]
+address = 0x0047d880
+args = ["ecx=mp-waiting", "only-of:0,1"]
+evidence = { s0 = [0x0047d888, 0x00666e78] }
+returns = "eax"
+level = "native"
+
+[mp_waiting_delete_from_surface]
+address = 0x0047de90
+args = ["ecx=mp-waiting-surface", "only-of:0,1"]
+evidence = { s0 = [0x0047de90, 0x00666e6c] }
+returns = "eax"
+level = "native"
+
+[mp_waiting_static_initialize]
+address = 0x0047d7d0
+args = []
+returns = "eax"
+level = "native"
+
+[mp_waiting_static_destroy]
+address = 0x0047d7f0
+args = []
+globals = { mp_waiting_popup = "mp-waiting-static" }
+returns = "none"
+level = "native"
+
+[mp_waiting_draw]
+address = 0x0047db30
+args = ["ecx=mp-waiting"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", str_space = "image", str_ellipsis = "image", mp_player_records = "mp-waiting-names" }
+returns = "none"
+level = "native"
+
+[mp_waiting_on_key]
+address = 0x0047dd60
+args = ["ecx=mp-waiting", "int32", "int32"]
+returns = "eax"
+level = "native"
+
+[mp_waiting_on_button]
+address = 0x0047dd70
+args = ["ecx=mp-waiting", "only-of:-2,-1,0"]
+globals = { screen_player = "span:1,31" }
+evidence = { s0 = [0x0047da61, 0x00666f4c], "g:screen_player" = [0x0047dd8b, 0x0059ab50] }
+returns = "none"
+level = "native"
+
+[mp_waiting_poll]
+address = 0x0047ddb0
+args = ["ecx=mp-waiting"]
+globals = { screen_player = "span:1,31" }
+evidence = { "g:screen_player" = [0x0047de49, 0x0059ab50] }
+returns = "eax"
+level = "native"
+
+# The lobby's filters (civ3/ui/mp_filters.cpp): the global `mp_filters`,
+# which the lobby's filters button runs (0x00481756).
+[mp_filters_construct]
+address = 0x0047b5c0
+args = ["ecx=mp-filters-memory"]
+returns = "eax"
+level = "native"
+
+[mp_filters_destruct]
+address = 0x0047b680
+args = ["ecx=mp-filters"]
+returns = "none"
+level = "native"
+
+[mp_filters_delete]
+address = 0x0047b660
+args = ["ecx=mp-filters", "only-of:0,1"]
+evidence = { s0 = [0x0047b668, 0x00666ce0] }
+returns = "eax"
+level = "native"
+
+[mp_filters_delete_from_surface]
+address = 0x0047d7c0
+args = ["ecx=mp-filters-surface", "only-of:0,1"]
+evidence = { s0 = [0x0047d7c0, 0x00666cd4] }
+returns = "eax"
+level = "native"
+
+[mp_filters_static_initialize]
+address = 0x0047b5a0
+args = []
+returns = "eax"
+level = "native"
+
+[mp_filters_static_destroy]
+address = 0x0047b770
+args = []
+globals = { mp_filters = "mp-filters-static" }
+returns = "none"
+level = "native"
+
+[mp_filters_load_background]
+address = 0x0047b780
+args = ["ecx=mp-filters"]
+globals = { str_filters_background = "image" }
+returns = "none"
+level = "native"
+
+[mp_filters_setup]
+address = 0x0047b850
+args = ["ecx=mp-filters"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", mp_filter_players = "span:0,3", mp_filter_types = "span:0,7", mp_filter_states = "span:0,7", mp_filter_rules = "span:0,0x7f", mp_filter_ping = "span:0,2" }
+evidence = { "g:screen_width" = [0x0047b86e, 0x0056c2d3], "g:screen_height" = [0x0047b850, 0x0056c2d3], "g:mp_filter_players" = [0x0047baf2, 0x0047d6ed], "g:mp_filter_types" = [0x0047bb12, 0x0047d6f3], "g:mp_filter_states" = [0x0047bb45, 0x0047d701], "g:mp_filter_rules" = [0x0047bb74, 0x0047d6f9], "g:mp_filter_ping" = [0x0047bbe3, 0x0047d708] }
+returns = "none"
+level = "native"
+
+[mp_filters_run]
+address = 0x0047beb0
+args = ["ecx=mp-filters"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_filters_background = "image", mp_filter_players = "span:0,3", mp_filter_types = "span:0,7", mp_filter_states = "span:0,7", mp_filter_rules = "span:0,0x7f", mp_filter_ping = "span:0,2" }
+evidence = { "g:screen_width" = [0x0047b86e, 0x0056c2d3], "g:screen_height" = [0x0047b850, 0x0056c2d3], "g:mp_filter_players" = [0x0047baf2, 0x0047d6ed], "g:mp_filter_types" = [0x0047bb12, 0x0047d6f3], "g:mp_filter_states" = [0x0047bb45, 0x0047d701], "g:mp_filter_rules" = [0x0047bb74, 0x0047d6f9], "g:mp_filter_ping" = [0x0047bbe3, 0x0047d708] }
+returns = "none"
+level = "native"
+
+[mp_filters_apply]
+address = 0x0047d580
+args = ["ecx=mp-filters"]
+globals = { str_type_filters = "image", str_player_filters = "image", str_rules_filters = "image", str_state_filters = "image", str_ping_filters = "image" }
+returns = "none"
+level = "native"
+
+[mp_filters_draw]
+address = 0x0047bf00
+args = ["ecx=mp-filters"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[mp_filters_draw_headings]
+address = 0x0047bf90
+args = ["ecx=mp-filters"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[mp_filters_draw_boxes]
+address = 0x0047c280
+args = ["ecx=mp-filters"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[mp_filters_on_mouse_move]
+address = 0x0047ce10
+args = ["ecx=mp-filters", "mp-filters-x", "mp-filters-y"]
+returns = "none"
+level = "native"
+
+[mp_filters_on_left_click]
+address = 0x0047d240
+args = ["ecx=mp-filters", "mp-filters-x", "mp-filters-y"]
+returns = "none"
+level = "native"
+
+[mp_filters_on_key]
+address = 0x0047bf60
+args = ["ecx=mp-filters", "int32", "mp-filters-key"]
+globals = { str_type_filters = "image", str_player_filters = "image", str_rules_filters = "image", str_state_filters = "image", str_ping_filters = "image" }
+returns = "eax"
+level = "native"
+
+[mp_filters_on_button]
+address = 0x0047d780
+args = ["ecx=mp-filters", "only-of:-2,-1,0,1"]
+globals = { str_type_filters = "image", str_player_filters = "image", str_rules_filters = "image", str_state_filters = "image", str_ping_filters = "image" }
+evidence = { s0 = [0x0047bd71, 0x0047be24, 0x00666db4] }
+returns = "none"
+level = "native"
+
+[mp_filters_ping_chosen]
+address = 0x0047d740
+args = ["ecx=mp-filters-picker"]
+globals = { mp_filters = "mp-filters-static" }
+returns = "eax"
+level = "native"
+
+[mp_filters_poll]
+address = 0x0047bf40
+args = ["ecx=mp-filters"]
+globals = { gamespy_peer = "only-of:0,1" }
+evidence = { "g:gamespy_peer" = [0x0047bf40, 0x0047ee59] }
+returns = "eax"
+level = "native"
+
+# The network layer's functions that the popups and the lobby call
+# (#88's): a join of the lobby's listed session, of an address, of a
+# Direct IP's address and name, the connect's state asked again and the
+# connect called off (hand-written, civ3/net/mp_connect.cpp: it was the
+# test-only overrides' example of a COM call through a global's vtable);
+# and the drop of a player that a network game's wait
+# sends (#236's).
+[mp_join_listed]
+address = 0x0049ae60
+recompiled = true
+
+[mp_join_ip_number]
+address = 0x0049af60
+recompiled = true
+
+[mp_connect_poll]
+address = 0x0049ad80
+recompiled = true
+
+[mp_send_drop_player]
+address = 0x00475de0
+recompiled = true
+
 # The City View (civ3/ui/aerial_view.cpp, aerial_view_art.cpp and
 # aerial_view_draw.cpp): the global view's window and methods, its art and
 # its drawing.
@@ -38874,11 +39222,6 @@ recompiled = true
 # the network layer's connect to an address, on port 0x8fe or 0x8ff by the attempt.
 [mp_connect]
 address = 0x0049af20
-recompiled = true
-
-# the Direct IP join's popup made.
-[mp_connecting_set_up]
-address = 0x0047ac50
 recompiled = true
 
 # The peer's connect cancelled (civ3/net/connect.cpp): a COM call through

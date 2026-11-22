@@ -231,6 +231,14 @@ inline constexpr uint32_t main_menu_items = 0xc54;
 // "Seconds." after the seconds left.
 inline constexpr uint32_t connecting_to_gamespy = 0x4;
 inline constexpr uint32_t seconds = 0x1c;
+// The join's popup (civ3/ui/mp_joining.cpp): "Attempting to Connect to
+// Multiplayer Game.", and the waiting popup's (civ3/ui/mp_waiting.cpp):
+// "Waiting for players.", "Waiting on Player #%d (%s)." and its button's
+// "Drop Player".
+inline constexpr uint32_t connecting_to_game = 0x18;
+inline constexpr uint32_t waiting_for_players = 0x20;
+inline constexpr uint32_t waiting_on_player = 0x24;
+inline constexpr uint32_t drop_player = 0x28;
 // The governor's check box: "Default Setting for New Cities".
 inline constexpr uint32_t default_setting_for_new_cities = 0xab8;
 

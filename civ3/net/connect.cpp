@@ -9,7 +9,7 @@
 
 CIV3_RECOMPILED(mp_player_records_clear);
 CIV3_RECOMPILED(mp_connect);
-CIV3_RECOMPILED(mp_connecting_set_up);
+CIV3_HAND_WRITTEN(mp_joining_setup);
 CIV3_RECOMPILED(fprintf);
 
 namespace civ3::net {
@@ -32,7 +32,7 @@ uint8_t connect_direct(rc::Cpu& c, MpConnecting self, gaddr<const char> name, ga
 	call_method(c, civ3_mp_player_records_clear, globals::mp_session);
 	self.connect_result() = call_at(c, line_at, civ3_mp_connect, {name.addr, address.addr, 0, static_cast<uint32_t>(self.attempts().get())});
 	self.attempts() += 1;
-	call_method(c, civ3_mp_connecting_set_up, self.addr);
+	call_method(c, civ3_mp_joining_setup, self.addr);
 	if (const gaddr<CrtFile> log = direct_at<crt::fopen>(c, line_at, gaddr<const char>(globals::str_ip_logfile),
 	                                                      gaddr<const char>(globals::str_a_plus));
 	    log.addr) {

@@ -41,6 +41,7 @@ pub mod net;
 pub mod net_poll;
 pub mod net_queue;
 pub mod net_received;
+pub mod mp_popups;
 pub mod pedia_entries;
 pub mod pedia_records;
 pub mod replay_screen;
@@ -113,5 +114,6 @@ pub fn modules() -> Vec<Module> {
         net_received::module(),
         mp_setup::module(),
         net_poll::module(),
+        mp_popups::module(),
     ]
 }

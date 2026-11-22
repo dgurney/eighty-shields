@@ -467,6 +467,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the second and later characters' compare of a leader's name with str_none, which is empty (0x0073da38, a NUL): a name whose first character is the NUL equals it at once (0x00493e44, 0x00493e46 jumps past), and any other differs at its first (0x00493e40, 0x00493e42), so the loop never reaches its second character",
     },
     Unreachable {
+        name: "mp_filters_draw",
+        blocks: &[0x0047bf0f],
+        reason: "the background's surface of a null `this` (MSVC's test of the form's base, 0x0047bf03): the slot is the filters' vtable's paint (0x00666d38), which the window system calls on the window it paints, the global mp_filters (0x00481756 runs it)",
+    },
+    Unreachable {
         name: "mp_request_end",
         blocks: &[0x00475ee5, 0x00475ef4],
         reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x6b (0x00475ecc), past the switch's range check (0x6b - 9 > 0x4b at 0x00475ee0), so the jump is always taken",

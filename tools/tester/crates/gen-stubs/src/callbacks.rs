@@ -187,6 +187,15 @@ fn callbacks_1(t: &mut Tables) {
     // The victory status's modal loop, during which its key slots keep a function key it closed by
     // (victory_status_key_down, victory_status_raw_key, its 0x5f0): the queue's key, or none.
     t.callback("victory_status_run", g(3, rl(&["mov dword ptr [ecx+0x5f0], eax", "ret 12"])).this());
+    // The join popup's modal loop (mp_joining's slot 0x110), which its poll, key and button end
+    // (civ3/ui/mp_joining.cpp): connected (1, 0), unconnected once the connect failed or the time ran
+    // out (0, 0), or cancelled (0, 1), in its connected and cancelled (0xcec, 0xced), the first an
+    // eighth of the time, as each is another try of a join by address. Never both: the
+    // set-up alone sets connected (0x0047adfa), and a cancel clears it (0x0047b1be, 0x0047b1fb).
+    t.callback("mp_joining_run", g(3, rl(&["and eax, 7", "jz 1f", "cmp eax, 4", "ja 2f", "mov byte ptr [ecx+0xcec], 1",
+        "mov byte ptr [ecx+0xced], 0", "xor eax, eax", "ret 12", "2:", "mov byte ptr [ecx+0xcec], 0",
+        "mov byte ptr [ecx+0xced], 1", "mov eax, 1", "ret 12", "1:", "mov byte ptr [ecx+0xcec], 0",
+        "mov byte ptr [ecx+0xced], 0", "ret 12"])).this());
     // A civilization's leader's title (its slot 0x14): the record's field, as the game's getter gives it.
     t.callback("civ_leader_title", g(0, l(&["lea eax, [ecx+0x3c]", "ret"])).this());
     // A sprite's art's palette (its slot 0x14): the object after the vtable.
