@@ -26,6 +26,11 @@
 //   wait stable [ms [timeout]]  until the screen has not changed for ms (500;
 //                               60000 ms)
 //   state                       report what the game is doing
+//   net wait <players> [timeout] until the network session has that many
+//                               players as this machine's transport knows
+//                               them (others' departures noticed), without
+//                               the game's time passing (timeout 60000 ms of
+//                               the host's time)
 //   dialog /tmp/x/Save.SAV      answer the next file dialog with a host path
 //                               (the rest of the line), or `dialog cancel`
 //                               (platform/dialog.h)
@@ -47,6 +52,10 @@
 // In deterministic mode the game stops while no step runs, so that a session
 // depends on its steps alone: CIV3R_CONTROL_LOG=<file> records each step that
 // ran with the time it started, a script that replays the session exactly.
+// There each step also sees only what other machines of a network session
+// sent before it began, and ends once what it sent has reached them
+// (platform/host/net.h), so that a session of several games stepped in turn
+// depends on its steps alone too.
 
 #include "platform/host/autotest.h"
 #include "prefix.h"
@@ -55,6 +64,7 @@
 #include "platform/clock.h"
 #include "platform/host/display.h"
 #include "platform/host/guest.h"
+#include "platform/host/net.h"
 #include "platform/host/user.h"
 #include "platform/dialog.h"
 
@@ -93,6 +103,9 @@ namespace {
 ValueHash g_value_hash = nullptr;
 
 constexpr uint64_t kIdleTimeoutMs = 600000, kScreenTimeoutMs = 60000, kStableMs = 500;
+// How long a step may wait, in the host's time, for what it sent over the
+// network to reach the other machines, and `net wait` for their departures.
+constexpr uint64_t kNetTimeoutMs = 60000;
 // The game is idle once it has looked for input and found none for kIdleUs,
 // without working for more than kBusyGapUs in between, and does not show the
 // wait cursor. It animates while it waits (timer messages), but an AI turn
@@ -255,6 +268,13 @@ std::string parse(const std::vector<std::string>& words, Step& st) {
 		} else {
 			return usage;
 		}
+	} else if (st.cmd == "net") {
+		const char* usage = "usage: net wait <players> [timeout]";
+		uint64_t players = 0;
+		if (a.size() < 2 || a.size() > 3 || a[0] != "wait" || !to_num(a[1], players)) return usage;
+		st.x = static_cast<int>(players);
+		st.timeout = kNetTimeoutMs;
+		if (a.size() == 3 && !to_num(a[2], st.timeout)) return usage;
 	} else if (st.cmd == "dialog") {
 		if (a.empty()) return "usage: dialog <host path> | cancel";
 		for (const std::string& w : a) st.text += (st.text.empty() ? "" : " ") + w;
@@ -693,8 +713,13 @@ void log_step(const std::string& line, uint64_t start_us) {
 }
 
 // Ends a step: answers it, or fails it.
-void finish(const Step& st, uint64_t start_us, bool ok, const std::string& result) {
+void finish(const Step& st, uint64_t start_us, bool ok, std::string result) {
 	profile::interval(st.wait == Wait::None ? profile::Phase::Input : profile::Phase::Wait, st.profile_start);
+	std::string net_error;
+	if (ok && platform::clock::deterministic() && !host::net::flush(kNetTimeoutMs, net_error)) {
+		ok = false;
+		result = "net: " + net_error;
+	}
 	if (!ok) {
 		RC_ERROR("autotest: %s: %s", st.line.c_str(), result.c_str());
 		if (!st.control) rc::process_exit(1);
@@ -707,6 +732,8 @@ void finish(const Step& st, uint64_t start_us, bool ok, const std::string& resul
 
 void start(Step st) {
 	st.profile_start = profile::stamp();
+	// What other machines sent before the step began is the step's to see.
+	if (platform::clock::deterministic()) host::net::take();
 	const uint64_t now = platform::clock::now_us();
 	RC_INFO("autotest: %s (%s)", st.line.c_str(), report().c_str());
 	if (st.wait != Wait::None) {
@@ -837,7 +864,14 @@ void start(Step st) {
 		finish(st, now, true, {});
 	} else if (st.cmd == "state") {
 		finish(st, now, true, report());
+	} else if (st.cmd == "net") {
+		std::string error;
+		const bool ok = host::net::wait_players(static_cast<uint32_t>(st.x), st.timeout, error);
+		finish(st, now, ok, ok ? std::string{} : "net: " + error);
 	} else if (st.cmd == "quit") {
+		// A session's other machines hear of the departure before the
+		// answer, as they would before the process's end.
+		host::net::leave();
 		finish(st, now, true, {});
 		rc::process_exit(0);
 	}

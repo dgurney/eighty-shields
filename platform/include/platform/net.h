@@ -9,20 +9,37 @@
 //
 // - Hosting creates the local player, and its player_created reaches the
 //   listener before host() returns.
+// - Every message is delivered once, whole, and in the order its sender sent
+//   it (DirectPlay's guaranteed, sequential sends, the only ones the game
+//   makes: mp_message_send, 0x0047b490, always passes DPNSEND_GUARANTEED).
+//   A message may be of any size: the game sends a saved game in one
+//   (0x00493300).
 // - A message to everyone reaches the local player too, unless the sender
 //   asks for no loopback; one to the local player reaches it.
-// - Leaving destroys every player, each with its player_destroyed before
-//   leave() returns. DirectPlay's documentation of Close does not say when
-//   these come (or whether), so this is an assumption, untested on Windows.
+// - A machine that joins hears of every player before its join_result, its
+//   own player last; the others hear of it before any message it sends.
+// - A player's information can still be asked for during its
+//   player_destroyed. Leaving destroys every player, each with its
+//   player_destroyed before leave() returns, and so does the end of the
+//   session on the machines left in it. DirectPlay's documentation of Close
+//   does not say when these come (or whether), so this is an assumption,
+//   untested on Windows.
+// - Where the host's description has migrate_host (the game's always does,
+//   0x00499d00), the host's departure makes the player that joined first
+//   of those left the host, which host_migrated says; otherwise it ends the
+//   session.
 // - Every other event waits in a queue until dispatch(), which the platform's
-//   message pump calls on the game's thread (platform/src/window.cpp), so
-//   that a scripted session replays the same in deterministic mode, as the
-//   timers do. A failed join's result is due when DirectPlay would give up.
+//   message pump calls on the game's thread (platform/src/window.cpp). In
+//   deterministic mode, what other machines send reaches the queue only
+//   between the steps of the session's script (platform/host/net.h), so that
+//   a scripted session replays the same, as the timers do. A failed join's
+//   result is due when DirectPlay would give up.
 //
-// The backend is the local one: a session on this machine alone, for hot
-// seat and play by e-mail. Finding hosts finds none, and joining fails as it
-// does on a machine without a network. A socket backend for LAN and Direct IP
-// (#88) is to come behind the same calls.
+// The backend (platform/src/net_node.cpp) serves a session on this machine
+// alone, for hot seat and play by e-mail, and one with other machines that
+// run the same build of the remaster, over UDP with ENet: on the local
+// network, found by broadcast, or at an address (Direct IP). It speaks its own
+// protocol, not DirectPlay's.
 #pragma once
 
 #include <array>
@@ -50,13 +67,16 @@ enum class Result {
 	not_host,
 	no_player,        // no such player in the session
 	no_response,      // no host answered
-	not_allowed,
+	not_allowed,      // the host refused
+	session_full,     // the host has max_players already
+	other_build,      // the host runs another build (platform/host/net.h's identity)
 	cancelled,        // stopped before it ended
 };
 
 // A session's description, as its host sets it. The game's fields are kept
 // as it gives them.
 struct Description {
+	enum : uint32_t { migrate_host = 4 }; // DPNSESSION_MIGRATE_HOST
 	uint32_t flags = 0;
 	Guid instance{};    // made by host() when all zero
 	Guid application{};
@@ -88,6 +108,7 @@ struct Event {
 		host_found,          // found, data (the host's reply to the query)
 		join_result,         // result, data (the host's reply)
 		session_ended,       // reason
+		host_migrated,       // player (the new host)
 	};
 	explicit Event(Kind k) : kind(k) {}
 	Kind kind;
@@ -102,12 +123,14 @@ struct Event {
 	} found;
 };
 
-// Reasons of player_destroyed and session_ended, as DirectPlay numbers them.
+// Reasons of player_destroyed and session_ended, as DirectPlay numbers them:
+// left, lost, with the session that ended, removed by the host. The game's
+// handler reads none of them (0x0049b9c0).
 enum : uint32_t { reason_normal = 1, reason_connection_lost = 2, reason_session_terminated = 3, reason_host_dropped = 4 };
 
 // Who hears the session's events. It may call back into this interface. A
-// backend that takes queries from other machines asks it for answers; the
-// local backend never does.
+// host is asked for its answers to other machines' joins and searches, on the
+// game's thread, in dispatch().
 class Listener {
 public:
 	virtual ~Listener() = default;
@@ -129,7 +152,8 @@ void stop();
 
 Result host(const Description& description, const PlayerInfo& local);
 // Searches for sessions of `application` at `at`, or on the local network
-// without it. Each host found is an event.
+// without it, until stop_finding(): again at DirectPlay's enumeration
+// interval, as its EnumHosts with no count does. Each answer is an event.
 Result find_hosts(const Guid& application, const std::optional<Address>& at, std::span<const uint8_t> query);
 void stop_finding();
 // Joins the session at `at`. With `wait`, the join_result event reaches the
@@ -151,7 +175,7 @@ Result set_local_info(const PlayerInfo& info);
 std::optional<Description> description();
 // The host's: the new description reaches every player as description_changed.
 Result set_description(const Description& description);
-// The addresses others reach this machine's session at.
+// The addresses at which other machines reach this machine's session.
 std::vector<Address> host_addresses();
 
 // The platform's message pump: delivers the events queued before the call

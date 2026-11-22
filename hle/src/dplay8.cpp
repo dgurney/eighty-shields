@@ -52,6 +52,7 @@ constexpr uint32_t DPNERR_NOCONNECTION = 0x80158400;
 constexpr uint32_t DPNERR_NORESPONSE = 0x80158430;
 constexpr uint32_t DPNERR_NOTALLOWED = 0x80158440;
 constexpr uint32_t DPNERR_NOTHOST = 0x80158450;
+constexpr uint32_t DPNERR_SESSIONFULL = 0x801584d0;
 constexpr uint32_t DPNERR_UNINITIALIZED = 0x80158500;
 constexpr uint32_t DPNERR_USERCANCEL = 0x80158520;
 
@@ -62,6 +63,7 @@ constexpr uint32_t DPN_MSGID_CREATE_PLAYER = 0xffff0007;
 constexpr uint32_t DPN_MSGID_DESTROY_PLAYER = 0xffff0009;
 constexpr uint32_t DPN_MSGID_ENUM_HOSTS_QUERY = 0xffff000a;
 constexpr uint32_t DPN_MSGID_ENUM_HOSTS_RESPONSE = 0xffff000b;
+constexpr uint32_t DPN_MSGID_HOST_MIGRATE = 0xffff000d;
 constexpr uint32_t DPN_MSGID_INDICATE_CONNECT = 0xffff000e;
 constexpr uint32_t DPN_MSGID_RECEIVE = 0xffff0011;
 constexpr uint32_t DPN_MSGID_TERMINATE_SESSION = 0xffff0016;
@@ -446,6 +448,8 @@ uint32_t hresult(net::Result r) {
 	case net::Result::no_player: return DPNERR_INVALIDPLAYER;
 	case net::Result::no_response: return DPNERR_NORESPONSE;
 	case net::Result::not_allowed: return DPNERR_NOTALLOWED;
+	case net::Result::session_full: return DPNERR_SESSIONFULL;
+	case net::Result::other_build: return DPNERR_HOSTREJECTEDCONNECTION;
 	case net::Result::cancelled: return DPNERR_USERCANCEL;
 	}
 	return DPNERR_NOCONNECTION;
@@ -629,6 +633,17 @@ struct Peer : Object, net::Listener {
 			call(DPN_MSGID_CONNECT_COMPLETE, m);
 			gfree(m);
 			if (reply) gfree(reply);
+			break;
+		}
+		case net::Event::Kind::host_migrated: {
+			// DPNMSG_HOST_MIGRATE: the handler records the new host, and takes
+			// over the host's part where it is the local player (0x0049bbf5).
+			const uint32_t m = galloc(0xc);
+			wr32(m, 0xc);
+			wr32(m + 4, e.player);
+			wr32(m + 8, contexts[e.player]);
+			call(DPN_MSGID_HOST_MIGRATE, m);
+			gfree(m);
 			break;
 		}
 		case net::Event::Kind::session_ended: {
