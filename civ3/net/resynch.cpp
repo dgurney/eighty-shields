@@ -98,8 +98,8 @@ void mp_restart(rc::Cpu& c, MpObject self) {
 	}
 	for (uint32_t k = 0; k < 32; ++k) {
 		self.audience_wait()[k] = 0;
-		self.unknown_21a8()[k] = -1;
-		self.unknown_2228()[k] = 0;
+		self.un_votes()[k] = -1;
+		self.un_voted()[k] = 0;
 	}
 	Field<uint8_t>(c.mem, globals::mp_meetings + 0x30) = 0;
 }

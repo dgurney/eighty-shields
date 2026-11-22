@@ -15,6 +15,7 @@
 #include "civ3/engine/audio.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/game.h"
+#include "civ3/net/mp_object.h"
 #include "civ3/net/mp_player.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/player.h"
@@ -75,9 +76,6 @@ void empty(rc::Cpu& c, TripleList list) {
 // The sound objects' slot that fades their volume [guess: from, to, over
 // so many ms].
 constexpr uint32_t sound_fade_slot = 0x34;
-// A network game's object's fields [guess: of its exchange with the other
-// party] that the end of an audience resets.
-constexpr uint32_t mp_unknown_423 = 0x423, mp_unknown_21a0 = 0x21a0, mp_unknown_21a4 = 0x21a4;
 
 } // namespace
 
@@ -149,9 +147,9 @@ void diplomacy_form_leave(rc::Cpu& c, DiplomacyForm self, uint8_t keep_art) {
 	if (!multiplayer(c)) return;
 	// A network game's screen stays as it is for the next audience: the
 	// table cleared, the meeting's deals ended, and its lists made anew.
-	rc::wr8(c.mem, globals::mp_object + mp_unknown_423, 0);
-	rc::wr32(c.mem, globals::mp_object + mp_unknown_21a0, 1);
-	rc::wr32(c.mem, globals::mp_object + mp_unknown_21a4, 1);
+	MpObject(c, globals::mp_object).in_audience() = 0;
+	Field<uint32_t>(c.mem, globals::mp_we_have_not_accepted) = 1;
+	Field<uint32_t>(c.mem, globals::mp_they_have_not_accepted) = 1;
 	self.their_proposal() = 0;
 	empty(c, self.their_offers()[u32(self.other())]);
 	empty(c, self.our_offers()[u32(self.other())]);

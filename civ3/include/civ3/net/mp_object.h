@@ -168,8 +168,14 @@ struct MpObjectLayout {
 	embed<UnitIdList> attacks;         // 0x2190
 	int32_t we_have_not_accepted;      // 0x21a0, globals::mp_we_have_not_accepted
 	int32_t they_have_not_accepted;    // 0x21a4, globals::mp_they_have_not_accepted
-	int32_t unknown_21a8[32];          // 0x21a8, by player, -1 from mp_restart [what: not known]
-	uint8_t unknown_2228[32];          // 0x2228, by player, cleared by mp_restart [what: not known]
+	// A network game's election of the United Nations: by player, its vote
+	// (a candidate, or 0 to abstain; -1 from mp_restart) and whether it has
+	// come (cleared by mp_restart), which the un_vote messages give
+	// (0x004793ec, 0x004793f6), and the candidates, which the un_election
+	// message gives (0x004790a9).
+	int32_t un_votes[32];              // 0x21a8
+	uint8_t un_voted[32];              // 0x2228
+	uint8_t un_candidates[32];         // 0x2248
 };
 static_assert(offsetof(MpObjectLayout, unknown_1c) == 0x1c);
 static_assert(offsetof(MpObjectLayout, step) == 0x20);
@@ -213,8 +219,9 @@ static_assert(offsetof(MpObjectLayout, run_sent) == 0x2141);
 static_assert(offsetof(MpObjectLayout, waiting) == 0x216a);
 static_assert(offsetof(MpObjectLayout, we_have_not_accepted) == 0x21a0);
 static_assert(offsetof(MpObjectLayout, unknown_213f) == 0x213f);
-static_assert(offsetof(MpObjectLayout, unknown_21a8) == 0x21a8);
-static_assert(offsetof(MpObjectLayout, unknown_2228) == 0x2228);
+static_assert(offsetof(MpObjectLayout, un_votes) == 0x21a8);
+static_assert(offsetof(MpObjectLayout, un_voted) == 0x2228);
+static_assert(offsetof(MpObjectLayout, un_candidates) == 0x2248);
 
 struct MpObject : View<MpObject, MpObjectLayout> {
 	using View::View;
@@ -222,8 +229,8 @@ struct MpObject : View<MpObject, MpObjectLayout> {
 	            dropped, go_replied_at, draws, go_at, step_began, latency, latency_step, steps_since_reset, clock_started,
 	            most_idle_units, most_cities, weighed_step, interval, elimination_step, end_turn_step, unknown_2128,
 	            resynching, fighting, animating, end_requested, queue, attacks, in_audience, audience_wait, battle_tiles, deferred_popup,
-	            deferred_args, game_type, unknown_2c, unknown_213f, unknown_21a8, unknown_2228, turn_player, pauses, turn_done,
-	            player_marks, online_rand_noise, paused, game_end_running, run_sent, waiting, we_have_not_accepted,
+	            deferred_args, game_type, unknown_2c, unknown_213f, un_votes, un_voted, un_candidates, turn_player, pauses,
+	            turn_done, player_marks, online_rand_noise, paused, game_end_running, run_sent, waiting, we_have_not_accepted,
 	            they_have_not_accepted)
 
 	// Its parts far past its layout's, which [globals] names too: what the

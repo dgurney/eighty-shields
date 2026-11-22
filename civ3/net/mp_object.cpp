@@ -206,8 +206,8 @@ void reset(rc::Cpu& c, MpObject self) {
 	}
 	for (uint32_t p = 0; p < decltype(self.run_sent())::count; ++p) {
 		self.audience_wait()[p] = 0;
-		self.unknown_21a8()[p] = -1;
-		self.unknown_2228()[p] = 0;
+		self.un_votes()[p] = -1;
+		self.un_voted()[p] = 0;
 		self.run_sent()[p] = 0;
 	}
 	const MpAbandons abandons = the_mp_abandons(c);
