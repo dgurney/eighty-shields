@@ -27,8 +27,8 @@ void player_records_clear(rc::Cpu& c, MpSession) {
 }
 
 void game_type_reset(rc::Cpu& c, mp_setup::MpSetup self, bool fresh) {
-	self.type() = 0;
-	self.kind() = 0;
+	self.game_type() = 0;
+	self.game_kind() = 0;
 	if (fresh) {
 		const WorldCharacteristics world = the_map(c).world();
 		self.barbarians() = world.barbarian_activity();
@@ -54,11 +54,11 @@ void game_type_reset(rc::Cpu& c, mp_setup::MpSetup self, bool fresh) {
 	self.aggression() = 2;
 	copy_str(c, self.rules_file().addr, globals::str_conquests_biq);
 	if (fresh) {
-		self.player_count() = 0;
+		self.machine_count() = 0;
 		rc::wr8(c.mem, self.session_address().addr, 0);
 	}
 	rc::wr8(c.mem, self.load_path().addr, 0);
-	self.speed() = 1;
+	self.turn_timer() = 1;
 	self.rules() = 0x481df;
 }
 

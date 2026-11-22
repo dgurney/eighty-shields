@@ -101,18 +101,18 @@ void start(rc::Cpu& c, MpSession self) {
 	const mp_setup::MpSetup s = mp_setup::the_mp_setup(c);
 	const Game game = the_game(c);
 	game.ai_patrol() = static_cast<uint8_t>(s.ai_patrol());
-	if (s.type() != mp_setup::hotseat && s.type() != mp_setup::email) {
+	if (s.game_type() != mp_setup::hotseat && s.game_type() != mp_setup::email) {
 		game.is_offline_mp() = 0;
 		game.is_pbem() = 0;
 	}
-	if (s.kind() == mp_setup::tournament) s.ocean_coverage() = 4;
+	if (s.game_kind() == mp_setup::tournament) s.ocean_coverage() = 4;
 	self.call_virtual(c, Window::end_modal);
 }
 
 // The countdown: cancelled by a person at a machine who is not ready, else
 // started after ten seconds, with a line at five and a sound each second.
 void count_down(rc::Cpu& c, MpSession self) {
-	const int32_t type = mp_setup::the_mp_setup(c).type();
+	const int32_t type = mp_setup::the_mp_setup(c).game_type();
 	if (type != mp_setup::hotseat && type != mp_setup::email) {
 		for (uint32_t k = 1; k <= mp_player::machines; ++k) {
 			const mp_player::Record r = mp_player::record(c, k);

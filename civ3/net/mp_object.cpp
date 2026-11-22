@@ -6,6 +6,7 @@
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/net/meetings.h"
+#include "civ3/net/mp_setup.h"
 #include "civ3/net/net_queue.h"
 #include "civ3/net/poll.h"
 #include "civ3/net/received.h"
@@ -110,9 +111,9 @@ int32_t read(rc::Cpu& c, MpObject self, gaddr<CrtFile> file) {
 void reset(rc::Cpu& c, MpObject self) {
 	// The latency that a game starts from (MpObject::latency's floor is 50
 	// too), the end of the turn's step before any, the pauses a player has,
-	// the elimination step's start and the setup's kind of turn limit whose turns are timed.
+	// the elimination step's start and the turn timer's slow and fast.
 	constexpr int32_t start_latency = 0x32, no_end_turn_step = -2, start_pauses = 3, start_elimination_step = -100;
-	constexpr int32_t timed_turns = 2, timer_slow = 0, timer_fast = 2;
+	constexpr int32_t timer_slow = 0, timer_fast = 2;
 	direct<queue_clear>(c, self.queue());
 	Field<uint32_t>(c.mem, globals::mp_popup) = 0;
 	self.unknown_1c() = 1;
@@ -156,13 +157,13 @@ void reset(rc::Cpu& c, MpObject self) {
 	self.waiting() = 0;
 	empty_list(c, deal.our_offers());
 	empty_list(c, deal.their_offers());
-	// The turn's time in a game whose turns are timed: the setup's base
-	// time and its times by the most cities and the most units of a player
-	// (0x0046f670 counts them unless it has this step, which the reset has
-	// just made it), twice that or three quarters as the setup's timer is
-	// slow or fast, doubled, and halved in a game of type 2.
+	// The turn's time where the game starts from a saved game (0x0046848f),
+	// else 0: the setup's base time and its times by the most cities and the
+	// most units of a player (0x0046f670 counts them unless it has this step,
+	// which the reset has just made it), twice that or three quarters as the
+	// setup's timer is slow or fast, doubled, and halved in a game of type 2.
 	int32_t interval = 0;
-	if (Field<int32_t>(c.mem, globals::mp_turn_limit_kind) == timed_turns) {
+	if (Field<int32_t>(c.mem, globals::mp_game_kind) == mp_setup::saved_game) {
 		const biq::GameSetup setup(c, globals::game_setup);
 		const int32_t base = setup.mp_base_time();
 		direct<weigh_players>(c, self);

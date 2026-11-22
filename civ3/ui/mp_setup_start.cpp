@@ -252,7 +252,7 @@ void start_new_game(rc::Cpu& c, int32_t host_count) {
 	// The records' players: each machine's record its own index (and its
 	// number [what: not known, unknown_620]) in a new game of its own, else
 	// its number for its player.
-	if ((!screen_.unknown_ccf() || mp_setup::the_mp_setup(c).kind() == 3) && !screen_.unknown_ccc()) {
+	if ((!screen_.unknown_ccf() || mp_setup::the_mp_setup(c).game_kind() == 3) && !screen_.unknown_ccc()) {
 		for (int32_t k = 1; k <= static_cast<int32_t>(mp_player::machines); ++k) {
 			const mp_player::Record r = mp_player::record(c, k);
 			if (r.id() == 0) continue;
@@ -295,7 +295,7 @@ void start_saved_game(rc::Cpu& c) {
 		const Player p = player(c, u32(i));
 		const int32_t id = p.id();
 		if (!((game.player_bits() >> (u32(id) & 31)) & 1) || id == 0 || ((game.human_players() >> (u32(id) & 31)) & 1)) continue;
-		if (mp_setup::the_mp_setup(c).type() != 2) {
+		if (mp_setup::the_mp_setup(c).game_type() != 2) {
 			bool kept = false;
 			for (int32_t k = 1; k <= static_cast<int32_t>(mp_player::machines); ++k) {
 				const mp_player::Record r = mp_player::record(c, k);
@@ -357,7 +357,7 @@ uint32_t mp_setup_screen(rc::Cpu& c, int32_t, int32_t) {
 	call_at(c, depth, civ3_input_resume);
 	if (!screen.unknown_ccc() && !screen.unknown_ccf())
 		for (int32_t k = 1; k <= static_cast<int32_t>(mp_player::machines); ++k) mp_player::record(c, k).player() = k;
-	if (setup.kind() == 0) {
+	if (setup.game_kind() == 0) {
 		method_at(c, depth, civ3_scenario_load_default, globals::scenario, {0});
 		call_at(c, depth, civ3_game_reset);
 		Field<int32_t>(c.mem, globals::map_civ_count) = clamp(c, 8, 1, 0x1f);
@@ -386,7 +386,7 @@ uint32_t mp_setup_screen(rc::Cpu& c, int32_t, int32_t) {
 		game.gold_for_capture() = setup.gold_for_capture();
 		game.aggression() = setup.aggression();
 	}
-	const int32_t host_count = setup.player_count();
+	const int32_t host_count = setup.machine_count();
 	direct_at<mp_sort_player_records>(c, depth);
 	game.random().state() = setup.seed();
 	if (screen.unknown_ccc()) start_saved_game(c);
@@ -443,7 +443,7 @@ uint32_t mp_setup_screen(rc::Cpu& c, int32_t, int32_t) {
 	if (!hosts(c)) send_go(~0u, local_slot(c));
 	for (;;) {
 		bool waiting;
-		if (hosts(c)) waiting = Field<int32_t>(c.mem, globals::mp_players_state) < setup.player_count() - 1;
+		if (hosts(c)) waiting = Field<int32_t>(c.mem, globals::mp_players_state) < setup.machine_count() - 1;
 		else waiting = !object.running();
 		if (!waiting) break;
 		if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) {
@@ -518,7 +518,7 @@ void mp_start_players(rc::Cpu& c) {
 		const Player p = player(c, u32(k));
 		const int32_t kind = r.kind();
 		if (kind == mp_player::closed || kind == mp_player::open) continue;
-		if (mp_setup::the_mp_setup(c).type() == 2 && kind != mp_player::remote) continue;
+		if (mp_setup::the_mp_setup(c).game_type() == 2 && kind != mp_player::remote) continue;
 		if (start(k) < 0) {
 			if (kind == mp_player::remote) call_at(c, d, civ3_error_message, {globals::str_start_loc_error, 1});
 			continue;
@@ -752,7 +752,7 @@ void mp_start_players(rc::Cpu& c) {
 			}
 		}
 	}
-	if (mp_setup::the_mp_setup(c).kind() == 1) setup.unknown_1a72() = 1;
+	if (mp_setup::the_mp_setup(c).game_kind() == 1) setup.unknown_1a72() = 1;
 	civ3::platform_at<platform::input::set_cursor>(c, d, old_cursor);
 }
 

@@ -144,7 +144,7 @@ void set_up_scenario_map(rc::Cpu& c, int32_t players) {
 void setup_start_game(rc::Cpu& c, MpSession self) {
 	const Game game = the_game(c);
 	game.is_offline_mp() = 1;
-	if (mp_setup::the_mp_setup(c).type() == mp_setup::email) game.is_pbem() = 1;
+	if (mp_setup::the_mp_setup(c).game_type() == mp_setup::email) game.is_pbem() = 1;
 	if (!self.from_save()) take_limits(c);
 	call(c, civ3_mp_sort_player_records);
 	if (self.from_save()) {

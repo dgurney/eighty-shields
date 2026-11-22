@@ -7689,11 +7689,11 @@ hi = 2147483647
 evidence = [0x004856f5, 0x00486710, 0x0048fd63, 0x0048fd6a]
 why = "the setup's turn timer: -1 for none (0x0048fd6a), else the network object's 0x2c as the setup's code copies it (0x004856f5, 0x00486710) or a setup message's value (0x0048fd63), a dword that the network's messages carry unchecked"
 
-["g:mp_turn_limit_kind"]
-lo = -2147483648
-hi = 2147483647
-evidence = [0x00484ea5, 0x00484eaf, 0x00485109, 0x0048570c, 0x0046848f]
-why = "the setup's kind of turn limit [guess]: a dword of the staging screen's (mp_session's 0x41ac, 0x00484ea5) that the lobby copies unchecked (0x00484eaf), or a register of the setup's (0x00485109, 0x0048570c); the reset compares it with 2 alone (0x0046848f)"
+["g:mp_game_kind"]
+lo = 0
+hi = 3
+evidence = [0x00484ea5, 0x00484eaf, 0x0048adc1, 0x00485109, 0x0048570c, 0x0046848f]
+why = "what the game starts from (mp_setup::Kind): the game mode picker's choice (mp_session's 0x41ac, 0x00484ea5, stored at 0x00484eaf), whose choices the screen's fill adds as 0 to 3 alone (0x0048ad72 to 0x0048add4, the add at 0x0048adc1), or 0 where the scenario's load fails (0x00485109) or the saved game's choice is cancelled (0x0048570c); the reset compares it with 2 (0x0046848f)"
 
 # The multiplayer setup screen (#283), whose inputs the hotseat and e-mail
 # sessions give only a few values of.

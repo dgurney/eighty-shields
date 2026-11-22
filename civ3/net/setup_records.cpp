@@ -130,7 +130,7 @@ void session_remove_player(rc::Cpu& c, MpSession self, int32_t slot) {
 		self.result() = kicked;
 		self.call_virtual(c, Window::end_modal);
 	}
-	mp_setup::the_mp_setup(c).player_count() -= 1;
+	mp_setup::the_mp_setup(c).machine_count() -= 1;
 	mp_player::record(c, k).reset();
 	call_virtual(c, self.slot_widget(k), Window::close);
 	if (slot == 1) {

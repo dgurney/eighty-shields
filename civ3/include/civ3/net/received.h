@@ -609,8 +609,8 @@ void player_carry_out_espionage(rc::Cpu& c, Player self, int32_t chance, int32_t
 // the people's who are not, the AI's diplomacy and the world's turn
 // (mp_world_turn) unless the game quits, and the trade net's resources;
 // otherwise the people's units' turns, their players' turns and the
-// interturn. In a game whose 0x00990394 is 2, each unit without moves left
-// sent on; on the host the players' contacts sent. Then the autosave, the
+// interturn. Where the game starts from a saved game (globals::mp_game_kind,
+// 0x00476694), each unit without moves left sent on; on the host the players' contacts sent. Then the autosave, the
 // deferred deletions, the main screen's units, and the bar of the players'
 // panel from this step to the next's due one.
 void receive_step(rc::Cpu& c, MpObject self, MessageHead message);

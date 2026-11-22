@@ -82,8 +82,8 @@ void take_game(rc::Cpu& c, MpSession self, SetupGameMessage m) {
 	// A hotseat or e-mail game that is so no more: this machine's record a
 	// machine's, the host's machine ready, and the people at the host's
 	// machine its machines' or the AI.
-	if (s.type() != in.type() && (s.type() == mp_setup::hotseat || s.type() == mp_setup::email) &&
-	    in.type() != mp_setup::hotseat && in.type() != mp_setup::email) {
+	if (s.game_type() != in.game_type() && (s.game_type() == mp_setup::hotseat || s.game_type() == mp_setup::email) &&
+	    in.game_type() != mp_setup::hotseat && in.game_type() != mp_setup::email) {
 		mp_player::record(c, u32(mp_player::local_slot(c))).kind() = mp_player::remote;
 		direct<send_player>(c, self, mp_player::local_slot(c), 0);
 		self.ready()[1] = 1;
@@ -92,8 +92,8 @@ void take_game(rc::Cpu& c, MpSession self, SetupGameMessage m) {
 			if (r.kind() == mp_player::person) r.kind() = r.id() ? mp_player::remote : mp_player::ai;
 		}
 	}
-	if (s.kind() != in.kind()) {
-		switch (in.kind()) {
+	if (s.game_kind() != in.game_kind()) {
+		switch (in.game_kind()) {
 		case mp_setup::saved_game:
 			for (uint32_t k = 0; k < 11; ++k)
 				call_method(c, civ3_picker_close, self.addr + 0xcd0 + k * MpSession::civ_picker_size);
@@ -136,7 +136,7 @@ void take_game(rc::Cpu& c, MpSession self, SetupGameMessage m) {
 	}
 	// A scenario's (or, before the change, a tournament's) saved game that
 	// changed.
-	const auto scenario_kind = [&] { return in.kind() == mp_setup::scenario || s.kind() == mp_setup::tournament; };
+	const auto scenario_kind = [&] { return in.game_kind() == mp_setup::scenario || s.game_kind() == mp_setup::tournament; };
 	if (scenario_kind() && std::strcmp(ptr(c, self.setup_load_path().addr), ptr(c, in.load_path().addr)) != 0) {
 		self.setup_changed() = 1;
 		copy_str(c, self.setup_load_path().addr, in.load_path().addr);

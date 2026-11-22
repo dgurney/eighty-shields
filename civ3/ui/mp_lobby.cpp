@@ -183,7 +183,7 @@ void mp_session_describe(rc::Cpu& c) {
 	}
 	copy_line(c, game.addr, globals::mp_session_address, sizeof(MpGameLayout::name));
 	const mp_setup::MpSetup setup = mp_setup::the_mp_setup(c);
-	game.turns() = setup.type();
+	game.turns() = setup.game_type();
 	game.rules() = setup.game_rules();
 	// The slots open to a player: the machines' records that nobody plays
 	// or that a machine of the session does (0x0048f9bd).
@@ -193,7 +193,7 @@ void mp_session_describe(rc::Cpu& c) {
 		if (kind == mp_player::remote || kind == mp_player::open) ++open;
 	}
 	game.most_players() = open;
-	game.players() = std::max(1, setup.player_count().get());
+	game.players() = std::max(1, setup.machine_count().get());
 	game.state() = 0;
 	game.version_major() = setup.version_major();
 	game.version_minor() = setup.version_minor();

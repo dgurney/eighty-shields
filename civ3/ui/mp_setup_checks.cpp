@@ -16,7 +16,7 @@ namespace civ3::ui {
 namespace {
 
 bool offline(const rc::Cpu& c) {
-	const int32_t type = mp_setup::the_mp_setup(c).type();
+	const int32_t type = mp_setup::the_mp_setup(c).game_type();
 	return type == 3 || type == 4;
 }
 
@@ -68,7 +68,7 @@ uint8_t mp_session_check_ready(rc::Cpu& c, MpSession, uint8_t tell) {
 }
 
 uint8_t mp_session_check_turnless_ai(rc::Cpu& c, MpSession) {
-	if (mp_setup::the_mp_setup(c).type() != 2) return 1;
+	if (mp_setup::the_mp_setup(c).game_type() != 2) return 1;
 	for (int32_t k = 2; k <= 8; ++k) {
 		if (mp_player::record(c, k).kind() == mp_player::ai) {
 			refuse(c, globals::str_mp_no_ai_in_turnless);
@@ -153,7 +153,7 @@ uint8_t mp_session_check_player_count(rc::Cpu& c, MpSession) {
 }
 
 uint8_t mp_session_check_all_received(rc::Cpu& c, MpSession self) {
-	if (mp_setup::the_mp_setup(c).type() == 4) return 1;
+	if (mp_setup::the_mp_setup(c).game_type() == 4) return 1;
 	bool ok = true;
 	for (uint32_t k = 2; k <= 8 && ok; ++k)
 		if (!self.unknown_73f9c()[k]) ok = false;
@@ -163,7 +163,7 @@ uint8_t mp_session_check_all_received(rc::Cpu& c, MpSession self) {
 
 void mp_session_fit_world_size(rc::Cpu& c, MpSession self) {
 	if (Field<int32_t>(c.mem, globals::scenario_map_sections_loaded) || self.unknown_ccc() ||
-	    mp_setup::the_mp_setup(c).kind() == 3)
+	    mp_setup::the_mp_setup(c).game_kind() == 3)
 		return;
 	int32_t count = 0;
 	for (int32_t k = 1; k <= 8; ++k) {

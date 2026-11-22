@@ -635,10 +635,11 @@ players_unknown_e30 = { address = 0x00a53cc8, size = 0x80 }
 # The network game's settings (civ3/include/civ3/net/mp_setup.h), from
 # its type on.
 mp_game_type = { address = 0x00990390 }
-# The setup's kind of turn limit [guess], of which 2 times the turns: the
-# reset works out the turn's interval for it alone (mp_reset, 0x0046848f),
-# and the turn's step sends each unit without moves left for it (0x00476694).
-mp_turn_limit_kind = { address = 0x00990394 }
+# What the game starts from (mp_setup::Kind): a new map, a scenario, a
+# saved game or a tournament's scenario. Where it is a saved game (2), the
+# reset works out the turn's interval (mp_reset, 0x0046848f) and the turn's
+# step sends each unit without moves left (0x00476694).
+mp_game_kind = { address = 0x00990394 }
 palaces = { address = 0x00b71288, size = 0x1600 }
 palace_view = { address = 0x00b6de38, size = 0x344c }
 palace_view_vtable = { address = 0x0066e0f8 }
@@ -2972,7 +2973,8 @@ map_civ_count = { address = 0x009c74c8 }
 mp_slot_names = { address = 0x00990720, size = 0x820 }
 mp_slot_words = { address = 0x00990f40, size = 0x40 }
 # The network game's setup (civ3/include/civ3/net/mp_setup.h), which the
-# host sends whole, with its type, saved game and address named too; the
+# host sends whole, with its type, kind, turn timer, machines, saved game
+# and address named too (each the field of its name after mp_); the
 # staging screen's poll's last check of the clock and its guard; the
 # records' send that the next poll owes; the setup's temporary files (the
 # pointers to the compressed saved game's, the rules' and the scenario's
@@ -2980,7 +2982,7 @@ mp_slot_words = { address = 0x00990f40, size = 0x40 }
 # setup's code writes and logs; the network object's bytes after its queue
 # of moves [what: not known]; and the popup of a Direct IP join
 # (civ3/include/civ3/net/mp_connect.h).
-mp_setup = { address = 0x00990390, size = 0x390, container = true }
+mp_setup = { address = 0x00990390, size = 0x390, container = { type = "civ3::mp_setup::MpSetupLayout", header = "civ3/net/mp_setup.h", prefix = "mp_" } }
 mp_session_poll_ticks = { address = 0x0090f600 }
 mp_session_poll_once = { address = 0x0090f604, size = 1 }
 mp_records_pending = { address = 0x00990f80, size = 1 }
@@ -30599,8 +30601,8 @@ level = "native"
 [mp_reset]
 address = 0x00468330
 args = ["ecx=mp-object"]
-globals = { "mp_object+0x2164" = "mp-lists", mp_turn_limit_kind = "one-of:0,1,2,2,3", mp_turn_timer = "int32", mp_game_type = "one-of:0,1,2,3,4", "game_setup_mp_times" = "int32", "game_setup_mp_times+4" = "int32", "game_setup_mp_times+8" = "int32" }
-evidence = { "g:mp_game_type" = [0x004684e4, 0x0048673a, 0x0054ff2d, 0x00486724], "g:mp_turn_limit_kind" = [0x0046848f, 0x00484eaf, 0x00485109, 0x0048570c] }
+globals = { "mp_object+0x2164" = "mp-lists", mp_game_kind = "one-of:0,1,2,2,3", mp_turn_timer = "int32", mp_game_type = "one-of:0,1,2,3,4", "game_setup_mp_times" = "int32", "game_setup_mp_times+4" = "int32", "game_setup_mp_times+8" = "int32" }
+evidence = { "g:mp_game_type" = [0x004684e4, 0x0048673a, 0x0054ff2d, 0x00486724], "g:mp_game_kind" = [0x0046848f, 0x00484eaf, 0x0048adc1, 0x00485109, 0x0048570c] }
 returns = "none"
 level = "native"
 

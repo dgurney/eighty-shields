@@ -144,7 +144,7 @@ struct Draw {
 	}
 };
 
-int32_t game_type(const rc::Cpu& c) { return mp_setup::the_mp_setup(c).type(); }
+int32_t game_type(const rc::Cpu& c) { return mp_setup::the_mp_setup(c).game_type(); }
 bool offline(const rc::Cpu& c) { return game_type(c) == 3 || game_type(c) == 4; }
 bool human_leader(const rc::Cpu& c) {
 	return Field<int32_t>(c.mem, globals::scenario_leader_count) > 0 &&
@@ -287,7 +287,7 @@ void mp_session_draw_rules(rc::Cpu& c, MpSession self) {
 		bool editable;
 		if (setup.default_victory_conditions() != 0) editable = setup.use_default_rules() != 0 || (rule & 0x1001f);
 		else editable = setup.use_default_rules() != 0 && (rule & 0x6ffe0);
-		if (!editable) editable = mp_setup::the_mp_setup(c).kind() == 3;
+		if (!editable) editable = mp_setup::the_mp_setup(c).game_kind() == 3;
 		if (editable && rule == 0x20000) editable = false;
 		if (the_mp_session(c).unknown_ccc()) editable = false;
 		if (row < 0 || row >= 5) continue;
@@ -388,11 +388,11 @@ void mp_session_draw_host_settings(rc::Cpu& c, MpSession self) {
 			d.centred(0x2c, 0x137 + 0x2d * (k - 3), 0xfb);
 		}
 	}
-	select(settings[0], game.type());
+	select(settings[0], game.game_type());
 	reset_shown(settings[0]);
-	select(settings[1], game.kind());
+	select(settings[1], game.game_kind());
 	reset_shown(settings[1]);
-	select(settings[2], game.speed());
+	select(settings[2], game.turn_timer());
 	reset_shown(settings[2]);
 	if (!offline(c)) {
 		d.set_text(d.label(0x58));
@@ -570,9 +570,9 @@ void mp_session_draw_settings(rc::Cpu& c, MpSession self) {
 		d.set_text(text);
 		d.centred(0x2c, y, 0xfb);
 	};
-	setting(d.label(0x1e8 + 4 * u32(game.type())), 0xb0);
-	setting(d.label(0x198 + 4 * u32(game.kind())), 0xdd);
-	const int32_t timer = game.speed();
+	setting(d.label(0x1e8 + 4 * u32(game.game_type())), 0xb0);
+	setting(d.label(0x198 + 4 * u32(game.game_kind())), 0xdd);
+	const int32_t timer = game.turn_timer();
 	setting(d.label(timer == -1 || timer == 3 ? 0x1e0 : 0xc4 + 4 * u32(timer)), 0x10a);
 	const auto fixed = [&] {
 		return (Field<int32_t>(c.mem, globals::scenario_map_sections_loaded) != 0 && !self.unknown_ccd()) || self.unknown_ccc();

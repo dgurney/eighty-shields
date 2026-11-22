@@ -143,7 +143,7 @@ void mp_session_name_leader(rc::Cpu& c, MpSession self, int32_t k) {
 		// Cancelled: the name as it was, and a hotseat or e-mail game's slot
 		// opened.
 		if (shown < 0) {
-			const int32_t type = mp_setup::the_mp_setup(c).type();
+			const int32_t type = mp_setup::the_mp_setup(c).game_type();
 			if (type == 3 || type == 4) r.kind() = mp_player::open;
 			copy_str(c, r.name().addr, old_at);
 			return;
@@ -315,7 +315,7 @@ uint8_t mp_session_load_scenario(rc::Cpu& c, MpSession self, uint32_t path) {
 
 void mp_session_take_loaded_players(rc::Cpu& c, MpSession self) {
 	const Game game = the_game(c);
-	const int32_t type = mp_setup::the_mp_setup(c).type();
+	const int32_t type = mp_setup::the_mp_setup(c).game_type();
 	game.is_offline_mp() = 1;
 	method_at(c, 0, civ3_picker_select, self.settings()[MpSetupSlot::game_type].addr, {u32(type)});
 	for (int32_t k = 1; k <= 8; ++k) {
@@ -377,10 +377,10 @@ void mp_session_settings_changed(rc::Cpu& c, MpSession self, int32_t id) {
 	const auto chosen = [&](int32_t k) { return self.settings()[u32(k)].picker().chosen().get(); };
 	bool changed = false;
 	if (hosts()) {
-		if (chosen(MpSetupSlot::game_type) != game.type()) {
-			game.type() = chosen(MpSetupSlot::game_type);
+		if (chosen(MpSetupSlot::game_type) != game.game_type()) {
+			game.game_type() = chosen(MpSetupSlot::game_type);
 			direct<net::session_make_speed_picker>(c, net::MpSession(c.mem, self.addr));
-			const int32_t type = game.type();
+			const int32_t type = game.game_type();
 			if ((type == 3 || type == 4) && self.unknown_ccc()) {
 				direct<mp_session_take_loaded_players>(c, self);
 			} else {
@@ -400,9 +400,9 @@ void mp_session_settings_changed(rc::Cpu& c, MpSession self, int32_t id) {
 		}
 		// The turn timer, none (-1) for its last choice.
 		const int32_t timer = chosen(MpSetupSlot::turn_timer);
-		if (timer != game.speed() && !(game.speed() == -1 && timer == 3)) {
-			game.speed() = timer;
-			if (timer >= 3) game.speed() = -1;
+		if (timer != game.turn_timer() && !(game.turn_timer() == -1 && timer == 3)) {
+			game.turn_timer() = timer;
+			if (timer >= 3) game.turn_timer() = -1;
 			changed = true;
 		}
 		const auto take = [&](Field<int32_t> setting, int32_t value) {
@@ -464,11 +464,11 @@ void mp_session_settings_changed(rc::Cpu& c, MpSession self, int32_t id) {
 		r.kind() = to;
 		kinds = true;
 		direct<mp_session_take_leader>(c, self, k + 1);
-		int32_t type = game.type();
+		int32_t type = game.game_type();
 		if ((type == 3 || type == 4) && r.kind() == mp_player::person && id - MpSetupSlot::first_player == k) {
 			direct<mp_session_name_leader>(c, self, k + 1);
 			direct<mp_session_fill_players>(c, self, 0);
-			type = game.type();
+			type = game.game_type();
 		}
 		if ((type == 3 || type == 4) && self.unknown_ccc()) {
 			if (r.kind() != self.players()[u32(k)].picker().chosen()) self.unknown_73f58()[u32(k + 1)] = 1;
@@ -489,7 +489,7 @@ void mp_setup_slot_chosen(rc::Cpu& c, MpSetupSlot self) {
 	const MpSession screen = the_mp_session(c);
 	const mp_setup::MpSetup game = mp_setup::the_mp_setup(c);
 	const Game the = the_game(c);
-	const int32_t old_choice = game.kind();
+	const int32_t old_choice = game.game_kind();
 	direct_at<mp_session_settings_changed>(c, depth, screen, self.id().get());
 	const auto label = [&](uint32_t offset) {
 		return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
@@ -551,11 +551,11 @@ void mp_setup_slot_chosen(rc::Cpu& c, MpSetupSlot self) {
 		direct_at<popup_form_set_text>(c, depth, popup, gaddr<const char>(globals::script_path),
 		                               gaddr<const char>(globals::str_mp_no_load_while_loading), -1, 0, 0u, 0);
 		direct_at<popup_show>(c, depth, popup, 0, 0);
-		select(screen.settings()[MpSetupSlot::game_mode].addr, game.kind());
+		select(screen.settings()[MpSetupSlot::game_mode].addr, game.game_kind());
 		return;
 	}
 	const int32_t choice = screen.settings()[MpSetupSlot::game_mode].picker().chosen();
-	game.kind() = choice;
+	game.game_kind() = choice;
 	if (choice == 0) {
 		// Standard: the victories' mode of the rules (rules_hit's), the old
 		// choice's where they set none.
@@ -588,7 +588,7 @@ void mp_setup_slot_chosen(rc::Cpu& c, MpSetupSlot self) {
 		const uint32_t file = choice == 1 ? globals::str_none : globals::str_mp_tournament;
 		const uint8_t loaded = static_cast<uint8_t>(direct_at<mp_session_load_scenario>(c, depth, screen, file));
 		if (choice == 1 && !loaded) {
-			game.kind() = 0;
+			game.game_kind() = 0;
 			reset_game();
 			clamp_civs();
 			screen.unknown_73fc0() = 0;
@@ -618,7 +618,7 @@ void mp_setup_slot_chosen(rc::Cpu& c, MpSetupSlot self) {
 		method_at(c, depth, civ3_picker_close, screen.civs()[k].addr);
 	}
 	if (!Field<uint8_t>(c.mem, path)) {
-		game.kind() = 0;
+		game.game_kind() = 0;
 		reset_game();
 		Field<int32_t>(c.mem, globals::map_civ_count) = 8;
 		screen.unknown_73fc0() = 0;
@@ -712,14 +712,14 @@ void mp_setup_slot_chosen(rc::Cpu& c, MpSetupSlot self) {
 	}
 	bool loaded_players = true;
 	if (the.is_pbem()) {
-		game.type() = 4;
+		game.game_type() = 4;
 	} else if (the.is_offline_mp()) {
-		game.type() = 3;
+		game.game_type() = 3;
 	} else {
-		if (game.type() == 3 || game.type() == 4) mp_player::record(c, 1).kind() = mp_player::remote;
-		game.type() = Field<int32_t>(c.mem, globals::mp_object_game_type).get();
+		if (game.game_type() == 3 || game.game_type() == 4) mp_player::record(c, 1).kind() = mp_player::remote;
+		game.game_type() = Field<int32_t>(c.mem, globals::mp_object_game_type).get();
 		direct_at<net::session_make_speed_picker>(c, depth, net::MpSession(c.mem, screen.addr));
-		game.speed() = Field<int32_t>(c.mem, globals::mp_object_turn_timer).get();
+		game.turn_timer() = Field<int32_t>(c.mem, globals::mp_object_turn_timer).get();
 		loaded_players = false;
 	}
 	if (loaded_players) direct_at<mp_session_take_loaded_players>(c, depth, screen);
@@ -727,7 +727,7 @@ void mp_setup_slot_chosen(rc::Cpu& c, MpSetupSlot self) {
 	direct_at<mp_session_fill_players>(c, depth, screen, 0);
 	for (int32_t k = 0; k < 8; ++k)
 		if (mp_player::record(c, k + 1).kind() == mp_player::ai) select(screen.players()[u32(k)].addr, mp_player::ai);
-	select(screen.settings()[MpSetupSlot::turn_timer].addr, game.speed() == -1 ? 3 : game.speed().get());
+	select(screen.settings()[MpSetupSlot::turn_timer].addr, game.turn_timer() == -1 ? 3 : game.turn_timer().get());
 	refresh_end();
 }
 

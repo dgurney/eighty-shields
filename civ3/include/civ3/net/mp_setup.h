@@ -265,14 +265,19 @@ inline void clear_slots(rc::Cpu& c) {
 // The game's type (globals::mp_game_type): the main menu's hotseat and e-mail
 // games; the others are the lobby's.
 enum Type : int32_t { hotseat = 3, email = 4 };
-// What the game starts from (`kind`): a new map, a scenario of the host's, a
-// saved game, or a scenario that the host checks as one of the tournament's
-// (scenario_file_is_tournament, 0x0059aa50) [guess: from LOAD_TOURNAMENT_ERROR].
+// What the game starts from (`game_kind`, globals::mp_game_kind): a new map,
+// a scenario of the host's, a saved game, or a scenario that the host checks
+// as one of the tournament's (scenario_file_is_tournament, 0x0059aa50)
+// [guess: from LOAD_TOURNAMENT_ERROR]. It is the game mode picker's choice
+// (0x00484ea5), whose choices are these four (0x0048ad72 to 0x0048add4, the
+// labels 0x198 to 0x1a4 that the screen draws for it, 0x00488d6c), and new
+// map where the scenario's load fails (0x00485109) or the saved game's choice
+// is cancelled (0x0048570c).
 enum Kind : int32_t { new_map = 0, scenario = 1, saved_game = 2, tournament = 3 };
 
 struct MpSetupLayout {
-	int32_t type;                      // 0x000, globals::mp_game_type, a Type
-	int32_t kind;                      // 0x004, a Kind
+	int32_t game_type;                 // 0x000, globals::mp_game_type, a Type
+	int32_t game_kind;                 // 0x004, globals::mp_game_kind, a Kind
 	// The rules' kind that the session's description gives its game
 	// (MpGame::rules, 0x0048f9a5): the lobby's run clears it (0x0047f42d), the
 	// staging screen's handler sets it (0x004850e9, 0x004850f4).
@@ -296,8 +301,10 @@ struct MpSetupLayout {
 	// characters, as the setup's next field follows it.
 	char load_path[0x100];             // 0x130
 	uint32_t rules;                    // 0x230, the game's flags (Game::flags) at its start
-	int32_t speed;                     // 0x234, the staging screen's choice of Slow, Normal, Fast or None (0x0048ac72)
-	int32_t player_count;              // 0x238, the machines in the session, the host's among them
+	// globals::mp_turn_timer: the staging screen's choice of Slow, Normal,
+	// Fast or None (0x0048ac72), None kept as -1.
+	int32_t turn_timer;                // 0x234
+	int32_t machine_count;             // 0x238, globals::mp_machine_count, the machines in the session, the host's among them
 	// globals::mp_session_address, of at most 0xff characters too (the
 	// session's description copies 0x103 of them, 0x0048f981, which can take
 	// the difficulty's bytes after them).
@@ -321,15 +328,15 @@ struct MpSetupLayout {
 	int32_t gold_for_capture;          // 0x388
 	int32_t aggression;                // 0x38c
 };
-static_assert(offsetof(MpSetupLayout, kind) == 0x004);
+static_assert(offsetof(MpSetupLayout, game_kind) == 0x004);
 static_assert(offsetof(MpSetupLayout, aridity) == 0x00c);
 static_assert(offsetof(MpSetupLayout, world_size) == 0x024);
 static_assert(offsetof(MpSetupLayout, seed) == 0x028);
 static_assert(offsetof(MpSetupLayout, rules_file) == 0x02c);
 static_assert(offsetof(MpSetupLayout, load_path) == 0x130);
 static_assert(offsetof(MpSetupLayout, rules) == 0x230);
-static_assert(offsetof(MpSetupLayout, speed) == 0x234);
-static_assert(offsetof(MpSetupLayout, player_count) == 0x238);
+static_assert(offsetof(MpSetupLayout, turn_timer) == 0x234);
+static_assert(offsetof(MpSetupLayout, machine_count) == 0x238);
 static_assert(offsetof(MpSetupLayout, session_address) == 0x23c);
 static_assert(offsetof(MpSetupLayout, difficulty) == 0x33c);
 static_assert(offsetof(MpSetupLayout, turn_limit) == 0x340);
@@ -344,8 +351,8 @@ static_assert(sizeof(MpSetupLayout) == 0x390);
 
 struct MpSetup : View<MpSetup, MpSetupLayout> {
 	using View::View;
-	CIV3_FIELDS(type, kind, game_rules, aridity, barbarians, landmass, ocean_coverage, temperature, age, world_size, seed,
-	            rules_file, load_path, rules, speed, player_count, session_address, difficulty, turn_limit, victory_points,
+	CIV3_FIELDS(game_type, game_kind, game_rules, aridity, barbarians, landmass, ocean_coverage, temperature, age, world_size, seed,
+	            rules_file, load_path, rules, turn_timer, machine_count, session_address, difficulty, turn_limit, victory_points,
 	            time_limit, ai_patrol, version_major, version_minor, version_letter, victory, gold_for_capture, aggression)
 };
 

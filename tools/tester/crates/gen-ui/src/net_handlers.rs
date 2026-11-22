@@ -810,7 +810,7 @@ fn election(cx: &mut Cx) {
 
 /// The step's state of the network object: the abandonments' queue (entries free, or of cities with
 /// their steps, 0 to 2, and players), the audiences' waits (0 to 20), the interval and the most units
-/// and cities, the setup's timer and its 0x00990394.
+/// and cities, the setup's timer and what the game starts from (mp_game_kind, 0 to 3).
 fn step_state(cx: &mut Cx) {
     // Each unit's turn, a callback of its vtable's.
     let units: Vec<i64> = cx.ctx.get::<Query>().map(|q| q.ids.iter().map(|(a, _)| *a).collect()).unwrap_or_default();
@@ -861,7 +861,7 @@ fn step_state(cx: &mut Cx) {
     cx.st.write32(mp + MP_MOST_UNITS, cx.rng.randrange_to(50));
     cx.st.write32(mp + MP_MOST_CITIES, cx.rng.randrange_to(20));
     cx.st.write32(cx.places["mp_turn_timer"], cx.rng.choice(&[M32, 0, 1, 2]));
-    cx.st.write32(cx.places["mp_turn_limit_kind"], cx.rng.randrange_to(3));
+    cx.st.write32(cx.places["mp_game_kind"], cx.rng.randrange_to(4));
     cx.st.write32(cx.places["quit_game"], u32::from(cx.rng.random() < 0.1) as i64);
 }
 

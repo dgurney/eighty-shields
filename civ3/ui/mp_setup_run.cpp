@@ -238,7 +238,7 @@ void mp_session_fill_settings(rc::Cpu& c, MpSession self) {
 		if (id != 2) add_label(MpSetupSlot::game_type, 0x1e8 + 4 * u32(id), id);
 	for (int32_t id = 0; id < 4; ++id) add_label(MpSetupSlot::game_mode, 0x198 + 4 * u32(id), id);
 	for (int32_t id = 0; id < 3; ++id) add_label(MpSetupSlot::turn_timer, 0xc4 + 4 * u32(id), id);
-	if (mp_setup::the_mp_setup(c).type() != 2) add_label(MpSetupSlot::turn_timer, 0x1e0, 3);
+	if (mp_setup::the_mp_setup(c).game_type() != 2) add_label(MpSetupSlot::turn_timer, 0x1e0, 3);
 	// The world's sizes, by their records' names, and random (0x884) last.
 	for (int32_t k = 0; k <= 5; ++k) {
 		self.text().bytes()[0] = 0;
@@ -281,7 +281,7 @@ void mp_session_fill_players(rc::Cpu& c, MpSession self, int32_t) {
 		const int32_t room = 0xfb - width(globals::str_ellipsis);
 		return width(self.text().addr) <= room;
 	};
-	const int32_t type = mp_setup::the_mp_setup(c).type();
+	const int32_t type = mp_setup::the_mp_setup(c).game_type();
 	for (int32_t k = 0; k < 8; ++k) {
 		const MpSetupSlot slot = self.players()[u32(k)];
 		const mp_player::Record record = mp_player::record(c, k + 1);
@@ -496,11 +496,11 @@ uint8_t mp_session_reset(rc::Cpu& c, MpSession self) {
 }
 
 int32_t mp_session_run(rc::Cpu& c, MpSession self) {
-	mp_setup::the_mp_setup(c).speed() = Field<int32_t>(c.mem, globals::mp_object_turn_timer).get();
-	mp_setup::the_mp_setup(c).type() = Field<int32_t>(c.mem, globals::mp_object_game_type).get();
+	mp_setup::the_mp_setup(c).turn_timer() = Field<int32_t>(c.mem, globals::mp_object_turn_timer).get();
+	mp_setup::the_mp_setup(c).game_type() = Field<int32_t>(c.mem, globals::mp_object_game_type).get();
 	direct<game::reset>(c);
-	if (rc::rd8(c.mem, globals::mp_email_chosen)) mp_setup::the_mp_setup(c).type() = 4;
-	else if (rc::rd8(c.mem, globals::mp_hotseat_chosen)) mp_setup::the_mp_setup(c).type() = 3;
+	if (rc::rd8(c.mem, globals::mp_email_chosen)) mp_setup::the_mp_setup(c).game_type() = 4;
+	else if (rc::rd8(c.mem, globals::mp_hotseat_chosen)) mp_setup::the_mp_setup(c).game_type() = 3;
 	direct<mp_session_load_art>(c, self);
 	const int32_t y = (Field<int32_t>(c.mem, globals::screen_height) - 0x300) / 2;
 	const int32_t x = (Field<int32_t>(c.mem, globals::screen_width) - 0x400) / 2;
@@ -534,8 +534,8 @@ int32_t mp_session_run(rc::Cpu& c, MpSession self) {
 	const biq::GameSetup setup(c, globals::game_setup);
 	if (setup.default_victory_conditions() == 0 || setup.use_default_rules() == 0) direct<prefs::read_setup>(c, 0);
 	else direct<prefs::write_setup>(c);
-	Field<int32_t>(c.mem, globals::mp_object_game_type) = mp_setup::the_mp_setup(c).type().get();
-	Field<int32_t>(c.mem, globals::mp_object_turn_timer) = mp_setup::the_mp_setup(c).speed().get();
+	Field<int32_t>(c.mem, globals::mp_object_game_type) = mp_setup::the_mp_setup(c).game_type().get();
+	Field<int32_t>(c.mem, globals::mp_object_turn_timer) = mp_setup::the_mp_setup(c).turn_timer().get();
 	mp_setup::the_mp_setup(c).ai_patrol() = rc::rd8(c.mem, globals::ai_patrol);
 	if (const uint32_t peer = rc::rd32(c.mem, globals::gamespy_peer)) {
 		call(c, civ3_gamespy_peer_shutdown, {peer});

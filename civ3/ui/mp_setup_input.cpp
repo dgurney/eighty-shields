@@ -59,7 +59,7 @@ void hover_sound(rc::Cpu& c) {
 }
 
 bool offline(const rc::Cpu& c) {
-	const int32_t type = mp_setup::the_mp_setup(c).type();
+	const int32_t type = mp_setup::the_mp_setup(c).game_type();
 	return type == 3 || type == 4;
 }
 
@@ -149,7 +149,7 @@ void mp_session_rules_hit(rc::Cpu& c, MpSession self, int32_t x, int32_t y, int3
 		const uint32_t rule = rc::rd32(c.mem, globals::mp_setup_rules + 4 * u32(k));
 		const int32_t row = k % 9 - scroll;
 		bool editable = (setup.default_victory_conditions() != 0 && (rule & 0x1001f)) ||
-		                (setup.use_default_rules() != 0 && (rule & 0x6ffe0)) || game.kind() == 3;
+		                (setup.use_default_rules() != 0 && (rule & 0x6ffe0)) || game.game_kind() == 3;
 		if (editable && rule == 0x20000) editable = false;
 		if (the_mp_session(c).unknown_ccc()) editable = false;
 		if (row < 0 || row >= 5 || !editable) continue;
@@ -174,7 +174,7 @@ void mp_session_rules_hit(rc::Cpu& c, MpSession self, int32_t x, int32_t y, int3
 	// None hit: the game's mode is the mode picker's, or the victory's that
 	// the rules set (9 for several). With none set and no victory rule, the
 	// original's mode is the flag's whole argument (kept).
-	const int32_t choice = game.kind();
+	const int32_t choice = game.game_kind();
 	if (choice != 0) {
 		game.game_rules() = choice;
 	} else {
@@ -378,7 +378,7 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 			int32_t hosts = 0;
 			for (int32_t k = 1; k <= 8; ++k)
 				if (mp_player::record(c, k).kind() == mp_player::remote) ++hosts;
-			game.player_count() = hosts;
+			game.machine_count() = hosts;
 			direct_at<mp_session_fit_world_size>(c, depth, self);
 			method_at(c, depth, civ3_mp_send_game_setup, self.addr, {0});
 			if (self.unknown_ccf() && human_leader(c)) {
@@ -415,7 +415,7 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 			self.unknown_73f48() = static_cast<int32_t>(civ3::platform_at<platform::timer::milliseconds>(c, depth));
 		} else {
 			// A hotseat or e-mail game starts at once.
-			if (game.kind() == 3) game.ocean_coverage() = 4;
+			if (game.game_kind() == 3) game.ocean_coverage() = 4;
 			method_at(c, depth, civ3_mp_setup_start_game, self.addr);
 			self.result() = 1;
 			if (direct_at<get_popup_form>(c, depth).addr &&
@@ -620,7 +620,7 @@ void command_limits(rc::Cpu& c, MpSession self) {
 			call_at(c, depth, civ3_text_param_int, {u32(k), u32(v)});
 		}
 		const bool own = hosts() && ((setup.default_victory_conditions() && setup.use_default_rules()) ||
-		                             game.kind() == 3);
+		                             game.game_kind() == 3);
 		method_at(c, depth, civ3_popup_form_set_text, form,
 		          {globals::script_path, own ? globals::str_mp_end_game_limits_server : globals::str_mp_end_game_limits, ~0u,
 		           0, Popup::cancel, 0});

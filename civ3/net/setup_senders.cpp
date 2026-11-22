@@ -124,7 +124,7 @@ void send_records(rc::Cpu& c, MpSession self, int32_t mode) {
 		                                              entries::biq_record_destruct);
 		if (!self.owes_files()[k] || !hosting(c)) continue;
 		if (mp_player::record(c, k).id() != rc::rd32(c.mem, globals::mp_local_id)) {
-			const int32_t kind = mp_setup::the_mp_setup(c).kind();
+			const int32_t kind = mp_setup::the_mp_setup(c).game_kind();
 			if (kind == mp_setup::new_map) {
 				direct<send_rules_file>(c, static_cast<int32_t>(k));
 			} else if (kind == mp_setup::scenario || kind == mp_setup::tournament) {
@@ -193,7 +193,7 @@ void session_add_player(rc::Cpu& c, MpSession self, gaddr<const char> name, uint
 	}
 	if (self.from_save()) self.owes_save_query()[slot] = 1;
 	if (self.sends_scenario()) self.owes_scenario()[slot] = 1;
-	mp_setup::the_mp_setup(c).player_count() += 1;
+	mp_setup::the_mp_setup(c).machine_count() += 1;
 	for (uint32_t k = 0; k < mp_player::records; ++k) self.owes_record()[k] = 1;
 	self.send_setup() = 1;
 	platform_at<platform::sync::leave>(c, 0, lock);
@@ -254,7 +254,7 @@ void session_make_speed_picker(rc::Cpu& c, MpSession self) {
 		guest_strcat(c, text, label(c, l));
 		call_method(c, civ3_picker_add, p.addr, {text, id});
 	}
-	if (mp_setup::the_mp_setup(c).type() != 2) {
+	if (mp_setup::the_mp_setup(c).game_type() != 2) {
 		rc::wr8(c.mem, text, 0);
 		guest_strcat(c, text, label(c, labels::none));
 		call_method(c, civ3_picker_add, p.addr, {text, id});
@@ -263,7 +263,7 @@ void session_make_speed_picker(rc::Cpu& c, MpSession self) {
 	call_method(c, civ3_surface_set_font, p.field().form().surface().addr, {call(c, civ3_font_get, {0xe, 0, 0}), 0, 0, 0});
 	// The dword after the picker, of the screen's slot of it.
 	rc::wr32(c.mem, p.addr + sizeof(PickerLayout), 2);
-	call_method(c, civ3_picker_select, p.addr, {u32(mp_setup::the_mp_setup(c).speed())});
+	call_method(c, civ3_picker_select, p.addr, {u32(mp_setup::the_mp_setup(c).turn_timer())});
 	call_method(c, civ3_picker_reset, p.addr);
 }
 

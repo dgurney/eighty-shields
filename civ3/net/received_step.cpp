@@ -14,6 +14,7 @@
 #include "civ3/game/score.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/mp_setup.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/history_book.h"
 #include "civ3/ui/main_screen.h"
@@ -144,7 +145,7 @@ void receive_step(rc::Cpu& c, MpObject self, MessageHead) {
 		}
 		direct_at<trade_net::recompute_resources>(c, d, TradeNet(c, globals::trade_net), false);
 	}
-	if (Field<int32_t>(c.mem, globals::mp_turn_limit_kind) == 2) {
+	if (Field<int32_t>(c.mem, globals::mp_game_kind) == mp_setup::saved_game) {
 		for (int32_t k = 0; k <= units.last(); ++k) {
 			const Unit u = find_unit(units, k);
 			if (!u) continue;
