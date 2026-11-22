@@ -185,6 +185,28 @@ issue = 283
 code = [[0x0047d720, 0x0047d735]]
 unreachable = [0x0047d720]
 
+# The destructor of a setup message of the players' records in a frame
+# (0x0048d1e0: the nine records at 0x30 past its head), which only exception
+# funclets call (0x00658810, of mp_session_left_up's frame, and 0x00658830,
+# of mp_send_records'): guest throws are fatal (docs/ARCHITECTURE.md,
+# "Exceptions").
+[libraries.mp_records_message_unwind_destruct]
+title = "The records message's destructor of unwinding only"
+issue = 283
+code = [[0x0048d1e0, 0x0048d1f6]]
+unreachable = [0x0048d1e0]
+
+# The game's own sprintf (0x005cdcb0), the C runtime's vsprintf of its
+# arguments: every caller (0x00419c24 to 0x0048aa64, the setup screen's
+# rules' draw the last) is hand-written and formats with the C runtime's
+# sprintf, whose formatting (_output) it shares (civ3/ui/histograph.cpp),
+# so nothing reaches it.
+[libraries.game_sprintf]
+title = "The game's own sprintf"
+issue = 283
+code = [[0x005cdcb0, 0x005cdcc8]]
+unreachable = [0x005cdcb0]
+
 # The scan of the drives for the game's CD, which the
 # victory movies and the era music ask for only where the registry's
 # Min_Install says the install is a minimal one. The hand-written
@@ -1464,8 +1486,8 @@ entries = ["mp_setup_screen", "mp_lobby_run", "mp_lobby_poll", "mp_session_reset
 # setup's slots) and 0x00496720 (gamespy) make, their vtables' slots and
 # what only they call, from 0x0047aae0 to the network layer's code, the
 # GameSpy staging screen (0x00497e50), the game's vsprintf of a buffer
-# (0x005cdcb0), whose last recompiled caller is the setup screen's
-# 0x0048a820; and the multiplayer setup's game
+# (0x005cdcb0, game_sprintf below, whose last caller was the setup
+# screen's 0x0048a820); and the multiplayer setup's game
 # popup's vtables, a window class's two (above, interface's).
 vtables = [[0x00667364, 5], [0x00667378, 108]]
 addresses = [0x005a1b20, 0x00497e50, 0x005cdcb0, 0x0047aae0, 0x0047ab00, 0x0047ab10, 0x0047ab90, 0x0047abb0, 0x0047ac50, 0x0047ae40,

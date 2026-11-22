@@ -28,7 +28,7 @@ coverage::EXCEPTIONS:blocks 1793
 coverage::JGL_EXCEPTIONS 35
 coverage::JGL_EXCEPTIONS:blocks 1642
 data/areas.toml:output 3
-data/areas.toml:unreachable 435
+data/areas.toml:unreachable 437
 data/areas.toml:waivers 242
 data/dead-copies.toml 43
 data/evidence-baseline.txt:civ3/overrides.toml 4587
