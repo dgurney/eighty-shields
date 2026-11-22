@@ -1,8 +1,8 @@
 //! `civ3-tester all`: the whole suite, from this program's own tree, with nothing kept
 //! between runs: the differential tests, the self-check, the game's two builds, their
-//! unit tests and the golden master, side by side under the machine's lock. One line per
-//! phase as it ends, then one verdict, and for a pass a receipt for the inputs it ran on
-//! (receipt.rs).
+//! unit tests, the golden master and the multiplayer harness, side by side under the
+//! machine's lock. One line per phase as it ends, then one verdict, and for a pass a
+//! receipt for the inputs it ran on (receipt.rs).
 
 use crate::receipt;
 use civ3_golden::heavy;
@@ -15,7 +15,7 @@ use std::time::Instant;
 pub const USAGE: &str = "usage: civ3-tester all --scratch DIR [--game DIR] [--cxx COMPILER] [--fresh-ffmpeg] [--dependencies DIR] [--keep] [--skip PHASE,...]
   DIR/civ3-all holds everything the run makes and is emptied first; it goes at the end
   but for the logs, unless --keep. Phases: differential, selfcheck, configure, build,
-  ctest, golden, unit. FFmpeg's pinned libraries come from the user's cache, where any build
+  ctest, golden, multiplayer, unit. FFmpeg's pinned libraries come from the user's cache, where any build
   keeps them (cmake/FFmpeg.cmake), unless --fresh-ffmpeg: its download takes longer
   than the rest of a build, and nothing of this repository goes into them.
   PASS (exit 0) leaves a receipt for the inputs; FAIL is 1; PARTIAL (3) is a run whose
@@ -25,7 +25,7 @@ pub const USAGE: &str = "usage: civ3-tester all --scratch DIR [--game DIR] [--cx
 /// were skipped, or the inputs changed while it ran.
 pub const PARTIAL: i32 = 3;
 
-const PHASES: &[&str] = &["differential", "selfcheck", "configure", "build", "ctest", "golden", "unit"];
+const PHASES: &[&str] = &["differential", "selfcheck", "configure", "build", "ctest", "golden", "multiplayer", "unit"];
 
 fn check_skips(skip: &[String]) -> Result<(), String> {
     for (k, name) in skip.iter().enumerate() {
@@ -316,6 +316,15 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
                     golden.env("CIV3_DIR", &o.game).env("CIV3R_GOLDEN_WORK", &dir).env("CIV3R_PREFIX_REPLAY", "0")
                         .arg("golden").arg("check").arg("--no-build").arg(format!("--keep={}", logs.join("golden").display())).arg(&build);
                     note(run("golden", golden, &logs, start));
+                });
+            }
+            if !skipped("multiplayer") {
+                scope.spawn(|| {
+                    // The multiplayer harness's sessions (#88), with, without and mixed.
+                    let mut mp = Command::new(&exe);
+                    mp.env("CIV3_DIR", &o.game).env("CIV3R_GOLDEN_WORK", &dir)
+                        .arg("golden").arg("mp").arg("check").arg("--no-build").arg(&build);
+                    note(run("multiplayer", mp, &logs, start));
                 });
             }
         }
