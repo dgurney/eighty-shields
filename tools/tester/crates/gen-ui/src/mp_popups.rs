@@ -17,7 +17,7 @@
 //!   "Net Name" (0x00482211), or the setup screen's (0x0048628b, 0x0048626d), up to 0x103 bytes.
 //! - mp-join-game: the lobby's game the join takes, an index of its list's 0x800 (0x00482110 passes
 //!   its selection, which the list's click sets below 0x7ff, 0x00481aab to 0x00481abe).
-//! - mp-waiting: the wait's popup at `mp_waiting_popup`: its slots callbacks, its surface, its drop
+//! - mp-waiting: the wait's popup at `mp_wait_dialog`: its slots callbacks, its surface, its drop
 //!   button (shown or not), the player it waits on or all (-1), and its clock; mp-waiting-surface,
 //!   mp-waiting-static and mp-waiting-memory as the join's.
 //! - mp-waiting-names: the players' records' names, which the wait's draw reads of the player it
@@ -139,7 +139,7 @@ pub(crate) fn joining(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 }
 
 fn waiting(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
-    let at = cx.places["mp_waiting_popup"];
+    let at = cx.places["mp_wait_dialog"];
     popup_frame_art(cx)?;
     let mut data = Sparse::new(WAITING_SIZE);
     data.put(0, &d(table(cx, &[(0x8, "thiscall0"), (0x114, "thiscall0"), (0x124, "thiscall0")])?));
@@ -292,7 +292,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let at = waiting(cx, edge)?;
             int(word(cx, at))
         }
-        "mp-waiting-memory" => int(cx.places["mp_waiting_popup"]),
+        "mp-waiting-memory" => int(cx.places["mp_wait_dialog"]),
         "mp-waiting-names" => int(names(cx)?),
         "mp-filters" => int(filters(cx, edge)?),
         "mp-filters-surface" => int(filters(cx, edge)? + SURFACE as i64),

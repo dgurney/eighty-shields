@@ -278,7 +278,7 @@ mp_turn_timer = { address = 0x009905c4 }
 str_go_received = { address = 0x00684ad4, size = 22 }
 # The dialog that waits for a machine that has not replied (0x0047db00),
 # and the script key of a turn's begin in a network game.
-mp_wait_dialog = { address = 0x007cc748 }
+mp_wait_dialog = { address = 0x007cc748, size = 0xce8 }
 str_mp_turn_begin = { address = 0x00684b08, size = 14 }
 # The keys of an audience's popups (civ3/net/session_received.cpp).
 str_mp_diplocontact = { address = 0x00684d38, size = 16 }
@@ -2891,7 +2891,6 @@ mp_connecting = { address = 0x007c6f38, size = 0xcf0 }
 # and the ini keys they keep the filters by.
 mp_joining_vtable = { address = 0x00666b50, size = 0x170 }
 mp_joining_surface_vtable = { address = 0x00666b3c, size = 0x14 }
-mp_waiting_popup = { address = 0x007cc748, size = 0xce8 }
 mp_waiting_vtable = { address = 0x00666e78, size = 0x170 }
 mp_waiting_surface_vtable = { address = 0x00666e60, size = 0x14 }
 mp_filters = { address = 0x007c7c30, size = 0x4b18 }
@@ -36120,7 +36119,7 @@ returns = "eax"
 level = "native"
 
 # The popup of a network game's wait for its players
-# (civ3/ui/mp_waiting.cpp): the global `mp_waiting_popup`.
+# (civ3/ui/mp_waiting.cpp): the global `mp_wait_dialog`.
 [mp_waiting_construct]
 address = 0x0047d800
 args = ["ecx=mp-waiting-memory"]
@@ -36156,7 +36155,7 @@ level = "native"
 [mp_waiting_static_destroy]
 address = 0x0047d7f0
 args = []
-globals = { mp_waiting_popup = "mp-waiting-static" }
+globals = { mp_wait_dialog = "mp-waiting-static" }
 returns = "none"
 level = "native"
 

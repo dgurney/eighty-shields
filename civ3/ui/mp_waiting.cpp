@@ -157,11 +157,11 @@ uint32_t mp_waiting_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t fl
 }
 
 int32_t mp_waiting_static_initialize(rc::Cpu& c) {
-	direct<mp_waiting_construct>(c, MpWaiting(c, globals::mp_waiting_popup));
+	direct<mp_waiting_construct>(c, MpWaiting(c, globals::mp_wait_dialog));
 	return static_cast<int32_t>(call(c, civ3_atexit, {entries::mp_waiting_static_destroy}));
 }
 
-void mp_waiting_static_destroy(rc::Cpu& c) { direct<mp_waiting_destruct>(c, MpWaiting(c, globals::mp_waiting_popup)); }
+void mp_waiting_static_destroy(rc::Cpu& c) { direct<mp_waiting_destruct>(c, MpWaiting(c, globals::mp_wait_dialog)); }
 
 } // namespace civ3::ui
 

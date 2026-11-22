@@ -1,5 +1,5 @@
 // The popup that a network game shows while it waits for its players (the
-// global `mp_waiting_popup`): "Waiting for players." or "Waiting on Player #%d
+// global `mp_wait_dialog`): "Waiting for players." or "Waiting on Player #%d
 // (%s).", with the seconds left of a minute. After half a minute it shows
 // its button "Drop Player" where it waits on one player; at a minute, or at
 // the button, it drops the player it waits on (or this machine's, where it
