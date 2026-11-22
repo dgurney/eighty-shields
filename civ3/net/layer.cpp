@@ -291,7 +291,8 @@ void Session::created(rc::Cpu& c, pn::Player p) {
 	direct_at<session_add_player>(c, name_depth, MpSession(c.mem, globals::mp_session), gaddr<const char>(at), p);
 	platform::sync::leave(c, globals::mp_players_lock);
 	// The name's first four bytes, those after a shorter name's NUL zeros
-	// where the original's frame holds what was there.
+	// where the original's frame holds what was there (docs/re/departures.md,
+	// "A player's context past a short name").
 	uint32_t context = 0;
 	for (size_t k = 0; k < std::min<size_t>(name.size(), 4); ++k) context |= uint32_t{static_cast<uint8_t>(name[k])} << (8 * k);
 	contexts[p] = context;
@@ -392,7 +393,8 @@ void Session::host_found(rc::Cpu& c, const pn::Event& e) {
 // DPNMSG_INDICATE_CONNECT (0x0049ba4e): a machine may join where the network
 // object finds machines' players and its connect data is the game's,
 // "Firaxis" (eight bytes, its NUL included), and is told so, or that it is
-// not welcome. A shorter connect data is not the game's.
+// not welcome. A shorter connect data is not the game's (docs/re/departures.md,
+// "A join's connect data shorter than the game's").
 pn::Listener::Answer Session::join_query(std::span<const uint8_t> data) {
 	rc::Cpu& c = *cpu;
 	const Interrupted kept(c);

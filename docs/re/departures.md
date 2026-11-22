@@ -44,6 +44,8 @@ differs from the original and isn't listed here is a bug.
 | [The victory status of a player out of the game](#the-victory-status-of-a-player-out-of-the-game) | The victory status's first page where the scenario's alliances win together and the screen player is out of the game | 0 | The screen player's score or victory points drawn |
 | [The leaders' names past the last record](#the-leaders-names-past-the-last-record) | A network game's setup takes a scenario's leaders into its records | Not taken | The last leader's player's record: its name and gender |
 | [An interception's other unit](#an-interceptions-other-unit) | A network game's queued animation of action 6 whose end is sent where no earlier entry of the walk named an other unit and its own play was skipped | The entry's own other unit | The other unit's id in the interception's message (kind 0x49) |
+| [A player's context past a short name](#a-players-context-past-a-short-name) | A network game's player whose name is shorter than three characters joins, and a message it sent is held and saved | Zeros | The bytes 0x24 to 0x27 of that message in the save; nothing reads them |
+| [A join's connect data shorter than the game's](#a-joins-connect-data-shorter-than-the-games) | A host asked to admit a machine whose connect data is 1 to 7 bytes, which no build of the game sends | Not the game's | Whether the machine joins |
 
 ## Adding a case
 
@@ -851,3 +853,43 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Differs:** the other unit's id in the interception's message (kind 0x49, at 0x34).
 - **Known:** none: the tests make no entry of action 6 (gen-moves' `mp_animations_object`),
   as the original's run in the tester reads the frame's fill there.
+
+## A player's context past a short name
+
+- **Where:** the network layer's handler of DirectPlay's messages, 0x0049b9c0, its
+  `DPNMSG_CREATE_PLAYER` case (0x0049b8b0; `Session::created`, civ3/net/layer.cpp).
+- **When:** a player is created whose name is shorter than three characters (none at
+  all included): the case copies the name, narrowed, into its frame up to and with its
+  NUL (0x0049b92e..0x0049b946), and where `GetPlayerInfo` gives no name it copies nothing.
+- **Original:** sets the player's context to the frame's first dword (0x0049b9aa,
+  0x0049b9b0), whose bytes past the NUL hold what the stack held there. The
+  `DPNMSG_RECEIVE` case (0x0049bc5f) writes that context into each message the player
+  sends, at 0x24 of its head (`MessageHead::label`).
+- **Rewrite:** takes the name's first bytes and zeros after them.
+- **Differs:** the bytes 0x24 to 0x27 of such a player's messages, which reach a saved
+  game only where the poll holds one (`net_queue_add`) and the save keeps it
+  (`net_queue_write`, 0x00484420: due past the next two steps, or a unit's move, a unit or
+  a city). Nothing reads them, in the game or after a load (`net_queue_read` copies them
+  back whole): their one reader is the layer's remark of a received message
+  (0x0049b100, `%4s`), which never prints in the remaster (civ3/net/layer.cpp's head).
+  The players of `tools/tests/mp-sessions.txt` have names of three letters or more.
+- **Known:** none: the handler is no override, the rewrite having replaced DirectPlay,
+  so the tester has no original of it to compare.
+
+## A join's connect data shorter than the game's
+
+- **Where:** the network layer's handler of DirectPlay's messages, 0x0049b9c0, its
+  `DPNMSG_INDICATE_CONNECT` case (0x0049ba4e; `Session::join_query`,
+  civ3/net/layer.cpp).
+- **When:** the host is asked to admit a machine whose connect data is 1 to 7 bytes.
+  The game's own join always sends the 8 bytes of "Firaxis" with its NUL (0x0049ac69,
+  0x0049ac6b; the rewrite's `join`, `globals::str_mp_join_data`), so only a peer that is
+  not the game sends such data.
+- **Original:** where the data is there and its size is not 0 (0x0049ba71, 0x0049ba78), it
+  compares 8 bytes of it with the game's (0x0049ba88), whatever its size: the bytes past
+  a shorter data's end are of DirectPlay's buffer, which the sender did not set. It admits
+  the machine where all 8 match.
+- **Rewrite:** takes data shorter than 8 bytes as not the game's, and refuses it.
+- **Differs:** whether that machine joins, and the answer it is given
+  (`str_mp_join_welcome` or `str_mp_join_refusal`).
+- **Known:** none: the handler is no override, and no session sends such data.
