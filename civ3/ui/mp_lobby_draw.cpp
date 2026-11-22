@@ -82,7 +82,8 @@ void fit_with_dots(rc::Cpu& c, uint32_t depth, uint32_t surface, uint32_t text, 
 	if (width(c, depth, surface, text) <= most) return;
 	int32_t room = most - width(c, depth, surface, globals::str_ellipsis);
 	while (width(c, depth, surface, text) > room) {
-		rc::wr8(c.mem, text + length(c, text) - 1, 0);
+		const uint32_t last = text + length(c, text) - 1;
+		rc::wr8(c.mem, last, 0);
 		room = most - width(c, depth, surface, globals::str_ellipsis);
 	}
 	append(c, text, globals::str_ellipsis);
@@ -296,7 +297,10 @@ void mp_lobby_draw_game(rc::Cpu& c, MpLobby self, int32_t game, int32_t row, int
 	append(c, temp, g.addr);
 	// The name cut to 0xaa pixels, with "..." after it.
 	if (width(c, 0, surface, temp) > 0xaa) {
-		while (width(c, 0, surface, temp) > 0xaa) rc::wr8(c.mem, temp + length(c, temp) - 1, 0);
+		while (width(c, 0, surface, temp) > 0xaa) {
+			const uint32_t last = temp + length(c, temp) - 1;
+			rc::wr8(c.mem, last, 0);
+		}
 		append(c, temp, globals::str_ellipsis);
 	}
 	const auto draw = [&](int32_t x) {
