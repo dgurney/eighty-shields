@@ -10,7 +10,8 @@
 // (0x0047b470) and acts on its kind: the session's kinds at once, the others
 // kept (0x00484040) until the step that their head names, when 0x0046f8b0
 // hands them to their handlers. The setup's kinds go through the staging
-// screen's poll (mp_session_poll, 0x0048b7e0) to 0x00490400 instead.
+// screen's poll (mp_session_poll, 0x0048b7e0) to its handler instead
+// (mp_session_handle, 0x00490400); their layouts are net/setup_messages.h's.
 #pragma once
 
 #include "civ3/native.h"
@@ -32,14 +33,14 @@ namespace civ3::net {
 enum class MessageKind : uint32_t {
 	// The setup's (0x00490400's cases), which the staging screen's poll
 	// (0x0048b7e0) passes on while no game runs.
-	setup_player = 0x01,          // 0x0048fb30 (0x66c bytes, "put player %d"); 0x00490400 "get player %d"
-	setup_game = 0x02,            // mp_send_game_setup (0x0048fa60, 0x3c0 bytes); 0x00490400
-	setup_close = 0x03,           // no maker found; 0x00490400 "Close Window Received"
-	setup_slot = 0x04,            // 0x004917c0, 0x00491be0, 0x00492c10 (0x138 bytes); 0x00490400 [guess: a slot's choices]
-	setup_slot_done = 0x05,       // 0x00491be0 (0x34 bytes); 0x00490400 [guess]
-	setup_file = 0x06,            // 0x00493300 (iskeuvha.tmp, the file's size + 0x30); 0x00490400 [guess: a file of the host's]
-	setup_7 = 0x07,               // no maker found; 0x0048b7e0's list of the setup's kinds [what: not known]
-	setup_8 = 0x08,               // no maker found; 0x00490400 [what: not known]
+	setup_player = 0x01,          // mp_send_player (0x0048fb30, 0x66c bytes); mp_session_handle (0x00490400) puts it in its slot
+	setup_game = 0x02,            // mp_send_game_setup (0x0048fa60, 0x3c0 bytes); mp_session_handle takes the host's setup
+	setup_countdown = 0x03,       // no maker found; mp_session_handle ("Close Window Received") starts the game's countdown of ten seconds
+	setup_chat = 0x04,            // mp_session_add_player (0x004917c0), mp_session_player_left (0x00491be0), mp_session_send_chat (0x00492c10), 0x138 bytes; mp_session_handle adds the line to the log
+	setup_leave = 0x05,           // mp_session_player_left (0x34 bytes); mp_session_handle empties the slot (mp_session_remove_player)
+	setup_save = 0x06,            // mp_send_save_file (0x00493300, the file's size + 0x30); mp_session_handle loads it (mp_receive_save_file)
+	setup_ignored = 0x07,         // no maker found; mp_session_poll passes it on with the setup's kinds, and mp_session_handle has no case for it
+	setup_full = 0x08,            // no maker found; mp_session_handle ends the screen with SessionResult::full
 	// The session's, which the poll acts on at once.
 	go = 0x09,                    // mp_setup_screen (0x00494630, at 0x0049519a and 0x00495271); 0x00468b70: a client's step starts
 	go_reply = 0x0a,              // 0x00467f00 and 0x00468b70 (with rand_int(0x400) of the game's generator); 0x00468b70 marks the player's step, 0x0046ebf0 on the host, 0x0046f020 (Saves\resynch.sav)
@@ -107,15 +108,15 @@ enum class MessageKind : uint32_t {
 	intercepted = 0x49,           // 0x0046bf10 (AIRSAMINTERCEPTED, AIRFLAKINTERCEPTED); 0x00478a40 (fighter_finish_air_combat)
 	air_bombard = 0x4a,           // mp_send_air_bombard (0x00474d10); 0x00478ac0
 	airdrop = 0x4b,               // 0x0046bf10; 0x00478b30 (unit_airdrop_passengers or unit_land_airdrop)
-	rules_file = 0x4c,            // 0x00493480 (MPRules.tmp, made without mp_message_make); 0x00490400
-	scenario_file = 0x4d,         // 0x004935b0 (MPScenario.tmp, so too); 0x00490400
+	rules_file = 0x4c,            // mp_send_rules_file (0x00493480, MPRules.tmp, made without mp_message_make); mp_session_handle (mp_receive_rules_file)
+	scenario_file = 0x4d,         // mp_send_scenario_file (0x004935b0, MPScenario.tmp, so too); mp_session_handle (mp_receive_scenario_file)
 	queue_add = 0x4e,             // 0x0046cf40; 0x00478b80 (city_queue_add)
 	expression = 0x4f,            // mp_send_expression (0x00474df0); 0x00478bd0
 	clear_queue = 0x50,           // mp_send_clear_queue (0x00474e60); 0x00478c00
 	kind_51 = 0x51,               // no maker found; 0x00468b70 does nothing with it
 	kind_52 = 0x52,               // 0x00474f20 (a player's count at mp_object+0x208c); 0x00478c60 (message_log_add) [what: not known]
 	preferences = 0x53,           // mp_send_preferences (0x004750b0); 0x00478e80
-	rules_resynch = 0x54,         // no maker found; 0x00468b70 to 0x00478eb0 (TempRulesResynch.sav)
+	resynch = 0x54,               // no maker found; 0x00468b70 to mp_apply_resynch (0x00478eb0), which loads the saved game it carries, keeping this machine's rules (TempRulesResynch.sav)
 	un_election = 0x55,           // mp_un_election (0x0046e3c0); 0x00478fe0
 	un_vote = 0x56,               // 0x00478fe0; 0x00479370 [guess: a vote in the election]
 	wake_transported = 0x57,      // mp_send_wake_transported (0x00475180); 0x00479b70
@@ -136,14 +137,14 @@ enum class MessageKind : uint32_t {
 	attack = 0x66,                // mp_send_attack (0x00475c20); 0x0047a440
 	end_deal_item = 0x67,         // mp_send_end_deal_item (0x00475d00); 0x0047a4c0
 	slot_joined = 0x68,           // 0x00475de0; 0x00468b70 copies the player's name into its slot [guess]
-	setup_ack = 0x69,             // 0x00490400 (to the host); 0x00490400 [guess]
-	setup_state = 0x6a,           // 0x0048f7d0 (0x384c bytes); 0x00490400 [guess]
+	setup_ready = 0x69,           // mp_session_handle, once a machine has the game's files; mp_session_handle marks the machines up to its slot ready
+	setup_records = 0x6a,         // mp_send_records (0x0048f7d0, 0x384c bytes); mp_session_handle takes every record
 	request_end = 0x6b,           // mp_request_end (0x00475ec0); 0x0047a510 (game_check_victory)
 	capture_city = 0x6c,          // 0x0046cf40; 0x0047a530 (player_do_capture_city)
 	contacts = 0x6d,              // 0x00476330 (0x1030 bytes, every player's Player::contact); 0x0047a590 sets the first 8 of the first 8 players'
 	teleport = 0x6e,              // mp_send_teleport (0x00471c20); 0x0046f8b0's case does nothing (engine_noop_argument)
-	setup_request = 0x6f,         // mp_session_poll (0x0048b7e0, 0x144 bytes); 0x00490400 [guess]
-	setup_reply = 0x70,           // 0x00490400 (to the host); 0x00490400 [guess]
+	save_query = 0x6f,            // mp_session_poll (0x0048b7e0, 0x144 bytes); mp_session_handle looks for the saved game by its GUID and loads it
+	save_reply = 0x70,            // mp_session_handle (to the host); mp_session_handle sends the saved game where it is missing, and the records
 	landmass_rally = 0x71,        // mp_send_landmass_rally (0x00475f70); 0x0047a5f0
 	alliance_peace = 0x72,        // mp_send_alliance_peace (0x00476040); 0x0047a640
 	rebase = 0x73,                // mp_send_rebase (0x00476110); 0x0047a670
@@ -167,7 +168,7 @@ constexpr bool sent_before_start(MessageKind kind) {
 	case MessageKind::audience_reply:
 	case MessageKind::kind_51:
 	case MessageKind::kind_52:
-	case MessageKind::rules_resynch: return true;
+	case MessageKind::resynch: return true;
 	default: return false;
 	}
 }
