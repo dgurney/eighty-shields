@@ -13,6 +13,7 @@
 #include "civ3/game/random.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/mp_player.h"
 #include "civ3/net/net_queue.h"
 #include "civ3/net/senders.h"
 #include "civ3/net/session.h"
@@ -74,7 +75,7 @@ int32_t slot_of(rc::Cpu& c, uint32_t depth, int32_t player) {
 
 // Whether a machine plays the record (1 to 8): its DirectPlay id, before it.
 bool machine_at(const rc::Cpu& c, int32_t slot) {
-	return rc::rd32(c.mem, globals::mp_player_records + u32(slot) * 0x63c - 4) != 0;
+	return mp_player::id_of(c, slot) != 0;
 }
 
 // The host's poll's messages sit 0x34 below its entry esp (0x00467e18).
@@ -227,8 +228,8 @@ void turn_begin_received(rc::Cpu& c, MpObject self) {
 // setup's first free slot, with its id, and the layer's receive run; then a
 // shown wait dialog closed.
 void slot_joined_received(rc::Cpu& c, SlotJoinedMessage m) {
-	const uint32_t record = globals::mp_player_records + u32(m.slot()) * 0x63c;
-	const uint32_t id = rc::rd32(c.mem, record - 4);
+	const uint32_t record = mp_player::record(m.slot());
+	const uint32_t id = mp_player::id_of(c, m.slot());
 	if (id) {
 		for (uint32_t k = 0; k < 8; ++k) {
 			if (rc::rd32(c.mem, globals::mp_slot_words + 4 * k)) continue;
@@ -301,8 +302,7 @@ void send_latency(rc::Cpu& c, MpObject self, GoReplyMessage reply) {
 }
 
 bool check_replies(rc::Cpu& c, MpObject self) {
-	const auto record = [&](int32_t k) { return globals::mp_player_records + u32(k) * 0x63c; };
-	const auto id_of = [&](int32_t k) { return rc::rd32(c.mem, record(k) - 4); };
+	const auto id_of = [&](int32_t k) { return mp_player::id_of(c, k); };
 	const auto replied = [&](int32_t at) { return Field<uint8_t>(c.mem, self.go_replied().addr + u32(at)) != 0; };
 	const int32_t before = (self.step() + 98) % 100;
 	int32_t missing = 0, came = 0;
@@ -310,11 +310,10 @@ bool check_replies(rc::Cpu& c, MpObject self) {
 		if (!replied(before * 9 + k) && id_of(k)) ++missing;
 	for (int32_t slot = 1; slot <= 8; ++slot) {
 		int32_t k = 1;
-		// The record of the slot [what: its dword at 0x61c, which the
-		// setup's records hold].
-		while (k <= 8 && !(static_cast<int32_t>(rc::rd32(c.mem, record(k) + 0x61c)) == slot && id_of(k))) ++k;
+		// The record of the slot.
+		while (k <= 8 && !(mp_player::slot_of(c, k) == slot && id_of(k))) ++k;
 		if (k > 8) continue;
-		const int32_t player = static_cast<int32_t>(rc::rd32(c.mem, record(k) + 0x62c));
+		const int32_t player = mp_player::player_of(c, k);
 		if (player == -1) continue;
 		if (replied(((self.step() + 98) % 100) * 9 + player)) {
 			Field<uint8_t>(c.mem, self.dropped().addr + u32(slot)) = 0;

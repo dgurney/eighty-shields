@@ -217,13 +217,16 @@ pub mod scenario_life {
 }
 
 pub mod net {
-    use super::DATA;
+    use civ3_gen::harness::{ABS, IMAGE_BASE};
     // The network layer's received messages, which the stub of its receive (0x0047b470,
     // messages.rs) answers where RECEIVED_MARK_AT holds RECEIVED_MARK: RECEIVED_AT holds the
     // place of a table of the test's messages, ended by none, which each call moves on by
-    // one; past its end the stub answers none, as the layer does with its queue empty.
-    pub const RECEIVED_AT: i64 = DATA + 0x180;
-    pub const RECEIVED_MARK_AT: i64 = DATA + 0x184;
+    // one; past its end the stub answers none, as the layer does with its queue empty. They
+    // are the places of the layer's own queue of messages (its deque's next element, at
+    // 0x009afa30, and its count, at 0x009afa50, which its receive reads, 0x0049b100), which no
+    // other code reads and the stubs of the layer stand for.
+    pub const RECEIVED_AT: i64 = ABS + 0x009afa30 - IMAGE_BASE;
+    pub const RECEIVED_MARK_AT: i64 = ABS + 0x009afa50 - IMAGE_BASE;
     pub const RECEIVED_MARK: i64 = 0x5245_4356;
 }
 

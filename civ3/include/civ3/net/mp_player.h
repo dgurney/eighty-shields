@@ -25,6 +25,9 @@ inline constexpr uint32_t size = 0x63c;
 inline constexpr uint32_t id_before = 4;
 // The player that the machine plays.
 inline constexpr uint32_t player_at = 0x62c;
+// The setup's slot of the record, by which the reply check finds the
+// machine of a slot (0x0046e95e) [what: who sets it].
+inline constexpr uint32_t slot_at = 0x61c;
 inline constexpr uint32_t machines = 8;
 // The setup's records: the barbarians' (0), which no machine plays, and the
 // eight machines'; and all of them, one per player, which the setup's loops
@@ -111,6 +114,13 @@ struct Record : View<Record, RecordLayout> {
 inline Record record(const rc::Cpu& c, uint32_t k) {
 	return {c.mem, globals::mp_player_records - id_before + k * size};
 }
+
+// The record `k`, its machine's DirectPlay id (none where no machine plays
+// it), its player and its slot.
+inline uint32_t record(int32_t k) { return globals::mp_player_records + static_cast<uint32_t>(k) * size; }
+inline uint32_t id_of(const rc::Cpu& c, int32_t k) { return rc::rd32(c.mem, record(k) - id_before); }
+inline int32_t player_of(const rc::Cpu& c, int32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, record(k) + player_at)); }
+inline int32_t slot_of(const rc::Cpu& c, int32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, record(k) + slot_at)); }
 
 // The record (1 to 8) of the machine that plays `player`: the first with
 // the player and an id, or 9, past them, where none has both (the senders'
