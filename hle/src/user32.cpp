@@ -226,7 +226,7 @@ HLE_API("user32", GetClipboardData, 1) {
 
 HLE_API("user32", SetRectEmpty, 1) { return platform::rect::clear(c, A(0)); }
 
-HLE_API("user32", IsRectEmpty, 1) { return gdi::read_rect(A(0)).empty() ? 1 : 0; }
+HLE_API("user32", IsRectEmpty, 1) { return platform::rect::empty(c, A(0)) ? 1 : 0; }
 
 HLE_API("user32", EqualRect, 2) { return platform::rect::equal(c, A(0), A(1)); }
 

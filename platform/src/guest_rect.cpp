@@ -50,4 +50,6 @@ bool contains(rc::Cpu& c, uint32_t area, uint32_t x, uint32_t y) {
 	return read(c, area).contains(static_cast<int32_t>(x), static_cast<int32_t>(y));
 }
 
+bool empty(rc::Cpu& c, uint32_t area) { return read(c, area).empty(); }
+
 } // namespace platform::rect

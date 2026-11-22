@@ -31,4 +31,6 @@ bool contains(rc::Cpu& c, uint32_t area, uint32_t x, uint32_t y) {
 	return civ3::platform_import(c, civ3::imports::PtInRect, {area, x, y}) != 0;
 }
 
+bool empty(rc::Cpu& c, uint32_t area) { return civ3::platform_import(c, civ3::imports::IsRectEmpty, {area}) != 0; }
+
 } // namespace platform::rect
