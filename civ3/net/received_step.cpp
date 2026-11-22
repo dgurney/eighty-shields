@@ -14,17 +14,14 @@
 #include "civ3/game/score.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/battles.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/history_book.h"
 #include "civ3/ui/main_screen.h"
 #include "platform/process.h"
 
-CIV3_RECOMPILED(mp_fight);
 CIV3_HAND_WRITTEN(mp_send_to_all);
-CIV3_RECOMPILED(mp_send_step);
-CIV3_RECOMPILED(mp_send_unit_moved);
-CIV3_RECOMPILED(mp_message_send);
 CIV3_HAND_WRITTEN(mp_weigh_players);
 CIV3_HAND_WRITTEN(mp_moves_held);
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -68,7 +65,7 @@ constexpr uint32_t frame_depth = 0x1064, interval_at = 0x1064, contacts_at = 0x1
 
 void receive_step(rc::Cpu& c, MpObject self, MessageHead) {
 	const uint32_t d = frame_depth;
-	const auto fight = [&] { return static_cast<uint8_t>(method_at(c, d, civ3_mp_fight, self.addr, {1})) != 0; };
+	const auto fight = [&] { return direct_at<fight_attacks>(c, d, self, true); };
 	if (fight())
 		for (int32_t k = 0; k < 500 && fight(); ++k) {}
 	direct_at<take_occupied_cities>(c, d, self);
@@ -80,7 +77,7 @@ void receive_step(rc::Cpu& c, MpObject self, MessageHead) {
 		m.interval() = interval;
 		method_at(c, d, civ3_mp_send_to_all, self.addr, {m.addr});
 	}
-	method_at(c, d, civ3_mp_send_step, self.addr, {0});
+	direct_at<send_step>(c, d, self, 0);
 	// The turns done of the players' machines, nine bytes.
 	guest_fill(c, globals::mp_turn_done, 0, 9);
 	const MpAbandons abandons = the_mp_abandons(c);
@@ -152,7 +149,7 @@ void receive_step(rc::Cpu& c, MpObject self, MessageHead) {
 			if (static_cast<uint8_t>(method_at(c, d, civ3_mp_moves_held, self.addr, {u32(u.id())}))) continue;
 			const int32_t used = u.moves_used();
 			if (direct_at<units::max_move_points>(c, d, u) - used > 0) continue;
-			method_at(c, d, civ3_mp_send_unit_moved, self.addr, {u.addr, 0});
+			direct_at<send_unit_moved>(c, d, self, u, 0);
 		}
 	}
 	if (host(c, d)) {
@@ -161,7 +158,7 @@ void receive_step(rc::Cpu& c, MpObject self, MessageHead) {
 		for (uint32_t p = 0; p < 32; ++p)
 			for (uint32_t k = 0; k < 32; ++k) m.contact()[p][k] = player(c, p).contact()[k].get();
 		if (self.started() || sent_before_start(m.head().kind()))
-			call_at(c, d, civ3_mp_message_send, {u32(to_all), m.addr, guaranteed});
+			direct_at<message_send>(c, d, int32_t{to_all}, m.head(), static_cast<uint32_t>(guaranteed));
 	}
 	direct_at<save::autosave>(c, d);
 	call_at(c, d, civ3_deferred_deletions_flush);

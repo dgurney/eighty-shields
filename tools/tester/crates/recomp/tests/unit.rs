@@ -5087,4 +5087,33 @@ mod waits {
         write("ui/a.cpp", "CIV3_ADAPTER(helper, x);\n");
         assert_err(check(), r"rounds::Proven::helper_frame, helper's wait, is named 0 times in civ3/, not once");
     }
+
+    #[test]
+    fn recompiled_and_hand_written_declarations_match_overrides() {
+        use civ3_recomp::module::EXE;
+        use civ3_recomp::report::check_declarations;
+        let src = TempDir::new();
+        std::fs::create_dir_all(src.join("include/civ3")).unwrap();
+        std::fs::create_dir_all(src.join("net")).unwrap();
+        let write = |name: &str, text: &str| std::fs::write(src.join(name), text).unwrap();
+        write(
+            "include/civ3/override.h",
+            "// CIV3_RECOMPILED(ignored)\n#define CIV3_RECOMPILED(name) void civ3_##name(rc::Cpu&);\n#define CIV3_HAND_WRITTEN(name) void civ3_##name(rc::Cpu&);\n",
+        );
+        write("net/a.cpp", "CIV3_RECOMPILED(orig);\nCIV3_HAND_WRITTEN(hand);\n");
+        let ovr: Overrides = [
+            (TEXT, Override { recompiled: true, ..Override::new("orig", TEXT, "none") }),
+            (TEXT + 0x10, Override { level: "native".into(), ..Override::new("hand", TEXT + 0x10, "none") }),
+        ]
+        .into_iter()
+        .collect();
+        let check = || check_declarations("overrides.toml", src.path(), &EXE, &ovr);
+        check().unwrap();
+        write("net/a.cpp", "CIV3_RECOMPILED(hand);\n");
+        assert_err(check(), r"civ3/net/a.cpp:1 declares CIV3_RECOMPILED\(hand\), which is hand-written in overrides.toml");
+        write("net/a.cpp", "CIV3_HAND_WRITTEN(orig);\n");
+        assert_err(check(), r"civ3/net/a.cpp:1 declares CIV3_HAND_WRITTEN\(orig\), which is recompiled in overrides.toml");
+        write("net/a.cpp", "CIV3_RECOMPILED(missing);\n");
+        assert_err(check(), r"civ3/net/a.cpp:1 declares CIV3_RECOMPILED\(missing\), which overrides.toml doesn't list");
+    }
 }

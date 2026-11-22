@@ -8,8 +8,6 @@
 #include "civ3/ui/diplomacy_draw.h"
 #include "civ3/ui/diplomacy_form.h"
 
-CIV3_RECOMPILED(mp_send_end_deals);
-CIV3_RECOMPILED(mp_send_deal);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace civ3::ui {
@@ -128,7 +126,7 @@ void diplomacy_form_withdraw_mutual(rc::Cpu& c, DiplomacyForm self, int32_t cate
 	++self.our_counts()[u32(category)];
 	++self.their_counts()[u32(category)];
 	if (category == DiplomacyForm::treaties && sub == 0) {
-		call_method(c, civ3_mp_send_end_deals, globals::mp_object, {u32(screen_player(c)), u32(self.other())});
+		direct<net::send_end_deals>(c, the_mp_object(c), screen_player(c), self.other().get());
 		return;
 	}
 	// The other side's offers like it deleted, then the offer, of `from`'s
@@ -244,7 +242,8 @@ void diplomacy_form_send_deal(rc::Cpu& c, DiplomacyForm self) {
 	copy(their_offers(self), theirs);
 	copy(our_offers(self), ours);
 	const int32_t other = self.other();
-	method_at(c, depth, civ3_mp_send_deal, globals::mp_object, {u32(screen_player(c)), u32(other), theirs, ours});
+	direct_at<net::send_deal>(c, depth, the_mp_object(c), screen_player(c), other, gaddr<const int32_t>(theirs),
+	                          gaddr<const int32_t>(ours));
 	direct_at<net::send_clear_deal>(c, depth, the_mp_object(c), self.other().get());
 }
 
@@ -256,7 +255,7 @@ void diplomacy_form_clear_deal(rc::Cpu& c, DiplomacyForm self) {
 		self.meeting() = 0;
 		const int32_t other = self.other(), screen = screen_player(c);
 		if (static_cast<uint8_t>(call(c, civ3_is_multiplayer))) {
-			call_method(c, civ3_mp_send_end_deals, globals::mp_object, {u32(screen), u32(other)});
+			direct<net::send_end_deals>(c, the_mp_object(c), screen, other);
 		} else {
 			direct<players::end_deal_item>(c, player(c, u32(screen)), other, 0, 0, 0);
 			direct<players::end_deal_item>(c, player(c, u32(self.other())), screen_player(c), 0, 0, 0);

@@ -449,6 +449,57 @@ pub fn check_waits_named(toml_path: &str, src: &str, module: &Module, ovr: &Over
     Ok(())
 }
 
+/// Refuses a `<MACROS>_RECOMPILED(name)` declaration whose `name` is not a
+/// `recompiled = true` entry of `ovr`, and a `<MACROS>_HAND_WRITTEN(name)`
+/// whose `name` is not a hand-written entry of `ovr`.
+pub fn check_declarations(toml_path: &str, src: &str, module: &Module, ovr: &Overrides) -> Res<()> {
+    let folder = module.folder;
+    let by_name: FxMap<&str, &Override> = ovr.values().map(|ov| (ov.name.as_str(), ov)).collect();
+    let re = Regex::new(&format!(
+        r"\b{}_(RECOMPILED|HAND_WRITTEN)\(\s*(\w+)\s*\)",
+        module.macros
+    ))
+    .unwrap();
+    let mut problems = Vec::new();
+    for path in source_files(src, &[".cpp", ".h"]) {
+        let rel = relative(&path, src).replace(std::path::MAIN_SEPARATOR, "/");
+        let text = without_comments(&read_text(&path)?);
+        let line = |at: usize| text[..at].matches('\n').count() + 1;
+        for c in re.captures_iter(&text) {
+            let start = c.get(0).unwrap().start();
+            let line_start = text[..start].rfind('\n').map_or(0, |i| i + 1);
+            let before = text[line_start..start].trim_start();
+            if before.starts_with('#') && before[1..].trim_start().starts_with("define") {
+                continue;
+            }
+            let at = line(start);
+            let kind = &c[1];
+            let name = &c[2];
+            match (kind, by_name.get(name)) {
+                ("RECOMPILED", Some(ov)) if ov.recompiled => {}
+                ("RECOMPILED", Some(_)) => problems.push(format!(
+                    "{folder}/{rel}:{at} declares {}_{kind}({name}), which is hand-written in {toml_path}",
+                    module.macros
+                )),
+                ("HAND_WRITTEN", Some(ov)) if !ov.recompiled => {}
+                ("HAND_WRITTEN", Some(_)) => problems.push(format!(
+                    "{folder}/{rel}:{at} declares {}_{kind}({name}), which is recompiled in {toml_path}",
+                    module.macros
+                )),
+                (_, None) => problems.push(format!(
+                    "{folder}/{rel}:{at} declares {}_{kind}({name}), which {toml_path} doesn't list",
+                    module.macros
+                )),
+                _ => unreachable!(),
+            }
+        }
+    }
+    if !problems.is_empty() {
+        bail!("{toml_path}:\n  {}", problems.join("\n  "));
+    }
+    Ok(())
+}
+
 /// The imports that the hand-written code calls, by name, with the files of civ3/
 /// that call them.
 fn handwritten_imports(src: &str) -> Res<FxMap<String, Vec<String>>> {
@@ -938,6 +989,7 @@ pub fn report(
         refs.callers(va).iter().chain(refs.takers(va)).copied().collect()
     })?;
     check_waits_named(toml_path, src, module, &ovr, &defs)?;
+    check_declarations(toml_path, src, module, &ovr)?;
     let libs = libraries::libraries(prog, table, &by_name)?;
     let lib_of: FxMap<u32, &Library> = libs
         .iter()

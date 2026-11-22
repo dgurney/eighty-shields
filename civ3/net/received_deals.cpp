@@ -8,13 +8,13 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/player.h"
+#include "civ3/net/mp_screens.h"
 #include "civ3/ui/advisor_espionage.h"
 #include "civ3/ui/diplomacy_draw.h"
 #include "civ3/ui/diplomacy_form.h"
 #include "civ3/ui/diplomacy_window.h"
 #include "civ3/ui/main_screen.h"
 
-CIV3_RECOMPILED(screens_free);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(operator_new);
@@ -166,7 +166,7 @@ void receive_espionage(rc::Cpu& c, MpObject self, EspionageMessage message) {
 	Field<uint8_t> restart(c.mem, screen + EspionageScreen::restart);
 	if (restart) {
 		restart = 0;
-		if (static_cast<uint8_t>(call_method(c, civ3_screens_free, self.addr, {0, 1}))) {
+		if (direct<screens_free>(c, self, false, true)) {
 			direct<ui::espionage_screen_open>(c, screen, Field<int32_t>(c.mem, screen + EspionageScreen::selected).get());
 			return;
 		}

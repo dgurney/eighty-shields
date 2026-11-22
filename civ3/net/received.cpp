@@ -13,6 +13,7 @@
 #include "civ3/game/save.h"
 #include "civ3/game/territory.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/mp_queries.h"
 #include "civ3/ui/city_citizens.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/diplomacy_window.h"
@@ -21,10 +22,6 @@
 #include "platform/file.h"
 #include "platform/timer.h"
 
-CIV3_RECOMPILED(mp_send_unit_moved);
-CIV3_RECOMPILED(mp_send_city);
-CIV3_RECOMPILED(mp_queue_animation);
-CIV3_RECOMPILED(mp_forget_unit);
 CIV3_HAND_WRITTEN(mp_step_interval);
 CIV3_RECOMPILED(player_set_relation);
 CIV3_HAND_WRITTEN(player_upgrade_all);
@@ -100,7 +97,7 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 		direct<units::start_turn>(c, u);
 		u.take_turn_now(c);
 		if (u.damage() > 0 && Field<int32_t>(c.mem, globals::mp_game_type) == 2 && !u.group_move())
-			call_method(c, civ3_mp_send_unit_moved, self.addr, {u.addr, 0});
+			direct<send_unit_moved>(c, self, u, 0);
 		return;
 	}
 	case MessageKind::production: hand<receive_production, ProductionMessage>(c, self, m); return;
@@ -173,7 +170,7 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 		if (!city) return;
 		direct<cities::do_upkeep>(c, city);
 		direct<ui::window_refresh>(c, Form(c, globals::main_screen));
-		call_method(c, civ3_mp_send_city, self.addr, {u32(city.id()), 0});
+		direct<send_city>(c, self, city.id().get(), 0);
 		return;
 	}
 	case MessageKind::upgrade_all: {
@@ -239,9 +236,8 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 		const Unit u = unit_of(c, a.unit());
 		if (!u) return;
 		const uint32_t now = platform::timer::milliseconds(c);
-		call_method(c, civ3_mp_queue_animation, self.addr,
-		            {u.addr, u32(a.unknown_34()), u32(a.other()), uint32_t{a.flag()}, u32(a.action()), u32(a.x()),
-		             u32(a.y()), uint32_t{a.flag_b()}, now, u32(a.target())});
+		direct<queue_animation>(c, self, u, a.unknown_34().get(), a.other().get(), a.flag().get(), a.action().get(),
+		                        a.x().get(), a.y().get(), a.flag_b().get(), now, a.target().get());
 		return;
 	}
 	case MessageKind::step_delay: {
@@ -262,7 +258,7 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 		const DespawnMessage x(c, m.addr);
 		const Unit u = unit_of(c, x.unit());
 		if (!u || !direct<map::in_bounds>(c, the_map(c), u.x().get(), u.y().get())) return;
-		call_method(c, civ3_mp_forget_unit, self.addr, {u32(u.id())});
+		direct<forget_unit>(c, self, u.id().get());
 		direct<units::despawn>(c, u, x.player().get(), x.count_loss() != 0, x.lose_aircraft_passengers() != 0,
 		                       x.keep_landmass() != 0, x.keep_landmass_too() != 0, false, false);
 		return;

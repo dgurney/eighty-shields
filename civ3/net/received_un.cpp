@@ -10,7 +10,6 @@
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/popup.h"
 
-CIV3_RECOMPILED(mp_message_send);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(count_bits);
 CIV3_HAND_WRITTEN(player_leader_name);
@@ -88,7 +87,7 @@ void receive_un_election(rc::Cpu& c, MpObject self, UnElectionMessage message) {
 	vote.voter() = voter;
 	vote.choice() = choice;
 	if (self.started() || sent_before_start(vote.head().kind()))
-		call_at(c, d, civ3_mp_message_send, {u32(to_all), vote.addr, guaranteed});
+		direct_at<message_send>(c, d, int32_t{to_all}, vote.head(), static_cast<uint32_t>(guaranteed));
 	destroy(c, d, popup);
 }
 

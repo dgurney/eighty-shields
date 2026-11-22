@@ -15,15 +15,12 @@
 #include "civ3/game/player.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/mp_screens.h"
 #include "civ3/ui/main_screen.h"
 #include "platform/timer.h"
 
 #include <cstring>
 
-CIV3_RECOMPILED(mp_unit_wait);
-CIV3_RECOMPILED(mp_check_current_combat);
-CIV3_RECOMPILED(mp_send_unit_moved);
-CIV3_RECOMPILED(mp_send_city);
 CIV3_HAND_WRITTEN(unit_opponent);
 CIV3_HAND_WRITTEN(city_set_governor);
 CIV3_HAND_WRITTEN(city_set_build_never);
@@ -56,7 +53,7 @@ bool in_battle(rc::Cpu& c, uint32_t depth, Unit u) {
 
 // Whether a battle is fought at (x, y) (mp_check_current_combat).
 bool fighting(rc::Cpu& c, uint32_t depth, MpObject self, int32_t x, int32_t y) {
-	return static_cast<uint8_t>(method_at(c, depth, civ3_mp_check_current_combat, self.addr, {u32(x), u32(y)})) != 0;
+	return direct_at<check_current_combat>(c, depth, self, x, y);
 }
 
 // The flag of mp_city_flags of the city of an id.
@@ -75,7 +72,7 @@ bool no_moves_left(rc::Cpu& c, uint32_t depth, Unit u) {
 // machine's wait for one (mp_unit_wait).
 void select_or_wait(rc::Cpu& c, uint32_t depth, MpObject self) {
 	if (the_game(c).preferences() & 0x40000000u) direct_at<ui::main_screen_select_unit>(c, depth, the_main_screen(c), 0u, 0u);
-	else method_at(c, depth, civ3_mp_unit_wait, self.addr);
+	else direct_at<unit_wait>(c, depth, self);
 }
 
 // The war with the tile's holder that a step needs (can_move's 9), unless
@@ -110,7 +107,7 @@ void receive_battle(rc::Cpu& c, MpObject self, BattleMessage message) {
 	if (direct_at<units::can_move_to_adjacent_tile>(c, d, u, direction, false) != 0 && !war) return;
 	direct_at<units::step>(c, d, u, direction, false, 0u, false);
 	if (no_moves_left(c, d, u) && Field<int32_t>(c.mem, globals::mp_game_type) == 2)
-		method_at(c, d, civ3_mp_send_unit_moved, self.addr, {u.addr, 0});
+		direct_at<send_unit_moved>(c, d, self, u, 0);
 	if (no_moves_left(c, d, u) && u.addr == the_main_screen(c).current_unit()) select_or_wait(c, d, self);
 }
 
@@ -161,7 +158,7 @@ void receive_capture(rc::Cpu& c, MpObject self, CaptureMessage message) {
 			u.moves_used() = direct_at<units::max_move_points>(c, d, u) - l / 3 * 3;
 		}
 		if (no_moves_left(c, d, u) && Field<int32_t>(c.mem, globals::mp_game_type) == 2)
-			method_at(c, d, civ3_mp_send_unit_moved, self.addr, {u.addr, 0});
+			direct_at<send_unit_moved>(c, d, self, u, 0);
 		if (!no_moves_left(c, d, u) || u.addr != the_main_screen(c).current_unit()) return;
 	}
 	select_or_wait(c, d, self);
@@ -192,7 +189,7 @@ void receive_found_city(rc::Cpu& c, MpObject self, FoundCityMessage message) {
 	direct<trade_net::road_changed>(c, TradeNet(c, globals::trade_net), int32_t{city.x()}, int32_t{city.y()});
 	if (city.owner() == Field<int32_t>(c.mem, globals::screen_player))
 		direct<ui::main_screen_city_founded>(c, the_main_screen(c), city, false);
-	if (Field<int32_t>(c.mem, globals::mp_game_type) == 2) call_method(c, civ3_mp_send_city, self.addr, {u32(city.id()), 0});
+	if (Field<int32_t>(c.mem, globals::mp_game_type) == 2) direct<send_city>(c, self, city.id().get(), 0);
 }
 
 namespace {
