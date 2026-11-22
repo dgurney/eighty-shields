@@ -583,6 +583,210 @@ fn read_place(st: &mut State, a: i64) -> (i64, i64) {
     (i64::from(i32::from_le_bytes([b[0], b[1], b[2], b[3]])), i64::from(i32::from_le_bytes([b[4], b[5], b[6], b[7]])))
 }
 
+/// The network object of a network game's battles (civ3/net/battles.cpp, mp_fight), in the attack's world that the
+/// entry's current_unit makes first (attack-unit): whether the step's battles have been fought (+0x3a) and the
+/// animations play (+0x2169), which hold them off; the steps since the reset (+0x2060), by which a message goes out; the
+/// buffer of battle tiles (+0x2164), a byte by pair of tiles as the last round left it, or none; and the list of waiting
+/// attacks (+0x2190, a UnitIdList), of none to a few nodes: the world's unit first, whose attack unit_attack queues
+/// (unit_move.cpp:557-565: its direction at +0x230, its readiness cleared) or another player's attack message's handler
+/// (0x0047a440: its direction, readiness cleared), now and then another unit of the world, and a unit gone since (an id
+/// whose slot is free). An attacker's opponent (+0x248) is none mostly, or another unit of the world that a battle's
+/// message paired it with (fighter_begin_against, 0x004a49c0). The unit selected (current_unit) is mostly the
+/// attacker, else none or another unit.
+fn mp_fight_object(cx: &mut Cx, _edge: Option<usize>) -> R<i64> {
+    const FOUGHT: i64 = 0x3A;
+    const STEPS_SINCE_RESET: i64 = 0x2060;
+    const BATTLE_TILES: i64 = 0x2164;
+    const FIGHTING: i64 = 0x2168;
+    const ANIMATING: i64 = 0x2169;
+    const ATTACKS: i64 = 0x2190;
+    const UNIT_DIRECTION: i64 = 0x230;
+    const UNIT_READY: i64 = 0x258;
+    let base = cx.places["mp_object"];
+    let q = query(cx.ctx);
+    let world = cx.ctx.world_map.as_ref().expect("an attack's map");
+    let (tiles, width, height) = (world.tiles.len(), world.width, world.height);
+    let fought = cx.rng.random() < 0.3;
+    cx.st.write(base + FOUGHT, &[fought as u8]);
+    let animating = cx.rng.random() < 0.1;
+    cx.st.write(base + ANIMATING, &[animating as u8]);
+    cx.st.write(base + FIGHTING, &[0]);
+    let steps = cx.rng.choice(&[0, 1, 2, 3, 100]);
+    cx.st.write32(base + STEPS_SINCE_RESET, steps);
+    let buffer = if cx.rng.random() < 0.05 {
+        0
+    } else {
+        let bytes: Vec<u8> = (0..tiles.max(1)).map(|_| cx.rng.choice(&[0u8, 0, 1])).collect();
+        place(cx, &bytes)?
+    };
+    cx.st.write32(base + BATTLE_TILES, buffer);
+    let others: Vec<i64> = q.ids.iter().filter(|(a, _)| *a != q.unit).map(|(_, id)| *id).collect();
+    let own = q.ids.iter().find(|(a, _)| *a == q.unit).map(|(_, id)| *id).expect("the attacker's id");
+    let gone = q.ids.iter().map(|(_, id)| *id).max().unwrap_or(0) + 1;
+    let n = cx.rng.choice(&[0, 1, 1, 1, 2, 3]);
+    let mut ids = Vec::new();
+    for k in 0..n {
+        let id = if k == 0 {
+            own
+        } else if !others.is_empty() && cx.rng.random() < 0.7 {
+            cx.rng.choice(&others)
+        } else {
+            gone
+        };
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    for (a, id) in &q.ids {
+        if !ids.contains(id) {
+            continue;
+        }
+        // Toward a tile of the map: unit_attack's target, which its callers' moves take on the map (neighbor_offset's 1 to 8,
+        // map.cpp), where mp_fight's holders_toward fills the holders it reads (an off-map tile leaves them unset).
+        let (ux, uy) = (read32(cx.st, a + uq::UNIT_X), read32(cx.st, a + uq::UNIT_Y));
+        let on_map: Vec<i64> = (1..9)
+            .filter(|d| {
+                let (dx, dy) = [(1, -1), (2, 0), (1, 1), (0, 2), (-1, 1), (-2, 0), (-1, -1), (0, -2)][*d as usize - 1];
+                let (x, y) = (ux + dx, uy + dy);
+                x >= 0 && x < width && y >= 0 && y < height
+            })
+            .collect();
+        let direction = if on_map.is_empty() { cx.rng.randrange(1, 9) } else { cx.rng.choice(&on_map) };
+        cx.st.write32(a + UNIT_DIRECTION, direction);
+        ranges::reached(cx.st, Where::Address(a + UNIT_DIRECTION), Placed("network-attack-direction"), 4);
+        cx.st.write(a + UNIT_READY, &[(cx.rng.random() < 0.15) as u8]);
+        let opponent = if others.is_empty() || cx.rng.random() < 0.6 { -1 } else { cx.rng.choice(&q.ids).1 };
+        cx.st.write32(a + uq::UNIT_OPPONENT, opponent);
+    }
+    // The world's unit types' slaves (UnitType::enslave_results_in): none, as most PRTO records hold, which a won
+    // battle's kill asks (unit_score_kill, 0x005bfa29).
+    let r = unit_rules(cx.ctx);
+    for t in 0..r.n {
+        cx.st.write32(r.types + uq::TYPE_SIZE * t + 0xF4, -1);
+    }
+    // The nodes, whose vtable's slot 0 is their scalar deleting destructor.
+    let vtable = place(cx, &le_words([entry(cx, "thiscall1")]))?;
+    let mut nodes = Vec::new();
+    for _ in &ids {
+        nodes.push(place(cx, &[0u8; 0x10])?);
+    }
+    for (k, (node, id)) in nodes.iter().zip(&ids).enumerate() {
+        let next = nodes.get(k + 1).copied().unwrap_or(0);
+        let prev = if k == 0 { 0 } else { nodes[k - 1] };
+        cx.st.write(*node, &le_words([vtable, *id, next, prev]));
+    }
+    let list_vtable = place(cx, &le_words([entry(cx, "thiscall1")]))?;
+    cx.st.write(base + ATTACKS, &le_words([list_vtable, nodes.len() as i64, nodes.first().copied().unwrap_or(0), nodes.last().copied().unwrap_or(0)]));
+    let current = match cx.rng.randrange_to(5) {
+        0 => 0,
+        1 if !others.is_empty() => cx.rng.choice(&q.ids).0,
+        _ => q.unit,
+    };
+    cx.st.write32(cx.places["current_unit"], current);
+    Ok(base)
+}
+
+/// The network object of a network game's queued animations and moves (civ3/net/battles.cpp, mp_play_animations), in
+/// the attack's world that the entry's current_unit makes first: its waiting attacks' count (+0x2194), which decides
+/// the main screen's tick and the animator's run; the steps since the reset (+0x2060); and the two queues
+/// (animation_queue.h's Queues, from +0x2268) as the battles and the other players' messages leave them: none to a
+/// few entries of each, whose times rise (queue_animation's and queue_move's order), of the world's units mostly and
+/// now and then of one gone since; an animation's kind (Animation::Kind's 1 to 7 and 12, which fight_animations.cpp and
+/// unit_finds.cpp queue), its player (-1 or the battle's), its action (-1 for none, or one of the cases 0 to 9 of
+/// 0x0046c443's table) with its other unit's id or the place it names; a move from the unit's place toward a
+/// neighbour. Every other entry is free: no unit (-1) and no time, as the queues' clears leave them (0x0046ca50,
+/// 0x0046cc91).
+fn mp_animations_object(cx: &mut Cx, _edge: Option<usize>) -> R<i64> {
+    const STEPS_SINCE_RESET: i64 = 0x2060;
+    const ATTACK_COUNT: i64 = 0x2194;
+    const Q: i64 = 0x2268;
+    const N: usize = 0x2000;
+    let base = cx.places["mp_object"];
+    let q = query(cx.ctx);
+    let ids: Vec<i64> = q.ids.iter().map(|(_, id)| *id).collect();
+    let gone = ids.iter().copied().max().unwrap_or(0) + 1;
+    // At most 3, past the game's first steps (3) or not: an action 0's end past them sends the unit's whole state
+    // (mp_send_unit_state, 0x0046c470), whose message of 0x14c bytes carries bytes its sender never sets, which the
+    // call log would record from the frames' fill (the sender's to account for, issue #237).
+    cx.st.write32(base + STEPS_SINCE_RESET, cx.rng.choice(&[0, 2, 3]));
+    cx.st.write32(base + ATTACK_COUNT, if cx.rng.random() < 0.7 { 0 } else { cx.rng.randrange(1, 4) });
+    let pick_unit = |cx: &mut Cx| if cx.rng.random() < 0.9 { cx.rng.choice(&ids) } else { gone };
+    let positions: Vec<(i64, i64)> = q.ids.iter().map(|(a, _)| (read32(cx.st, a + uq::UNIT_X), read32(cx.st, a + uq::UNIT_Y))).collect();
+    // The animations' arrays, by their offsets from +0x2268 (animation_queue.h).
+    let mut unit = vec![-1i64; N];
+    let mut time = vec![0i64; N];
+    let (mut kind, mut player, mut action, mut by, mut facing, mut other) = (vec![0i64; N], vec![-1i64; N], vec![-1i64; N], vec![-1i64; N], vec![-1i64; N], vec![-1i64; N]);
+    let (mut flag_b, mut byte_38268) = (vec![0u8; N], vec![0u8; N]);
+    let n = cx.rng.choice(&[0, 1, 2, 3, 6]);
+    let mut t = cx.rng.choice(&[1, 3, 1000]);
+    for i in 0..n {
+        let k = cx.rng.randrange_to(ids.len().max(1) as i64) as usize;
+        unit[i] = if cx.rng.random() < 0.9 { ids.get(k).copied().unwrap_or(gone) } else { gone };
+        let (x, y) = positions.get(k).copied().unwrap_or((0, 0));
+        kind[i] = cx.rng.choice(&[1, 3, 6, 6, 7, 7, 12]);
+        player[i] = if cx.rng.random() < 0.5 { -1 } else { cx.rng.randrange_to(9) };
+        flag_b[i] = (cx.rng.random() < 0.2) as u8;
+        // No action 6, whose end reads the other unit that an earlier entry left, or an unset local where none did
+        // (docs/re/departures.md, "An interception's other unit"), which the original's run in the tester would read from
+        // the fill.
+        action[i] = cx.rng.choice(&[-1, -1, 0, 1, 2, 3, 4, 5, 7, 8, 9]);
+        let (b, f) = match action[i] {
+            2 | 3 => (pick_unit(cx), cx.rng.randrange(1, 9)),
+            1 | 5 | 9 | 7 | 8 => (x + cx.rng.randrange(-1, 2), y + cx.rng.randrange(-1, 2)),
+            _ => (-1, -1),
+        };
+        by[i] = b;
+        facing[i] = f;
+        other[i] = pick_unit(cx);
+        byte_38268[i] = cx.rng.randrange_to(2) as u8;
+        t += cx.rng.choice(&[0, 1, 5]);
+        time[i] = t;
+    }
+    // The moves'.
+    let mut move_unit = vec![-1i64; N];
+    let mut move_time = vec![0i64; N];
+    let (mut mx, mut my, mut step) = (vec![-1i64; N], vec![-1i64; N], vec![0i64; N]);
+    let (mut follow, mut fast) = (vec![0u8; N], vec![0u8; N]);
+    let n = cx.rng.choice(&[0, 1, 2, 4]);
+    let mut t = cx.rng.choice(&[1, 2, 1000]);
+    for i in 0..n {
+        let k = cx.rng.randrange_to(ids.len().max(1) as i64) as usize;
+        move_unit[i] = if cx.rng.random() < 0.9 { ids.get(k).copied().unwrap_or(gone) } else { gone };
+        let (x, y) = positions.get(k).copied().unwrap_or((0, 0));
+        mx[i] = x;
+        my[i] = y;
+        step[i] = cx.rng.randrange(1, 9);
+        follow[i] = cx.rng.randrange(0, 9) as u8;
+        fast[i] = (cx.rng.random() < 0.3) as u8;
+        t += cx.rng.choice(&[0, 1, 5]);
+        move_time[i] = t;
+    }
+    let write = |cx: &mut Cx, off: i64, words: &[i64]| cx.st.write(base + Q + off, &le_words(words.iter().copied()));
+    write(cx, 0x2000, &unit);
+    write(cx, 0xa000, &kind);
+    write(cx, 0x12000, &player);
+    write(cx, 0x1e000, &action);
+    write(cx, 0x26000, &by);
+    write(cx, 0x2e000, &facing);
+    write(cx, 0x38000, &time);
+    write(cx, 0x42000, &move_unit);
+    write(cx, 0x4a000, &mx);
+    write(cx, 0x52000, &my);
+    write(cx, 0x5a000, &step);
+    write(cx, 0x68000, &move_time);
+    write(cx, 0x70004, &other);
+    cx.st.write(base + Q, &vec![0u8; N]);
+    cx.st.write(base + Q + 0x1a000, &vec![0u8; N]);
+    cx.st.write(base + Q + 0x1c000, &flag_b);
+    cx.st.write(base + Q + 0x36000, &byte_38268);
+    cx.st.write(base + Q + 0x40000, &vec![0u8; N]);
+    cx.st.write(base + Q + 0x62000, &follow);
+    cx.st.write(base + Q + 0x64000, &fast);
+    cx.st.write(base + Q + 0x66000, &vec![0u8; N]);
+    cx.st.write(base + Q + 0x70000, &[(cx.rng.random() < 0.5) as u8, 0, 0, 0]);
+    Ok(base)
+}
+
 fn entry(cx: &Cx, name: &str) -> i64 {
     cx.guests[name].entry()
 }
@@ -5025,6 +5229,8 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
         }
         // A move's world with a battle's (unit_queries' battle-unit).
         "attack-unit" => return make_world(cx, edge),
+        "mp-fight-object" => return mp_fight_object(cx, edge),
+        "mp-animations-object" => return mp_animations_object(cx, edge),
         "strike-unit" => {
             // A unit that can strike (unit_can_precision_strike) has a bombard strength, by which the strike's bombard
             // of a city divides.
@@ -5705,6 +5911,8 @@ pub fn module() -> Module {
             world("move-game", 4),
             world("strike-unit", 4),
             world("attack-unit", 4),
+            world("mp-fight-object", 1),
+            world("mp-animations-object", 1),
             world("air-defence-unit", 4),
             KindDecl::new("attack-x", 2),
             KindDecl::new("attack-y", 1),

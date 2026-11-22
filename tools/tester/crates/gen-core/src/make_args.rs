@@ -146,6 +146,7 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_job_to_tile",
     "main_screen_production_menu",
     "main_screen_disorder_report",
+    "mp_show_deferred_popup",
     "main_screen_other_unit",
     "main_screen_name_unit",
     "menu_unit_item_construct",

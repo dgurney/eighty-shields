@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "b0436d822d72a5f92eb6eb14499aaec8467e59b7f230f6f145eae8c38e5b301e" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "831c4ee2607e542a2427f231def8a94ea57499a57fd1ea90f5fce8a30f4a6a72" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -2699,6 +2699,7 @@ mp_audience_reply_received = { frame = [], registers = [] }
 mp_check_draws = { frame = [], registers = [] }
 mp_check_replies = { frame = [], registers = [] }
 mp_connect_direct = { frame = [], registers = [] }
+mp_fight = { frame = [], registers = [] }
 mp_filters_apply = { frame = [], registers = [] }
 mp_filters_construct = { frame = [], registers = [] }
 mp_filters_delete = { frame = [], registers = [] }
@@ -2771,6 +2772,7 @@ mp_lobby_static_initialize = { frame = [], registers = [] }
 mp_message_make = { frame = [], registers = [] }
 mp_open_pending_diplomacy = { frame = [], registers = [] }
 mp_pause_received = { frame = [], registers = [] }
+mp_play_animations = { frame = [], registers = [] }
 mp_player_record_reset = { frame = [], registers = [] }
 mp_poll = { frame = [], registers = [] }
 mp_receive_abandon_city = { frame = [], registers = [] }
@@ -2847,6 +2849,7 @@ mp_setup_start_game = { frame = [], registers = [] }
 mp_setup_take_difficulty = { frame = [], registers = [] }
 mp_setup_take_game_rules = { frame = [], registers = [] }
 mp_setup_take_rules_flags = { frame = [], registers = [] }
+mp_show_deferred_popup = { frame = [], registers = [] }
 mp_step_interval = { frame = [], registers = [] }
 mp_turn_end_received = { frame = [], registers = [] }
 mp_wait_dialog_build = { frame = [], registers = [] }

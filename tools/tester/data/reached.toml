@@ -3148,6 +3148,11 @@ about = ["main_screen_issue_command:s1"]
 evidence = [0x004227fe, 0x00422805]
 why = "the city's right-click menu orders the unit it names (city_form_unit_menu, 0x00422805)"
 
+["placed:network-attack-direction"]
+about = ["units[]|unknown_230"]
+evidence = [0x005b62d3, 0x00469ca7]
+why = "a network game's waiting attacker's direction, which unit_attack's network branch sets before it queues the attack (0x005b62d3) and mp_fight reads for its battle (0x00469ca7); the sessions, a sample, play no network game"
+
 ["placed:network-battle"]
 about = ["units[]|unknown_244"]
 evidence = [0x004788f2, 0x004a5726, 0x004a57d6]

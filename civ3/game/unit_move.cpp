@@ -33,6 +33,7 @@
 #include "civ3/game/sight.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
+#include "civ3/net/battles.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
@@ -50,7 +51,6 @@ CIV3_RECOMPILED(mp_send_leave_group);
 CIV3_RECOMPILED(mp_send_war);
 CIV3_RECOMPILED(unit_id_list_append);
 CIV3_RECOMPILED(mp_send_attack);
-CIV3_RECOMPILED(mp_fight);
 CIV3_HAND_WRITTEN(main_screen_show_tile);
 CIV3_HAND_WRITTEN(main_screen_redraw_explored_tile);
 CIV3_HAND_WRITTEN(main_screen_map_message);
@@ -563,7 +563,7 @@ int32_t attack(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player, int32_t
 		else if (static_cast<uint8_t>(method_at(c, depth, civ3_is_multiplayer_host, globals::mp_host)))
 			method_at(c, depth, civ3_mp_send_attack, globals::mp_object,
 			          {u32(u.id()), u32(u.x()), u32(u.y()), u32(u.unknown_230())});
-		if (human(c, u.owner())) method_at(c, depth, civ3_mp_fight, globals::mp_object, {0});
+		if (human(c, u.owner())) direct_at<net::fight_attacks>(c, depth, the_mp_object(c), false);
 		return 1;
 	}
 	rc::wr32(c.mem, target, 0);

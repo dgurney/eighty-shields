@@ -84,7 +84,7 @@ struct MpObjectLayout {
 	// 0x00468690, and counted with `step` at each step's end (0x00469439).
 	int32_t steps_since_reset;         // 0x2060
 	// The popup that waits for the screens to be free (globals::
-	// mp_deferred_popup): its kind's bit, which mp_city_events shows and
+	// mp_deferred_popup): its kind's bit, which mp_show_deferred_popup shows and
 	// clears, and four dwords of what it shows, by kind.
 	uint32_t deferred_popup;           // 0x2064
 	int32_t deferred_args[4];          // 0x2068
@@ -110,8 +110,9 @@ struct MpObjectLayout {
 	// steps past it (0x0046eaab).
 	int32_t elimination_step;          // 0x2120
 	int32_t end_turn_step;             // 0x2124, the step at which the step last sent the turn's end to the host (0x00469358, 0x00469403)
-	// Cleared by the poll after the animations and the cities' events
-	// (0x00468c63) [what: not known].
+	// Set as the poll's deferred popup's turn comes, once the screens are
+	// free (mp_show_deferred_popup, 0x0046cf92), whether one waits or not, so
+	// that it comes once a poll; the poll clears it after (0x00468c63).
 	uint8_t unknown_2128;              // 0x2128
 	uint8_t pad10[0x213e - 0x2129];
 	// While a resynchronisation by saved game runs (0x0046f020): the poll
@@ -183,7 +184,7 @@ struct MpObject : View<MpObject, MpObjectLayout> {
 	CIV3_FIELDS(unknown_1c, step, clock, progress_from, progress_to, running, turn_begun, fought, go_replied, draw_kept,
 	            dropped, go_replied_at, draws, go_at, step_began, latency, latency_step, steps_since_reset, clock_started,
 	            most_idle_units, most_cities, weighed_step, interval, elimination_step, end_turn_step, unknown_2128,
-	            resynching, fighting, animating, end_requested, queue, in_audience, audience_wait, battle_tiles, deferred_popup,
+	            resynching, fighting, animating, end_requested, queue, attacks, in_audience, audience_wait, battle_tiles, deferred_popup,
 	            deferred_args, unknown_28, unknown_2c, unknown_213f, unknown_21a8, unknown_2228)
 
 	// Its parts far past its layout's, which [globals] names too: what the

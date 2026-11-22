@@ -19,6 +19,7 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
+#include "civ3/net/battles.h"
 #include "civ3/net/meetings.h"
 #include "civ3/net/mp_player.h"
 #include "civ3/net/net_queue.h"
@@ -42,8 +43,6 @@ CIV3_HAND_WRITTEN(window_shown);
 CIV3_RECOMPILED(mp_receive);
 CIV3_RECOMPILED(mp_message_next);
 CIV3_RECOMPILED(mp_message_return);
-CIV3_RECOMPILED(mp_play_animations);
-CIV3_RECOMPILED(mp_city_events);
 CIV3_RECOMPILED(screens_free);
 CIV3_HAND_WRITTEN(window_open);
 CIV3_RECOMPILED(mp_pump);
@@ -56,7 +55,6 @@ CIV3_HAND_WRITTEN(sprite_copy_surface);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_RECOMPILED(mp_fight);
 CIV3_RECOMPILED(mp_handle_message);
 
 namespace civ3::net {
@@ -472,9 +470,9 @@ void game_poll(rc::Cpu& c, MpObject self) {
 		if (multiplayer(c)) call_at(c, poll_frame, civ3_mp_message_return, {m.addr});
 	}
 	if (game_ending(c) || self.fighting()) return;
-	call_method(c, civ3_mp_play_animations, self.addr);
+	direct<play_animations>(c, self);
 	if (game_ending(c) || self.animating()) return;
-	call_method(c, civ3_mp_city_events, self.addr);
+	direct<show_deferred_popup>(c, self);
 	self.unknown_2128() = 0;
 	if (self.resynching()) return;
 	if (game_type(c) != 2) {
@@ -496,7 +494,7 @@ void game_poll(rc::Cpu& c, MpObject self) {
 			if (m.buffer()) call(c, civ3_mp_message_return, {m.addr});
 			else direct<crt::operator_delete>(c, gaddr<void>(m.addr));
 		}
-		if (multiplayer(c) && !self.fought()) method_at(c, 0, civ3_mp_fight, self.addr, {0});
+		if (multiplayer(c) && !self.fought()) direct<fight_attacks>(c, self, false);
 	}
 	if (!self.running() || !multiplayer(c) || !self.running() || waiting(c)) return;
 	if (!direct<check_replies>(c, self) && self.steps_since_reset() >= 2) return;

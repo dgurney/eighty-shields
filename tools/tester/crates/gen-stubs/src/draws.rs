@@ -166,7 +166,7 @@ pub const DRAWS: &[Draw] = &[
     d("mp_play_animations", "game", Several(MANY),
         "the other players' battles' animations of the session's queue (mp_object+0x2268): the units' moves and their \
          ends (unit_animate_move, 0x005bae60), which no world holds"),
-    d("mp_city_events", "game", Several(MANY),
+    d("mp_show_deferred_popup", "game", Several(MANY),
         "the cities' events of the other players' messages (DISORDER_REPORT, production, revolution and capture: \
          0x0046cf40's calls of the cities' and players' rules), which no world holds"),
     // And of the C runtime's rand, which the poll draws after them where an AI's meeting it hands on draws
@@ -174,7 +174,7 @@ pub const DRAWS: &[Draw] = &[
     d("mp_play_animations", "rand", Several(MANY),
         "the other players' battles' animations of the session's queue: the units' animations' frames, which no \
          world holds"),
-    d("mp_city_events", "rand", Several(MANY),
+    d("mp_show_deferred_popup", "rand", Several(MANY),
         "the cities' events' popups of the other players' messages and their advisors' words, which no world holds"),
     d("mp_apply_resynch", "rand", Several(MANY),
         "the rules sent again with the game and loaded, which no world holds"),

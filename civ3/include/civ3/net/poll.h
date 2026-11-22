@@ -101,6 +101,17 @@ void poll(rc::Cpu& c);
 // fought; and once the step's delay has passed, the next step: this
 // machine's go reply, the turn's end where it has come, the step moved on.
 void game_poll(rc::Cpu& c, MpObject self);
+// (0x0046cf40, mp_show_deferred_popup) The popup that waits for the screens
+// to be free (MpObject::deferred_popup), shown once a poll (unknown_2128)
+// on a game popup of its own, by its kind's bit, the lowest first but the
+// convert-city kinds' 0x1000 before 0x800: a spy's report, the choice of a
+// government after a revolution, a meltdown, a wonder built elsewhere, a
+// building sold for want of gold, a government made available, a city's
+// disorder (DISORDER_REPORT), a city's growth that needs a building, the
+// United Nations' vote, an AI's pending deal and a city that converts; and
+// what the person chooses sent to the other machines. A kind whose city is
+// gone shows nothing.
+void show_deferred_popup(rc::Cpu& c, MpObject self);
 // (0x0046e900, mp_check_replies) Whether the go replies of the step before
 // last have come from every machine; on the way, each machine whose reply
 // has not come for 5 s (60 s in the steps after a turn's begin) marked as
@@ -191,6 +202,7 @@ void send_world(rc::Cpu& c, MpObject self);
 
 CIV3_NATIVE(cdecl, civ3::net::poll, mp_poll);
 CIV3_NATIVE(thiscall, civ3::net::game_poll, mp_game_poll);
+CIV3_NATIVE(thiscall, civ3::net::show_deferred_popup, mp_show_deferred_popup);
 CIV3_NATIVE(thiscall, civ3::net::send_latency, mp_send_latency);
 CIV3_NATIVE(thiscall, civ3::net::check_replies, mp_check_replies);
 CIV3_NATIVE(thiscall, civ3::net::wait_dialog_open, mp_wait_dialog_open);

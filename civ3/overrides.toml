@@ -1273,7 +1273,7 @@ str_no_diplomacy = { address = 0x00729cf4, size = 12 }
 # panel says so (main_gui.cpp), and the poll holds no message (0x004690f3).
 mp_paused = { address = 0x0074d09d, size = 1 }
 # A popup that a network game shows later rather than at once, once the
-# screens are free (mp_city_events, 0x0046cf88): its kind's bit (the
+# screens are free (mp_show_deferred_popup, 0x0046cf88): its kind's bit (the
 # disorder's report 0x80, the population limit's 0x100, ...) and four dwords
 # of what it shows (MpObject::deferred_popup, civ3/include/civ3/net/mp_object.h).
 mp_deferred_popup = { address = 0x0074cfc4, size = 0x14 }
@@ -8567,9 +8567,19 @@ recompiled = true
 address = 0x00475c20
 recompiled = true
 
+# The battles of a network game's waiting attacks (civ3/net/battles.cpp), in
+# an attack's world (unit_attack's) with the network object's list of them.
+# Its callers run only in a network game: the poll behind is_multiplayer
+# (0x00469139), unit_attack's network branch (0x005b638d) and the step's
+# handler of kind 0x0c (0x00476343, 0x00476359), which the poll hands only
+# held messages of a network game.
 [mp_fight]
 address = 0x00469b70
-recompiled = true
+args = ["ecx=mp-fight-object", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:4,5", current_unit = "attack-unit", path_opposite = "image", direction_next = "image", direction_previous = "image", "popup_vtable+0x170" = "callback:thiscall6", "mp_object+0x3a268" = "mp-queue" }
+evidence = { "g:multiplayer_state" = [0x00469139, 0x00476343, 0x00476359, 0x00499fe0] }
+returns = "al"
+level = "native"
 
 # The players', a race's, a government's and the map's: a declaration of
 # war (C3X's Leader_declare_war), its leader's gender, a city taken (C3X's
@@ -9363,6 +9373,12 @@ recompiled = true
 
 [mp_send_unit_moved]
 address = 0x00470700
+recompiled = true
+
+# A unit's whole state to the other machines (kind 0x0b, 0x14c bytes), which
+# mp_play_animations sends at an action 0's end.
+[mp_send_unit_state]
+address = 0x00470ee0
 recompiled = true
 
 [mp_unit_busy]
@@ -34346,13 +34362,33 @@ level = "native"
 
 
 
+# The network game's queued animations and moves (civ3/net/battles.cpp), in an
+# attack's world (unit_attack's) with the network object's queues and the
+# main screen's network tick's world (main_screen_mp_tick's). Its one
+# caller, the game poll, runs only in a network game: mp_poll (0x00495a70)
+# calls it behind is_multiplayer.
 [mp_play_animations]
 address = 0x0046bf10
-recompiled = true
+args = ["ecx=mp-animations-object"]
+globals = { map = "map-world", multiplayer_state = "one-of:4,5", current_unit = "attack-unit", turn_waiting = "bool", "ui_defaults+0x90" = "span:0,4", input_blink_since = "perf-count", float_half = "image", main_gui = "refresh-table", path_opposite = "image", direction_next = "image", direction_previous = "image", "popup_vtable+0x170" = "callback:thiscall6" }
+evidence = { "g:ui_defaults+0x90" = [0x00605400, 0x00605500], "g:multiplayer_state" = [0x00495a70, 0x00499fe0] }
+returns = "none"
+level = "native"
 
-[mp_city_events]
+# The popup that a network game defers until the screens are free
+# (civ3/net/deferred_popup.cpp), in the commands' world (make_args.rs's
+# COMMAND_WORLDS) with the network object's deferred popup. Its one caller,
+# the game poll, runs only in a network game: mp_poll (0x00495a70) calls it
+# behind is_multiplayer.
+[mp_show_deferred_popup]
 address = 0x0046cf40
-recompiled = true
+args = ["ecx=mp-deferred-object"]
+globals = { map = "map-world", multiplayer_state = "one-of:4,5", "popup_vtable+0x170" = "callback:thiscall6" }
+evidence = { "g:multiplayer_state" = [0x00495a70, 0x00499fe0] }
+returns = "none"
+# Each of its thirteen kinds is a path of its own.
+states = 1024
+level = "native"
 
 # What the game poll hands on once the screens are free (civ3/net/poll.cpp):
 # an AI's meeting asked of this machine's person, in the players' world of

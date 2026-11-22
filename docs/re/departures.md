@@ -43,6 +43,7 @@ differs from the original and isn't listed here is a bug.
 | [An INI's number that is no number](#an-inis-number-that-is-no-number) | A unit's INI whose number key (its speeds, VERSION, the Show... flags) has no number after it | The key's default | The art's speeds, version and flags |
 | [The victory status of a player out of the game](#the-victory-status-of-a-player-out-of-the-game) | The victory status's first page where the scenario's alliances win together and the screen player is out of the game | 0 | The screen player's score or victory points drawn |
 | [The leaders' names past the last record](#the-leaders-names-past-the-last-record) | A network game's setup takes a scenario's leaders into its records | Not taken | The last leader's player's record: its name and gender |
+| [An interception's other unit](#an-interceptions-other-unit) | A network game's queued animation of action 6 whose end is sent where no earlier entry of the walk named an other unit and its own play was skipped | The entry's own other unit | The other unit's id in the interception's message (kind 0x49) |
 
 ## Adding a case
 
@@ -830,3 +831,22 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Differs:** the name and the gender of the last leader's player's record (the record of
   the scenario's count of leaders).
 - **Known:** `mp_records_take_leaders`: that record's name and gender only.
+
+## An interception's other unit
+
+- **Where:** `mp_play_animations`, 0x0046bf10, the end of a queued animation whose action
+  is 6 (0x0046c8a4).
+- **When:** the entry's unit is played by this machine (its owner is the screen player, or
+  on the host an AI's, 0x0046c3f2..0x0046c433), and nothing of this call has set the local
+  at esp+0x18: the entry's own play, which looks its other unit up (0x0046c24a..0x0046c274),
+  is skipped where the City View or the advisors are open (0x0046c0f1, 0x0046c103) or the
+  unit is nuclear or a cruise missile (0x0046c115, 0x0046c126), and no earlier entry's
+  action 3 has set it (0x0046c19a, 0x0046c1c3, 0x0046c651).
+- **Original:** reads the local, which nothing set, as the other unit, and its dword at 0x20
+  as that unit's id into the message (0x0046c8bf).
+- **Rewrite:** looks the entry's other unit up (its dword at 0x7226c), as the play would
+  have, and sends -1 where there is none, where the original would read through a null
+  pointer.
+- **Differs:** the other unit's id in the interception's message (kind 0x49, at 0x34).
+- **Known:** none: the tests make no entry of action 6 (gen-moves' `mp_animations_object`),
+  as the original's run in the tester reads the frame's fill there.

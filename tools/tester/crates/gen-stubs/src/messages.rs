@@ -47,6 +47,9 @@ pub struct Text {
 pub const UNSET: &[Unset] = &[
     Unset { kind: 0x14, at: 0x38, mask: 0xff, why: "mp_send_goals' ring's flag, a byte (0x004717d9); the receiver's copy of the ring reads the byte alone (0x0047a925)" },
     Unset { kind: 0x18, at: 0x38, mask: 0xff, why: "mp_send_rate_change's flag, a byte (0x00471e0e); its handler reads the byte alone (0x00477337)" },
+    Unset { kind: 0x28, at: 0x3c, mask: 0xff, why: "a queued animation's unit order's flag, a byte (mp_play_animations, 0x0046c4d5 into 0x0047a990's 0x0047a9c1); its handler reads the byte alone (0x004782df)" },
+    Unset { kind: 0x49, at: 0x40, mask: 0xff, why: "an interception's flag, a byte (mp_play_animations, 0x0046c916); its handler reads the byte alone (0x00478a96)" },
+    Unset { kind: 0x4b, at: 0x3c, mask: 0xff, why: "an airdrop's flag, a byte (mp_play_animations, 0x0046c996, 0x0046ca14); its handler reads the byte alone (0x00478b60)" },
     Unset { kind: 0x43, at: 0x38, mask: 0xff, why: "mp_send_sell_improvement's flag, a byte (0x00474827); 0x0046f8b0's case reads the byte alone (0x00470216)" },
     Unset { kind: 0x61, at: 0x30, mask: 0xff, why: "mp_send_pillage's bombard flag, a byte (0x00475773); its handler reads the byte alone (0x00479e3b)" },
     Unset { kind: 0x70, at: 0x34, mask: 0xff, why: "the saved game's answer's flag of a missing one, a byte (0x00491280); the host's handler reads the byte alone (0x00491319)" },

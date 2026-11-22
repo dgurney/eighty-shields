@@ -4,11 +4,62 @@
 // players.
 #pragma once
 
+#include "civ3/view.h"
 #include "rc/guest.h"
 
 #include <cstdint>
 
 namespace civ3::mp {
+
+// The two queues' arrays, in the network object from 0x2268 (mp_object's
+// queues_at) to its meetings: an entry's fields at the same index of each.
+inline constexpr uint32_t queue_entries = 0x2000;
+struct QueuesLayout {
+	// The queue of animations, by the order they play in (queue_animation).
+	uint8_t started[queue_entries];    // 0x00000 (mp_object+0x2268), set as it is taken
+	int32_t unit[queue_entries];       // 0x02000, the unit's id, or -1 for none
+	int32_t kind[queue_entries];       // 0x0a000, the Animation::Kind it plays
+	int32_t player[queue_entries];     // 0x12000, the player it is queued for, or -1
+	uint8_t played[queue_entries];     // 0x1a000, set as it plays
+	uint8_t flag_b[queue_entries];     // 0x1c000, the attacker's advance's fortifying of the defender
+	// What its end sends (mp_play_animations' cases, 0 to 9) and how it
+	// plays: 1 to 9 as the unit's attack, an interception's message or
+	// none, the others as its kind; -1 for none. The insertion moves the
+	// other arrays but not this one.
+	int32_t action[queue_entries];     // 0x1e000
+	int32_t by[queue_entries];         // 0x26000, an action's other unit's id or a place's x
+	int32_t facing[queue_entries];     // 0x2e000, a direction or a place's y
+	uint8_t byte_38268[queue_entries]; // 0x36000, what a unit's order (case 1) carries [what: not known]
+	uint32_t time[queue_entries];      // 0x38000, when it was queued, 0 for a free entry
+	// The queue of moves, after it (queue_move).
+	uint8_t move_started[queue_entries]; // 0x40000
+	int32_t move_unit[queue_entries];    // 0x42000, the unit's id, or -1
+	int32_t move_x[queue_entries];       // 0x4a000, where it moves from
+	int32_t move_y[queue_entries];       // 0x52000
+	int32_t move_step[queue_entries];    // 0x5a000, the neighbour it moves to
+	uint8_t move_follow[queue_entries];  // 0x62000, the direction it faces, which its animation takes as `follow`
+	uint8_t move_fast[queue_entries];    // 0x64000
+	uint8_t move_done[queue_entries];    // 0x66000, set as it plays
+	uint32_t move_time[queue_entries];   // 0x68000
+	uint8_t moves_changed;               // 0x70000, set by a move queued, cleared as the animations start
+	uint8_t pad[3];
+	int32_t other[queue_entries];        // 0x70004, an action 6's other unit's id
+};
+static_assert(offsetof(QueuesLayout, unit) == 0x4268 - 0x2268);
+static_assert(offsetof(QueuesLayout, action) == 0x20268 - 0x2268);
+static_assert(offsetof(QueuesLayout, time) == 0x3a268 - 0x2268);
+static_assert(offsetof(QueuesLayout, move_unit) == 0x44268 - 0x2268);
+static_assert(offsetof(QueuesLayout, move_time) == 0x6a268 - 0x2268);
+static_assert(offsetof(QueuesLayout, moves_changed) == 0x72268 - 0x2268);
+static_assert(offsetof(QueuesLayout, other) == 0x7226c - 0x2268);
+static_assert(sizeof(QueuesLayout) == 0x7a26c - 0x2268);
+
+struct Queues : View<Queues, QueuesLayout> {
+	using View::View;
+	CIV3_FIELDS(started, unit, kind, player, played, flag_b, action, by, facing, byte_38268, time, move_started,
+	            move_unit, move_x, move_y, move_step, move_follow, move_fast, move_done, move_time, moves_changed, other)
+	static constexpr uint32_t at = 0x2268;
+};
 
 // Queues an animation of a kind of the unit of an id, for a player, at a
 // time: before the first entry not yet started that is later, else after the

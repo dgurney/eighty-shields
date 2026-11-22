@@ -1454,6 +1454,7 @@ pub const UI_ORDER: &[&str] = &[
     "mp-draw",
     "mp-draw-player",
     "mp-game-poll",
+    "mp-deferred-object",
     "mp-go-reply",
     "mp-wait-dialog",
     "mp-joining",

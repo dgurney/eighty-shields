@@ -868,7 +868,7 @@ pub const LOAD_STUBS: &[(i64, &str, Why, i64, bool)] = &[
 /// the held messages' handlers and the rules' resynchronisation.
 pub const NET_POLL_STUBS: &[(i64, &str, Why, i64)] = &[
     (0x0046bf10, "mp_play_animations", World, 0),
-    (0x0046cf40, "mp_city_events", World, 0),
+    (0x0046cf40, "mp_show_deferred_popup", World, 0),
     (0x0046ebf0, "mp_send_latency", World, 1),
     (0x0047de70, "mp_wait_dialog_close", Output, 0),
     (0x0046f8b0, "mp_handle_message", World, 1),

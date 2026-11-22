@@ -57,6 +57,7 @@ const ELIMINATION_STEP: i64 = 0x2120;
 const END_TURN_STEP: i64 = 0x2124;
 const UNKNOWN_2128: i64 = 0x2128;
 const RESYNCHING: i64 = 0x213e;
+const UNKNOWN_213F: i64 = 0x213f;
 const FIGHTING: i64 = 0x2168;
 const ANIMATING: i64 = 0x2169;
 /// The game's preferences and turn (game.h); the wait dialog's player (poll.cpp).
@@ -315,6 +316,104 @@ fn pending_deal(cx: &mut Cx) -> R<()> {
     Ok(())
 }
 
+/// The popup that waits for the screens to be free (mp_show_deferred_popup, civ3/net/deferred_popup.cpp), in the
+/// commands' world (its cities, players, governments and rules): the network object's deferred popup, one of the
+/// kinds its requesters set (a bit of 0x1 to 0x1000, as city_disasters.cpp, city_growth.cpp, city_raze.cpp and
+/// main_screen_disorder_report set them), now and then none or two, and its four dwords as each kind's requester
+/// writes them: a city of the world's (now and then one gone since), a building, a unit type, a production's kind,
+/// a tech that a government needs, players; whether the poll has shown one already (+0x2128); and the steps since the
+/// reset, by which its messages go out.
+fn deferred(cx: &mut Cx) -> R<i64> {
+    let at = cx.places["mp_object"];
+    let cities = cx.ctx.get::<civ3_gen_units::city_queries::CityQuery>().map(|q| q.cities.clone()).unwrap_or_default();
+    let mut ids: Vec<i64> = cities.iter().map(|c| civ3_gen_units::read32(cx.st, c + 0x20)).collect();
+    if ids.is_empty() {
+        ids.push(0);
+    }
+    let gone = ids.iter().copied().max().unwrap_or(0) + 1;
+    let city = |cx: &mut Cx| if cx.rng.random() < 0.9 { cx.rng.choice(&ids) } else { gone };
+    let count = |cx: &mut Cx, name: &str| civ3_gen_units::read32(cx.st, cx.places[name]).max(1);
+    let buildings = count(cx, "scenario_building_count");
+    let types = count(cx, "scenario_unit_type_count");
+    let governments = civ3_gen_units::read32(cx.st, cx.places["scenario_government_count"]);
+    let records = civ3_gen_units::read32(cx.st, cx.places["scenario_governments"]);
+    let mut techs = Vec::new();
+    for g in 0..governments {
+        techs.push(civ3_gen_units::read32(cx.st, records + 0x1E8 * g + 0x1B8));
+    }
+    let kind: i64 = match cx.rng.randrange_to(16) {
+        0 => 0,
+        1 => 0x80 | 0x100,
+        2 => 0x2000,
+        k => 1 << (k - 3),
+    };
+    // A disorder's report is of the commands' world's city, whose citizens the war's share of them counts
+    // (city_citizens_in_mood), as main_screen_disorder_report's states take it.
+    let own = cx.ctx.get::<civ3_gen_units::unit_commands::Command>().map(|c| c.city).unwrap_or(0);
+    let own_id = if own != 0 { civ3_gen_units::read32(cx.st, own + 0x20) } else { ids[0] };
+    // Its unhappiness of aggression and of war weariness (City::unhappiness[2], [3]) none, as the commands' world
+    // holds no citizens that city_citizens_in_mood would count.
+    if kind & 0xff == 0x80 && own != 0 {
+        cx.st.write(own + 0xCE, &[0, 0]);
+    }
+    cx.st.write32(at + DEFERRED_POPUP, kind);
+    // The kinds of a building need the rules' buildings, whose required building (+0x90) a population limit's
+    // check of the building asks (city_can_build_improvement, 0x004c00ba): none, as most BLDG records hold.
+    let real_buildings = civ3_gen_units::read32(cx.st, cx.places["scenario_building_count"]);
+    let kind = if real_buildings <= 0 && kind & 0x130 != 0 { 0x80 } else { kind };
+    cx.st.write32(at + DEFERRED_POPUP, kind);
+    let records_at = civ3_gen_units::read32(cx.st, cx.places["scenario_buildings"]);
+    for b in 0..real_buildings.max(0) {
+        cx.st.write32(records_at + 0x110 * b + 0x90, -1);
+    }
+    // The cities' production queues (City::queue_count and queue, 0 to 9 orders of a building or a unit type),
+    // which a population limit's check of the queue reads (city_queue_has, 0x004b31e1).
+    for c in &cities {
+        let n = cx.rng.choice(&[0, 0, 1, 3]);
+        cx.st.write32(c + 0x1F8, n);
+        for k in 0..n {
+            let order = if cx.rng.random() < 0.5 { [1, cx.rng.randrange_to(buildings)] } else { [2, cx.rng.randrange_to(types)] };
+            cx.st.write(c + 0x1FC + 8 * k, &words(&[order[1], order[0]]));
+        }
+    }
+    let low = kind & kind.wrapping_neg();
+    let args: [i64; 4] = match low {
+        0x4 | 0x8 => [city(cx), -1, -1, -1],
+        0x10 => [cx.rng.randrange_to(buildings.max(types)), cx.rng.choice(&[0, 1, 1, 2]), cx.rng.randrange_to(buildings), city(cx)],
+        0x20 | 0x100 => [cx.rng.randrange_to(buildings), city(cx), -1, -1],
+        0x40 => [if techs.is_empty() || cx.rng.random() < 0.2 { cx.rng.randrange(-1, 80) } else { cx.rng.choice(&techs) }, -1, -1, -1],
+        0x80 => [cx.rng.randrange_to(2), if cx.rng.random() < 0.9 { own_id } else { gone }, -1, -1],
+        // Players of the commands' world, whose records it sets up (unit_queries' first four).
+        0x400 => [-1, -1, cx.rng.randrange(1, 4), -1],
+        0x800 | 0x1000 => [city(cx), cx.rng.randrange(0, 4), cx.rng.randrange(1, 4), -1],
+        _ => [-1, -1, -1, -1],
+    };
+    // A wonder change's earlier order is a building's or a unit type's index by its kind.
+    let mut args = args;
+    if low == 0x10 {
+        args[0] = match args[1] {
+            1 => cx.rng.randrange_to(buildings),
+            2 => cx.rng.randrange_to(types),
+            _ => -1,
+        };
+    }
+    cx.st.write(at + DEFERRED_POPUP + 4, &words(&args));
+    // A converted city's relation that its message raises: the new owner's toward the old (Player::relations[from][15],
+    // player.h), small as a game's.
+    if low == 0x800 || low == 0x1000 {
+        let relation = cx.places["players"] + PLAYER_SIZE * args[2] + 0x1B0 + 0x4C * args[1] + 0x3C;
+        let v = cx.rng.choice(&[0, 1, 5, 40]);
+        cx.st.write32(relation, v);
+    }
+    // An AI's pending deal as the start of its turn leaves it, which the diplomacy's kind opens
+    // (mp_open_pending_diplomacy).
+    pending_deal(cx)?;
+    cx.st.write(at + UNKNOWN_2128, &[(cx.rng.random() < 0.1) as u8]);
+    cx.st.write(at + UNKNOWN_213F, &[(cx.rng.random() < 0.5) as u8]);
+    cx.st.write32(at + STEPS_SINCE_RESET, cx.rng.choice(&[0, 2, 3, 100]));
+    Ok(at)
+}
+
 /// A chat's text as its sender's popup gives it (0x00472410, MP_DIALOG's field): none to 0xff
 /// characters to its NUL, within the message's 0x100 bytes.
 fn chat_text(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
@@ -424,6 +523,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(cx.places["mp_object"])
         }
         "mp-chat-text" => int(chat_text(cx, edge)?),
+        "mp-deferred-object" => int(deferred(cx)?),
         // A go reply's step, draw and player as the poll hands them to mp_check_draws (0x00468f4b):
         // the sender's step about the session's, a draw of the game's generator below 0x400 (the
         // reply's low word of random_int, 0x00468dd0) or one of the step's kept, and the sender's
@@ -451,6 +551,7 @@ pub fn module() -> Module {
         KindDecl::new("mp-wait-dialog", 1).guests(&[("thiscall0", None), ("thiscall3", None)]),
         KindDecl::new("mp-pending-deal-object", 3).guests(&[("thiscall0", None), ("thiscall3", None)]),
         KindDecl::new("mp-chat-text", 2),
+        KindDecl::new("mp-deferred-object", 1).wide(),
         KindDecl::new("mp-draw-step", 1),
         KindDecl::new("mp-draw", 2),
         KindDecl::new("mp-draw-player", 1),
