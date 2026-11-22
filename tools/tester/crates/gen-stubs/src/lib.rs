@@ -15,6 +15,7 @@ mod import_stubs;
 mod jgl_stubs;
 pub mod late;
 pub mod marks;
+pub mod messages;
 pub mod stub_entries;
 pub mod tables;
 pub mod test_imports;

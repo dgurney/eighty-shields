@@ -1593,6 +1593,8 @@ fn late_4(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
     }
+    // The session's send of a message records the message (messages.rs).
+    t.game("mp_message_send", crate::messages::send_stub());
     {
         use crate::marks::unit_art::{FLC_OPEN_HEADER, FLC_OPEN_MAGIC, FLC_OPEN_MARK};
         // Only an open that succeeds: a failed one's caller closes the FLC, which would free its data.

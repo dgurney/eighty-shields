@@ -21,7 +21,7 @@ use civ3_gen_stubs::answers;
 use civ3_gen_stubs::consts::{ART_SIZE, POPUP_FORM, TEXT_LEFT, TEXT_LINES, TEXT_LINE_AT};
 use civ3_gen_stubs::files_stubs::{ATTR_NORMAL, FS_FAIL};
 use civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE;
-use civ3_gen_stubs::guest::{answering, g, l, rl, Guest};
+use civ3_gen_stubs::guest::{answering, g, rl, Guest};
 use civ3_gen_stubs::tables::Contribution;
 use civ3_gen_units::city_queries as cq;
 use civ3_gen_units::{ljust, place as place_bytes, place_sparse, read32};
@@ -479,23 +479,6 @@ fn stubs() -> Vec<(String, Guest)> {
         ("tech_tree_count_rows".to_owned(), g(0, rl(&["ret"])).this().game()),
         ("tech_tree_hit".to_owned(), answering(g(2, rl(&["ret 8"])).this().game(), tech())),
         ("tech_tree_construct".to_owned(), g(0, rl(&["mov eax, ecx", "ret"])).this().game().returns(answers::pointer("the form", false))),
-        // The session's send of a message: it keeps the message's body (past its head of 0x30, as long as the
-        // head says), in the static form nothing else uses here, so that memory compares it; of the tech tree's
-        // (kind 0x14), but for the three bytes after its flag that nothing sets, and of a pillage (kind 0x61,
-        // mp_send_pillage) the same after its bombard's flag, of which the receiver reads only the byte
-        // (0x00479e3b). Rate changes (0x18, receiver 0x00477337) and improvement sales
-        // (0x43, 0x00470216) likewise read only their flag byte at 0x38. Chat (0x1f)
-        // goes through 0x00468b70 to message_log_add_chat (0x00554050), whose copy stops
-        // at the NUL (0x00554067..6f): the 256-byte text's remaining bytes are unread.
-        ("mp_message_send".to_owned(), g(3, l(&["push esi", "push edi", "push ecx", "mov esi, dword ptr [esp+20]", "mov ecx, dword ptr [esi]",
-            "sub ecx, 0x30", "shr ecx, 2", "add esi, 0x30", "lea edi, dword ptr [{tech_tree}]", "rep movsd",
-            "mov esi, dword ptr [esp+20]", "cmp dword ptr [esi+4], 0x14", "je 1f", "cmp dword ptr [esi+4], 0x18", "je 1f",
-            "cmp dword ptr [esi+4], 0x43", "jne 2f", "1:", "and dword ptr [{tech_tree}+8], 0xff", "2:",
-            "cmp dword ptr [esi+4], 0x61", "jne 3f", "and dword ptr [{tech_tree}], 0xff", "3:",
-            "cmp dword ptr [esi+4], 0x1f", "jne 6f", "cmp dword ptr [esi], 0x134", "jne 6f",
-            "lea edi, dword ptr [{tech_tree}+4]", "mov ecx, 0x100", "4:", "dec ecx", "cmp byte ptr [edi], 0", "lea edi, [edi+1]", "je 5f",
-            "test ecx, ecx", "jnz 4b", "jmp 6f", "5:", "push eax", "xor eax, eax", "rep stosb", "pop eax", "6:",
-            "pop ecx", "pop edi", "pop esi", "ret"])).game()),
         ("tech_tree_destruct".to_owned(), g(0, rl(&["ret"])).this().game()),
     ]
 }

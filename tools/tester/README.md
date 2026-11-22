@@ -1178,6 +1178,16 @@ stop the run. So do the stubs of the game's functions that end it: `error_messag
 that throw what the game never catches (`vector_out_of_range` and its copies). Hand-written code that
 calls one of those calls its stub.
 
+The network game's send of a message (`mp_message_send`, `crates/gen-stubs/src/messages.rs`) records the
+message it is given as well as its arguments: the head's size and kind and every byte past the head up to the
+size, a dword at a time, into the call log and its hash, so that a sender's state fails where the message it
+builds differs from the original's, whatever frame or block holds it. The rest of the head is the send's own
+or `mp_message_make`'s, which its own tests compare. Bytes that a sender leaves unset and its receiver never
+reads (a flag's padding, a name's bytes past its NUL) are left out by kind (`messages::UNSET`, `messages::TEXTS`),
+each with the receiver's code that shows it, and counted as waivers; any other unset byte fails the fill
+check. The network game's worlds for its senders are `crates/gen-ui/src/net.rs`'s kinds (`mp-object` and the
+others).
+
 Those stubs that are hand-written functions are copied for their own tests, where other copies
 that call one reach its stub, as hand-written code does: the tester
 builds `civ3/` with weak definitions, so that the stubs take their names (`civ3_<name>`) for the other

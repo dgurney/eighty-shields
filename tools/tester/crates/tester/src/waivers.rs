@@ -20,6 +20,10 @@ const TABLES: &[(&str, Count)] = &[
     ("known::KNOWN", |_| Ok(civ3_gen::known::KNOWN.len())),
     ("known::ALSO", |_| Ok(civ3_gen::known::ALSO.len())),
     ("consistent::QUEUED", |_| Ok(civ3_gen_stubs::consistent::QUEUED.len())),
+    // The bytes of the network's messages that mp_message_send's stub leaves out
+    // (crates/gen-stubs/src/messages.rs).
+    ("messages::UNSET", |_| Ok(civ3_gen_stubs::messages::UNSET.len())),
+    ("messages::TEXTS", |_| Ok(civ3_gen_stubs::messages::TEXTS.len())),
     ("coverage::EXCEPTIONS", |_| Ok(crate::coverage::EXCEPTIONS.len())),
     ("coverage::EXCEPTIONS:blocks", |_| Ok(crate::coverage::EXCEPTIONS.iter().map(|e| e.blocks.len()).sum())),
     ("coverage::JGL_EXCEPTIONS", |_| Ok(crate::coverage::JGL_EXCEPTIONS.len())),
