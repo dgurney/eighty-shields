@@ -173,7 +173,7 @@ CIV3_THISCALL(player_base_construct, 0) {
 		civ3::call_method(c, civ3_espionage_construct, e.addr, {k + 1});
 		e.io().vtable() = kind_vtables[k];
 	}
-	const civ3::Ring ring = p.ring();
+	const civ3::Ring ring = p.research_goals();
 	ring.vtable() = civ3::globals::ring_vtable;
 	ring.start() = 0;
 	ring.count() = 0;
@@ -267,7 +267,7 @@ CIV3_THISCALL(player_record_size, 0) {
 	}
 	for (const uint32_t io : {p.culture().addr, p.espionage()[0].addr, p.espionage()[1].addr})
 		total += civ3::call_virtual(c, io, DataIO::record_size);
-	const int32_t ring_count = p.ring().count();
+	const int32_t ring_count = p.research_goals().count();
 	total += 4;
 	if (ring_count > 0) total += 4 * static_cast<uint32_t>(ring_count);
 	total = lists_size(p.hotseat_offers(), total);
@@ -330,7 +330,7 @@ CIV3_THISCALL(player_write, 1) {
 		if (!n) return 0;
 		offset += n;
 	}
-	const civ3::Ring ring = p.ring();
+	const civ3::Ring ring = p.research_goals();
 	const int32_t ring_count = ring.count();
 	if (ring_count) {
 		wr(c, bytes + offset, static_cast<uint32_t>(ring_count));
@@ -467,7 +467,7 @@ CIV3_THISCALL(player_read, 1) {
 		if (!n) return 0;
 		offset += n;
 	}
-	const civ3::Ring ring = p.ring();
+	const civ3::Ring ring = p.research_goals();
 	if (ring.count()) {
 		ring.start() = 0;
 		ring.count() = 0;

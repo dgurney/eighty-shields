@@ -407,7 +407,7 @@ void game_views() {
 	CHECK_EQ(p.lists_1ed0()[0].head().addr, kPlayers + 0x1ed8);
 	CHECK_EQ(p.espionage()[1].kind().addr, kPlayers + 0x1884 + 0x28);
 	CHECK_EQ(p.culture().io().fourcc().addr, kPlayers + 0x181c + 8);
-	CHECK_EQ(p.ring().items()[255].addr, kPlayers + 0x18d0 + 0x3fc);
+	CHECK_EQ(p.research_goals().items()[255].addr, kPlayers + 0x18d0 + 0x3fc);
 	CHECK_EQ(p.hash().mask().addr, kPlayers + 0x20e0);
 	p.password() = "abc";
 	CHECK(p.password().get() == "abc");

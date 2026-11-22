@@ -158,8 +158,8 @@ struct PlayerHash : View<PlayerHash, PlayerHashLayout> {
 // has all the fields and the record functions, the class only overrides the
 // virtual methods. The record is the DataIO's block, 0x1c to 0x15b7, and raw
 // data after it: the lists, the arrays the pointers at 0x15dc to 0x1618
-// hold, the three records of the culture and espionage, the ring and nine
-// dwords. "Other" indexes another player.
+// hold, the three records of the culture and espionage, the research goals
+// and nine dwords. "Other" indexes another player.
 struct PlayerLayout {
 	embed<DataIO> io;                  // 0x0000, "LEAD"; its vtable is the player's
 	int32_t id;                        // 0x001c, the player's own index, 0 to 31
@@ -286,7 +286,7 @@ struct PlayerLayout {
 	embed<TripleList> lists[32];       // 0x161c, by other: the deals with it
 	embed<Culture> culture;            // 0x181c
 	embed<Espionage> espionage[2];     // 0x1848, of kinds 1 and 2
-	embed<Ring> ring;                  // 0x18c0 [guess: research goals]
+	embed<Ring> research_goals;        // 0x18c0, the science advisor's queue of techs to research
 	embed<TripleList> hotseat_offers[32]; // 0x1cd0, by other: what it offers it in a hotseat game's deal; saved from minor 3 on
 	embed<TripleList> lists_1ed0[32];  // 0x1ed0, by other; saved from minor 6 on
 	embed<PlayerHash> hash;            // 0x20d0, not saved
@@ -400,7 +400,7 @@ static_assert(offsetof(PlayerLayout, spare_resources) == 0x1618);
 static_assert(offsetof(PlayerLayout, lists) == 0x161c);
 static_assert(offsetof(PlayerLayout, culture) == 0x181c);
 static_assert(offsetof(PlayerLayout, espionage) == 0x1848);
-static_assert(offsetof(PlayerLayout, ring) == 0x18c0);
+static_assert(offsetof(PlayerLayout, research_goals) == 0x18c0);
 static_assert(offsetof(PlayerLayout, hotseat_offers) == 0x1cd0);
 static_assert(offsetof(PlayerLayout, lists_1ed0) == 0x1ed0);
 static_assert(offsetof(PlayerLayout, hash) == 0x20d0);
@@ -427,7 +427,7 @@ struct Player : View<Player, PlayerLayout> {
 	            next_scientific_leader, building_counts, improvements_ordered, improvement_weights, small_wonder_cities, small_wonders_announced,
 	            unit_type_counts, units_ordered, unit_weights, spaceship_parts, unknown_1600, unknown_1604,
 	            unknown_1608, unknown_160c, cities_on_landmass, unknown_1614, spare_resources, lists, culture,
-	            espionage, ring, hotseat_offers, lists_1ed0, hash)
+	            espionage, research_goals, hotseat_offers, lists_1ed0, hash)
 
 	// The record version the game writes; reading a record before major 0x16
 	// leaves it 0. From version 1 on, the record ends with more dwords.

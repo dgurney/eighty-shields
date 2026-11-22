@@ -243,9 +243,9 @@ void start(Cpu& c, Player p, int32_t race) {
 	at<uint8_t>(p, off_unknown_ad) = 0;
 	at<uint8_t>(p, off_unknown_ad + 0x20) = 0;
 	p.unknown_f0() = -1;
-	p.ring().start() = 0;
-	p.ring().count() = 0;
-	p.ring().changed() = 1;
+	p.research_goals().start() = 0;
+	p.research_goals().count() = 0;
+	p.research_goals().changed() = 1;
 	p.anarchy_turns() = 0;
 
 	// Its treasury, government and difficulty: its LEAD record's (by its id

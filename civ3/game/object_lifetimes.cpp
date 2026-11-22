@@ -564,7 +564,7 @@ uint32_t destruct_player_base(Cpu& c, Player p) {
 	};
 	lists(p.lists_1ed0()[0].addr);
 	lists(p.hotseat_offers()[0].addr);
-	const Ring ring = p.ring();
+	const Ring ring = p.research_goals();
 	ring.vtable() = globals::ring_vtable;
 	ring.start() = 0;
 	ring.count() = 0;

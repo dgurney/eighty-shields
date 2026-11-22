@@ -152,16 +152,16 @@ void copy_string(Cpu& c, uint32_t to, uint32_t from) {
 
 // The research goals (player.h's Ring): the index of an item, C's
 // remainder of 256, so before the items for a negative start.
-uint32_t ring_item(const Player& p, int32_t i) { return p.ring().items().addr + 4 * u32(i % 256); }
-int32_t front(const Cpu& c, const Player& p) { return Field<int32_t>(c.mem, ring_item(p, p.ring().start())); }
+uint32_t ring_item(const Player& p, int32_t i) { return p.research_goals().items().addr + 4 * u32(i % 256); }
+int32_t front(const Cpu& c, const Player& p) { return Field<int32_t>(c.mem, ring_item(p, p.research_goals().start())); }
 void pop_front(const Player& p) {
-	const civ3::Ring r = p.ring();
+	const civ3::Ring r = p.research_goals();
 	r.count() = r.count() - 1;
 	r.start() = (r.start() + 1) % 256;
 	r.changed() = 1;
 }
 void push_back(const Cpu& c, const Player& p, int32_t t) {
-	const civ3::Ring r = p.ring();
+	const civ3::Ring r = p.research_goals();
 	Field<int32_t>(c.mem, ring_item(p, plus(r.start(), r.count()))) = t;
 	r.changed() = 1;
 	r.count() = r.count() + 1;
@@ -169,7 +169,7 @@ void push_back(const Cpu& c, const Player& p, int32_t t) {
 // The goal alone where it is another than the first, else as it is; the
 // first set where there is none.
 void set_goal(const Cpu& c, const Player& p, int32_t t) {
-	const civ3::Ring r = p.ring();
+	const civ3::Ring r = p.research_goals();
 	if (r.count() != 0) {
 		if (t == front(c, p)) return;
 		r.start() = 0;
@@ -196,7 +196,7 @@ bool researchable(Cpu& c, uint32_t depth, const Player& p, int32_t t) {
 }
 // The goals that it can no longer research, dropped from the front.
 void drop_spent_goals(Cpu& c, uint32_t depth, const Player& p) {
-	while (p.ring().count() != 0 && !researchable(c, depth, p, front(c, p))) pop_front(p);
+	while (p.research_goals().count() != 0 && !researchable(c, depth, p, front(c, p))) pop_front(p);
 }
 
 // The C runtime's strcat onto the game's temporary string, which the
@@ -425,10 +425,10 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 		const uint32_t popup = shown_on = call_at(c, depth, civ3_get_popup_form);
 		int32_t reached = 0;
 		if (goal_reached) {
-			reached = Field<int32_t>(c.mem, p.ring().items().addr + 4 * u32(p.ring().start()));
-			p.ring().count() = p.ring().count() - 1;
-			p.ring().start() = (p.ring().start() + 1) % 256;
-			p.ring().changed() = 1;
+			reached = Field<int32_t>(c.mem, p.research_goals().items().addr + 4 * u32(p.research_goals().start()));
+			p.research_goals().count() = p.research_goals().count() - 1;
+			p.research_goals().start() = (p.research_goals().start() + 1) % 256;
+			p.research_goals().changed() = 1;
 			call_at(c, depth, civ3_advisor_close);
 		}
 		const int32_t gender = rc::rd8(c.mem, p.custom_leader_name().addr)
@@ -442,7 +442,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 		const auto link = [&](int32_t t) { return method_at(c, depth, civ3_civilopedia_link, globals::civilopedia, {u32(t), link_tech}); };
 		const auto text_param = [&](uint32_t i, uint32_t text) { call_at(c, depth, civ3_text_param_string, {i, text, ~0u, ~0u}); };
 		const auto multiplayer_at = [&] { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0; };
-		const int32_t chosen = p.ring().count() != 0
+		const int32_t chosen = p.research_goals().count() != 0
 		                           ? front(c, p)
 		                           : static_cast<int32_t>(method_at(c, depth, civ3_player_suggest_research,
 		                                                            globals::players + u32(p.id()) * player_size, {0}));
@@ -542,7 +542,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 		}
 	} else {
 		drop_spent_goals(c, depth, p);
-		if (p.ring().count() == 0)
+		if (p.research_goals().count() == 0)
 			push_back(c, p, static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::choose_research, {1})));
 	}
 	const int32_t next = front(c, p);

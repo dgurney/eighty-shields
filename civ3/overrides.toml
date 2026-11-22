@@ -27004,7 +27004,7 @@ returns = "none"
 level = "native"
 
 # Its one caller (0x00477178) passes a tech of the player's queue of
-# goals (Player::ring, which the science advisor fills, 0x005a7778).
+# goals (Player::research_goals, which the science advisor fills, 0x005a7778).
 [player_set_research]
 address = 0x00561830
 args = ["ecx=phase-player", "phase-tech-known"]

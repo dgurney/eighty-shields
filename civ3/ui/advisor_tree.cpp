@@ -452,8 +452,8 @@ bool tech_tree_show(rc::Cpu& c, uint32_t self) {
 	rc::wr32(c.mem, self + F::player, wanted == ~0u ? rd(c, globals::screen_player) : wanted);
 	call_method(c, civ3_tech_tree_count_rows, self);
 	const Player me = shown(c, self);
-	rc::wr32(c.mem, self + F::ring, me.ring().addr);
-	me.ring().changed() = 0;
+	rc::wr32(c.mem, self + F::ring, me.research_goals().addr);
+	me.research_goals().changed() = 0;
 	rc::wr32(c.mem, self + F::era, u32(me.era()));
 	tech_tree_read_labels(c, self);
 	tech_tree_make_buttons(c, self);
@@ -855,7 +855,7 @@ void mp_send_goals(rc::Cpu& c, uint32_t self, int32_t p) {
 	// only where the session has others to tell.
 	constexpr uint32_t depth = 0x870, sent_depth = 0x860;
 	const uint32_t message = c.esp - 0x860;
-	const Ring ring = player(c, u32(p)).ring();
+	const Ring ring = player(c, u32(p)).research_goals();
 	direct_at<net::message_make>(c, depth, net::MessageHead(c, message), net::MessageKind::goals, 0x444u, 0u, int32_t{net::to_all});
 	rc::wr32(c.mem, message + 0x30, u32(p));
 	rc::wr32(c.mem, message + 0x34, globals::ring_vtable);
@@ -925,7 +925,7 @@ uint32_t tech_tree_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t fl
 	return tech_tree_delete(c, surface - Form::surface_at, flags);
 }
 
-uint32_t player_ring_of(rc::Cpu&, uint32_t self) { return self + offsetof(PlayerLayout, ring); }
+uint32_t player_ring_of(rc::Cpu&, uint32_t self) { return self + offsetof(PlayerLayout, research_goals); }
 
 void tech_tree_sync_rows(rc::Cpu& c, uint32_t self) {
 	const auto techs = Ptr<biq::Tech>(c.mem, globals::scenario_techs);
