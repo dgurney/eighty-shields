@@ -1496,14 +1496,14 @@ addresses = [0x005a1b20, 0x00497e50, 0x005cdcb0, 0x0047aae0, 0x0047ab00, 0x0047a
 [subsystems.mp_network]
 title = "the network layer"
 issue = 88
-rest = [88, 432]
+done = true
 entries = ["mp_message_send", "mp_local_player_slot", "mp_host_begin", "mp_host_end"]
 # The game's receive (0x0047b470) and the layer's (0x00495b00), the game's
 # thunks of the layer's predicates (0x0047b530, 0x0047b550) and its other
 # wrappers, and every function of the layer's code but the advisors' static
 # initialiser and its destructor (0x0049ca40, 0x0049ca60), which are the
 # interface's. The layer's static initialiser registers its group of the
-# debug log (0x0058aad0, which it alone calls), #432's.
+# debug log (0x0058aad0, which it alone calls).
 addresses = [0x0047b470, 0x00495b00, 0x0047b300, 0x0047b3e0, 0x0047b410, 0x0047b480, 0x0047b510, 0x0047b530,
              0x0047b550, 0x00499810, 0x00499900, 0x00499940, 0x00499d00, 0x00499fc0,
              0x00499fe0, 0x0049a000, 0x0049a0e0, 0x0049a340, 0x0049a350, 0x0049a460, 0x0049a5d0, 0x0049a6e0,
