@@ -653,6 +653,3 @@ evidence = [0x0046f50a, 0x0046f807, 0x00470b2b]
 why = "the walk of a network game's held messages: mp_send_world (0x0046f4ea, 0x0046f511), mp_forget_city (0x0046f7f6, 0x0046f80e) and mp_send_step (0x00470b0e, 0x00470b32) call it, each in a network game's session; no session plays a network game"
 evidence = [0x0046f4ea, 0x0046f511, 0x0046f7f6, 0x0046f80e, 0x00470b0e, 0x00470b32]
 
-[net_queue_clear]
-why = "a network game's held messages dropped: the gos (0x00467fa4, 0x00467fc3, 0x00468e33, 0x00468e51), mp_reset (0x0046833c) and 0x00468690 (0x0046869c, from the rules' resynchronisation) call it, each in a network game's session; no session plays a network game"
-evidence = [0x00467fa4, 0x00467fc3, 0x0046833c, 0x0046869c, 0x00468e33, 0x00468e51]

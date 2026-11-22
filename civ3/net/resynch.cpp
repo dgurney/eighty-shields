@@ -55,7 +55,7 @@ void mp_restart(rc::Cpu& c, MpObject self) {
 	self.latency() = 50;
 	self.latency_step() = 0;
 	self.steps_since_reset() = 0;
-	Field<int32_t>(c.mem, globals::mp_diplomacy_request) = 0;
+	Field<int32_t>(c.mem, globals::mp_deferred_popup) = 0;
 	Field<int32_t>(c.mem, globals::mp_turn_player) = 0;
 	self.most_idle_units() = 0;
 	self.most_cities() = 0;

@@ -39,9 +39,9 @@ CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(units_set_animations);
 CIV3_HAND_WRITTEN(pump_messages_step);
 CIV3_HAND_WRITTEN(window_shown);
-CIV3_RECOMPILED(mp_layer_receive);
-CIV3_RECOMPILED(mp_message_receive);
-CIV3_RECOMPILED(mp_message_free);
+CIV3_RECOMPILED(mp_receive);
+CIV3_RECOMPILED(mp_message_next);
+CIV3_RECOMPILED(mp_message_return);
 CIV3_RECOMPILED(mp_play_animations);
 CIV3_RECOMPILED(mp_city_events);
 CIV3_RECOMPILED(screens_free);
@@ -261,7 +261,7 @@ void slot_joined_received(rc::Cpu& c, SlotJoinedMessage m) {
 			rc::wr32(c.mem, globals::mp_slot_words + slot_joined + 4 * k, 1);
 			break;
 		}
-		call_at(c, poll_frame, civ3_mp_layer_receive);
+		call_at(c, poll_frame, civ3_mp_receive);
 	}
 	if (wait_dialog_shown(c)) close_wait_dialog(c);
 }
@@ -426,7 +426,7 @@ void wait_dialog_build(rc::Cpu& c, MpWaitDialog self) {
 
 void game_poll(rc::Cpu& c, MpObject self) {
 	if (rc::rd32(c.mem, globals::quit_game) || self.resynching()) return;
-	for (MessageHead m(c, call(c, civ3_mp_message_receive, {0})); m; m = MessageHead(c, call(c, civ3_mp_message_receive, {0}))) {
+	for (MessageHead m(c, call(c, civ3_mp_message_next, {0})); m; m = MessageHead(c, call(c, civ3_mp_message_next, {0}))) {
 		// A go reply not to this machine closes the wait dialog (mp_local_id,
 		// 0x0049a340's, inlined).
 		if (wait_dialog_shown(c) && m.kind() == MessageKind::go_reply &&
@@ -469,7 +469,7 @@ void game_poll(rc::Cpu& c, MpObject self) {
 			}
 		}
 		}
-		if (multiplayer(c)) call_at(c, poll_frame, civ3_mp_message_free, {m.addr});
+		if (multiplayer(c)) call_at(c, poll_frame, civ3_mp_message_return, {m.addr});
 	}
 	if (game_ending(c) || self.fighting()) return;
 	call_method(c, civ3_mp_play_animations, self.addr);
@@ -493,7 +493,7 @@ void game_poll(rc::Cpu& c, MpObject self) {
 			if (!multiplayer(c)) continue;
 			// A block of the queue's own read from a save holds no buffer of
 			// the layer's (0x00468d1a).
-			if (m.buffer()) call(c, civ3_mp_message_free, {m.addr});
+			if (m.buffer()) call(c, civ3_mp_message_return, {m.addr});
 			else direct<crt::operator_delete>(c, gaddr<void>(m.addr));
 		}
 		if (multiplayer(c) && !self.fought()) method_at(c, 0, civ3_mp_fight, self.addr, {0});
@@ -607,7 +607,7 @@ void check_draws(rc::Cpu& c, MpObject self, int32_t step, int32_t draw, int32_t 
 				std::memcpy(c.mem + path, folder.c_str(), folder.size() + 1);
 			}
 			guest_strcat(c, path, globals::str_backslash);
-			guest_strcat(c, path, globals::str_saves_resynch);
+			guest_strcat(c, path, globals::str_resynch_save);
 			method_at(c, depth, civ3_mp_pump, self.addr);
 			direct_at<save::save_game>(c, depth, gaddr<const char>(path), true, gaddr<const uint8_t>(0));
 			self.resynching() = 0;
@@ -636,7 +636,7 @@ void check_draws(rc::Cpu& c, MpObject self, int32_t step, int32_t draw, int32_t 
 
 void poll(rc::Cpu& c) {
 	if (!multiplayer(c)) return;
-	call(c, civ3_mp_layer_receive);
+	call(c, civ3_mp_receive);
 	if (host(c)) direct<host_poll>(c, the_mp_players(c));
 	direct<game_poll>(c, the_mp_object(c));
 	// The original's tail jump, with ecx still the network object.

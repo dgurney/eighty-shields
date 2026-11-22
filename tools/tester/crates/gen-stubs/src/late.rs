@@ -1648,7 +1648,7 @@ fn late_4(t: &mut Tables) {
         (0x0047b480, "mp_message_return", Host, 1, false),
         (0x0049b290, "mp_layer_send", Host, 1, false),
         (0x0048f960, "mp_session_describe", Host, 0, false),
-        (0x00484010, "mp_held_clear", World, 0, true),
+        (0x00484010, "net_queue_clear", World, 0, true),
         (0x0049af20, "mp_connect", Host, 4, false),
         (0x0047ac50, "mp_connecting_set_up", Output, 0, true),
     ] {
@@ -1659,26 +1659,10 @@ fn late_4(t: &mut Tables) {
     // The rules' send is stdcall.
     t.stub(0x00493480, "mp_send_rules_file", Host);
     t.game("mp_send_rules_file", g(1, rl(&["ret 4"])).game());
-    // The next message that came (0x0047b470, a peek for 1 or a take for 0): the first of the
-    // network layer's queue, where it has any (its count, then the place of its first's pointer,
-    // 0x0049b100), which a world of the staging screen's poll sets. A take changes no more than the
-    // queue, which the poll does not read again.
+    // The next message that came (0x0047b470, a peek for 1 or a take for 0): messages.rs's, of
+    // the network layer's queue as a staging screen's world or the game poll's world sets it.
     t.stub(0x0047b470, "mp_message_next", Host);
-    t.game("mp_message_next", g(1, l(&["xor eax, eax", "cmp dword ptr [{mp_received_count}], 0", "je 1f",
-        "mov eax, dword ptr [{mp_received_front}]", "mov eax, dword ptr [eax]", "1:", "ret"])).game());
-    // The layer's receive answers the test's messages (messages.rs); its free of a message
-    // (0x0047b480, cdecl, the message), which hands the block back to DirectPlay
-    // (ReturnBuffer, 0x0049b282), frees nothing of the test's.
-    t.stub(0x0047b470, "mp_message_receive", Host);
-    t.game("mp_message_receive", crate::messages::receive_stub());
-    t.stub(0x0047b480, "mp_message_free", Host);
-    t.game("mp_message_free", g(1, l(&["ret"])).game());
-    // The layer's receive of what DirectPlay has given it (0x00495b00), its own queue.
-    t.stub(0x00495b00, "mp_layer_receive", Host);
-    // It answers whether a message came (al); its world has none (0), the test's messages coming
-    // through the receive's stub.
-    t.game("mp_layer_receive", g(0, l(&["xor eax, eax", "ret"])).game()
-        .returns(answers::one_of(&[0], "none of DirectPlay's messages: the test's come through mp_message_receive's stub")));
+    t.game("mp_message_next", crate::messages::receive_stub());
     // The poll's host part and its messages (civ3/net/poll.cpp), which change the session's state that
     // mp_poll's world does not hold: their own tests take them.
     t.stub(0x00467d50, "mp_host_poll", World);

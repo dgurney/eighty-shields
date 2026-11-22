@@ -144,20 +144,27 @@ pub fn send_stub() -> Guest {
     g(3, cat(&[&body, &RESULT, &l(&["ret"])])).game()
 }
 
-/// The stub of the network layer's receive (mp_message_receive, 0x0047b470, cdecl with one
-/// argument, the poll's 0: 0x00468b94): the next message of the test's table (marks::net),
-/// a block the layer received, or none where the table has ended or the state has none, as
-/// the layer's answers with its queue empty (0x0049b10c).
+/// The stub of the next message that came (mp_message_next, 0x0047b470, cdecl with one argument,
+/// 1 for a peek, 0 for a take, as the game poll's: 0x00468b94): where the state holds a table of
+/// the test's messages (marks::net: RECEIVED_MARK at RECEIVED_MARK_AT), its next message, a block
+/// the layer received, which a take moves past, or none where the table has ended, as the layer
+/// answers with its queue empty (0x0049b10c); else the layer's own queue as a staging screen's
+/// world leaves it, its count at RECEIVED_MARK_AT and the place of its first's pointer at
+/// RECEIVED_AT (0x0049b100): its first, or none where it is empty, the queue left as it is, which
+/// those callers do not read again.
 pub fn receive_stub() -> Guest {
     g(1, l(&[
         "xor eax, eax",
-        &format!("cmp dword ptr [{RECEIVED_MARK_AT:#x}], {RECEIVED_MARK:#x}"), "jne 1f",
+        &format!("cmp dword ptr [{RECEIVED_MARK_AT:#x}], {RECEIVED_MARK:#x}"), "jne 3f",
         "push ecx", &format!("mov ecx, dword ptr [{RECEIVED_AT:#x}]"), "mov eax, dword ptr [ecx]",
         "test eax, eax", "jz 2f", "add ecx, 4", &format!("mov dword ptr [{RECEIVED_AT:#x}], ecx"),
-        "2:", "pop ecx", "1:", "ret",
+        "2:", "pop ecx", "jmp 1f",
+        "3:", &format!("cmp dword ptr [{RECEIVED_MARK_AT:#x}], 0"), "je 1f",
+        &format!("mov eax, dword ptr [{RECEIVED_AT:#x}]"), "mov eax, dword ptr [eax]",
+        "1:", "ret",
     ]))
     .game()
-    .returns(answers::pointer("a message of the test's table (marks::net), or none once it has ended", true))
+    .returns(answers::pointer("a message of the test's table (marks::net) or the layer's queue's first, or none", true))
 }
 
 #[cfg(test)]

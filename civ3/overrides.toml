@@ -284,7 +284,6 @@ str_mp_turn_begin = { address = 0x00684b08, size = 14 }
 str_mp_diplocontact = { address = 0x00684d38, size = 16 }
 # The resynchronisation of a network game whose go replies' draws differ
 # (mp_check_draws): the host's save and the two machines' popups' keys.
-str_saves_resynch = { address = 0x00684af4, size = 18 }
 str_mp_resynch = { address = 0x00684c58, size = 11 }
 str_mp_client_resynch = { address = 0x00684c44, size = 18 }
 str_mp_diploreject = { address = 0x00684d28, size = 15 }
@@ -34278,9 +34277,6 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
-[mp_layer_receive]
-address = 0x00495b00
-recompiled = true
 
 [mp_game_poll]
 address = 0x00468b70
@@ -34290,13 +34286,7 @@ evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x0049
 returns = "none"
 level = "native"
 
-[mp_message_receive]
-address = 0x0047b470
-recompiled = true
 
-[mp_message_free]
-address = 0x0047b480
-recompiled = true
 
 [mp_play_animations]
 address = 0x0046bf10
@@ -34367,7 +34357,7 @@ level = "native"
 [mp_check_draws]
 address = 0x0046f020
 args = ["ecx=mp-poll-object", "mp-draw-step", "mp-draw", "mp-draw-player"]
-globals = { multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_backslash = "image", str_saves_resynch = "image", str_mp_resynch = "image", str_mp_client_resynch = "image" }
+globals = { multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_backslash = "image", str_resynch_save = "image", str_mp_resynch = "image", str_mp_client_resynch = "image" }
 evidence = { "g:multiplayer_state" = [0x00499d00, 0x0049a920, 0x0049ab90, 0x00499940] }
 returns = "none"
 level = "native"
