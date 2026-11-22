@@ -29,7 +29,6 @@
 #include "platform/timer.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <cstring>
 #include <map>
 #include <optional>
@@ -546,8 +545,9 @@ uint32_t connect(rc::Cpu& c, gaddr<const char> name, gaddr<const char> address, 
 }
 
 uint32_t connect_ip(rc::Cpu& c, gaddr<const char> name, uint32_t ip, uint8_t wait, int32_t attempt) {
-	char text[16];
-	std::snprintf(text, sizeof text, "%u.%u.%u.%u", ip & 0xff, ip >> 8 & 0xff, ip >> 16 & 0xff, ip >> 24);
+	// "%d.%d.%d.%d" of its bytes, from the first (0x0049af9d).
+	const std::string text = std::to_string(ip & 0xff) + '.' + std::to_string(ip >> 8 & 0xff) + '.' +
+	                         std::to_string(ip >> 16 & 0xff) + '.' + std::to_string(ip >> 24);
 	session().host_address = pn::Address{text, static_cast<uint16_t>(port_of(attempt))};
 	remark(c, 2, globals::str_mp_port, {port_of(attempt)});
 	return join(c, name, wait);
