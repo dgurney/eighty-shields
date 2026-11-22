@@ -1,0 +1,10 @@
+// The build's identity for network sessions, written at configure
+// (CMakeLists.txt, "The build's identity"): the source tree's inputs key and
+// the MD5s of the game binaries that the build was made from.
+#pragma once
+
+namespace platform::net::identity_of_build {
+inline constexpr char inputs_key[] = "@civ3_inputs_key@";
+inline constexpr char exe_md5[] = "@exe_md5@";
+inline constexpr char jgl_md5[] = "@jgl_md5@";
+} // namespace platform::net::identity_of_build

@@ -61,6 +61,32 @@ if(NOT exe_md5 STREQUAL known_md5)
 		"the GOG release of Civilization III Complete (Conquests 1.22), MD5 ${known_md5}")
 endif()
 
+# The build's identity, which a network session's peers compare (#88): the
+# gate's inputs key of the source tree as it is configured
+# (tools/hooks/inputs-tree.sh --worktree: the same for a commit, a checkout
+# with its content uncommitted and a copy without git), and the MD5s of the
+# game binaries. A build keeps the key of its configure, so that an edit
+# doesn't configure again; the gate configures anew for every run. Nothing of
+# the host is in it: players on other platforms play together.
+file(MD5 "${CIV3_JGL}" jgl_md5)
+find_program(CIV3_IDENTITY_BASH bash HINTS "$ENV{ProgramFiles}/Git/bin")
+mark_as_advanced(CIV3_IDENTITY_BASH)
+set(civ3_inputs_key "")
+if(CIV3_IDENTITY_BASH)
+	execute_process(COMMAND "${CIV3_IDENTITY_BASH}" "${CMAKE_SOURCE_DIR}/tools/hooks/inputs-tree.sh" --worktree "${CMAKE_SOURCE_DIR}"
+		OUTPUT_VARIABLE civ3_inputs_key RESULT_VARIABLE inputs_result ERROR_VARIABLE inputs_error
+		OUTPUT_STRIP_TRAILING_WHITESPACE)
+	if(NOT inputs_result EQUAL 0)
+		set(civ3_inputs_key "")
+	endif()
+endif()
+if(NOT civ3_inputs_key MATCHES "^[0-9a-f]+$")
+	message(WARNING "The source tree's inputs key (tools/hooks/inputs-tree.sh, which needs bash and git) "
+		"could not be taken (${inputs_error}): network games accept only peers whose build lacks it too")
+	set(civ3_inputs_key "unknown")
+endif()
+configure_file(platform/src/net_identity.h.in "${CMAKE_BINARY_DIR}/generated/net_identity.h" @ONLY)
+
 # What builds share, in the user's cache: FFmpeg (cmake/FFmpeg.cmake), kept
 # by what it is made from, so that other build directories and checkouts take
 # it instead of making it again.
@@ -489,7 +515,9 @@ if(IOS)
 	target_link_libraries(platform PRIVATE "-framework UIKit")
 endif()
 target_include_directories(platform PUBLIC platform/include)
-target_link_libraries(platform PUBLIC rcruntime SDL3::SDL3 PRIVATE tlsf miniaudio ffmpeg Freetype::Freetype Threads::Threads)
+target_link_libraries(platform PUBLIC rcruntime SDL3::SDL3 PRIVATE tlsf miniaudio ffmpeg Freetype::Freetype Threads::Threads enet)
+# The build's identity (net_identity.h), written at configure.
+target_include_directories(platform PRIVATE "${CMAKE_BINARY_DIR}/generated")
 target_compile_options(platform PRIVATE ${CIV3_WARNINGS})
 
 file(GLOB HLE_SOURCES CONFIGURE_DEPENDS hle/src/*.cpp)
@@ -746,8 +774,10 @@ add_executable(gesture_test platform/test/gesture_test.cpp)
 target_link_libraries(gesture_test PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,platform>")
 target_compile_options(gesture_test PRIVATE ${CIV3_WARNINGS})
 add_test(NAME gesture COMMAND gesture_test)
-# The network session's local backend (platform/net.h), on the virtual clock.
+# The network session (platform/net.h) and its backend's nodes, several in
+# one process over 127.0.0.1, on the virtual clock.
 add_executable(net_test platform/test/net_test.cpp)
+target_include_directories(net_test PRIVATE platform/src)
 target_link_libraries(net_test PRIVATE platform)
 target_compile_options(net_test PRIVATE ${CIV3_WARNINGS})
 add_test(NAME net COMMAND net_test)
