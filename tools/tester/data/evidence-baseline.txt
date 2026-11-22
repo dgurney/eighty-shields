@@ -1678,10 +1678,8 @@ civ3/overrides.toml	game_start_single:g:game_setup_unknown_1a72	one-of:0,0,1
 civ3/overrides.toml	game_start_single:g:multiplayer_state	enum:7
 civ3/overrides.toml	game_start_single:g:scenario_tech_count	only-of:83
 civ3/overrides.toml	game_united_nations_vote:g:game+0x338	only-of:0,1,1
-civ3/overrides.toml	game_united_nations_vote:g:game+0x339	only-of:0,1,1,1
 civ3/overrides.toml	game_united_nations_vote:g:game+0x48	only-of:0xffffffff,0xffffffff,0xffffffff,3
 civ3/overrides.toml	game_united_nations_vote:g:multiplayer_state	enum:7
-civ3/overrides.toml	game_united_nations_vote:s0	only-of:1,2,3,0
 civ3/overrides.toml	game_update_score_averages:g:game+0x24	one-of:0x42209,0x42219,0x4811f,0x4815f,0x481db,0x481df,0x489df,0x4a400,0x4c1df,0x5811f,0x5a000,0x681df,0x7ffff,0x48000,0x48001,0x48002,0x48004,0x48008,0x48010,0x58000,0x6e000,0x58015,0x7e01f
 civ3/overrides.toml	game_wonder_city:s0	only-of:0,1,2,3,7,8,14,15
 civ3/overrides.toml	gamespy_connecting_answer:g:gamespy_peer	only-of:1

@@ -7489,3 +7489,89 @@ lo = 0
 hi = 32
 evidence = [0x0057b6e7, 0x0057b834, 0x0057b839, 0x0057b846]
 why = "the most parts of a style that the palace view's load read: 0 at its start (0x0057b6e7), each style's count clamped to 32 (0x0057b834, 0x0057b839) and kept where larger (0x0057b846); 0 until the view first loads"
+
+# The functions that the hot seat and PBEM sessions (#235) record: few calls
+# each, so their inputs' limits are the game's.
+
+["kind:diplomacy-click-partner"]
+lo = 1
+hi = 31
+evidence = [0x00507600, 0x005098ff, 0x0050b506, 0x0050b532, 0x0050b566, 0x0050b648, 0x0050b67b, 0x00506d5c]
+why = "the other side of a deal between two people: the diplomacy screen's click handler (0x00507600, diplomacy_click.cpp) passes the screen's other party, whom diplomacy_form_do_diplomacy (0x00506d5c) takes, any of the 32 players but the barbarians (0), or for the other side's copy the screen player, a person's (g:screen_player's limit)"
+
+["player_hotseat_offer:s0"]
+lo = 0
+hi = 10
+evidence = [0x00507600, 0x005098ff]
+why = "the offered item's category, one of the diplomacy screen's 11 (the lists at form+0x13a0, diplomacy_form.h's items; DiplomacyForm::category_count), which the click on a side's list counts through (diplomacy_click.cpp, click_list) before offer_ours passes it (0x005098ff)"
+
+["player_hotseat_offer:s1"]
+lo = 0
+hi = 8191
+evidence = [0x00507600, 0x005098ff]
+why = "the offered item's index in its category's list, which the click counts through (diplomacy_click.cpp, click_item): the longest list is the units' of 0x2000 by id (form+0x13a0's eleventh)"
+
+["player_hotseat_offer:s2"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x00507600, 0x005098ff]
+why = "the amount: 0 for every category but gold, whose amount the gold popup reads as a signed decimal (diplomacy_click.cpp, ask_gold's read_decimal) and caps only from above, at the treasury or the income per turn"
+
+["mp_message_make:s0"]
+lo = 1
+hi = 115
+evidence = [0x0047b420, 0x0048b9ca, 0x0048fa9e, 0x004933b8, 0x00472ab1]
+why = "the message's kind, a constant of each of its 155 calls, from setup_player (1) to rebase (0x73) (civ3/include/civ3/net/message.h's MessageKind, which has no kind 0)"
+
+["mp_message_make:s1"]
+lo = 0
+hi = 2147483647
+evidence = [0x0047b420, 0x004933b8, 0x00472ab1, 0x0048fa9e]
+why = "the message's size: a constant of most calls, up to the deal's 0x3998 (0x00472ab1), 0 for the head alone (0x0047b443), and for the host's file (0x004933b8) the file's size plus 0x30, which nothing bounds"
+
+["mp_message_make:s2"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x0047b420, 0x004933b8, 0x0048fa9e]
+why = "the send's flags, which mp_message_send passes on to SendTo (0x0049b290) unchecked: 0 or DPNSEND_GUARANTEED (8) as most calls push them, or a register of the caller's"
+
+["mp_message_make:s3"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x0047b420, 0x004933b8, 0x0048fa9e]
+why = "the destination, 0 for all players (DPNID_ALL_PLAYERS_GROUP) or a player's DirectPlay id, any dword that DirectPlay gives out (DPNID)"
+
+["sprite_draw_masked:s2"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x00552c29, 0x00552c37, 0x00552c53, 0x00552c62, 0x00553146, 0x00553155]
+why = "the main screen's player list's corner plus 0x11e (0x00552c29, 0x00552c53, 0x00553146), where the main GUI lays the list out on the screen, which the calls do not bound"
+
+["sprite_draw_masked:s3"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x00552c1c, 0x00552c37, 0x00552c62, 0x00553155]
+why = "the main screen's player list's top (edi at 0x00552c1c, as for the other calls), where the main GUI lays the list out on the screen, which the calls do not bound"
+
+["sprite_blit_masked:s2"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x10009b20, 0x005f8450]
+why = "sprite_draw_masked's x, which it passes on through the sprite's slot 0x58 (civ3/engine/sprites.cpp): the main screen's player list's, not bounded (sprite_draw_masked:s2)"
+
+["sprite_blit_masked:s3"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x10009b20, 0x005f8450]
+why = "sprite_draw_masked's y, which it passes on through the sprite's slot 0x58 (civ3/engine/sprites.cpp): the main screen's player list's, not bounded (sprite_draw_masked:s3)"
+
+["g:game+0x338"]
+values = [0, 1]
+evidence = [0x004f297b, 0x004f6810]
+why = "game.h's un_accepted: whether the election's owner called it, a bool the election's start stores (0x004f297b; victory.cpp) and the game's statics clear"
+
+["game_united_nations_vote:s0"]
+lo = 1
+hi = 31
+evidence = [0x004f298b, 0x004f2991, 0x004f5d11, 0x004f5d18]
+why = "the screen player (0x9fd4bc), which both its calls push: a person's, as g:screen_player's limit"

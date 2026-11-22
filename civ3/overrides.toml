@@ -11476,7 +11476,9 @@ level = "native"
 
 [civilopedia_find]
 address = 0x004cbb20
-args = ["ecx=civilopedia", "pedia-name", "pedia-kind"]
+args = ["ecx=civilopedia", "pedia-name", "only-of:6"]
+# Its one call, the goody hut's tech (main_screen_hut.cpp), asks for kind 6.
+evidence = { s1 = [0x004dcd71, 0x004dcd74] }
 returns = "eax"
 level = "native"
 
@@ -11678,7 +11680,11 @@ recompiled = true
 # (tools/tester/crates/gen-stubs/src/messages.rs).
 [mp_message_make]
 address = 0x0047b420
-args = ["ecx=mp-message", "int32", "int32", "int32", "int32"]
+args = ["ecx=mp-message", "span:1,115", "span:0,0x4000", "int32", "int32"]
+# Its calls push a kind of MessageKind (1 to 0x73; civ3/net/message.h) and
+# their message's size, none of them below 0 (limits.toml's
+# mp_message_make:s0 and s1).
+evidence = { s0 = [0x0047b420, 0x0048b9ca, 0x0048fa9e, 0x004933b4, 0x004933b8, 0x00472ab1], s1 = [0x0047b420, 0x004933ae, 0x004933b8, 0x00472ab1, 0x0048fa9e] }
 globals = { mp_object = "mp-steps" }
 returns = "eax"
 level = "native"
@@ -15143,8 +15149,12 @@ states = 512
 
 [game_united_nations_vote]
 address = 0x004f6810
-args = ["only-of:1,2,3,0"]
-globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x338" = "only-of:0,1,1", "game+0x339" = "only-of:0,1,1,1", "game+0x48" = "only-of:0xffffffff,0xffffffff,0xffffffff,3", text_labels = "turn-labels" }
+args = ["only-of:1,2,3"]
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x338" = "only-of:0,1,1", "game+0x339" = "only-of:1", "game+0x48" = "only-of:0xffffffff,0xffffffff,0xffffffff,3", text_labels = "turn-labels" }
+# Its two calls pass the screen player (0x9fd4bc, a person's: 1 to 31, never
+# the barbarians) and come only where the game is a hot seat or PBEM one
+# (is_offline_mp, game+0x339, tested before each).
+evidence = { s0 = [0x004f298b, 0x004f2991, 0x004f5d11, 0x004f5d18], "g:game+0x339" = [0x004f2976, 0x004f2989, 0x004f5cd1, 0x004f5cd9] }
 returns = "none"
 level = "native"
 
@@ -17780,7 +17790,9 @@ level = "native"
 
 [prefs_read_and_write_int]
 address = 0x0047b3e0
-args = ["prefs-key", "int32"]
+args = ["prefs-key", "only-of:0"]
+# Both its calls pass ebx as the default, which each zeroes first.
+evidence = { s1 = [0x00499d31, 0x00499f2c, 0x00499f93, 0x0049c140, 0x0049c147, 0x0049c15b] }
 globals = { _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
 level = "native"
 
@@ -31152,7 +31164,10 @@ globals = { jgl = "drawing-jgl" }
 
 [sprite_draw_masked]
 address = 0x005f8450
-args = ["ecx=drawing-sprite", "drawing-surface", "drawing-surface", "span:1,8", "span:1,8", "drawing-palette-or-null"]
+args = ["ecx=drawing-sprite", "drawing-surface", "drawing-surface", "span:1,8", "span:1,8", "only-of:0"]
+# Its three calls, the main screen's player list's (main_gui.cpp), push no
+# palette.
+evidence = { s4 = [0x00552c18, 0x00552c37, 0x00552c62, 0x005530ef, 0x00553155] }
 level = "readable"
 globals = { jgl = "drawing-jgl" }
 
