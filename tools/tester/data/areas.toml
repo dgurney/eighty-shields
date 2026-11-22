@@ -1163,7 +1163,7 @@ vtables = [[0x00670194, 4]]
 [subsystems.interface]
 title = "the interface: the game's screens"
 issue = 239
-rest = [283, 429, 430]
+rest = [429, 430]
 entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button_press",
            "main_screen_right_click_tile", "animator_update", "city_form_show", "diplomacy_form_do_diplomacy",
            "popup_show", "game_start", "civilopedia_open",
@@ -1477,7 +1477,7 @@ addresses = [0x00490400, 0x0048dde0, 0x0048fb30, 0x0048f7d0, 0x004917c0, 0x00491
 [subsystems.mp_screens]
 title = "the network game's setup, lobby and staging screens"
 issue = 283
-rest = [283]
+done = true
 entries = ["mp_setup_screen", "mp_lobby_run", "mp_lobby_poll", "mp_session_reset", "mp_session_run"]
 # Every function of their objects: the classes that the static initialisers
 # 0x0047aae0 (0x007c6f38), 0x0047b5a0 (0x007c7c30, the lobby's filters),
