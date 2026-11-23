@@ -356,6 +356,34 @@ issue = 332
 code = [[0x00523dc0, 0x00523e29]]
 unreachable = [0x00523dc0]
 
+# Six destructors called only by exception unwinding funclets (#433):
+# 0x00471920 (funclet 0x00657ecb of 0x00471790), 0x0047a720 (funclets
+# 0x00657ec0, 0x0065eb7a, 0x0065ec1a, 0x0065f772), 0x0047a740 (funclets
+# 0x00657a36, 0x00657a86, 0x0065bed7, 0x0065bfb2), 0x004d5e70 (funclet
+# 0x0065b378 of civilopedia_section_destruct), 0x004d7190 (15 funclets
+# 0x0065ae57 to 0x0065b370 of Civilopedia entry classes), and 0x00577f10
+# (funclets 0x0065fc68, 0x0065fc8e, 0x0065fec8, 0x0065fed6 of the military
+# advisor's unit rows). No code or data takes their addresses, and guest
+# throws are fatal (docs/ARCHITECTURE.md, "Exceptions").
+[libraries.remaining_unwind_destructs]
+title = "Remaining destructors of unwinding only"
+issue = 433
+code = [[0x00471920, 0x00471933], [0x0047a720, 0x0047a732], [0x0047a740, 0x0047a778], [0x004d5e70, 0x004d5e92],
+        [0x004d7190, 0x004d7197], [0x00577f10, 0x00577f7d]]
+unreachable = [0x00471920, 0x0047a720, 0x0047a740, 0x004d5e70, 0x004d7190, 0x00577f10]
+
+# Four helpers inlined by their sole hand-written callers (#433): 0x0049e830
+# (called only by advisors_hover_tabs, 0x0049e430, hand-written in
+# civ3/ui/advisors.cpp), and the replay city tiles vector's at/clear/range
+# error helpers 0x0058c170, 0x0058c1a0 and 0x0058c250 (called only by
+# replay_draw_turn, 0x0058b900, hand-written in civ3/ui/replay_draw.cpp, and
+# by 0x0058c170). No code or data takes their addresses.
+[libraries.remaining_inlined_helpers]
+title = "Advisors and replay helpers inlined by their callers"
+issue = 433
+code = [[0x0049e830, 0x0049e85a], [0x0058c170, 0x0058c19d], [0x0058c1a0, 0x0058c1c8], [0x0058c250, 0x0058c325]]
+unreachable = [0x0049e830, 0x0058c170, 0x0058c1a0, 0x0058c250]
+
 # The diplomat's and the spy's slot 0x18 (0x00503ce0, 0x005a5a40): no code
 # calls it. What it does: a Foreign Ministry popup for a mission against a
 # city (its owner at +0x28, its name at +0x1e0): "currently unavailable"
@@ -1539,7 +1567,7 @@ addresses = [0x0047b470, 0x00495b00, 0x0047b300, 0x0047b3e0, 0x0047b410, 0x0047b
 # The report's rows of the game's code that no subsystem's seeds dominate:
 # what only the subsystems' code reaches, and the rest.
 [shared]
-rest = [433]
+done = true
 
 [none]
-rest = [433]
+done = true

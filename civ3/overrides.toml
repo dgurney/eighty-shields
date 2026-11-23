@@ -28690,15 +28690,6 @@ globals = { scenario_unit_type_count = "only-of:0,1,5,17,24,31" }
 returns = "none"
 level = "native"
 
-# The rows' freeing in the unwinding of an exception through the advisor's
-# constructor or destructor: its only callers are their unwind funclets
-# (0x0065fc68 and 0x0065fc8e, of the constructor's frame, `this` at
-# ebp-0x30; 0x0065fec8 and 0x0065fed6, of the destructor's, at ebp-0x18),
-# which the hand-written ones have none of.
-[unit_rows_unwind_free]
-address = 0x00577f10
-recompiled = true
-
 # The military advisor's unit rows' copy of the range error, as
 # vector_out_of_range (civ3/game/int_vector.cpp).
 [unit_rows_out_of_range]
@@ -29915,19 +29906,6 @@ args = ["ecx=pedia-section", "only-of:1"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
 returns = "eax"
 level = "native"
-
-# A Civilopedia page's base destructor (its vtable 0x0066b004 put back) and
-# a section's members' destructors, which only unwind funclets call: those of
-# civilopedia_read, the good's, terrain's, worker job's and section's
-# constructors and the terrain's and section's destructors (0x0065ae57 to
-# 0x0065b378), all hand-written, which have none, so nothing reaches them.
-[civilopedia_page_base_destruct]
-address = 0x004d7190
-recompiled = true
-
-[civilopedia_section_unwind_members]
-address = 0x004d5e70
-recompiled = true
 
 [civilopedia_section_destruct]
 address = 0x004d5d30
