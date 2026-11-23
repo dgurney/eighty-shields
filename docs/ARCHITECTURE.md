@@ -466,15 +466,12 @@ holds until whole subsystems are native.
 
 ### jgl.dll's hand-written functions
 
-jgl.dll's functions are replaced the same way (#369, #371): `jgl/overrides.toml` lists
-them, with the keys of `civ3/overrides.toml`, and `jgl/` defines them with the macros of
-`civ3/include/civ3/guest/jgl_override.h` (`JGL_CDECL`, `JGL_THISCALL` and the others), which name
-them `jgl_<name>`. Its globals, imports and entries are
-`jgl::globals::<name>`, `jgl::imports::<name>` and `jgl::entries::<name>`, from the
-`jgl_names.h` that the recompiler writes for jgl. The calls into guest code, the stack's
-helpers, the typed views and native functions' adapters are the exe's:
-`civ3/include/civ3/guest/hand_written.h`, which both modules' macros stand on, `civ3::call` and
-the others, `civ3/include/civ3/guest/view.h` and `civ3/include/civ3/guest/native.h`. A name is one
+jgl.dll's native functions are listed in `jgl/overrides.toml` with the same keys
+as `civ3/overrides.toml`. `JGL_NATIVE` declares their calling conventions and
+`JGL_ADAPTER` defines their `jgl_<name>` entry points. The backing uses
+`jgl_names.h`, which the recompiler writes, to resolve globals, imports and entries.
+jgl's code uses the same typed views, named virtual methods, frame locals and
+buffer accessors as the exe ("The guest backing"). A name is one
 function's in both modules, which the recompiler checks of jgl's, so the shadow check's
 `CIV3R_SHADOW` and the data files that name functions (`kept.toml`, `limits.toml`) need no
 module, nor those keyed by address (`dead-copies.toml`, `ranges.bin`), as the two images'

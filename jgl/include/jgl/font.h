@@ -7,8 +7,8 @@
 // (platform/text.h), in the measuring context that graphsy slot 0xb8 opens.
 #pragma once
 
-#include "civ3/guest/jgl_override.h"
-#include "civ3/guest/view.h"
+#include "jgl/object.h"
+#include "civ3/guest/virtual.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +33,9 @@ struct FontHolder : civ3::View<FontHolder, FontHolderLayout> {
 	CIV3_FIELDS(font, extra_height, line_height, baseline_height, internal_leading, ascent, descent)
 };
 
+// The measuring context opened by graphsy slot 0xb8.
+JGL_GLOBAL(measuring_dc, measuring_dc, uint32_t);
+
 // Its flags (+0x14).
 namespace font_flag {
 // Its font file is installed (slot 0x04): a new font of it (slot 0x08) keeps
@@ -41,12 +44,12 @@ inline constexpr uint32_t installed = 0x1;
 } // namespace font_flag
 
 struct FontLayout {
-	uint32_t vtable;
+	civ3::vptr vtable;
 	civ3::gaddr<FontHolder> holder;
 	// The base every jgl object has (object_construct, 0x10001310), which
 	// registers it in jgl's list of objects: its vtable (0x100688c0), whose
 	// slot 0x00 deletes the font from the base's address (0x1003c710).
-	uint32_t object_vtable;
+	civ3::embed<Object> object;
 	uint32_t unknown_0c; // nothing sets it
 	uint32_t unknown_10;
 	uint32_t flags;
@@ -57,18 +60,12 @@ struct FontLayout {
 	civ3::gaddr<char> resource;
 };
 static_assert(offsetof(FontLayout, holder) == 0x4);
-static_assert(offsetof(FontLayout, object_vtable) == 0x8);
+static_assert(offsetof(FontLayout, object) == 0x8);
 static_assert(offsetof(FontLayout, flags) == 0x14);
 static_assert(offsetof(FontLayout, font) == 0x18);
 static_assert(offsetof(FontLayout, resource) == 0x20);
 static_assert(sizeof(FontLayout) == 0x24);
 
-struct Font : civ3::View<Font, FontLayout> {
-	using View::View;
-	CIV3_FIELDS(vtable, holder, object_vtable, unknown_0c, unknown_10, flags, font, unknown_1c, resource)
-};
-
-// The slots of its vtable, thiscall.
 namespace font_slot {
 inline constexpr uint32_t remove = 0x00;  // (flags): destroyed, and freed for bit 0
 inline constexpr uint32_t load = 0x04;    // (path, face, size, style): its file installed, then create
@@ -77,4 +74,17 @@ inline constexpr uint32_t release = 0x0c; // (): its font deleted, its file no l
 inline constexpr uint32_t width = 0x10;   // (text, length): the text's width
 } // namespace font_slot
 
+struct Font : civ3::View<Font, FontLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, holder, object, unknown_0c, unknown_10, flags, font, unknown_1c, resource)
+	CIV3_VIRTUAL(make_font, font_slot::create, uint32_t(civ3::gaddr<const char>, uint32_t, uint32_t))
+	CIV3_VIRTUAL(release_font, font_slot::release, uint32_t())
+};
+
 } // namespace jgl
+
+namespace jgl::font {
+Font construct(rc::Cpu& c, Font self, FontHolder holder);
+}
+
+JGL_NATIVE(thiscall, jgl::font::construct, font_object_construct);

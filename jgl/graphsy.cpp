@@ -9,45 +9,128 @@
 // the Win32 functions gave, in the same order where they take in the host's
 // events or advance the virtual clock.
 
+#include "jgl/crt.h"
+#include "jgl/object.h"
 #include "civ3/guest/jgl_override.h"
+#include "jgl/font.h"
 #include "jgl/graphsy.h"
 #include "jgl/palette.h"
-#include "jgl/surface.h"
+#include "jgl/sprite.h"
 #include "platform/display.h"
 #include "platform/module.h"
 #include "platform/text.h"
 #include "platform/window.h"
 
-JGL_HAND_WRITTEN(crt_operator_new);
-JGL_HAND_WRITTEN(crt_operator_delete);
-JGL_HAND_WRITTEN(crt_malloc);
-JGL_HAND_WRITTEN(crt_free);
-JGL_HAND_WRITTEN(object_list_delete_all);
-JGL_HAND_WRITTEN(jgl_surface_construct);
-JGL_HAND_WRITTEN(sprite_object_construct);
-JGL_HAND_WRITTEN(palette_object_construct);
-JGL_HAND_WRITTEN(font_object_construct);
-JGL_HAND_WRITTEN(graphsy_construct);
-JGL_HAND_WRITTEN(graphsy_destruct);
-JGL_HAND_WRITTEN(copy_data_callback_clear);
-JGL_HAND_WRITTEN(measuring_dc_close);
-JGL_HAND_WRITTEN(global_palette_set);
-JGL_HAND_WRITTEN(global_palette_release);
+namespace jgl::graphsy {
+Graphsy get_object(rc::Cpu& c);
+Graphsy construct(rc::Cpu& c, Graphsy self);
+civ3::gaddr<void> clear_copy_data(rc::Cpu& c, civ3::gaddr<void> self);
+void destruct(rc::Cpu&, Graphsy self);
+Graphsy delete_object(rc::Cpu& c, Graphsy self, uint32_t flags);
+void release(rc::Cpu& c, Graphsy);
+uint32_t init(rc::Cpu& c, Graphsy self, EventSink sink, civ3::gaddr<const char> title, EngineSurface screen, uint32_t icon);
+uint32_t shutdown(rc::Cpu& c, Graphsy self);
+uint32_t show(rc::Cpu& c, Graphsy self);
+uint32_t window(rc::Cpu&, Graphsy self);
+uint32_t instance(rc::Cpu&, Graphsy self);
+uint32_t place_window(rc::Cpu& c, Graphsy self, int32_t x, int32_t y, int32_t width, int32_t height);
+int32_t pointer(rc::Cpu& c, Graphsy self, civ3::gaddr<int32_t> x, civ3::gaddr<int32_t> y);
+uint32_t invalidate(rc::Cpu& c, Graphsy self, Rect rect);
+uint32_t window_rect(rc::Cpu& c, Graphsy self, Rect rect);
+uint32_t set_mode(rc::Cpu& c, Graphsy self, int32_t width, int32_t height, int32_t bits);
+uint32_t set_mode_refresh(rc::Cpu& c, Graphsy self, int32_t width, int32_t height, int32_t bits, uint32_t keep,
+                          int32_t wanted);
+uint32_t keep_mode(rc::Cpu& c, Graphsy self, int32_t width, int32_t height, int32_t bits, uint32_t keep);
+GrowingArray modes(rc::Cpu& c, Graphsy);
+uint32_t change_mode(rc::Cpu& c, Graphsy self, int32_t index);
+uint32_t switch_mode(rc::Cpu& c, Graphsy self, uint32_t width, uint32_t height);
+uint32_t restore_mode(rc::Cpu& c, Graphsy self);
+Font new_font(rc::Cpu& c, Graphsy, FontHolder holder);
+Palette new_palette(rc::Cpu& c, Graphsy, PaletteHolder holder);
+Surface new_surface(rc::Cpu& c, Graphsy, EngineSurface holder, uint32_t);
+Sprite new_sprite(rc::Cpu& c, Graphsy, civ3::gaddr<uint32_t> holder, uint32_t);
+void delete_graphics_object(rc::Cpu& c, Graphsy, Object object);
+uint32_t present(rc::Cpu& c, Graphsy self, Rect rect);
+int32_t width(rc::Cpu&, Graphsy self);
+int32_t height(rc::Cpu&, Graphsy self);
+int32_t bits(rc::Cpu&, Graphsy self);
+uint32_t unimplemented_4(rc::Cpu&, civ3::gaddr<void>, uint32_t, uint32_t, uint32_t, uint32_t);
+void ignored_1(rc::Cpu&, civ3::gaddr<void>, uint32_t);
+uint32_t is_rgb565(rc::Cpu&, civ3::gaddr<void>);
+uint32_t fonts_begin(rc::Cpu& c, Graphsy);
+uint32_t close_measuring_dc(rc::Cpu& c);
+uint32_t fonts_end(rc::Cpu& c, Graphsy);
+uint32_t set_palette(rc::Cpu& c, Graphsy, PaletteHolder first, PaletteHolder second);
+uint32_t release_palette(rc::Cpu& c, Graphsy);
+uint32_t set_global_palette(rc::Cpu& c, PaletteHolder first, PaletteHolder second);
+uint32_t release_global_palette(rc::Cpu& c);
+}
+
+JGL_NATIVE(cdecl, jgl::graphsy::get_object, get_graphsy_object_ptr);
+JGL_NATIVE(thiscall, jgl::graphsy::construct, graphsy_construct);
+JGL_NATIVE(thiscall, jgl::graphsy::clear_copy_data, copy_data_callback_clear);
+JGL_NATIVE(thiscall, jgl::graphsy::destruct, graphsy_destruct);
+JGL_NATIVE(thiscall, jgl::graphsy::delete_object, graphsy_delete);
+JGL_NATIVE(thiscall, jgl::graphsy::release, graphsy_release);
+JGL_NATIVE(thiscall, jgl::graphsy::init, graphsy_init);
+JGL_NATIVE(thiscall, jgl::graphsy::shutdown, graphsy_shutdown);
+JGL_NATIVE(thiscall, jgl::graphsy::show, graphsy_show);
+JGL_NATIVE(thiscall, jgl::graphsy::window, graphsy_window);
+JGL_NATIVE(thiscall, jgl::graphsy::instance, graphsy_instance);
+JGL_NATIVE(thiscall, jgl::graphsy::place_window, graphsy_place_window);
+JGL_NATIVE(thiscall, jgl::graphsy::pointer, graphsy_pointer);
+JGL_NATIVE(thiscall, jgl::graphsy::invalidate, graphsy_invalidate);
+JGL_NATIVE(thiscall, jgl::graphsy::window_rect, graphsy_window_rect);
+JGL_NATIVE(thiscall, jgl::graphsy::set_mode, graphsy_set_mode);
+JGL_NATIVE(thiscall, jgl::graphsy::set_mode_refresh, graphsy_set_mode_refresh);
+JGL_NATIVE(thiscall, jgl::graphsy::keep_mode, graphsy_keep_mode);
+JGL_NATIVE(thiscall, jgl::graphsy::modes, graphsy_modes);
+JGL_NATIVE(thiscall, jgl::graphsy::change_mode, graphsy_change_mode);
+JGL_NATIVE(thiscall, jgl::graphsy::switch_mode, graphsy_switch_mode);
+JGL_NATIVE(thiscall, jgl::graphsy::restore_mode, graphsy_restore_mode);
+JGL_NATIVE(thiscall, jgl::graphsy::new_font, graphsy_new_font);
+JGL_NATIVE(thiscall, jgl::graphsy::new_palette, graphsy_new_palette);
+JGL_NATIVE(thiscall, jgl::graphsy::new_surface, graphsy_new_surface);
+JGL_NATIVE(thiscall, jgl::graphsy::new_sprite, graphsy_new_sprite);
+JGL_NATIVE(thiscall, jgl::graphsy::delete_graphics_object, graphsy_delete_object);
+JGL_NATIVE(thiscall, jgl::graphsy::present, graphsy_present);
+JGL_NATIVE(thiscall, jgl::graphsy::width, graphsy_width);
+JGL_NATIVE(thiscall, jgl::graphsy::height, graphsy_height);
+JGL_NATIVE(thiscall, jgl::graphsy::bits, graphsy_bits);
+JGL_NATIVE(thiscall, jgl::graphsy::unimplemented_4, unimplemented_4);
+JGL_NATIVE(thiscall, jgl::graphsy::ignored_1, ignored_1);
+JGL_NATIVE(thiscall, jgl::graphsy::is_rgb565, is_rgb565);
+JGL_NATIVE(thiscall, jgl::graphsy::fonts_begin, graphsy_fonts_begin);
+JGL_NATIVE(cdecl, jgl::graphsy::close_measuring_dc, measuring_dc_close);
+JGL_NATIVE(thiscall, jgl::graphsy::fonts_end, graphsy_fonts_end);
+JGL_NATIVE(thiscall, jgl::graphsy::set_palette, graphsy_set_palette);
+JGL_NATIVE(thiscall, jgl::graphsy::release_palette, graphsy_release_palette);
+JGL_NATIVE(cdecl, jgl::graphsy::set_global_palette, global_palette_set);
+JGL_NATIVE(cdecl, jgl::graphsy::release_global_palette, global_palette_release);
 
 namespace {
 
-using jgl::Graphsy;
+using jgl::Rect;
 
-uint32_t rd(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
+JGL_STRING(window_class_name, "JackalClass");
+using CopyDataCallback = civ3::Code<void(uint32_t, civ3::gaddr<const void>)>;
+JGL_GLOBAL(copy_data_callback, copy_data_callback, CopyDataCallback);
 
-uint32_t virtual_call(rc::Cpu& c, uint32_t self, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
-	return civ3::call_virtual(c, self, slot, args);
-}
-
-platform::Rect read_rect(const rc::Cpu& c, uint32_t at) {
-	const jgl::Rect r(c, at);
+platform::Rect read_rect(Rect r) {
 	return {r.left(), r.top(), r.right(), r.bottom()};
 }
+
+// LOGPALETTE as CreatePalette reads it (0x1003d220).
+struct LogPaletteLayout {
+	uint16_t version;
+	uint16_t count;
+	civ3::embed<jgl::PaletteEntry> entries[256];
+};
+static_assert(offsetof(LogPaletteLayout, entries) == 4);
+struct LogPalette : civ3::View<LogPalette, LogPaletteLayout> {
+	using View::View;
+	CIV3_FIELDS(version, count, entries)
+};
 
 // The class and window styles of the window: its own DC, double clicks, and
 // redrawn whole when sized (CS_OWNDC, CS_DBLCLKS, CS_HREDRAW, CS_VREDRAW); a
@@ -61,9 +144,6 @@ constexpr int32_t screen_bits = 8;
 // Init's and Shutdown's failures, and the display slots'.
 constexpr uint32_t failed = 1, mode_failed = 2, bad_index = 3;
 
-// The objects that slots 0x74 to 0x80 make, and their sizes.
-constexpr uint32_t font_size = 0x24, palette_size = 0x820, surface_size = 0x4d4, sprite_size = 0x50;
-
 // How far below their entries the display slots' records are (one DEVMODEA,
 // as their originals' frames have it), which their calls go below.
 constexpr uint32_t frame_depth = 0xa0;
@@ -75,89 +155,82 @@ constexpr int32_t highest_frequency = 75;
 
 // The export (0x1003b290): the library object, made once, which both globals
 // hold.
-JGL_CDECL(get_graphsy_object_ptr) {
-	const uint32_t memory = civ3::call(c, jgl_crt_operator_new, {sizeof(jgl::GraphsyLayout)});
-	const uint32_t object = memory ? civ3::call_method(c, jgl_graphsy_construct, memory) : 0;
-	rc::wr32(c.mem, jgl::globals::graphsy_owned, object);
-	rc::wr32(c.mem, jgl::globals::graphsy, object);
+jgl::Graphsy jgl::graphsy::get_object(rc::Cpu& c) {
+	const Graphsy memory(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(GraphsyLayout)).addr);
+	const Graphsy object = memory ? civ3::direct<construct>(c, memory) : memory;
+	owned_graphsy(c) = object;
+	graphsy_object(c) = object;
 	return object;
 }
 
 // The constructor (0x1003b2e0): no window and no screen yet, and no
 // copy-data callback. +0x13c it leaves.
-JGL_THISCALL(graphsy_construct, 0) {
-	const Graphsy g(c, c.ecx);
-	g.vtable() = jgl::globals::graphsy_base_vtable;
-	civ3::call_method(c, jgl_copy_data_callback_clear, g.addr + 4);
-	g.width() = 0;
-	g.height() = 0;
-	g.bits() = 0;
-	g.window_dc() = 0;
-	g.instance() = 0;
-	g.window() = 0;
-	g.screen() = 0;
-	g.vtable() = jgl::globals::graphsy_vtable;
-	return g.addr;
+jgl::Graphsy jgl::graphsy::construct(rc::Cpu& c, Graphsy self) {
+	self.vtable() = JGL_VTABLE(graphsy_base_vtable);
+	civ3::direct<jgl::graphsy::clear_copy_data>(c, self.desktop_mode().addr);
+	self.width() = 0;
+	self.height() = 0;
+	self.bits() = 0;
+	self.window_dc() = 0;
+	self.instance() = 0;
+	self.window() = 0;
+	self.screen() = nullptr;
+	self.vtable() = JGL_VTABLE(graphsy_vtable);
+	return self;
 }
 
 // The constructor of its member at +0x04 (0x1003c720): the window's
 // copy-data callback (WM_COPYDATA's, which slot 0x154 sets) cleared.
-JGL_THISCALL(copy_data_callback_clear, 0) {
-	rc::wr32(c.mem, jgl::globals::copy_data_callback, 0);
-	return c.ecx;
+civ3::gaddr<void> jgl::graphsy::clear_copy_data(rc::Cpu& c, civ3::gaddr<void> self) {
+	copy_data_callback(c) = nullptr;
+	return self;
 }
 
 // The destructor (0x1003b380) and slot 0x00, which frees it for bit 0 of
 // `flags` (0x1003b360).
-JGL_THISCALL(graphsy_destruct, 0) {
-	rc::wr32(c.mem, c.ecx, jgl::globals::graphsy_base_vtable);
-	return c.eax;
+void jgl::graphsy::destruct(rc::Cpu&, Graphsy self) {
+	self.vtable() = JGL_VTABLE(graphsy_base_vtable);
 }
 
-JGL_THISCALL(graphsy_delete, 1) {
-	const uint32_t self = c.ecx;
-	civ3::call_method(c, jgl_graphsy_destruct, self);
-	if (A(0) & 1) civ3::call(c, jgl_crt_operator_delete, {self});
+jgl::Graphsy jgl::graphsy::delete_object(rc::Cpu& c, Graphsy self, uint32_t flags) {
+	civ3::direct<jgl::graphsy::destruct>(c, self);
+	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, self.addr);
 	return self;
 }
 
 // Slot 0x0c, Release (0x1003b2c0): every jgl object still made deleted, then
 // the library object.
-JGL_THISCALL(graphsy_release, 0) {
-	civ3::call(c, jgl_object_list_delete_all);
-	if (const uint32_t g = rd(c, jgl::globals::graphsy_owned)) virtual_call(c, g, jgl::graphsy_slot::release, {1});
-	return c.eax;
+void jgl::graphsy::release(rc::Cpu& c, Graphsy) {
+	civ3::direct<jgl::object::list_delete_all>(c);
+	if (const Graphsy g = *owned_graphsy(c)) g.delete_object(c, 1);
 }
 
 // Slot 0x04, Init (0x1003b400): the window, of the exe's event sink, titled
 // `title`, with the icon `icon` of the exe's resources; then the exe's screen
 // surface made its size. 0, or 1 where the window was not made.
-JGL_THISCALL(graphsy_init, 4) {
-	const Graphsy g(c, c.ecx);
-	const uint32_t sink = A(0), title = A(1), screen = A(2), icon = A(3) & 0xffff;
-	g.instance() = platform::module::game(c);
-	rc::wr32(c.mem, jgl::globals::event_sink, sink);
-	g.screen() = screen;
+uint32_t jgl::graphsy::init(rc::Cpu& c, Graphsy self, EventSink sink, civ3::gaddr<const char> title,
+                            EngineSurface screen, uint32_t icon) {
+	self.instance() = platform::module::game(c);
+	event_sink(c) = sink;
+	self.screen() = screen;
 	platform::window::Spec spec;
-	spec.class_name = jgl::globals::window_class_name;
+	spec.class_name = window_class_name.ptr().addr;
 	spec.class_style = class_style;
-	spec.procedure = jgl::entries::graphsy_window_procedure;
-	spec.instance = g.instance();
-	spec.icon = icon;
-	spec.title = title;
+	spec.procedure = civ3::code_of<&jgl::window::procedure>().addr;
+	spec.instance = self.instance();
+	spec.icon = icon & 0xffff;
+	spec.title = title.addr;
 	spec.style = window_style;
 	spec.ex_style = window_ex_style;
 	const platform::window::Opened opened = platform::window::open(c, spec);
 	if (!opened.registered) return failed;
-	g.window() = opened.window;
+	self.window() = opened.window;
 	if (!opened.window) return failed;
-	g.width() = opened.width;
-	g.height() = opened.height;
-	g.bits() = screen_bits;
-	g.window_dc() = opened.dc;
-	virtual_call(c, screen, jgl::screen_slot::make,
-	             {static_cast<uint32_t>(g.width().get()), static_cast<uint32_t>(g.height().get()),
-	              static_cast<uint32_t>(g.bits().get()), 1});
+	self.width() = opened.width;
+	self.height() = opened.height;
+	self.bits() = screen_bits;
+	self.window_dc() = opened.dc;
+	screen.make(c, self.width(), self.height(), self.bits(), 1);
 	return 0;
 }
 
@@ -169,65 +242,62 @@ JGL_THISCALL(graphsy_init, 4) {
 // slot 0x60's kept mode), +0x04 holds what jgl's debug heap filled it with
 // (0xcd), which declares no DEVMODEA's size, and the display takes the
 // desktop's mode back for that too.
-JGL_THISCALL(graphsy_shutdown, 0) {
-	const Graphsy g(c, c.ecx);
-	platform::display::change(c, g.desktop_mode().addr, 0);
-	if (g.window()) {
-		platform::window::destroy(c, g.window());
-		g.window() = 0;
+uint32_t jgl::graphsy::shutdown(rc::Cpu& c, Graphsy self) {
+	platform::display::change(c, self.desktop_mode().addr, 0);
+	if (self.window()) {
+		platform::window::destroy(c, self.window());
+		self.window() = 0;
 	}
-	if (const uint32_t screen = g.screen()) {
-		virtual_call(c, screen, jgl::screen_slot::release);
-		g.screen() = 0;
+	if (const EngineSurface screen = *self.screen()) {
+		screen.release(c);
+		self.screen() = nullptr;
 	}
-	const bool forgotten = platform::window::unregister(c, jgl::globals::window_class_name, g.instance());
-	g.instance() = 0;
+	const bool forgotten = platform::window::unregister(c, window_class_name.ptr().addr, self.instance());
+	self.instance() = 0;
 	return forgotten ? 1 : 0;
 }
 
 // Slot 0x10 (0x1003bea0): the window shown; whether it was.
-JGL_THISCALL(graphsy_show, 0) {
-	return platform::window::show(c, Graphsy(c, c.ecx).window(), platform::window::Show::normal) ? 1 : 0;
+uint32_t jgl::graphsy::show(rc::Cpu& c, Graphsy self) {
+	return platform::window::show(c, self.window(), platform::window::Show::normal) ? 1 : 0;
 }
 
 // Slots 0x20 and 0x24 (0x1003be80, 0x1003be90): the window, and the exe's
 // module.
-JGL_THISCALL(graphsy_window, 0) { return Graphsy(c, c.ecx).window(); }
-JGL_THISCALL(graphsy_instance, 0) { return Graphsy(c, c.ecx).instance(); }
+uint32_t jgl::graphsy::window(rc::Cpu&, Graphsy self) { return self.window(); }
+uint32_t jgl::graphsy::instance(rc::Cpu&, Graphsy self) { return self.instance(); }
 
 // Slot 0x28 (0x1003bc10): the window moved to (x, y) and sized.
-JGL_THISCALL(graphsy_place_window, 4) {
-	const int32_t x = static_cast<int32_t>(A(0)), y = static_cast<int32_t>(A(1));
-	const int32_t width = static_cast<int32_t>(A(2)), height = static_cast<int32_t>(A(3));
-	return platform::window::place(c, Graphsy(c, c.ecx).window(), x, y, width, height, 0) ? 1 : 0;
+uint32_t jgl::graphsy::place_window(rc::Cpu& c, Graphsy self, int32_t x, int32_t y, int32_t width, int32_t height) {
+	return platform::window::place(c, self.window(), x, y, width, height, 0) ? 1 : 0;
 }
 
 // Slot 0x2c (0x1003bbd0): the pointer in the window's coordinates, written
 // to `x` and `y`; the original leaves y in eax.
-JGL_THISCALL(graphsy_pointer, 2) {
-	const platform::window::Point p = platform::window::pointer(c, Graphsy(c, c.ecx).window());
-	rc::wr32(c.mem, A(0), static_cast<uint32_t>(p.x));
-	rc::wr32(c.mem, A(1), static_cast<uint32_t>(p.y));
-	return static_cast<uint32_t>(p.y);
+int32_t jgl::graphsy::pointer(rc::Cpu& c, Graphsy self, civ3::gaddr<int32_t> x, civ3::gaddr<int32_t> y) {
+	const platform::window::Point p = platform::window::pointer(c, self.window());
+	civ3::deref(c, x) = p.x;
+	civ3::deref(c, y) = p.y;
+	return p.y;
 }
 
 // Slot 0x30 (0x1003bbb0): the RECT of the window (all of it for null) to be
 // painted, not erased.
-JGL_THISCALL(graphsy_invalidate, 1) {
-	return platform::window::invalidate(c, Graphsy(c, c.ecx).window(), A(0), false) ? 1 : 0;
+uint32_t jgl::graphsy::invalidate(rc::Cpu& c, Graphsy self, Rect rect) {
+	return platform::window::invalidate(c, self.window(), rect.addr, false) ? 1 : 0;
 }
 
 // Slot 0x38 (0x1003bb70): the window's rectangle in screen coordinates,
 // written to `rect`; 0 for no window.
-JGL_THISCALL(graphsy_window_rect, 1) { return platform::window::frame(c, Graphsy(c, c.ecx).window(), A(0)) ? 1 : 0; }
+uint32_t jgl::graphsy::window_rect(rc::Cpu& c, Graphsy self, Rect rect) {
+	return platform::window::frame(c, self.window(), rect.addr) ? 1 : 0;
+}
 
 // Slot 0x58 (0x1003b870): the display in the listed mode of the size and
 // bits with the highest refresh rate, but the first one found where a
 // higher one is above 75 Hz; 1 where none is listed.
-JGL_THISCALL(graphsy_set_mode, 3) {
-	const uint32_t self = c.ecx;
-	const int32_t width = static_cast<int32_t>(A(0)), height = static_cast<int32_t>(A(1)), bits = static_cast<int32_t>(A(2));
-	const jgl::GrowingArray list(c, virtual_call(c, self, jgl::graphsy_slot::modes));
+uint32_t jgl::graphsy::set_mode(rc::Cpu& c, Graphsy self, int32_t width, int32_t height, int32_t bits) {
+	const GrowingArray list = self.modes(c);
 	int32_t best = -1, best_frequency = -1;
 	for (int32_t i = 0, n = list.count(); i < n; ++i) {
 		const jgl::Mode m = jgl::mode_at(list, static_cast<uint32_t>(i));
@@ -239,18 +309,16 @@ JGL_THISCALL(graphsy_set_mode, 3) {
 		best = i;
 	}
 	if (best < 0) return failed;
-	return virtual_call(c, self, jgl::graphsy_slot::change_mode, {static_cast<uint32_t>(best)});
+	return self.change_mode(c, best);
 }
 
 // Slot 0x5c (0x1003b900): where `keep`, slot 0x60's; else the display in the
 // listed mode of the size and bits at the refresh rate, or the highest one
 // listed where that is not; 1 where none is listed.
-JGL_THISCALL(graphsy_set_mode_refresh, 5) {
-	const uint32_t self = c.ecx;
-	if (A(3) & 0xff) return virtual_call(c, self, jgl::graphsy_slot::keep_mode, {A(0), A(1), A(2), A(3)});
-	const int32_t width = static_cast<int32_t>(A(0)), height = static_cast<int32_t>(A(1)), bits = static_cast<int32_t>(A(2));
-	const int32_t wanted = static_cast<int32_t>(A(4));
-	const jgl::GrowingArray list(c, virtual_call(c, self, jgl::graphsy_slot::modes));
+uint32_t jgl::graphsy::set_mode_refresh(rc::Cpu& c, Graphsy self, int32_t width, int32_t height, int32_t bits,
+                                        uint32_t keep, int32_t wanted) {
+	if (keep & 0xff) return self.keep_mode(c, width, height, bits, keep);
+	const GrowingArray list = self.modes(c);
 	int32_t best = -1, best_frequency = -1;
 	for (int32_t i = 0, n = list.count(); i < n; ++i) {
 		const jgl::Mode m = jgl::mode_at(list, static_cast<uint32_t>(i));
@@ -265,20 +333,19 @@ JGL_THISCALL(graphsy_set_mode_refresh, 5) {
 		best = i;
 	}
 	if (best < 0) return failed;
-	return virtual_call(c, self, jgl::graphsy_slot::change_mode, {static_cast<uint32_t>(best)});
+	return self.change_mode(c, best);
 }
 
 // Slot 0x60 (0x1003b810): where `keep`, the display kept as it is and the
 // screen surface made of the size and bits given; else slot 0x58's mode of
 // the size, at the screen's bits.
-JGL_THISCALL(graphsy_keep_mode, 4) {
-	const Graphsy g(c, c.ecx);
-	if (!(A(3) & 0xff))
-		return virtual_call(c, g.addr, jgl::graphsy_slot::set_mode, {A(0), A(1), static_cast<uint32_t>(g.bits().get())});
-	g.width() = static_cast<int32_t>(A(0));
-	g.height() = static_cast<int32_t>(A(1));
-	g.bits() = static_cast<int32_t>(A(2));
-	return virtual_call(c, g.screen(), jgl::screen_slot::make, {A(0), A(1), A(2), 1});
+uint32_t jgl::graphsy::keep_mode(rc::Cpu& c, Graphsy self, int32_t width, int32_t height, int32_t bits, uint32_t keep) {
+	if (!(keep & 0xff))
+		return self.set_mode(c, width, height, self.bits());
+	self.width() = width;
+	self.height() = height;
+	self.bits() = bits;
+	return self.screen()->make(c, width, height, bits, 1);
 }
 
 // Appends an element of `size` bytes to the array, which grows by its growth
@@ -293,12 +360,12 @@ uint32_t append(rc::Cpu& c, const jgl::GrowingArray& a, uint32_t size, uint32_t 
 	}
 	const int32_t growth = a.growth();
 	const uint32_t grown =
-		civ3::call_at(c, depth, jgl_crt_operator_new, {static_cast<uint32_t>(growth + a.capacity()) * size});
+		civ3::direct_at<jgl::crt::operator_new>(c, depth, static_cast<uint32_t>(growth + a.capacity()) * size).addr;
 	a.capacity() = a.capacity() + growth;
 	const uint32_t old = a.elements().get();
-	if (old) civ3::copy_forward(c, grown, old, static_cast<uint32_t>(count) * size);
+	if (old) civ3::Bytes(c, grown).copy_forward(c, civ3::Bytes(c, old), static_cast<uint32_t>(count) * size);
 	a.count() = count + 1;
-	civ3::call_at(c, depth, jgl_crt_operator_delete, {old});
+	civ3::direct_at<jgl::crt::operator_delete>(c, depth, old);
 	a.elements().set(grown);
 	return grown + static_cast<uint32_t>(count) * size;
 }
@@ -306,30 +373,28 @@ uint32_t append(rc::Cpu& c, const jgl::GrowingArray& a, uint32_t size, uint32_t 
 // Slot 0x68 (0x1003b560): the display's modes listed afresh, each with its
 // DEVMODEA record, of the size jgl declares, as the display describes it:
 // the list of the modes.
-JGL_THISCALL(graphsy_modes, 0) {
+jgl::GrowingArray jgl::graphsy::modes(rc::Cpu& c, Graphsy) {
 	// The record each mode is described in, where the original's frame has
 	// it, which the calls go below.
 	constexpr uint32_t record_depth = 0x128, call_depth = 0x150;
-	const uint32_t entry = c.esp;
-	const jgl::DevMode record(c, entry - record_depth);
-	c.esp = entry - call_depth;
+	const DevMode record = civ3::Frame(c).local<DevMode>(record_depth);
 	record.size() = jgl::devmode_size;
 	record.fields() = 0;
 	record.driver_extra() = 0;
-	const jgl::GrowingArray modes(c, jgl::globals::display_modes), records(c, jgl::globals::display_mode_records);
+	const GrowingArray modes = the_display_modes(c), records = the_display_mode_records(c);
 	modes.count() = 0;
 	records.count() = 0;
-	for (uint32_t i = 0; platform::display::describe(c, i, record.addr); ++i) {
-		const jgl::Mode mode(c, append(c, modes, sizeof(jgl::ModeLayout), 0));
+	for (uint32_t i = 0; civ3::platform_at<platform::display::describe>(c, call_depth, i, record.addr); ++i) {
+		const jgl::Mode mode(c, append(c, modes, sizeof(ModeLayout), call_depth));
 		mode.width() = static_cast<int32_t>(record.width().get());
 		mode.height() = static_cast<int32_t>(record.height().get());
 		mode.width_again() = static_cast<int32_t>(record.width().get());
 		mode.bits() = static_cast<int32_t>(record.bits().get());
 		mode.frequency() = static_cast<int32_t>(record.frequency().get());
-		civ3::copy_forward(c, append(c, records, jgl::devmode_size, 0), record.addr, jgl::devmode_size);
+		const civ3::Bytes target(c, append(c, records, devmode_size, call_depth));
+		target.copy_forward(c, civ3::Bytes(c, record.addr), devmode_size);
 	}
-	c.esp = entry;
-	return jgl::globals::display_modes;
+	return modes;
 }
 
 // Slot 0x64 (0x1003b9e0): the display's mode saved at +0x04, then the display
@@ -337,28 +402,23 @@ JGL_THISCALL(graphsy_modes, 0) {
 // surface made its size: the surface's result, 3 for an index past the
 // list, 2 where the display has no such mode. The change is of a copy of the
 // listed record, where the original's frame has it, that declares its size.
-JGL_THISCALL(graphsy_change_mode, 1) {
-	const Graphsy g(c, c.ecx);
-	const int32_t index = static_cast<int32_t>(A(0));
-	platform::display::describe(c, platform::display::current_mode, g.desktop_mode().addr);
-	const jgl::GrowingArray records(c, jgl::globals::display_mode_records);
+uint32_t jgl::graphsy::change_mode(rc::Cpu& c, Graphsy self, int32_t index) {
+	platform::display::describe(c, platform::display::current_mode, self.desktop_mode().addr);
+	const GrowingArray records = the_display_mode_records(c);
 	if (index >= records.count()) return bad_index;
-	const uint32_t entry = c.esp;
-	const jgl::DevMode change(c, entry - jgl::devmode_size);
-	civ3::copy_forward(c, change.addr, records.elements().get() + static_cast<uint32_t>(index) * jgl::devmode_size,
-	                   jgl::devmode_size);
+	const DevMode change = civ3::Frame(c).local<DevMode>(devmode_size);
+	const civ3::Bytes saved = civ3::Bytes(records.elements()) + static_cast<uint32_t>(index) * devmode_size;
+	civ3::Bytes(c, change.addr).copy_forward(c, saved, devmode_size);
 	change.size() = jgl::devmode_size;
 	change.fields() = jgl::devmode_field::bits | jgl::devmode_field::width | jgl::devmode_field::height |
 	                  jgl::devmode_field::frequency;
-	c.esp = entry - frame_depth;
-	const int32_t changed = platform::display::change(c, change.addr, jgl::change_for_run);
-	c.esp = entry;
+	const int32_t changed = civ3::platform_at<platform::display::change>(c, frame_depth, change.addr, change_for_run);
 	if (changed) return mode_failed;
 	const uint32_t width = change.width(), height = change.height(), bits = change.bits();
-	g.width() = static_cast<int32_t>(width);
-	g.height() = static_cast<int32_t>(height);
-	g.bits() = static_cast<int32_t>(bits);
-	return virtual_call(c, g.screen(), jgl::screen_slot::make, {width, height, bits, 1});
+	self.width() = width;
+	self.height() = height;
+	self.bits() = bits;
+	return self.screen()->make(c, width, height, bits, 1);
 }
 
 // Slot 0x6c (0x1003bc40): the display's mode saved at +0x98, then the
@@ -366,137 +426,131 @@ JGL_THISCALL(graphsy_change_mode, 1) {
 // such mode. The change is of a copy of the saved record, where the
 // original's frame has it, with the size, DM_BITSPERPEL, DM_PELSWIDTH and
 // DM_PELSHEIGHT.
-JGL_THISCALL(graphsy_switch_mode, 2) {
-	const Graphsy g(c, c.ecx);
-	const uint32_t width = A(0), height = A(1), entry = c.esp;
-	platform::display::describe(c, platform::display::current_mode, g.saved_mode().addr);
-	const jgl::DevMode change(c, entry - jgl::devmode_size);
-	civ3::copy_forward(c, change.addr, g.saved_mode().addr, jgl::devmode_size);
+uint32_t jgl::graphsy::switch_mode(rc::Cpu& c, Graphsy self, uint32_t width, uint32_t height) {
+	platform::display::describe(c, platform::display::current_mode, self.saved_mode().addr);
+	const DevMode change = civ3::Frame(c).local<DevMode>(devmode_size);
+	civ3::Bytes(c, change.addr).copy_forward(c, civ3::Bytes(c, self.saved_mode().addr), devmode_size);
 	change.width() = width;
 	change.height() = height;
 	change.fields() = jgl::devmode_field::bits | jgl::devmode_field::width | jgl::devmode_field::height;
-	c.esp = entry - frame_depth;
-	const int32_t changed = platform::display::change(c, change.addr, jgl::change_for_run);
-	c.esp = entry;
+	const int32_t changed = civ3::platform_at<platform::display::change>(c, frame_depth, change.addr, change_for_run);
 	return changed ? mode_failed : 0;
 }
 
 // Slot 0x70 (0x1003bcb0): the mode saved at +0x98 back: 0, or 2.
-JGL_THISCALL(graphsy_restore_mode, 0) {
-	return platform::display::change(c, Graphsy(c, c.ecx).saved_mode().addr, jgl::change_for_run) ? mode_failed : 0;
+uint32_t jgl::graphsy::restore_mode(rc::Cpu& c, Graphsy self) {
+	return platform::display::change(c, self.saved_mode().addr, jgl::change_for_run) ? mode_failed : 0;
 }
 
 // Slots 0x74 to 0x80 (0x1003bf20, 0x1003bf80, 0x1003bff0, 0x1003c060): a
 // new font, palette, surface or sprite of `holder`, or null where the heap
 // has no room. The surface's and the sprite's second argument nothing reads.
-JGL_THISCALL(graphsy_new_font, 1) {
-	const uint32_t memory = civ3::call(c, jgl_crt_operator_new, {font_size});
-	return memory ? civ3::call_method(c, jgl_font_object_construct, memory, {A(0)}) : 0;
+jgl::Font jgl::graphsy::new_font(rc::Cpu& c, Graphsy, FontHolder holder) {
+	const Font memory(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(FontLayout)).addr);
+	return memory ? civ3::direct<jgl::font::construct>(c, memory, holder) : memory;
 }
 
-JGL_THISCALL(graphsy_new_palette, 1) {
-	const uint32_t memory = civ3::call(c, jgl_crt_operator_new, {palette_size});
-	return memory ? civ3::call_method(c, jgl_palette_object_construct, memory, {A(0)}) : 0;
+jgl::Palette jgl::graphsy::new_palette(rc::Cpu& c, Graphsy, PaletteHolder holder) {
+	const Palette memory(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(PaletteLayout)).addr);
+	return memory ? civ3::direct<jgl::palette::construct>(c, memory, holder) : memory;
 }
 
-JGL_THISCALL(graphsy_new_surface, 2) {
-	const uint32_t memory = civ3::call(c, jgl_crt_operator_new, {surface_size});
-	return memory ? civ3::call_method(c, jgl_jgl_surface_construct, memory, {A(0)}) : 0;
+jgl::Surface jgl::graphsy::new_surface(rc::Cpu& c, Graphsy, EngineSurface holder, uint32_t) {
+	const Surface memory(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(SurfaceLayout)).addr);
+	return memory ? civ3::direct<jgl::surface::construct>(c, memory, holder) : memory;
 }
 
-JGL_THISCALL(graphsy_new_sprite, 2) {
-	const uint32_t memory = civ3::call(c, jgl_crt_operator_new, {sprite_size});
-	return memory ? civ3::call_method(c, jgl_sprite_object_construct, memory, {A(0)}) : 0;
+jgl::Sprite jgl::graphsy::new_sprite(rc::Cpu& c, Graphsy, civ3::gaddr<uint32_t> holder, uint32_t) {
+	const Sprite memory(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(SpriteLayout)).addr);
+	return memory ? civ3::direct<jgl::sprite::construct>(c, memory, holder) : memory;
 }
 
 // Slots 0x88 to 0x94 (0x1003c0c0): the object deleted, through its slot
 // 0x00, to which the original jumps with its argument slot made 1; eax as
 // the caller left it for null.
-JGL_THISCALL(graphsy_delete_object, 1) {
-	const uint32_t object = A(0);
-	if (!object) return c.eax;
-	rc::wr32(c.mem, c.esp + 4, 1);
-	return virtual_call(c, object, 0, {1});
+void jgl::graphsy::delete_graphics_object(rc::Cpu& c, Graphsy, Object object) {
+	if (!object) return;
+	civ3::Frame(c).arg<uint32_t>(0) = 1;
+	object.delete_object(c, 1);
 }
 
 // Slot 0xa4, Present (0x1003baa0): the screen surface copied to the window,
 // all of it for a null `rect`, else where `rect` meets its bounds, in the
 // global palette. Each copy to the window pays its modelled cost
 // (platform::window::present).
-JGL_THISCALL(graphsy_present, 1) {
-	const Graphsy g(c, c.ecx);
-	const uint32_t surface = rd(c, g.screen() + 4);
-	const uint32_t source = virtual_call(c, surface, jgl::present_slot::hold_dc);
-	virtual_call(c, surface, jgl::present_slot::set_palette, {rd(c, rd(c, jgl::globals::global_palette_holder) + 4)});
-	if (const uint32_t rect = A(0)) {
-		const platform::Rect bounds = read_rect(c, virtual_call(c, surface, jgl::present_slot::bounds));
-		const platform::Rect area = read_rect(c, rect).intersect(bounds);
-		if (!area.empty()) platform::window::present(c, g.window_dc(), area, source, area.left, area.top);
+uint32_t jgl::graphsy::present(rc::Cpu& c, Graphsy self, Rect rect) {
+	const Surface surface = *self.screen()->surface();
+	const uint32_t source = surface.hold_dc(c);
+	surface.set_palette(c, *global_palette_holder(c)->palette());
+	if (rect) {
+		const platform::Rect bounds = read_rect(surface.bounds_rect(c));
+		const platform::Rect area = read_rect(rect).intersect(bounds);
+		if (!area.empty()) platform::window::present(c, self.window_dc(), area, source, area.left, area.top);
 	} else {
 		// Its height from one call of the bounds' slot and its width from a
 		// second, as the original's.
-		const jgl::Rect first(c, virtual_call(c, surface, jgl::present_slot::bounds));
-		const jgl::Rect second(c, virtual_call(c, surface, jgl::present_slot::bounds));
+		const Rect first = surface.bounds_rect(c);
+		const Rect second = surface.bounds_rect(c);
 		const int32_t width = second.right() - second.left(), height = first.bottom() - first.top();
-		platform::window::present(c, g.window_dc(), {0, 0, width, height}, source, 0, 0);
+		platform::window::present(c, self.window_dc(), {0, 0, width, height}, source, 0, 0);
 	}
-	virtual_call(c, surface, jgl::present_slot::release_dc, {1});
+	surface.release_dc(c, 1);
 	return 0;
 }
 
 // Slots 0xa8 and 0xac (0x1003bee0, 0x1003bef0): the screen's width and
 // height.
-JGL_THISCALL(graphsy_width, 0) { return static_cast<uint32_t>(Graphsy(c, c.ecx).width().get()); }
-JGL_THISCALL(graphsy_height, 0) { return static_cast<uint32_t>(Graphsy(c, c.ecx).height().get()); }
+int32_t jgl::graphsy::width(rc::Cpu&, Graphsy self) { return self.width(); }
+int32_t jgl::graphsy::height(rc::Cpu&, Graphsy self) { return self.height(); }
 
 // Slot 0xb0 (0x1003bf00): the screen's bits, which the surface's create asks
 // for (0x10001868).
-JGL_THISCALL(graphsy_bits, 0) { return static_cast<uint32_t>(Graphsy(c, c.ecx).bits().get()); }
+int32_t jgl::graphsy::bits(rc::Cpu&, Graphsy self) { return self.bits(); }
 
 // The vtables' stubs that are called (#378 drops the others): 0x1003be40,
 // the surface's slots 0x88, 0x90, 0xa0 and 0xa4, which take four arguments
 // and return 0x18; and 0x1003be50, the sprite's slot 0x24 and the surface's
 // 0x30, which take one and leave eax as the caller had it.
-JGL_THISCALL(unimplemented_4, 4) {
-	static_cast<void>(c);
+uint32_t jgl::graphsy::unimplemented_4(rc::Cpu&, civ3::gaddr<void>, uint32_t, uint32_t, uint32_t, uint32_t) {
 	return 0x18;
 }
 
-JGL_THISCALL(ignored_1, 1) { return c.eax; }
+void jgl::graphsy::ignored_1(rc::Cpu&, civ3::gaddr<void>, uint32_t) {}
 
 // Slot 0xb4, IsRGB565 (0x1003bf10), and slot 0x48, and the slots of the
 // surface's and the library's base vtables that hold it: 0, as jgl.dll's 16-bit
 // surfaces are RGB555 (0x1000198c).
-JGL_THISCALL(is_rgb565, 0) {
-	static_cast<void>(c);
+uint32_t jgl::graphsy::is_rgb565(rc::Cpu&, civ3::gaddr<void>) {
 	return 0;
 }
 
 // Slot 0xb8 (0x1003c130): the fonts' measuring context (0x10070f34) made
 // afresh: 0, or 2 where none can be made.
-JGL_THISCALL(graphsy_fonts_begin, 0) {
-	civ3::call(c, jgl_measuring_dc_close);
+uint32_t jgl::graphsy::fonts_begin(rc::Cpu& c, Graphsy) {
+	civ3::direct<jgl::graphsy::close_measuring_dc>(c);
 	const uint32_t context = platform::text::open_context(c);
-	rc::wr32(c.mem, jgl::globals::measuring_dc, context);
+	measuring_dc(c) = context;
 	return context ? 0 : 2;
 }
 
 // Slot 0xbc (0x1003c140), and slot 0xb8 first (0x1003c680): the measuring
 // context closed, where there is one.
-JGL_CDECL(measuring_dc_close) {
-	const uint32_t context = rd(c, jgl::globals::measuring_dc);
+uint32_t jgl::graphsy::close_measuring_dc(rc::Cpu& c) {
+	const uint32_t context = measuring_dc(c);
 	if (!context) return 0;
 	const bool closed = platform::text::close_context(c, context);
-	rc::wr32(c.mem, jgl::globals::measuring_dc, 0);
+	measuring_dc(c) = 0;
 	return closed ? 1 : 0;
 }
 
-JGL_THISCALL(graphsy_fonts_end, 0) { return civ3::call(c, jgl_measuring_dc_close); }
+uint32_t jgl::graphsy::fonts_end(rc::Cpu& c, Graphsy) { return civ3::direct<jgl::graphsy::close_measuring_dc>(c); }
 
 // Slots 0xc0 and 0xc4 (0x1003c150, 0x1003c170): the global palette made of
 // the two palette holders, and deleted.
-JGL_THISCALL(graphsy_set_palette, 2) { return civ3::call(c, jgl_global_palette_set, {A(0), A(1)}); }
-JGL_THISCALL(graphsy_release_palette, 0) { return civ3::call(c, jgl_global_palette_release); }
+uint32_t jgl::graphsy::set_palette(rc::Cpu& c, Graphsy, PaletteHolder first, PaletteHolder second) {
+	return civ3::direct<jgl::graphsy::set_global_palette>(c, first, second);
+}
+uint32_t jgl::graphsy::release_palette(rc::Cpu& c, Graphsy) { return civ3::direct<jgl::graphsy::release_global_palette>(c); }
 
 // The global palette (0x1003d220) made afresh, of 256 entries: the Windows
 // system palette's first and last ten colours at either end, the eight and
@@ -507,20 +561,18 @@ JGL_THISCALL(graphsy_release_palette, 0) { return civ3::call(c, jgl_global_palet
 // Then the palettes of the two holders made (their slot 0x00), and kept: the
 // first's at +0x04 is the one a sprite or surface without its own draws in.
 // 0, 4 where the heap has no room, 1 where no palette can be made.
-JGL_CDECL(global_palette_set) {
-	const uint32_t first = A(0), second = A(1);
-	civ3::call(c, jgl_global_palette_release);
-	constexpr uint32_t entries = 256, logpalette_size = 4 + 4 * entries;
-	const uint32_t logpalette = civ3::call(c, jgl_crt_malloc, {logpalette_size});
+uint32_t jgl::graphsy::set_global_palette(rc::Cpu& c, PaletteHolder first, PaletteHolder second) {
+	civ3::direct<jgl::graphsy::release_global_palette>(c);
+	const LogPalette logpalette(c, civ3::direct<jgl::crt::malloc>(c, sizeof(LogPaletteLayout)).addr);
 	if (!logpalette) return 4;
-	rc::wr16(c.mem, logpalette, 0x300);
-	rc::wr16(c.mem, logpalette + 2, entries);
+	logpalette.version() = 0x300;
+	logpalette.count() = 256;
 	const auto entry = [&](uint32_t i, uint8_t red, uint8_t green, uint8_t blue, uint8_t flags) {
-		const uint32_t at = logpalette + 4 + 4 * i;
-		rc::wr8(c.mem, at, red);
-		rc::wr8(c.mem, at + 1, green);
-		rc::wr8(c.mem, at + 2, blue);
-		rc::wr8(c.mem, at + 3, flags);
+		const PaletteEntry colour = logpalette.entries()[i];
+		colour.red() = red;
+		colour.green() = green;
+		colour.blue() = blue;
+		colour.flags() = flags;
 	};
 	// The system colours are RGBQUADs (blue, green, red).
 	for (uint32_t k = 0; k < 10; ++k) {
@@ -529,27 +581,69 @@ JGL_CDECL(global_palette_set) {
 		entry(246 + k, high.red, high.green, high.blue, 0);
 	}
 	constexpr uint8_t reserved = 5, explicit_index = 2;
-	for (uint32_t i = 10; i < 246; ++i) rc::wr8(c.mem, logpalette + 4 + 4 * i + 3, reserved);
+	for (uint32_t i = 10; i < 246; ++i) logpalette.entries()[i].flags() = reserved;
 	for (uint32_t k = 0; k < 2; ++k) {
 		entry(8 + k, static_cast<uint8_t>(8 + k), 0, 0, explicit_index);
 		entry(246 + k, static_cast<uint8_t>(k - 0xb), 0, 0, explicit_index);
 	}
-	const uint32_t palette = platform::display::make_palette(c, logpalette);
+	const uint32_t palette = platform::display::make_palette(c, logpalette.addr);
 	jgl::global_hpalette(c) = palette;
-	civ3::call(c, jgl_crt_free, {logpalette});
+	civ3::direct<jgl::crt::free>(c, logpalette.addr);
 	if (!palette) return 1;
-	virtual_call(c, first, 0);
-	virtual_call(c, second, 0);
-	rc::wr32(c.mem, jgl::globals::global_palette_second_holder, second);
-	rc::wr32(c.mem, jgl::globals::global_palette_holder, first);
+	first.create_palette(c);
+	second.create_palette(c);
+	global_palette_second_holder(c) = second;
+	global_palette_holder(c) = first;
 	return 0;
 }
 
 // The global palette deleted (0x1003d350), where there is one.
-JGL_CDECL(global_palette_release) {
+uint32_t jgl::graphsy::release_global_palette(rc::Cpu& c) {
 	const uint32_t palette = jgl::global_hpalette(c);
 	if (!palette) return 0;
 	const bool deleted = platform::display::delete_palette(c, palette);
 	jgl::global_hpalette(c) = 0;
 	return deleted ? 1 : 0;
 }
+
+JGL_ADAPTER(get_graphsy_object_ptr, jgl::graphsy::get_object);
+JGL_ADAPTER(graphsy_construct, jgl::graphsy::construct);
+JGL_ADAPTER(copy_data_callback_clear, jgl::graphsy::clear_copy_data);
+JGL_ADAPTER(graphsy_destruct, jgl::graphsy::destruct);
+JGL_ADAPTER(graphsy_delete, jgl::graphsy::delete_object);
+JGL_ADAPTER(graphsy_release, jgl::graphsy::release);
+JGL_ADAPTER(graphsy_init, jgl::graphsy::init);
+JGL_ADAPTER(graphsy_shutdown, jgl::graphsy::shutdown);
+JGL_ADAPTER(graphsy_show, jgl::graphsy::show);
+JGL_ADAPTER(graphsy_window, jgl::graphsy::window);
+JGL_ADAPTER(graphsy_instance, jgl::graphsy::instance);
+JGL_ADAPTER(graphsy_place_window, jgl::graphsy::place_window);
+JGL_ADAPTER(graphsy_pointer, jgl::graphsy::pointer);
+JGL_ADAPTER(graphsy_invalidate, jgl::graphsy::invalidate);
+JGL_ADAPTER(graphsy_window_rect, jgl::graphsy::window_rect);
+JGL_ADAPTER(graphsy_set_mode, jgl::graphsy::set_mode);
+JGL_ADAPTER(graphsy_set_mode_refresh, jgl::graphsy::set_mode_refresh);
+JGL_ADAPTER(graphsy_keep_mode, jgl::graphsy::keep_mode);
+JGL_ADAPTER(graphsy_modes, jgl::graphsy::modes);
+JGL_ADAPTER(graphsy_change_mode, jgl::graphsy::change_mode);
+JGL_ADAPTER(graphsy_switch_mode, jgl::graphsy::switch_mode);
+JGL_ADAPTER(graphsy_restore_mode, jgl::graphsy::restore_mode);
+JGL_ADAPTER(graphsy_new_font, jgl::graphsy::new_font);
+JGL_ADAPTER(graphsy_new_palette, jgl::graphsy::new_palette);
+JGL_ADAPTER(graphsy_new_surface, jgl::graphsy::new_surface);
+JGL_ADAPTER(graphsy_new_sprite, jgl::graphsy::new_sprite);
+JGL_ADAPTER(graphsy_delete_object, jgl::graphsy::delete_graphics_object);
+JGL_ADAPTER(graphsy_present, jgl::graphsy::present);
+JGL_ADAPTER(graphsy_width, jgl::graphsy::width);
+JGL_ADAPTER(graphsy_height, jgl::graphsy::height);
+JGL_ADAPTER(graphsy_bits, jgl::graphsy::bits);
+JGL_ADAPTER(unimplemented_4, jgl::graphsy::unimplemented_4);
+JGL_ADAPTER(ignored_1, jgl::graphsy::ignored_1);
+JGL_ADAPTER(is_rgb565, jgl::graphsy::is_rgb565);
+JGL_ADAPTER(graphsy_fonts_begin, jgl::graphsy::fonts_begin);
+JGL_ADAPTER(measuring_dc_close, jgl::graphsy::close_measuring_dc);
+JGL_ADAPTER(graphsy_fonts_end, jgl::graphsy::fonts_end);
+JGL_ADAPTER(graphsy_set_palette, jgl::graphsy::set_palette);
+JGL_ADAPTER(graphsy_release_palette, jgl::graphsy::release_palette);
+JGL_ADAPTER(global_palette_set, jgl::graphsy::set_global_palette);
+JGL_ADAPTER(global_palette_release, jgl::graphsy::release_global_palette);

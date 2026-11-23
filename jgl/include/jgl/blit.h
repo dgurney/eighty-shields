@@ -14,6 +14,7 @@
 #pragma once
 
 #include "platform/guest_rect.h"
+#include "civ3/guest/bytes.h"
 #include "jgl/sprite.h"
 
 #include <cstdint>
@@ -27,9 +28,9 @@ struct Scale {
 	int32_t x, y, unit;
 
 	explicit Scale(const rc::Cpu& c)
-	    : x(static_cast<int32_t>(rc::rd32(c.mem, globals::sprite_scale_x))),
-	      y(static_cast<int32_t>(rc::rd32(c.mem, globals::sprite_scale_y))),
-	      unit(static_cast<int32_t>(rc::rd32(c.mem, globals::sprite_scale_unit))) {}
+	    : x(sprite_scale_x(c)),
+	      y(sprite_scale_y(c)),
+	      unit(sprite_scale_unit(c)) {}
 
 	bool unscaled() const { return magnitude(x) == magnitude(unit) && magnitude(y) == magnitude(unit); }
 };
@@ -47,16 +48,9 @@ struct Ratios {
 // MSVC's _ftol (jgl's 0x1004d9ec): double truncated toward zero, low dword.
 inline uint32_t ftol(double v) { return static_cast<uint32_t>(civ3::ftol(v)); }
 
-inline uint32_t call(rc::Cpu& c, uint32_t self, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
-	return civ3::call_virtual(c, self, slot, args);
-}
 // The same from below a local at `depth` under the entry esp: a call while
 // such a local is live must be made from there, or what the callee pushes,
 // and its own locals below its esp, overwrite the local.
-inline uint32_t call_at(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t slot,
-                        std::initializer_list<uint32_t> args = {}) {
-	return civ3::virtual_at(c, depth, self, slot, args);
-}
 
 inline uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
@@ -64,7 +58,7 @@ inline uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 // to the surface's clip with IntersectRect from `depth` below the entry esp:
 // whether anything is left.
 inline bool clip(rc::Cpu& c, Surface surface, Rect r, uint32_t depth) {
-	const uint32_t clip = call_at(c, depth, surface.addr, surface_slot::clip);
+	const uint32_t clip = surface.clip_rect_at(c, depth).addr;
 	return civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, r.addr, clip) != 0;
 }
 
@@ -76,19 +70,19 @@ inline bool clip(rc::Cpu& c, Surface surface, Rect r, uint32_t depth) {
 template <class Pixel>
 uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, const Scale& s,
                       const Ratios& ratios, uint32_t from_pitch, uint32_t to_pitch, uint32_t depth, Pixel pixel) {
-	const Rect r(c, c.esp - depth);
+	const Rect r = civ3::Frame(c).local<Rect>(depth);
 	if (s.unscaled()) {
 		r.left() = x;
 		r.top() = y;
 		r.right() = static_cast<int32_t>(u32(sprite.width()) + u32(x));
 		r.bottom() = static_cast<int32_t>(u32(sprite.height()) + u32(y));
 		if (!clip(c, surface, r, depth)) {
-			call_at(c, depth, surface.addr, surface_slot::unlock, {1});
+			surface.unlock_at(c, depth, 1);
 			return 0;
 		}
 		const uint32_t left = u32(r.left()), top = u32(r.top());
 		uint32_t from = (top - u32(y)) * from_pitch - u32(x) + left + sprite.pixels().get();
-		uint32_t to = call_at(c, depth, surface.addr, surface_slot::bits16) + 2 * (to_pitch * top + left);
+		uint32_t to = surface.bits16_at(c, depth) + 2 * (to_pitch * top + left);
 		const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
 		// The step along a row and to the next one, as each mirroring has it.
 		const uint32_t step = s.x < 0 ? ~0u : 1u;
@@ -99,7 +93,7 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 			from += next;
 			to += to_next;
 		}
-		call_at(c, depth, surface.addr, surface_slot::unlock, {2});
+		surface.unlock_at(c, depth, 2);
 		return 0;
 	}
 	// Scaled: the rectangle from the ratios, and with them truncated, offset.
@@ -112,12 +106,12 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 	r.right() = static_cast<int32_t>(right);
 	r.bottom() = static_cast<int32_t>(bottom);
 	if (!clip(c, surface, r, depth)) {
-		call_at(c, depth, surface.addr, surface_slot::unlock, {1});
+		surface.unlock_at(c, depth, 1);
 		return 0;
 	}
 	const uint32_t to_left = u32(r.left()), to_top = u32(r.top());
-	uint32_t to = call_at(c, depth, surface.addr, surface_slot::bits16) + 2 * (to_pitch * to_top + to_left);
-	const uint32_t to_next = 2 * (call_at(c, depth, surface.addr, surface_slot::pitch) - (u32(r.right()) - to_left));
+	uint32_t to = surface.bits16_at(c, depth) + 2 * (to_pitch * to_top + to_left);
+	const uint32_t to_next = 2 * (surface.get_pitch_at(c, depth) - (u32(r.right()) - to_left));
 	const uint32_t width = u32(r.right()) - to_left;
 	uint32_t rows = u32(r.bottom()) - to_top;
 	// The steps through the sprite for each pixel and row of the surface,
@@ -177,7 +171,7 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 		fractions += step_y << 16;
 		from += fractions < before ? next_carry : next;
 	} while (--rows != 0);
-	call_at(c, depth, surface.addr, surface_slot::unlock, {2});
+	surface.unlock_at(c, depth, 2);
 	return 0;
 }
 
@@ -202,19 +196,19 @@ inline uint16_t blend_555(uint32_t sixteenths, uint32_t from, uint32_t onto) {
 template <class Pixel>
 uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, const Scale& s,
                      const Ratios& ratios, uint32_t from_pitch, uint32_t to_pitch, uint32_t depth, Pixel pixel) {
-	const Rect r(c, c.esp - depth);
+	const Rect r = civ3::Frame(c).local<Rect>(depth);
 	if (s.unscaled()) {
 		r.left() = x;
 		r.top() = y;
 		r.right() = static_cast<int32_t>(u32(sprite.width()) + u32(x));
 		r.bottom() = static_cast<int32_t>(u32(sprite.height()) + u32(y));
 		if (!clip(c, surface, r, depth)) {
-			call_at(c, depth, surface.addr, surface_slot::unlock, {1});
+			surface.unlock_at(c, depth, 1);
 			return 0;
 		}
 		const uint32_t left = u32(r.left()), top = u32(r.top());
 		uint32_t from = (top - u32(y)) * from_pitch - u32(x) + left + sprite.pixels().get();
-		uint32_t to = call_at(c, depth, surface.addr, surface_slot::bits8) + to_pitch * top + left;
+		uint32_t to = surface.bits8_at(c, depth) + to_pitch * top + left;
 		const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
 		const uint32_t step = s.x < 0 ? ~0u : 1u;
 		const uint32_t next = s.y < 0 ? 0u - (from_pitch + step * width) : from_pitch - step * width;
@@ -224,7 +218,7 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 			from += next;
 			to += to_next;
 		}
-		call_at(c, depth, surface.addr, surface_slot::unlock, {2});
+		surface.unlock_at(c, depth, 2);
 		return 0;
 	}
 	const uint32_t top = u32(y) + ftol(ratios.y);
@@ -236,12 +230,12 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 	r.right() = static_cast<int32_t>(right);
 	r.bottom() = static_cast<int32_t>(bottom);
 	if (!clip(c, surface, r, depth)) {
-		call_at(c, depth, surface.addr, surface_slot::unlock, {1});
+		surface.unlock_at(c, depth, 1);
 		return 0;
 	}
 	const uint32_t to_left = u32(r.left()), to_top = u32(r.top());
-	uint32_t to = call_at(c, depth, surface.addr, surface_slot::bits8) + to_pitch * to_top + to_left;
-	const uint32_t to_next = call_at(c, depth, surface.addr, surface_slot::pitch) - (u32(r.right()) - to_left);
+	uint32_t to = surface.bits8_at(c, depth) + to_pitch * to_top + to_left;
+	const uint32_t to_next = surface.get_pitch_at(c, depth) - (u32(r.right()) - to_left);
 	const uint32_t width = u32(r.right()) - to_left;
 	uint32_t rows = u32(r.bottom()) - to_top;
 	const auto step_of = [&](int32_t scale) {
@@ -292,7 +286,7 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 		fractions += step_y << 16;
 		from += fractions < before ? next_carry : next;
 	} while (--rows != 0);
-	call_at(c, depth, surface.addr, surface_slot::unlock, {2});
+	surface.unlock_at(c, depth, 2);
 	return 0;
 }
 

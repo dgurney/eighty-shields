@@ -91,13 +91,25 @@ inline int32_t ftol(double v) {
 	return static_cast<int32_t>(static_cast<int64_t>(r));
 }
 
+[[noreturn]] inline void trap_at_return(rc::Cpu& c, const char* reason) {
+	rc::trap(c, rc::rd32(c.mem, c.esp), reason);
+}
+
+[[noreturn]] inline void trap_at_address(rc::Cpu& c, uint32_t instruction, const char* reason) {
+	rc::trap(c, instruction, reason);
+}
+
+// For a path that leaves the original caller's return register alone in a
+// function which returns a value from another path.
+inline uint32_t previous_result(const rc::Cpu& c) { return c.eax; }
+
 // A divide error (#DE) in a function whose original divides with `div`: the
 // recompiled `div` traps the same way. The return address says where the
 // function was called from.
 [[noreturn]] inline void divide_error(rc::Cpu& c, const char* fn) {
 	char what[64] = "divide error in ";
 	std::strncat(what, fn, sizeof what - std::strlen(what) - 1); // raw: a host buffer
-	rc::trap(c, rc::rd32(c.mem, c.esp), what);
+	trap_at_return(c, what);
 }
 
 // `rep movsd` then `rep movsb`, as the compiler inlines memcpy and the string

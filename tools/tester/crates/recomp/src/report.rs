@@ -194,7 +194,8 @@ pub fn definitions_of(src: &str, module: &Module) -> Res<FxMap<String, String>> 
 /// caller must be hand-written, its original must call the function or take its
 /// address (`refs`, the original's callers and address takers of an entry), and
 /// the file that defines it must name the function: `crt::<name>`,
-/// `<prefix>_<name>`, `entries::<name>` or `<MACROS>_HAND_WRITTEN(<name>)`. The
+/// `<prefix>_<name>`, `entries::<name>`, `<MACROS>_HAND_WRITTEN(<name>)` or
+/// the C++ function named in its native adapter. The
 /// callers that need the function needn't all be named. `defs` (definitions_of)
 /// has every hand-written function of `ovr`, which report() checks first.
 pub fn check_needed_by(
@@ -207,10 +208,11 @@ pub fn check_needed_by(
 ) -> Res<()> {
     let by_name: FxMap<&str, &Override> = ovr.values().map(|ov| (ov.name.as_str(), ov)).collect();
     let platform = Regex::new(r#"(?m)^\s*#\s*include\s*"platform/"#).unwrap();
+    let adapter = Regex::new(&format!(r"(?m)^{}_ADAPTER\((\w+),\s*([\w:]+)\s*\)", module.macros)).unwrap();
     let mut texts: FxMap<&str, String> = FxMap::default();
     for rel in defs.values() {
         if !texts.contains_key(rel.as_str()) {
-            texts.insert(rel, read_text(&path_str(&Path::new(src).join(rel)))?);
+            texts.insert(rel, without_comments(&read_text(&path_str(&Path::new(src).join(rel)))?));
         }
     }
     let folder = module.folder;
@@ -239,8 +241,10 @@ pub fn check_needed_by(
                 }
             }
             NeededBy::Callers(callers) => {
+                let native = adapter.captures_iter(&texts[rel.as_str()]).find(|m| &m[1] == n);
+                let native = native.map_or_else(String::new, |m| format!(r"|\b{}\b", regex::escape(&m[2])));
                 let named = Regex::new(&format!(
-                    r"\b(?:crt::|{prefix}_|entries::){name}\b|\b{macros}_HAND_WRITTEN\(\s*{name}\b",
+                    r"\b(?:crt::|{prefix}_|entries::){name}\b|\b{macros}_HAND_WRITTEN\(\s*{name}\b{native}",
                     prefix = module.prefix,
                     macros = module.macros,
                     name = regex::escape(n)

@@ -23,8 +23,16 @@
 #include "jgl/graphsy.h"
 #include "civ3/guest/jgl_override.h"
 
-JGL_STDCALL(dll_entry, 3) {
-	jgl::GrowingArray(c, jgl::globals::display_modes).growth() = 1;
-	jgl::GrowingArray(c, jgl::globals::display_mode_records).growth() = 1;
+namespace jgl::startup {
+uint32_t attach(rc::Cpu& c, uint32_t, uint32_t, uint32_t);
+}
+
+JGL_NATIVE(stdcall, jgl::startup::attach, dll_entry);
+
+uint32_t jgl::startup::attach(rc::Cpu& c, uint32_t, uint32_t, uint32_t) {
+	the_display_modes(c).growth() = 1;
+	the_display_mode_records(c).growth() = 1;
 	return 1;
 }
+
+JGL_ADAPTER(dll_entry, jgl::startup::attach);

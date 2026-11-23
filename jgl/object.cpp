@@ -1,10 +1,8 @@
 // The base of jgl.dll's objects and the list that tracks them
 // (jgl/include/jgl/object.h).
 
+#include "jgl/crt.h"
 #include "jgl/object.h"
-
-JGL_HAND_WRITTEN(crt_operator_new);
-JGL_HAND_WRITTEN(crt_operator_delete);
 
 namespace jgl::object {
 
@@ -12,17 +10,11 @@ namespace {
 
 constexpr uint32_t node_size = 0x14;
 
-// A node's or an object's scalar deleting destructor, through its vtable's
-// slot 0, with 1: deleted.
-void delete_through_vtable(rc::Cpu& c, uint32_t self) { civ3::call_virtual(c, self, 0, {1}); }
-
-ObjectList the_list(rc::Cpu& c) { return ObjectList(c, globals::object_list); }
-
 } // namespace
 
 Object construct(rc::Cpu& c, Object self) {
-	self.vtable() = globals::object_vtable;
-	civ3::direct<list_add>(c, the_list(c), self, uint8_t{0});
+	self.vtable() = JGL_VTABLE(object_vtable);
+	civ3::direct<list_add>(c, the_object_list(c), self, uint8_t{0});
 	return self;
 }
 
@@ -30,8 +22,8 @@ Object construct(rc::Cpu& c, Object self) {
 // found leaves the cursor's node to be taken out in its place; and with a
 // single node in the ring, that node goes whichever object it holds.
 void destruct(rc::Cpu& c, Object self) {
-	self.vtable() = globals::object_vtable;
-	const ObjectList list = the_list(c);
+	self.vtable() = JGL_VTABLE(object_vtable);
+	const ObjectList list = the_object_list(c);
 	const ObjectNode head(c, list.head().get());
 	if (!head) return;
 	ObjectNode node(c, head.addr);
@@ -52,7 +44,7 @@ void destruct(rc::Cpu& c, Object self) {
 	}
 	const ObjectNode last(c, head.prev().get());
 	if (last == head) {
-		delete_through_vtable(c, head.addr);
+		head.delete_object(c, 1);
 		list.head() = nullptr;
 		list.cursor() = nullptr;
 		list.count() = 0;
@@ -65,7 +57,7 @@ void destruct(rc::Cpu& c, Object self) {
 	list.current_flag() = before.flag().get();
 	node.next()->prev() = before;
 	before.next() = ObjectNode(c, node.next().get());
-	delete_through_vtable(c, node.addr);
+	node.delete_object(c, 1);
 	--list.count();
 }
 
@@ -73,9 +65,9 @@ void destruct(rc::Cpu& c, Object self) {
 // none, and so would write through null; its debug heap gives none only
 // when the process is out of memory.
 civ3::gaddr<ObjectNode> list_add(rc::Cpu& c, ObjectList list, Object object, uint8_t flag) {
-	const ObjectNode node(c, civ3::call(c, jgl_crt_operator_new, {node_size}));
+	const ObjectNode node(c, civ3::direct<jgl::crt::operator_new>(c, node_size).addr);
 	if (node) {
-		node.vtable() = globals::object_node_vtable;
+		node.vtable() = JGL_VTABLE(object_node_vtable);
 		node.object() = object;
 		node.flag() = flag;
 	}
@@ -101,12 +93,12 @@ civ3::gaddr<ObjectNode> list_add(rc::Cpu& c, ObjectList list, Object object, uin
 // before each call, and reads it again only after one: with none there and
 // objects left it never stops.
 int32_t list_delete_all(rc::Cpu& c) {
-	const ObjectList list = the_list(c);
+	const ObjectList list = the_object_list(c);
 	if (list.count() == 0) return 0;
 	uint32_t object = list.current().get();
 	for (;;) {
 		if (object) {
-			delete_through_vtable(c, object);
+			Object(c, object).delete_object(c, 1);
 			object = list.current().get();
 		}
 		if (list.count() == 0) return 0;
@@ -117,7 +109,7 @@ int32_t list_delete_all(rc::Cpu& c) {
 ObjectNode node_scalar_deleting_destructor(rc::Cpu& c, ObjectNode node, uint32_t flags) {
 	node.next() = nullptr;
 	node.prev() = nullptr;
-	if (flags & 1) civ3::call(c, jgl_crt_operator_delete, {node.addr});
+	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, node.addr);
 	return node;
 }
 

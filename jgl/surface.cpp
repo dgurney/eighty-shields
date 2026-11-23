@@ -9,16 +9,16 @@
 // differences). Where the originals set a vtable that the next store replaces
 // (the destructors') or that is the object's already, they are left out.
 
+#include "jgl/crt.h"
 #include "platform/surface.h"
 #include "platform/dialog.h"
 #include "platform/process.h"
 #include "platform/sync.h"
 #include "platform/guest_rect.h"
 #include "jgl/object.h"
+#include "jgl/graphsy.h"
+#include "jgl/font.h"
 #include "jgl/surface.h"
-
-JGL_HAND_WRITTEN(crt_operator_delete);
-JGL_HAND_WRITTEN(crt_exit);
 
 namespace jgl::surface {
 
@@ -32,10 +32,6 @@ constexpr uint32_t missing = 0x10;   // a surface, rectangle or palette needed b
 constexpr uint32_t bad_bits = 0x17;
 
 // graphsy's slots (vtable 0x100685f8) that the constructor and create call.
-namespace graphsy_slot {
-inline constexpr uint32_t bits = 0xb0;      // (): the display's bits a pixel (its +0x134)
-} // namespace graphsy_slot
-
 // GDI's and USER's constants.
 constexpr uint32_t system_font = 0xd;      // GetStockObject
 constexpr uint32_t dibindex = 0x10ff0000;  // a COLORREF of a palette index
@@ -52,12 +48,6 @@ constexpr uint32_t no_serial = 0xffffffff;
 // RGB555's magenta, with bit 31 set: the colour that clears a surface.
 constexpr uint32_t clear_rgb555 = 0x80007c1f;
 
-uint32_t virtual_call(rc::Cpu& c, uint32_t self, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
-	return civ3::call_virtual(c, self, slot, args);
-}
-
-uint32_t graphsy(const rc::Cpu& c) { return rc::rd32(c.mem, globals::graphsy); }
-
 // The original's int arithmetic, which wraps.
 int32_t add(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) + static_cast<uint32_t>(b)); }
 int32_t sub(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) - static_cast<uint32_t>(b)); }
@@ -66,9 +56,9 @@ uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
 
 } // namespace
 
-Surface construct(rc::Cpu& c, Surface self, uint32_t holder) {
+Surface construct(rc::Cpu& c, Surface self, EngineSurface holder) {
 	civ3::direct<object::construct>(c, Object(c, self.addr));
-	self.vtable() = globals::surface_vtable;
+	self.vtable() = JGL_VTABLE(surface_vtable);
 	self.unknown_08() = 0;
 	self.rgb565() = 0;
 	self.width() = 0;
@@ -116,7 +106,7 @@ Surface construct(rc::Cpu& c, Surface self, uint32_t holder) {
 
 void destruct(rc::Cpu& c, Surface self) {
 	// The holder's jgl_surface (the engine surface's +4).
-	if (const uint32_t holder = self.holder()) rc::wr32(c.mem, holder + 4, 0);
+	if (const EngineSurface holder = *self.holder()) holder.surface() = nullptr;
 	platform::sync::destroy(c, self.lock().addr);
 	civ3::direct<destroy>(c, self);
 	civ3::direct<object::destruct>(c, Object(c, self.addr));
@@ -124,16 +114,16 @@ void destruct(rc::Cpu& c, Surface self) {
 
 Surface scalar_deleting_destructor(rc::Cpu& c, Surface self, uint32_t flags) {
 	civ3::direct<destruct>(c, self);
-	if (flags & 1) civ3::call(c, jgl_crt_operator_delete, {self.addr});
+	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, self.addr);
 	return self;
 }
 
 uint32_t create(rc::Cpu& c, Surface self, int32_t width, int32_t height, int32_t bits, uint32_t) {
 	if (width < 0 || height < 0) return bad_argument;
 	if (width == self.width() && height == self.height() && (self.bits() == bits || bits == 0)) return 0;
-	virtual_call(c, self.addr, surface_slot::destroy);
+	self.destroy(c);
 	if (bits == 0) {
-		const int32_t display = static_cast<int32_t>(virtual_call(c, graphsy(c), graphsy_slot::bits));
+		const int32_t display = graphsy_object(c)->screen_bits(c);
 		self.bits() = display != 0 ? display : 8;
 	} else {
 		self.bits() = bits;
@@ -151,10 +141,10 @@ uint32_t create(rc::Cpu& c, Surface self, int32_t width, int32_t height, int32_t
 	if (!attached.bitmap) {
 		// The system's message, into the original's buffer (its frame's
 		// 0x400 bytes), which nothing shows; then the program ends.
-		const uint32_t message = c.esp - message_size;
-		civ3::platform_at<platform::process::format_last_error>(c, message_size, message, message_size);
+		const civ3::Text<message_size> message = civ3::Frame(c).local<char[message_size]>(message_size);
+		civ3::platform_at<platform::process::format_last_error>(c, message_size, message.addr, message_size);
 		civ3::platform_at<platform::dialog::message>(c, message_size, 0, str_draw_buffer_failed.ptr().addr, str_fatal_error.ptr().addr, mb_iconwarning);
-		civ3::call(c, jgl_crt_exit, {4});
+		civ3::direct<jgl::crt::exit>(c, 4);
 	}
 	self.old_bitmap() = attached.previous;
 	// The pitch in pixels, of rows of whole dwords but for 24 and 32 bits,
@@ -183,7 +173,7 @@ uint32_t create(rc::Cpu& c, Surface self, int32_t width, int32_t height, int32_t
 	bounds.top() = 0;
 	bounds.right() = width;
 	bounds.bottom() = height;
-	virtual_call(c, self.addr, surface_slot::set_clip, {bounds.addr});
+	self.set_clip(c, bounds);
 	return 0;
 }
 
@@ -232,14 +222,14 @@ uint32_t set_clip(rc::Cpu& c, Surface self, Rect rect) {
 	if (!rect) return bad_argument;
 	// A copy of it where the original's frame has it, as it may be the clip
 	// itself, which IntersectRect writes.
-	const Rect copy(c, c.esp - 0x10);
+	const Rect copy = civ3::Frame(c).local<Rect>(0x10);
 	copy.left() = rect.left();
 	copy.top() = rect.top();
 	copy.right() = rect.right();
 	copy.bottom() = rect.bottom();
 	const Rect clip = self.clip(), bounds = self.bounds();
 	if (!civ3::platform_at<platform::rect::intersect>(c, 0x10, clip.addr, bounds.addr, copy.addr)) return failed;
-	if (const uint32_t dc = virtual_call(c, self.addr, surface_slot::hold_dc)) {
+	if (const uint32_t dc = self.hold_dc(c)) {
 		if (const uint32_t old = self.clip_region()) {
 			platform::surface::remove(c, old);
 			self.clip_region() = 0;
@@ -253,15 +243,15 @@ uint32_t set_clip(rc::Cpu& c, Surface self, Rect rect) {
 			platform::surface::select_clip(c, dc, region);
 		}
 	}
-	virtual_call(c, self.addr, surface_slot::release_dc, {1});
+	self.release_dc(c, 1);
 	return 0;
 }
 
 // The original asks `onto` for its format before it tests it for null.
 uint32_t draw_behind(rc::Cpu& c, Surface self, Surface onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y,
                      int32_t width, int32_t height, uint32_t key) {
-	if (SurfaceFormat(c, virtual_call(c, self.addr, surface_slot::format)).bits() != 8) return bad_bits;
-	const int32_t bits = SurfaceFormat(c, virtual_call(c, onto.addr, surface_slot::format)).bits();
+	if (self.format(c).bits() != 8) return bad_bits;
+	const int32_t bits = onto.format(c).bits();
 	if (bits == 8) return civ3::direct<draw_behind_8_to_8>(c, self, onto, x, y, to_x, to_y, width, height, key);
 	if (bits == 16) return civ3::direct<draw_behind_8_to_16>(c, self, onto, x, y, to_x, to_y, width, height, key);
 	return bad_bits;
@@ -289,13 +279,13 @@ bool place(rc::Cpu& c, Surface self, Surface onto, int32_t x, int32_t y, int32_t
 		to_y = sub(to_y, y);
 		y = 0;
 	}
-	const auto self_width = [&] { return static_cast<int32_t>(virtual_call(c, self.addr, surface_slot::width)); };
-	const auto self_height = [&] { return static_cast<int32_t>(virtual_call(c, self.addr, surface_slot::height)); };
+	const auto self_width = [&] { return static_cast<int32_t>(self.get_width(c)); };
+	const auto self_height = [&] { return static_cast<int32_t>(self.get_height(c)); };
 	if (x > self_width() || y > self_height()) return false;
 	if (add(x, width) > self_width()) width = sub(self_width(), x);
 	if (add(y, height) > self_height()) height = sub(self_height(), y);
-	const uint32_t clip = virtual_call(c, onto.addr, surface_slot::clip);
-	const Rect r(c, c.esp - at);
+	const uint32_t clip = onto.clip_rect(c).addr;
+	const Rect r = civ3::Frame(c).local<Rect>(at);
 	r.left() = to_x;
 	r.top() = to_y;
 	r.right() = add(to_x, width);
@@ -321,28 +311,28 @@ uint32_t draw_behind_8_to_16(rc::Cpu& c, Surface self, Surface onto, int32_t x, 
 	// Its own palette, or the global holder's, which the original takes
 	// without asking whether there is a holder.
 	uint32_t palette = self.palette();
-	if (!palette) palette = rc::rd32(c.mem, rc::rd32(c.mem, globals::global_palette_holder) + 4);
+	if (!palette) palette = global_palette_holder(c)->palette().get();
 	if (!palette) return missing;
 	// The table of `onto`'s format, which is RGB555 (SurfaceFormat).
-	const uint32_t table = virtual_call(c, palette, palette_slot::rgb555);
-	uint32_t to = virtual_call(c, onto.addr, surface_slot::pixel16, {u(p.left), u(p.top)});
+	const uint32_t table = Palette(c, palette).rgb555_table(c).addr;
+	uint32_t to = onto.pixel16(c, u(p.left), u(p.top));
 	if (!to) return bad_argument;
-	uint32_t from = virtual_call(c, self.addr, surface_slot::pixel8, {u(p.x), u(p.y)});
+	uint32_t from = self.pixel8(c, u(p.x), u(p.y));
 	if (!from) return bad_argument;
-	const uint32_t to_pitch = virtual_call(c, onto.addr, surface_slot::pitch);
-	const uint32_t from_pitch = virtual_call(c, self.addr, surface_slot::pitch);
+	const uint32_t to_pitch = onto.get_pitch(c);
+	const uint32_t from_pitch = self.get_pitch(c);
 	// IntersectRect left a rectangle that is not empty.
 	const uint32_t rows = u(sub(p.bottom, p.top)), columns = u(sub(p.right, p.left));
-	const uint16_t keyed = rc::rd16(c.mem, table + 2 * (key & 0xff));
+	const uint16_t keyed = civ3::Bytes(c, table + 2 * (key & 0xff)).at<uint16_t>(0).get();
 	for (uint32_t row = rows; row != 0; --row) {
 		for (uint32_t k = columns; k != 0; --k, ++from, to += 2) {
-			if (rc::rd16(c.mem, to) == keyed) rc::wr16(c.mem, to, rc::rd16(c.mem, table + 2 * rc::rd8(c.mem, from)));
+			if (civ3::Bytes(c, to).at<uint16_t>(0).get() == keyed) civ3::Bytes(c, to).at<uint16_t>(0) = civ3::Bytes(c, table + 2 * civ3::Bytes(c, from).at<uint8_t>(0).get()).at<uint16_t>(0).get();
 		}
 		from += from_pitch - columns;
 		to += 2 * (to_pitch - columns);
 	}
-	virtual_call(c, self.addr, surface_slot::unlock, {1});
-	virtual_call(c, onto.addr, surface_slot::unlock, {1});
+	self.unlock(c, 1);
+	onto.unlock(c, 1);
 	return 0;
 }
 
@@ -352,80 +342,80 @@ uint32_t draw_behind_8_to_8(rc::Cpu& c, Surface self, Surface onto, int32_t x, i
 	if (!onto) return bad_argument;
 	Placed p;
 	if (!place(c, self, onto, x, y, to_x, to_y, width, height, 0x2c, p)) return 0;
-	uint32_t to = virtual_call(c, onto.addr, surface_slot::pixel8, {u(p.left), u(p.top)});
+	uint32_t to = onto.pixel8(c, u(p.left), u(p.top));
 	if (!to) return bad_argument;
-	uint32_t from = virtual_call(c, self.addr, surface_slot::pixel8, {u(p.x), u(p.y)});
+	uint32_t from = self.pixel8(c, u(p.x), u(p.y));
 	if (!from) return bad_argument;
-	const uint32_t to_pitch = virtual_call(c, onto.addr, surface_slot::pitch);
-	const uint32_t from_pitch = virtual_call(c, self.addr, surface_slot::pitch);
+	const uint32_t to_pitch = onto.get_pitch(c);
+	const uint32_t from_pitch = self.get_pitch(c);
 	const uint32_t rows = u(sub(p.bottom, p.top)), columns = u(sub(p.right, p.left));
 	const uint8_t keyed = static_cast<uint8_t>(key);
 	for (uint32_t row = rows; row != 0; --row) {
 		for (uint32_t k = columns; k != 0; --k, ++from, ++to) {
-			if (rc::rd8(c.mem, to) == keyed) rc::wr8(c.mem, to, rc::rd8(c.mem, from));
+			if (civ3::Bytes(c, to).at<uint8_t>(0).get() == keyed) civ3::Bytes(c, to).at<uint8_t>(0) = civ3::Bytes(c, from).at<uint8_t>(0).get();
 		}
 		from += from_pitch - columns;
 		to += to_pitch - columns;
 	}
-	virtual_call(c, self.addr, surface_slot::unlock, {1});
-	virtual_call(c, onto.addr, surface_slot::unlock, {1});
+	self.unlock(c, 1);
+	onto.unlock(c, 1);
 	return 0;
 }
 
 uint32_t stretch_to(rc::Cpu& c, Surface self, Surface onto, Rect from, Rect to) {
 	if (!onto || !from || !to) return missing;
-	const uint32_t onto_dc = virtual_call(c, onto.addr, surface_slot::hold_dc);
+	const uint32_t onto_dc = onto.hold_dc(c);
 	if (!onto_dc) return not_held;
-	const uint32_t dc = virtual_call(c, self.addr, surface_slot::hold_dc);
+	const uint32_t dc = self.hold_dc(c);
 	if (!dc) {
-		virtual_call(c, onto.addr, surface_slot::release_dc, {1});
+		onto.release_dc(c, 1);
 		return not_held;
 	}
 	platform::surface::stretch(c, onto_dc, u(to.left()), u(to.top()), u(sub(to.right(), to.left())), u(sub(to.bottom(), to.top())),
 	                   dc, u(from.left()), u(from.top()), u(sub(from.right(), from.left())),
 	                   u(sub(from.bottom(), from.top())));
-	virtual_call(c, onto.addr, surface_slot::release_dc, {1});
-	virtual_call(c, self.addr, surface_slot::release_dc, {1});
+	onto.release_dc(c, 1);
+	self.release_dc(c, 1);
 	return 0;
 }
 
 // The jgl font's HFONT is its +0x18; the original reads it after it holds
 // the DC.
-uint32_t select_font(rc::Cpu& c, Surface self, civ3::gaddr<uint32_t> font) {
-	const uint32_t dc = virtual_call(c, self.addr, surface_slot::hold_dc);
-	const uint32_t hfont = rc::rd32(c.mem, rc::rd32(c.mem, font.addr) + 0x18);
+uint32_t select_font(rc::Cpu& c, Surface self, civ3::gaddr<civ3::gaddr<Font>> font) {
+	const uint32_t dc = self.hold_dc(c);
+	const uint32_t hfont = civ3::deref(c, font)->font();
 	platform::surface::select(c, dc, hfont);
-	virtual_call(c, self.addr, surface_slot::release_dc, {1});
+	self.release_dc(c, 1);
 	return 0;
 }
 
 uint32_t deselect_font(rc::Cpu& c, Surface self) {
-	const uint32_t dc = virtual_call(c, self.addr, surface_slot::hold_dc);
+	const uint32_t dc = self.hold_dc(c);
 	const uint32_t font = platform::surface::stock(c, system_font);
 	platform::surface::select(c, dc, font);
-	virtual_call(c, self.addr, surface_slot::release_dc, {1});
+	self.release_dc(c, 1);
 	return 0;
 }
 
 uint32_t text_index(rc::Cpu& c, Surface self, uint16_t index) {
-	const uint32_t dc = virtual_call(c, self.addr, surface_slot::hold_dc);
+	const uint32_t dc = self.hold_dc(c);
 	platform::surface::text_color(c, dc, dibindex | uint32_t{index});
-	virtual_call(c, self.addr, surface_slot::release_dc, {1});
+	self.release_dc(c, 1);
 	return 0;
 }
 
 uint32_t text_rgb(rc::Cpu& c, Surface self, uint8_t red, uint8_t green, uint8_t blue) {
-	const uint32_t dc = virtual_call(c, self.addr, surface_slot::hold_dc);
+	const uint32_t dc = self.hold_dc(c);
 	const uint32_t colour = uint32_t{red} | uint32_t{green} << 8 | uint32_t{blue} << 16;
 	platform::surface::text_color(c, dc, colour);
-	virtual_call(c, self.addr, surface_slot::release_dc, {1});
+	self.release_dc(c, 1);
 	return 0;
 }
 
 uint32_t text_out(rc::Cpu& c, Surface self, int32_t x, int32_t y, civ3::gaddr<const char> text, int32_t length) {
-	const uint32_t dc = virtual_call(c, self.addr, surface_slot::hold_dc);
+	const uint32_t dc = self.hold_dc(c);
 	platform::surface::draw_text(c, dc, u(x), u(y), text.addr, u(length));
-	virtual_call(c, self.addr, surface_slot::release_dc, {1});
+	self.release_dc(c, 1);
 	return 0;
 }
 
@@ -434,17 +424,17 @@ uint32_t text_out(rc::Cpu& c, Surface self, int32_t x, int32_t y, civ3::gaddr<co
 // dc_held. Without a palette eax is left as it was; with colours already of
 // its serial number it is that number, and where the DC is not held 0.
 uint32_t set_palette(rc::Cpu& c, Surface self, Palette palette) {
-	if (!palette) return c.eax;
+	if (!palette) return civ3::previous_result(c);
 	self.palette() = palette.addr;
 	const uint32_t serial = palette.serial();
 	if (self.colours_serial() == serial) return serial;
 	self.colours_serial() = serial;
 	constexpr uint32_t size = 0x400;
-	const uint32_t quads = c.esp - size;
-	civ3::direct_at<jgl::palette::colour_table>(c, size, palette, civ3::gaddr<void>(quads));
-	if (!civ3::virtual_at(c, size, self.addr, surface_slot::hold_dc)) return 0;
-	civ3::platform_at<platform::surface::set_colors>(c, size, self.dc_held(), 0, 256, quads);
-	return virtual_call(c, self.addr, surface_slot::release_dc, {1});
+	const civ3::Array<civ3::Field<uint32_t>, 256> quads = civ3::Frame(c).local<uint32_t[256]>(size);
+	civ3::direct_at<jgl::palette::colour_table>(c, size, palette, quads.addr);
+	if (!self.hold_dc_at(c, size)) return 0;
+	civ3::platform_at<platform::surface::set_colors>(c, size, self.dc_held(), 0, 256, quads.addr);
+	return self.release_dc(c, 1);
 }
 
 } // namespace jgl::surface

@@ -5,7 +5,7 @@
 // and what the procedure leaves to Windows (platform::window).
 //
 // The procedure is guest code to the platform, which calls it at its
-// address (jgl::entries::graphsy_window_procedure) as Windows did.
+// original entry through the native adapter, as Windows did.
 
 #include "civ3/guest/jgl_override.h"
 #include "jgl/graphsy.h"
@@ -13,33 +13,43 @@
 #include "jgl/surface.h"
 #include "platform/window.h"
 
-JGL_HAND_WRITTEN(graphsy_realize_palette);
-JGL_HAND_WRITTEN(graphsy_on_palette_changed);
-JGL_HAND_WRITTEN(graphsy_on_paint);
-JGL_HAND_WRITTEN(graphsy_on_activate);
-JGL_HAND_WRITTEN(graphsy_on_key);
-JGL_HAND_WRITTEN(graphsy_on_char);
-JGL_HAND_WRITTEN(graphsy_on_size);
-JGL_HAND_WRITTEN(graphsy_on_hit_test);
-JGL_HAND_WRITTEN(graphsy_on_wheel);
-JGL_HAND_WRITTEN(graphsy_on_mouse_move);
-JGL_HAND_WRITTEN(graphsy_on_left_down);
-JGL_HAND_WRITTEN(graphsy_on_left_up);
-JGL_HAND_WRITTEN(graphsy_on_right_down);
-JGL_HAND_WRITTEN(graphsy_on_right_up);
-JGL_HAND_WRITTEN(graphsy_on_copy_data);
+namespace jgl::window {
+uint32_t realize_palette(rc::Cpu& c, uint32_t window);
+uint32_t on_palette_changed(rc::Cpu& c, uint32_t window, uint32_t changer);
+uint32_t on_paint(rc::Cpu& c, uint32_t window);
+uint32_t on_activate(rc::Cpu& c, uint32_t window, uint32_t state, uint32_t lparam, uint32_t minimized);
+uint32_t on_key(rc::Cpu& c, uint32_t window, uint32_t key, uint32_t down, uint32_t, uint32_t);
+uint32_t on_char(rc::Cpu& c, uint32_t, uint32_t character, uint32_t);
+uint32_t on_size(rc::Cpu& c, uint32_t, uint32_t, uint32_t width, uint32_t height);
+uint32_t on_hit_test(rc::Cpu& c, uint32_t, int32_t x, int32_t y);
+uint32_t on_wheel(rc::Cpu& c, uint32_t, int32_t delta, int32_t x, int32_t y, uint32_t);
+uint32_t on_mouse_move(rc::Cpu& c, uint32_t, int32_t x, int32_t y, uint32_t);
+uint32_t on_left_down(rc::Cpu& c, uint32_t, uint32_t double_click, int32_t x, int32_t y, uint32_t);
+uint32_t on_left_up(rc::Cpu& c, uint32_t, int32_t x, int32_t y, uint32_t);
+uint32_t on_right_down(rc::Cpu& c, uint32_t, uint32_t double_click, int32_t x, int32_t y, uint32_t);
+uint32_t on_right_up(rc::Cpu& c, uint32_t, int32_t x, int32_t y, uint32_t);
+uint32_t on_copy_data(rc::Cpu&, uint32_t, uint32_t, uint32_t);
+}
+
+JGL_NATIVE(cdecl, jgl::window::realize_palette, graphsy_realize_palette);
+JGL_NATIVE(cdecl, jgl::window::on_palette_changed, graphsy_on_palette_changed);
+JGL_NATIVE(cdecl, jgl::window::on_paint, graphsy_on_paint);
+JGL_NATIVE(cdecl, jgl::window::on_activate, graphsy_on_activate);
+JGL_NATIVE(cdecl, jgl::window::on_key, graphsy_on_key);
+JGL_NATIVE(cdecl, jgl::window::on_char, graphsy_on_char);
+JGL_NATIVE(cdecl, jgl::window::on_size, graphsy_on_size);
+JGL_NATIVE(cdecl, jgl::window::on_hit_test, graphsy_on_hit_test);
+JGL_NATIVE(cdecl, jgl::window::on_wheel, graphsy_on_wheel);
+JGL_NATIVE(cdecl, jgl::window::on_mouse_move, graphsy_on_mouse_move);
+JGL_NATIVE(cdecl, jgl::window::on_left_down, graphsy_on_left_down);
+JGL_NATIVE(cdecl, jgl::window::on_left_up, graphsy_on_left_up);
+JGL_NATIVE(cdecl, jgl::window::on_right_down, graphsy_on_right_down);
+JGL_NATIVE(cdecl, jgl::window::on_right_up, graphsy_on_right_up);
+JGL_NATIVE(cdecl, jgl::window::on_copy_data, graphsy_on_copy_data);
 
 namespace {
 
 namespace message = jgl::message;
-namespace sink_slot = jgl::sink_slot;
-
-uint32_t sink(const rc::Cpu& c) { return rc::rd32(c.mem, jgl::globals::event_sink); }
-
-uint32_t to_sink(rc::Cpu& c, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
-	return civ3::call_virtual(c, sink(c), slot, args);
-}
-
 // A coordinate of an lparam as the original takes it: its low or high half,
 // signed (movsx), or the high half unsigned (shr), as the key messages' is.
 uint32_t low_signed(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(v))); }
@@ -58,53 +68,49 @@ constexpr uint32_t first_pad_key = 0x60, last_pad_key = 0x6f;
 
 } // namespace
 
-JGL_STDCALL(graphsy_window_procedure, 4) {
-	const uint32_t window = A(0), msg = A(1), wparam = A(2), lparam = A(3);
+uint32_t jgl::window::procedure(rc::Cpu& c, uint32_t window, uint32_t msg, uint32_t wparam, uint32_t lparam) {
 	switch (msg) {
 	case message::size:
-		civ3::call(c, jgl_graphsy_on_size, {window, wparam, low_signed(lparam), high_signed(lparam)});
+		civ3::direct<jgl::window::on_size>(c, window, wparam, low_signed(lparam), high_signed(lparam));
 		return 0;
 	case message::activate:
-		civ3::call(c, jgl_graphsy_on_activate, {window, wparam & 0xffff, lparam, wparam >> 16});
+		civ3::direct<jgl::window::on_activate>(c, window, wparam & 0xffff, lparam, wparam >> 16);
 		return 0;
 	case message::paint:
-		civ3::call(c, jgl_graphsy_on_paint, {window});
+		civ3::direct<jgl::window::on_paint>(c, window);
 		return 0;
-	case message::copy_data: return civ3::call(c, jgl_graphsy_on_copy_data, {window, wparam, lparam});
-	case message::hit_test: return civ3::call(c, jgl_graphsy_on_hit_test, {window, low_signed(lparam), high_signed(lparam)});
+	case message::copy_data: return civ3::direct<jgl::window::on_copy_data>(c, window, wparam, lparam);
+	case message::hit_test: return civ3::direct<jgl::window::on_hit_test>(c, window, low_signed(lparam), high_signed(lparam));
 	case message::key_down:
 	case message::sys_key_down:
-		civ3::call(c, jgl_graphsy_on_key, {window, wparam, 1, low_signed(lparam), lparam >> 16});
+		civ3::direct<jgl::window::on_key>(c, window, wparam, 1, low_signed(lparam), lparam >> 16);
 		return 0;
 	case message::key_up:
 	case message::sys_key_up:
-		civ3::call(c, jgl_graphsy_on_key, {window, wparam, 0, low_signed(lparam), lparam >> 16});
+		civ3::direct<jgl::window::on_key>(c, window, wparam, 0, low_signed(lparam), lparam >> 16);
 		return 0;
 	case message::character:
-		civ3::call(c, jgl_graphsy_on_char, {window, wparam, low_signed(lparam)});
+		civ3::direct<jgl::window::on_char>(c, window, wparam, low_signed(lparam));
 		return 0;
 	case message::mouse_move:
-		civ3::call(c, jgl_graphsy_on_mouse_move, {window, low_signed(lparam), high_signed(lparam), wparam});
+		civ3::direct<jgl::window::on_mouse_move>(c, window, low_signed(lparam), high_signed(lparam), wparam);
 		return 0;
 	case message::left_down:
 	case message::left_double:
-		civ3::call(c, jgl_graphsy_on_left_down,
-		           {window, msg == message::left_double ? 1u : 0u, low_signed(lparam), high_signed(lparam), wparam});
+		civ3::direct<jgl::window::on_left_down>(c, window, msg == message::left_double ? 1u : 0u, low_signed(lparam), high_signed(lparam), wparam);
 		return 0;
 	case message::left_up:
-		civ3::call(c, jgl_graphsy_on_left_up, {window, low_signed(lparam), high_signed(lparam), wparam});
+		civ3::direct<jgl::window::on_left_up>(c, window, low_signed(lparam), high_signed(lparam), wparam);
 		return 0;
 	case message::right_down:
 	case message::right_double:
-		civ3::call(c, jgl_graphsy_on_right_down,
-		           {window, msg == message::right_double ? 1u : 0u, low_signed(lparam), high_signed(lparam), wparam});
+		civ3::direct<jgl::window::on_right_down>(c, window, msg == message::right_double ? 1u : 0u, low_signed(lparam), high_signed(lparam), wparam);
 		return 0;
 	case message::right_up:
-		civ3::call(c, jgl_graphsy_on_right_up, {window, low_signed(lparam), high_signed(lparam), wparam});
+		civ3::direct<jgl::window::on_right_up>(c, window, low_signed(lparam), high_signed(lparam), wparam);
 		return 0;
 	case message::wheel:
-		civ3::call(c, jgl_graphsy_on_wheel,
-		           {window, high_signed(wparam), low_signed(lparam), high_signed(lparam), wparam & 0xffff});
+		civ3::direct<jgl::window::on_wheel>(c, window, high_signed(wparam), low_signed(lparam), high_signed(lparam), wparam & 0xffff);
 		break;
 	case message::power:
 		if (wparam == query_suspend) return deny;
@@ -112,55 +118,52 @@ JGL_STDCALL(graphsy_window_procedure, 4) {
 	case message::sys_command:
 		if (wparam == screen_save || wparam == monitor_power) return 0;
 		break;
-	case message::query_new_palette: return civ3::call(c, jgl_graphsy_realize_palette, {window}) & 0xffff;
+	case message::query_new_palette: return civ3::direct<jgl::window::realize_palette>(c, window) & 0xffff;
 	case message::palette_changed:
-		civ3::call(c, jgl_graphsy_on_palette_changed, {window, wparam});
+		civ3::direct<jgl::window::on_palette_changed>(c, window, wparam);
 		return 0;
-	case message::timer: to_sink(c, sink_slot::timer, {wparam}); break;
+	case message::timer: event_sink(c)->timer(c, wparam); break;
 	default: break;
 	}
 	return platform::window::default_procedure(c, window, msg, wparam, lparam);
 }
 
 // The global palette realized in the window (WM_QUERYNEWPALETTE's): 1.
-JGL_CDECL(graphsy_realize_palette) {
-	platform::window::realize_palette(c, A(0), jgl::global_hpalette(c));
+uint32_t jgl::window::realize_palette(rc::Cpu& c, uint32_t window) {
+	platform::window::realize_palette(c, window, jgl::global_hpalette(c));
 	return 1;
 }
 
 // WM_PALETTECHANGED: the palette realized again where another window changed
 // it.
-JGL_CDECL(graphsy_on_palette_changed) {
-	const uint32_t window = A(0), changer = A(1);
+uint32_t jgl::window::on_palette_changed(rc::Cpu& c, uint32_t window, uint32_t changer) {
 	if (window == changer) return window;
-	return civ3::call(c, jgl_graphsy_realize_palette, {window});
+	return civ3::direct<jgl::window::realize_palette>(c, window);
 }
 
 // WM_PAINT: the area to paint given to the sink as a RECT, which stays where
 // the original's frame has it (0x50 bytes below the entry), as the sink
 // reads it through its address.
-JGL_CDECL(graphsy_on_paint) {
-	const uint32_t window = A(0);
+uint32_t jgl::window::on_paint(rc::Cpu& c, uint32_t window) {
 	const platform::window::Paint paint = platform::window::begin_paint(c, window);
 	if (!paint.dc) return 0;
 	constexpr uint32_t rect_depth = 0x50, call_depth = 0x54;
-	const jgl::Rect rect(c, c.esp - rect_depth);
+	const jgl::Rect rect = civ3::Frame(c).local<Rect>(rect_depth);
 	rect.left() = paint.area.left;
 	rect.top() = paint.area.top;
 	rect.right() = paint.area.right;
 	rect.bottom() = paint.area.bottom;
-	civ3::virtual_at(c, call_depth, sink(c), sink_slot::paint, {rect.addr});
+	event_sink(c)->paint_at(c, call_depth, rect);
 	platform::window::end_paint(c, window, paint.dc);
 	return 1;
 }
 
 // WM_ACTIVATE: the window to be painted whole; the palette realized where it
 // is activated and not minimized; the sink told, and Windows.
-JGL_CDECL(graphsy_on_activate) {
-	const uint32_t window = A(0), state = A(1), lparam = A(2), minimized = A(3);
+uint32_t jgl::window::on_activate(rc::Cpu& c, uint32_t window, uint32_t state, uint32_t lparam, uint32_t minimized) {
 	platform::window::invalidate(c, window, 0, false);
-	if (state && !minimized) civ3::call(c, jgl_graphsy_realize_palette, {window});
-	to_sink(c, sink_slot::activate, {state, minimized});
+	if (state && !minimized) civ3::direct<jgl::window::realize_palette>(c, window);
+	event_sink(c)->activate(c, state, minimized);
 	return platform::window::default_procedure(c, window, message::activate, (minimized & 0xffff) << 16 | (state & 0xffff),
 	                                           lparam);
 }
@@ -168,36 +171,51 @@ JGL_CDECL(graphsy_on_activate) {
 // A key's message, to the sink; then, for a key down, the characters it
 // made: those of the numeric keypad's keys discarded, the others handled
 // at once (graphsy slot 0x138, each one until none is left).
-JGL_CDECL(graphsy_on_key) {
-	const uint32_t window = A(0), key = A(1), down = A(2);
-	const uint32_t told = to_sink(c, sink_slot::key, {key, down});
+uint32_t jgl::window::on_key(rc::Cpu& c, uint32_t window, uint32_t key, uint32_t down, uint32_t, uint32_t) {
+	const uint32_t told = event_sink(c)->key(c, key, down);
 	if (!down) return told;
 	if (key >= first_pad_key && key <= last_pad_key) {
 		platform::window::Message m;
 		while (platform::window::peek(c, m, window, message::character, message::character, true)) {}
 		return 0;
 	}
-	const uint32_t graphsy = rc::rd32(c.mem, jgl::globals::graphsy);
-	while (civ3::call_virtual(c, graphsy, jgl::graphsy_slot::pump_char)) {}
+	const Graphsy graphsy = *graphsy_object(c);
+	while (graphsy.pump_char(c)) {}
 	return 0;
 }
 
 // The other messages, each to its slot of the sink.
-JGL_CDECL(graphsy_on_char) { return to_sink(c, sink_slot::character, {A(1)}); }
-JGL_CDECL(graphsy_on_size) { return to_sink(c, sink_slot::size, {A(2), A(3)}); }
-JGL_CDECL(graphsy_on_hit_test) { return to_sink(c, sink_slot::hit_test, {A(1), A(2)}); }
-JGL_CDECL(graphsy_on_wheel) { return to_sink(c, sink_slot::wheel, {A(1), A(2), A(3)}); }
-JGL_CDECL(graphsy_on_mouse_move) { return to_sink(c, sink_slot::mouse_move, {A(1), A(2)}); }
-JGL_CDECL(graphsy_on_left_down) { return to_sink(c, sink_slot::left_down, {A(1), A(2), A(3)}); }
-JGL_CDECL(graphsy_on_left_up) { return to_sink(c, sink_slot::left_up, {A(1), A(2)}); }
-JGL_CDECL(graphsy_on_right_down) { return to_sink(c, sink_slot::right_down, {A(1), A(2), A(3)}); }
-JGL_CDECL(graphsy_on_right_up) { return to_sink(c, sink_slot::right_up, {A(1), A(2)}); }
+uint32_t jgl::window::on_char(rc::Cpu& c, uint32_t, uint32_t character, uint32_t) { return event_sink(c)->character(c, character); }
+uint32_t jgl::window::on_size(rc::Cpu& c, uint32_t, uint32_t, uint32_t width, uint32_t height) { return event_sink(c)->size(c, width, height); }
+uint32_t jgl::window::on_hit_test(rc::Cpu& c, uint32_t, int32_t x, int32_t y) { return event_sink(c)->hit_test(c, x, y); }
+uint32_t jgl::window::on_wheel(rc::Cpu& c, uint32_t, int32_t delta, int32_t x, int32_t y, uint32_t) { return event_sink(c)->wheel(c, delta, x, y); }
+uint32_t jgl::window::on_mouse_move(rc::Cpu& c, uint32_t, int32_t x, int32_t y, uint32_t) { return event_sink(c)->mouse_move(c, x, y); }
+uint32_t jgl::window::on_left_down(rc::Cpu& c, uint32_t, uint32_t double_click, int32_t x, int32_t y, uint32_t) { return event_sink(c)->left_down(c, double_click, x, y); }
+uint32_t jgl::window::on_left_up(rc::Cpu& c, uint32_t, int32_t x, int32_t y, uint32_t) { return event_sink(c)->left_up(c, x, y); }
+uint32_t jgl::window::on_right_down(rc::Cpu& c, uint32_t, uint32_t double_click, int32_t x, int32_t y, uint32_t) { return event_sink(c)->right_down(c, double_click, x, y); }
+uint32_t jgl::window::on_right_up(rc::Cpu& c, uint32_t, int32_t x, int32_t y, uint32_t) { return event_sink(c)->right_up(c, x, y); }
 
 // WM_COPYDATA: 0. The original calls the callback at 0x10070f38 where there
 // is one, which only graphsy slot 0x154 (0x1003c180) sets, and no code calls
 // that slot; the constructor of graphsy's member at +0x04 (0x1003c720)
 // clears it.
-JGL_CDECL(graphsy_on_copy_data) {
-	static_cast<void>(c);
+uint32_t jgl::window::on_copy_data(rc::Cpu&, uint32_t, uint32_t, uint32_t) {
 	return 0;
 }
+
+JGL_ADAPTER(graphsy_window_procedure, jgl::window::procedure);
+JGL_ADAPTER(graphsy_realize_palette, jgl::window::realize_palette);
+JGL_ADAPTER(graphsy_on_palette_changed, jgl::window::on_palette_changed);
+JGL_ADAPTER(graphsy_on_paint, jgl::window::on_paint);
+JGL_ADAPTER(graphsy_on_activate, jgl::window::on_activate);
+JGL_ADAPTER(graphsy_on_key, jgl::window::on_key);
+JGL_ADAPTER(graphsy_on_char, jgl::window::on_char);
+JGL_ADAPTER(graphsy_on_size, jgl::window::on_size);
+JGL_ADAPTER(graphsy_on_hit_test, jgl::window::on_hit_test);
+JGL_ADAPTER(graphsy_on_wheel, jgl::window::on_wheel);
+JGL_ADAPTER(graphsy_on_mouse_move, jgl::window::on_mouse_move);
+JGL_ADAPTER(graphsy_on_left_down, jgl::window::on_left_down);
+JGL_ADAPTER(graphsy_on_left_up, jgl::window::on_left_up);
+JGL_ADAPTER(graphsy_on_right_down, jgl::window::on_right_down);
+JGL_ADAPTER(graphsy_on_right_up, jgl::window::on_right_up);
+JGL_ADAPTER(graphsy_on_copy_data, jgl::window::on_copy_data);

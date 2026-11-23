@@ -155,7 +155,7 @@ gdi32 = [
 address = 0x1003d010
 args = ["ecx=jgl-palette"]
 returns = "none"
-level = "readable"
+level = "native"
 
 [random_below]
 address = 0x100015b0
@@ -173,60 +173,60 @@ level = "native"
 address = 0x1003cee0
 args = ["ecx=jgl-palette-memory", "jgl-holder"]
 globals = { object_list = "jgl-objects" }
-level = "readable"
+level = "native"
 
 [palette_object_destruct]
 address = 0x1003cf30
 args = ["ecx=jgl-palette"]
 globals = { object_list = "jgl-objects" }
-level = "readable"
+level = "native"
 
 [palette_object_delete]
 address = 0x1003cf10
 args = ["ecx=jgl-palette", "jgl-delete-flags"]
 globals = { object_list = "jgl-objects" }
-level = "readable"
+level = "native"
 
 [palette_invalidate]
 address = 0x1003cfa0
 args = ["ecx=jgl-palette"]
-level = "readable"
+level = "native"
 
 [palette_reset]
 address = 0x1003d090
 args = ["ecx=jgl-palette"]
-level = "readable"
+level = "native"
 
 [palette_animate]
 address = 0x1003d170
 args = ["ecx=jgl-palette"]
 globals = { global_hpalette = "jgl-gdi-palette" }
-level = "readable"
+level = "native"
 
 [palette_get_entries]
 address = 0x1003d190
 args = ["ecx=jgl-palette", "jgl-rgb-out", "jgl-index", "jgl-count"]
-level = "readable"
+level = "native"
 
 [palette_set_entries]
 address = 0x1003d1d0
 args = ["ecx=jgl-palette", "jgl-rgb-in", "jgl-index", "jgl-count"]
-level = "readable"
+level = "native"
 
 [palette_rgb555_table]
 address = 0x1003d410
 args = ["ecx=jgl-palette"]
-level = "readable"
+level = "native"
 
 [palette_rgb565_table]
 address = 0x1003d420
 args = ["ecx=jgl-palette"]
-level = "readable"
+level = "native"
 
 [palette_entry_rgb]
 address = 0x1003d370
 args = ["ecx=jgl-palette", "one-of:66,67,68,69"]
-level = "readable"
+level = "native"
 
 # The debug C runtime's heap and exit, on the platform's (jgl/crt.cpp); with
 # crt_operator_new and crt_exit below.
@@ -298,84 +298,84 @@ recompiled = true
 address = 0x10007e80
 args = ["ecx=jgl-sprite-memory", "jgl-holder"]
 globals = { object_list = "jgl-objects" }
-level = "readable"
+level = "native"
 
 [sprite_object_destruct]
 address = 0x10007ed0
 args = ["ecx=jgl-sprite"]
 globals = { object_list = "jgl-objects" }
-level = "readable"
+level = "native"
 
 [sprite_object_delete]
 address = 0x10007e60
 args = ["ecx=jgl-sprite", "jgl-delete-flags"]
 globals = { object_list = "jgl-objects" }
-level = "readable"
+level = "native"
 
 [sprite_object_free]
 address = 0x10007f40
 args = ["ecx=jgl-sprite"]
-level = "readable"
+level = "native"
 
 [sprite_object_copy]
 address = 0x10009eb0
 args = ["ecx=jgl-sprite-new", "jgl-sprite"]
-level = "readable"
+level = "native"
 
 [sprite_object_make_8]
 address = 0x1000aa60
 args = ["ecx=jgl-sprite", "jgl-pixels-or-null", "jgl-size", "jgl-size", "jgl-bits", "jgl-make-flag"]
-level = "readable"
+level = "native"
 
 [sprite_object_make_16]
 address = 0x10009f50
 args = ["ecx=jgl-sprite", "jgl-pixels-or-null", "jgl-size", "jgl-size", "jgl-bits", "jgl-make-flag"]
-level = "readable"
+level = "native"
 
 [sprite_object_create]
 address = 0x10007fc0
 args = ["ecx=jgl-sprite", "jgl-pixels-or-null", "jgl-size", "jgl-size", "jgl-bits", "jgl-make-flag", "jgl-palette-or-null"]
-level = "readable"
+level = "native"
 
 [sprite_object_set_palette]
 address = 0x10009710
 args = ["ecx=jgl-sprite", "jgl-palette-or-null"]
-level = "readable"
+level = "native"
 
 [sprite_object_palette]
 address = 0x10009720
 args = ["ecx=jgl-sprite"]
-level = "readable"
+level = "native"
 
 [sprite_object_set_key]
 address = 0x10009730
 args = ["ecx=jgl-sprite", "one-of:0xff"]
-level = "readable"
+level = "native"
 
 [sprite_object_pixels]
 address = 0x100098a0
 args = ["ecx=jgl-sprite"]
-level = "readable"
+level = "native"
 
 [sprite_object_bits]
 address = 0x100098b0
 args = ["ecx=jgl-sprite"]
-level = "readable"
+level = "native"
 
 [sprite_object_pitch]
 address = 0x100098c0
 args = ["ecx=jgl-sprite"]
-level = "readable"
+level = "native"
 
 [sprite_object_width]
 address = 0x100098d0
 args = ["ecx=jgl-sprite"]
-level = "readable"
+level = "native"
 
 [sprite_object_height]
 address = 0x100098e0
 args = ["ecx=jgl-sprite"]
-level = "readable"
+level = "native"
 
 # The palette's entries as a DIB section's colours, which a surface's slot
 # 0xec alone calls (jgl/palette.cpp).
@@ -588,13 +588,13 @@ level = "native"
 [sprite_scale_set]
 address = 0x1003c0e0
 args = ["ecx=jgl-graphsy", "one-of:1", "one-of:1", "one-of:1,2"]
-level = "readable"
+level = "native"
 
 [sprite_scale_get]
 address = 0x1003c100
 args = ["ecx=jgl-graphsy", "pointer:4", "pointer:4", "pointer:4"]
 globals = { sprite_scale_x = "one-of:1", sprite_scale_y = "one-of:1", sprite_scale_unit = "one-of:1,2" }
-level = "readable"
+level = "native"
 
 # The base of every jgl object and the list that tracks them
 # (jgl/object.cpp).
@@ -740,183 +740,183 @@ level = "native"
 # jgl/sprite.cpp), and the static initializers and DllMain (#379).
 [get_graphsy_object_ptr]
 address = 0x1003b290
-level = "readable"
+level = "native"
 
 [graphsy_construct]
 address = 0x1003b2e0
 args = ["ecx=jgl-graphsy-memory"]
-level = "readable"
+level = "native"
 
 [copy_data_callback_clear]
 address = 0x1003c720
 args = ["ecx=jgl-graphsy-member"]
-level = "readable"
+level = "native"
 
 [graphsy_destruct]
 address = 0x1003b380
 args = ["ecx=jgl-graphsy:shut"]
-level = "readable"
+level = "native"
 
 [graphsy_delete]
 address = 0x1003b360
 args = ["ecx=jgl-graphsy:shut", "only-of:1"]
-level = "readable"
+level = "native"
 
 [graphsy_init]
 address = 0x1003b400
 args = ["ecx=jgl-graphsy:made", "jgl-event-sink", "string", "jgl-screen", "only-of:0x8b"]
-level = "readable"
+level = "native"
 
 [graphsy_shutdown]
 address = 0x1003b390
 args = ["ecx=jgl-graphsy:ending"]
-level = "readable"
+level = "native"
 
 [graphsy_release]
 address = 0x1003b2c0
 args = ["ecx=jgl-graphsy:shut"]
 globals = { graphsy_owned = "jgl-graphsy:shut", object_list = "jgl-objects" }
-level = "readable"
+level = "native"
 
 [graphsy_show]
 address = 0x1003bea0
 args = ["ecx=jgl-graphsy"]
-level = "readable"
+level = "native"
 
 [graphsy_window]
 address = 0x1003be80
 args = ["ecx=jgl-graphsy"]
-level = "readable"
+level = "native"
 
 [graphsy_instance]
 address = 0x1003be90
 args = ["ecx=jgl-graphsy"]
-level = "readable"
+level = "native"
 
 [graphsy_place_window]
 address = 0x1003bc10
 args = ["ecx=jgl-graphsy", "only-of:0", "only-of:0", "jgl-mode-width", "jgl-mode-height"]
-level = "readable"
+level = "native"
 
 [graphsy_pointer]
 address = 0x1003bbd0
 args = ["ecx=jgl-graphsy", "buffer:4", "buffer:4"]
-level = "readable"
+level = "native"
 
 [graphsy_invalidate]
 address = 0x1003bbb0
 args = ["ecx=jgl-graphsy", "pointer-or-null:16"]
-level = "readable"
+level = "native"
 
 [graphsy_window_rect]
 address = 0x1003bb70
 args = ["ecx=jgl-graphsy", "buffer:16"]
-level = "readable"
+level = "native"
 
 [graphsy_set_mode]
 address = 0x1003b870
 args = ["ecx=jgl-graphsy:initialised", "jgl-mode-width", "jgl-mode-height", "only-of:16"]
 globals = { display_modes = "jgl-display-modes", display_mode_records = "jgl-display-records" }
-level = "readable"
+level = "native"
 
 [graphsy_set_mode_refresh]
 address = 0x1003b900
 args = ["ecx=jgl-graphsy:initialised", "jgl-mode-width", "jgl-mode-height", "only-of:16", "only-of:0", "jgl-refresh"]
 globals = { display_modes = "jgl-display-modes", display_mode_records = "jgl-display-records" }
 heap = 0x4000
-level = "readable"
+level = "native"
 
 [graphsy_keep_mode]
 address = 0x1003b810
 args = ["ecx=jgl-graphsy:initialised", "jgl-classic-width", "jgl-classic-height", "only-of:16", "only-of:1"]
-level = "readable"
+level = "native"
 
 [graphsy_modes]
 address = 0x1003b560
 args = ["ecx=jgl-graphsy:initialised"]
 globals = { display_modes = "jgl-display-modes", display_mode_records = "jgl-display-records" }
-level = "readable"
+level = "native"
 
 [graphsy_change_mode]
 address = 0x1003b9e0
 args = ["ecx=jgl-graphsy:initialised", "jgl-mode-index"]
 globals = { display_mode_records = "jgl-display-records-listed" }
-level = "readable"
+level = "native"
 
 [graphsy_switch_mode]
 address = 0x1003bc40
 args = ["ecx=jgl-graphsy:moded", "only-of:640", "only-of:480"]
-level = "readable"
+level = "native"
 
 [graphsy_restore_mode]
 address = 0x1003bcb0
 args = ["ecx=jgl-graphsy:switched"]
-level = "readable"
+level = "native"
 
 [graphsy_new_font]
 address = 0x1003bf20
 args = ["ecx=jgl-graphsy", "jgl-font-holder"]
 globals = { object_list = "jgl-objects" }
-level = "readable"
+level = "native"
 
 [graphsy_new_palette]
 address = 0x1003bf80
 args = ["ecx=jgl-graphsy", "jgl-palette-holder"]
 globals = { object_list = "jgl-objects" }
-level = "readable"
+level = "native"
 
 [graphsy_new_surface]
 address = 0x1003bff0
 args = ["ecx=jgl-graphsy", "jgl-holder", "only-of:1"]
 globals = { object_list = "jgl-objects", graphsy = "jgl-graphsy" }
-level = "readable"
+level = "native"
 
 [graphsy_new_sprite]
 address = 0x1003c060
 args = ["ecx=jgl-graphsy", "jgl-holder", "only-of:1"]
 globals = { object_list = "jgl-objects" }
-level = "readable"
+level = "native"
 
 [graphsy_delete_object]
 address = 0x1003c0c0
 args = ["ecx=jgl-graphsy", "jgl-deletable"]
-level = "readable"
+level = "native"
 
 [graphsy_present]
 address = 0x1003baa0
 args = ["ecx=jgl-graphsy", "jgl-present-rect"]
 globals = { global_palette_holder = "jgl-palette-holder-made" }
-level = "readable"
+level = "native"
 
 [graphsy_width]
 address = 0x1003bee0
 args = ["ecx=jgl-graphsy"]
-level = "readable"
+level = "native"
 
 [graphsy_height]
 address = 0x1003bef0
 args = ["ecx=jgl-graphsy"]
-level = "readable"
+level = "native"
 
 [graphsy_bits]
 address = 0x1003bf00
 args = ["ecx=jgl-graphsy"]
-level = "readable"
+level = "native"
 
 [unimplemented_4]
 address = 0x1003be40
 args = ["ecx=pointer:0x4d4", "int32", "int32", "int32", "int32"]
-level = "readable"
+level = "native"
 
 [ignored_1]
 address = 0x1003be50
 args = ["ecx=pointer:0x50", "only-of:1"]
-level = "readable"
+level = "native"
 
 [is_rgb565]
 address = 0x1003bf10
 args = ["ecx=jgl-graphsy"]
-level = "readable"
+level = "native"
 
 [graphsy_fonts_begin]
 address = 0x1003c130
@@ -924,226 +924,226 @@ args = ["ecx=jgl-graphsy"]
 # fonts_initialize, its only caller, closes the context first (fonts_shutdown's
 # slot 0xbc: civ3/engine/fonts.cpp).
 globals = { measuring_dc = "only-of:0" }
-level = "readable"
+level = "native"
 
 [measuring_dc_close]
 address = 0x1003c680
 globals = { measuring_dc = "jgl-dc" }
-level = "readable"
+level = "native"
 
 [graphsy_fonts_end]
 address = 0x1003c140
 args = ["ecx=jgl-graphsy"]
 globals = { measuring_dc = "jgl-dc" }
-level = "readable"
+level = "native"
 
 [graphsy_set_palette]
 address = 0x1003c150
 args = ["ecx=jgl-graphsy", "jgl-palette-holder", "jgl-palette-holder"]
 globals = { global_hpalette = "only-of:0" }
-level = "readable"
+level = "native"
 
 [graphsy_release_palette]
 address = 0x1003c170
 args = ["ecx=jgl-graphsy"]
 globals = { global_hpalette = "jgl-hpalette" }
-level = "readable"
+level = "native"
 
 [global_palette_set]
 address = 0x1003d220
 args = ["jgl-palette-holder", "jgl-palette-holder"]
 globals = { global_hpalette = "only-of:0" }
-level = "readable"
+level = "native"
 
 [global_palette_release]
 address = 0x1003d350
 globals = { global_hpalette = "jgl-hpalette" }
-level = "readable"
+level = "native"
 
 [graphsy_window_procedure]
 address = 0x1003c730
 args = ["jgl-window", "jgl-message", "jgl-wparam", "jgl-lparam"]
 globals = { event_sink = "jgl-event-sink", graphsy = "jgl-graphsy", global_hpalette = "jgl-hpalette", copy_data_callback = "only-of:0" }
-level = "readable"
+level = "native"
 
 [graphsy_realize_palette]
 address = 0x1003cc10
 args = ["jgl-window"]
 globals = { global_hpalette = "jgl-hpalette:made" }
-level = "readable"
+level = "native"
 
 [graphsy_on_palette_changed]
 address = 0x1003cc50
 args = ["jgl-window", "jgl-changer"]
 globals = { global_hpalette = "jgl-hpalette:made" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [graphsy_on_paint]
 address = 0x1003cc70
 args = ["jgl-window"]
 globals = { event_sink = "jgl-event-sink" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [graphsy_on_activate]
 address = 0x1003ccd0
 args = ["jgl-window", "span:0,2", "jgl-activated", "span:0,1"]
 globals = { event_sink = "jgl-event-sink", global_hpalette = "jgl-hpalette:made" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [graphsy_on_key]
 address = 0x1003cd30
 args = ["jgl-window", "jgl-virtual-key", "span:0,1", "span:-32768,32767", "span:0,65535"]
 globals = { event_sink = "jgl-event-sink", graphsy = "jgl-graphsy" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [graphsy_on_char]
 address = 0x1003cda0
 args = ["jgl-window", "span:1,255", "span:-32768,32767"]
 globals = { event_sink = "jgl-event-sink" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [graphsy_on_size]
 address = 0x1003cdc0
 args = ["jgl-window", "span:0,4", "jgl-mode-width", "jgl-mode-height"]
 globals = { event_sink = "jgl-event-sink" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [graphsy_on_hit_test]
 address = 0x1003cde0
 args = ["jgl-window", "span:-32768,32767", "span:-32768,32767"]
 globals = { event_sink = "jgl-event-sink" }
-level = "readable"
+level = "native"
 
 [graphsy_on_wheel]
 address = 0x1003ce00
 args = ["jgl-window", "jgl-wheel", "jgl-mouse-x", "jgl-mouse-y", "jgl-mouse-keys"]
 globals = { event_sink = "jgl-event-sink" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [graphsy_on_mouse_move]
 address = 0x1003ce20
 args = ["jgl-window", "jgl-mouse-x", "jgl-mouse-y", "jgl-mouse-keys"]
 globals = { event_sink = "jgl-event-sink" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [graphsy_on_left_down]
 address = 0x1003ce40
 args = ["jgl-window", "span:0,1", "jgl-mouse-x", "jgl-mouse-y", "jgl-mouse-keys:left-down"]
 globals = { event_sink = "jgl-event-sink" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [graphsy_on_left_up]
 address = 0x1003ce60
 args = ["jgl-window", "jgl-mouse-x", "jgl-mouse-y", "jgl-mouse-keys:left-up"]
 globals = { event_sink = "jgl-event-sink" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [graphsy_on_right_down]
 address = 0x1003ce80
 args = ["jgl-window", "span:0,1", "jgl-mouse-x", "jgl-mouse-y", "jgl-mouse-keys:right-down"]
 globals = { event_sink = "jgl-event-sink" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [graphsy_on_right_up]
 address = 0x1003cea0
 args = ["jgl-window", "jgl-mouse-x", "jgl-mouse-y", "jgl-mouse-keys:right-up"]
 globals = { event_sink = "jgl-event-sink" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [graphsy_on_copy_data]
 address = 0x1003cec0
 args = ["jgl-window", "jgl-changer", "pointer:12"]
 globals = { copy_data_callback = "only-of:0" }
-level = "readable"
+level = "native"
 
 [graphsy_pump_frame]
 address = 0x1003d430
 args = ["ecx=jgl-graphsy"]
 globals = { event_sink = "jgl-event-sink" }
-level = "readable"
+level = "native"
 
 [graphsy_pump_message]
 address = 0x1003d450
 args = ["ecx=jgl-graphsy"]
 globals = { event_sink = "jgl-event-sink" }
-level = "readable"
+level = "native"
 
 [graphsy_pump_other]
 address = 0x1003d4c0
 args = ["ecx=jgl-graphsy"]
-level = "readable"
+level = "native"
 
 [graphsy_pump_paint]
 address = 0x1003d5a0
 args = ["ecx=jgl-graphsy"]
-level = "readable"
+level = "native"
 
 [graphsy_pump_key]
 address = 0x1003d5e0
 args = ["ecx=jgl-graphsy"]
-level = "readable"
+level = "native"
 
 [graphsy_pump_char]
 address = 0x1003d750
 args = ["ecx=jgl-graphsy"]
-level = "readable"
+level = "native"
 
 [graphsy_pump_mouse]
 address = 0x1003d7a0
 args = ["ecx=jgl-graphsy"]
-level = "readable"
+level = "native"
 
 [graphsy_discard_keys]
 address = 0x1003d7f0
 args = ["ecx=jgl-graphsy"]
-level = "readable"
+level = "native"
 
 [graphsy_discard_mouse]
 address = 0x1003d820
 args = ["ecx=jgl-graphsy"]
-level = "readable"
+level = "native"
 
 [graphsy_pump_timers]
 address = 0x1003d8a0
 args = ["ecx=jgl-graphsy"]
-level = "readable"
+level = "native"
 
 # The font object (jgl/font.cpp).
 [font_object_construct]
 address = 0x1003c190
 args = ["ecx=jgl-font-memory", "jgl-font-holder"]
 globals = { object_list = "jgl-objects" }
-level = "readable"
+level = "native"
 
 [font_object_destruct]
 address = 0x1003c200
 args = ["ecx=jgl-font"]
 globals = { object_list = "jgl-objects" }
-level = "readable"
+level = "native"
 
 [font_object_delete]
 address = 0x1003c6f0
 args = ["ecx=jgl-font", "only-of:1"]
 globals = { object_list = "jgl-objects" }
-level = "readable"
+level = "native"
 
 [font_object_delete_from_base]
 address = 0x1003c710
 args = ["ecx=jgl-font-base", "only-of:1"]
 globals = { object_list = "jgl-objects" }
-level = "readable"
+level = "native"
 
 [font_object_release]
 address = 0x1003c5b0
@@ -1152,25 +1152,25 @@ args = ["ecx=jgl-font"]
 # 0x1003c3ee), read nothing of eax, which the original leaves as PostMessageA
 # left it where it uninstalls the file.
 returns = "none"
-level = "readable"
+level = "native"
 
 [font_object_load]
 address = 0x1003c3e0
 args = ["ecx=jgl-font:new", "jgl-font-path", "jgl-font-face", "span:6,42", "only-of:0,1,2,3,4,5,6,7"]
 globals = { measuring_dc = "jgl-measuring-dc" }
-level = "readable"
+level = "native"
 
 [font_object_create]
 address = 0x1003c270
 args = ["ecx=jgl-font:creating", "jgl-font-face", "span:6,42", "only-of:0,1,2,3,4,5,6,7"]
 globals = { measuring_dc = "jgl-measuring-dc" }
-level = "readable"
+level = "native"
 
 [font_object_text_width]
 address = 0x1003c600
 args = ["ecx=jgl-font", "jgl-font-text", "jgl-font-length"]
 globals = { measuring_dc = "jgl-measuring-dc" }
-level = "readable"
+level = "native"
 
 [crt_operator_new]
 address = 0x1004d9d0
@@ -1183,7 +1183,7 @@ level = "native"
 [dll_entry]
 address = 0x10050260
 dropped = true
-level = "readable"
+level = "native"
 
 [crt_exit]
 address = 0x1004df00

@@ -2827,7 +2827,7 @@ mod report_areas {
             ("crt/heap.cpp", "#include \"platform/heap.h\"\nCIV3_CDECL(malloc) {\n}\n"),
             ("crt/qsort.cpp", "CIV3_REGISTERS(qsort) {\n}\n"),
             ("game/sort.cpp", "CIV3_HAND_WRITTEN(qsort);\nCIV3_CDECL(sort_cities) {\n}\n"),
-            ("game/other.cpp", "// qsort\nCIV3_CDECL(other) {\n}\n"),
+            ("game/other.cpp", "// civ3::crt::sort\nCIV3_CDECL(other) {\n}\n"),
         ];
         for (name, text) in files {
             std::fs::write(src.join(name), text).unwrap();
@@ -2895,6 +2895,14 @@ mod report_areas {
             check(&outside, &EXE, &refs),
             r"\[sort_cities\] has needed_by, which means nothing outside the C runtime's code \(civ3/crt/\)",
         );
+        // A native CRT function can have a C++ name distinct from its original.
+        std::fs::write(src.join("crt/qsort.cpp"), "CIV3_ADAPTER(qsort, civ3::crt::sort);\n").unwrap();
+        std::fs::write(
+            src.join("game/sort.cpp"),
+            "CIV3_CDECL(sort_cities) { direct<civ3::crt::sort>(c); }\n",
+        ).unwrap();
+        check(&base(callers(&["sort_cities"])), &EXE, &refs).unwrap();
+        assert_err(check(&base(callers(&["other"])), &EXE, &refs), "doesn't name qsort");
         // jgl.dll's C runtime is one file.
         std::fs::write(src.join("crt.cpp"), "JGL_CDECL(crt_free) {\n}\n").unwrap();
         std::fs::write(src.join("crt_list.cpp"), "JGL_CDECL(crt_list) {\n}\n").unwrap();

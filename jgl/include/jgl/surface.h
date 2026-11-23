@@ -7,12 +7,16 @@
 #include "civ3/guest/jgl_override.h"
 #include "jgl/palette.h"
 #include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/guest/virtual.h"
 
 #include <cstddef>
 #include <cstdint>
 
 namespace jgl {
+
+struct Font;
+struct Palette;
+struct EngineSurface;
 
 // A RECT.
 struct RectLayout {
@@ -98,7 +102,7 @@ struct BitmapInfoHeader : civ3::View<BitmapInfoHeader, BitmapInfoHeaderLayout> {
 // constructor 0x100015f0; its pixels a DIB section that slot 0x04,
 // 0x10001800, makes). Its base is every jgl object's (jgl/include/jgl/object.h).
 struct SurfaceLayout {
-	uint32_t vtable;
+	civ3::vptr vtable;
 	uint32_t unknown_04;
 	uint32_t unknown_08;
 	uint8_t lock[0x18]; // a CRITICAL_SECTION
@@ -127,7 +131,7 @@ struct SurfaceLayout {
 	// Its owner, which graphsy slot 0x7c (0x1003bff0) is given: the exe's
 	// engine surface, whose jgl_surface (its +4) keeps it and which the
 	// destructor clears.
-	uint32_t holder;
+	civ3::gaddr<EngineSurface> holder;
 	// The BITMAPINFO of its DIB section: the header and 256 colours.
 	civ3::embed<BitmapInfoHeader> info;
 	uint32_t colours[256]; // RGBQUADs
@@ -178,8 +182,28 @@ struct Surface : civ3::View<Surface, SurfaceLayout> {
 	            green_mask, blue_mask, width, height, pitch, clip, bounds, unknown_64, unknown_74, unknown_75,
 	            colours_serial, palette, holder, info, colours, clip_region, old_bitmap, bitmap, dc_held, dc, pixels,
 	            dc_holds, locks, locked, clear_colour)
+	CIV3_VIRTUAL(destroy, surface_slot::destroy, uint32_t())
+	CIV3_VIRTUAL(pixel, surface_slot::pixel, uint32_t(int32_t, int32_t))
+	CIV3_VIRTUAL(lock_pixels, surface_slot::lock, uint32_t())
+	CIV3_VIRTUAL(pixel8, surface_slot::pixel8, uint32_t(int32_t, int32_t))
+	CIV3_VIRTUAL(bits8, surface_slot::bits8, uint32_t())
+	CIV3_VIRTUAL(pixel16, surface_slot::pixel16, uint32_t(int32_t, int32_t))
+	CIV3_VIRTUAL(bits16, surface_slot::bits16, uint32_t())
+	CIV3_VIRTUAL(unlock, surface_slot::unlock, uint32_t(uint32_t))
+	CIV3_VIRTUAL(hold_dc, surface_slot::hold_dc, uint32_t())
+	CIV3_VIRTUAL(release_dc, surface_slot::release_dc, uint32_t(uint32_t))
+	CIV3_VIRTUAL(set_clip, surface_slot::set_clip, uint32_t(Rect))
+	CIV3_VIRTUAL(fill, surface_slot::fill, uint32_t(Rect, int32_t))
+	CIV3_VIRTUAL(get_clip, surface_slot::get_clip, uint32_t(Rect))
+	CIV3_VIRTUAL(clip_rect, surface_slot::clip, Rect())
+	CIV3_VIRTUAL(bounds_rect, surface_slot::bounds, Rect())
+	CIV3_VIRTUAL(get_width, surface_slot::width, uint32_t())
+	CIV3_VIRTUAL(get_height, surface_slot::height, uint32_t())
+	CIV3_VIRTUAL(get_pitch, surface_slot::pitch, uint32_t())
+	CIV3_VIRTUAL(format, surface_slot::format, SurfaceFormat())
+	CIV3_VIRTUAL(get_palette, surface_slot::palette, uint32_t())
+	CIV3_VIRTUAL(set_palette, 0xec, uint32_t(Palette))
 };
-
 
 // The surface's lifecycle and the slots that work through its DC, on the
 // HLE's GDI (jgl/surface.cpp): the exe's StretchBlt and OpenGL code use the
@@ -189,7 +213,7 @@ namespace surface {
 // The constructor (0x100015f0), of the block of 0x4d4 bytes that graphsy slot
 // 0x7c makes for `holder`: no pixels, DC or palette yet, an 8-bit
 // BITMAPINFO of 256 colours, and added to the list of objects.
-Surface construct(rc::Cpu& c, Surface self, uint32_t holder);
+Surface construct(rc::Cpu& c, Surface self, EngineSurface holder);
 // The destructor (0x10001710): its holder's pointer to it cleared, its DC,
 // DIB section and clip region deleted, and out of the list of objects; and
 // the scalar deleting destructor (0x100015d0, slot 0x00).
@@ -240,7 +264,7 @@ uint32_t stretch_to(rc::Cpu& c, Surface self, Surface onto, Rect from, Rect to);
 // (0xa8; the exe passes its font's +4), the system font back (0xac), the
 // colour as a palette index (0xb0, DIBINDEX) or as RGB (0xb4), and TextOutA
 // (0xb8). Each returns 0.
-uint32_t select_font(rc::Cpu& c, Surface self, civ3::gaddr<uint32_t> font);
+uint32_t select_font(rc::Cpu& c, Surface self, civ3::gaddr<civ3::gaddr<Font>> font);
 uint32_t deselect_font(rc::Cpu& c, Surface self);
 uint32_t text_index(rc::Cpu& c, Surface self, uint16_t index);
 uint32_t text_rgb(rc::Cpu& c, Surface self, uint8_t red, uint8_t green, uint8_t blue);

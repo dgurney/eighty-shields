@@ -14,7 +14,7 @@
 
 #include "civ3/guest/jgl_override.h"
 #include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/guest/virtual.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -27,20 +27,21 @@ namespace jgl {
 struct ObjectLayout {
 	static constexpr bool partial = true;
 
-	uint32_t vtable;
+	civ3::vptr vtable;
 };
 static_assert(sizeof(ObjectLayout) == 4);
 
 struct Object : civ3::View<Object, ObjectLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable)
+	CIV3_VIRTUAL(delete_object, 0x00, uint32_t(uint32_t))
 };
 
 struct ObjectNode;
 
 // A node of the list (0x14 bytes, from jgl's operator new).
 struct ObjectNodeLayout {
-	uint32_t vtable; // 1 slot: its scalar deleting destructor
+	civ3::vptr vtable; // 1 slot: its scalar deleting destructor
 	civ3::gaddr<ObjectNode> prev;
 	civ3::gaddr<ObjectNode> next;
 	civ3::gaddr<Object> object;
@@ -58,11 +59,12 @@ static_assert(sizeof(ObjectNodeLayout) == 0x14);
 struct ObjectNode : civ3::View<ObjectNode, ObjectNodeLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, prev, next, object, flag)
+	CIV3_VIRTUAL(delete_object, 0x00, uint32_t(uint32_t))
 };
 
 // The list (0x1c bytes, a static of jgl's .data).
 struct ObjectListLayout {
-	uint32_t vtable; // 1 slot: its scalar deleting destructor
+	civ3::vptr vtable; // 1 slot: its scalar deleting destructor
 	// The object of the node at the cursor and that node's flag: the add
 	// sets them to the new node's, and the base destructor to those of the
 	// node before the one it removes. Only object_list_delete_all reads the
@@ -89,6 +91,8 @@ struct ObjectList : civ3::View<ObjectList, ObjectListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, current, current_flag, count, head, cursor, unknown_18)
 };
+
+JGL_GLOBAL(the_object_list, object_list, ObjectList);
 
 namespace object {
 

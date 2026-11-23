@@ -15,28 +15,13 @@
 #include "platform/lifetime.h"
 #include "platform/dialog.h"
 #include "platform/module.h"
-#include "civ3/guest/jgl_override.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/guest/bytes.h"
+#include "jgl/crt.h"
 #include "platform/heap.h"
 
 #include <cstdio>
 #include <cstring>
 #include <string>
-
-namespace jgl::crt {
-
-civ3::gaddr<void> malloc(rc::Cpu& c, uint32_t size);
-civ3::gaddr<void> operator_new(rc::Cpu& c, uint32_t size);
-void free(rc::Cpu& c, civ3::gaddr<void> block);
-void operator_delete(rc::Cpu& c, civ3::gaddr<void> block);
-
-} // namespace jgl::crt
-
-JGL_NATIVE(cdecl, jgl::crt::malloc, crt_malloc);
-JGL_NATIVE(cdecl, jgl::crt::operator_new, crt_operator_new);
-JGL_NATIVE(cdecl, jgl::crt::free, crt_free);
-JGL_NATIVE(cdecl, jgl::crt::operator_delete, crt_operator_delete);
 
 namespace {
 
@@ -58,10 +43,6 @@ constexpr uint32_t name_size = 0x104, text_size = 0x1000, frame = name_size + te
 // The longest program name the report shows whole (MAXLINELEN).
 constexpr size_t longest_name = 0x40;
 
-void put(rc::Cpu& c, uint32_t at, const std::string& text) {
-	civ3::guest_copy(c, at, text.c_str(), text.size() + 1);
-}
-
 uint32_t heap() {
 	static const uint32_t made = platform::heap::create();
 	return made;
@@ -76,24 +57,26 @@ uint32_t heap() {
 // active window's last popup, is none here: the platform's message box has
 // no owner.
 uint32_t invalid_size(rc::Cpu& c, uint32_t size) {
-	const uint32_t name = c.esp - frame, text = name + name_size;
+	const civ3::Frame locals(c);
+	const civ3::Text<name_size> name = locals.local<char[name_size]>(frame);
+	const civ3::Text<text_size> text = locals.local<char[text_size]>(text_size);
 	std::string program = "<program name unknown>";
-	if (civ3::platform_at<platform::module::file_name>(c, frame, 0u, name, name_size))
-		program = civ3::ptr(c, name);
+	if (civ3::platform_at<platform::module::file_name>(c, frame, 0u, name.addr, name_size))
+		program = name.get();
 	if (program.size() > longest_name) program = "..." + program.substr(program.size() - longest_name + 3);
 	char message[64];
 	std::snprintf(message, sizeof message, "Invalid allocation size: %u bytes.\n", size); // raw: a host buffer
 	const std::string shown =
 	    "Debug Error!\n\nProgram: " + program + "\n\n" + message + "\n\n(Press Retry to debug the application)";
-	put(c, text, shown);
-	const uint32_t caption = text + static_cast<uint32_t>(shown.size()) + 1;
-	put(c, caption, "Microsoft Visual C++ Debug Library");
-	const uint32_t answer = civ3::platform_at<platform::dialog::message>(c, frame, 0, text, caption, report_style);
+	civ3::Bytes(c, text.addr).strcpy(shown.c_str());
+	const civ3::Bytes caption(c, text.addr + static_cast<uint32_t>(shown.size()) + 1);
+	caption.strcpy("Microsoft Visual C++ Debug Library");
+	const uint32_t answer = civ3::platform_at<platform::dialog::message>(c, frame, 0, text.addr, caption.ptr().addr, report_style);
 	if (answer == id_abort) {
 		civ3::platform_at<platform::lifetime::terminate>(c, frame, 3);
-		rc::trap(c, retry_break, "ExitProcess returned");
+		civ3::trap_at_address(c, retry_break, "ExitProcess returned");
 	}
-	if (answer == id_retry) rc::trap(c, retry_break, "int3 of jgl.dll's debug heap's report of an allocation's size");
+	if (answer == id_retry) civ3::trap_at_address(c, retry_break, "int3 of jgl.dll's debug heap's report of an allocation's size");
 	return 0;
 }
 
@@ -103,7 +86,7 @@ uint32_t invalid_size(rc::Cpu& c, uint32_t size) {
 uint32_t allocate(rc::Cpu& c, uint32_t size) {
 	const uint32_t whole = size + overhead;
 	if (size > most || whole > most) return invalid_size(c, size);
-	if (whole < overhead) rc::trap(c, wrapped_fill, "jgl.dll's debug heap fills a block past the end of guest memory");
+	if (whole < overhead) civ3::trap_at_address(c, wrapped_fill, "jgl.dll's debug heap fills a block past the end of guest memory");
 	return platform::heap::allocate(c, heap(), size, true);
 }
 
@@ -115,16 +98,16 @@ civ3::gaddr<void> jgl::crt::operator_new(rc::Cpu& c, uint32_t size) { return all
 
 // free goes through _free_dbg, whose unlock leaves LeaveCriticalSection's 0
 // in eax, for a null block too; sprite slot 0x08 returns it (jgl/sprite.cpp).
-void jgl::crt::free(rc::Cpu& c, civ3::gaddr<void> block) {
+uint32_t jgl::crt::free(rc::Cpu&, civ3::gaddr<void> block) {
 	if (block.addr) platform::heap::release(heap(), block.addr);
-	c.eax = 0;
+	return 0;
 }
 
 // operator delete returns at once for a null block, leaving eax as it was.
-void jgl::crt::operator_delete(rc::Cpu& c, civ3::gaddr<void> block) {
-	if (!block.addr) return;
+uint32_t jgl::crt::operator_delete(rc::Cpu& c, civ3::gaddr<void> block) {
+	if (!block.addr) return civ3::previous_result(c);
 	platform::heap::release(heap(), block.addr);
-	c.eax = 0;
+	return 0;
 }
 
 JGL_ADAPTER(crt_malloc, jgl::crt::malloc);
@@ -139,7 +122,9 @@ JGL_ADAPTER(crt_operator_delete, jgl::crt::operator_delete);
 // unhandled exception filter, which nothing calls; then ExitProcess. So the
 // process ends as ExitProcess ends it, without the game's static destructors,
 // which are the exe's (platform::lifetime::exit runs those).
-JGL_CDECL(crt_exit) {
-	platform::lifetime::terminate(c, A(0));
-	rc::trap(c, rc::rd32(c.mem, c.esp), "ExitProcess returned");
+void jgl::crt::exit(rc::Cpu& c, uint32_t status) {
+	platform::lifetime::terminate(c, status);
+	civ3::trap_at_return(c, "ExitProcess returned");
 }
+
+JGL_ADAPTER(crt_exit, jgl::crt::exit);

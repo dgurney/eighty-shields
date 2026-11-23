@@ -204,12 +204,3 @@ civ3/ui/text_field_group.cpp 118
 civ3/ui/ui_styles.cpp 20
 civ3/ui/unit_draw.cpp 11
 civ3/ui/window.cpp 3
-jgl/font.cpp 1
-jgl/graphsy.cpp 8
-jgl/palette.cpp 8
-jgl/sprite.cpp 1
-jgl/sprite_blit_effects.cpp 1
-jgl/sprite_blit_more.cpp 3
-jgl/sprite_draw.cpp 2
-jgl/surface.cpp 3
-jgl/surface_draw.cpp 1

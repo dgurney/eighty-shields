@@ -6,7 +6,7 @@
 
 #include "civ3/guest/jgl_override.h"
 #include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
+#include "civ3/guest/virtual.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -27,8 +27,27 @@ struct PaletteEntry : civ3::View<PaletteEntry, PaletteEntryLayout> {
 	CIV3_FIELDS(red, green, blue, flags)
 };
 
+struct Palette;
+
+// The exe's palette wrapper (civ3/engine/palette_list.cpp): slot 0 creates
+// the jgl palette that the wrapper holds at +4.
+struct PaletteHolderLayout {
+	static constexpr bool partial = true;
+	civ3::vptr vtable;
+	civ3::gaddr<Palette> palette;
+};
+static_assert(offsetof(PaletteHolderLayout, palette) == 4);
+struct PaletteHolder : civ3::View<PaletteHolder, PaletteHolderLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, palette)
+	CIV3_VIRTUAL(create_palette, 0x00, uint32_t())
+};
+
+JGL_GLOBAL(global_palette_holder, global_palette_holder, civ3::gaddr<PaletteHolder>);
+JGL_GLOBAL(global_palette_second_holder, global_palette_second_holder, civ3::gaddr<PaletteHolder>);
+
 struct PaletteLayout {
-	uint32_t vtable;
+	civ3::vptr vtable;
 	uint32_t unknown_04; // the constructor leaves it
 	// The LOGPALETTE that CreatePalette is given (0x1003d220).
 	uint16_t version;
@@ -38,7 +57,7 @@ struct PaletteLayout {
 	uint16_t rgb555[256];
 	uint16_t rgb565[256];
 	// What the constructor is given (graphsy slot 0x78's argument).
-	uint32_t holder;
+	civ3::gaddr<PaletteHolder> holder;
 	// A new number whenever the entries change (0x1003cfb0), and the number
 	// the tables were built for.
 	uint32_t serial;
@@ -69,6 +88,9 @@ struct Palette : civ3::View<Palette, PaletteLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, unknown_04, version, count, entries, rgb555, rgb565, holder, serial, tables_serial,
 	            counter_low, counter_high)
+	CIV3_VIRTUAL(invalidate, palette_slot::invalidate, uint32_t())
+	CIV3_VIRTUAL(rgb555_table, palette_slot::rgb555, civ3::gaddr<uint16_t>())
+	CIV3_VIRTUAL(entry_colour, palette_slot::entry_rgb, civ3::gaddr<uint8_t>(uint32_t))
 };
 
 // The Windows palette that graphsy's global palette's set makes
@@ -111,3 +133,9 @@ void colour_table(rc::Cpu& c, Palette palette, civ3::gaddr<void> quads);
 JGL_NATIVE(thiscall, jgl::palette::random_below, random_below);
 JGL_NATIVE(thiscall, jgl::palette::renew, palette_renew);
 JGL_NATIVE(thiscall, jgl::palette::colour_table, palette_colour_table);
+
+namespace jgl::palette {
+Palette construct(rc::Cpu& c, Palette self, PaletteHolder holder);
+}
+
+JGL_NATIVE(thiscall, jgl::palette::construct, palette_object_construct);

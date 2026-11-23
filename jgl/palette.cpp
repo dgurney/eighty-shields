@@ -1,26 +1,46 @@
 // jgl.dll's palette object (jgl/include/jgl/palette.h): its slots, its
 // serial number, and the 16-bit pixels of its entries.
 
+#include "jgl/crt.h"
+#include "jgl/object.h"
 #include "platform/display.h"
 #include "platform/timer.h"
 #include "civ3/guest/jgl_override.h"
 #include "jgl/palette.h"
+#include "civ3/guest/bytes.h"
 
-JGL_HAND_WRITTEN(object_construct);
-JGL_HAND_WRITTEN(object_destruct);
-JGL_HAND_WRITTEN(crt_operator_delete);
-JGL_HAND_WRITTEN(palette_object_destruct);
-JGL_HAND_WRITTEN(palette_invalidate);
-JGL_HAND_WRITTEN(palette_update_tables);
+namespace jgl::palette {
+uint32_t update_tables(rc::Cpu&, Palette self);
+void destruct(rc::Cpu& c, Palette self);
+Palette delete_object(rc::Cpu& c, Palette self, uint32_t flags);
+uint32_t invalidate(rc::Cpu&, Palette self);
+uint32_t reset(rc::Cpu& c, Palette self);
+uint32_t animate(rc::Cpu& c, Palette self);
+uint32_t get_entries(rc::Cpu& c, Palette self, civ3::gaddr<uint8_t> out, uint32_t first, int32_t count);
+uint32_t set_entries(rc::Cpu& c, Palette self, civ3::gaddr<const uint8_t> in, uint32_t first, int32_t count);
+civ3::gaddr<uint16_t> rgb555_table(rc::Cpu&, Palette self);
+civ3::gaddr<uint16_t> rgb565_table(rc::Cpu&, Palette self);
+civ3::gaddr<uint8_t> entry_rgb(rc::Cpu& c, Palette self, uint32_t index);
+}
+
+JGL_NATIVE(thiscall, jgl::palette::update_tables, palette_update_tables);
+JGL_NATIVE(thiscall, jgl::palette::destruct, palette_object_destruct);
+JGL_NATIVE(thiscall, jgl::palette::delete_object, palette_object_delete);
+JGL_NATIVE(thiscall, jgl::palette::invalidate, palette_invalidate);
+JGL_NATIVE(thiscall, jgl::palette::reset, palette_reset);
+JGL_NATIVE(thiscall, jgl::palette::animate, palette_animate);
+JGL_NATIVE(thiscall, jgl::palette::get_entries, palette_get_entries);
+JGL_NATIVE(thiscall, jgl::palette::set_entries, palette_set_entries);
+JGL_NATIVE(thiscall, jgl::palette::rgb555_table, palette_rgb555_table);
+JGL_NATIVE(thiscall, jgl::palette::rgb565_table, palette_rgb565_table);
+JGL_NATIVE(thiscall, jgl::palette::entry_rgb, palette_entry_rgb);
 
 namespace {
 
+JGL_GLOBAL(rgb_result, entry_rgb, uint8_t[3]);
+
 using jgl::Palette;
 using jgl::PaletteEntry;
-
-uint32_t virtual_call(rc::Cpu& c, uint32_t self, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
-	return civ3::call_virtual(c, self, slot, args);
-}
 
 // An entry's flags: the system palette's colours are not collapsed, nor the
 // rest, which can also be animated; the two pairs of explicit entries name
@@ -41,8 +61,8 @@ void set(PaletteEntry e, uint8_t red, uint8_t green, uint8_t blue, uint8_t flags
 // Rebuilds the tables of 16-bit pixels from the entries, unless they were
 // built for the palette's serial number already: the top five bits of red,
 // green and blue (the top six of green for RGB565).
-JGL_THISCALL(palette_update_tables, 0) {
-	const Palette palette(c, c.ecx);
+uint32_t jgl::palette::update_tables(rc::Cpu&, Palette self) {
+	const Palette palette = self;
 	const uint32_t serial = palette.serial();
 	if (palette.tables_serial() == serial) return 0;
 	palette.tables_serial() = serial;
@@ -69,8 +89,9 @@ JGL_LITERAL(random_scale, double, 1.0 / 32768);
 // the x87; then that fraction of `n` (its low 16 bits), cut by _ftol
 // (0x100015b0, which the serial number's draw calls).
 uint32_t random_below(rc::Cpu& c, civ3::gaddr<uint32_t> seed, uint32_t n) {
-	const uint32_t s = rc::rd32(c.mem, seed.addr) * 0x41c64e6du + 0x3039u;
-	rc::wr32(c.mem, seed.addr, s);
+	civ3::Local<uint32_t> value = civ3::deref(c, seed);
+	const uint32_t s = value.get() * 0x41c64e6du + 0x3039u;
+	value = s;
 	const double scale = random_scale;
 	const double v = (static_cast<double>(static_cast<int32_t>(s >> 16 & 0x7fff)) * scale) *
 	                 static_cast<double>(static_cast<int32_t>(n & 0xffff));
@@ -83,19 +104,18 @@ uint32_t random_below(rc::Cpu& c, civ3::gaddr<uint32_t> seed, uint32_t n) {
 // original calls it, once for each change. Never 0.
 uint32_t renew(rc::Cpu& c, Palette palette) {
 	// The seed is the original's local, which the draw steps in place.
-	const uint32_t seed = c.esp - 4;
+	civ3::Local<uint32_t> seed = civ3::Frame(c).local<uint32_t>(4);
 	palette.serial() = 0;
-	civ3::platform_at<platform::timer::counter>(c, 4, palette.addr + 0x818);
-	rc::wr32(c.mem, seed, palette.counter_low());
+	civ3::platform_at<platform::timer::counter>(c, 4, palette.counter_low().addr);
+	seed = palette.counter_low().get();
 	if (palette.serial() == 0) {
 		uint32_t serial;
 		do {
-			serial = civ3::direct_at<random_below>(c, 4, civ3::gaddr<uint32_t>(seed), 0xffffu) & 0xffff;
+			serial = civ3::direct_at<random_below>(c, 4, seed.ptr(), 0xffffu) & 0xffff;
 			palette.serial() = serial;
 		} while (serial == 0);
 	}
-	civ3::call_method(c, jgl_palette_update_tables, palette.addr);
-	return c.eax;
+	return civ3::direct<jgl::palette::update_tables>(c, palette);
 }
 
 } // namespace jgl::palette
@@ -105,40 +125,39 @@ JGL_ADAPTER(palette_renew, jgl::palette::renew);
 
 // The constructor (0x1003cee0, of graphsy slot 0x78): of `holder`'s, with no
 // entries and no serial number.
-JGL_THISCALL(palette_object_construct, 1) {
-	const Palette palette(c, c.ecx);
-	civ3::call_method(c, jgl_object_construct, palette.addr);
-	palette.vtable() = jgl::globals::palette_vtable;
-	palette.holder() = A(0);
-	rc::wr32(c.mem, palette.addr + 8, 0); // the LOGPALETTE's version and count
+Palette jgl::palette::construct(rc::Cpu& c, Palette self, PaletteHolder holder) {
+	const Palette palette = self;
+	civ3::direct<jgl::object::construct>(c, Object(c, palette.addr));
+	palette.vtable() = JGL_VTABLE(palette_vtable);
+	palette.holder() = holder;
+	palette.version() = 0;
+	palette.count() = 0;
 	palette.serial() = 0;
 	palette.tables_serial() = 0;
-	return palette.addr;
+	return palette;
 }
 
 // The destructor: the holder's pointer to it cleared, then the base's. The
 // original stores its abstract base's vtable (0x1006895c) before the base's
 // destructor, which stores its own over it before anything reads it.
-JGL_THISCALL(palette_object_destruct, 0) {
-	const Palette palette(c, c.ecx);
-	palette.vtable() = jgl::globals::palette_vtable;
-	if (const uint32_t holder = palette.holder()) rc::wr32(c.mem, holder + 4, 0);
-	civ3::call_method(c, jgl_palette_invalidate, palette.addr);
-	civ3::call_method(c, jgl_object_destruct, palette.addr);
-	return c.eax;
+void jgl::palette::destruct(rc::Cpu& c, Palette self) {
+	const Palette palette = self;
+	palette.vtable() = JGL_VTABLE(palette_vtable);
+	if (const PaletteHolder holder = *palette.holder()) holder.palette() = nullptr;
+	civ3::direct<jgl::palette::invalidate>(c, palette);
+	civ3::direct<jgl::object::destruct>(c, Object(c, palette.addr));
 }
 
 // Slot 0x00: destroyed, and freed for bit 0 of `flags`.
-JGL_THISCALL(palette_object_delete, 1) {
-	const uint32_t self = c.ecx;
-	civ3::call_method(c, jgl_palette_object_destruct, self);
-	if (A(0) & 1) civ3::call(c, jgl_crt_operator_delete, {self});
+Palette jgl::palette::delete_object(rc::Cpu& c, Palette self, uint32_t flags) {
+	civ3::direct<jgl::palette::destruct>(c, self);
+	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, self.addr);
 	return self;
 }
 
 // Slot 0x08: no serial number, so that the next tables are built afresh.
-JGL_THISCALL(palette_invalidate, 0) {
-	const Palette palette(c, c.ecx);
+uint32_t jgl::palette::invalidate(rc::Cpu&, Palette self) {
+	const Palette palette = self;
 	palette.serial() = 0;
 	palette.tables_serial() = 0;
 	return 0;
@@ -148,9 +167,9 @@ JGL_THISCALL(palette_invalidate, 0) {
 // twenty colours bracket: those (the first and last ten, swapped from the
 // system's RGBQUADs), a grey ramp in between, and in entries 8, 9, 246 and
 // 247 the explicit system indices that the original writes over them.
-JGL_THISCALL(palette_reset, 0) {
-	const Palette palette(c, c.ecx);
-	virtual_call(c, palette.addr, jgl::palette_slot::invalidate);
+uint32_t jgl::palette::reset(rc::Cpu& c, Palette self) {
+	const Palette palette = self;
+	palette.invalidate(c);
 	for (uint32_t k = 0; k < 10; ++k) {
 		const jgl::Rgbquad first = jgl::system_colours_first.get()[k], last = jgl::system_colours_last.get()[k];
 		set(palette.entries()[k], first.red, first.green, first.blue, no_collapse);
@@ -170,54 +189,53 @@ JGL_THISCALL(palette_reset, 0) {
 
 // Slot 0x0c: the global Windows palette's entries 10 to 245 animated to
 // these, where there is one (graphsy's, 0x1003d220).
-JGL_THISCALL(palette_animate, 0) {
-	if (const uint32_t hpalette = jgl::global_hpalette(c))
-		return platform::display::animate_palette(c, hpalette, 10, 0xec, c.ecx + 0x34);
-	return jgl::global_hpalette(c);
+uint32_t jgl::palette::animate(rc::Cpu& c, Palette self) {
+	if (const uint32_t hpalette = global_hpalette(c))
+		return platform::display::animate_palette(c, hpalette, 10, 0xec, self.entries()[10].addr);
+	return global_hpalette(c);
 }
 
 // Slot 0x10: `count` entries from `first` copied out as RGB triples.
-JGL_THISCALL(palette_get_entries, 3) {
-	const Palette palette(c, c.ecx);
-	uint32_t out = A(0);
-	const uint32_t first = A(1);
-	for (int32_t n = static_cast<int32_t>(A(2)), k = 0; n > 0; --n, ++k, out += 3) {
+uint32_t jgl::palette::get_entries(rc::Cpu& c, Palette self, civ3::gaddr<uint8_t> out, uint32_t first, int32_t count) {
+	const Palette palette = self;
+	civ3::Bytes triples(c, out);
+	for (int32_t n = count, k = 0; n > 0; --n, ++k, triples = triples + 3) {
 		const PaletteEntry e = palette.entries()[first + static_cast<uint32_t>(k)];
-		rc::wr8(c.mem, out, e.red());
-		rc::wr8(c.mem, out + 1, e.green());
-		rc::wr8(c.mem, out + 2, e.blue());
+		triples.at<uint8_t>(0) = e.red().get();
+		triples.at<uint8_t>(1) = e.green().get();
+		triples.at<uint8_t>(2) = e.blue().get();
 	}
 	return 0;
 }
 
 // Slot 0x14: `count` entries from `first` set from RGB triples, and a new
 // serial number.
-JGL_THISCALL(palette_set_entries, 3) {
-	const Palette palette(c, c.ecx);
-	uint32_t in = A(0);
-	const uint32_t first = A(1);
-	for (int32_t n = static_cast<int32_t>(A(2)), k = 0; n > 0; --n, ++k, in += 3) {
+uint32_t jgl::palette::set_entries(rc::Cpu& c, Palette self, civ3::gaddr<const uint8_t> in, uint32_t first, int32_t count) {
+	const Palette palette = self;
+	civ3::Bytes triples(c, in);
+	for (int32_t n = count, k = 0; n > 0; --n, ++k, triples = triples + 3) {
 		const PaletteEntry e = palette.entries()[first + static_cast<uint32_t>(k)];
-		e.red() = rc::rd8(c.mem, in);
-		e.green() = rc::rd8(c.mem, in + 1);
-		e.blue() = rc::rd8(c.mem, in + 2);
+		e.red() = triples.at<uint8_t>(0).get();
+		e.green() = triples.at<uint8_t>(1).get();
+		e.blue() = triples.at<uint8_t>(2).get();
 	}
 	civ3::direct<jgl::palette::renew>(c, palette);
 	return 0;
 }
 
 // Slots 0x18 and 0x1c: the tables of 16-bit pixels.
-JGL_THISCALL(palette_rgb555_table, 0) { return c.ecx + 0x40c; }
-JGL_THISCALL(palette_rgb565_table, 0) { return c.ecx + 0x60c; }
+civ3::gaddr<uint16_t> jgl::palette::rgb555_table(rc::Cpu&, Palette self) { return self.rgb555().addr; }
+civ3::gaddr<uint16_t> jgl::palette::rgb565_table(rc::Cpu&, Palette self) { return self.rgb565().addr; }
 
 // Slot 0x20: an entry's red, green and blue, in jgl's static triple, which
 // the caller reads through the address it returns.
-JGL_THISCALL(palette_entry_rgb, 1) {
-	const PaletteEntry e = Palette(c, c.ecx).entries()[A(0)];
-	rc::wr8(c.mem, jgl::globals::entry_rgb, e.red());
-	rc::wr8(c.mem, jgl::globals::entry_rgb + 1, e.green());
-	rc::wr8(c.mem, jgl::globals::entry_rgb + 2, e.blue());
-	return jgl::globals::entry_rgb;
+civ3::gaddr<uint8_t> jgl::palette::entry_rgb(rc::Cpu& c, Palette self, uint32_t index) {
+	const PaletteEntry e = self.entries()[index];
+	const civ3::Array<civ3::Field<uint8_t>, 3> rgb = rgb_result(c);
+	rgb[0] = e.red().get();
+	rgb[1] = e.green().get();
+	rgb[2] = e.blue().get();
+	return rgb.addr;
 }
 
 // Each entry's red, green and blue as an RGBQUAD's (blue, green, red, 0).
@@ -226,8 +244,21 @@ void jgl::palette::colour_table(rc::Cpu& c, Palette palette, civ3::gaddr<void> q
 		const PaletteEntry e = palette.entries()[i];
 		const uint32_t quad = static_cast<uint32_t>(e.blue()) | static_cast<uint32_t>(e.green()) << 8 |
 		                      static_cast<uint32_t>(e.red()) << 16;
-		rc::wr32(c.mem, quads.addr + 4 * i, quad);
+		civ3::Bytes(c, quads).at<uint32_t>(4 * i) = quad;
 	}
 }
 
 JGL_ADAPTER(palette_colour_table, jgl::palette::colour_table);
+
+JGL_ADAPTER(palette_update_tables, jgl::palette::update_tables);
+JGL_ADAPTER(palette_object_construct, jgl::palette::construct);
+JGL_ADAPTER(palette_object_destruct, jgl::palette::destruct);
+JGL_ADAPTER(palette_object_delete, jgl::palette::delete_object);
+JGL_ADAPTER(palette_invalidate, jgl::palette::invalidate);
+JGL_ADAPTER(palette_reset, jgl::palette::reset);
+JGL_ADAPTER(palette_animate, jgl::palette::animate);
+JGL_ADAPTER(palette_get_entries, jgl::palette::get_entries);
+JGL_ADAPTER(palette_set_entries, jgl::palette::set_entries);
+JGL_ADAPTER(palette_rgb555_table, jgl::palette::rgb555_table);
+JGL_ADAPTER(palette_rgb565_table, jgl::palette::rgb565_table);
+JGL_ADAPTER(palette_entry_rgb, jgl::palette::entry_rgb);

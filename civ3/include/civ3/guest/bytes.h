@@ -67,6 +67,28 @@ struct Bytes {
 	// inlined `rep movsd` and `rep movsb` (civ3::copy_forward): a destination
 	// above an overlapping source reads what the copy wrote.
 	void copy_forward(rc::Cpu& c, const Bytes& src, uint32_t n) const { ::civ3::copy_forward(c, addr, src.addr, n); }
+
+	// For a host routine that consumes a contiguous byte range. Its caller
+	// must establish that the range fits and use audited accesses in audit builds.
+	uint8_t* contiguous_data() const { return mem + addr; }
+
+	bool fits(uint64_t size) const { return size <= (uint64_t{1} << 32) - addr; }
+	bool disjoint(const Bytes& other, uint64_t size) const {
+		return fits(size) && other.fits(size) &&
+		       (uint64_t{addr} + size <= other.addr || uint64_t{other.addr} + size <= addr);
+	}
+
+	// The original fills rows with rep stos, sometimes between cld and a
+	// restoration of the flags. Return the position after the final element.
+	template <class T>
+	Bytes repeat(rc::Cpu& c, uint32_t value, uint32_t count, bool forward = false) const {
+		const uint32_t direction = c.df;
+		if (forward) c.df = 0;
+		uint32_t next = addr, unused_source = 0;
+		rc::rep_stos<T>(c, mem, value, count, unused_source, next);
+		c.df = direction;
+		return {mem, next};
+	}
 };
 
 // What a guest pointer points to, as *p: a view, a scalar's Local or another

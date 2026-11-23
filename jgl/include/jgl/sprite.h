@@ -13,6 +13,8 @@
 
 namespace jgl {
 
+struct Graphsy;
+
 // Its flags (+0x18).
 namespace sprite_flag {
 // Its rows are stored without their runs of the key colour at either end,
@@ -28,7 +30,7 @@ inline constexpr uint32_t trimmed = 0x1;
 } // namespace sprite_flag
 
 struct SpriteLayout {
-	uint32_t vtable;
+	civ3::vptr vtable;
 	uint32_t unknown_04; // the constructor leaves it
 	uint32_t unknown_08;
 	// Where its holder keeps it, which the destructor clears.
@@ -66,12 +68,6 @@ static_assert(offsetof(SpriteLayout, height) == 0x34);
 static_assert(offsetof(SpriteLayout, lock) == 0x38);
 static_assert(sizeof(SpriteLayout) == 0x50);
 
-struct Sprite : civ3::View<Sprite, SpriteLayout> {
-	using View::View;
-	CIV3_FIELDS(vtable, unknown_04, unknown_08, holder, palette, pixels, flags, runs, bits, bytes, key, pitch, width,
-	            height, lock)
-};
-
 // The slots of a sprite's vtable, all thiscall.
 namespace sprite_slot {
 inline constexpr uint32_t free = 0x08;        // (): its pixels freed
@@ -93,7 +89,25 @@ inline constexpr uint32_t draw_blended_scaled = 0x88;
 inline constexpr uint32_t draw_blended = 0x8c; // (under, onto, x, y, shades, palette or null)
 } // namespace sprite_slot
 
+struct Sprite : civ3::View<Sprite, SpriteLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, unknown_04, unknown_08, holder, palette, pixels, flags, runs, bits, bytes, key, pitch, width,
+	            height, lock)
+	CIV3_VIRTUAL(release_pixels, sprite_slot::free, uint32_t())
+	CIV3_VIRTUAL(set_palette, sprite_slot::set_palette, uint32_t(Palette))
+	CIV3_VIRTUAL(pixel_data, sprite_slot::pixels, uint32_t())
+	CIV3_VIRTUAL(written, sprite_slot::written, void(uint32_t))
+	CIV3_VIRTUAL(bit_depth, sprite_slot::bits, uint32_t())
+};
+
+JGL_GLOBAL(sprite_scale_x, sprite_scale_x, int32_t);
+JGL_GLOBAL(sprite_scale_y, sprite_scale_y, int32_t);
+JGL_GLOBAL(sprite_scale_unit, sprite_scale_unit, int32_t);
+
 namespace sprite {
+
+Sprite construct(rc::Cpu& c, Sprite self, civ3::gaddr<uint32_t> holder);
+void destruct(rc::Cpu& c, Sprite self);
 
 // Sprite slot 0x44: draws the sprite onto `surface` with its top left
 // corner at (x, y), with `palette` for its own if not null.
@@ -227,3 +241,6 @@ JGL_NATIVE(thiscall, jgl::sprite::draw_blended_scaled, sprite_blit_blended_scale
 JGL_NATIVE(thiscall, jgl::sprite::draw_blended_8_to_16, sprite_blit_blended_8_to_16);
 JGL_NATIVE(thiscall, jgl::sprite::draw_blended_scaled_8_to_16, sprite_blit_blended_scaled_8_to_16);
 JGL_NATIVE(thiscall, jgl::sprite::draw_unsupported_16, sprite_blit_unsupported_16);
+
+JGL_NATIVE(thiscall, jgl::sprite::construct, sprite_object_construct);
+JGL_NATIVE(thiscall, jgl::sprite::destruct, sprite_object_destruct);
