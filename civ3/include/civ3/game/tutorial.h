@@ -55,7 +55,7 @@ struct Tutorial : View<Tutorial, TutorialLayout> {
 	static constexpr uint32_t popup_at = 0xd0;
 };
 
-inline Tutorial the_tutorial(const rc::Cpu& c) { return {c, globals::tutorial}; }
+CIV3_GLOBAL(the_tutorial, tutorial, Tutorial);
 
 namespace tutorial {
 

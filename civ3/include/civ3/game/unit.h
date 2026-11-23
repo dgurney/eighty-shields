@@ -292,7 +292,7 @@ struct Unit : View<Unit, UnitLayout> {
 // The unit list, a static object (`Game+0x828`),
 // an IdList of the units by id, and a unit in it.
 static_assert(offsetof(UnitLayout, item_vtable) == IdList::item_base);
-inline IdList the_unit_list(const rc::Cpu& c) { return {c, globals::unit_list}; }
+CIV3_GLOBAL(the_unit_list, unit_list, IdList);
 inline Unit find_unit(const IdList& units, int32_t id) { return {units.mem, units.object(id)}; }
 
 // The units on each tile (C3X's TileUnits): a static list by id
@@ -331,7 +331,7 @@ struct TileUnits : View<TileUnits, TileUnitsLayout> {
 	CIV3_FIELDS(vtable, slots, free_head, free_count, last, capacity, no_unit)
 };
 
-inline TileUnits the_tile_units(const rc::Cpu& c) { return {c, globals::tile_units}; }
+CIV3_GLOBAL(the_tile_units, tile_units, TileUnits);
 
 namespace tile_units {
 

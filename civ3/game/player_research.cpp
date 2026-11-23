@@ -17,6 +17,7 @@
 #include "civ3/game/biq/tech.h"
 #include "civ3/game/biq/world_size.h"
 #include "civ3/game/city.h"
+#include "civ3/game/constants.h"
 #include "civ3/game/game.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/player.h"
@@ -127,7 +128,7 @@ int32_t science(Cpu& c, const Player& p, bool ask_age) {
 	sum = plus(sum, civ3::direct<civ3::players::cities_science>(c, p));
 	const bool age = ask_age ? civ3::direct<civ3::players::in_science_age>(c, p)
 	                         : (p.age_flags() & 1) && civ3::the_game(c).turn() <= p.science_age_end();
-	if (age) sum = civ3::ftol(static_cast<double>(sum) * static_cast<double>(civ3::load<float>(c.mem, civ3::globals::float_1_25)));
+	if (age) sum = civ3::ftol(static_cast<double>(sum) * static_cast<double>(civ3::float_1_25.get()));
 	return sum;
 }
 
@@ -279,7 +280,7 @@ int32_t research_income(rc::Cpu& c, Player p) {
 	}
 	sci = plus(sci, direct<cities_science>(c, p));
 	if ((p.age_flags() & 1) && the_game(c).turn() <= p.science_age_end())
-		sci = civ3::ftol(static_cast<double>(sci) * static_cast<double>(civ3::load<float>(c.mem, globals::float_1_25)));
+		sci = civ3::ftol(static_cast<double>(sci) * static_cast<double>(civ3::float_1_25.get()));
 	return sci;
 }
 

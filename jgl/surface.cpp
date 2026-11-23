@@ -42,6 +42,9 @@ constexpr uint32_t dibindex = 0x10ff0000;  // a COLORREF of a palette index
 constexpr uint32_t mb_iconwarning = 0x30;  // MessageBoxA
 // The system error buffer size (the original's frame holds 0x400 bytes).
 constexpr uint32_t message_size = 0x400;
+// What create shows where it makes no DIB section, and its caption.
+JGL_STRING(str_draw_buffer_failed, "Unable to allocate draw-buffer; terminating program.");
+JGL_STRING(str_fatal_error, "FATAL ERROR");
 
 // A colours_serial that no palette's serial number is.
 constexpr uint32_t no_serial = 0xffffffff;
@@ -150,7 +153,7 @@ uint32_t create(rc::Cpu& c, Surface self, int32_t width, int32_t height, int32_t
 		// 0x400 bytes), which nothing shows; then the program ends.
 		const uint32_t message = c.esp - message_size;
 		civ3::platform_at<platform::process::format_last_error>(c, message_size, message, message_size);
-		civ3::platform_at<platform::dialog::message>(c, message_size, 0, globals::str_draw_buffer_failed, globals::str_fatal_error, mb_iconwarning);
+		civ3::platform_at<platform::dialog::message>(c, message_size, 0, str_draw_buffer_failed.ptr().addr, str_fatal_error.ptr().addr, mb_iconwarning);
 		civ3::call(c, jgl_crt_exit, {4});
 	}
 	self.old_bitmap() = attached.previous;

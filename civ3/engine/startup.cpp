@@ -19,13 +19,20 @@ CIV3_CDECL(engine_release_jgl) {
 	return 0;
 }
 
+namespace {
+
+// The export of jgl.dll that makes its graphics object.
+CIV3_STRING(str_get_graphsy_object_ptr, "get_graphsy_object_ptr");
+
+} // namespace
+
 CIV3_CDECL(engine_load_jgl) {
 	const uint32_t path = A(0);
 	if (!path) return 0;
 	const uint32_t module = platform::module::open(c, path);
 	rc::wr32(c.mem, civ3::globals::jgl_module, module);
 	if (!module) return 0;
-	const uint32_t factory = platform::module::symbol(c, module, civ3::globals::str_get_graphsy_object_ptr);
+	const uint32_t factory = platform::module::symbol(c, module, str_get_graphsy_object_ptr.ptr().addr);
 	if (!factory) {
 		civ3::call(c, civ3_engine_release_jgl);
 		return 0;

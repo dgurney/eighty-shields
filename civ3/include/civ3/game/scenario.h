@@ -273,7 +273,7 @@ struct Scenario : View<Scenario, ScenarioLayout> {
 // The "BIC " record's block: from biq_size to the file's last byte.
 inline constexpr SavedRange<Scenario> scenario_block = CIV3_SAVED(Scenario, biq_size, file);
 
-inline Scenario the_scenario(const rc::Cpu& c) { return {c, globals::scenario}; }
+CIV3_GLOBAL(the_scenario, scenario, Scenario);
 
 // Also in the tester, which keeps every address of the image at its
 // distance from the others.

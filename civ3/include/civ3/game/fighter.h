@@ -45,7 +45,7 @@ struct Fighter : View<Fighter, FighterLayout> {
 	            attack_direction, defence_direction, attacker_x, attacker_y, defender_x, defender_y)
 };
 
-inline Fighter the_fighter(const rc::Cpu& c) { return {c, globals::fighter}; }
+CIV3_GLOBAL(the_fighter, fighter, Fighter);
 
 namespace fighter {
 

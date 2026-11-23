@@ -567,7 +567,7 @@ CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"#), fails: false },
     Plant { name: "palette_update_tables", bug: r#"rebuilds the tables of the serial they were built for"#, code: File("jgl/palette.cpp", &[(r#"if (palette.tables_serial() == serial) return 0;"#, r#""#, 1)]), fails: true },
     // jgl.dll's palette slot 0xc, its first palette entry and its global handle.
     Plant { name: "palette_animate", bug: r#"animates from the entry after the first free one"#, code: File("jgl/palette.cpp", &[(r#"hpalette, 10, 0xec, c.ecx + 0x34"#, r#"hpalette, 10, 0xec, c.ecx + 0x38"#, 1)]), fails: true },
-    Plant { name: "palette_animate", bug: r#"animates without a GDI palette"#, code: File("jgl/palette.cpp", &[(r#"if (const uint32_t hpalette = rc::rd32(c.mem, jgl::globals::global_hpalette))"#, r#"if (const uint32_t hpalette = rc::rd32(c.mem, jgl::globals::global_hpalette); true)"#, 1)]), fails: true },
+    Plant { name: "palette_animate", bug: r#"animates without a GDI palette"#, code: File("jgl/palette.cpp", &[(r#"if (const uint32_t hpalette = jgl::global_hpalette(c))"#, r#"if (const uint32_t hpalette = jgl::global_hpalette(c); true)"#, 1)]), fails: true },
     // jgl.dll's window procedure's dispatch (the jgl-message kind's), a pump's range of
     // messages, and a font's metric that its holder keeps.
     Plant { name: "graphsy_window_procedure", bug: r#"gives a left button's release to the right button's handler"#, code: File("jgl/graphsy_window.cpp", &[(r#"civ3::call(c, jgl_graphsy_on_left_up, "#, r#"civ3::call(c, jgl_graphsy_on_right_up, "#, 1)]), fails: true },

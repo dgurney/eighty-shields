@@ -12,6 +12,7 @@
 #include "platform/vfs.h"
 #include "rc/runtime.h"
 #ifdef CIV3_NATIVE_STARTUP
+#include "civ3/guest/literal.h"
 #include "game_start.h"
 #endif
 
@@ -38,13 +39,14 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace fs = std::filesystem;
 
 namespace {
 
 [[noreturn]] void usage_error(const char* msg) {
-	std::fprintf(stderr, "%s\nusage: Civ3Remaster [--game-dir <Civilization III Complete directory>]\n", msg);
+	std::fprintf(stderr, "%s\nusage: Civ3Remaster [--game-dir <Civilization III Complete directory>] [--check-literals]\n", msg);
 	std::exit(2);
 }
 
@@ -87,15 +89,28 @@ std::optional<fs::path> bundled_conquests_dir() {
 	return dir;
 }
 
-// The Conquests directory: given explicitly, carried by the app bundle, or
-// next to us (drop-in install).
-fs::path find_conquests_dir(int argc, char** argv, const std::optional<fs::path>& bundled) {
+struct Options {
 	std::optional<fs::path> game_dir;
+	bool check_literals = false;
+};
+
+Options parse_options(int argc, char** argv) {
+	Options o;
 	for (int i = 1; i < argc; ++i) {
+		if (std::strcmp(argv[i], "--check-literals") == 0) {
+			o.check_literals = true;
+			continue;
+		}
 		if (std::strcmp(argv[i], "--game-dir") != 0) usage_error((std::string("unknown argument: ") + argv[i]).c_str());
 		if (i + 1 >= argc) usage_error("--game-dir needs a directory");
-		game_dir = argv[++i];
+		o.game_dir = argv[++i];
 	}
+	return o;
+}
+
+// The Conquests directory: given explicitly, carried by the app bundle, or
+// next to us (drop-in install).
+fs::path find_conquests_dir(const std::optional<fs::path>& game_dir, const std::optional<fs::path>& bundled) {
 	if (game_dir) return *game_dir / "Conquests";
 	if (const char* env = std::getenv("CIV3_DIR")) return fs::path(env) / "Conquests";
 	if (bundled) return *bundled;
@@ -223,13 +238,40 @@ int main(int argc, char** argv) { return run(argc, argv); }
 
 namespace {
 
+#ifdef CIV3_NATIVE_STARTUP
+// --check-literals (ctest's source_literals): every string and constant that
+// hand-written code holds in source (civ3/guest/literal.h) against the bytes
+// of the mapped images, before anything runs. 0 when all match.
+int check_literals(const fs::path& conquests) {
+	rc::map_module(&jgl_module, conquests / jgl_module.name);
+	const std::vector<rc::LoadedModule*> images = rc::loaded_modules();
+	uint32_t checked = 0, wrong = 0;
+	civ3::for_each_literal([&](const char* name, uint32_t addr, const void* bytes, uint32_t size) {
+		++checked;
+		const bool inside = std::any_of(images.begin(), images.end(), [&](const rc::LoadedModule* m) {
+			return addr >= m->base && size <= m->size && addr - m->base <= m->size - size;
+		});
+		if (!inside) {
+			std::fprintf(stderr, "%s (%08x, %u bytes) is not in an image\n", name, addr, size);
+			++wrong;
+		} else if (std::memcmp(rc::mem() + addr, bytes, size) != 0) {
+			std::fprintf(stderr, "%s (%08x, %u bytes) differs from the image\n", name, addr, size);
+			++wrong;
+		}
+	});
+	std::printf("%u literals checked, %u differ\n", checked, wrong);
+	return wrong || !checked ? 1 : 0;
+}
+#endif
+
 int run(int argc, char** argv) {
 	set_log_level_from_env();
 #ifndef _WIN32
 	raise_open_file_limit();
 #endif
+	const Options options = parse_options(argc, argv);
 	const std::optional<fs::path> bundled = bundled_conquests_dir();
-	const fs::path conquests = fs::weakly_canonical(find_conquests_dir(argc, argv, bundled));
+	const fs::path conquests = fs::weakly_canonical(find_conquests_dir(options.game_dir, bundled));
 	std::error_code ec;
 	const bool in_bundle = bundled && fs::equivalent(conquests, *bundled, ec);
 	std::optional<fs::path> overlay = overlay_from_env();
@@ -245,6 +287,15 @@ int run(int argc, char** argv) {
 	}
 	const fs::path root = conquests.parent_path();
 	RC_INFO("Civilization III Complete at %s", root.string().c_str());
+	if (options.check_literals) {
+#ifdef CIV3_NATIVE_STARTUP
+		rc::memory_init();
+		rc::map_module(&civ3_module, exe);
+		return check_literals(conquests);
+#else
+		usage_error("--check-literals needs the build with overrides");
+#endif
+	}
 
 	// The bundle's settings sit with its saves, at the top of the overlay.
 	// CIV3R_SETTINGS names another file, for tests that need their own.

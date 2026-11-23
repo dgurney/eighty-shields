@@ -41,7 +41,9 @@
 #endif
 
 #include "civ3_names.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/hand_written.h"
+#include "civ3/guest/literal.h"
 
 // `civ3_<name>`, which runs the body that follows (the wrapper of a macro
 // below).
@@ -53,6 +55,16 @@
 // One of civ3/overrides.toml's vtables or vbtables, by its name
 // (civ3::Vtable).
 #define CIV3_VTABLE(name) (::civ3::Vtable{::civ3::globals::name})
+
+// A mutable global of civ3/overrides.toml's, by its name: `accessor(c)` gives
+// it as a T (civ3/guest/global.h).
+#define CIV3_GLOBAL(accessor, name, ...) CIV3_GLOBAL_IN(civ3, accessor, name, __VA_ARGS__)
+
+// A string or constant of the exe's, in source (civ3/guest/literal.h):
+// `name`, of civ3/overrides.toml's [globals], a T of the value given.
+// CIV3_STRING takes its type from the string, NUL included.
+#define CIV3_LITERAL(name, T, ...) CIV3_LITERAL_IN(civ3, name, T, __VA_ARGS__)
+#define CIV3_STRING(name, text) CIV3_LITERAL_IN(civ3, name, char[sizeof(text)], text)
 
 // cdecl, result in eax: the caller pops the arguments.
 #define CIV3_CDECL(name) CIV3_CDECL_IN(civ3_, name)

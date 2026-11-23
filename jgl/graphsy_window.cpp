@@ -9,6 +9,7 @@
 
 #include "civ3/guest/jgl_override.h"
 #include "jgl/graphsy.h"
+#include "jgl/palette.h"
 #include "jgl/surface.h"
 #include "platform/window.h"
 
@@ -123,7 +124,7 @@ JGL_STDCALL(graphsy_window_procedure, 4) {
 
 // The global palette realized in the window (WM_QUERYNEWPALETTE's): 1.
 JGL_CDECL(graphsy_realize_palette) {
-	platform::window::realize_palette(c, A(0), rc::rd32(c.mem, jgl::globals::global_hpalette));
+	platform::window::realize_palette(c, A(0), jgl::global_hpalette(c));
 	return 1;
 }
 

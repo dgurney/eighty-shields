@@ -17,6 +17,7 @@
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
+#include "civ3/game/constants.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
@@ -226,7 +227,7 @@ std::pair<int32_t, int32_t> around(Cpu& c, uint32_t depth, uint32_t dx, uint32_t
 int32_t aged_commerce(Cpu& c, const City& city, int32_t kind, bool science_age, uint32_t first) {
 	const int32_t v = city.yields()[first + u32(kind)];
 	if (kind != 1 || !science_age || !owner_method(c, 0, civ3_player_in_science_age, city, {})) return v;
-	return civ3::ftol(static_cast<double>(v) * static_cast<double>(civ3::load<float>(c.mem, civ3::globals::float_1_25)));
+	return civ3::ftol(static_cast<double>(v) * static_cast<double>(civ3::float_1_25.get()));
 }
 
 } // namespace
@@ -307,7 +308,7 @@ int32_t improvement_maintenance(rc::Cpu& c, City city, int32_t b) {
 int32_t net_commerce(rc::Cpu& c, City city, int32_t kind, bool science_age) {
 	const int32_t sum = plus(city.yields()[u32(kind) + 6], city.yields()[u32(kind) + 9]);
 	if (kind != 1 || !science_age || !owner_method(c, 0, civ3_player_in_science_age, city, {})) return sum;
-	return civ3::ftol(static_cast<double>(sum) * static_cast<double>(civ3::load<float>(c.mem, globals::float_1_25)));
+	return civ3::ftol(static_cast<double>(sum) * static_cast<double>(civ3::float_1_25.get()));
 }
 
 // The offsets are locals 0xc and 8 below the entry esp (the original's 0x10

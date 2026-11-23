@@ -11,6 +11,7 @@
 
 #include "civ3/guest/jgl_override.h"
 #include "jgl/graphsy.h"
+#include "jgl/palette.h"
 #include "jgl/surface.h"
 #include "platform/display.h"
 #include "platform/module.h"
@@ -523,9 +524,9 @@ JGL_CDECL(global_palette_set) {
 	};
 	// The system colours are RGBQUADs (blue, green, red).
 	for (uint32_t k = 0; k < 10; ++k) {
-		const uint32_t low = jgl::globals::system_colours_first + 4 * k, high = jgl::globals::system_colours_last + 4 * k;
-		entry(k, rc::rd8(c.mem, low + 2), rc::rd8(c.mem, low + 1), rc::rd8(c.mem, low), 0);
-		entry(246 + k, rc::rd8(c.mem, high + 2), rc::rd8(c.mem, high + 1), rc::rd8(c.mem, high), 0);
+		const jgl::Rgbquad low = jgl::system_colours_first.get()[k], high = jgl::system_colours_last.get()[k];
+		entry(k, low.red, low.green, low.blue, 0);
+		entry(246 + k, high.red, high.green, high.blue, 0);
 	}
 	constexpr uint8_t reserved = 5, explicit_index = 2;
 	for (uint32_t i = 10; i < 246; ++i) rc::wr8(c.mem, logpalette + 4 + 4 * i + 3, reserved);
@@ -534,7 +535,7 @@ JGL_CDECL(global_palette_set) {
 		entry(246 + k, static_cast<uint8_t>(k - 0xb), 0, 0, explicit_index);
 	}
 	const uint32_t palette = platform::display::make_palette(c, logpalette);
-	rc::wr32(c.mem, jgl::globals::global_hpalette, palette);
+	jgl::global_hpalette(c) = palette;
 	civ3::call(c, jgl_crt_free, {logpalette});
 	if (!palette) return 1;
 	virtual_call(c, first, 0);
@@ -546,9 +547,9 @@ JGL_CDECL(global_palette_set) {
 
 // The global palette deleted (0x1003d350), where there is one.
 JGL_CDECL(global_palette_release) {
-	const uint32_t palette = rd(c, jgl::globals::global_hpalette);
+	const uint32_t palette = jgl::global_hpalette(c);
 	if (!palette) return 0;
 	const bool deleted = platform::display::delete_palette(c, palette);
-	rc::wr32(c.mem, jgl::globals::global_hpalette, 0);
+	jgl::global_hpalette(c) = 0;
 	return deleted ? 1 : 0;
 }

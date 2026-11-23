@@ -264,7 +264,7 @@ struct Game : View<Game, GameLayout> {
 	};
 };
 
-inline Game the_game(const rc::Cpu& c) { return {c, globals::game}; }
+CIV3_GLOBAL(the_game, game, Game);
 
 // The new-game setup: the choices of the setup's screens, which the game
 // keeps in conquests.ini between games (civ3/game/prefs.cpp) and a new game
@@ -397,7 +397,7 @@ struct NewGame : View<NewGame, NewGameLayout> {
 	            final_world_size, final_civs, seafaring)
 };
 
-inline NewGame the_new_game(const rc::Cpu& c) { return {c, globals::new_game}; }
+CIV3_GLOBAL(the_new_game, new_game, NewGame);
 
 namespace game {
 

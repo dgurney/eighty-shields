@@ -701,6 +701,11 @@ enable_testing()
 # overrides.toml (recomp report --check).
 add_test(NAME report_check COMMAND "${RECOMP}" report "${CIV3_EXE}" --check)
 add_test(NAME report_check_jgl COMMAND "${RECOMP}" report "${CIV3_JGL}" --check)
+# The strings and constants that hand-written code holds in source are the
+# images' bytes (civ3/include/civ3/guest/literal.h).
+if(CIV3_OVERRIDES)
+	add_test(NAME source_literals COMMAND Civ3Remaster --game-dir "${CIV3_DIR}" --check-literals)
+endif()
 # The tester's limits and narrowed inputs cite the game's code that bounds them,
 # or are the baseline's from before the check (recomp evidence, #391), and its
 # reached marks the code that reaches their values (#393).

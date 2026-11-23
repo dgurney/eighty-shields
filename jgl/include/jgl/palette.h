@@ -71,6 +71,31 @@ struct Palette : civ3::View<Palette, PaletteLayout> {
 	            counter_low, counter_high)
 };
 
+// The Windows palette that graphsy's global palette's set makes
+// (0x1003d220), and that its release (0x1003d350) deletes and clears.
+JGL_GLOBAL(global_hpalette, global_hpalette, uint32_t);
+
+// An RGBQUAD: blue first, as the system palette gives its colours.
+struct Rgbquad {
+	uint8_t blue;
+	uint8_t green;
+	uint8_t red;
+	uint8_t reserved;
+};
+static_assert(sizeof(Rgbquad) == 4);
+
+// The Windows system palette's first and last ten colours, which bracket the
+// default palette (palette slot 0x04, 0x1003d090, and graphsy's global
+// palette, 0x1003d220).
+JGL_LITERAL(system_colours_first, Rgbquad[10],
+            {{0x00, 0x00, 0x00, 0}, {0x00, 0x00, 0x80, 0}, {0x00, 0x80, 0x00, 0}, {0x00, 0x80, 0x80, 0},
+             {0x80, 0x00, 0x00, 0}, {0x80, 0x00, 0x80, 0}, {0x80, 0x80, 0x00, 0}, {0xc0, 0xc0, 0xc0, 0},
+             {0xc0, 0xdc, 0xc0, 0}, {0xf0, 0xca, 0xa6, 0}});
+JGL_LITERAL(system_colours_last, Rgbquad[10],
+            {{0xf0, 0xfb, 0xff, 0}, {0xa4, 0xa0, 0xa0, 0}, {0x80, 0x80, 0x80, 0}, {0x00, 0x00, 0xff, 0},
+             {0x00, 0xff, 0x00, 0}, {0x00, 0xff, 0xff, 0}, {0xff, 0x00, 0x00, 0}, {0xff, 0x00, 0xff, 0},
+             {0xff, 0xff, 0x00, 0}, {0xff, 0xff, 0xff, 0}});
+
 namespace palette {
 uint32_t random_below(rc::Cpu& c, civ3::gaddr<uint32_t> seed, uint32_t n);
 uint32_t renew(rc::Cpu& c, Palette palette);

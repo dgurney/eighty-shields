@@ -49,9 +49,9 @@ struct SaveHeader : View<SaveHeader, SaveHeaderLayout> {
 
 // Where the loader keeps the header's fields: the format of the saved game
 // last loaded (the writer sets the current one), and the game's GUID.
-inline Field<int32_t> save_major(const rc::Cpu& c) { return {c.mem, globals::save_major}; }
-inline Field<int32_t> save_minor(const rc::Cpu& c) { return {c.mem, globals::save_minor}; }
-inline Array<Field<uint8_t>, 16> save_guid(const rc::Cpu& c) { return {c.mem, globals::save_guid}; }
+CIV3_GLOBAL(save_major, save_major, int32_t);
+CIV3_GLOBAL(save_minor, save_minor, int32_t);
+CIV3_GLOBAL(save_guid, save_guid, uint8_t[16]);
 
 // The compressor's temporary file (0x005f7800 constructs one, 0x400
 // bytes of zeros), which compress and decompress write through: its name,

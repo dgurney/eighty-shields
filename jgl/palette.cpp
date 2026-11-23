@@ -57,6 +57,13 @@ JGL_THISCALL(palette_update_tables, 0) {
 
 namespace jgl::palette {
 
+namespace {
+
+// 1/32768, the scale of the draws' fractions.
+JGL_LITERAL(random_scale, double, 1.0 / 32768);
+
+} // namespace
+
 // The C runtime's rand() as jgl.dll has it on a seed of its own
 // (0x10001580): the seed stepped, and its bits 16 to 30 as a fraction, on
 // the x87; then that fraction of `n` (its low 16 bits), cut by _ftol
@@ -64,7 +71,7 @@ namespace jgl::palette {
 uint32_t random_below(rc::Cpu& c, civ3::gaddr<uint32_t> seed, uint32_t n) {
 	const uint32_t s = rc::rd32(c.mem, seed.addr) * 0x41c64e6du + 0x3039u;
 	rc::wr32(c.mem, seed.addr, s);
-	const double scale = civ3::load<double>(c.mem, globals::random_scale);
+	const double scale = random_scale;
 	const double v = (static_cast<double>(static_cast<int32_t>(s >> 16 & 0x7fff)) * scale) *
 	                 static_cast<double>(static_cast<int32_t>(n & 0xffff));
 	return static_cast<uint32_t>(civ3::ftol(v));
@@ -145,11 +152,9 @@ JGL_THISCALL(palette_reset, 0) {
 	const Palette palette(c, c.ecx);
 	virtual_call(c, palette.addr, jgl::palette_slot::invalidate);
 	for (uint32_t k = 0; k < 10; ++k) {
-		const uint32_t first = jgl::globals::system_colours_first + 4 * k, last = jgl::globals::system_colours_last + 4 * k;
-		set(palette.entries()[k], rc::rd8(c.mem, first + 2), rc::rd8(c.mem, first + 1), rc::rd8(c.mem, first),
-		    no_collapse);
-		set(palette.entries()[246 + k], rc::rd8(c.mem, last + 2), rc::rd8(c.mem, last + 1), rc::rd8(c.mem, last),
-		    no_collapse);
+		const jgl::Rgbquad first = jgl::system_colours_first.get()[k], last = jgl::system_colours_last.get()[k];
+		set(palette.entries()[k], first.red, first.green, first.blue, no_collapse);
+		set(palette.entries()[246 + k], last.red, last.green, last.blue, no_collapse);
 	}
 	for (uint32_t i = 10; i < 246; ++i) {
 		const uint8_t v = static_cast<uint8_t>(i);
@@ -166,9 +171,9 @@ JGL_THISCALL(palette_reset, 0) {
 // Slot 0x0c: the global Windows palette's entries 10 to 245 animated to
 // these, where there is one (graphsy's, 0x1003d220).
 JGL_THISCALL(palette_animate, 0) {
-	if (const uint32_t hpalette = rc::rd32(c.mem, jgl::globals::global_hpalette))
+	if (const uint32_t hpalette = jgl::global_hpalette(c))
 		return platform::display::animate_palette(c, hpalette, 10, 0xec, c.ecx + 0x34);
-	return rc::rd32(c.mem, jgl::globals::global_hpalette);
+	return jgl::global_hpalette(c);
 }
 
 // Slot 0x10: `count` entries from `first` copied out as RGB triples.

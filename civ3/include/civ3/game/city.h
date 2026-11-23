@@ -400,7 +400,7 @@ struct City : View<City, CityLayout> {
 
 // The game's cities by id (a static object, not the game's), and a city in
 // it.
-inline IdList the_city_list(const rc::Cpu& c) { return {c, globals::city_list}; }
+CIV3_GLOBAL(the_city_list, city_list, IdList);
 inline City find_city(const IdList& cities, int32_t id) { return {cities.mem, cities.object(id)}; }
 
 // A bitmap's bits (civ3/game/city_queries.cpp): bit i, of the byte at i >> 3

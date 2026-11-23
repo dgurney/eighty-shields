@@ -519,7 +519,7 @@ struct Player : View<Player, PlayerLayout> {
 };
 
 // The 32 players, constructed in place by a static initialiser.
-inline Array<Player, Player::count> the_players(const rc::Cpu& c) { return {c.mem, globals::players}; }
+CIV3_GLOBAL(the_players, players, embed<Player>[Player::count]);
 inline Player player(const rc::Cpu& c, uint32_t i) { return the_players(c)[i]; }
 
 // The player's queries (civ3/game/player_queries.cpp).

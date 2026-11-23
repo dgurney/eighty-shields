@@ -123,7 +123,7 @@ struct CampaignRecord : View<CampaignRecord, CampaignRecordLayout> {
 inline constexpr SavedRange<CampaignRecord> campaign_record_first = CIV3_SAVED(CampaignRecord, unknown_1c, unknown_1c);
 inline constexpr SavedRange<CampaignRecord> campaign_record_count = CIV3_SAVED(CampaignRecord, count, count);
 
-inline CampaignRecord the_campaign_record(const rc::Cpu& c) { return {c, globals::campaign_record}; }
+CIV3_GLOBAL(the_campaign_record, campaign_record, CampaignRecord);
 
 // The Campaigns screen (globals::campaign_screen, 0x009b9c40; vtables
 // campaign_screen_vtable and campaign_screen_part_vtable), as far as its

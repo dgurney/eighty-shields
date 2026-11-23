@@ -114,10 +114,14 @@ template <class Test> bool any_within(Cpu& c, const Map& map, int32_t x, int32_t
 	return false;
 }
 
+// The slope that parts a direction from its diagonals (0.41421, about
+// tan 22.5 degrees).
+CIV3_LITERAL(direction_octant, double, 0.41421);
+
 // The direction of (dx, dy2 / 2) where both are positive: east-ish (2), its
 // diagonal (3) or south-ish (4) for dx and dy2 = 2 dy.
-int32_t octant_of(Cpu& c, int32_t dx, int32_t dy2, int32_t steep, int32_t flat, int32_t diagonal) {
-	const double octant = civ3::load<double>(c.mem, civ3::globals::direction_octant);
+int32_t octant_of(int32_t dx, int32_t dy2, int32_t steep, int32_t flat, int32_t diagonal) {
+	const double octant = direction_octant;
 	if (static_cast<double>(dy2) * octant > static_cast<double>(dx)) return steep;
 	return octant * static_cast<double>(dx) > static_cast<double>(dy2) ? flat : diagonal;
 }
@@ -146,12 +150,12 @@ int32_t direction(Cpu& c, int32_t dx, int32_t dy) {
 	if (wraps & Map::wraps_y) dy = around(dy, map.height());
 	const int32_t dy2 = plus(dy, dy);
 	if (dx > 0) {
-		if (dy2 > 0) return octant_of(c, dx, dy2, 4, 2, 3);
-		return octant_of(c, dx, minus(0, dy2), 8, 2, 1);
+		if (dy2 > 0) return octant_of(dx, dy2, 4, 2, 3);
+		return octant_of(dx, minus(0, dy2), 8, 2, 1);
 	}
 	const int32_t west = minus(0, dx);
-	if (dy2 > 0) return octant_of(c, west, dy2, 4, 6, 5);
-	return octant_of(c, west, minus(0, dy2), 8, 6, 7);
+	if (dy2 > 0) return octant_of(west, dy2, 4, 6, 5);
+	return octant_of(west, minus(0, dy2), 8, 6, 7);
 }
 
 // Of the sea tiles beside (x, y), a land tile (none for a sea tile), that

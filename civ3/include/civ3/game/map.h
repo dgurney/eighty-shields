@@ -471,8 +471,8 @@ struct Map : View<Map, MapLayout> {
 
 // The game's map, and the tile that the lookups return for an index outside
 // the map.
-inline Map the_map(const rc::Cpu& c) { return {c, globals::map}; }
-inline Tile dummy_tile(const rc::Cpu& c) { return {c, globals::dummy_tile}; }
+CIV3_GLOBAL(the_map, map, Map);
+CIV3_GLOBAL(dummy_tile, dummy_tile, Tile);
 
 // The count of the map's landmasses (MapLayout::unknown_230), compared
 // signed by the original's callers.

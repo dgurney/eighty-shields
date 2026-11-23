@@ -51,7 +51,7 @@ struct Palace : View<Palace, PalaceLayout> {
 	static constexpr uint32_t count = 32;
 };
 
-inline Array<Palace, Palace::count> the_palaces(const rc::Cpu& c) { return {c.mem, globals::palaces}; }
+CIV3_GLOBAL(the_palaces, palaces, embed<Palace>[Palace::count]);
 
 // The palace's view (the global palace_view, a form of its own): the
 // palace it shows, its close button and the five styles' buttons with their

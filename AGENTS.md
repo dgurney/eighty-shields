@@ -48,7 +48,11 @@ as GitHub issues (`gh issue list`), not notes in docs.
   without asking.
 - **Never commit** generated code (`build/gen/`, derived from the user's game files),
   anything copied from the game install, or `re/` (the Ghidra project and exports;
-  `re/thirdparty/`'s C3X has no licence: read it, don't copy it).
+  `re/thirdparty/`'s C3X has no licence: read it, don't copy it). The one exception:
+  `Civ3Conquests.exe`'s and `jgl.dll`'s strings and constants (float and double
+  constants, small constant tables) as literals in source, which ctest's
+  `source_literals` checks against the images (`civ3/include/civ3/guest/literal.h`;
+  decision 2 of #440). Not the exe's art (`fog_pixels`) or other data.
 - **Use existing libraries** (SDL3, miniaudio, FFmpeg, FreeType, and TLSF) rather than
   reimplementing them.
 - **Don't hand-write C runtime functions** unless the platform needs one (the heap,

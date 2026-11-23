@@ -11,7 +11,9 @@
 #pragma once
 
 #include "jgl_names.h"
+#include "civ3/guest/global.h"
 #include "civ3/guest/hand_written.h"
+#include "civ3/guest/literal.h"
 
 // Declares a hand-written function of another file, for civ3::call.
 #define JGL_HAND_WRITTEN(name) CIV3_DECLARE_IN(jgl_, name)
@@ -29,3 +31,9 @@
 
 // One of jgl/overrides.toml's vtables, by its name (civ3::Vtable).
 #define JGL_VTABLE(name) (::civ3::Vtable{::jgl::globals::name})
+
+// A mutable global, string or constant of jgl/overrides.toml's, as
+// override.h's CIV3_GLOBAL, CIV3_LITERAL and CIV3_STRING.
+#define JGL_GLOBAL(accessor, name, ...) CIV3_GLOBAL_IN(jgl, accessor, name, __VA_ARGS__)
+#define JGL_LITERAL(name, T, ...) CIV3_LITERAL_IN(jgl, name, T, __VA_ARGS__)
+#define JGL_STRING(name, text) CIV3_LITERAL_IN(jgl, name, char[sizeof(text)], text)

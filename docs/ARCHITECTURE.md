@@ -881,6 +881,8 @@ guest memory here and are what step 4 implements natively.
 | `virtual.h` | Named virtual methods: `CIV3_VIRTUAL(tile_xy, tile_xy_slot, Tile(int32_t, int32_t))` in a view's body declares `map.tile_xy(c, x, y)` and `map.tile_xy_at(c, depth, x, y)`, whose parameters and result convert as a native function's |
 | `code.h` | Guest function pointers: `Code<Sig, Convention>` is called as `f(c, args...)` or `f.at(c, depth, args...)`, is a layout field type, and `code_of<&fn>()` is a native function's entry, which `CIV3_ADAPTER` resolves where the module's names are, so that code passes a function, not `civ3::entries::<name>` |
 | `frame.h` | Locals whose addresses a function passes on: `Frame(c).local<T>(at)`, at the original's place `at` bytes below the entry esp, and `arg<T>(i)`, a stack argument's slot; a scalar is a `Local<T>`, a `Field<T>` whose `ptr()` is its address to pass on |
+| `global.h` | The game's mutable globals by name: `CIV3_GLOBAL(the_map, map, Map)` (`override.h`) or `JGL_GLOBAL` in a header defines `the_map(c)`, the global's view or proxy as a layout field of its type gives it (a view, `Field<T>`, `Array`, `Text`, `Ptr`), so that code names the global, not `civ3::globals::<name>` |
+| `literal.h` | The images' strings and constants in source: `CIV3_STRING(str_x, "text")`, `CIV3_LITERAL(days_per_year, float, 365.25f)` and their `JGL_` forms define a `Literal` of the `[globals]` entry, whose `get()` is the value and `ptr()` the image's copy, the address the original passes on. `Civ3Remaster --check-literals` (ctest's `source_literals`) maps both images and compares each literal with them byte for byte |
 | `bytes.h` | Bytes that no view describes: a buffer, a record's byte format or a C string behind a guest pointer (`Bytes(c, p)`, `Bytes(ptr_field)`), with `at<T>(offset)`, `str()`, `ptr<V>()`, the audited copies (`copy`, `fill`, `strcpy`, `strcat`, `copy_forward`), and `deref(c, p)` for `*p` |
 | `hand_written.h`, `override.h`, `jgl_override.h`, `call_guard.h`, `shadow_run.h` | The guest ABI's definitions and calls (`CIV3_CDECL` and the others, `civ3::call` and the others, `A(i)`), the call guard and the shadow check's entry |
 
@@ -890,7 +892,12 @@ code it replaces: a named virtual method or a `Code` call goes through the same
 original's frame slot and a `Bytes` write is the audited helper's. So the call guard,
 the tester's call log (stack addresses as constants, `POPUP_ANCHOR`'s offsets), its
 `ANSWER_SITES` and the kept bytes see what they saw before, and a file moves to them
-under today's tester.
+under today's tester. A literal's `ptr()` is the image's address, and every tester
+state holds the image's bytes there (`tools/tester/README.md`, "Reachable states"),
+so reading the value from source instead of guest memory changes no comparison. The
+exe's one large picture, the fog of war's (`fog_pixels`, 0xa2000 bytes), is not a
+literal: it is `Art/Terrain/FogOfWar.pcx` of the base install byte for byte, which
+the native build loads instead (#449).
 
 `ctest`'s `guest_boundary` holds each file of `civ3/` and `jgl/` outside the backing
 directory to its count in `tools/tests/guest_boundary.baseline` of what is left of the
