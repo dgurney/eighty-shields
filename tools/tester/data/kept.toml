@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "288598d324bb67fb50ac9cfcac23469a7d42bd0dadeeb960748e84fb790cfff8" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "0d55524fa67361518deffc797eb6986fc28838723ecf03381570c9abc0d4a451" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -11,7 +11,6 @@ _findclose = { frame = [], registers = [] }
 _findfirst = { frame = [], registers = [] }
 _findnext = { frame = [], registers = [] }
 _flsbuf = { frame = [], registers = [] }
-_ftol = { frame = [], registers = ["edx"] }
 _lock = { frame = [], registers = [] }
 _mkdir = { frame = [], registers = [] }
 _output = { frame = [], registers = [] }

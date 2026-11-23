@@ -788,11 +788,8 @@ uint32_t shade(rc::Cpu& c, Surface s, Rect rect, Surface from, int32_t level, ci
 
 uint32_t shade_16(rc::Cpu& c, Surface s, Rect rect, Surface from, int32_t level,
                   civ3::gaddr<const uint16_t> table) {
-	// fild level; fmul 0.01f; fmul 15.0f; _ftol, on the guest's x87.
-	rc::fpush(c, static_cast<double>(level));
-	rc::farith(c, 0, static_cast<double>(0.01f), '*', false);
-	rc::farith(c, 0, static_cast<double>(15.0f), '*', false);
-	const uint32_t base = (15u - blit::ftol(c)) << 15;
+	const double scaled = (static_cast<double>(level) * static_cast<double>(0.01f)) * static_cast<double>(15.0f);
+	const uint32_t base = (15u - blit::ftol(scaled)) << 15;
 	constexpr uint32_t depth = 0x20;
 	const Rect r(c, c.esp - depth);
 	const uint32_t bounds = call_at(c, depth, s, surface_slot::bounds);

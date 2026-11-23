@@ -20,9 +20,11 @@
 #endif
 #include "rc/log.h"
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <initializer_list>
+#include <limits>
 #include <utility>
 
 #ifdef CIV3_TESTER
@@ -77,6 +79,17 @@ inline void guest_strcat(const rc::Cpu& c, uint32_t dst, uint32_t src) { guest_s
 
 // strcpy of guest strings.
 inline void copy_str(const rc::Cpu& c, uint32_t dst, uint32_t src) { guest_strcpy(c, dst, src); }
+
+// MSVC 6's _ftol: truncate a double toward zero to 64 bits (returning
+// 0x8000000000000000, the x87 integer indefinite, for NaN and values outside
+// [-2^63, 2^63)) and return the low 32 bits. Plain C++ casts are undefined
+// for those values and diverge between x86-64 and ARM64.
+inline int32_t ftol(double v) {
+	const double r = std::trunc(v);
+	constexpr double lo = static_cast<double>(std::numeric_limits<int64_t>::min());
+	if (!(r >= lo && r < -lo)) return 0; // low 32 bits of INT64_MIN
+	return static_cast<int32_t>(static_cast<int64_t>(r));
+}
 
 // A divide error (#DE) in a function whose original divides with `div`: the
 // recompiled `div` traps the same way. The return address says where the

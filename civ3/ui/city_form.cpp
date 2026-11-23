@@ -1200,7 +1200,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 	if (culture > 0) {
 		const uint32_t color = 0x80006f0au;
 		method_at(c, depth, civ3_window_fill_rect, form,
-		          {u32(left + 0x2d0), u32(top + 0x26), u32(static_cast<int32_t>(rc::fist_trunc<int64_t>(c, static_cast<double>(share) * 105.0))), 0xe,
+		          {u32(left + 0x2d0), u32(top + 0x26), u32(civ3::ftol(static_cast<double>(share) * 105.0)), 0xe,
 		           color});
 		if (city.culture_income() > 0) {
 			rc::wr8(c.mem, temp, 0);

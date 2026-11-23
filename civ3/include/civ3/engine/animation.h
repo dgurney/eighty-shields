@@ -248,6 +248,10 @@ void set_target(rc::Cpu& c, Animation self, int32_t x, int32_t y);
 // the INI's reader adds them (0x00404ff3, 0x00404db6).
 int32_t art_frame_count(rc::Cpu& c, uint32_t info, int32_t kind);
 
+// Its art's frame length of `kind` (0x004058c0): the float element of
+// frame_lengths, returned as double in ST(0).
+double art_frame_length(rc::Cpu& c, UnitTypeArt info, int32_t kind);
+
 // The units' art's load (unit_art_load_animation) of an effect's animation
 // of `kind` into `animation` (0x004069e0), a city's or a tile's effect's:
 // 1 disorder, 2 fireworks, 3 to 6 the hits, 7 a miss, 8 a miss on water,
@@ -261,4 +265,5 @@ uint32_t load_effect(rc::Cpu& c, uint32_t art, Animation animation, int32_t kind
 
 CIV3_NATIVE(thiscall, civ3::animations::set_target, animation_set_target);
 CIV3_NATIVE(thiscall, civ3::animations::art_frame_count, unit_type_art_frame_count);
+CIV3_NATIVE(thiscall, civ3::animations::art_frame_length, unit_type_art_frame_length);
 CIV3_NATIVE(thiscall, civ3::animations::load_effect, effect_animation_load);

@@ -778,7 +778,7 @@ impl TestRun {
                     unread: if exits { Some(gl.fs_base) } else { None },
                 };
                 let _profile = profile::span("comparison");
-                bad = diff(t, s, &l, &rf, &gl.folds, allow, &mut sides, &mut d);
+                bad = diff(t, s, &l, &rf, &gl.folds, allow, var.sw_mask, &mut sides, &mut d);
             } else {
                 // Both trapped the same way. Fault addresses are not compared:
                 // the compiled code may reorder independent loads.

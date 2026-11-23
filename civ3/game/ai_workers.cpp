@@ -193,17 +193,16 @@ bool prefers_irrigation(Cpu& c, City city, int32_t x, int32_t y, int32_t kind, u
 	(void)kind;
 	const Map map = the_map(c);
 	const Tile t = direct<map::tile>(c, map, index_of(map, x, y));
-	rc::fpush(c, static_cast<double>(direct<tile::irrigation_bonus>(c, t)));
-	rc::farith(c, 0, rc::ldf32(c.mem, globals::float_4_irrigation), '*', false);
-	int32_t irrigation = static_cast<int32_t>(direct<crt::_ftol>(c));
+	int32_t irrigation = civ3::ftol(static_cast<double>(direct<tile::irrigation_bonus>(c, t)) *
+	                                static_cast<double>(civ3::load<float>(c.mem, globals::float_4_irrigation)));
 	int32_t food_extra = irrigation;
 	const uint8_t owner = city.owner();
 	if (!static_cast<uint8_t>(t.call_virtual(c, Tile::has_irrigation, {0})) &&
 	    !direct<players::can_do_worker_job>(c, player_at(owner, c), job_irrigate, x, y, false))
 		food_extra = 0, irrigation = 0;
-	rc::fpush(c, static_cast<double>(static_cast<int32_t>(call_method(c, civ3_tile_mining_bonus, t.addr))));
-	rc::farith(c, 0, rc::ldf32(c.mem, globals::float_4_mining), '*', false);
-	const int32_t mining = static_cast<int32_t>(direct<crt::_ftol>(c));
+	const int32_t mining =
+		civ3::ftol(static_cast<double>(static_cast<int32_t>(call_method(c, civ3_tile_mining_bonus, t.addr))) *
+		           static_cast<double>(civ3::load<float>(c.mem, globals::float_4_mining)));
 	if (irrigation <= 0) return false;
 	if (irrigation > mining) return true;
 	if (irrigation != mining) return false;
@@ -360,12 +359,11 @@ int32_t best_worker_tile(Cpu& c, City city, Unit unit, uint32_t exact) {
 			v = quotient(c, defence, radars, "city_best_worker_tile");
 		}
 		const auto weighted = [&](rc::HostFn fn, bool which, uint32_t first, uint32_t second, int32_t base) {
-			rc::fpush(c, static_cast<double>(static_cast<int32_t>(method_at(c, depth, fn, globals::map,
-			                                                              {u32(x), u32(y), u32(kind), u32(owner), which ? 1u : 0u, city.addr}))));
-			rc::farith(c, 0, rc::ldf32(c.mem, first), '*', false);
-			if (second) rc::farith(c, 0, rc::ldf32(c.mem, second), '*', false);
-			rc::farith(c, 0, static_cast<double>(base), '+', false);
-			return static_cast<int32_t>(direct<crt::_ftol>(c));
+			double w = static_cast<double>(static_cast<int32_t>(method_at(c, depth, fn, globals::map,
+			                                                              {u32(x), u32(y), u32(kind), u32(owner), which ? 1u : 0u, city.addr}))) *
+			           static_cast<double>(civ3::load<float>(c.mem, first));
+			if (second) w *= static_cast<double>(civ3::load<float>(c.mem, second));
+			return civ3::ftol(w + static_cast<double>(base));
 		};
 		v = weighted(civ3_map_food_yield_at, irrigate, globals::float_4_irrigation, globals::float_1_4, v);
 		v = weighted(civ3_map_shield_yield_at, mine, globals::float_4_mining, globals::float_1_1, v);

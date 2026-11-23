@@ -392,23 +392,15 @@ int32_t tech_value(Cpu& c, Player p, int32_t tech, bool ai, bool noise) {
 	// The civilization's flavours: half again as much at the most affinity,
 	// else by its square, where the tech has flavours.
 	const int32_t a = affinity(c, techs[u32(tech)].flavours(), civilization(c, p.race()).flavours());
-	if (a >= affinity_whole) rc::fpush(c, rc::ldf32(c.mem, globals::float_1_5));
-	else if (techs[u32(tech)].flavours() == 0) rc::fpush(c, rc::ldf32(c.mem, globals::float_1));
-	else {
-		rc::fpush(c, static_cast<double>(times(a, a)));
-		rc::farith(c, 0, rc::ldf32(c.mem, globals::float_0_0001), '*', false);
-	}
-	rc::fpush(c, rc::ldf32(c.mem, globals::flavor_tech_base_portion));
-	rc::farith(c, 0, FST(1), '+', false);
-	rc::farith(c, 0, static_cast<double>(result), '*', false);
-	result = static_cast<int32_t>(direct<crt::_ftol>(c));
-	rc::fpop(c);
+	double factor;
+	if (a >= affinity_whole) factor = static_cast<double>(civ3::load<float>(c.mem, globals::float_1_5));
+	else if (techs[u32(tech)].flavours() == 0) factor = static_cast<double>(civ3::load<float>(c.mem, globals::float_1));
+	else factor = static_cast<double>(times(a, a)) * static_cast<double>(civ3::load<float>(c.mem, globals::float_0_0001));
+	result = civ3::ftol((static_cast<double>(civ3::load<float>(c.mem, globals::flavor_tech_base_portion)) + factor) *
+	                    static_cast<double>(result));
 	if (a >= affinity_high) no_era = false;
-	if (result > 0 && (techs[u32(tech)].flags() & tech_flag_bonus)) {
-		rc::fpush(c, static_cast<double>(result));
-		rc::farith(c, 0, rc::ldf32(c.mem, globals::float_1_5_b), '*', false);
-		result = static_cast<int32_t>(direct<crt::_ftol>(c));
-	}
+	if (result > 0 && (techs[u32(tech)].flags() & tech_flag_bonus))
+		result = civ3::ftol(static_cast<double>(result) * static_cast<double>(civ3::load<float>(c.mem, globals::float_1_5_b)));
 	if (no_era) result = times(result, 2) / 3;
 	return result < least_value ? least_value : result;
 }

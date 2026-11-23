@@ -238,11 +238,6 @@ void foreign_advisor_draw_line(rc::Cpu& c, uint32_t self, int32_t a, int32_t b, 
 			x1 += shift;
 			x2 = x1;
 		} else {
-			// The slope's sign, which the original tests on the x87 and whose
-			// condition codes it leaves.
-			rc::fpush(c, static_cast<double>(y2 - y1) / static_cast<double>(x2 - x1));
-			rc::fcom(c, c.fpu.st[c.fpu.top & 7], 0.0);
-			rc::fpop(c);
 			if (y1 == y2) {
 				y1 = y2 + shift;
 				y2 = y1;

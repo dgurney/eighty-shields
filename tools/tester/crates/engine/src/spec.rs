@@ -178,6 +178,8 @@ pub struct Variant {
     /// The lifted code's calls of the first go to the second, as pairs.
     pub redirect: Vec<u32>,
     pub allow: Allow,
+    /// Status word bits compared for this variant.
+    pub sw_mask: u16,
 }
 
 #[derive(Clone, Default, PartialEq, Eq, Debug)]
@@ -322,7 +324,15 @@ pub fn head_line(t: &mut Test, tag: &str, f: &[&str], line: &str) -> bool {
             }
             t.copies.push(c);
         }
-        "C" => t.sw_mask = hx(word(0)) as u16,
+        "C" => {
+            let mask = hx(word(0)) as u16;
+            if t.variants.len() <= 1 {
+                t.sw_mask = mask;
+            }
+            if let Some(v) = t.variants.last_mut() {
+                v.sw_mask = mask;
+            }
+        }
         // A guard (known::ALSO): its ranges and conditions are the m and c lines after a g.
         "g" => t.variants.last_mut().unwrap().allow.guards.push(Allow::default()),
         "gm" | "gc" => {
@@ -468,7 +478,7 @@ pub fn head_line(t: &mut Test, tag: &str, f: &[&str], line: &str) -> bool {
             calls.records.push(r);
         }
         "D" => {
-            let mut v = Variant { id: hx(word(0)) as u32, ..Default::default() };
+            let mut v = Variant { id: hx(word(0)) as u32, sw_mask: t.sw_mask, ..Default::default() };
             for p in f[1.min(f.len())..].chunks_exact(2) {
                 v.redirect.push(hx(p[0]) as u32);
                 v.redirect.push(hx(p[1]) as u32);

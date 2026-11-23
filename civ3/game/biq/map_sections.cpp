@@ -88,8 +88,7 @@ void civ3::biq::read_tiles(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
 		const Tile t = direct_at<map::tile>(c, depth, map, i);
 		virtual_at(c, depth, t.addr, Tile::set_stage, {0});
-		uint32_t eax = 0;
-		const bool old_version = Version(c, s).unrounded_below(eax, tile_format_below);
+		const bool old_version = Version(s).unrounded_below(tile_format_below);
 		method_at(c, depth, civ3_tile_read_biq, t.addr, {file.addr, s.old_format(), old_version});
 		virtual_at(c, depth, t.addr, Tile::set_city, {0xffffffff});
 		virtual_at(c, depth, t.addr, Tile::set_building, {0xffffffff});

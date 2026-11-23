@@ -76,7 +76,7 @@ void blend(uint8_t* m, uint32_t index, uint32_t table, uint32_t shades, uint32_t
 uint32_t draw_8_to_8_from(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t transparent) {
 	if (!sprite.pixels().get() || !surface || !call(c, surface.addr, surface_slot::lock)) return no_pixels;
 	const blit::Scale scale(c);
-	const blit::Ratios ratios(c, scale);
+	const blit::Ratios ratios(scale);
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch().get());
 	const uint32_t to_pitch = call(c, surface.addr, surface_slot::pitch);
 	return blit::walk_8_to_8(c, sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, 0x1c,
@@ -103,7 +103,7 @@ uint32_t draw_direct_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t 
 uint32_t draw_keyed_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, uint8_t colour) {
 	if (!sprite.pixels().get() || !surface || !call(c, surface.addr, surface_slot::lock)) return no_pixels;
 	const blit::Scale scale(c);
-	const blit::Ratios ratios(c, scale);
+	const blit::Ratios ratios(scale);
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch().get());
 	const uint32_t to_pitch = call(c, surface.addr, surface_slot::pitch);
 	const uint8_t drawn = scale.unscaled() ? colour : 0;
@@ -339,17 +339,11 @@ uint32_t draw_blended_scaled_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, i
 	const uint32_t onto_pixels = call(c, onto.addr, surface_slot::bits16);
 	blit::Scale s(c);
 	s.unit = unit;
-	const blit::Ratios ratios(c, s);
-	rc::fpush(c, rc::ldf32(ratios.y, 0));
-	const uint32_t top = u32(y) + blit::ftol(c);
-	rc::fpush(c, rc::ldf32(ratios.x, 0));
-	const uint32_t left = u32(x) + blit::ftol(c);
-	rc::fpush(c, static_cast<double>(sprite.width().get()));
-	rc::farith(c, 0, rc::ldf32(ratios.x, 0), '*', false);
-	const uint32_t right = left + blit::ftol(c);
-	rc::fpush(c, static_cast<double>(sprite.height().get()));
-	rc::farith(c, 0, rc::ldf32(ratios.y, 0), '*', false);
-	const uint32_t bottom = top + blit::ftol(c);
+	const blit::Ratios ratios(s);
+	const uint32_t top = u32(y) + blit::ftol(ratios.y);
+	const uint32_t left = u32(x) + blit::ftol(ratios.x);
+	const uint32_t right = left + blit::ftol(static_cast<double>(sprite.width().get()) * ratios.x);
+	const uint32_t bottom = top + blit::ftol(static_cast<double>(sprite.height().get()) * ratios.y);
 	// The rectangle where the original's frame has it (ebp-0x14).
 	constexpr uint32_t depth = 0x18;
 	const Rect r(c, c.esp - depth);

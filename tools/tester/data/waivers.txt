@@ -19,7 +19,7 @@
 # of them stubbed in every test but their own.
 
 civ3/overrides.toml:frame 0
-civ3/overrides.toml:keeps 26
+civ3/overrides.toml:keeps 25
 civ3/overrides.toml:rounds 2
 civ3/overrides.toml:waits 1
 consistent::QUEUED 22
@@ -39,7 +39,7 @@ data/heap-reads.toml 21
 data/jgl-areas.toml:output 0
 data/jgl-areas.toml:unreachable 188
 data/jgl-areas.toml:waivers 124
-data/kept.toml:hand-written 21
+data/kept.toml:hand-written 20
 data/limits.toml 1379
 data/reached.toml 580
 data/reads.toml 3

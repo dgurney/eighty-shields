@@ -293,7 +293,7 @@ fn object_bytes(r: &MemRange, lm: &Side, rm: &Side, w: u32) -> u32 {
 
 /// Appends the differences between the lifted (l) and the reference (rf) final
 /// state to `out`; returns whether any of them is not allowed by `a`.
-pub fn diff(t: &Test, s: &State, l: &Final, rf: &Final, folds: &Folds, a: &Allow, sides: &mut Sides, out: &mut String) -> bool {
+pub fn diff(t: &Test, s: &State, l: &Final, rf: &Final, folds: &Folds, a: &Allow, sw_mask: u16, sides: &mut Sides, out: &mut String) -> bool {
     let mut bad = false;
     let add = |out: &mut String, bad: &mut bool, field: &str, lv: &str, rv: &str, ok: bool| {
         out.push(' ');
@@ -439,7 +439,7 @@ pub fn diff(t: &Test, s: &State, l: &Final, rf: &Final, folds: &Folds, a: &Allow
         if ltop != rtop {
             add(out, &mut bad, "top", &hex(ltop as u64), &hex(rtop as u64), a.kinds & KIND_X87CTL != 0);
         }
-        let d = (l.sw ^ rf.sw) & t.sw_mask;
+        let d = (l.sw ^ rf.sw) & sw_mask;
         if d != 0 {
             add(out, &mut bad, "fsw", &hex(l.sw as u64), &hex(rf.sw as u64), d & !a.fsw == 0);
         }

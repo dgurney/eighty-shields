@@ -46,10 +46,9 @@ void end_player(rc::Cpu& c, uint32_t at) {
 }
 
 // The animation's random wait to its next idle fidget, of 90 to 189.9
-// seconds: (rand() % 1000) * 0.1f + 90.0f on the x87, stored as a float.
-float idle_wait(rc::Cpu& c, int32_t r) {
-	const double tenth = rc::fop(c, static_cast<double>(r % 1000), static_cast<double>(0.1f), '*');
-	return static_cast<float>(rc::fop(c, tenth, 90.0, '+'));
+// seconds: (rand() % 1000) * 0.1f + 90.0f, stored as a float.
+float idle_wait(int32_t r) {
+	return static_cast<float>(static_cast<double>(r % 1000) * static_cast<double>(0.1f) + 90.0);
 }
 } // namespace
 
@@ -82,7 +81,7 @@ CIV3_THISCALL(animation_construct, 0) {
 	a.unknown_186() = 0;
 	a.restarted() = 0;
 	a.started() = 1;
-	a.idle_countdown() = idle_wait(c, r);
+	a.idle_countdown() = idle_wait(r);
 	return a.addr;
 }
 

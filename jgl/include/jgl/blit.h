@@ -34,34 +34,18 @@ struct Scale {
 	bool unscaled() const { return magnitude(x) == magnitude(unit) && magnitude(y) == magnitude(unit); }
 };
 
-// The scale's ratios, x and y over the unit, which the originals compute on
-// the x87 at its precision and keep as floats: here as the bytes a float
-// store leaves, so that loading one gives what loading the original's gives.
+// The scale's ratios, x and y over the unit, rounded to float as the
+// originals store them.
 struct Ratios {
-	uint8_t x[4], y[4];
+	float x, y;
 
-	// The originals' fild unit; fild |x|; fdiv st, st(1); fstp x; fild |y|;
-	// fdiv st, st(1); fstp y; fstp st(0), on the guest's x87.
-	Ratios(rc::Cpu& c, const Scale& s) {
-		rc::fpush(c, static_cast<double>(s.unit));
-		rc::fpush(c, static_cast<double>(magnitude(s.x)));
-		rc::farith(c, 0, FST(1), '/', false);
-		rc::wrf32(x, 0, static_cast<float>(FST(0)));
-		rc::fpop(c);
-		rc::fpush(c, static_cast<double>(magnitude(s.y)));
-		rc::farith(c, 0, FST(1), '/', false);
-		rc::wrf32(y, 0, static_cast<float>(FST(0)));
-		rc::fpop(c);
-		rc::fpop(c);
-	}
+	explicit Ratios(const Scale& s)
+	    : x(static_cast<float>(static_cast<double>(magnitude(s.x)) / static_cast<double>(s.unit))),
+	      y(static_cast<float>(static_cast<double>(magnitude(s.y)) / static_cast<double>(s.unit))) {}
 };
 
-// MSVC's _ftol (jgl's 0x1004d9ec): ST(0) truncated and popped; its low dword.
-inline uint32_t ftol(rc::Cpu& c) {
-	const int64_t r = rc::fist_trunc<int64_t>(c, FST(0));
-	rc::fpop(c);
-	return static_cast<uint32_t>(r);
-}
+// MSVC's _ftol (jgl's 0x1004d9ec): double truncated toward zero, low dword.
+inline uint32_t ftol(double v) { return static_cast<uint32_t>(civ3::ftol(v)); }
 
 inline uint32_t call(rc::Cpu& c, uint32_t self, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
 	return civ3::call_virtual(c, self, slot, args);
@@ -119,16 +103,10 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 		return 0;
 	}
 	// Scaled: the rectangle from the ratios, and with them truncated, offset.
-	rc::fpush(c, rc::ldf32(ratios.y, 0));
-	const uint32_t top = u32(y) + ftol(c);
-	rc::fpush(c, rc::ldf32(ratios.x, 0));
-	const uint32_t left = u32(x) + ftol(c);
-	rc::fpush(c, static_cast<double>(sprite.width().get()));
-	rc::farith(c, 0, rc::ldf32(ratios.x, 0), '*', false);
-	const uint32_t right = left + ftol(c);
-	rc::fpush(c, static_cast<double>(sprite.height().get()));
-	rc::farith(c, 0, rc::ldf32(ratios.y, 0), '*', false);
-	const uint32_t bottom = top + ftol(c);
+	const uint32_t top = u32(y) + ftol(ratios.y);
+	const uint32_t left = u32(x) + ftol(ratios.x);
+	const uint32_t right = left + ftol(static_cast<double>(sprite.width().get()) * ratios.x);
+	const uint32_t bottom = top + ftol(static_cast<double>(sprite.height().get()) * ratios.y);
 	r.left() = static_cast<int32_t>(left);
 	r.top() = static_cast<int32_t>(top);
 	r.right() = static_cast<int32_t>(right);
@@ -249,16 +227,10 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 		call_at(c, depth, surface.addr, surface_slot::unlock, {2});
 		return 0;
 	}
-	rc::fpush(c, rc::ldf32(ratios.y, 0));
-	const uint32_t top = u32(y) + ftol(c);
-	rc::fpush(c, rc::ldf32(ratios.x, 0));
-	const uint32_t left = u32(x) + ftol(c);
-	rc::fpush(c, static_cast<double>(sprite.width().get()));
-	rc::farith(c, 0, rc::ldf32(ratios.x, 0), '*', false);
-	const uint32_t right = left + ftol(c);
-	rc::fpush(c, static_cast<double>(sprite.height().get()));
-	rc::farith(c, 0, rc::ldf32(ratios.y, 0), '*', false);
-	const uint32_t bottom = top + ftol(c);
+	const uint32_t top = u32(y) + ftol(ratios.y);
+	const uint32_t left = u32(x) + ftol(ratios.x);
+	const uint32_t right = left + ftol(static_cast<double>(sprite.width().get()) * ratios.x);
+	const uint32_t bottom = top + ftol(static_cast<double>(sprite.height().get()) * ratios.y);
 	r.left() = static_cast<int32_t>(left);
 	r.top() = static_cast<int32_t>(top);
 	r.right() = static_cast<int32_t>(right);

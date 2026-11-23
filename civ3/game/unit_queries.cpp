@@ -445,15 +445,10 @@ int32_t army_bonus(rc::Cpu& c, Unit u, bool defending) {
 		++count;
 		const int32_t strength =
 			defending ? direct_at<defence_strength>(c, depth, v) : direct_at<attack_strength>(c, depth, v);
-		rc::fpush(c, static_cast<double>(strength));
-		rc::farith(c, 0, static_cast<double>(sum), '+', false);
-		sum = static_cast<float>(FST(0));
-		rc::fpop(c);
+		sum = static_cast<float>(static_cast<double>(strength) + static_cast<double>(sum));
 	}
 	if (count == 0) return 0;
-	rc::fpush(c, static_cast<double>(sum));
-	rc::farith(c, 0, rc::ldf32(c.mem, globals::float_one_sixth), '*', false);
-	return static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));
+	return civ3::ftol(static_cast<double>(sum) * static_cast<double>(civ3::load<float>(c.mem, globals::float_one_sixth)));
 }
 
 } // namespace civ3::units

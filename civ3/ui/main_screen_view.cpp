@@ -281,15 +281,10 @@ namespace {
 void blink_tick(rc::Cpu& c, uint32_t depth, uint32_t frequency, uint32_t main_gui) {
 	const auto i64 = [&](uint32_t a) { return static_cast<int64_t>(rc::rd32(c.mem, a) | uint64_t{rc::rd32(c.mem, a + 4)} << 32); };
 	const int64_t since = i64(globals::input_tick_now) - i64(globals::input_blink_since);
-	// The quotient and its compare on the x87's stack, as the original's
-	// fild, fdivp and fcomp leave it.
-	rc::fpush(c, static_cast<double>(since));
-	rc::fpush(c, static_cast<double>(i64(frequency)));
-	rc::farith(c, 1, FST(0), '/', false);
-	rc::fpop(c);
-	rc::fcom(c, FST(0), rc::ldf32(c.mem, globals::float_half));
-	rc::fpop(c);
-	if (!(c.fpu.sw & 0x0100)) {
+	const double elapsed = static_cast<double>(since) / static_cast<double>(i64(frequency));
+	const double half = static_cast<double>(civ3::load<float>(c.mem, globals::float_half));
+	// fcom sets C0 for < or unordered (NaN), so !(sw & 0x0100) is >=.
+	if (elapsed >= half) {
 		virtual_at(c, depth, main_gui, Window::refresh);
 		const MainScreen screen = the_main_screen(c);
 		screen.blink() = screen.blink() == 0;

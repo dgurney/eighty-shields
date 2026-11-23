@@ -63,7 +63,6 @@ CIV3_HAND_WRITTEN(unit_disembark);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_HAND_WRITTEN(unit_add_to_army);
 CIV3_HAND_WRITTEN(unit_update_sight);
-CIV3_HAND_WRITTEN(city_nationals_share);
 CIV3_HAND_WRITTEN(animator_add_moving);
 CIV3_HAND_WRITTEN(city_recompute_cultural_level);
 
@@ -319,11 +318,8 @@ int32_t sacrifice_culture(rc::Cpu& c, Unit u) {
 	const biq::Government gov = Ptr<biq::Government>(c.mem, globals::scenario_governments)[u32(
 		of_player<int32_t>(c, globals::players_government, city.owner()))];
 	if (gov.xenophobic()) {
-		method_at(c, depth, civ3_city_nationals_share, city.addr);
-		rc::fcom(c, FST(0), rc::ldf32(c.mem, globals::float_0_51));
-		rc::fpop(c);
-		const uint32_t f = (c.fpu.sw >> 8) & 5;
-		if (f == 1 || f == 4) return 0;
+		const double share = direct_at<cities::nationals_share>(c, depth, city);
+		if (share < static_cast<double>(civ3::load<float>(c.mem, globals::float_0_51))) return 0;
 	}
 	for (int32_t b = 0; b < Field<int32_t>(c.mem, globals::scenario_building_count); ++b) {
 		if (!direct_at<cities::has_improvement>(c, loop, city, b, true)) continue;

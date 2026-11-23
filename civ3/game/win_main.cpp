@@ -242,13 +242,11 @@ void civ3::flavors::read_prefs(Cpu& c) {
 	int32_t type = pref(c, globals::str_flavor_relation_type, 4);
 	if (type > 4 || type < 0) type = 4;
 	wr32(c, globals::flavor_relation_type, static_cast<uint32_t>(type));
-	// Percentages, as floats: fild, fmul by 0.01 and fstp, rounded as the x87
-	// rounds them.
+	// Percentages, as floats.
 	const auto portion = [&](uint32_t at, int32_t percent) {
-		rc::fpush(c, static_cast<double>(percent));
-		rc::farith(c, 0, rc::ldf32(c.mem, globals::float_0_01), '*', false);
-		rc::wrf32(c.mem, at, static_cast<float>(FST(0)));
-		rc::fpop(c);
+		civ3::store<float>(c.mem, at,
+		                   static_cast<float>(static_cast<double>(percent) *
+		                                      static_cast<double>(civ3::load<float>(c.mem, globals::float_0_01))));
 	};
 	portion(globals::flavor_relation_portion, pref(c, globals::str_flavor_relation_portion, 90));
 	portion(globals::flavor_tech_base_portion, pref(c, globals::str_flavor_tech_base_portion, 30));

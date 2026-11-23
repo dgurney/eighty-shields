@@ -705,6 +705,7 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
         .iter()
         .flat_map(|lib| lib.functions.iter().copied())
         .collect();
+    let strays = hand_written_strays(overrides);
     for lib in dropping {
         // A hand-written function of it is compiled, so that code outside the
         // library may call it.
@@ -715,7 +716,7 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
             .filter_map(|(va, outside)| {
                 let outside = outside
                     .iter()
-                    .filter(|c| !all_dropped.contains(c) && !hand_written.contains(c))
+                    .filter(|c| !all_dropped.contains(c) && !hand_written.contains(c) && !strays.contains(c))
                     .min()?;
                 Some((*va, *outside))
             })
@@ -737,6 +738,7 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
             if !lib.functions.contains(&f.entry)
                 && !all_dropped.contains(&f.entry)
                 && !hand_written.contains(&f.entry)
+                && !strays.contains(&f.entry)
             {
                 if let Some(r) = taken(f).into_iter().filter(|t| inner.contains(t)).min() {
                     bail!(

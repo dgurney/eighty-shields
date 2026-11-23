@@ -3,10 +3,7 @@
 // apart, the coasts and the landmasses, and the noise maps themselves.
 //
 // Each step seeds a random generator of its own on the stack from the map's
-// seed, and draws from it in
-// the original's order. The noise maps interpolate on the x87, whose
-// arithmetic is the model's (rc::farith): each operation rounded to the
-// guest's precision control, in the original's order. The generator, the
+// seed, and draws from it in the original's order. The generator, the
 // noise maps the land step fills and the offsets that neighbor_offset gives
 // stay at the original's places below the entry esp, where their addresses
 // are passed on, and the calls go below them.
@@ -34,17 +31,6 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
 int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
 int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) * u32(b)); }
-
-// An x87 operation `a op b`, as the model's farith does it: rounded to the
-// precision control, and a NaN operand's NaN by the x87's choice.
-double x87(const Cpu& c, double a, char op, double b) { return rc::fop(c, a, b, op); }
-
-// A value on the x87 stack truncated to an int by _ftol, which the original
-// calls; its edx, the upper half, no caller reads.
-int32_t ftol(Cpu& c, uint32_t depth, double v) {
-	rc::fpush(c, v);
-	return static_cast<int32_t>(civ3::direct_at<civ3::crt::_ftol>(c, depth));
-}
 
 int32_t draw(Cpu& c, uint32_t depth, Random rng, uint32_t limit) {
 	return civ3::direct_at<civ3::random::draw>(c, depth, rng, limit);
@@ -155,8 +141,8 @@ int32_t fill(Cpu& c, NoiseMap n, int32_t width, int32_t height, int32_t frequenc
 	n.height() = height;
 	n.flags() = flags;
 	n.random().state() = seed ? u32(seed) : platform::timer::milliseconds(c);
-	n.scale_x() = x87(c, 128.0, '/', static_cast<double>(n.width().get()));
-	n.scale_y() = x87(c, 64.0, '/', static_cast<double>(n.height().get()));
+	n.scale_x() = 128.0 / static_cast<double>(n.width().get());
+	n.scale_y() = 64.0 / static_cast<double>(n.height().get());
 	// The coarsest level, whose cells are 2^level apart. The original tests
 	// the subtraction's sign, which wraps for a frequency near INT32_MIN.
 	const int32_t from = minus(6, frequency);
@@ -231,21 +217,21 @@ void carve(Cpu&, NoiseMap n, NoiseMap by) {
 // The tile's place in the grid, (x * scale_x, y * scale_y), truncated, gives
 // the cell, and the fractions the weights of it and the three after it,
 // summed in the original's order.
-int32_t at(Cpu& c, NoiseMap n, int32_t x, int32_t y) {
-	const double fx = x87(c, static_cast<double>(x), '*', n.scale_x());
-	const int32_t ix = ftol(c, 0, fx);
-	const double fy = x87(c, static_cast<double>(y), '*', n.scale_y());
-	const int32_t iy = ftol(c, 0, fy);
-	const double rx = x87(c, fx, '-', static_cast<double>(ix)), ry = x87(c, fy, '-', static_cast<double>(iy));
-	const double sx = x87(c, 1.0, '-', rx), sy = x87(c, 1.0, '-', ry);
+int32_t at(Cpu&, NoiseMap n, int32_t x, int32_t y) {
+	const double fx = static_cast<double>(x) * n.scale_x();
+	const int32_t ix = civ3::ftol(fx);
+	const double fy = static_cast<double>(y) * n.scale_y();
+	const int32_t iy = civ3::ftol(fy);
+	const double rx = fx - static_cast<double>(ix), ry = fy - static_cast<double>(iy);
+	const double sx = 1.0 - rx, sy = 1.0 - ry;
 	const NoiseMap::Cells cells = n.cells();
 	const auto cell = [&](int32_t cx, int32_t cy) { return static_cast<double>(cells[u32(cx)][u32(cy)].get()); };
-	const auto term = [&](double v, double a, double b) { return x87(c, x87(c, v, '*', a), '*', b); };
+	const auto term = [&](double v, double a, double b) { return v * a * b; };
 	double sum = term(cell(ix, iy), sx, sy);
-	sum = x87(c, sum, '+', term(cell(ix + 1, iy), sy, rx));
-	sum = x87(c, sum, '+', term(cell(ix, iy + 1), sx, ry));
-	sum = x87(c, sum, '+', term(cell(ix + 1, iy + 1), ry, rx));
-	int32_t v = ftol(c, 0, sum);
+	sum += term(cell(ix + 1, iy), sy, rx);
+	sum += term(cell(ix, iy + 1), sx, ry);
+	sum += term(cell(ix + 1, iy + 1), ry, rx);
+	int32_t v = civ3::ftol(sum);
 	v = v < 0 ? 0 : v > 0xff ? 0xff : v;
 	if (n.flags() & NoiseMap::percent) v = (v & 0xff) * 100 >> 8;
 	return v;

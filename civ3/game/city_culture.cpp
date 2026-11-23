@@ -106,11 +106,8 @@ void update_culture(rc::Cpu& c, City city) {
 		const int32_t natives = static_cast<int32_t>(method_at(c, 0, civ3_city_count_citizens_of_race, city.addr, {race}));
 		const int32_t citizens = static_cast<int32_t>(call_method(c, civ3_city_citizen_count, city.addr));
 		if (citizens > 0) {
-			rc::fpush(c, static_cast<double>(natives));
-			rc::farith(c, 0, static_cast<double>(citizens), '/', false);
-			rc::fcom(c, FST(0), rc::ldf32(c.mem, globals::float_0_51));
-			rc::fpop(c);
-			if (c.fpu.sw & 0x0100) return;
+			const double share = static_cast<double>(natives) / static_cast<double>(citizens);
+			if (share < static_cast<double>(civ3::load<float>(c.mem, globals::float_0_51))) return;
 		}
 	}
 	for (int32_t b = 0; b < building_count(c); ++b) {
@@ -189,15 +186,14 @@ void recompute_cultural_level(rc::Cpu& c, City city, bool force, bool quiet, boo
 
 namespace civ3::culture {
 
-// The ratio of the two in a hundred, rounded on the x87 at the guest's
-// precision, and the CULT record of the largest ratio_percent it reaches,
-// the first among equals; else the scenario's lowest, or 0.
+// The ratio of the two in a hundred, rounded and truncated, and the CULT
+// record of the largest ratio_percent it reaches, the first among equals;
+// else the scenario's lowest, or 0.
 int32_t opinion(rc::Cpu& c, int32_t mine, int32_t theirs) {
-	rc::fpush(c, static_cast<double>(mine));
-	rc::farith(c, 0, rc::ldf32(c.mem, globals::float_100), '*', false);
-	rc::farith(c, 0, static_cast<double>(theirs), '/', false);
-	rc::farith(c, 0, rc::ldf32(c.mem, globals::float_half), '+', false);
-	const auto ratio = static_cast<int32_t>(direct<crt::_ftol>(c));
+	const double pct = static_cast<double>(mine) * static_cast<double>(civ3::load<float>(c.mem, globals::float_100)) /
+	                   static_cast<double>(theirs) +
+	                   static_cast<double>(civ3::load<float>(c.mem, globals::float_half));
+	const int32_t ratio = civ3::ftol(pct);
 	const Scenario s = the_scenario(c);
 	int32_t best = -1;
 	for (int32_t i = 0; i < s.culture_count(); ++i) {

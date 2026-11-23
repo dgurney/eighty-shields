@@ -266,12 +266,10 @@ CIV3_THISCALL(ini_file_read_float, 3) {
 	const uint32_t file = c.ecx, key = A(0), out = A(1), entry = c.esp;
 	const uint32_t buffer = entry - buffer_at;
 	if (read_value(c, file, key, buffer, depth).read) {
-		rc::wrf32(c.mem, out, static_cast<float>(civ3::crt::read_float(civ3::ptr(c, buffer))));
+		civ3::store<float>(c.mem, out, static_cast<float>(civ3::crt::read_float(civ3::ptr(c, buffer))));
 		return 1;
 	}
-	rc::fpush(c, static_cast<double>(std::bit_cast<float>(A(2))));
-	rc::wrf32(c.mem, out, static_cast<float>(FST(0)));
-	rc::fpop(c);
+	civ3::store<float>(c.mem, out, std::bit_cast<float>(A(2)));
 	return out & ~0xffu;
 }
 

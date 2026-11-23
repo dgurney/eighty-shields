@@ -409,16 +409,14 @@ CIV3_THISCALL(player_read, 1) {
 		if (civ3::save_major(c) >= first_major_with_minor) {
 			units = unit_type_count(c);
 		} else {
-			// `fild qword` of the minor, zero-extended, times 0.01 plus the
-			// major, compared with 3.0, all in the x87 model as the original's.
+			// Minor (zero-extended) times 0.01f plus major (signed), compared with 3.0f.
 			const uint32_t major = global(c, civ3::globals::scenario_biq_major).get();
 			const uint32_t minor = global(c, civ3::globals::scenario_biq_minor).get();
-			rc::fpush(c, static_cast<double>(minor));
-			rc::farith(c, 0, version_scale, '*', false);
-			rc::farith(c, 0, static_cast<int32_t>(major), '+', false);
-			rc::fcom(c, FST(0), version_threshold);
-			rc::fpop(c);
-			units = c.fpu.sw & 0x100 ? unit_type_count(c) : global(c, civ3::globals::scenario_base_unit_type_count);
+			const double version = static_cast<double>(minor) * static_cast<double>(version_scale) +
+			                       static_cast<double>(static_cast<int32_t>(major));
+			units = version < static_cast<double>(version_threshold)
+			            ? unit_type_count(c)
+			            : global(c, civ3::globals::scenario_base_unit_type_count);
 		}
 		if (units) {
 			const uint32_t n = 2 * static_cast<uint32_t>(units);

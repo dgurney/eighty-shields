@@ -197,19 +197,14 @@ CIV3_ADAPTER(city_citizens_in_mood, civ3::cities::citizens_in_mood);
 CIV3_ADAPTER(city_idle_workers, civ3::cities::idle_workers);
 
 // Its citizens of its owner's race (at the players_ globals, as the
-// original reads it) over all of them, 1 for none, on the x87's stack: the
-// quotient at the guest's precision, as the original's fidiv rounds it.
-// What the sacrifice's culture weighs.
-CIV3_THISCALL(city_nationals_share, 0) {
-	const City city(c, c.ecx);
+// original reads it) over all of them, 1 for none. What the sacrifice's
+// culture weighs.
+double civ3::cities::nationals_share(rc::Cpu& c, City city) {
 	const int32_t race = of<int32_t>(c, civ3::globals::players_race, city.owner());
 	const int32_t nationals = count_if(c, city, [&](Citizen z) { return z.race() == race; });
 	const int32_t all = count_if(c, city, [](Citizen) { return true; });
-	if (all <= 0) {
-		rc::fpush(c, rc::ldf32(c.mem, civ3::globals::float_1));
-	} else {
-		rc::fpush(c, static_cast<double>(nationals));
-		rc::farith(c, 0, static_cast<double>(all), '/', false);
-	}
-	return c.eax;
+	if (all <= 0) return static_cast<double>(civ3::load<float>(c.mem, civ3::globals::float_1));
+	return static_cast<double>(nationals) / static_cast<double>(all);
 }
+
+CIV3_ADAPTER(city_nationals_share, civ3::cities::nationals_share);

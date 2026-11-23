@@ -3,13 +3,6 @@
 // kind's frames, moves it toward its target and turns it to its direction,
 // and starts the kind that comes next; its frame's decode and its draw; and
 // its art's sounds of a kind.
-//
-// The original keeps its times as floats and computes on the x87, whose
-// precision control, rounding and condition codes the rewrite follows
-// operation by operation (the x87 namespace below): each value is loaded,
-// computed and stored as the original does, and each compare leaves the
-// status word as its fcom does.
-#include "civ3/crt/runtime.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/audio.h"
 #include "civ3/engine/flc.h"
@@ -19,13 +12,14 @@
 #include "civ3/override.h"
 #include "platform/process.h"
 
+#include <cmath>
+
 CIV3_HAND_WRITTEN(animation_play);
 CIV3_HAND_WRITTEN(animation_step_move);
 CIV3_HAND_WRITTEN(animation_step_still);
 CIV3_HAND_WRITTEN(animation_step_turn);
 CIV3_HAND_WRITTEN(animation_run);
 CIV3_HAND_WRITTEN(unit_type_art_has);
-CIV3_HAND_WRITTEN(unit_type_art_frame_length);
 CIV3_HAND_WRITTEN(unit_type_art_play_sound);
 CIV3_HAND_WRITTEN(flc_player_attach);
 CIV3_HAND_WRITTEN(flc_player_decode);
@@ -40,33 +34,8 @@ namespace {
 
 using civ3::Animation;
 using civ3::UnitTypeArt;
-using L = civ3::AnimationLayout;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-
-// The x87's operations on the floats of an animation, by their addresses.
-namespace x87 {
-void fld(rc::Cpu& c, uint32_t at) { rc::fpush(c, rc::ldf32(c.mem, at)); }
-void fild(rc::Cpu& c, int32_t v) { rc::fpush(c, static_cast<double>(v)); }
-void fst(rc::Cpu& c, uint32_t at) { rc::wrf32(c.mem, at, static_cast<float>(FST(0))); }
-void fstp(rc::Cpu& c, uint32_t at) {
-	fst(c, at);
-	rc::fpop(c);
-}
-// fadd, fsub, fmul and fdiv of a float in memory, and fsubr and fdivr.
-void op(rc::Cpu& c, char o, uint32_t at) { rc::farith(c, 0, rc::ldf32(c.mem, at), o, false); }
-void opr(rc::Cpu& c, char o, double v) { rc::farith(c, 0, v, o, true); }
-void com(rc::Cpu& c, double v) { rc::fcom(c, FST(0), v); }
-void com(rc::Cpu& c, uint32_t at) { com(c, rc::ldf32(c.mem, at)); }
-// The condition codes as `fnstsw ax` puts them in ah: C0 0x01, C2 0x04, C3 0x40.
-uint32_t ah(const rc::Cpu& c) { return rc::fsw(c) >> 8; }
-// `test ah, mask` and its parity flag: even where the bits set are even.
-bool even(const rc::Cpu& c, uint32_t mask) { return (__builtin_popcount(ah(c) & mask) & 1) == 0; }
-// fcom's less or equal (or unordered): `and eax, 0x4100` not zero.
-bool below_or_equal(const rc::Cpu& c) { return (rc::fsw(c) & 0x4100) != 0; }
-} // namespace x87
-
-uint32_t at(const Animation& a, size_t offset) { return a.addr + static_cast<uint32_t>(offset); }
 
 UnitTypeArt art_of(rc::Cpu& c, const Animation& a) { return {c, a.info().get()}; }
 
@@ -78,9 +47,8 @@ bool art_has(rc::Cpu& c, const Animation& a, int32_t kind) {
 	return static_cast<uint8_t>(civ3::call_method(c, civ3_unit_type_art_has, a.info().get(), {u32(kind)})) != 0;
 }
 
-// The seconds of a frame of the kind on the x87 stack (unit_type_art_frame_length's ST(0)).
-void push_frame_length(rc::Cpu& c, const Animation& a, int32_t kind) {
-	civ3::call_method(c, civ3_unit_type_art_frame_length, a.info().get(), {u32(kind)});
+double frame_length_of(rc::Cpu& c, const Animation& a, int32_t kind) {
+	return civ3::direct<civ3::animations::art_frame_length>(c, art_of(c, a), kind);
 }
 
 // The kinds whose sound plays once, not each time a frame of theirs starts:
@@ -135,15 +103,9 @@ CIV3_THISCALL(animation_play, 2) {
 	}
 	const int32_t old = a.kind();
 	if (old == 1 && kind == 0) {
-		x87::fld(c, at(a, offsetof(L, idle_countdown)));
-		x87::com(c, 0.0);
-		rc::fpop(c);
-		if (!x87::even(c, 0x05)) {
+		if (static_cast<double>(a.idle_countdown().get()) < 0.0) {
 			const int32_t r = static_cast<int32_t>(civ3::call(c, civ3_rand));
-			x87::fild(c, r % 1000);
-			rc::farith(c, 0, static_cast<double>(0.1f), '*', false);
-			rc::farith(c, 0, 90.0, '+', false);
-			x87::fstp(c, at(a, offsetof(L, idle_countdown)));
+			a.idle_countdown() = static_cast<float>(static_cast<double>(r % 1000) * static_cast<double>(0.1f) + 90.0);
 			play(c, a, 8, a.last_direction());
 			return 0;
 		}
@@ -200,45 +162,22 @@ CIV3_THISCALL(animation_step_move, 0) {
 	const int32_t dx = static_cast<int32_t>(u32(to_x) - u32(a.x()));
 	const int32_t dy = static_cast<int32_t>(u32(to_y) - u32(a.y()));
 	const int32_t dy2 = static_cast<int32_t>(u32(dy) * 2);
-	x87::fild(c, static_cast<int32_t>(u32(dy2) * u32(dy2) + u32(dx) * u32(dx)));
-	FST(0) = rc::fprec(c, std::sqrt(FST(0)));
-	if (dx != 0) {
-		x87::fld(c, at(a, offsetof(L, pending)));
-		x87::op(c, '+', at(a, offsetof(L, move_x)));
-		x87::fstp(c, at(a, offsetof(L, move_x)));
-	}
-	if (dy2 != 0) {
-		x87::fld(c, at(a, offsetof(L, pending)));
-		x87::op(c, '+', at(a, offsetof(L, move_y)));
-		x87::fstp(c, at(a, offsetof(L, move_y)));
-	}
+	const double distance = std::sqrt(static_cast<double>(static_cast<int32_t>(u32(dy2) * u32(dy2) + u32(dx) * u32(dx))));
+	if (dx != 0) a.move_x() = static_cast<float>(static_cast<double>(a.pending().get()) + static_cast<double>(a.move_x().get()));
+	if (dy2 != 0) a.move_y() = static_cast<float>(static_cast<double>(a.pending().get()) + static_cast<double>(a.move_y().get()));
 	const UnitTypeArt art = art_of(c, a);
-	x87::fild(c, art.fast_speed());
-	x87::op(c, '*', at(a, offsetof(L, speed)));
-	rc::farith(c, 1, FST(0), '/', false);
-	rc::fpop(c);
-	x87::com(c, 0.0);
-	if (x87::below_or_equal(c)) {
-		rc::fpop(c);
-	} else {
+	const double rate = static_cast<double>(art.fast_speed().get()) * static_cast<double>(a.speed().get());
+	const double duration = distance / rate;
+	// fcom sets C0|C3 for <= or unordered (NaN, e.g. Fast Speed == 0), skipping the move.
+	if (duration > 0.0) {
 		bool partial = false;
-		if (dx != 0) {
-			x87::com(c, at(a, offsetof(L, move_x)));
-			partial = x87::even(c, 0x41);
-		}
-		if (!partial && dy2 != 0) {
-			x87::com(c, at(a, offsetof(L, move_y)));
-			partial = x87::even(c, 0x41);
-		}
+		// test ah, 0x41; jp: true for > or unordered (NaN).
+		if (dx != 0) partial = !(duration <= static_cast<double>(a.move_x().get()));
+		if (!partial && dy2 != 0) partial = !(duration <= static_cast<double>(a.move_y().get()));
 		if (partial) {
-			x87::opr(c, '/', rc::ldf32(c.mem, civ3::globals::float_1));
-			rc::fpush(c, FST(0));
-			x87::op(c, '*', at(a, offsetof(L, move_x)));
-			rc::farith(c, 0, static_cast<double>(dx), '*', false);
-			const int32_t ix = static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c));
-			x87::op(c, '*', at(a, offsetof(L, move_y)));
-			rc::farith(c, 0, static_cast<double>(dy), '*', false);
-			const int32_t iy = static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c));
+			const double inv = static_cast<double>(civ3::load<float>(c.mem, civ3::globals::float_1)) / duration;
+			const int32_t ix = civ3::ftol((inv * static_cast<double>(a.move_x().get())) * static_cast<double>(dx));
+			const int32_t iy = civ3::ftol((inv * static_cast<double>(a.move_y().get())) * static_cast<double>(dy));
 			if (ix != 0) {
 				a.move_x() = 0.0f;
 				a.x() = static_cast<int32_t>(u32(a.x()) + u32(ix));
@@ -248,32 +187,23 @@ CIV3_THISCALL(animation_step_move, 0) {
 				a.y() = static_cast<int32_t>(u32(a.y()) + u32(iy));
 			}
 		} else {
-			x87::fld(c, at(a, offsetof(L, pending)));
-			rc::farith(c, 0, FST(1), '-', false);
+			const float left = static_cast<float>(static_cast<double>(a.pending().get()) - duration);
 			a.x() = to_x;
 			a.y() = to_y;
-			x87::fstp(c, at(a, offsetof(L, pending)));
-			rc::fpop(c);
+			a.pending() = left;
 		}
 	}
-	push_frame_length(c, a, a.kind());
-	x87::op(c, '/', at(a, offsetof(L, speed)));
-	x87::fstp(c, at(a, offsetof(L, frame_length)));
+	a.frame_length() = static_cast<float>(frame_length_of(c, a, a.kind()) / static_cast<double>(a.speed().get()));
 	const int32_t count = frame_count(c, a, a.kind());
 	const auto more = [&] {
-		x87::fld(c, at(a, offsetof(L, frame_time)));
-		x87::op(c, '+', at(a, offsetof(L, pending)));
-		x87::com(c, at(a, offsetof(L, frame_length)));
-		rc::fpop(c);
-		return !x87::below_or_equal(c);
+		return static_cast<double>(a.frame_time().get()) + static_cast<double>(a.pending().get()) >
+		       static_cast<double>(a.frame_length().get());
 	};
 	while (more()) {
-		x87::fld(c, at(a, offsetof(L, frame_length)));
-		x87::op(c, '-', at(a, offsetof(L, frame_time)));
+		const double needed = static_cast<double>(a.frame_length().get()) - static_cast<double>(a.frame_time().get());
 		a.frame_time() = 0.0f;
 		a.frame() += 1;
-		x87::opr(c, '-', rc::ldf32(c.mem, at(a, offsetof(L, pending))));
-		x87::fstp(c, at(a, offsetof(L, pending)));
+		a.pending() = static_cast<float>(static_cast<double>(a.pending().get()) - needed);
 		const int32_t k = a.kind();
 		const uint32_t sound = a.sounds()[u32(k)];
 		if (sound && (civ3::SoundProxy(c, sound).flags() & 0x20)) {
@@ -286,10 +216,9 @@ CIV3_THISCALL(animation_step_move, 0) {
 		}
 		if (a.frame() == count) play(c, a, a.kind(), a.unknown_20());
 	}
-	x87::fld(c, at(a, offsetof(L, frame_time)));
-	x87::op(c, '+', at(a, offsetof(L, pending)));
+	const float ft = static_cast<float>(static_cast<double>(a.frame_time().get()) + static_cast<double>(a.pending().get()));
 	a.pending() = 0.0f;
-	x87::fstp(c, at(a, offsetof(L, frame_time)));
+	a.frame_time() = ft;
 	return 0;
 }
 
@@ -300,28 +229,22 @@ CIV3_THISCALL(animation_step_move, 0) {
 // capture's 0xc go back to idle). 0.
 CIV3_THISCALL(animation_step_still, 0) {
 	const Animation a(c, c.ecx);
-	const uint32_t local = c.esp - 4;
-	push_frame_length(c, a, a.kind());
-	x87::fstp(c, local);
-	x87::fld(c, at(a, offsetof(L, pending)));
-	x87::op(c, '+', at(a, offsetof(L, frame_time)));
-	rc::wr32(c.mem, at(a, offsetof(L, frame_length)), rc::rd32(c.mem, local));
-	x87::com(c, local);
-	if (x87::below_or_equal(c)) {
-		x87::fstp(c, at(a, offsetof(L, frame_time)));
+	const float fl = static_cast<float>(frame_length_of(c, a, a.kind()));
+	const double total = static_cast<double>(a.pending().get()) + static_cast<double>(a.frame_time().get());
+	a.frame_length() = fl;
+	// fcom sets C0|C3 for <= or unordered (NaN).
+	if (!(total > static_cast<double>(fl))) {
+		a.frame_time() = static_cast<float>(total);
 		a.pending() = 0.0f;
 	} else {
-		rc::fpop(c);
 		if (a.kind() != 0) {
-			x87::fld(c, local);
-			x87::op(c, '-', at(a, offsetof(L, frame_time)));
+			const float rem = static_cast<float>(static_cast<double>(fl) - static_cast<double>(a.frame_time().get()));
 			a.frame_time() = 0.0f;
-			x87::fstp(c, at(a, offsetof(L, frame_length)));
+			a.frame_length() = rem;
 		}
-		x87::fld(c, at(a, offsetof(L, pending)));
-		x87::op(c, '-', at(a, offsetof(L, frame_length)));
+		const float pend = static_cast<float>(static_cast<double>(a.pending().get()) - static_cast<double>(a.frame_length().get()));
 		a.frame() += 1;
-		x87::fstp(c, at(a, offsetof(L, pending)));
+		a.pending() = pend;
 		frame_sound(c, a, a.frame());
 	}
 	const int32_t last = a.last_kind();
@@ -351,28 +274,21 @@ CIV3_THISCALL(animation_step_still, 0) {
 // frame where they are over (its sound), and it faces its direction.
 CIV3_THISCALL(animation_step_turn, 0) {
 	const Animation a(c, c.ecx);
-	const uint32_t local = c.esp - 4;
-	push_frame_length(c, a, a.kind());
-	x87::fst(c, local);
-	x87::fstp(c, at(a, offsetof(L, frame_length)));
-	x87::fld(c, at(a, offsetof(L, pending)));
-	x87::op(c, '+', at(a, offsetof(L, frame_time)));
-	x87::com(c, local);
-	if (x87::below_or_equal(c)) {
+	const float fl = static_cast<float>(frame_length_of(c, a, a.kind()));
+	a.frame_length() = fl;
+	const double total = static_cast<double>(a.pending().get()) + static_cast<double>(a.frame_time().get());
+	// fcom sets C0|C3 for <= or unordered (NaN).
+	if (!(total > static_cast<double>(fl))) {
 		a.pending() = 0.0f;
-		x87::fstp(c, at(a, offsetof(L, frame_time)));
+		a.frame_time() = static_cast<float>(total);
 		a.unknown_20() = a.direction().get();
 		return c.eax;
 	}
-	rc::fpop(c);
-	x87::fld(c, local);
-	x87::op(c, '-', at(a, offsetof(L, frame_time)));
+	const float rem = static_cast<float>(static_cast<double>(fl) - static_cast<double>(a.frame_time().get()));
 	a.frame_time() = 0.0f;
 	a.frame() += 1;
-	x87::fstp(c, at(a, offsetof(L, frame_length)));
-	x87::fld(c, at(a, offsetof(L, pending)));
-	x87::op(c, '-', at(a, offsetof(L, frame_length)));
-	x87::fstp(c, at(a, offsetof(L, pending)));
+	a.frame_length() = rem;
+	a.pending() = static_cast<float>(static_cast<double>(a.pending().get()) - static_cast<double>(a.frame_length().get()));
 	frame_sound(c, a, a.frame());
 	a.unknown_20() = a.direction().get();
 	return c.eax;
@@ -386,12 +302,8 @@ CIV3_THISCALL(animation_step_turn, 0) {
 // kind (where it does not animate on). 0.
 CIV3_THISCALL(animation_run, 0) {
 	const Animation a(c, c.ecx);
-	const auto left = [&] {
-		x87::fld(c, at(a, offsetof(L, pending)));
-		x87::com(c, 0.0);
-		rc::fpop(c);
-		return x87::even(c, 0x44);
-	};
+	// test ah, 0x44; jp: true for != 0.0 (including NaN).
+	const auto left = [&] { return static_cast<double>(a.pending().get()) != 0.0; };
 	if (!left()) return 0;
 	do {
 		const int32_t kind = a.kind(), direction = a.unknown_20();
@@ -432,10 +344,10 @@ CIV3_THISCALL(animation_update, 1) {
 	const Animation a(c, c.ecx);
 	a.unknown_124() = 0;
 	if (art_has(c, a, a.kind())) {
-		x87::fld(c, at(a, offsetof(L, idle_countdown)));
-		x87::op(c, '-', c.esp + 4);
-		rc::wr32(c.mem, at(a, offsetof(L, pending)), A(0));
-		x87::fstp(c, at(a, offsetof(L, idle_countdown)));
+		const double seconds = static_cast<double>(std::bit_cast<float>(A(0)));
+		const float countdown = static_cast<float>(static_cast<double>(a.idle_countdown().get()) - seconds);
+		rc::wr32(c.mem, a.pending().addr, A(0));
+		a.idle_countdown() = countdown;
 		civ3::call_method(c, civ3_animation_run, a.addr);
 		return 0;
 	}

@@ -111,15 +111,9 @@ void animator_update(rc::Cpu& c, Animator self) {
 	const uint32_t screen_surface = screen.addr + Form::surface_at;
 	const uint32_t gui = screen.addr + MainScreen::main_gui_at;
 	civ3::platform_at<platform::timer::counter>(c, depth, self.now().addr);
-	// The time since the last frame, in seconds, as a float, through the
-	// x87 as the original divides.
+	// The time since the last frame, in seconds, as a float.
 	const int64_t delta = static_cast<int64_t>(static_cast<uint64_t>(self.now()) - static_cast<uint64_t>(self.last()));
-	rc::fpush(c, static_cast<double>(delta));
-	rc::fpush(c, static_cast<double>(self.frequency().get()));
-	rc::farith(c, 1, FST(0), '/', false);
-	rc::fpop(c);
-	const float elapsed = static_cast<float>(FST(0));
-	rc::fpop(c);
+	const float elapsed = static_cast<float>(static_cast<double>(delta) / static_cast<double>(self.frequency().get()));
 	if (!Field<uint8_t>(c.mem, globals::turn_waiting) && !self.map_redraw() && self.moving_count() <= 0 && !self.animating())
 		return;
 	bool drawn = false;

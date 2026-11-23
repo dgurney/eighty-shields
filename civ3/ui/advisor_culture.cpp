@@ -411,12 +411,10 @@ void culture_advisor_draw_cities(rc::Cpu& c, Form self) {
 		if (factor > 1) {
 			while (s32(next) <= culture) next *= u32(factor);
 		}
-		const auto fraction = static_cast<float>(rc::fop(c, static_cast<double>(culture), static_cast<double>(s32(next)), '/'));
+		const auto fraction = static_cast<float>(static_cast<double>(culture) / static_cast<double>(s32(next)));
 		if (culture > 0) {
 			const uint32_t rgb = 0x80006f0a;
-			rc::fpush(c, static_cast<double>(fraction));
-			rc::farith(c, 0, 69.0, '*', false);
-			const auto width = static_cast<uint32_t>(direct<crt::_ftol>(c));
+			const auto width = static_cast<uint32_t>(civ3::ftol(static_cast<double>(fraction) * 69.0));
 			call_method(c, civ3_window_fill_rect, self.addr, {u32(x), u32(y + 0x1a), width, 0xb, rgb});
 		}
 		direct<culture_advisor_draw_row>(c, self, city, s32(row));

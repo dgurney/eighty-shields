@@ -764,8 +764,7 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 	};
 	// A score truncated as _ftol does it.
 	const auto append_score = [&](uint32_t at, const Player& p) {
-		rc::fpush(c, static_cast<double>(p.score().get()));
-		append_number(at, static_cast<int32_t>(direct_at<crt::_ftol>(c, depth)));
+		append_number(at, civ3::ftol(static_cast<double>(p.score().get())));
 	};
 	const uint32_t box = self.boxes()[4].addr;
 	const uint32_t jgl = Surface(c, surface).jgl_surface();
@@ -908,8 +907,7 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 	}
 	// The bar: the progress's share of 48 pixels, none where it has no span.
 	const int32_t span = mp.progress_to() - mp.progress_from();
-	rc::fpush(c, span ? static_cast<double>(mp.step() - mp.progress_from()) / static_cast<double>(span) * 48.0 : 0.0);
-	int32_t bar = static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));
+	int32_t bar = civ3::ftol(span ? static_cast<double>(mp.step() - mp.progress_from()) / static_cast<double>(span) * 48.0 : 0.0);
 	if (bar > 0x30) bar = 0x30;
 	for (int32_t i = 0; i < bar; ++i) draw(self.player_list_divider().addr, x + 0x151 + i, bar_y);
 	if (game.is_offline_mp()) return;

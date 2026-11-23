@@ -263,10 +263,8 @@ CIV3_THISCALL(biq_game_setup_read, 2) {
 	          {g.start_year().addr, 4}, {g.minute_time_limit().addr, 4}, {g.turn_limit().addr, 4}});
 	in.group({{g.turns_per_timescale_part().addr, 0x1c}, {g.time_units_per_turn().addr, 0x1c}});
 	in.field(g.search_folders().addr, 0x1450);
-	// The newer format for a greater version, and for a NaN too. What
-	// the compare leaves in ax is overwritten by the next call.
-	uint32_t ax = 0;
-	if (civ3::biq::Version(c, c.esp + 8).at_most(ax, 11.19f)) {
+	// The newer format for a greater version, and for a NaN too.
+	if (civ3::biq::Version(c, c.esp + 8).at_most(11.19f)) {
 		if (in.left() >= 4) {
 			in.field(c.esp + 8, 4);
 			g.map_visible() = rc::rd32(c.mem, c.esp + 8) != 0;

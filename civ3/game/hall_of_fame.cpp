@@ -145,12 +145,11 @@ void resize(Cpu& c, uint32_t depth, CampaignRecord record, int32_t target, Campa
 }
 
 // The record's size in bytes, through its vtable, as the file's: 1.1 times
-// it, rounded to a float and truncated as the original's x87 code.
+// it, truncated.
 uint32_t file_size(Cpu& c, uint32_t depth, CampaignRecord record) {
 	const int32_t size = static_cast<int32_t>(civ3::virtual_at(c, depth, record.addr, DataIO::record_size));
-	rc::fpush(c, static_cast<double>(size));
-	rc::farith(c, 0, rc::ldf32(c.mem, globals::float_1_1), '*', false);
-	return static_cast<uint32_t>(civ3::direct_at<crt::_ftol>(c, depth));
+	return static_cast<uint32_t>(
+		civ3::ftol(static_cast<double>(size) * static_cast<double>(civ3::load<float>(c.mem, globals::float_1_1))));
 }
 
 // The record read from its file through `mapped`, or the file made where it
@@ -184,16 +183,16 @@ uint32_t label(uint32_t i) { return globals::campaign_labels + i * label_size; }
 
 // The score weighed by the difficulty, as the original's switch: twice it,
 // 1.8, 1.6, 1.4, 1.2, as it is and 0.8 times it from the hardest down, 0.6
-// times it for the first and any other, in the x87, truncated.
-int32_t weighed(Cpu& c, uint32_t depth, int32_t score, int32_t difficulty) {
+// times it for the first and any other, truncated.
+int32_t weighed(Cpu& c, uint32_t, int32_t score, int32_t difficulty) {
 	static constexpr uint32_t factors[] = {
 		globals::float_0_8, 0, globals::float_1_2, globals::float_1_4, globals::float_1_6, globals::float_1_8};
-	rc::fpush(c, static_cast<double>(score));
+	double v = static_cast<double>(score);
 	const uint32_t k = static_cast<uint32_t>(difficulty) - 1;
-	if (k == 6) rc::farith(c, 0, FST(0), '+', false);
-	else if (k > 6) rc::farith(c, 0, rc::ldf32(c.mem, globals::float_0_6), '*', false);
-	else if (factors[k]) rc::farith(c, 0, rc::ldf32(c.mem, factors[k]), '*', false);
-	return static_cast<int32_t>(civ3::direct_at<crt::_ftol>(c, depth));
+	if (k == 6) v += v;
+	else if (k > 6) v *= static_cast<double>(civ3::load<float>(c.mem, globals::float_0_6));
+	else if (factors[k]) v *= static_cast<double>(civ3::load<float>(c.mem, factors[k]));
+	return civ3::ftol(v);
 }
 
 // The difficulty's name, the civilization's noun.
@@ -572,8 +571,7 @@ void civ3::hall_of_fame::scores_write(Cpu& c, HallOfFame, int32_t victory, int32
 	if (the_game(c).flags() & victory_point_flags) {
 		score = p.victory_points()[0];
 	} else {
-		rc::fpush(c, static_cast<double>(p.score().get()));
-		score = static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));
+		score = civ3::ftol(static_cast<double>(p.score().get()));
 	}
 	const char* format = civ3::ptr(c, globals::str_high_score_format);
 	const int32_t race = p.race(), difficulty = p.difficulty();

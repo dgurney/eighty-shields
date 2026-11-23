@@ -64,15 +64,10 @@ namespace jgl::palette {
 uint32_t random_below(rc::Cpu& c, civ3::gaddr<uint32_t> seed, uint32_t n) {
 	const uint32_t s = rc::rd32(c.mem, seed.addr) * 0x41c64e6du + 0x3039u;
 	rc::wr32(c.mem, seed.addr, s);
-	rc::fpush(c, static_cast<double>(static_cast<int32_t>(s >> 16 & 0x7fff)));
-	rc::farith(c, 0, rc::ldf64(c.mem, globals::random_scale), '*', false);
-	rc::fpush(c, static_cast<double>(static_cast<int32_t>(n & 0xffff)));
-	rc::farith(c, 1, FST(0), '*', false);
-	rc::fpop(c);
-	const int64_t r = rc::fist_trunc<int64_t>(c, FST(0));
-	rc::fpop(c);
-	c.edx = static_cast<uint32_t>(static_cast<uint64_t>(r) >> 32);
-	return static_cast<uint32_t>(r);
+	const double scale = civ3::load<double>(c.mem, globals::random_scale);
+	const double v = (static_cast<double>(static_cast<int32_t>(s >> 16 & 0x7fff)) * scale) *
+	                 static_cast<double>(static_cast<int32_t>(n & 0xffff));
+	return static_cast<uint32_t>(civ3::ftol(v));
 }
 
 // A new serial number for the palette, after a change of its entries, and

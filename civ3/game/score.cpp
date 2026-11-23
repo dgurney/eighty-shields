@@ -71,21 +71,12 @@ bool in_game(Cpu& c, const Player& p) {
 	return civ3::the_game(c).player_bits() & (1u << (u32(p.id()) & 31));
 }
 
-// The score, truncated by _ftol as the original's fld and call.
-int32_t truncated_score(Cpu& c, uint32_t depth, const Player& p) {
-	rc::fpush(c, rc::ldf32(c.mem, p.score().addr));
-	return static_cast<int32_t>(civ3::direct_at<civ3::crt::_ftol>(c, depth));
-}
+// The score, truncated by ftol.
+int32_t truncated_score(Cpu&, uint32_t, const Player& p) { return civ3::ftol(static_cast<double>(p.score().get())); }
 
-// A running average, (old × turn + value) / (turn + 1) on the x87 as the
-// original computes it, stored as a float.
-void average(Cpu& c, Field<float> avg, int32_t value) {
-	rc::fpush(c, rc::ldf32(c.mem, avg.addr));
-	rc::farith(c, 0, FST(2), '*', false);
-	rc::farith(c, 0, static_cast<double>(value), '+', false);
-	rc::farith(c, 0, FST(1), '/', false);
-	avg = static_cast<float>(FST(0));
-	rc::fpop(c);
+// A running average, (old * turn + value) / (turn + 1), stored as a float.
+void average(Field<float> avg, int32_t value, double turn, double next_turn) {
+	avg = static_cast<float>((static_cast<double>(avg.get()) * turn + static_cast<double>(value)) / next_turn);
 }
 
 // A victory location's holder: the word at 0x2c, which the original
@@ -184,12 +175,9 @@ void update_averages(Cpu& c, Game game) {
 			p.score() = static_cast<float>(static_cast<double>(score));
 			continue;
 		}
-		rc::fpush(c, static_cast<double>(turn));
-		rc::fpush(c, static_cast<double>(plus(turn, 1)));
-		for (uint32_t k = 0; k < 4; ++k) average(c, p.score_parts()[k], Field<int32_t>(c.mem, parts[k].addr));
-		average(c, p.score(), score);
-		rc::fpop(c);
-		rc::fpop(c);
+		const double turn_d = static_cast<double>(turn), next_d = static_cast<double>(plus(turn, 1));
+		for (uint32_t k = 0; k < 4; ++k) average(p.score_parts()[k], Field<int32_t>(c.mem, parts[k].addr), turn_d, next_d);
+		average(p.score(), score, turn_d, next_d);
 	}
 	if (!(global.flags() & location_games)) return;
 	const IdList places(c, globals::victory_location_list);
@@ -208,13 +196,9 @@ int32_t culture_to_win(Cpu& c, Game game) {
 	const int32_t culture = game.unknown_340()[2];
 	if (Field<uint8_t>(c.mem, globals::game_setup_unknown_1a72)) return culture;
 	const Map map = the_map(c);
-	rc::fpush(c, static_cast<double>(map.width().get()) + static_cast<double>(map.height().get()));
-	rc::fpush(c, static_cast<double>(culture));
-	rc::farith(c, 0, static_cast<double>(0.01f), '*', false);
-	rc::farith(c, 1, FST(0), '*', false);
-	rc::fpop(c);
-	rc::farith(c, 0, static_cast<double>(-0.5f), '*', false);
-	const int32_t half = static_cast<int32_t>(direct<crt::_ftol>(c));
+	const double size = static_cast<double>(map.width().get()) + static_cast<double>(map.height().get());
+	const double pct = static_cast<double>(culture) * static_cast<double>(0.01f);
+	const int32_t half = civ3::ftol((size * pct) * static_cast<double>(-0.5f));
 	const int32_t needed = minus(499, half) / 1000 * 1000;
 	if (needed < 5000) return 5000;
 	return needed > 500000 ? 500000 : needed;

@@ -4393,32 +4393,6 @@ platform = true
 needed_by = { platform = "native startup (src/game_start.cpp) sets up none of the C runtime's locks: its callers, the streams' hand-written functions (civ3/crt/streams.cpp), lock host recursive mutexes" }
 level = "native"
 
-# The float-to-integer conversion of every cast, which truncates ST(0) and
-# pops it, result in edx:eax, under any rounding and precision control.
-[_ftol]
-address = 0x0064a230
-args = ["st0=double", "cw=rounding"]
-returns = "edx:eax"
-precision = [24, 53, 64]
-keeps.registers = ["edx"]
-needed_by = [
-	"aerial_view_lot_drawn", "campaign_record_add", "campaign_record_all_won",
-	"campaign_record_create", "campaign_score", "city_ai_choose_production",
-	"city_ai_prefers_irrigation", "city_best_worker_tile",
-	"city_culture_flip", "city_net_commerce", "city_rate_commerce",
-	"city_recompute_happiness", "city_specialist_commerce",
-	"culture_advisor_draw_cities", "culture_opinion", "date_format",
-	"date_haab", "date_tzolkin", "demographics_draw_statistics",
-	"diplomacy_by_affinity", "game_check_victory", "game_culture_to_win",
-	"game_end", "high_scores_write", "history_construct_turn",
-	"main_gui_draw_players_panel", "map_place_resources", "noise_map_at",
-	"player_advance_research", "player_ai_tech_value", "player_research_cost",
-	"player_research_income", "player_research_turns", "progress_window_step",
-	"random_int", "unit_ai_bombard_value", "unit_ai_target_value",
-	"unit_army_bonus", "unit_job_rate",
-]
-level = "native"
-
 # The streams (civ3/crt/streams.cpp), on the platform's (platform/stream.h),
 # where the tester runs the original's: the golden master checks them.
 # Native streams own their guest FILE and its locking bridge directly.
@@ -4628,19 +4602,16 @@ keeps.registers = ["ecx[16:31]"]
 level = "readable"
 
 # The game's own random number generator, compiled with
-# optimisation; the compiler inlined the constructor. The tests run under
-# each precision control, which rounds random_int's product.
+# optimisation; the compiler inlined the constructor.
 [random_step]
 address = 0x0060ba80
 args = ["ecx=random-state"]
 returns = "st0"
-precision = [24, 53, 64]
 level = "native"
 
 [random_int]
 address = 0x0060bab0
 args = ["ecx=random-state", "limit"]
-precision = [24, 53, 64]
 level = "native"
 
 # The map's coordinate and tile helpers. The map kind is a
@@ -10041,7 +10012,6 @@ level = "native"
 address = 0x004f8c50
 args = ["one-of:0,1,50,99,100,1000,30000", "one-of:1,2,50,100,1000,30000"]
 globals = { float_100 = "image", float_half = "image", scenario_cultures = "cult-records" }
-precision = [24, 53, 64]
 level = "native"
 
 # The culture flip (#189, civ3/game/city_flip.cpp): a city's test each turn
@@ -10223,7 +10193,6 @@ address = 0x004f0e60
 args = ["only-of:0,1,2,3,4,5,6,7,8", "phase-other"]
 globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "game+0x24" = "only-of:0,0x26000,0x2000,1", "game+0x28" = "only-of:0,4,8,0xc", "game+0x48" = "only-of:0,1,5,6,8,0xffffffff", "game+0x4c" = "only-of:1,2,3,7", "game+0x64" = "only-of:0xfffffffe,0,2,0xfe", "game+0x339" = "only-of:0,0,1", game_setup_debug_mode = "only-of:0,0,0,1", game_setup_unknown_1a72 = "only-of:0,1", game_setup_unknown_1b94 = "only-of:0,0,1,3", game_end_running = "only-of:0,0,1", "history+0x20" = "only-of:2,6,0x22,0xfe,0x80000002,0xfffffffe", "new_game+4" = "only-of:0,1,8,9", map_music = "object:thiscall0@0x20", save_minor = "only-of:4,5,6", scenario_file = "hof-scenario-file", text_labels = "end-labels" }
 returns = "none"
-precision = [24, 53, 64]
 level = "native"
 
 # The victory screen (civ3/game/victory.cpp), which the end makes on its
@@ -10326,7 +10295,6 @@ address = 0x005ce750
 args = ["ecx=victory-screen-new", "victory-end-kind", "victory-winner"]
 globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4", victory_screen_pictures = "image", str_textbubble_mid = "image", str_textbubble_bot = "image", str_textbubble_top = "image", str_loved_ = "image", str_angry_ = "image", str_shapp_ = "image", str_ilove_ = "image", str_hurtn_ = "image", str_skiss_ = "image", str_lhurt_ = "image", str_lkiss_ = "image", str_happy_ = "image", str_pedia_icons = "image", str_pedia_icons_missing_entry = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
 returns = "none"
-precision = [24, 53, 64]
 level = "native"
 waits.round = { round = [0x005ce88b], why = "a still ends at the time or at the input. The time: the draw (slot 0x58 of 0x0066b888, victory_screen_draw) reads timeGetTime (0x005cea67) and compares it with the next remark's time (+0x584, 0x005cea75) and the last's (+0x580) and its fade's start and end (0x005cf0ba, 0x005cf0c8, 0x005cf2a4); only a new remark's draw writes them (0x005cea9b, 0x005ceae7). The input: the pumps (0x005ce89f, 0x005ce8a4) give the window procedure the mouse's and the keys' messages, whose handlers write done (+0x57c: victory_screen_click 0x005cf4b0 in the close box, victory_screen_key_down 0x005cf470 at Escape), the next remark's time (+0x584: victory_screen_key_down at Return) and the close box's hover (+0x6b0: victory_screen_mouse_move 0x005cf3b0), which the draw and the run read" }
 
@@ -10342,7 +10310,6 @@ address = 0x005ce920
 args = ["ecx=victory-screen-drawn"]
 globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:victory_jgl_format@0xb4", victory_screen_leader_x = "image", victory_screen_leader_y = "image" }
 returns = "none"
-precision = [24, 53, 64]
 level = "native"
 
 # The replay screen (civ3/ui/replay_screen.cpp), which the end of the game
@@ -10584,7 +10551,6 @@ address = 0x00589750
 args = ["ecx=rank-view"]
 globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer", str_two_texts = "image" }
 returns = "none"
-precision = [24, 53, 64]
 level = "native"
 
 [rank_view_draw_wait]
@@ -10592,7 +10558,6 @@ address = 0x00589850
 args = ["ecx=rank-view", "rank-elapsed"]
 globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
-precision = [24, 53, 64]
 level = "native"
 
 [rank_view_draw_smash]
@@ -10600,7 +10565,6 @@ address = 0x00589a70
 args = ["ecx=rank-view", "rank-elapsed"]
 globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer", str_two_texts = "image" }
 returns = "none"
-precision = [24, 53, 64]
 level = "native"
 
 [rank_view_draw_result]
@@ -10608,7 +10572,6 @@ address = 0x0058a0d0
 args = ["ecx=rank-view", "rank-elapsed"]
 globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer", str_two_texts = "image" }
 returns = "none"
-precision = [24, 53, 64]
 level = "native"
 
 [rank_view_mouse_move]
@@ -11029,7 +10992,6 @@ level = "native"
 address = 0x004aca50
 args = ["ecx=city-world", "enum:3", "bool"]
 globals = { map = "map-world" }
-precision = [24, 53, 64]
 level = "native"
 
 [city_controls_tile]
@@ -11262,7 +11224,6 @@ address = 0x004bcff0
 args = ["ecx=turn-city"]
 globals = { map = "map-world", float_100 = "image" }
 returns = "none"
-precision = [24, 53, 64]
 level = "native"
 
 [city_compute_corrupted_yield]
@@ -11600,7 +11561,6 @@ address = 0x004b2680
 args = ["ecx=turn-city"]
 globals = { map = "map-world", float_0_51 = "image" }
 returns = "none"
-precision = [24, 53, 64]
 level = "native"
 
 # What they call: the recomputation of the city's cultural level (C3X's
@@ -13492,14 +13452,12 @@ level = "native"
 address = 0x00569e80
 args = ["ecx=phase-player", "phase-tech-known", "only-of:0"]
 globals = { map = "map-world" }
-precision = [24, 53, 64]
 level = "native"
 
 [player_research_turns]
 address = 0x00566140
 args = ["ecx=phase-player", "phase-tech", "bool"]
 globals = { map = "map-world" }
-precision = [24, 53, 64]
 level = "native"
 
 [player_update_great_library]
@@ -14084,17 +14042,12 @@ level = "native"
 address = 0x00440750
 args = ["only-of:0,1,29,30,31,50,59,60,61,99,100", "only-of:0,1,2,5,10,0xffffffff,0xfffffffb,0xffffffe2", "bool"]
 globals = { flavor_relation_type = "one-of:0,1,2,3,4", flavor_relation_portion = "one-of:0x3f666666,0x3f800000,0,0x3e99999a" }
-precision = [24, 53, 64]
 level = "native"
 
 [player_attitude_toward]
 address = 0x00440100
 args = ["ecx=phase-negotiator", "phase-other", "bool"]
 globals = { map = "map-world", flavor_relation_type = "one-of:0,1,2,3,4", flavor_relation_portion = "one-of:0x3f666666,0x3f800000,0x3e99999a" }
-# Not 64-bit precision, which the double model does not have and the game
-# never runs this at (tools/tester/crates/gen/src/known/table.rs): one state's sums truncate apart there,
-# as the recompiled original's do.
-precision = [24, 53]
 level = "native"
 
 [player_mood_toward]
@@ -14262,7 +14215,6 @@ level = "native"
 address = 0x00448bf0
 args = ["ecx=phase-trader", "phase-tech-known", "bool", "bool"]
 globals = { map = "map-world", float_1 = "image", float_1_5 = "image", float_0_0001 = "image", flavor_tech_base_portion = "image", float_1_5_b = "image", online_rand_noise = "only-of:0,1" }
-precision = [24, 53, 64]
 level = "native"
 
 [player_suggest_research]
@@ -14514,7 +14466,6 @@ address = 0x0042b820
 args = ["ecx=move-city", "move-x", "move-y", "one-of:0,1,2,3", "bool"]
 globals = { map = "map-world", float_4_irrigation = "image", float_4_mining = "image", diagonal_dx = "image", diagonal_dy = "image" }
 returns = "al"
-precision = [24, 53, 64]
 level = "native"
 
 [city_instruct_worker]
@@ -14527,7 +14478,6 @@ level = "native"
 address = 0x004362d0
 args = ["ecx=move-city", "move-finder", "bool"]
 globals = { map = "map-world", float_4_irrigation = "image", float_4_mining = "image", float_1_commerce = "image", float_1_4 = "image", float_1_1 = "image", scenario_terrains = "rule-terrains" }
-precision = [24, 53, 64]
 level = "native"
 
 [player_workers_at]
@@ -14595,7 +14545,6 @@ address = 0x0042c8a0
 args = ["ecx=production-city", "pointer"]
 globals = { map = "map-world" }
 returns = "none"
-precision = [24, 53, 64]
 level = "native"
 states = 512
 
@@ -14604,7 +14553,6 @@ address = 0x00436fe0
 args = ["ecx=production-city", "bool"]
 globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
 returns = "none"
-precision = [24, 53, 64]
 level = "native"
 
 [city_ai_defenders_short]
@@ -14617,7 +14565,6 @@ level = "native"
 address = 0x0042c030
 args = ["ecx=move-city", "move-unit-type"]
 globals = { map = "map-world", float_1 = "image", float_0_3_b = "image" }
-precision = [24, 53, 64]
 level = "native"
 
 [city_best_attacker]
@@ -15122,7 +15069,6 @@ states = 1024
 address = 0x0044c340
 args = ["ecx=found-unit", "move-x", "move-y", "only-of:0,1"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
-precision = [24, 53, 64]
 level = "native"
 
 [path_finder_tile_defended]
@@ -15932,14 +15878,12 @@ address = 0x00538480
 args = ["ecx=game"]
 globals = { map = "map-world", screen_player = "phase-id", "game+0x24" = "one-of:0x42209,0x42219,0x4811f,0x4815f,0x481db,0x481df,0x489df,0x4a400,0x4c1df,0x5811f,0x5a000,0x681df,0x7ffff,0x48000,0x48001,0x48002,0x48004,0x48008,0x48010,0x58000,0x6e000,0x58015,0x7e01f" }
 returns = "none"
-precision = [24, 53, 64]
 level = "native"
 
 [game_culture_to_win]
 address = 0x00538230
 args = ["ecx=game"]
 globals = { map = "map-world", game_setup_unknown_1a72 = "one-of:0,0,1" }
-precision = [24, 53, 64]
 level = "native"
 
 [history_record_turn]
@@ -15983,7 +15927,6 @@ level = "native"
 [game_read]
 address = 0x00538960
 args = ["ecx=game-record", "game-record-bytes"]
-precision = [24, 53, 64]
 level = "native"
 
 [game_record_size]
@@ -16144,7 +16087,6 @@ address = 0x004f1b60
 args = ["bool"]
 globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", "game+0x24" = "one-of:0x42209,0x42219,0x4811f,0x4815f,0x481db,0x481df,0x489df,0x4a400,0x4c1df,0x5811f,0x5a000,0x681df,0x48000,0x48001,0x48002,0x48004,0x48008,0x48010,0x58000,0x58015,0x66000,0x5601f", "game+0x48" = "one-of:0xffffffff,0xffffffff,0xffffffff,0,5", "game+0x50" = "one-of:0,0,1,10", "game+0x339" = "one-of:0,0,0,1", game_setup_alliance_victory_type = "one-of:0,1,1", turn_limit_warned = "bool", quit_game = "one-of:0,0,0,0,0,0,0,1", game_setup = "victory-setup", text_labels = "turn-labels" }
 returns = "al"
-precision = [24, 53, 64]
 level = "native"
 states = 512
 
@@ -16651,7 +16593,6 @@ level = "native"
 address = 0x00562200
 args = ["ecx=phase-player"]
 globals = { map = "map-world" }
-precision = [24, 53, 64]
 returns = "none"
 level = "native"
 
@@ -22506,7 +22447,6 @@ level = "native"
 [noise_map_fill]
 address = 0x005e1b60
 args = ["ecx=noise-map", "noise-width", "noise-height", "noise-frequency", "noise-flags", "noise-seed", "noise-carve-or-null"]
-precision = [24, 53]
 level = "native"
 
 [noise_map_carve]
@@ -22518,7 +22458,6 @@ level = "native"
 [noise_map_at]
 address = 0x005e2180
 args = ["ecx=noise-map", "noise-x", "noise-y"]
-precision = [24, 53]
 level = "native"
 
 [noise_map_threshold]
@@ -22623,7 +22562,6 @@ level = "readable"
 address = 0x005edb70
 args = ["ecx=terrain-map"]
 constants = [0x9a2112]
-precision = [24, 53]
 returns = "none"
 level = "native"
 
@@ -22644,7 +22582,6 @@ level = "native"
 [map_make_climate]
 address = 0x005f1480
 args = ["ecx=terrain-map"]
-precision = [24, 53]
 returns = "none"
 level = "native"
 
@@ -22724,7 +22661,6 @@ level = "native"
 [map_river_tile_appeal]
 address = 0x005ef880
 args = ["ecx=river-map", "river-tile-x", "river-tile-y", "river-length", "river-rank"]
-precision = [24, 53]
 level = "native"
 
 [map_add_river_edge]
@@ -27467,7 +27403,6 @@ level = "readable"
 address = 0x00566270
 args = ["ecx=phase-player", "text-room", "phase-tech-known", "only-of:1"]
 globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer" }
-precision = [24, 53, 64]
 returns = "none"
 level = "native"
 
@@ -27483,7 +27418,6 @@ level = "native"
 address = 0x0055d810
 args = ["ecx=phase-player"]
 globals = { map = "map-world" }
-precision = [24, 53, 64]
 level = "native"
 
 [tech_tree_count_rows]
@@ -32947,7 +32881,7 @@ level = "readable"
 address = 0x004058c0
 args = ["ecx=unit-type-art", "animation-kind"]
 returns = "st0"
-level = "readable"
+level = "native"
 
 [unit_type_art_centre_x]
 address = 0x004058d0
@@ -32964,43 +32898,35 @@ level = "readable"
 # and its directions neighbor_offset's 1 to 8, as its callers pass them (the
 # kinds' tables, unit_art_init_tables, and the units' and effects' code); a
 # step's seconds the animator's, half a second at most (animations_step).
-# The floats are the x87's, under Windows' precision control and the 24
-# bits of Direct3D's, which the game may run under.
 [animation_play]
 address = 0x004026a0
 args = ["ecx=step-animation", "animation-kind", "animation-direction"]
-precision = [24, 53]
 level = "readable"
 
 [animation_step_move]
 address = 0x00402990
 args = ["ecx=step-animation"]
-precision = [24, 53]
 level = "readable"
 
 [animation_step_still]
 address = 0x00402c80
 args = ["ecx=step-animation"]
-precision = [24, 53]
 level = "readable"
 
 [animation_step_turn]
 address = 0x00403330
 args = ["ecx=step-animation"]
-precision = [24, 53]
 returns = "none"
 level = "readable"
 
 [animation_run]
 address = 0x00402e40
 args = ["ecx=step-animation"]
-precision = [24, 53]
 level = "readable"
 
 [animation_update]
 address = 0x00402f70
 args = ["ecx=step-animation", "animation-seconds"]
-precision = [24, 53]
 level = "readable"
 
 [animation_decode_frame]
@@ -33172,7 +33098,6 @@ address = 0x00404ab0
 args = ["ecx=art-reading", "art-ini-path", "only-of:-1"]
 globals = { flc_vtable = "vtable:thiscall1@0x0", sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "vtable:thiscall1@0x0,thiscall1@0x40,sound_wave_type@0x78,sound_wave_open@0x90", sound_base_vtable = "image", sound_amb_vtable = "image", str_sound_library = "image" }
 evidence = { s1 = [0x00406456, 0x004064e4, 0x00406c75] }
-precision = [24, 53]
 level = "readable"
 
 [unit_type_art_load_flc]
@@ -38281,7 +38206,6 @@ address = 0x00415c10
 args = ["ecx=aerial-view", "aerial-row", "aerial-column", "aerial-chance"]
 globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
 returns = "al"
-precision = [24, 53, 64]
 level = "native"
 
 [aerial_view_resolve]
@@ -42975,14 +42899,12 @@ args = ["ecx=turn-city", "span:90,170", "span:35,115", "int32"]
 globals = { map = "map-world" }
 level = "readable"
 
-# The 64-bit precision control is not modelled (docs/ARCHITECTURE.md).
 [city_nationals_share]
 address = 0x004bb340
 args = ["ecx=turn-city"]
 globals = { map = "map-world" }
 returns = "st0"
-precision = [24, 53]
-level = "readable"
+level = "native"
 
 # Its callers' mask is a local of theirs (scenario_load_default, 0x0059b28a,
 # and scenario_load_sequence), which they hand-write inline.

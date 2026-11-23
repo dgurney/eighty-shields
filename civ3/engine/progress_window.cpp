@@ -95,10 +95,8 @@ CIV3_THISCALL(progress_window_open, 4) {
 	platform::rect::inflate(c, area, ~1u, ~1u);
 	const int32_t width = rdi(c, area + 8) - rdi(c, area);
 	rc::wr32(c.mem, self + steps_at, steps);
-	// fild and fidiv: the width over the steps, at the x87's precision.
-	const double scale = rc::fop(c, static_cast<double>(width), static_cast<double>(static_cast<int32_t>(steps)), '/');
-	civ3::guest_copy(c, self + scale_at, &scale, sizeof scale);
-	RC_AUDIT_WRITE(self + scale_at, 8);
+	const double scale = static_cast<double>(width) / static_cast<double>(static_cast<int32_t>(steps));
+	civ3::store<double>(c.mem, self + scale_at, scale);
 	civ3::call_method(c, civ3_surface_set_font, self + surface_at, {font, 0, 0, 0});
 	return 0;
 }
@@ -128,10 +126,7 @@ CIV3_THISCALL(progress_window_step, 2) {
 	int32_t done = static_cast<int32_t>(rd(c, self + done_at) + A(0));
 	if (done >= steps) done = steps;
 	rc::wr32(c.mem, self + done_at, static_cast<uint32_t>(done));
-	// fild, fmul and _ftol, which cuts toward zero.
-	rc::fpush(c, static_cast<double>(done));
-	rc::farith(c, 0, rc::ldf64(c.mem, self + scale_at), '*', false);
-	const auto end = static_cast<uint32_t>(civ3::direct<civ3::crt::_ftol>(c));
+	const auto end = static_cast<uint32_t>(civ3::ftol(static_cast<double>(done) * civ3::load<double>(c.mem, self + scale_at)));
 	rc::wr32(c.mem, self + bar_end_at, end);
 	if (label) {
 		// strncpy of all but the last byte, padded with NULs, and that one 0.

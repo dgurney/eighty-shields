@@ -534,12 +534,8 @@ int32_t ai_bombard_value(Cpu& c, Unit u, int32_t x, int32_t y, uint32_t unread) 
 		const bool sea_lethal = direct<has_ability>(c, u, 0x1c);
 		const bool land_lethal = direct<has_ability>(c, u, 0x1b);
 		const Unit defender = direct<fighter::bombard_defender>(c, the_fighter(c), u, x, y, u.owner(), land_lethal, sea_lethal);
-		if (defender && direct<defence_strength>(c, defender) > 0) {
-			rc::fpush(c, static_cast<double>(direct<defence_strength>(c, defender)));
-			rc::farith(c, 0, static_cast<double>(bombard), '/', true);
-			share = static_cast<float>(FST(0));
-			rc::fpop(c);
-		}
+		if (defender && direct<defence_strength>(c, defender) > 0)
+			share = static_cast<float>(static_cast<double>(bombard) / static_cast<double>(direct<defence_strength>(c, defender)));
 		int32_t land_cost = 0, sea_cost = 0, air_cost = 0, carrier = 1, land_times = 1, sea_times = 1;
 		if (direct<map::in_bounds>(c, the_map(c), x, y)) {
 			const IdList units = the_unit_list(c);
@@ -569,13 +565,9 @@ int32_t ai_bombard_value(Cpu& c, Unit u, int32_t x, int32_t y, uint32_t unread) 
 				bonus = plus(bonus, 2);
 		}
 		const int32_t worth = plus(times(plus(times(sea_times, sea_cost), times(land_times, land_cost)), carrier), air_cost);
-		Field<int32_t>(c.mem, x_slot) = worth;
-		rc::fpush(c, static_cast<double>(worth));
 		Field<int32_t>(c.mem, x_slot) = bonus;
-		rc::farith(c, 0, static_cast<double>(share), '*', false);
-		rc::farith(c, 0, static_cast<double>(bonus), '+', false);
-		rc::farith(c, 0, static_cast<double>(walls), '+', false);
-		result = static_cast<int32_t>(direct<crt::_ftol>(c));
+		result = civ3::ftol(static_cast<double>(worth) * static_cast<double>(share) + static_cast<double>(bonus) +
+		                    static_cast<double>(walls));
 	}
 	return result > value ? result : value;
 }

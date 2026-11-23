@@ -156,10 +156,7 @@ int32_t ai_target_value(rc::Cpu& c, Unit u, Unit target) {
 	const uint32_t actions = t.actions()[UnitType::special_actions];
 	int32_t v = value;
 	const auto add = [&](int32_t base, uint32_t factor) {
-		rc::fpush(c, static_cast<double>(base));
-		rc::farith(c, 0, rc::ldf64(c.mem, factor), '*', false);
-		rc::farith(c, 0, static_cast<double>(v), '+', false);
-		v = static_cast<int32_t>(direct<crt::_ftol>(c));
+		v = civ3::ftol(static_cast<double>(base) * civ3::load<double>(c.mem, factor) + static_cast<double>(v));
 	};
 	if (actions & 0x10020000) add(t.attack(), globals::double_1_2);
 	if (actions & 0x10040000) add(t.attack(), globals::double_1_5);

@@ -56,7 +56,6 @@ constexpr float biq_with_base_unit_types = 3.0f, biq_minor_scale = 0.01f;
 constexpr int32_t version_with_date_read = 2, version_with_plague = 3, version_with_gold_for_capture = 4,
                   version_with_aggression = 5;
 // The bits of the x87 status word's condition C0, which fcom sets for less.
-constexpr uint16_t fpu_c0 = 0x100;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
@@ -89,17 +88,12 @@ template <class P> void release(Cpu& c, P array) {
 }
 
 // The elements of the PRTO arrays in a save before major 17: the base unit
-// types' where the scenario's BIQ is 3.0 or later, on the x87 as the original
-// compares (a pop of the version it pushed, and C0 in the status word).
+// types' where the scenario's BIQ is 3.0 or later.
 int32_t old_unit_type_count(Cpu& c) {
 	const uint32_t minor = Field<uint32_t>(c.mem, civ3::globals::scenario_biq_minor);
 	const int32_t major = Field<int32_t>(c.mem, civ3::globals::scenario_biq_major);
-	rc::fpush(c, static_cast<double>(minor));
-	rc::farith(c, 0, static_cast<double>(biq_minor_scale), '*', false);
-	rc::farith(c, 0, static_cast<double>(major), '+', false);
-	rc::fcom(c, FST(0), static_cast<double>(biq_with_base_unit_types));
-	rc::fpop(c);
-	if (c.fpu.sw & fpu_c0) return unit_type_count(c);
+	const double version = static_cast<double>(minor) * static_cast<double>(biq_minor_scale) + static_cast<double>(major);
+	if (version < static_cast<double>(biq_with_base_unit_types)) return unit_type_count(c);
 	return Field<int32_t>(c.mem, civ3::globals::scenario_base_unit_type_count);
 }
 

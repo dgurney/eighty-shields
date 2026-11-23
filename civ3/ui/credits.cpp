@@ -300,13 +300,9 @@ void credits_draw(rc::Cpu& c, Credits self) {
 	const auto now = [&] { return platform_at<platform::timer::milliseconds>(c, depth); };
 	const auto font = [&](uint32_t size) { return call_at(c, depth, civ3_font_get, {size, 0, 0}); };
 	const auto colour = [&](uint32_t value) { method_at(c, depth, civ3_surface_set_style0, surface, {value, none, 2, 2}); };
-	// A share or a level of the grey, by an int of ms as the original loads
-	// it (fild) and its constant's product, as the x87 rounds it.
-	const auto times = [&](int32_t ms, double by) { return rc::fop(c, static_cast<double>(ms), by, '*'); };
-	const auto level = [&](double v) {
-		rc::fpush(c, v);
-		return static_cast<uint8_t>(direct_at<crt::_ftol>(c, depth));
-	};
+	// A share or a level of the grey, by an int of ms times its constant.
+	const auto times = [](int32_t ms, double by) { return static_cast<double>(ms) * by; };
+	const auto level = [](double v) { return static_cast<uint8_t>(civ3::ftol(v)); };
 	const auto sprite = [&](uint32_t k) { return Sprite(c, self.sprites()[k].get()); };
 	const auto centred_x = [&](const Sprite& s) { return (screen_w - s.trimmed_width()) / 2; };
 
@@ -395,7 +391,7 @@ void credits_draw(rc::Cpu& c, Credits self) {
 		if (!next) return;
 		method_at(c, depth, civ3_sprite_draw_tinted, next + Credits::entry_sprite,
 		          {surface, u32(side_x(!odd())), u32(side_y(!odd())), float_bits(times(t - entry_time, per_ms)), 0, 0});
-		const uint8_t g2 = level(rc::fop(c, rc::fop(c, opaque, out, '-'), grey_per_share, '*'));
+		const uint8_t g2 = level((opaque - out) * grey_per_share);
 		if (g2 <= darkest) return;
 		colour(grey(g2));
 		lines(rc::rd32(c.mem, entry + Credits::entry_next), false);
@@ -448,10 +444,7 @@ void credits_draw(rc::Cpu& c, Credits self) {
 	}
 	if (self.stage() != background_fade) return;
 	if (now() - self.step_time() <= step_ms) return;
-	// The share compared with the last step's, as the original's fcomp sets
-	// the x87's condition codes.
 	const double alpha = static_cast<double>(self.alpha().get());
-	rc::fcom(c, alpha, fade_step);
 	if (alpha == fade_step) {
 		self.alpha() = 0.0f;
 		self.done() = 1;
@@ -460,7 +453,7 @@ void credits_draw(rc::Cpu& c, Credits self) {
 	method_at(c, depth, civ3_form_clear, self.addr, {black});
 	method_at(c, depth, civ3_sprite_draw_tinted, self.sprite_1498().addr,
 	          {surface, 0, 0, rc::rd32(c.mem, self.alpha().addr), 0, 0});
-	self.alpha() = static_cast<float>(rc::fop(c, static_cast<double>(self.alpha().get()), fade_step, '-'));
+	self.alpha() = static_cast<float>(static_cast<double>(self.alpha().get()) - fade_step);
 	self.step_time() = now();
 }
 

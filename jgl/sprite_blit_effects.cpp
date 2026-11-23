@@ -138,7 +138,7 @@ uint32_t draw_keyed_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t 
 	const uint32_t palette = start_8_to_16(c, sprite, surface, result);
 	if (!palette) return result;
 	const blit::Scale scale(c);
-	const blit::Ratios ratios(c, scale);
+	const blit::Ratios ratios(scale);
 	const uint32_t from_pitch = u32(sprite.pitch());
 	const uint32_t to_pitch = call(c, surface.addr, surface_slot::pitch);
 	uint16_t pixel = static_cast<uint16_t>(colour);
@@ -162,7 +162,7 @@ uint32_t draw_shaded_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t
 	uint32_t result;
 	if (!start_8_to_16(c, sprite, surface, result)) return result;
 	const blit::Scale scale(c);
-	const blit::Ratios ratios(c, scale);
+	const blit::Ratios ratios(scale);
 	const uint32_t from_pitch = u32(sprite.pitch());
 	const uint32_t to_pitch = call(c, surface.addr, surface_slot::pitch);
 	return blit::walk_8_to_16(c, sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, 0x1c,
@@ -180,7 +180,7 @@ uint32_t draw_filtered_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32
 	uint32_t result;
 	if (!start_8_to_16(c, sprite, surface, result)) return result;
 	const blit::Scale scale(c);
-	const blit::Ratios ratios(c, scale);
+	const blit::Ratios ratios(scale);
 	const uint32_t from_pitch = u32(sprite.pitch());
 	const uint32_t to_pitch = call(c, surface.addr, surface_slot::pitch);
 	return blit::walk_8_to_16(c, sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, 0x1c,
@@ -200,7 +200,7 @@ uint32_t draw_shaded_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, i
                         civ3::gaddr<const uint16_t> table) {
 	if (!sprite.pixels().get() || !surface || !call(c, surface.addr, surface_slot::lock)) return no_pixels;
 	const blit::Scale s(c);
-	const blit::Ratios ratios(c, s);
+	const blit::Ratios ratios(s);
 	const uint32_t from_pitch = u32(sprite.pitch());
 	sprite.key() = 0xff;
 	const uint32_t to_pitch = call(c, surface.addr, surface_slot::pitch);
@@ -235,12 +235,8 @@ uint32_t draw_shaded_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, i
 		return ok;
 	}
 	// Scaled: the rectangle's size from the ratios, at (x, y).
-	rc::fpush(c, static_cast<double>(sprite.width().get()));
-	rc::farith(c, 0, rc::ldf32(ratios.x, 0), '*', false);
-	r.right() = static_cast<int32_t>(blit::ftol(c) + u32(x));
-	rc::fpush(c, static_cast<double>(sprite.height().get()));
-	rc::farith(c, 0, rc::ldf32(ratios.y, 0), '*', false);
-	r.bottom() = static_cast<int32_t>(blit::ftol(c) + u32(y));
+	r.right() = static_cast<int32_t>(blit::ftol(static_cast<double>(sprite.width().get()) * ratios.x) + u32(x));
+	r.bottom() = static_cast<int32_t>(blit::ftol(static_cast<double>(sprite.height().get()) * ratios.y) + u32(y));
 	if (blit::clip(c, surface, r, depth)) {
 		blit::call_at(c, depth, surface.addr, surface_slot::bits16);
 		blit::call_at(c, depth, surface.addr, surface_slot::pitch);

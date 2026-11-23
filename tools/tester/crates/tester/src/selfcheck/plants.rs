@@ -129,42 +129,23 @@ double step(rc::Cpu&, civ3::Random rng) {
 }
 CIV3_NATIVE(thiscall, planted_random_step::step, random_step);
 CIV3_ADAPTER(random_step, planted_random_step::step);"#), fails: true },
-    Plant { name: "random_int", bug: r#"multiplies in double precision whatever the precision control"#, code: Text(r#"#include "civ3/crt/runtime.h"
-#include "civ3/game/random.h"
+    Plant { name: "random_int", bug: r#"multiplies in single precision instead of double"#, code: Text(r#"#include "civ3/game/random.h"
 namespace planted_random_int {
 int32_t draw(rc::Cpu& c, civ3::Random rng, uint32_t limit) {
 	limit &= 0xFFFF;
-	rc::fpush(c, civ3::direct<civ3::random::step>(c, rng));
-	FST(0) = FST(0) * limit;
-	return static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c));
+	return civ3::ftol(static_cast<float>(civ3::direct<civ3::random::step>(c, rng) * static_cast<double>(limit)));
 }
 }
 CIV3_NATIVE(thiscall, planted_random_int::draw, random_int);
 CIV3_ADAPTER(random_int, planted_random_int::draw);"#), fails: true },
-    Plant { name: "random_int", bug: r#"uses the limit's high word too"#, code: Text(r#"#include "civ3/crt/runtime.h"
-#include "civ3/game/random.h"
+    Plant { name: "random_int", bug: r#"uses the limit's high word too"#, code: Text(r#"#include "civ3/game/random.h"
 namespace planted_random_int {
 int32_t draw(rc::Cpu& c, civ3::Random rng, uint32_t limit) {
-	limit &= 0xFFFFFFFF;
-	rc::fpush(c, civ3::direct<civ3::random::step>(c, rng));
-	rc::farith(c, 0, limit, '*', false);
-	return static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c));
+	return civ3::ftol(civ3::direct<civ3::random::step>(c, rng) * static_cast<double>(limit));
 }
 }
 CIV3_NATIVE(thiscall, planted_random_int::draw, random_int);
 CIV3_ADAPTER(random_int, planted_random_int::draw);"#), fails: true },
-    Plant { name: "_ftol", bug: r#"rounds to nearest instead of truncating"#, code: Text(r#"CIV3_REGISTERS(_ftol) {
-	const auto r = static_cast<uint64_t>(rc::fist_value<int64_t>(std::nearbyint(FST(0))));
-	rc::fpop(c);
-	c.eax = static_cast<uint32_t>(r);
-	c.edx = static_cast<uint32_t>(r >> 32);
-}"#), fails: true },
-    Plant { name: "_ftol", bug: r#"leaves ST(0) on the stack"#, code: Text(r#"CIV3_REGISTERS(_ftol) {
-	const auto r = static_cast<uint64_t>(rc::fist_trunc<int64_t>(c, FST(0)));
-	
-	c.eax = static_cast<uint32_t>(r);
-	c.edx = static_cast<uint32_t>(r >> 32);
-}"#), fails: true },
     Plant { name: "map_tile", bug: r#"reads the tile count as a dword"#, code: Text(r#"#include "civ3/game/map.h"
 namespace planted_map_tile {
 civ3::Tile tile(rc::Cpu& c, civ3::Map map, int32_t index) {

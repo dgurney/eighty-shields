@@ -189,9 +189,8 @@ constexpr uint32_t largest_file = 0xfffffffd;
 
 // The locals that fread reads into, where the original's frame has them:
 // the magic and each section's tag, and the count and the
-// record's length of a section that is skipped; the float of the version
-// that GAME's reader gets. The calls go below them.
-constexpr uint32_t tag_at = 0xb0, skip_count_at = 0xa0, skip_length_at = 0x98, version_at = 0xac;
+// record's length of a section that is skipped. The calls go below them.
+constexpr uint32_t tag_at = 0xb0, skip_count_at = 0xa0, skip_length_at = 0x98;
 constexpr uint32_t depth = 0xb0;
 
 // The tag and count of each section that the loader reads itself, where the
@@ -292,14 +291,13 @@ private:
 void Loader::dispatch(uint32_t tag, Load& r) const {
 	namespace globals = civ3::globals;
 	const Scenario s = s_;
-	uint32_t eax = 0;
 	switch (tag) {
 	case version_tag: {
 		header(version_header);
 		const civ3::BiqVersion v = s.version();
 		direct_at<biq::reset_version>(c_, depth, v);
 		direct_at<biq::read_version>(c_, depth, v, f_);
-		if (biq::Version(c_, s).unrounded_below(eax, old_format_below)) s.old_format() = 1;
+		if (biq::Version(s).unrounded_below(old_format_below)) s.old_format() = 1;
 		done(4, 1);
 		if (const uint32_t major = v.major(); major < oldest_major || major > newest_major) r = bad_version;
 		return;
@@ -309,10 +307,9 @@ void Loader::dispatch(uint32_t tag, Load& r) const {
 		header(game_header);
 		const biq::GameSetup g = s.game_setup();
 		civ3::method_at(c_, depth, civ3_biq_game_setup_reset, g.addr);
-		biq::Version version(c_, s);
-		version.store(c_.esp - version_at);
+		const biq::Version version(s);
 		civ3::method_at(c_, depth, civ3_biq_game_setup_read, g.addr, {f_, version.bits()});
-		if (version.below(eax, game_rules_below)) {
+		if (version.below(game_rules_below)) {
 			debug_message(globals::str_game_12_08);
 			g.rules() |= biq::GameSetup::added_in_12_08;
 		}
@@ -389,7 +386,7 @@ void Loader::dispatch(uint32_t tag, Load& r) const {
 	case biq::Culture::tag: {
 		if (!wanted(0, 4)) return;
 		direct_at<crt::fread>(c_, depth, c_.esp - cultures_header.tag_at, 4u, 1u, f_);
-		if (biq::Version(c_, s).unrounded_below(eax, cultures_padded_below)) {
+		if (biq::Version(s).unrounded_below(cultures_padded_below)) {
 			debug_message(globals::str_cult_4_00);
 			direct_at<crt::fseek>(c_, depth, f_, cultures_padding, seek_cur);
 		}
@@ -431,8 +428,7 @@ void Loader::dispatch(uint32_t tag, Load& r) const {
 // the file ends inside is what the original's local held before.
 void Loader::skip(uint32_t tag) const {
 	direct_at<crt::fseek>(c_, depth, f_, 4, seek_cur);
-	uint32_t eax = 0;
-	if (tag == biq::Culture::tag && biq::Version(c_, s_).unrounded_below(eax, cultures_padded_below))
+	if (tag == biq::Culture::tag && biq::Version(s_).unrounded_below(cultures_padded_below))
 		direct_at<crt::fseek>(c_, depth, f_, cultures_padding, seek_cur);
 	const uint32_t count = c_.esp - skip_count_at, length = c_.esp - skip_length_at;
 	direct_at<crt::fread>(c_, depth, count, 4u, 1u, f_);

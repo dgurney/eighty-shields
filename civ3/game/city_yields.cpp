@@ -427,14 +427,10 @@ void recompute_happiness(rc::Cpu& c, City city) {
 	int32_t sum = 0;
 	for (uint32_t k = 0; k < City::unhappy_causes; ++k) sum = plus(sum, causes[k]);
 	if (sum == 0) return;
-	rc::fpush(c, static_cast<double>(sum));
-	for (uint32_t k = 0; k < City::unhappy_causes; ++k) {
-		rc::fpush(c, static_cast<double>(causes[k].get()));
-		rc::farith(c, 0, FST(1), '/', false);
-		rc::farith(c, 0, rc::ldf32(c.mem, globals::float_100), '*', false);
-		causes[k] = static_cast<uint8_t>(direct_at<crt::_ftol>(c, depth));
-	}
-	rc::fpop(c);
+	const double total = static_cast<double>(sum);
+	const double hundred = static_cast<double>(civ3::load<float>(c.mem, globals::float_100));
+	for (uint32_t k = 0; k < City::unhappy_causes; ++k)
+		causes[k] = static_cast<uint8_t>(civ3::ftol(static_cast<double>(causes[k].get()) / total * hundred));
 }
 
 // The capital, its distance and the reducers decide the share: the

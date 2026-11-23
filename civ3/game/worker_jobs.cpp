@@ -185,8 +185,8 @@ void redraw_if_seen(Cpu& c, uint32_t depth, uint32_t tile_depth, const Unit& u, 
 namespace civ3::units {
 
 // The rate is a float of the frame's: the government's rate, half again for
-// a civilization of fast workers, which the original stores as a float
-// before the rest of its x87 arithmetic, as below.
+// a civilization of fast workers, stored as a float before the rest of the
+// arithmetic.
 int32_t job_rate(rc::Cpu& c, Unit u, int32_t) {
 	constexpr uint32_t depth = 8;
 	const int32_t owner = u.owner();
@@ -195,20 +195,15 @@ int32_t job_rate(rc::Cpu& c, Unit u, int32_t) {
 	float rate = static_cast<float>(static_cast<double>(government.worker_rate()));
 	const auto civ = Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(
 		of_player<int32_t>(c, globals::players_race, owner))];
-	if (static_cast<uint8_t>(virtual_at(c, depth, civ.addr, 0, {fast_workers}))) {
-		rc::fpush(c, static_cast<double>(rate));
-		rc::farith(c, 0, rc::ldf32(c.mem, globals::float_1_5), '*', false);
-		rate = static_cast<float>(FST(0));
-		rc::fpop(c);
-	}
+	if (static_cast<uint8_t>(virtual_at(c, depth, civ.addr, 0, {fast_workers})))
+		rate = static_cast<float>(static_cast<double>(rate) * static_cast<double>(civ3::load<float>(c.mem, globals::float_1_5)));
 	const bool doubled = direct_at<players::knows_tech_with_flags>(c, depth, player_of(c, owner), double_work);
-	rc::fpush(c, static_cast<double>(rate));
-	if (doubled) rc::farith(c, 0, FST(0), '+', false);
+	double work = static_cast<double>(rate);
+	if (doubled) work += work;
 	if (of_player<int32_t>(c, globals::players_race, owner) != u.race())
-		rc::farith(c, 0, rc::ldf32(c.mem, globals::float_half), '*', false);
+		work *= static_cast<double>(civ3::load<float>(c.mem, globals::float_half));
 	const auto type = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(u.type())];
-	rc::farith(c, 0, rc::ldf32(c.mem, type.worker_strength().addr), '*', false);
-	const auto v = static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));
+	const int32_t v = civ3::ftol(work * static_cast<double>(type.worker_strength().get()));
 	return v < 1 ? 1 : v;
 }
 

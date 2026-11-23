@@ -114,8 +114,8 @@ int32_t cost_factor(const Cpu& c, const Player& p, bool full) {
 }
 
 // A player's science of a turn: its cities' specialists' (called as the
-// original calls it) and their science, a quarter more in a scientific
-// age, as the x87 multiplies it at the guest's precision and _ftol cuts it.
+// original calls it) and their science, a quarter more in a scientific age,
+// truncated.
 int32_t science(Cpu& c, const Player& p, bool ask_age) {
 	int32_t sum = 0;
 	for (int32_t i = 0; i <= civ3::the_city_list(c).last(); ++i) {
@@ -127,11 +127,7 @@ int32_t science(Cpu& c, const Player& p, bool ask_age) {
 	sum = plus(sum, civ3::direct<civ3::players::cities_science>(c, p));
 	const bool age = ask_age ? civ3::direct<civ3::players::in_science_age>(c, p)
 	                         : (p.age_flags() & 1) && civ3::the_game(c).turn() <= p.science_age_end();
-	if (age) {
-		rc::fpush(c, static_cast<double>(sum));
-		rc::farith(c, 0, rc::ldf32(c.mem, civ3::globals::float_1_25), '*', false);
-		sum = static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c));
-	}
+	if (age) sum = civ3::ftol(static_cast<double>(sum) * static_cast<double>(civ3::load<float>(c.mem, civ3::globals::float_1_25)));
 	return sum;
 }
 
@@ -282,11 +278,8 @@ int32_t research_income(rc::Cpu& c, Player p) {
 			sci = plus(sci, static_cast<int32_t>(call_method(c, civ3_city_specialist_commerce, city.addr, {science_kind, 0})));
 	}
 	sci = plus(sci, direct<cities_science>(c, p));
-	if ((p.age_flags() & 1) && the_game(c).turn() <= p.science_age_end()) {
-		rc::fpush(c, static_cast<double>(sci));
-		rc::farith(c, 0, rc::ldf32(c.mem, globals::float_1_25), '*', false);
-		sci = static_cast<int32_t>(direct<crt::_ftol>(c));
-	}
+	if ((p.age_flags() & 1) && the_game(c).turn() <= p.science_age_end())
+		sci = civ3::ftol(static_cast<double>(sci) * static_cast<double>(civ3::load<float>(c.mem, globals::float_1_25)));
 	return sci;
 }
 

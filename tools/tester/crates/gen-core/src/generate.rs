@@ -1367,6 +1367,10 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, crash: bool) -> Vec<T
         test.places = g.globals_at.clone();
         test.sw_mask = if has_x87 { X87_CONDITIONS | if clears { X87_EXCEPTIONS } else { 0 } } else { 0 };
         let mut variant = test.clone();
+        // Hand-written functions use plain C++ double arithmetic rather than the x87 model,
+        // so they do not update the x87 status word's condition codes or exception flags
+        // (which x86 calling conventions treat as caller-clobbered scratch).
+        variant.sw_mask = 0;
         variant.desc = format!("{}{at}", g.cxx(&ov.name));
         variant.variant_of = Some(out.len() + 1);
         variant.redirect = vec![(original.clone(), own.clone())];

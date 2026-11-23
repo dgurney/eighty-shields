@@ -28,15 +28,10 @@ namespace civ3::random {
 
 double step(rc::Cpu&, Random rng) { return fraction(advance(rng)); }
 
-// 0 for a limit of 0 or a multiple of 0x10000. The product of the fraction
-// and the limit has up to 31 significant bits, so it is rounded to the
-// precision control as the original's `fmul` rounds it, and can carry a value
-// just below an integer up to it; _ftol then truncates.
+// 0 for a limit of 0 or a multiple of 0x10000.
 int32_t draw(rc::Cpu& c, Random rng, uint32_t limit) {
 	limit &= 0xFFFF;
-	rc::fpush(c, civ3::direct<step>(c, rng));
-	rc::farith(c, 0, limit, '*', false);
-	return static_cast<int32_t>(civ3::direct<crt::_ftol>(c));
+	return civ3::ftol(civ3::direct<step>(c, rng) * static_cast<double>(limit));
 }
 
 } // namespace civ3::random

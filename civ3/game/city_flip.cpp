@@ -166,11 +166,8 @@ bool culture_flip(rc::Cpu& c, City city) {
 			else if (limit > most_limit)
 				limit = most_limit;
 		}
-		if (direct_at<players::capital_loss_turns>(c, depth, player(c, u32(int32_t{city.owner()})), k)) {
-			rc::fpush(c, static_cast<double>(claim));
-			rc::farith(c, 0, rc::ldf32(c.mem, globals::float_1_4), '*', false);
-			claim = static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));
-		}
+		if (direct_at<players::capital_loss_turns>(c, depth, player(c, u32(int32_t{city.owner()})), k))
+			claim = civ3::ftol(static_cast<double>(claim) * static_cast<double>(civ3::load<float>(c.mem, globals::float_1_4)));
 		if ((direct_at<random::draw>(c, depth, game.random(), u32(limit)) & 0xffff) >= claim) continue;
 		direct_at<players::capture_city>(c, depth, p, city, Unit{c.mem, 0}, true, true);
 		if (int32_t{city.owner()} == k) return true;

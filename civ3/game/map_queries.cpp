@@ -114,35 +114,12 @@ template <class Test> bool any_within(Cpu& c, const Map& map, int32_t x, int32_t
 	return false;
 }
 
-// A compare of `a` with `b` as the original's fcomp, whose C3 and C0 its
-// branches test: true where a > b.
-bool above(Cpu& c, double a, double b) {
-	rc::fcom(c, a, b);
-	return !(c.fpu.sw & 0x4100);
-}
-
 // The direction of (dx, dy2 / 2) where both are positive: east-ish (2), its
-// diagonal (3) or south-ish (4) for dx and dy2 = 2 dy, as fild and fmul do
-// them on the x87.
+// diagonal (3) or south-ish (4) for dx and dy2 = 2 dy.
 int32_t octant_of(Cpu& c, int32_t dx, int32_t dy2, int32_t steep, int32_t flat, int32_t diagonal) {
-	rc::fpush(c, static_cast<double>(dy2));
-	rc::fpush(c, static_cast<double>(dx));
-	rc::fpush(c, FST(1));
-	rc::farith(c, 0, rc::ldf64(c.mem, civ3::globals::direction_octant), '*', false);
-	const bool is_steep = above(c, FST(0), FST(1));
-	rc::fpop(c);
-	if (is_steep) {
-		rc::fpop(c);
-		rc::fpop(c);
-		return steep;
-	}
-	rc::fpush(c, rc::ldf64(c.mem, civ3::globals::direction_octant));
-	rc::farith(c, 0, FST(1), '*', false);
-	const bool is_flat = above(c, FST(0), FST(2));
-	rc::fpop(c);
-	rc::fpop(c);
-	rc::fpop(c);
-	return is_flat ? flat : diagonal;
+	const double octant = civ3::load<double>(c.mem, civ3::globals::direction_octant);
+	if (static_cast<double>(dy2) * octant > static_cast<double>(dx)) return steep;
+	return octant * static_cast<double>(dx) > static_cast<double>(dy2) ? flat : diagonal;
 }
 
 // The territory's owner of a tile, in al.

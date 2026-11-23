@@ -114,14 +114,12 @@ int32_t _findclose(rc::Cpu& c, int32_t search);
 // for the state hash.
 uint32_t rand_state();
 
-// The compiler's helpers (civ3/crt/fp.cpp, civ3/crt/helpers.cpp). _ftol
-// converts ST(0), which it pops, truncating towards zero. The iterators
+// The compiler's helpers (civ3/crt/helpers.cpp). The iterators
 // call the thiscall constructor or destructor at a guest address on each
 // element of an array of objects (that of a class with virtual bases with
 // the flag that makes them, eh_vector_vb_constructor_iterator); the
 // constructors' give the count constructed, and the destructor's nothing,
 // which no caller reads (overrides.toml).
-int64_t _ftol(rc::Cpu& c);
 uint32_t eh_vector_constructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count, uint32_t ctor,
                                         uint32_t dtor);
 uint32_t eh_vector_vb_constructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count, uint32_t ctor,
@@ -154,7 +152,6 @@ CIV3_NATIVE(cdecl, civ3::crt::_mkdir, _mkdir);
 CIV3_NATIVE(cdecl, civ3::crt::_findfirst, _findfirst);
 CIV3_NATIVE(cdecl, civ3::crt::_findnext, _findnext);
 CIV3_NATIVE(cdecl, civ3::crt::_findclose, _findclose);
-CIV3_NATIVE(cdecl, civ3::crt::_ftol, _ftol);
 CIV3_NATIVE(stdcall, civ3::crt::eh_vector_constructor_iterator, eh_vector_constructor_iterator);
 CIV3_NATIVE(stdcall, civ3::crt::eh_vector_vb_constructor_iterator, eh_vector_vb_constructor_iterator);
 CIV3_NATIVE(stdcall, civ3::crt::eh_vector_destructor_iterator, eh_vector_destructor_iterator);

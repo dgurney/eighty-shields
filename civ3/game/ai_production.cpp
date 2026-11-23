@@ -1141,20 +1141,11 @@ int32_t Choice::unit_value(int32_t t) {
 		if (settlers <= plus(owner.city_count() > 1 ? 1 : 0, 2) || here[1] > 0) v = plus(v, v);
 	}
 	if (acts(0x10004000)) {
-		// v * (armies_2 / (armies_1 * 16.0) + 1.0 * 0.5), on the x87.
-		rc::fpush(c, static_cast<double>(armies_2));
-		rc::fpush(c, static_cast<double>(armies_1));
-		rc::farith(c, 0, rc::ldf32(c.mem, globals::float_16), '*', false);
-		rc::farith(c, 1, FST(0), '/', false);
-		rc::fpop(c);
-		rc::fpush(c, rc::ldf32(c.mem, globals::float_1_b));
-		rc::farith(c, 0, rc::ldf32(c.mem, globals::float_half), '*', false);
-		rc::farith(c, 1, FST(0), '+', false);
-		rc::fpop(c);
-		rc::fpush(c, static_cast<double>(v));
-		rc::farith(c, 1, FST(0), '*', false);
-		rc::fpop(c);
-		v = static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));
+		const double ratio =
+			static_cast<double>(armies_2) / (static_cast<double>(armies_1) * static_cast<double>(civ3::load<float>(c.mem, globals::float_16)));
+		const double scale =
+			ratio + static_cast<double>(civ3::load<float>(c.mem, globals::float_1_b)) * static_cast<double>(civ3::load<float>(c.mem, globals::float_half));
+		v = civ3::ftol(scale * static_cast<double>(v));
 	}
 	if (owner.golden_age_end() == -1 && owner.city_count() > 2 && (here[1] > 1 || strat(1)) && has(0xf) &&
 	    owner.unit_type_counts()[u32(t)] < plus(owner.city_count(), 1) / 2)
@@ -1181,11 +1172,8 @@ int32_t Choice::unit_value(int32_t t) {
 	}
 	if (slot_68) {
 		const uint8_t asked = r.unit_class() != 0 ? Field<uint8_t>(c.mem, slot_68_b().addr) : Field<uint8_t>(c.mem, slot_68_a().addr);
-		if (asked && virtual_at(c, depth, city.addr, City::counts_unit, {0, u32(t)}) != 0) {
-			rc::fpush(c, static_cast<double>(v));
-			rc::farith(c, 0, rc::ldf32(c.mem, globals::float_4_b), '*', false);
-			v = static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));
-		}
+		if (asked && virtual_at(c, depth, city.addr, City::counts_unit, {0, u32(t)}) != 0)
+			v = civ3::ftol(static_cast<double>(v) * static_cast<double>(civ3::load<float>(c.mem, globals::float_4_b)));
 	}
 	return v;
 }
@@ -1373,17 +1361,9 @@ int32_t unit_value(Cpu& c, City city, int32_t type) {
 	int32_t gold = plus(others<int32_t>(c, globals::players_gold_rest, int32_t{city.owner()}),
 	                    others<int32_t>(c, globals::players_gold_key, int32_t{city.owner()}));
 	if (gold < 1) gold = 1;
-	// cost / gold against 1.0 and 0.3, as floats on the x87.
-	rc::fpush(c, static_cast<double>(cost));
-	rc::farith(c, 0, static_cast<double>(gold), '/', false);
-	rc::fcom(c, FST(0), rc::ldf32(c.mem, globals::float_1));
-	if (!(c.fpu.sw & 0x0100)) {
-		rc::fpop(c);
-		return plus(times(cost, 10), v);
-	}
-	rc::fcom(c, FST(0), rc::ldf32(c.mem, globals::float_0_3_b));
-	rc::fpop(c);
-	return (c.fpu.sw & 0x0100) ? plus(cost, v) : plus(times(cost, 5), v);
+	const double ratio = static_cast<double>(cost) / static_cast<double>(gold);
+	if (ratio >= static_cast<double>(civ3::load<float>(c.mem, globals::float_1))) return plus(times(cost, 10), v);
+	return ratio < static_cast<double>(civ3::load<float>(c.mem, globals::float_0_3_b)) ? plus(cost, v) : plus(times(cost, 5), v);
 }
 
 } // namespace civ3::cities

@@ -151,10 +151,8 @@ void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 		}
 		if (b.spaceship_part() < -1) b.spaceship_part() = -1;
 	}
-	Version version(c, s);
-	version.keep(c.esp + 4);
-	uint32_t eax = 0;
-	if (version.unrounded_below(eax, added_in)) {
+	const Version version(s);
+	if (version.unrounded_below(added_in)) {
 		civ3::platform_at<platform::process::debug_output>(c, depth, globals::str_buildings_added_2_08);
 		for (int32_t k = 0; k < s.building_count(); ++k) {
 			const Building b = s.buildings()[static_cast<uint32_t>(k)];
@@ -163,7 +161,7 @@ void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 			if (b.small_wonder_flags() & Building::builds_larger_armies) b.armies_required() = 3;
 		}
 	}
-	if (version.below(eax, removed_in)) {
+	if (version.below(removed_in)) {
 		civ3::platform_at<platform::process::debug_output>(c, depth, globals::str_buildings_removed_11_18);
 		for (int32_t k = 0; k < s.building_count(); ++k)
 			s.buildings()[static_cast<uint32_t>(k)].flags() &= ~Building::takes_special_bombard;

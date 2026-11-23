@@ -112,28 +112,14 @@ uint32_t frames_of(const Flc& flc) { return flc.data() ? flc.header()->frames_pe
 
 // floor (0x0064bf08) as its caller sees it: its result, and the condition
 // codes of its compare of the result with its argument (0x0064bf99).
-double floor_x87(Cpu& c, double x) {
-	const double r = std::floor(x);
-	rc::fcom(c, r, x);
-	return r;
-}
-int32_t ftol(Cpu& c, double v) {
-	rc::fpush(c, v);
-	return static_cast<int32_t>(direct<crt::_ftol>(c));
-}
-// fild of a dword times a float constant.
-double times(Cpu& c, int32_t n, float k) { return rc::fop(c, static_cast<double>(n), static_cast<double>(k), '*'); }
 // The screen player's score's bulbs, before floor.
 double score_bulbs(Cpu& c) {
 	const Player p = player(c, u32(Field<int32_t>(c.mem, globals::screen_player)));
-	return rc::fop(c, rc::ldf32(c.mem, p.score().addr), static_cast<double>(bulbs_a_point), '*');
+	return static_cast<double>(p.score().get()) * static_cast<double>(bulbs_a_point);
 }
-// Its bulbs held to most_lit: floor again where they are fewer, as the
-// original calls it twice.
 double bulbs_held(Cpu& c) {
-	const double f = floor_x87(c, score_bulbs(c));
-	rc::fcom(c, f, most_lit);
-	return f < most_lit ? floor_x87(c, score_bulbs(c)) : most_lit;
+	const double f = std::floor(score_bulbs(c));
+	return f < most_lit ? f : most_lit;
 }
 
 uint32_t divide(Cpu& c, uint32_t a, uint32_t b, const char* fn) {
@@ -143,7 +129,7 @@ uint32_t divide(Cpu& c, uint32_t a, uint32_t b, const char* fn) {
 
 // A bulb's sound, pitched by its count of cents.
 void sound_bulb(Cpu& c, int32_t pitch_n, float per) {
-	const int32_t pitch = ftol(c, times(c, pitch_n, per));
+	const int32_t pitch = civ3::ftol(static_cast<double>(pitch_n) * static_cast<double>(per));
 	call_method(c, civ3_sound_set_pitch, globals::interface_sounds + bulb_sound * uint32_t{sizeof(SoundProxyLayout)}, {u32(pitch)});
 	call(c, civ3_play_sound_effect, {bulb_sound});
 }
@@ -330,7 +316,7 @@ void rank_view_draw(rc::Cpu& c, RankView self) {
 
 void rank_view_draw_wait(rc::Cpu& c, RankView self, int32_t elapsed) {
 	// The bulb the cycle is at: up the first half, down the second.
-	const int32_t k = ftol(c, floor_x87(c, times(c, elapsed % wait_cycle, wait_bulbs_a_ms)));
+	const int32_t k = civ3::ftol(std::floor(static_cast<double>(elapsed % wait_cycle) * static_cast<double>(wait_bulbs_a_ms)));
 	set_font(c, self, heading_font);
 	const uint32_t s = surface_of(self).addr;
 	call_method(c, civ3_surface_draw_text_fit, s, {label_text(c, labels::rank_view_heading), u32(column_x), u32(heading_y), u32(column_width)});
@@ -358,7 +344,7 @@ void rank_view_draw_wait(rc::Cpu& c, RankView self, int32_t elapsed) {
 }
 
 void rank_view_draw_smash(rc::Cpu& c, RankView self, int32_t elapsed) {
-	const int32_t lit = ftol(c, bulbs_held(c));
+	const int32_t lit = civ3::ftol(bulbs_held(c));
 	// The ms that each of the strike's frames shows.
 	const uint32_t frame_ms = divide(c, smash_length, frames_of(self.flcs()[RankView::smash]) - 1, "rank_view_draw_smash");
 	set_font(c, self, heading_font);
@@ -386,18 +372,15 @@ void rank_view_draw_smash(rc::Cpu& c, RankView self, int32_t elapsed) {
 		// The light's rise once the strike's 13th frame is on: a quarter of
 		// a sine over the frames left.
 		const int32_t rise_start = static_cast<int32_t>(frame_ms * 13u);
-		const double angle = rc::fop(c, rc::fop(c, static_cast<double>(since - rise_start), quarter_turn, '*'),
-		                             static_cast<double>(smash_length - rise_start), '/');
-		rc::fpush(c, angle);
-		rc::fsin(c);
-		double rise = FST(0);
-		rc::fpop(c);
+		const double angle = (static_cast<double>(since - rise_start) * static_cast<double>(quarter_turn)) /
+		                     static_cast<double>(smash_length - rise_start);
+		double rise = std::sin(angle);
 		int32_t at;
 		if (frame < 13) {
 			rise = 0.0;
-			at = ftol(c, -1.0);
+			at = civ3::ftol(-1.0);
 		} else {
-			at = ftol(c, floor_x87(c, rc::fop(c, rc::fop(c, static_cast<double>(lit), rise, '*'), half, '+')));
+			at = civ3::ftol(std::floor(static_cast<double>(lit) * rise + half));
 		}
 		if (at > 0) titles(at);
 		if (at != -1) {
@@ -409,10 +392,10 @@ void rank_view_draw_smash(rc::Cpu& c, RankView self, int32_t elapsed) {
 		}
 		int32_t y;
 		if (frame < 13) {
-			y = ftol(c, static_cast<double>(floor_y));
+			y = civ3::ftol(static_cast<double>(floor_y));
 		} else {
-			const double up = rc::fop(c, rc::fop(c, static_cast<double>(raised_y - floor_y), rise, '*'), static_cast<double>(floor_y), '+');
-			y = ftol(c, rc::fop(c, floor_x87(c, up), one, '-'));
+			const double up = static_cast<double>(raised_y - floor_y) * rise + static_cast<double>(floor_y);
+			y = civ3::ftol(std::floor(up) - one);
 		}
 		draw_at(c, self.banners()[1].addr, s, bx, y);
 		if (y == raised_y) draw_title(c, self, labels::rank_titles + 4 * u32(at), r.text_dy + y);
@@ -435,17 +418,10 @@ void rank_view_draw_smash(rc::Cpu& c, RankView self, int32_t elapsed) {
 
 void rank_view_draw_result(rc::Cpu& c, RankView self, int32_t elapsed) {
 	set_font(c, self, heading_font);
-	// The bulbs, from none to most_lit, floor called as often as the
-	// original does: none where fewer than most_lit are none or fewer.
-	bool none = false;
-	const double f = floor_x87(c, score_bulbs(c));
-	rc::fcom(c, f, most_lit);
-	if (f < most_lit) {
-		const double g = floor_x87(c, score_bulbs(c));
-		rc::fcom(c, g, 0.0);
-		none = !(g > 0.0);
-	}
-	const int32_t lit = ftol(c, none ? 0.0 : bulbs_held(c));
+	// The bulbs, from none to most_lit: none where fewer than most_lit are none or fewer.
+	const double f = std::floor(score_bulbs(c));
+	const bool none = f < most_lit && !(f > 0.0);
+	const int32_t lit = civ3::ftol(none ? 0.0 : bulbs_held(c));
 	const Rows r = lay_out(c, self);
 	set_font(c, self, rank_font);
 	const uint32_t s = surface_of(self).addr;
@@ -467,7 +443,7 @@ void rank_view_draw_result(rc::Cpu& c, RankView self, int32_t elapsed) {
 		self.bulb_sounded() = -1;
 		draw_at(c, self.banners()[0].addr, s, bx, self.banners()[0].height() * row + r.top);
 		if (blink < blink_fade) {
-			const float tint = static_cast<float>(rc::fop(c, one, times(c, blink, fade_a_ms), '-'));
+			const float tint = static_cast<float>(one - static_cast<double>(blink) * static_cast<double>(fade_a_ms));
 			draw_tinted(c, self.bulbs()[u32(lit)].addr, s, bulbs_x, 0, tint);
 			draw_tinted(c, self.banners()[1].addr, s, bx, self.banners()[0].height() * row + r.top, tint);
 		}

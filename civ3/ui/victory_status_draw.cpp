@@ -115,13 +115,12 @@ struct Writer {
 	}
 };
 
-// The percentage of `part` in `whole` (a float of the count), as the
-// original's x87 gives it: the quotient by 100.0f, truncated (_ftol).
-int32_t percent(rc::Cpu& c, uint32_t depth, int32_t part, float whole) {
-	double v = rc::fop(c, static_cast<double>(part), static_cast<double>(whole), '/');
-	v = rc::fop(c, v, static_cast<double>(rc::rdf32(c.mem, globals::float_100)), '*');
-	rc::fpush(c, v);
-	return static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));
+// The percentage of `part` in `whole` (a float of the count): the quotient
+// times 100.0f, truncated.
+int32_t percent(rc::Cpu& c, int32_t part, float whole) {
+	const double v = (static_cast<double>(part) / static_cast<double>(whole)) *
+	                 static_cast<double>(civ3::load<float>(c.mem, globals::float_100));
+	return civ3::ftol(v);
 }
 
 } // namespace
@@ -222,10 +221,10 @@ void victory_status_draw_domination(rc::Cpu& c, VictoryStatus self, gaddr<int32_
 		w.number(game.unknown_340()[condition], left + 0x1a6, y.get());
 		w.label_plain(own, left + 0x1c4, y.get());
 		const float whole = static_cast<float>(total);
-		w.number(percent(c, depth, counts[mine], whole), left + 0x29b, y.get());
+		w.number(percent(c, counts[mine], whole), left + 0x29b, y.get());
 		if (most <= 0) return;
 		if (const uint32_t name = w.entry_name(most)) w.plain(name, left + 0x2b9, y.get());
-		w.number(percent(c, depth, counts[most], whole), left + 0x3a4, y.get());
+		w.number(percent(c, counts[most], whole), left + 0x3a4, y.get());
 	};
 	row(label::world_area, label::own_area, domination_land, land, all_land, most_land);
 	y += line;
@@ -385,10 +384,7 @@ void draw_conditions(rc::Cpu& c, VictoryStatus self) {
 	};
 
 	if (!(game.flags() & point_games)) {
-		fill(1, [&](Player pl) {
-			rc::fpush(c, rc::ldf32(c.mem, pl.score().addr));
-			return static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));
-		}, true);
+		fill(1, [](Player pl) { return civ3::ftol(static_cast<double>(pl.score().get())); }, true);
 		w.label_at(label_font, label::score_row, left + 0xa7, at_y);
 		w.label_right(label::tie_breaker, left + 0x1a6, at_y);
 		w.label_plain(label::current_score, left + 0x1c4, at_y);

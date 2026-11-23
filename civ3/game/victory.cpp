@@ -197,35 +197,13 @@ struct AllianceSums {
 	}
 };
 
-// A score added to an alliance's sum as the original's x87 does it,
-// (float)score + sum truncated by _ftol.
-int32_t add_score(Cpu& c, uint32_t depth, int32_t sum, const Player& p) {
-	rc::fpush(c, rc::ldf32(c.mem, p.score().addr));
-	rc::fpush(c, static_cast<double>(sum));
-	rc::farith(c, 0, FST(1), '+', false);
-	const int32_t r = static_cast<int32_t>(civ3::direct_at<civ3::crt::_ftol>(c, depth));
-	rc::fpop(c);
-	return r;
+// A score added to an alliance's sum, (float)score + sum truncated by ftol.
+int32_t add_score(int32_t sum, const Player& p) {
+	return civ3::ftol(static_cast<double>(sum) + static_cast<double>(p.score().get()));
 }
-// Whether a value the original loads onto the x87 is above the best so far
-// (fcom and its test of C0 and C3, which an unordered result sets); it
-// stays on the stack for the caller to store or drop.
-bool above(Cpu& c, double v, float best) {
-	rc::fpush(c, v);
-	rc::fcom(c, FST(0), static_cast<double>(best));
-	return !(c.fpu.sw & 0x4100);
-}
-// The same where the original pops it at once (fcomp).
-bool above_popped(Cpu& c, double v, float best) {
-	const bool r = above(c, v, best);
-	rc::fpop(c);
-	return r;
-}
-// An alliance's sum stored as the best (fstp), or dropped.
-void keep_best(Cpu& c, bool keep, float& best) {
-	if (keep) best = static_cast<float>(FST(0));
-	rc::fpop(c);
-}
+// Whether a value is above the best so far (false on NaN, as the original's
+// fcom + test of C0/C3).
+bool above(double v, float best) { return v > static_cast<double>(best); }
 
 // The game's temporary string, appended to as the original inlines strcat.
 void append(Cpu& c, uint32_t s) {
@@ -422,13 +400,12 @@ int32_t units_at(Cpu& c, uint32_t depth, const civ3::Date& date, int32_t turn) {
 // a copy of it.
 void add_bonus(Cpu& c, uint32_t depth, const Game& game, const civ3::Date& date, int32_t winner) {
 	Field<float> score = of_player<float>(c, globals::players_score, winner);
-	const double before = rc::ldf32(c.mem, score.addr);
+	const float before = score.get();
 	const int32_t now = units_at(c, depth, date, game.turn());
 	const int32_t limit = units_at(c, depth, date, game.turn_limit());
-	rc::fpush(c, static_cast<double>(static_cast<int32_t>(u32(minus(limit, now)) * u32(plus(game.difficulty(), 1)))));
-	rc::farith(c, 0, static_cast<double>(static_cast<float>(before)), '+', false);
-	score = static_cast<float>(FST(0));
-	rc::fpop(c);
+	score = static_cast<float>(
+		static_cast<double>(static_cast<int32_t>(u32(minus(limit, now)) * u32(plus(game.difficulty(), 1)))) +
+		static_cast<double>(before));
 }
 
 // The time taken, outside network and hotseat games and saves before the
@@ -554,8 +531,7 @@ void add_campaign_win(Cpu& c, uint32_t depth, const Game& game) {
 	if (game.flags() & point_games) {
 		score = of_player<int32_t>(c, globals::players_victory_points, screen);
 	} else {
-		rc::fpush(c, rc::ldf32(c.mem, globals::players_score + u32(screen) * player_size));
-		score = static_cast<int32_t>(civ3::direct_at<civ3::crt::_ftol>(c, depth));
+		score = civ3::ftol(static_cast<double>(civ3::load<float>(c.mem, globals::players_score + u32(screen) * player_size)));
 	}
 	const int32_t race = of_player<int32_t>(c, globals::players_race, screen);
 	const civ3::CampaignRecord record{c.mem, globals::campaign_record};
@@ -802,13 +778,14 @@ struct Check {
 				if (!in_game(c, pl.id())) continue;
 				const int32_t a = alliance(pl);
 				if (!a) continue;
-				s.sum[a] = points() ? plus(s.sum[a], pl.victory_points()[0]) : add_score(c, depth, s.sum[a], pl);
+				s.sum[a] = points() ? plus(s.sum[a], pl.victory_points()[0]) : add_score(s.sum[a], pl);
 				s.add(c, a, p);
 			}
 			for (int32_t a = 1; a < alliance_count; ++a) {
-				const bool more = above(c, s.sum[a], best);
-				keep_best(c, more, best);
-				if (more) winner = s.winner[a];
+				if (above(static_cast<double>(s.sum[a]), best)) {
+					best = static_cast<float>(static_cast<double>(s.sum[a]));
+					winner = s.winner[a];
+				}
 			}
 		}
 		for (int32_t p = 1; p < player_count; ++p) {
@@ -816,12 +793,12 @@ struct Check {
 			if (allied(c, depth, alliances, pl) || !in_game(c, pl.id())) continue;
 			if (points()) {
 				const int32_t vp = pl.victory_points()[0];
-				if (!above_popped(c, vp, best)) continue;
-				rc::fpush(c, vp);
-				keep_best(c, true, best);
+				if (!above(static_cast<double>(vp), best)) continue;
+				best = static_cast<float>(static_cast<double>(vp));
 			} else {
-				if (!above_popped(c, rc::ldf32(c.mem, pl.score().addr), best)) continue;
-				best = pl.score();
+				const float sc = pl.score();
+				if (!above(static_cast<double>(sc), best)) continue;
+				best = sc;
 			}
 			winner = p;
 		}
@@ -1073,7 +1050,7 @@ struct Check {
 				if (!in_game(c, pl.id())) continue;
 				const int32_t a = alliance(pl);
 				if (!a) continue;
-				s.sum[a] = points ? plus(s.sum[a], pl.victory_points()[0]) : add_score(c, depth, s.sum[a], pl);
+				s.sum[a] = points ? plus(s.sum[a], pl.victory_points()[0]) : add_score(s.sum[a], pl);
 				s.add(c, a, p);
 			}
 			for (int32_t a = 1; a < alliance_count; ++a) {
@@ -1084,17 +1061,18 @@ struct Check {
 					}
 					continue;
 				}
-				const bool more = above(c, s.sum[a], best);
-				keep_best(c, more, best);
-				if (more) by_score = s.winner[a];
+				if (above(static_cast<double>(s.sum[a]), best)) {
+					best = static_cast<float>(static_cast<double>(s.sum[a]));
+					by_score = s.winner[a];
+				}
 			}
 		}
 		for (int32_t p = 1; p < player_count; ++p) {
 			const Player pl = player_at(c, p);
 			if (allied(c, depth, alliances, pl) || !in_game(c, pl.id())) continue;
-			if (above_popped(c, rc::ldf32(c.mem, pl.score().addr), best)) {
+			if (const float sc = pl.score(); above(static_cast<double>(sc), best)) {
 				by_score = p;
-				best = pl.score();
+				best = sc;
 			}
 			const int32_t vp = pl.victory_points()[0];
 			if (most > 0 && vp == most) {
@@ -1112,22 +1090,17 @@ struct Check {
 			game.winner() = by_points;
 		} else {
 			// The highest score of those tied, from 0 (the image's 0.0f),
-			// the later of equals not taking it. The original's test of the
-			// comparison is C0 without C2, which a NaN score would fail; a
-			// score is never NaN, an average of integers.
+			// the later of equals not taking it; NaN is skipped too.
 			int32_t winner = 0;
-			rc::fpush(c, 0.0);
+			double best_tied = 0.0;
 			for (int32_t p = 1; p < player_count; ++p) {
 				const Player pl = player_at(c, p);
 				if (!in_game(c, pl.id()) || !(tied & (1u << u32(p)))) continue;
-				const double s = rc::ldf32(c.mem, pl.score().addr);
-				rc::fcom(c, FST(0), s);
-				if (!(FST(0) < s)) continue;
-				rc::fpop(c);
-				rc::fpush(c, s);
+				const double s = static_cast<double>(pl.score().get());
+				if (!(best_tied < s)) continue;
+				best_tied = s;
 				winner = p;
 			}
-			rc::fpop(c);
 			game.winner() = winner;
 		}
 		return true;
@@ -1412,17 +1385,14 @@ void retire(Cpu& c, gaddr<void> screen) {
 			}
 		}
 		int32_t winner = -1;
-		rc::fpush(c, rc::ldf32(c.mem, globals::float_minus_1));
+		double best = static_cast<double>(civ3::load<float>(c.mem, globals::float_minus_1));
 		for (int32_t k = player_count - 1; k >= 1; --k) {
 			if (k > game.last_player()) continue;
-			const double s = rc::ldf32(c.mem, globals::players_score + u32(k) * player_size);
-			rc::fcom(c, FST(0), s);
-			if (!(FST(0) < s)) continue;
-			rc::fpop(c);
-			rc::fpush(c, s);
+			const double s = static_cast<double>(civ3::load<float>(c.mem, globals::players_score + u32(k) * player_size));
+			if (!(best < s)) continue;
+			best = s;
 			winner = k;
 		}
-		rc::fpop(c);
 		method_at(c, depth, civ3_timer_stop, screen.addr + main_screen_turn_timer);
 		stop_map_music(c, depth);
 		const int32_t was = game.end_kind();

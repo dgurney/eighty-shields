@@ -130,10 +130,6 @@ void draw_at(Cpu& c, uint32_t sprite, uint32_t surface, int32_t x, int32_t y) {
 void draw_tinted(Cpu& c, uint32_t sprite, uint32_t surface, int32_t x, int32_t y, uint32_t tint) {
 	call_method(c, civ3_sprite_draw_tinted, sprite, {surface, u32(x), u32(y), tint, 0, 0});
 }
-int32_t ftol(Cpu& c, double v) {
-	rc::fpush(c, v);
-	return static_cast<int32_t>(direct<crt::_ftol>(c));
-}
 int32_t rand_mod(Cpu& c, int32_t n) {
 	const int32_t r = static_cast<int32_t>(call(c, civ3_rand));
 	if (!n || (r == INT32_MIN && n == -1)) divide_error(c, "victory_screen_draw");
@@ -458,15 +454,15 @@ void victory_screen_draw(rc::Cpu& c, VictoryScreen self) {
 		if (now < static_cast<int32_t>(self.last_change() + u32(gone_at))) {
 			// The bubble fades out, and its text from its colour toward the
 			// background's while the bubble's share is above a half.
-			const float faded = static_cast<float>(rc::fop(c, static_cast<double>(now - static_cast<int32_t>(self.last_change()) - fade_from),
-			                                               static_cast<double>(fade_a_ms), '*'));
-			const uint32_t tint = std::bit_cast<uint32_t>(static_cast<float>(rc::fop(c, 1.0, static_cast<double>(faded), '-')));
+			const float faded =
+			    static_cast<float>(static_cast<double>(now - static_cast<int32_t>(self.last_change()) - fade_from) *
+			                       static_cast<double>(fade_a_ms));
+			const uint32_t tint = std::bit_cast<uint32_t>(static_cast<float>(1.0 - static_cast<double>(faded)));
 			bubble(self, [&](uint32_t sprite, int32_t x, int32_t yy) { draw_tinted(c, sprite, s, x, yy, tint); });
-			rc::fcom(c, static_cast<double>(faded), 0.5);
 			if (static_cast<double>(faded) < 0.5) {
-				const uint32_t r = u32(ftol(c, rc::fop(c, static_cast<double>(faded), static_cast<double>(red), '*'))) & 0xff;
-				const uint32_t g = u32(ftol(c, rc::fop(c, static_cast<double>(faded), static_cast<double>(green), '*'))) & 0xff;
-				const uint32_t b = u32(ftol(c, rc::fop(c, static_cast<double>(faded), static_cast<double>(blue), '*'))) & 0xff;
+				const uint32_t r = u32(civ3::ftol(static_cast<double>(faded) * static_cast<double>(red))) & 0xff;
+				const uint32_t g = u32(civ3::ftol(static_cast<double>(faded) * static_cast<double>(green))) & 0xff;
+				const uint32_t b = u32(civ3::ftol(static_cast<double>(faded) * static_cast<double>(blue))) & 0xff;
 				const uint32_t jgl = rc::rd32(c.mem, globals::jgl);
 				// An RGB colour (bit 31) of the display's format.
 				uint32_t colour;

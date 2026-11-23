@@ -303,18 +303,14 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 			int32_t winner = killer;
 			if (killer == 0) {
 				winner = -1;
-				rc::fpush(c, rc::ldf32(c.mem, globals::float_minus_1));
+				double best = static_cast<double>(civ3::load<float>(c.mem, globals::float_minus_1));
 				for (int32_t k = static_cast<int32_t>(Player::count) - 1; k >= 1; --k) {
 					if (k == p.id() || k > game.last_player()) continue;
-					rc::fpush(c, rc::ldf32(c.mem, player(c, u32(k)).score().addr));
-					rc::fcom(c, FST(0), FST(1));
-					rc::fpop(c);
-					if (c.fpu.sw & 0x4100) continue;
-					rc::fpop(c);
-					rc::fpush(c, rc::ldf32(c.mem, player(c, u32(k)).score().addr));
+					const double s = static_cast<double>(player(c, u32(k)).score().get());
+					if (!(s > best)) continue;
+					best = s;
 					winner = k;
 				}
-				rc::fpop(c);
 			}
 			if (!game.is_offline_mp()) {
 				const int32_t was = game.end_kind();

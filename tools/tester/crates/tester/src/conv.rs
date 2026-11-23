@@ -176,7 +176,7 @@ pub fn driver_test(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, mas
     }
     let mut first_allow = t.known.map_or_else(spec::Allow::default, |k| allow(&k.allow, &t.places, &copies));
     first_allow.guards = guards(&t.also, &t.places, &copies);
-    d.variants.push(spec::Variant { id: t.tid as u32, redirect: Vec::new(), allow: first_allow });
+    d.variants.push(spec::Variant { id: t.tid as u32, redirect: Vec::new(), allow: first_allow, sw_mask: t.sw_mask as u16 });
     if let Some((blocks, seconds)) = t.limits {
         d.max_blocks = blocks as u64;
         d.max_seconds = seconds;
@@ -197,6 +197,7 @@ pub fn driver_test(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, mas
                 guards: guards(&v.also, &v.places, &copies),
                 ..v.known.map_or_else(spec::Allow::default, |k| allow(&k.allow, &v.places, &copies))
             },
+            sw_mask: v.sw_mask as u16,
         });
     }
     if t.reserve != 0 {
@@ -224,6 +225,9 @@ pub fn head_lines(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, mask
         let v = &tests[*v];
         let pairs: Vec<String> = v.redirect.iter().map(|(a, b)| format!("{:x} {:x}", a.entry(), b.entry())).collect();
         head.push(format!("D {:x} {}", v.tid, pairs.join(" ")));
+        if v.sw_mask != t.sw_mask {
+            head.push(format!("C {:x}", v.sw_mask));
+        }
         if let Some(k) = v.known {
             head.extend(known::spec_lines(&k.allow, &v.places, &copies));
         }

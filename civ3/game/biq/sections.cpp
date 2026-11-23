@@ -108,11 +108,8 @@ void civ3::biq::read_difficulties(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	auto set = [&](uint32_t record, uint32_t field, uint32_t v) {
 		wr32(c, s.difficulties().get() + record * elem_size<Difficulty> + field, v);
 	};
-	uint32_t eax = 0;
-	// The version as a float too, in the original's argument slot.
-	Version version(c, s);
-	version.keep(c.esp + 4);
-	if (version.unrounded_below(eax, 2.06f)) {
+	const Version version(s);
+	if (version.unrounded_below(2.06f)) {
 		debug_message(c, globals::str_diff_2_06);
 		for (const Clamped& k : clamped_2_06)
 			set(k.record, k.field, call_at(c, depth, civ3_clamp_int, {static_cast<uint32_t>(k.value), 0, 100}));
@@ -126,12 +123,12 @@ void civ3::biq::read_difficulties(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 		for (uint32_t k = 0; k < 6; ++k) wr32(c, level(k) + 0x64, static_cast<uint32_t>(barbarians[k]));
 		for (uint32_t k = 0; k < 6; ++k) wr32(c, level(k) + 0x68, static_cast<uint32_t>(cost[k]));
 	}
-	if (version.below(eax, 2.07f)) {
+	if (version.below(2.07f)) {
 		debug_message(c, globals::str_diff_2_07);
 		constexpr int32_t optimal[6] = {100, 94, 88, 81, 75, 69};
 		for (uint32_t k = 0; k < 6; ++k) wr32(c, level(k) + 0x6c, static_cast<uint32_t>(optimal[k]));
 	}
-	if (version.below(eax, 3.06f)) {
+	if (version.below(3.06f)) {
 		debug_message(c, globals::str_diff_3_06);
 		for (uint32_t k = 0; k < 6; ++k) wr32(c, level(k) + 0x70, 110 + 10 * k);
 	}
@@ -148,8 +145,7 @@ void civ3::biq::read_espionage(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	method_at(c, depth, civ3_scenario_resize_espionage, s.addr, {count});
 	for (int32_t i = 0; i < s.espionage_count(); ++i)
 		method_at(c, depth, civ3_biq_espionage_read, s.espionage()[static_cast<uint32_t>(i)].addr, {f});
-	uint32_t eax = 0;
-	if (Version(c, s).unrounded_below(eax, 2.10f)) {
+	if (Version(s).unrounded_below(2.10f)) {
 		debug_message(c, globals::str_espn_2_10);
 		constexpr int32_t costs[9] = {20, 10, 10, 1, 60, 10, 100, 10, 80};
 		for (uint32_t k = 0; k < 9; ++k)
@@ -187,10 +183,8 @@ void civ3::biq::read_rules(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	const Rules r = s.rules();
 	method_at(c, depth, civ3_biq_rules_reset, r.addr);
 	method_at(c, depth, civ3_biq_rules_read, r.addr, {f});
-	uint32_t eax = 0;
-	Version version(c, s);
-	version.keep(c.esp + 4);
-	if (version.unrounded_below(eax, 2.09f)) {
+	const Version version(s);
+	if (version.unrounded_below(2.09f)) {
 		debug_message(c, globals::str_rule_2_09);
 		r.future_tech_cost() = 400;
 		r.min_research_turns() = 4;
@@ -198,7 +192,7 @@ void civ3::biq::read_rules(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 		r.golden_age_turns() = 20;
 		r.border_factor() = 10;
 	}
-	if (version.below(eax, 12.05f)) {
+	if (version.below(12.05f)) {
 		debug_message(c, globals::str_rule_12_05);
 		r.upgrade_cost() = 4;
 	}
@@ -248,8 +242,7 @@ void civ3::biq::read_worker_jobs(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 		method_at(c, depth, civ3_scenario_resize_worker_jobs, s.addr, {WorkerJob::count});
 	for (int32_t i = 0; i < static_cast<int32_t>(count); ++i)
 		method_at(c, depth, civ3_biq_worker_job_read, s.worker_jobs()[static_cast<uint32_t>(i)].addr, {f});
-	uint32_t eax = 0;
-	if (Version(c, s).unrounded_below(eax, 11.15f)) {
+	if (Version(s).unrounded_below(11.15f)) {
 		debug_message(c, globals::str_tfrm_11_15);
 		if (count == static_cast<uint32_t>(WorkerJob::count_before_11_15)) {
 			add_job(c, s, WorkerJob::airfield, globals::str_tfrm_airfield, 58);
@@ -268,8 +261,7 @@ void civ3::biq::read_units(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	method_at(c, depth, civ3_scenario_resize_units, s.addr, {count});
 	for (int32_t i = 0; i < s.unit_count(); ++i)
 		method_at(c, depth, civ3_biq_unit_read, s.units()[static_cast<uint32_t>(i)].addr, {f});
-	uint32_t eax = 0;
-	if (Version(c, s).unrounded_below(eax, 11.07f)) {
+	if (Version(s).unrounded_below(11.07f)) {
 		debug_message(c, globals::str_unit_11_07);
 		for (int32_t i = 0; i < s.unit_count(); ++i) {
 			const Unit u = s.units()[static_cast<uint32_t>(i)];

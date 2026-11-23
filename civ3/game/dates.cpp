@@ -59,13 +59,10 @@ uint32_t label(Cpu& c, uint32_t offset) {
 }
 
 // A year's days from the Mayan calendar's start: the year by the year's days
-// (365.25) at the x87's precision, with `days` added, cut by _ftol.
+// (365.25), with `days` added, cut by ftol.
 int32_t days_of(Cpu& c, int32_t year, int32_t days, int32_t day) {
-	rc::fpush(c, static_cast<double>(year));
-	rc::farith(c, 0, rc::ldf32(c.mem, globals::days_per_year), '*', false);
-	rc::farith(c, 0, static_cast<double>(days), '+', false);
-	rc::farith(c, 0, static_cast<double>(day), '+', false);
-	return static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c));
+	return civ3::ftol(static_cast<double>(year) * static_cast<double>(civ3::load<float>(c.mem, globals::days_per_year)) +
+	                  static_cast<double>(days) + static_cast<double>(day));
 }
 
 int32_t clamp(int32_t v, int32_t lo, int32_t hi) { return v <= lo ? lo : v >= hi ? hi : v; }
@@ -73,12 +70,9 @@ int32_t clamp(int32_t v, int32_t lo, int32_t hi) { return v <= lo ? lo : v >= hi
 // The long count of the year (none counting as 1) and of `days` more, into
 // the long count's text.
 void long_count(Cpu& c, int32_t year, int32_t days) {
-	rc::fpush(c, static_cast<double>(days));
-	rc::fpush(c, static_cast<double>(year));
-	rc::farith(c, 0, rc::ldf32(c.mem, globals::days_per_year), '*', false);
-	rc::farith(c, 1, c.fpu.st[c.fpu.top & 7], '+', false);
-	rc::fpop(c);
-	const int32_t d = i32(u32(static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c))) + u32(long_count_start));
+	const double total =
+		static_cast<double>(days) + static_cast<double>(year) * static_cast<double>(civ3::load<float>(c.mem, globals::days_per_year));
+	const int32_t d = i32(u32(civ3::ftol(total)) + u32(long_count_start));
 	const int32_t r1 = d % baktun, r2 = r1 % katun, r3 = r2 % tun;
 	civ3::crt::format(c, globals::date_long_count_text, globals::str_date_long_count,
 		static_cast<int32_t>(u32(d / baktun)),

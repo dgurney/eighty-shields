@@ -169,7 +169,6 @@ void wonder_splash_draw(rc::Cpu& c, Form self) {
 	else
 		call_method(c, civ3_sprite_draw_tinted, rc::rd32(c.mem, f + Splash::picture),
 		            {surface, left, top, rc::rd32(c.mem, f + Splash::fade), 0, 0});
-	rc::fcom(c, static_cast<double>(Field<float>(c.mem, f + Splash::fade).get()), 1.0);
 	if (Field<float>(c.mem, f + Splash::fade).get() >= 1.0f) {
 		rc::wr32(c.mem, f + Splash::fade, 0x3f800000);
 		rc::wr8(c.mem, f + Splash::done, 1);
@@ -184,7 +183,7 @@ void wonder_splash_draw(rc::Cpu& c, Form self) {
 	uint32_t level = 0;
 	if (!rc::rd8(c.mem, f + Splash::done)) {
 		const double fade = static_cast<double>(Field<float>(c.mem, f + Splash::fade).get());
-		level = static_cast<uint32_t>(rc::fist_trunc<int64_t>(c, 255.0 - fade * 255.0)) & 0xff;
+		level = static_cast<uint32_t>(civ3::ftol(255.0 - fade * 255.0)) & 0xff;
 	}
 	const uint32_t five = level >> 3;
 	const uint32_t color = black | five << 10 | five << 5 | five;

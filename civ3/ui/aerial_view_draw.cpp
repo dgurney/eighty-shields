@@ -612,32 +612,27 @@ void aerial_view_plan_roads(rc::Cpu& c, AerialView self) {
 }
 
 
-uint8_t aerial_view_lot_drawn(rc::Cpu& c, AerialView self, int32_t row, int32_t column, uint32_t chance_bits) {
+uint8_t aerial_view_lot_drawn(rc::Cpu&, AerialView self, int32_t row, int32_t column, uint32_t chance_bits) {
 	const float chance = std::bit_cast<float>(chance_bits);
-	// The original's x87 arithmetic, operation by operation: its column
-	// as a float (which it keeps in its row's slot).
+	// Column rounded to float as the original stores it in its row's slot.
 	const double left = static_cast<float>(column);
-	rc::fcom(c, chance, 2.0);
 	if (chance == 2.0f) return 1;
 	// How fast the chance falls off away from the plan's middle (row 9,
 	// column 7), by its size.
 	const double falloff = self.layout() == 0 ? double{0.33f} : (self.layout() == 1 || self.layout() == 2) ? double{0.12f}
 	                                                                                                        : double{chance};
-	const auto distance = [&](double place, double middle) {
-		rc::fpush(c, rc::fop(c, place, middle, '-'));
+	const auto distance = [](double place, double middle) {
 		// Its absolute value as the original's cdq, xor and sub give it.
-		const auto v = static_cast<uint32_t>(direct<crt::_ftol>(c));
+		const auto v = static_cast<uint32_t>(civ3::ftol(place - middle));
 		const uint32_t sign = v >> 31 ? ~0u : 0u;
 		return s32((v ^ sign) - sign);
 	};
 	const int32_t across = distance(left, 7.0);
 	const int32_t down = distance(row, 9.0);
-	const double steps = rc::fop(c, across, down, '+');
-	const double weight = rc::fop(c, 1.0, rc::fop(c, steps, falloff, '*'), '-');
-	rc::fcom(c, weight, 0.0);
-	const double boost = weight > 0.0 || std::isnan(weight) ? rc::fop(c, 1.0, weight, '/') : 0.0;
-	const double value = rc::fop(c, rc::fop(c, chance, boost, '*'), 10.0, '*');
-	rc::fcom(c, value, 9.0);
+	const double steps = static_cast<double>(across) + static_cast<double>(down);
+	const double weight = 1.0 - steps * falloff;
+	const double boost = weight > 0.0 || std::isnan(weight) ? 1.0 / weight : 0.0;
+	const double value = (static_cast<double>(chance) * boost) * 10.0;
 	return value > 9.0 ? 1 : 0;
 }
 

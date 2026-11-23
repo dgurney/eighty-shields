@@ -114,16 +114,9 @@ template <class Fn> void each_held_tile(rc::Cpu& c, Fn fn) {
 
 int32_t territory(rc::Cpu& c, uint32_t tile) { return static_cast<uint8_t>(call_virtual(c, tile, 0x98)); }
 
-// The original's comparisons, whose condition codes it leaves in the status
-// word as it finds them.
-bool above(rc::Cpu& c, double a, double b) {
-	rc::fcom(c, a, b);
-	return a > b;
-}
-bool below(rc::Cpu& c, double a, double b) {
-	rc::fcom(c, a, b);
-	return a < b;
-}
+// Plain double compares: false for NaN, matching the original's fcom checks.
+bool above(rc::Cpu&, double a, double b) { return a > b; }
+bool below(rc::Cpu&, double a, double b) { return a < b; }
 
 double at_most_99(rc::Cpu& c, float v) { return below(c, v, 99.0) ? static_cast<double>(v) : 99.0; }
 
@@ -420,8 +413,7 @@ void demographics_draw_statistics(rc::Cpu& c, D self) {
 		rc::wr8(c.mem, temp, 0);
 		if (rows[k].dollars) append(label(D::dollars));
 		if (rows[k].space_after_dollars) append_space();
-		rc::fpush(c, static_cast<double>(self.values()[k].get()));
-		crt::write_decimal(c, end_of_temp(), static_cast<int32_t>(direct<crt::_ftol>(c)));
+		crt::write_decimal(c, end_of_temp(), civ3::ftol(static_cast<double>(self.values()[k].get())));
 		if (rows[k].unit) {
 			append_space();
 			append(label(rows[k].unit));

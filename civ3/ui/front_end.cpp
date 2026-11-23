@@ -715,10 +715,10 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 		const double main = static_cast<double>(prefs_int(globals::str_main_volume, 0x7f)) * (1.0 / 127.0);
 		const int32_t music = prefs_int(globals::str_music_volume, 0x7f);
 		method_at(c, depth, civ3_sound_mixer_set_volume, globals::sound_wave_manager,
-		          {0, u32(static_cast<int32_t>(rc::fist_trunc<int64_t>(c, static_cast<double>(music) * main)))});
+		          {0, u32(civ3::ftol(static_cast<double>(music) * main))});
 		const int32_t effects = prefs_int(globals::str_sfx_volume, 0x7f);
 		method_at(c, depth, civ3_sound_mixer_set_volume, globals::sound_wave_manager,
-		          {1, u32(static_cast<int32_t>(rc::fist_trunc<int64_t>(c, static_cast<double>(effects) * main)))});
+		          {1, u32(civ3::ftol(static_cast<double>(effects) * main))});
 	};
 	const auto playing = [&](uint32_t sound) { return method_at(c, depth, civ3_sound_is_playing, sound) != 0; };
 	const auto fade = [&](uint32_t sound, uint32_t ms) { method_at(c, depth, civ3_sound_fade_out, sound, {ms}); };

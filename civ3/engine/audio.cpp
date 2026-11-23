@@ -45,9 +45,9 @@ void unlink(rc::Cpu& c, const SoundProxy& sound, bool clear_owned) {
 	sound.flags() &= clear_owned ? ~0x202u : ~2u;
 }
 uint32_t scaled_volume(rc::Cpu& c, uint32_t volume, uint32_t channel) {
-	const double fraction = rc::fop(c, static_cast<double>(static_cast<int32_t>(volume)), 1.0 / 127.0, '*');
+	const double fraction = static_cast<double>(static_cast<int32_t>(volume)) * (1.0 / 127.0);
 	const uint32_t channel_volume = SoundDevice(c, g::sound_wave_manager).channel(channel).volume();
-	return static_cast<uint32_t>(rc::fist_trunc<int64_t>(c, rc::fop(c, fraction, static_cast<double>(channel_volume), '*')));
+	return static_cast<uint32_t>(civ3::ftol(fraction * static_cast<double>(channel_volume)));
 }
 void apply_volume(rc::Cpu& c, const SoundProxy& sound) {
 	if (call_virtual(c, sound.addr, 0x78) == 8) {

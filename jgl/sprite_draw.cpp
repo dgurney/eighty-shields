@@ -184,7 +184,7 @@ uint32_t draw_8_to_16_with(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x
 		return no_palette;
 	}
 	const blit::Scale scale(c);
-	const blit::Ratios ratios(c, scale);
+	const blit::Ratios ratios(scale);
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch().get());
 	const uint32_t to_pitch = virtual_call(c, surface.addr, surface_slot::pitch);
 	// The table of the surface's format, which is RGB555 (SurfaceFormat).
@@ -231,33 +231,14 @@ namespace {
 // 0x1006843c).
 constexpr double thirty_second = 0.03125;
 
-// fld a; fcomp b, on the guest's x87.
-void fld_fcomp(rc::Cpu& c, double a, double b) {
-	rc::fpush(c, a);
-	rc::fcom(c, FST(0), b);
-	rc::fpop(c);
-}
-
 // The sixteenth nearest the level, from 0 (nothing drawn) to 15, as the
-// original finds it on the x87: in a tree of tests against the edges, each
-// made as a sixteenth plus or minus 1/32, whose ties go to the even sixteenth.
+// original finds it: in a tree of tests against the edges, each made as a
+// sixteenth plus or minus 1/32, whose ties go to the even sixteenth.
 // A NaN takes 8, and anything above 15/16 takes 15.
-uint32_t sixteenths_of(rc::Cpu& c, double level) {
-	// fld level; fld 1/32; fadd or fsubr `sixteenth`; fcompp: how the level
-	// and that edge order, unordered for a NaN.
-	const auto versus = [&](double sixteenth, char op) {
-		rc::fpush(c, level);
-		rc::fpush(c, thirty_second);
-		rc::farith(c, 0, sixteenth, op, op == '-');
-		const double edge = FST(0);
-		rc::fcom(c, edge, FST(1));
-		rc::fpop(c);
-		rc::fpop(c);
-		return level <=> edge;
-	};
-	// Whether the level is above k/16 + 1/32, or below k/16 - 1/32.
-	const auto above = [&](uint32_t k) { return versus(k / 16.0, '+') > 0; };
-	const auto below = [&](uint32_t k) { return versus(k / 16.0, '-') < 0; };
+uint32_t sixteenths_of(double level) {
+	// Whether the level is above k/16 + 1/32, or below k/16 - 1/32 (both false for NaN).
+	const auto above = [&](uint32_t k) { return level > k / 16.0 + thirty_second; };
+	const auto below = [&](uint32_t k) { return level < k / 16.0 - thirty_second; };
 	if (!above(8)) {
 		if (!below(8)) return 8;
 		if (above(4)) {
@@ -267,7 +248,6 @@ uint32_t sixteenths_of(rc::Cpu& c, double level) {
 		if (!below(4)) return 4;
 		if (above(2)) return 3;
 		if (!below(2)) return 2;
-		fld_fcomp(c, level, thirty_second);
 		return level > thirty_second ? 1 : 0;
 	}
 	if (!above(12)) {
@@ -276,13 +256,6 @@ uint32_t sixteenths_of(rc::Cpu& c, double level) {
 		return below(10) ? 9 : 10;
 	}
 	if (!above(14)) return below(14) ? 13 : 14;
-	// fld 100; fsub 1/32; fcomp level: the original draws the sprite whole
-	// (slot 0x44) where the level is above that, which the test against 1
-	// before has ruled out.
-	rc::fpush(c, 100.0);
-	rc::farith(c, 0, thirty_second, '-', false);
-	rc::fcom(c, FST(0), level);
-	rc::fpop(c);
 	return 15;
 }
 
@@ -318,15 +291,10 @@ uint32_t draw_translucent(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x,
 	const int32_t onto = SurfaceFormat(c, virtual_call(c, surface.addr, surface_slot::format)).bits();
 	if (onto == 8) return done(ok);
 	if (onto != 16) return done(bad_bits);
-	// The level as fld loads it.
-	uint8_t bytes[4];
-	rc::wr32(bytes, 0, level_bits);
-	const double level = rc::ldf32(bytes, 0);
-	fld_fcomp(c, level, 0.0);
-	if (level < 0) return done(bad_level);
-	fld_fcomp(c, level, 1.0);
-	if (level > 1) return done(bad_level);
-	const uint32_t k = sixteenths_of(c, level);
+	const double level = static_cast<double>(std::bit_cast<float>(level_bits));
+	if (level < 0.0) return done(bad_level);
+	if (level > 1.0) return done(bad_level);
+	const uint32_t k = sixteenths_of(level);
 	if (k == 0) return done(ok);
 	// The original's RGB565 kernels are left out, as every surface is RGB555
 	// (SurfaceFormat).

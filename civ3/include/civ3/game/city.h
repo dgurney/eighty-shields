@@ -599,6 +599,8 @@ int32_t count_citizens_of_race(rc::Cpu& c, City city, int32_t race);
 int32_t specialists_of(rc::Cpu& c, City city, int32_t worker_type);
 int32_t citizens_in_mood(rc::Cpu& c, City city, int32_t mood);
 int32_t idle_workers(rc::Cpu& c, City city);
+// Its citizens of its owner's race over all of them, 1 for none.
+double nationals_share(rc::Cpu& c, City city);
 // The citizen that works the city's tile `tile` (an index of its 21), one
 // of its workers that are no specialists, or none.
 Citizen worker_of_tile(rc::Cpu& c, City city, uint32_t tile);
@@ -923,6 +925,7 @@ CIV3_NATIVE(thiscall, civ3::cities::can_conduct_espionage, city_can_conduct_espi
 CIV3_NATIVE(thiscall, civ3::cities::specialists_of, city_specialists_of);
 CIV3_NATIVE(thiscall, civ3::cities::citizens_in_mood, city_citizens_in_mood);
 CIV3_NATIVE(thiscall, civ3::cities::idle_workers, city_idle_workers);
+CIV3_NATIVE(thiscall, civ3::cities::nationals_share, city_nationals_share);
 CIV3_NATIVE(thiscall, civ3::cities::worker_of_tile, city_worker_of_tile);
 CIV3_NATIVE(thiscall, civ3::citizens::is_specialist, citizen_is_specialist);
 CIV3_NATIVE(thiscall, civ3::citizens::update_resistance, citizen_update_resistance);

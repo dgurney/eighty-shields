@@ -301,16 +301,11 @@ void era_splash_draw(rc::Cpu& c, EraSplash self) {
 		method_at(c, depth, civ3_sprite_draw_direct, self.picture(), {surface, 0xf, 0xf, 0});
 	if (self.faded() != 1 && self.picture() && self.next_picture()) {
 		method_at(c, depth, civ3_sprite_draw, self.picture(), {surface, 0xf, 0xf, 0});
-		// The next picture's share, 1 less the era's, held to its bounds, in
-		// the original's x87 order.
-		double share = rc::fop(c, 1.0, static_cast<double>(self.alpha().get()), '-');
-		rc::fcom(c, share_most, share);
+		// The next picture's share, 1 less the era's, held to its bounds.
+		double share = 1.0 - static_cast<double>(self.alpha().get());
 		if (!(share_most < share)) {
-			rc::fcom(c, share, fade_end);
 			if (share <= fade_end || std::isnan(share)) share = fade_end;
-			else rc::fcom(c, share_most, share);
 		} else {
-			rc::fcom(c, share_most, share);
 			share = share_most;
 		}
 		const float tint = static_cast<float>(share);
@@ -348,9 +343,8 @@ uint32_t era_splash_tick(rc::Cpu& c, EraSplash self) {
 	civ3::direct_at<civ3::net::poll>(c, depth);
 	if (civ3::platform_at<platform::timer::milliseconds>(c, depth) - self.opened() <= EraSplash::hold_ms || self.faded() == 1) return 1;
 	if (civ3::platform_at<platform::timer::milliseconds>(c, depth) - self.last_step() <= EraSplash::step_ms) return 1;
-	const double alpha = rc::fop(c, static_cast<double>(self.alpha().get()), fade_step, '-');
+	const double alpha = static_cast<double>(self.alpha().get()) - fade_step;
 	self.alpha() = static_cast<float>(alpha);
-	rc::fcom(c, alpha, fade_end);
 	if (alpha == fade_end) {
 		self.alpha() = 1.0f;
 		self.faded() = self.faded() + 1;

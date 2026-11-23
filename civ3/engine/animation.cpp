@@ -120,12 +120,12 @@ CIV3_THISCALL(unit_type_art_has, 1) {
 	c.ecx = A(0);
 	return (table & ~0xffu) | (rc::rd32(c.mem, table + 4 * A(0)) != 0 ? 1u : 0u);
 }
-CIV3_THISCALL(unit_type_art_frame_length, 1) {
-	const civ3::UnitTypeArt info(c, c.ecx);
-	c.ecx = A(0);
-	rc::fpush(c, rc::ldf32(c.mem, info.frame_lengths().array().get() + 4 * A(0)));
-	return info.frame_lengths().array().get();
+namespace civ3::animations {
+double art_frame_length(rc::Cpu& c, UnitTypeArt info, int32_t kind) {
+	return static_cast<double>(civ3::load<float>(c.mem, info.frame_lengths().array().get() + 4 * static_cast<uint32_t>(kind)));
 }
+} // namespace civ3::animations
+CIV3_ADAPTER(unit_type_art_frame_length, civ3::animations::art_frame_length);
 namespace {
 uint32_t centre(rc::Cpu& c, uint32_t axis) {
 	const civ3::UnitTypeArt info(c, c.ecx);

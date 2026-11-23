@@ -353,8 +353,7 @@ struct Resources {
 		if (n == 0) return k;
 		int32_t least = 1;
 		if (n < 4) {
-			rc::fpush(c, rc::fprec(c, static_cast<double>(k) * (n < 2 ? 0.5 : 0.75)));
-			k = static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));
+			k = civ3::ftol(static_cast<double>(k) * (n < 2 ? 0.5 : 0.75));
 		} else {
 			least = 2;
 		}

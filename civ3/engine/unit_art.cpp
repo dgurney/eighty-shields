@@ -504,10 +504,11 @@ CIV3_THISCALL(unit_refresh_art, 1) {
 // art, each stepped by its slot 4 (animation_update).
 CIV3_THISCALL(animations_step, 4) {
 	const civ3::UnitArt units(c, c.ecx);
-	const double seconds = std::bit_cast<float>(A(0));
-	rc::fcom(c, seconds, rc::ldf32(c.mem, civ3::globals::float_half));
+	const double seconds = static_cast<double>(std::bit_cast<float>(A(0)));
+	const double half = static_cast<double>(civ3::load<float>(c.mem, civ3::globals::float_half));
 	const uint32_t step_at = units.addr + offsetof(civ3::UnitArtLayout, step);
-	rc::wr32(c.mem, step_at, (c.fpu.sw & 0x4100) ? A(0) : rc::rd32(c.mem, units.addr + offsetof(civ3::UnitArtLayout, default_step)));
+	// fcom sets C0|C3 for <= or unordered (NaN), keeping A(0).
+	rc::wr32(c.mem, step_at, !(seconds > half) ? A(0) : rc::rd32(c.mem, units.addr + offsetof(civ3::UnitArtLayout, default_step)));
 	const auto step = [&] { return rc::rd32(c.mem, step_at); };
 	civ3::call_virtual(c, civ3::the_animator(c).marker().addr, 4, {step()});
 	const uint32_t list = A(1);
@@ -810,10 +811,8 @@ CIV3_THISCALL(unit_type_art_read_ini, 2) {
 			if (!frames) civ3::divide_error(c, "unit_type_art_read_ini");
 			ms = header.direction_ms() / frames;
 		}
-		rc::fpush(c, static_cast<double>(ms));
-		rc::farith(c, 0, rc::ldf32(c.mem, civ3::globals::float_0_001), '*', false);
-		const float length = static_cast<float>(FST(0));
-		rc::fpop(c);
+		const float length =
+		    static_cast<float>(static_cast<double>(ms) * static_cast<double>(civ3::load<float>(c.mem, civ3::globals::float_0_001)));
 		push(c, art.frame_lengths(), std::bit_cast<uint32_t>(length), depth);
 	}
 	section(civ3::globals::str_ini_sound_effects);

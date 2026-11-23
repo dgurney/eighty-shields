@@ -338,11 +338,8 @@ void civ3::biq::read_terrains(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 		// A count above 14 runs past the array, as the original's does.
 		for (int32_t i = 0; i < count; ++i) read(static_cast<uint32_t>(i));
 	}
-	// The version, as a float in the stream's argument slot.
-	Version version(c, s);
-	version.keep(c.esp + 4);
-	uint32_t eax = 0;
-	if (version.unrounded_at_most(eax, 12.03f)) {
+	const Version version(s);
+	if (version.unrounded_at_most(12.03f)) {
 		const auto disease = [&](uint32_t index, bool cured) {
 			method_at(c, depth, civ3_terrain_set_causes_disease, terrain(index).addr, {1});
 			method_at(c, depth, civ3_terrain_set_disease_strength, terrain(index).addr,
@@ -353,7 +350,7 @@ void civ3::biq::read_terrains(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 		disease(Terrain::jungle, false);
 		disease(Terrain::flood_plain, true);
 	}
-	if (version.below(eax, 12.0f)) {
+	if (version.below(12.0f)) {
 		const Terrain first = terrain(0);
 		method_at(c, depth, civ3_terrain_share_resource_count, terrain(Terrain::marsh).addr, {first.addr});
 		method_at(c, depth, civ3_terrain_share_resource_count, terrain(Terrain::volcano).addr, {first.addr});
@@ -379,26 +376,26 @@ void civ3::biq::read_terrains(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 		volcano.name() = ptr(c, globals::str_volcano);
 		marsh.name() = ptr(c, globals::str_marsh);
 	}
-	if (version.below(eax, 12.02f)) {
+	if (version.below(12.02f)) {
 		for (uint32_t i = 0; i < Terrain::count; ++i)
 			method_at(c, depth, civ3_terrain_default_landmark, terrain(i).addr, {i});
 	}
 	const auto note = [&](uint32_t text) { civ3::platform_at<platform::process::debug_output>(c, depth, text); };
-	if (version.below(eax, 3.09f)) {
+	if (version.below(3.09f)) {
 		note(globals::str_terr_v3_09);
 		for (const uint32_t i : {Terrain::mountains, Terrain::coast, Terrain::sea, Terrain::ocean})
 			terrain(i).allow_cities() = 0;
 	}
-	if (version.below(eax, 3.13f)) {
+	if (version.below(3.13f)) {
 		note(globals::str_terr_v3_13);
 		for (const uint32_t i : {Terrain::coast, Terrain::sea, Terrain::ocean}) terrain(i).allow_colonies() = 0;
 	}
-	if (version.below(eax, 11.10f)) {
+	if (version.below(11.10f)) {
 		note(globals::str_terr_v11_10);
 		terrain(Terrain::mountains).impassable_by_wheeled() = 1;
 		terrain(Terrain::jungle).impassable_by_wheeled() = 1;
 	}
-	if (version.below(eax, 11.12f)) {
+	if (version.below(11.12f)) {
 		note(globals::str_terr_v11_12);
 		for (const uint32_t i : {Terrain::coast, Terrain::sea, Terrain::ocean}) {
 			const Terrain t = terrain(i);

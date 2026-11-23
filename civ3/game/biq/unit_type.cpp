@@ -349,27 +349,24 @@ void civ3::biq::read_unit_types(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 	direct_at<crt::fread>(c, depth, tag, 4u, 1u, stream);
 	direct_at<crt::fread>(c, depth, count, 4u, 1u, stream);
 	method_at(c, depth, civ3_unit_types_resize, s.addr, {rc::rd32(c.mem, count)});
-	// The version, as a float in the stream's argument slot.
-	Version version(c, s);
-	version.store(c.esp + 4);
+	const Version version(s);
 	s.base_unit_type_count() = 0;
 	for (int32_t i = 0; i < s.unit_type_count(); ++i) {
 		const UnitType t = s.unit_types()[static_cast<uint32_t>(i)];
 		method_at(c, depth, civ3_unit_type_read, t.addr, {stream.addr, version.bits()});
 		if (s.unit_types()[static_cast<uint32_t>(i)].base_type() == -1) ++s.base_unit_type_count();
 	}
-	uint32_t eax = 0;
 	const auto each = [&](auto&& fn) {
 		for (int32_t i = 0; i < s.unit_type_count(); ++i) fn(s.unit_types()[static_cast<uint32_t>(i)]);
 	};
 	const auto note = [&](uint32_t text) {
 		civ3::platform_at<platform::process::debug_output>(c, depth, text);
 	};
-	if (version.below(eax, 10.0f)) {
+	if (version.below(10.0f)) {
 		note(globals::str_prto_translating);
 		each([&](const UnitType& t) { method_at(c, depth, civ3_unit_type_upgrade_actions, t.addr); });
 	}
-	if (version.below(eax, 2.11f)) {
+	if (version.below(2.11f)) {
 		note(globals::str_prto_v2_11);
 		each([&](const UnitType& t) {
 			const ActionWords a = t.actions();
@@ -396,7 +393,7 @@ void civ3::biq::read_unit_types(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 	const auto immobile = [&](const UnitType& t) {
 		return direct_at<unit_type::has_ability>(c, depth, t, int32_t{UnitType::immobile});
 	};
-	if (version.below(eax, 11.0f)) {
+	if (version.below(11.0f)) {
 		note(globals::str_prto_v11_00);
 		each([&](const UnitType& t) {
 			const ActionWords a = t.actions();
@@ -412,17 +409,17 @@ void civ3::biq::read_unit_types(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 				a[UnitType::actions_mix] |= 0x8000;
 		});
 	}
-	if (version.below(eax, 11.01f)) {
+	if (version.below(11.01f)) {
 		note(globals::str_prto_v11_01);
 		each([&](const UnitType& t) {
 			if (!immobile(t)) t.actions()[UnitType::orders] |= 0x20;
 		});
 	}
-	if (version.below(eax, 11.03f)) {
+	if (version.below(11.03f)) {
 		note(globals::str_prto_v11_03);
 		each([&](const UnitType& t) { t.actions()[UnitType::actions_mix] |= 0x10000; });
 	}
-	if (version.below(eax, 11.05f)) {
+	if (version.below(11.05f)) {
 		note(globals::str_prto_v11_05);
 		each([&](const UnitType& t) {
 			if (t.bombard_strength() > 0) t.bombard_effects() = 1;

@@ -127,13 +127,8 @@ uint32_t pixel(uint32_t r, uint32_t g, uint32_t b) {
 	return 0x80000000u | (r >> 3) << 10 | (g >> 3) << 5 | b >> 3;
 }
 
-// Whether the float at `at` is above 0, by the x87's compare, whose condition
-// codes the original leaves behind.
-bool above_zero(rc::Cpu& c, uint32_t at) {
-	const double v = static_cast<double>(Field<float>(c.mem, at).get());
-	rc::fcom(c, v, 0.0);
-	return v > 0.0;
-}
+// Whether the float at `at` is above 0 (false for NaN).
+bool above_zero(rc::Cpu& c, uint32_t at) { return static_cast<double>(Field<float>(c.mem, at).get()) > 0.0; }
 
 uint32_t label(rc::Cpu& c, uint32_t at) {
 	return call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + at)});
@@ -205,7 +200,6 @@ void spaceship_screen_animate(rc::Cpu& c, Form self) {
 		const uint32_t lit_r = ready ? 0xe8 : 0x44, lit_g = ready ? 0x65 : 0x8c, lit_b = ready ? 0x22 : 0xcb;
 		const float progress = Field<float>(c.mem, f + Ship::progress + 4 * k).get();
 		rc::wr32(c.mem, alpha, rc::rd32(c.mem, f + Ship::progress + 4 * k));
-		rc::fcom(c, static_cast<double>(progress), 0.5);
 		// The glow on top of it: to full under the mouse.
 		float glow = static_cast<float>(static_cast<double>(progress) > 0.5 ? 1.0 - static_cast<double>(progress) : 0.5);
 		const auto add_glow = [&] {
@@ -217,10 +211,9 @@ void spaceship_screen_animate(rc::Cpu& c, Form self) {
 			rc::wr32(c.mem, color, pixel(u32(r) + lit_r, u32(g) + lit_g, u32(b) + lit_b));
 		};
 		const auto blend = [&](double share) {
-			// Blue, green and red in that order, as the x87's truncations are.
-			const uint32_t mix_b = lit_b + static_cast<uint32_t>(rc::fist_trunc<int64_t>(c, static_cast<double>(b) * share));
-			const uint32_t mix_g = lit_g + static_cast<uint32_t>(rc::fist_trunc<int64_t>(c, static_cast<double>(g) * share));
-			const uint32_t mix_r = lit_r + static_cast<uint32_t>(rc::fist_trunc<int64_t>(c, static_cast<double>(r) * share));
+			const uint32_t mix_b = lit_b + static_cast<uint32_t>(civ3::ftol(static_cast<double>(b) * share));
+			const uint32_t mix_g = lit_g + static_cast<uint32_t>(civ3::ftol(static_cast<double>(g) * share));
+			const uint32_t mix_r = lit_r + static_cast<uint32_t>(civ3::ftol(static_cast<double>(r) * share));
 			const uint32_t mixed = pixel(mix_r, mix_g, mix_b);
 			add_glow();
 			rc::wr32(c.mem, color, mixed);
@@ -374,9 +367,8 @@ void spaceship_screen_draw(rc::Cpu& c, Form self) {
 				}
 				// The bar from its right end, 140 wide when whole.
 				const float share = Field<float>(c.mem, progress).get();
-				rc::fcom(c, static_cast<double>(share), 1.0);
 				const double whole = static_cast<double>(share) < 1.0 ? static_cast<double>(share) : 1.0;
-				const int32_t start = x - static_cast<int32_t>(rc::fist_trunc<int64_t>(c, whole * -140.0)) + 1;
+				const int32_t start = x - civ3::ftol(whole * -140.0) + 1;
 				fill(start, y + 3, x - start + 0x8d, 6, 0x800018c8);
 				draw_left(c, surface, globals::temp_str, x + 0x9b, y);
 			}

@@ -51,18 +51,6 @@ int32_t centred(int32_t screen, int32_t art) { return screen / 2 - art / 2; }
 
 void temp_clear(rc::Cpu& c) { rc::wr8(c.mem, temp, 0); }
 
-// floor (0x0064bf08, the C runtime's), whose finite arguments here (sums of
-// scores and the graph's places) the host's gives; the result on the x87's
-// stack and the condition codes of the original's last compare, of the
-// result with the argument (C0 below it, C3 equal).
-void push_floor(rc::Cpu& c, double x) {
-	const double f = std::floor(x);
-	rc::fpush(c, f);
-	rc::fcom(c, f, x);
-}
-// The result truncated to an int (_ftol, which pops it).
-int32_t pop_int(rc::Cpu& c, uint32_t depth) { return static_cast<int32_t>(direct_at<crt::_ftol>(c, depth)); }
-
 // Whether Shift is down: GetAsyncKeyState's answer's high byte.
 bool shift_down(rc::Cpu& c, uint32_t depth) {
 	return (civ3::platform_at<platform::input::asynchronous_key_state>(c, depth, vk_shift) >> 8 & 0xff) != 0;
@@ -149,10 +137,9 @@ float to_float(double v) { return static_cast<float>(v); }
 
 } // namespace
 
-int32_t histograph_compare(rc::Cpu& c, HistographRank a, HistographRank b) {
+int32_t histograph_compare(rc::Cpu&, HistographRank a, HistographRank b) {
 	// The larger value first; equal (or unordered) ones as they are.
-	const double x = rc::ldf32(c.mem, a.value().addr), y = rc::ldf32(c.mem, b.value().addr);
-	rc::fcom(c, x, y);
+	const double x = static_cast<double>(a.value().get()), y = static_cast<double>(b.value().get());
 	if (x > y) return -1;
 	return x < y ? 1 : 0;
 }
@@ -171,26 +158,25 @@ void histograph_draw_row(rc::Cpu& c, VictoryStatus self, int32_t x, int32_t y, i
 	const auto add = [&](HistoryTurn t, double w) {
 		for (int32_t k = 0; k < t.count(); ++k) {
 			double v;
-			if (counted(t.players()[u32(k)]) && page_value(self, t, k, v)) total = to_float(rc::fop(c, v, total, '+'));
+			if (counted(t.players()[u32(k)]) && page_value(self, t, k, v)) total = to_float(v + static_cast<double>(total));
 		}
 		for (int32_t k = 0; k < t.count(); ++k) {
 			if (!counted(t.players()[u32(k)])) continue;
-			rc::fcom(c, total, 0.0);
 			double share;
 			if (total == 0.0f) {
-				share = rc::fop(c, w, static_cast<double>(t.count()), '/');
+				share = w / static_cast<double>(t.count());
 			} else {
 				// Only the histograph's pages add to the sum, so the value
 				// is one of theirs.
 				double v = 0;
 				page_value(self, t, k, v);
-				share = rc::fop(c, rc::fop(c, v, total, '/'), w, '*');
+				share = (v / static_cast<double>(total)) * w;
 			}
 			const float s = to_float(share);
 			const int32_t p = t.players()[u32(k)];
-			columns[p] = to_float(rc::fop(c, s, columns[p], '+'));
+			columns[p] = to_float(static_cast<double>(s) + static_cast<double>(columns[p]));
 			if (colours[p] == 0xffffffffu) colours[p] = direct<players::civ_color>(c, player_at(c, p));
-			shares = to_float(rc::fop(c, s, shares, '+'));
+			shares = to_float(static_cast<double>(s) + static_cast<double>(shares));
 		}
 	};
 	add(turn, weight);
@@ -204,14 +190,11 @@ void histograph_draw_row(rc::Cpu& c, VictoryStatus self, int32_t x, int32_t y, i
 	float done = 0;
 	int32_t from = 0;
 	for (uint32_t p = 0; p < 32; ++p) {
-		rc::fcom(c, columns[p], 0.0);
 		if (!(columns[p] > 0.0f)) continue;
-		const double sum = rc::fop(c, done, columns[p], '+');
+		const double sum = static_cast<double>(done) + static_cast<double>(columns[p]);
 		done = to_float(sum);
-		double v = rc::fop(c, sum, shares, '/');
-		v = rc::fop(c, v, static_cast<double>(width), '*');
-		rc::fpush(c, rc::fop(c, v, 0.5, '+'));
-		const int32_t to = pop_int(c, 0);
+		const double v = (sum / static_cast<double>(shares)) * static_cast<double>(width);
+		const int32_t to = civ3::ftol(v + 0.5);
 		method_at(c, 0, civ3_surface_fill, surface.addr, {u32(from + x), u32(y), u32(to - from), 1, colours[p]});
 		from = to;
 	}
@@ -226,7 +209,7 @@ void histograph_draw_graph(rc::Cpu& c, VictoryStatus self, int32_t from, int32_t
 	const Date first_date(c, aligned - 0x140), last_date(c, aligned - 0xd0);
 	const uint32_t own = self.form().surface().addr;
 	// The rows' step through the span: the span over the rows less one.
-	const float step = to_float(rc::fop(c, static_cast<double>(to - from), static_cast<double>(rows - 1), '/'));
+	const float step = to_float(static_cast<double>(to - from) / static_cast<double>(rows - 1));
 	int32_t left = centred(Field<int32_t>(c.mem, globals::screen_width), self.histograph_art().width());
 	int32_t top = centred(Field<int32_t>(c.mem, globals::screen_height), self.histograph_art().height());
 	set_font(c, depth, own, self.graph_font().get());
@@ -266,8 +249,8 @@ void histograph_draw_graph(rc::Cpu& c, VictoryStatus self, int32_t from, int32_t
 	int32_t row_y = top + y;
 	for (int32_t k = 0; k < rows; ++k, ++row_y) {
 		row_turn = t;
-		const float at = to_float(rc::fop(c, rc::fop(c, static_cast<double>(k), step, '*'), origin, '+'));
-		const float next_at = to_float(rc::fop(c, rc::fop(c, static_cast<double>(k + 1), step, '*'), origin, '+'));
+		const float at = to_float(static_cast<double>(k) * static_cast<double>(step) + static_cast<double>(origin));
+		const float next_at = to_float(static_cast<double>(k + 1) * static_cast<double>(step) + static_cast<double>(origin));
 		float weight = 1.0f, next_share = 0.0f;
 		int32_t key;
 		const HistoryTurn next = *t.next();
@@ -277,14 +260,11 @@ void histograph_draw_graph(rc::Cpu& c, VictoryStatus self, int32_t from, int32_t
 			} else {
 				// By turns: the next turn's share the place's fraction, the
 				// turn the last whose turn is not past the next row's.
-				push_floor(c, at);
-				const double fraction = rc::fop(c, at, FST(0), '-');
-				rc::fpop(c);
+				const double fraction = static_cast<double>(at) - std::floor(static_cast<double>(at));
 				next_share = to_float(fraction);
-				weight = to_float(rc::fop(c, 1.0, fraction, '-'));
+				weight = to_float(1.0 - fraction);
 				key = next.turn();
-				rc::fpush(c, next_at);
-				const int32_t last = pop_int(c, depth);
+				const int32_t last = civ3::ftol(next_at);
 				for (HistoryTurn n = *t.next(); n; n = *t.next()) {
 					if (n.turn() > last) break;
 					t = n;
@@ -298,16 +278,12 @@ void histograph_draw_graph(rc::Cpu& c, VictoryStatus self, int32_t from, int32_t
 			// below the next turn's year.
 			key = next.year();
 			const double fraction =
-			    rc::fop(c, rc::fop(c, static_cast<double>(at), static_cast<double>(t.year()), '-'),
-			            static_cast<double>(next.year() - t.year()), '/');
+			    (static_cast<double>(at) - static_cast<double>(t.year())) / static_cast<double>(next.year() - t.year());
 			next_share = to_float(fraction);
-			weight = to_float(rc::fop(c, 1.0, fraction, '-'));
+			weight = to_float(1.0 - fraction);
 			for (HistoryTurn n = *t.next(); n; n = *t.next()) {
-				push_floor(c, next_at);
-				const bool below = FST(0) < static_cast<double>(n.year());
-				rc::fcom(c, FST(0), static_cast<double>(n.year()));
-				rc::fpop(c);
-				if (below) break;
+				// False for NaN (fcom sets C0|C2|C3), advancing as original did.
+				if (std::floor(static_cast<double>(next_at)) < static_cast<double>(n.year())) break;
 				t = n;
 			}
 		}
@@ -320,17 +296,13 @@ void histograph_draw_graph(rc::Cpu& c, VictoryStatus self, int32_t from, int32_t
 			temp_clear(c);
 			int32_t year;
 			if (self.axis() == VictoryStatus::years) {
-				rc::fpush(c, at);
-				year = pop_int(c, depth);
+				year = civ3::ftol(at);
 			} else {
 				// The row's turn's year and its fraction's share of the years
-				// to the next turn (fild, fmul, fild, fadd st,st(1)).
+				// to the next turn.
 				const HistoryTurn r = row_turn, n = *r.next();
-				const double part = n ? rc::fop(c, static_cast<double>(n.year() - r.year()), next_share, '*') : 0.0;
-				rc::fpush(c, part);
-				rc::fpush(c, rc::fop(c, static_cast<double>(r.year()), part, '+'));
-				year = pop_int(c, depth);
-				rc::fpop(c);
+				const double part = n ? static_cast<double>(n.year() - r.year()) * static_cast<double>(next_share) : 0.0;
+				year = civ3::ftol(static_cast<double>(r.year()) + part);
 			}
 			// _itoa of its magnitude (cdq, xor, sub: INT_MIN stays itself).
 			append_decimal(c, year < 0 ? s32(0u - u32(year)) : year);
@@ -375,7 +347,7 @@ void histograph_draw_side(rc::Cpu& c, VictoryStatus self) {
 		for (int32_t p = 1; p < int32_t{Player::count}; ++p) {
 			const Player pl = player_at(c, p);
 			if (in_game(c, pl.id()) && alliance_of(c, depth, pl.race()) == own_alliance)
-				sum = to_float(rc::fop(c, of(pl), sum, '+'));
+				sum = to_float(static_cast<double>(of(pl)) + static_cast<double>(sum));
 		}
 		return sum;
 	};
@@ -387,8 +359,7 @@ void histograph_draw_side(rc::Cpu& c, VictoryStatus self) {
 	if (real_scores(c, depth, self)) {
 		append_decimal(c, turn_score);
 	} else {
-		push_floor(c, rc::fop(c, score, 0.5, '+'));
-		append_decimal(c, pop_int(c, depth));
+		append_decimal(c, civ3::ftol(std::floor(static_cast<double>(score) + 0.5)));
 	}
 	at_y = fitted(c, depth, s, x, at_y, 0x96);
 	set_font(c, depth, s, font(c, depth, 0xe));
@@ -407,8 +378,8 @@ void histograph_draw_side(rc::Cpu& c, VictoryStatus self) {
 		if (real_scores(c, depth, self)) {
 			format_int(c, depth, globals::str_braced_number, factor * Field<int32_t>(c.mem, real.addr) * times);
 		} else {
-			double v = rc::fop(c, static_cast<double>(factor), average, '*');
-			if (times == 2) v = rc::fop(c, v, v, '+');
+			double v = static_cast<double>(factor) * static_cast<double>(average);
+			if (times == 2) v = v + v;
 			format_double(c, depth, globals::str_score_tenths, v);
 		}
 		return fitted(c, depth, s, x, y1, 0x96);
@@ -428,10 +399,9 @@ void histograph_draw_side(rc::Cpu& c, VictoryStatus self) {
 	clear_ranks(c, ranks);
 	int32_t slots[5] = {-1, -1, -1, -1, -1};
 	int32_t count = 0;
-	// An entry's value: its real score with Shift held, else its averaged
-	// one, as the x87 loads it (fild, fld).
+	// An entry's value: its real score with Shift held, else its averaged one.
 	const auto value_of = [&](int32_t p) -> double {
-		if (!real_scores(c, depth, self)) return rc::ldf32(c.mem, player_at(c, p).score().addr);
+		if (!real_scores(c, depth, self)) return static_cast<double>(player_at(c, p).score().get());
 		const gaddr<int32_t> none(0u);
 		return direct_at<score::turn_score>(c, depth, p, none, none, none, none);
 	};
@@ -445,7 +415,7 @@ void histograph_draw_side(rc::Cpu& c, VictoryStatus self) {
 				++count;
 			} else {
 				const Rank r = ranks[u32(slots[a])];
-				r.value() = to_float(rc::fop(c, value_of(p), r.value(), '+'));
+				r.value() = to_float(value_of(p) + static_cast<double>(r.value().get()));
 			}
 			continue;
 		}
@@ -462,8 +432,7 @@ void histograph_draw_side(rc::Cpu& c, VictoryStatus self) {
 		ranked_name(c, depth, s, name);
 		method_at(c, depth, civ3_surface_draw_text, s, {temp, u32(part_x), u32(rank_y), length(c, temp)});
 		temp_clear(c);
-		push_floor(c, rc::fop(c, ranks[u32(self.scroll() + k)].value(), 0.5, '+'));
-		format_int(c, depth, globals::str_number, pop_int(c, depth));
+		format_int(c, depth, globals::str_number, civ3::ftol(std::floor(static_cast<double>(ranks[u32(self.scroll() + k)].value().get()) + 0.5)));
 		rank_y = wrapped_right(c, depth, s, x + 0x82, rank_y, 0x1e);
 	}
 	// What the page's value is.
@@ -503,7 +472,7 @@ void histograph_draw_points_side(rc::Cpu& c, VictoryStatus self) {
 			const int32_t a = alliance_of(c, depth, pl.race());
 			if (a && slots[a] != -1) {
 				const Rank r = ranks[u32(slots[a])];
-				r.value() = to_float(rc::fop(c, static_cast<double>(points), r.value(), '+'));
+				r.value() = to_float(static_cast<double>(points) + static_cast<double>(r.value().get()));
 				continue;
 			}
 			if (a) slots[a] = count;
@@ -522,8 +491,7 @@ void histograph_draw_points_side(rc::Cpu& c, VictoryStatus self) {
 		ranked_name(c, depth, s, name);
 		method_at(c, depth, civ3_surface_draw_text, s, {temp, u32(x + 0xf), u32(rank_y), length(c, temp)});
 		temp_clear(c);
-		rc::fpush(c, ranks[u32(self.scroll() + k)].value());
-		format_int(c, depth, globals::str_number, pop_int(c, depth));
+		format_int(c, depth, globals::str_number, civ3::ftol(static_cast<double>(ranks[u32(self.scroll() + k)].value().get())));
 		rank_y = wrapped_right(c, depth, s, x + 0x82, rank_y, 0x1e);
 	}
 

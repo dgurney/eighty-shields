@@ -117,18 +117,17 @@ namespace civ3::diplomacy {
 
 // The original stores the value as a float in its frame, computes its
 // share apart from the scaling, (1 - portion) * value, and adds the scaled
-// share to it, portion * scaled, on the x87 at the guest's precision; _ftol
-// truncates. The first three ways use the cdecl's third argument's slot for
-// the product they load, which the original writes there too.
+// share to it, portion * scaled, truncated by ftol. The first three ways use
+// the cdecl's third argument's slot for the product they load, which the
+// original writes there too.
 int32_t by_affinity(Cpu& c, int32_t affinity, int32_t value, bool toward) {
 	const float f = static_cast<float>(static_cast<double>(value));
-	const double portion = rc::ldf32(c.mem, globals::flavor_relation_portion);
-	rc::fpush(c, rc::ldf32(c.mem, globals::float_1));
-	rc::farith(c, 0, portion, '-', false);
-	rc::farith(c, 0, static_cast<double>(f), '*', false);
+	const double portion = static_cast<double>(civ3::load<float>(c.mem, globals::flavor_relation_portion));
+	const double unscaled = (static_cast<double>(civ3::load<float>(c.mem, globals::float_1)) - portion) * static_cast<double>(f);
 	// High affinities weigh more where `toward` and the value's sign agree.
 	const bool high = toward == (value > 0);
 	const int32_t way = Field<int32_t>(c.mem, globals::flavor_relation_type);
+	double scaled;
 	if (way >= linear && way <= cubic) {
 		int32_t power = affinity;
 		uint32_t factor = globals::flavor_linear;
@@ -136,24 +135,19 @@ int32_t by_affinity(Cpu& c, int32_t affinity, int32_t value, bool toward) {
 		if (way == cubic) power = times(power, affinity), factor = globals::flavor_cubic;
 		const int32_t t = times(high ? power : static_cast<int32_t>(u32(affinity_whole) - u32(power)), value);
 		Field<int32_t>(c.mem, c.esp + 0xc) = t;
-		rc::fpush(c, static_cast<double>(t));
-		rc::farith(c, 0, rc::ldf32(c.mem, factor), '*', false);
+		scaled = static_cast<double>(t) * static_cast<double>(civ3::load<float>(c.mem, factor));
 	} else {
-		rc::fpush(c, static_cast<double>(f));
+		scaled = static_cast<double>(f);
 		if (way == steps) {
 			// Twice, once or half the value by the affinity's step, the
 			// other way round where low affinities weigh more.
 			const int32_t level = affinity > affinity_high ? 2 : affinity > affinity_low ? 1 : 0;
 			const int32_t k = high ? level : 2 - level;
-			if (k == 2) rc::farith(c, 0, FST(0), '+', false);
-			else if (k == 0) rc::farith(c, 0, rc::ldf32(c.mem, globals::float_half), '*', false);
+			if (k == 2) scaled += scaled;
+			else if (k == 0) scaled *= static_cast<double>(civ3::load<float>(c.mem, globals::float_half));
 		}
 	}
-	rc::farith(c, 0, portion, '*', false);
-	rc::farith(c, 0, FST(1), '+', false);
-	const auto v = static_cast<int32_t>(direct<crt::_ftol>(c));
-	rc::fpop(c);
-	return v;
+	return civ3::ftol(scaled * portion + unscaled);
 }
 
 } // namespace civ3::diplomacy
