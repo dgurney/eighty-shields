@@ -7,7 +7,7 @@
 //!   message of 0x170 bytes whose index is its slot.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen_core::registry::{KindDecl, Module};
+use civ3_gen_core::registry::{CopyRule, KindDecl, Module};
 use civ3_gen_controls::engine_control_parts::{install_section, text_lines};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_units::place as place_bytes;
@@ -33,7 +33,9 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
                 edge_or_choice(cx, edge, &[0usize, 1, 3])
             };
             let vtable = if cx.ctx.function == "unit_id_list_delete" {
-                table(cx, &[(0, "thiscall1")])?
+                let vt = cx.places["unit_id_node_vtable"];
+                cx.st.write32(vt, cx.guests["copy:unit_id_node_delete"].entry());
+                vt
             } else {
                 cx.rng.getrandbits(32)
             };
@@ -184,12 +186,14 @@ fn map_message(cx: &mut Cx) -> R<i64> {
 }
 
 pub fn module() -> Module {
-    let kinds = vec![KindDecl::new("unit-id-list", 3).guests(&[("thiscall1", None)]), KindDecl::new("unit-id-after", 1), KindDecl::new("unit-id-cursor", 1), KindDecl::new("message-animator", 3),
+    let kinds = vec![KindDecl::new("unit-id-list", 3), KindDecl::new("unit-id-after", 1), KindDecl::new("unit-id-cursor", 1), KindDecl::new("message-animator", 3),
         KindDecl::new("message-animator-global", 3),
         KindDecl::new("map-message", 1),
         KindDecl::new("message-key", 1),
         KindDecl::new("animator-message", 1),
         KindDecl::new("message-rect", 1),
     ];
-    common::module("unit_id_lists", kinds, value)
+    let mut m = common::module("unit_id_lists", kinds, value);
+    m.copies = vec![CopyRule { slot: "unit_id_node", names: &["unit_id_node_delete"], bases: &["unit-id-list"] }];
+    m
 }

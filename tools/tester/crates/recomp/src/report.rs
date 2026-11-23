@@ -449,6 +449,47 @@ pub fn check_waits_named(toml_path: &str, src: &str, module: &Module, ovr: &Over
     Ok(())
 }
 
+/// `text` without its comments or string/character literals, preserving newlines.
+fn without_comments_or_literals(text: &str) -> String {
+    let b = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut k = 0;
+    while k < b.len() {
+        match b[k] {
+            b'/' if b.get(k + 1) == Some(&b'/') => {
+                while k < b.len() && b[k] != b'\n' {
+                    k += 1;
+                }
+            }
+            b'/' if b.get(k + 1) == Some(&b'*') => {
+                k += 2;
+                while k < b.len() && !(b[k] == b'*' && b.get(k + 1) == Some(&b'/')) {
+                    if b[k] == b'\n' {
+                        out.push('\n');
+                    }
+                    k += 1;
+                }
+                k += 2;
+                out.push(' ');
+            }
+            q @ (b'"' | b'\'') => {
+                k += 1;
+                while k < b.len() && b[k] != q && b[k] != b'\n' {
+                    k += if b[k] == b'\\' { 2 } else { 1 };
+                }
+                k = (k + 1).min(b.len());
+                out.push(' ');
+            }
+            _ => {
+                let start = k;
+                k += text[k..].chars().next().map_or(1, char::len_utf8);
+                out.push_str(&text[start..k]);
+            }
+        }
+    }
+    out
+}
+
 /// Refuses a `<MACROS>_RECOMPILED(name)` declaration whose `name` is not a
 /// `recompiled = true` entry of `ovr`, and a `<MACROS>_HAND_WRITTEN(name)`
 /// whose `name` is not a hand-written entry of `ovr`.
@@ -456,14 +497,14 @@ pub fn check_declarations(toml_path: &str, src: &str, module: &Module, ovr: &Ove
     let folder = module.folder;
     let by_name: FxMap<&str, &Override> = ovr.values().map(|ov| (ov.name.as_str(), ov)).collect();
     let re = Regex::new(&format!(
-        r"\b{}_(RECOMPILED|HAND_WRITTEN)\(\s*(\w+)\s*\)",
+        r"\b{}_(RECOMPILED|HAND_WRITTEN)\s*\(\s*(\w+)\s*\)",
         module.macros
     ))
     .unwrap();
     let mut problems = Vec::new();
     for path in source_files(src, &[".cpp", ".h"]) {
         let rel = relative(&path, src).replace(std::path::MAIN_SEPARATOR, "/");
-        let text = without_comments(&read_text(&path)?);
+        let text = without_comments_or_literals(&read_text(&path)?);
         let line = |at: usize| text[..at].matches('\n').count() + 1;
         for c in re.captures_iter(&text) {
             let start = c.get(0).unwrap().start();

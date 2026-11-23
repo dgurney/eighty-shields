@@ -41,10 +41,10 @@ data/jgl-areas.toml:unreachable 188
 data/jgl-areas.toml:waivers 124
 data/kept.toml:hand-written 21
 data/limits.toml 1380
-data/reached.toml 572
+data/reached.toml 580
 data/reads.toml 3
 data/stack-reads.toml 8
-data/unrecorded.toml 382
+data/unrecorded.toml 388
 gen-stubs:hand-written:answer 182
 gen-stubs:hand-written:exit 6
 gen-stubs:hand-written:heap 9

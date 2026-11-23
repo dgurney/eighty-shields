@@ -1691,3 +1691,29 @@ evidence = [0x00667378, 0x00495f76]
 [mp_waiting_popup_surface_delete]
 why = "the waiting popup's surface part's thunk to its deleting destructor, held by the part's vtable (0x00667370): the one popup of that vtable is the start's, in its frame, which nothing deletes through it"
 evidence = [0x00667370]
+
+# Remaining non-multiplayer stragglers (#428).
+
+[unit_id_list_delete]
+why = "a unit-id list's deleting destructor, slot 0 of unit_ids_vtable (0x00666b2c): every list is an embedded member of mp_object (0x00468136, 0x004682ce) or main_screen (0x004df17c, 0x004df43d), or ended by its non-deleting unwind destructor (0x0047a746), so nothing deletes one through its vtable"
+evidence = [0x00666b2c, 0x00468136, 0x004682ce, 0x004df17c, 0x004df43d, 0x0047a746]
+
+[ring_delete]
+why = "a ring's deleting destructor, slot 0 of ring_vtable (0x00666b30): every ring is an embedded member or local of mp_object, main_gui, or game_record (0x00471802, 0x004770d7, 0x00477135, 0x00539a47, 0x00539c47, 0x00558d09) or constructed inline (0x0047a94f), so nothing deletes one through its vtable"
+evidence = [0x00666b30, 0x00471802, 0x004770d7, 0x00477135, 0x0047a94f, 0x00539a47, 0x00539c47, 0x00558d09]
+
+[edit_field_surface_delete]
+why = "an edit field's surface-part deleting destructor thunk, slot 0xc of edit_field_surface_vtable (0x0066717c): every edit field is an embedded member or local of its form (0x0047e340, 0x00483e17, 0x0049638f, 0x004969d9, 0x004a0a79, 0x004a0d82, 0x005047bc, 0x005938ab, 0x005dcb76, 0x0062374a), so nothing deletes one through its surface part"
+evidence = [0x0066717c, 0x0047e340, 0x00483e17, 0x0049638f, 0x004969d9, 0x004a0a79, 0x004a0d82, 0x005047bc, 0x005938ab, 0x005dcb76, 0x0062374a]
+
+[remark_output_format]
+why = "the debug remark missing-group formatter: only remark_print calls it (0x0058ab8f) when a remark group is not found; no session uses /R debug remarks or plays a network game"
+evidence = [0x0058ab8f]
+
+[remark_print]
+why = "the debug remark printer: remark calls it (0x0058a92b) only when level is 0 or remark_groups_enabled is non-zero (0x0058a911, 0x0058a91e), and its startup callers pass level 1 (0x0058a8df, 0x0058ab44); mp_layer_remark calls it (0x0049992b) only in a network game; no session uses /R debug remarks or plays a network game"
+evidence = [0x0058a92b, 0x0049992b, 0x0058a911, 0x0058a91e, 0x0058a8df, 0x0058ab44]
+
+[tile_info_click]
+why = "the tile-info popup's mouse-click handler, slots 0x78 and 0x84 of tile_info_vtable (0x0066f640, 0x0066f64c): open_tile_info opens it on tile inspection (0x004e9a40, 0x004ea399); no session reaches a click inside the tile-info popup to dismiss it"
+evidence = [0x0066f640, 0x0066f64c, 0x004e9a40, 0x004ea399]

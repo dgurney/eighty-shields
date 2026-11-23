@@ -7346,10 +7346,8 @@ level = "native"
 
 [units_control_toggle]
 address = 0x0047a880
-args = ["ecx=command-gui", "only-of:0,1"]
+args = ["ecx=command-gui", "command-gui-toggle"]
 globals = { interface_box_layout = "image" }
-# Its two callers (mp_keys at 0x0046a7e0 and main_screen at 0x004e0a1a) pass units_control ^ 1 (0 or 1).
-evidence = { s0 = [0x0046a7e0, 0x004e0a1a] }
 returns = "none"
 level = "native"
 
@@ -8871,19 +8869,24 @@ args = ["ecx=mp-object", "int32", "int32"]
 returns = "none"
 level = "native"
 
+# All three callers (0x0047a4ad, 0x004dc276, 0x005b6353) pass a non-negative unit id.
 [unit_id_list_append]
 address = 0x0047a780
-args = ["ecx=unit-id-list", "int32"]
+args = ["ecx=unit-id-list", "span:0,0x7fffffff"]
+evidence = { s0 = [0x0047a4ad, 0x004dc276, 0x005b6353] }
 level = "readable"
 
+# Deleting destructor (unit_id_node_vtable 0x00666b34): callers delete nodes with flags = 1 (0x0047a758).
 [unit_id_node_delete]
 address = 0x0047a7e0
-args = ["ecx=buffer:0x10", "end-flags"]
+args = ["ecx=buffer:0x10", "only-of:1"]
+evidence = { s0 = [0x00666b34, 0x0047a758] }
 level = "readable"
 
 [unit_id_list_delete]
 address = 0x0047a800
 args = ["ecx=unit-id-list", "end-flags"]
+globals = { unit_id_node_vtable = "image" }
 level = "readable"
 
 [ring_delete]
@@ -10156,14 +10159,19 @@ globals = { map = "map-world", scenario_city_level_max_size = "only-of:1,2,6", "
 returns = "none"
 level = "native"
 
-# Both callers pass a player index (0..31) and a relation slot (0..18):
-# city_capture passes the winner's id and slot 14 (0x00563ef7), and
-# mp_handle_message passes a RelationMessage's fields (0x0046feba).
+# All writers pass a civilization player index (1..31; city_capture skips 0 at
+# 0x00563e9d and diplomacy/city conversion run only between civilizations) and
+# one of the relation slots 6, 7, 8, 9, 10, 14, 15, 18: city_capture passes
+# slot 14 directly (0x00563ef7); mp_handle_message forwards RelationMessage
+# (0x0046feba) written by mp_send_relation's 12 call sites (slots 6, 7, 8, 9,
+# 10, 18) and mp_show_deferred_popup's two convert-city paths (slot 15:
+# 0x0046dc5f, 0x0046dddf). s2 is an arbitrary int32 because player_read
+# (0x005596df) copies relations[32][19] from the save unvalidated.
 [player_set_relation]
 address = 0x0047a850
-args = ["ecx=phase-player", "span:0,31", "span:0,18", "int32"]
+args = ["ecx=phase-player", "span:1,31", "one-of:6,7,8,9,10,14,15,18", "int32"]
 globals = { map = "map-world" }
-evidence = { s0 = [0x0046feba, 0x00563ef7], s1 = [0x0046feba, 0x00563ef7] }
+evidence = { s0 = [0x004383c6, 0x0046dc5f, 0x0046dddf, 0x005071f4, 0x00507ab7, 0x005084d1, 0x0050868c, 0x00508753, 0x0050d97c, 0x00517250, 0x0051728b, 0x005176f5, 0x005178d8, 0x00517964, 0x00563e9d, 0x00563ef7], s1 = [0x004383c6, 0x0046dc5f, 0x0046dddf, 0x005071f4, 0x00507ab7, 0x005084d1, 0x0050868c, 0x00508753, 0x0050d97c, 0x00517250, 0x0051728b, 0x005176f5, 0x005178d8, 0x00517964, 0x00563ef7] }
 returns = "none"
 level = "readable"
 
@@ -19207,10 +19215,14 @@ globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image"
 returns = "none"
 level = "readable"
 
+# Deleting destructor (edit_field_vtable 0x00667188, surface thunk 0x00483f20):
+# the only heap-allocated EditFields (0x0061f86b) are deleted by text_field_group
+# with push 1 (0x0061f5c5..0x0061f5c7 and 0x0061f867..0x0061f869).
 [edit_field_delete]
 address = 0x00483f00
-args = ["ecx=edit-field-made", "end-flags"]
+args = ["ecx=edit-field-made", "only-of:1"]
 globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+evidence = { s0 = [0x00667188, 0x00483f20, 0x0061f5c5, 0x0061f5c7, 0x0061f867, 0x0061f869, 0x0061f86b] }
 level = "readable"
 
 [edit_field_surface_delete]
@@ -23136,9 +23148,13 @@ args = ["ecx=history-record", "end-flags"]
 globals = { history_turn_vtable = "vtable:thiscall1@0" }
 level = "readable"
 
+# Deleting destructor (history_turn_vtable 0x0066d4fc): both callers
+# (history_destruct at 0x00541fe6..0x00541fe8 and history_clear at
+# 0x00542042..0x00542044) delete turns with push 1.
 [history_turn_delete]
 address = 0x00541d10
-args = ["ecx=history-turn", "end-flags"]
+args = ["ecx=history-turn", "only-of:1"]
+evidence = { s0 = [0x0066d4fc, 0x00541fe6, 0x00541fe8, 0x00542042, 0x00542044] }
 level = "readable"
 
 [game_reset_wonder_arrays]
@@ -25447,9 +25463,13 @@ heap = 0x4000
 returns = "none"
 level = "native"
 
+# All seven callers pass screen/panel coordinates and sizes: (0, 0, 0, 0) at
+# 0x004ef18c, (969, 35*slot+86, 24, 23) at 0x0048ba71, and replay screen button
+# and map rects up to x=602, y=392, w=426, h=202 (0x0058cb45..0x0058cbb6).
 [rect_set]
 address = 0x0048bdc0
-args = ["buffer:0x10", "int32", "int32", "int32", "int32"]
+args = ["buffer:0x10", "span:0,969", "span:0,392", "span:0,426", "span:0,202"]
+evidence = { s1 = [0x0048ba71, 0x004ef18c, 0x0058cb45, 0x0058cb5f, 0x0058cb79, 0x0058cb93, 0x0058cbb6], s2 = [0x0048ba71, 0x004ef18c, 0x0058cb45, 0x0058cb5f, 0x0058cb79, 0x0058cb93, 0x0058cbb6], s3 = [0x0048ba71, 0x004ef18c, 0x0058cb45, 0x0058cb5f, 0x0058cb79, 0x0058cb93, 0x0058cbb6], s4 = [0x0048ba71, 0x004ef18c, 0x0058cb45, 0x0058cb5f, 0x0058cb79, 0x0058cb93, 0x0058cbb6] }
 level = "readable"
 
 [animator_place]
@@ -27524,10 +27544,12 @@ globals = { script_file = "image:strings", prefs_value = "prefs-text" }
 returns = "none"
 level = "native"
 
+# All callers pass 8-bit RGB channels 0..255 (e.g. 0x004cea13, 0x0054cfba).
 [color_from_rgb]
 address = 0x0048d180
-args = ["int32", "int32", "int32"]
+args = ["span:0,255", "span:0,255", "span:0,255"]
 globals = { jgl = "object:jgl_is_rgb565@0xb4" }
+evidence = { s0 = [0x004cea13, 0x0054cfba], s1 = [0x004cea13, 0x0054cfba], s2 = [0x004cea13, 0x0054cfba] }
 level = "readable"
 
 [player_research_turns_text]
@@ -38784,17 +38806,25 @@ globals = { remark_group_main = "image", str_adding_remark_group = "image", rema
 returns = "none"
 level = "readable"
 
+# The image initializes remarks_on to 1 and remark_parse_command_line writes 1
+# (0x0058a981); both reachable callers (remark_groups_initialize at 0x0058a8df
+# and remark_group_add at 0x0058ab44) pass level 1 and str_adding_remark_group.
 [remark]
 address = 0x0058a900
-args = ["int32", "printf-format", "printf-varargs"]
-globals = { remarks_on = "bool", remark_group_count = "remark-groups", remark_groups_enabled = "remark-enabled-lo", "remark_groups_enabled+4" = "remark-enabled-hi", remark_output = "callback:cdecl2", str_remark_group_not_found = "image", str_newline = "image", _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+args = ["only-of:1", "remark-add-format", "remark-add-index", "remark-add-name"]
+globals = { remarks_on = "only-of:1", remark_group_count = "remark-groups", remark_groups_enabled = "remark-enabled-lo", "remark_groups_enabled+4" = "remark-enabled-hi", remark_output = "callback:cdecl2", str_adding_remark_group = "image", str_remark_group_not_found = "image", str_newline = "image", _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+evidence = { s0 = [0x0058a8df, 0x0058ab44], "g:remarks_on" = [0x0058a981] }
 returns = "none"
 level = "readable"
 
+# Both callers (remark_groups_initialize at 0x0058a8be..0x0058a8c4 and
+# remark_group_add at 0x0058ab1b..0x0058ab25) zero remark_groups_enabled before
+# calling remark_parse_command_line.
 [remark_parse_command_line]
 address = 0x0058a940
 args = ["remark-command-line"]
-globals = { remark_group_count = "remark-groups", remark_groups_enabled = "remark-enabled-lo", "remark_groups_enabled+4" = "remark-enabled-hi" }
+globals = { remark_group_count = "remark-groups", remark_groups_enabled = "only-of:0", "remark_groups_enabled+4" = "only-of:0" }
+evidence = { "g:remark_groups_enabled" = [0x0058a8be, 0x0058ab1b], "g:remark_groups_enabled+4" = [0x0058a8c4, 0x0058ab25] }
 returns = "none"
 level = "readable"
 
@@ -43886,7 +43916,7 @@ level = "native"
 # What the layer calls of others' code: the remarks' printer (#432).
 [remark_print]
 address = 0x0058ab60
-args = ["remark-group", "int32", "printf-format", "printf-varargs"]
-globals = { remark_group_count = "remark-groups", remark_groups_enabled = "remark-enabled-lo", "remark_groups_enabled+4" = "remark-enabled-hi", remark_output = "callback:cdecl2", str_remark_group_not_found = "image", str_newline = "image", _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+args = ["remark-call-group", "remark-call-level", "remark-call-format", "remark-call-arg0", "remark-call-arg1"]
+globals = { remark_group_count = "remark-groups", remark_groups_enabled = "remark-enabled-lo", "remark_groups_enabled+4" = "remark-enabled-hi", remark_output = "callback:cdecl2", str_adding_remark_group = "image", str_remark_group_not_found = "image", str_newline = "image", _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
 returns = "al"
 level = "readable"

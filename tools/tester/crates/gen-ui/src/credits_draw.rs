@@ -286,7 +286,8 @@ fn load(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     data.put(COUNT, &d(old_count));
     data.put(STACK, &words(&stack));
     let mut old_sprites = [0i64; 4];
-    for s in &mut old_sprites {
+    // credits_construct clears slot 3 (0x004f755a) and credits_load populates only slots 0..3.
+    for s in &mut old_sprites[..3] {
         if cx.rng.random() < 0.5 {
             let o = place(cx, 0x2C)?;
             let vt = table(cx, &[(0, "thiscall1")])?;

@@ -5100,7 +5100,7 @@ mod waits {
             "include/civ3/override.h",
             "// CIV3_RECOMPILED(ignored)\n#define CIV3_RECOMPILED(name) void civ3_##name(rc::Cpu&);\n#define CIV3_HAND_WRITTEN(name) void civ3_##name(rc::Cpu&);\n",
         );
-        write("net/a.cpp", "CIV3_RECOMPILED(orig);\nCIV3_HAND_WRITTEN(hand);\n");
+        write("net/a.cpp", "CIV3_RECOMPILED(orig);\nCIV3_HAND_WRITTEN(hand);\nconst char* s = \"CIV3_RECOMPILED(missing)\";\n");
         let ovr: Overrides = [
             (TEXT, Override { recompiled: true, ..Override::new("orig", TEXT, "none") }),
             (TEXT + 0x10, Override { level: "native".into(), ..Override::new("hand", TEXT + 0x10, "none") }),
@@ -5110,6 +5110,8 @@ mod waits {
         let check = || check_declarations("overrides.toml", src.path(), &EXE, &ovr);
         check().unwrap();
         write("net/a.cpp", "CIV3_RECOMPILED(hand);\n");
+        assert_err(check(), r"civ3/net/a.cpp:1 declares CIV3_RECOMPILED\(hand\), which is hand-written in overrides.toml");
+        write("net/a.cpp", "CIV3_RECOMPILED (hand);\n");
         assert_err(check(), r"civ3/net/a.cpp:1 declares CIV3_RECOMPILED\(hand\), which is hand-written in overrides.toml");
         write("net/a.cpp", "CIV3_HAND_WRITTEN(orig);\n");
         assert_err(check(), r"civ3/net/a.cpp:1 declares CIV3_HAND_WRITTEN\(orig\), which is recompiled in overrides.toml");

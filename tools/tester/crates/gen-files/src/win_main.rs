@@ -94,6 +94,35 @@ struct RemarkGroups {
     net: i64,
 }
 
+struct RemarkEnabled {
+    hi: i64,
+}
+
+struct RemarkAdd {
+    index: i64,
+}
+
+struct RemarkCall {
+    level: i64,
+    format: i64,
+    arg0: i64,
+    arg1: i64,
+}
+
+// Correlated (lo, hi) pairs produced by remark_parse_command_line (0x0058a940):
+// global /R<0-3> sets both words to level * 0x55555555; named /R<0-3>:MAIN and
+// /R<0-3>:NetWork modify only bits 0..4 of the low word.
+const REMARK_ENABLED_PAIRS: [(i64, i64); 8] = [
+    (0x0000_0000, 0x0000_0000),
+    (0x0000_0001, 0x0000_0000),
+    (0x0000_000c, 0x0000_0000),
+    (0x0000_000e, 0x0000_0000),
+    (0x5555_5555, 0x5555_5555),
+    (0x5555_555c, 0x5555_5555),
+    (0xaaaa_aaaa, 0xaaaa_aaaa),
+    (0xffff_ffff, 0xffff_ffff),
+];
+
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     let param = k.text.split_once(':').map_or("", |p| p.1);
     Ok(Val::Int(match k.base {
@@ -196,44 +225,79 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             crate::string(cx.rng, cx.lay, cx.st, line)?
         }
         "remark-groups" => {
+            // Image initializes remark_group_count (0x0072d6c4) to 1 with "MAIN" in slot 0;
+            // static constructor mp_layer_log_initialize (0x00499810, before remark_groups_initialize
+            // at 0x0058a870) registers "NetWork" (0x0058aaf4..0x0058aafc) before any call to
+            // remark_parse_command_line, remark, or remark_print, so count is always 2.
             let main = crate::string(cx.rng, cx.lay, cx.st, b"MAIN")?;
             let net = crate::string(cx.rng, cx.lay, cx.st, b"NetWork")?;
             let names = cx.places["remark_group_names"];
-            let n = match edge {
-                Some(e) => e as i64,
-                None => cx.rng.choice(&[0, 1, 2]),
-            };
-            if n >= 1 {
-                cx.st.write32(names, main);
-            }
-            if n >= 2 {
-                cx.st.write32(names + 4, net);
-            }
+            cx.st.write32(names, main);
+            cx.st.write32(names + 4, net);
             cx.st.write32(cx.places["remark_group_main"], main);
             cx.ctx.set(RemarkGroups { main, net });
-            n
+            2
         }
-        "remark-group" => {
-            let (main, net) = cx.ctx.get::<RemarkGroups>().map_or((0, 0), |g| (g.main, g.net));
-            let other = crate::string(cx.rng, cx.lay, cx.st, b"Other")?;
-            match edge {
-                Some(0) => main,
-                Some(1) => net,
-                Some(_) => other,
-                None => cx.rng.choice(&[main, net, other]),
-            }
+        "remark-add-format" => {
+            // Both reachable callers of remark (0x0058a8df, 0x0058ab44) pass str_adding_remark_group (0x0072d754).
+            cx.places["str_adding_remark_group"]
         }
-        "remark-enabled-lo" => match edge {
-            Some(0) => 0,
-            Some(1) => 0x5555_5555,
-            Some(_) => 0x0e,
-            None => cx.rng.choice(&[0, 0x5555_5555, 0x0e]),
-        },
-        "remark-enabled-hi" => match edge {
-            Some(0) => 0,
-            Some(_) => 0x5555_5555,
-            None => cx.rng.choice(&[0, 0x5555_5555]),
-        },
+        "remark-add-index" => {
+            // remark_groups_initialize passes (0, MAIN); remark_group_add passes (1, NetWork).
+            let index = match edge {
+                Some(0) => 0,
+                Some(_) => 1,
+                None => cx.rng.choice(&[0, 1]),
+            };
+            cx.ctx.set(RemarkAdd { index });
+            index
+        }
+        "remark-add-name" => {
+            let g = cx.ctx.get::<RemarkGroups>().expect("remark-add-name needs remark-groups");
+            let idx = cx.ctx.get::<RemarkAdd>().expect("remark-add-name needs remark-add-index").index;
+            if idx == 0 { g.main } else { g.net }
+        }
+        "remark-call-group" => {
+            // Caller-correlated (group, level, format, arg0, arg1) tuples for remark_print:
+            //   0, 1: remark (0x0058a92b) from remark_groups_initialize / remark_group_add
+            //   2:    mp_layer_remark (0x0049b323 -> 0x0049992b) null-format level-3 query
+            //   3, 4: mp_layer_remark formatted logs at levels 1, 2, 3 (0x0049b125, 0x0049b3b7)
+            let g = cx.ctx.get::<RemarkGroups>().expect("remark-call-group needs remark-groups");
+            let (main, net) = (g.main, g.net);
+            let which = match edge {
+                Some(e) => e,
+                None => cx.rng.randrange_to(5) as usize,
+            };
+            let (group, call) = match which {
+                0 => (main, RemarkCall { level: 1, format: cx.places["str_adding_remark_group"], arg0: 0, arg1: main }),
+                1 => (main, RemarkCall { level: 1, format: cx.places["str_adding_remark_group"], arg0: 1, arg1: net }),
+                2 => (net, RemarkCall { level: 3, format: 0, arg0: 0, arg1: 0 }),
+                3 => {
+                    let fmt = crate::string(cx.rng, cx.lay, cx.st, b"MessageQ.size() = %d")?;
+                    (net, RemarkCall { level: 1, format: fmt, arg0: cx.rng.randrange_to(16), arg1: 0 })
+                }
+                _ => {
+                    let fmt = crate::string(cx.rng, cx.lay, cx.st, b"NetQ: %d/%d")?;
+                    let level = cx.rng.choice(&[2, 3]);
+                    (net, RemarkCall { level, format: fmt, arg0: cx.rng.randrange_to(16), arg1: cx.rng.randrange_to(16) })
+                }
+            };
+            cx.ctx.set(call);
+            group
+        }
+        "remark-call-level" => cx.ctx.get::<RemarkCall>().expect("remark-call-level needs remark-call-group").level,
+        "remark-call-format" => cx.ctx.get::<RemarkCall>().expect("remark-call-format needs remark-call-group").format,
+        "remark-call-arg0" => cx.ctx.get::<RemarkCall>().expect("remark-call-arg0 needs remark-call-group").arg0,
+        "remark-call-arg1" => cx.ctx.get::<RemarkCall>().expect("remark-call-arg1 needs remark-call-group").arg1,
+        "remark-enabled-lo" => {
+            let (lo, hi) = match edge {
+                Some(e) => REMARK_ENABLED_PAIRS[e],
+                None => *cx.rng.choice_ref(&REMARK_ENABLED_PAIRS),
+            };
+            cx.ctx.set(RemarkEnabled { hi });
+            lo
+        }
+        "remark-enabled-hi" => cx.ctx.get::<RemarkEnabled>().expect("remark-enabled-hi needs remark-enabled-lo").hi,
         _ => unreachable!("{}", k.base),
     }))
 }
@@ -261,12 +325,19 @@ pub fn module() -> Module {
             KindDecl::new("loader-zeros", 1).param(),
             KindDecl::new("static-object", 1).param(),
             KindDecl::new("remark-command-line", REMARK_LINES.len() as i64),
-            KindDecl::new("remark-groups", 3),
-            KindDecl::new("remark-group", 3),
-            KindDecl::new("remark-enabled-lo", 3),
-            KindDecl::new("remark-enabled-hi", 2),
+            KindDecl::new("remark-groups", 1),
+            KindDecl::new("remark-add-format", 1),
+            KindDecl::new("remark-add-index", 2),
+            KindDecl::new("remark-add-name", 1),
+            KindDecl::new("remark-call-group", 5),
+            KindDecl::new("remark-call-level", 1),
+            KindDecl::new("remark-call-format", 1),
+            KindDecl::new("remark-call-arg0", 1),
+            KindDecl::new("remark-call-arg1", 1),
+            KindDecl::new("remark-enabled-lo", REMARK_ENABLED_PAIRS.len() as i64),
+            KindDecl::new("remark-enabled-hi", 1),
         ],
-        looping: Some(Loop::First(&["remark-groups"])),
+        looping: Some(Loop::First(&["remark-groups", "remark-enabled-lo"])),
         value: Some(value),
         ..Module::default()
     }

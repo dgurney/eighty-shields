@@ -341,7 +341,7 @@ impl<'a> Gen<'a> {
                 // `remark` (0x0058a900) temporarily pops its return address into a global to prepend
                 // an argument in front of varargs, then pushes it back and returns at depth 0.
                 let ok = (!called.contains(f) && p == "returns through another stack slot")
-                    || (roots.contains(f) && p == "pops its return address");
+                    || (*f == 0x0058a900 && p == "pops its return address");
                 assert!(ok, "override {name}: the tester cannot copy {f:08x} ({p})");
             }
             // The stub has the label O_<entry>; a stubbed function's own copy P_<entry>,

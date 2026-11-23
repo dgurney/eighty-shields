@@ -3340,3 +3340,48 @@ hi = 4
 evidence = [0x0049bbcc, 0x0046f884]
 why = "DirectPlay's reason of a player's destruction, 1 to 4, which platform/net.h's reason_* keep (the handler's destroy, 0x0049bbcc), or 0x0046f880's 1"
 
+# Remaining non-multiplayer stragglers (#428).
+
+["player_set_relation:s0"]
+lo = 1
+hi = 31
+evidence = [0x00563e9d, 0x00563ef7, 0x0046feba, 0x004383c6, 0x0046dc5f, 0x0046dddf, 0x005071f4, 0x00507ab7, 0x005084d1, 0x0050868c, 0x00508753, 0x0050d97c, 0x00517250, 0x0051728b, 0x005176f5, 0x005178d8, 0x00517964]
+why = "city_capture passes the capturing civilization's id (1..31, skipping 0 at 0x00563e9d) and network games pass any civilization's id (1..31) via RelationMessage (0x0046feba)"
+
+["player_set_relation:s1"]
+values = [6, 7, 8, 9, 10, 15, 18]
+evidence = [0x0046feba, 0x004383c6, 0x0046dc5f, 0x0046dddf, 0x005071f4, 0x00507ab7, 0x005084d1, 0x0050868c, 0x00508753, 0x0050d97c, 0x00517250, 0x0051728b, 0x005176f5, 0x005178d8, 0x00517964]
+why = "network games send RelationMessage (handled at 0x0046feba) with slots 6, 7, 8, 9, 10, 18 from mp_send_relation's 12 call sites and slot 15 from mp_show_deferred_popup's two convert-city paths"
+
+["player_set_relation:s2"]
+signed = true
+lo = -2147483648
+hi = 2147483647
+evidence = [0x005596df, 0x00563ef0, 0x00563ef7, 0x0046feba]
+why = "player_read copies relations[32][19] from the save unvalidated (0x005596df), and city_capture (0x00563ef0, 0x00563ef7) and RelationMessage senders (0x0046feba) add to the loaded value, so any 32-bit signed integer including 0 and negative values is reachable"
+
+["remark:g:remark_groups_enabled"]
+values = [0x0, 0x1, 0xc, 0xe, 0x55555555, 0x5555555c, 0xaaaaaaaa, 0xffffffff]
+evidence = [0x0058aa57, 0x0058aaaa]
+why = "remark_parse_command_line sets all 32 slots to level * 0x55555555 on /R<0-3> (0x0058aa57) and updates bits 0..4 on /R<0-3>:MAIN or /R<0-3>:NetWork (0x0058aaaa), immediately before remark is called"
+
+["remark:g:remark_groups_enabled+4"]
+values = [0x0, 0x55555555, 0xaaaaaaaa, 0xffffffff]
+evidence = [0x0058aa5f, 0x0058aaaf]
+why = "remark_parse_command_line sets the upper 32 bits of remark_groups_enabled to level * 0x55555555 on /R<0-3> (0x0058aa5f, 0x0058aaaf), immediately before remark is called"
+
+["unit_id_list_append:s0"]
+lo = 0
+evidence = [0x0047a4ad, 0x004dc276, 0x005b6353]
+why = "all three callers pass a unit's monotonically allocated id (0..), which grows past 1135 in longer games"
+
+["tile_info_key_down:s0"]
+any = true
+evidence = [0x00605f10, 0x00605fb4]
+why = "the key slot's first argument: window_key_down (0x00605f10) pushes its own ebp (0x00605fb4), which it never sets, as its caller left it: any dword"
+
+["tile_info_key_down:s1"]
+only_bits = 0x700ff
+evidence = [0x00605f10, 0x005ab2c4, 0x005ab2c9]
+why = "a key slot's code: window_key_down (0x00605f10) passes the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held; tile_info_key_down checks Return (0x005ab2c4) and Escape (0x005ab2c9)"
+

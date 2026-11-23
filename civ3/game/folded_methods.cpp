@@ -32,10 +32,22 @@ CIV3_STDCALL(method_first_argument, 1) { return A(0); }
 CIV3_THISCALL(method_this, 0) { return c.ecx; }
 // The same from a form's surface part (0x274 into it): the form.
 CIV3_THISCALL(method_this_from_surface, 0) { return c.ecx - 0x274; }
+namespace {
+struct DwordAt4Layout {
+	uint32_t vtable;
+	uint32_t value;
+};
+static_assert(offsetof(DwordAt4Layout, value) == 4);
+struct DwordAt4 : civ3::View<DwordAt4, DwordAt4Layout> {
+	using View::View;
+	CIV3_FIELDS(vtable, value)
+};
+} // namespace
+
 // The dword at 4 (improvement art's row, unit/animation INI path) and at 8
 // (a tile's resource, its slot 0x9c, among its users), and the address 0x74
 // into the object (a civilization's adjective, its slot 8).
-CIV3_THISCALL(method_dword_at_4, 0) { return civ3::Surface(c, c.ecx).jgl_surface(); }
+CIV3_THISCALL(method_dword_at_4, 0) { return DwordAt4(c, c.ecx).value(); }
 CIV3_THISCALL(method_dword_at_8, 0) { return rc::rd32(c.mem, c.ecx + 8); }
 CIV3_THISCALL(method_address_of_0x74, 0) { return c.ecx + 0x74; }
 // The dwords at 0x20 and 0x24, popping an argument they do not read (the

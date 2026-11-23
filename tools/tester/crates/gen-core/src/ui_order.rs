@@ -415,6 +415,7 @@ pub const UI_ORDER: &[&str] = &[
     "closing-popup-or-null",
     "progress-gui",
     "command-gui",
+    "command-gui-toggle",
     "palace-view",
     "palace-view-loaded",
     "palace-view-unloaded",

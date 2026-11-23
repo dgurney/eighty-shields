@@ -576,8 +576,13 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             };
             cx.st.write(at + 0x278, &d(jgl));
             cx.st.write(at + 0x585, &[cx.rng.randrange_to(2) as u8]);
-            let layout = cx.rng.choice(&[0, 1, 0, 1, 2]);
+            let layout = if cx.ctx.function == "units_control_toggle" {
+                cx.rng.choice(&[0, 1])
+            } else {
+                cx.rng.choice(&[0, 1, 0, 1, 2])
+            };
             cx.st.write(at + 0x58C, &d(layout));
+            cx.ctx.set(CommandGuiLayout(layout));
             for k in 1..4 {
                 let (x, y) = (cx.rng.randrange(0, 800), cx.rng.randrange(0, 600));
                 let (w, h) = (cx.rng.randrange(100, 300), cx.rng.randrange(60, 200));
@@ -592,6 +597,11 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 cx.st.write(button + 0x130, &d(at));
             }
             int(at)
+        }
+        "command-gui-toggle" => {
+            // Both callers of units_control_toggle (0x0046a7d7, 0x004e0a16) pass units_control ^ 1.
+            let layout = cx.ctx.get::<CommandGuiLayout>().expect("command-gui-toggle needs command-gui").0;
+            int(layout ^ 1)
         }
         "palace-view" => {
             // The palace's view as its drawing of the parts to choose reads it: its palace (0x574), with
@@ -900,6 +910,9 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
 #[derive(Clone)]
 struct TintParts(i64, i64, i64);
 
+#[derive(Clone)]
+struct CommandGuiLayout(i64);
+
 // The screen, x and y of the city box's test ("city-box-screen"), which its three kinds share.
 #[derive(Clone)]
 struct BoxParts(i64, i64, i64);
@@ -933,6 +946,7 @@ pub fn module() -> Module {
         KindDecl::new("closing-popup-or-null", 1),
         kind("progress-gui", 1, &["thiscall1", "thiscall4"]).wide(),
         kind("command-gui", 1, &["thiscall0", "surface_color_key"]).wide(),
+        KindDecl::new("command-gui-toggle", 1),
         KindDecl::new("palace-view", 1),
         kind("grid-object", 1, &["thiscall0"]),
         KindDecl::new("tech-picture-sprite", 1),

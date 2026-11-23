@@ -126,8 +126,10 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         for p in 1..=10usize {
             bits |= 1 << p;
             cx.st.write32(at(p, 0x1C), p as i64);
-            cx.st.write32(at(me as usize, PLAYER_CONTACT + 4 * p as i64), 1);
-            cx.st.write32(at(p, PLAYER_CONTACT + 4 * me), 1);
+            if p != me as usize {
+                cx.st.write32(at(me as usize, PLAYER_CONTACT + 4 * p as i64), 1);
+                cx.st.write32(at(p, PLAYER_CONTACT + 4 * me), 1);
+            }
         }
         cx.st.write32(game + GAME_PLAYER_BITS, bits);
     }
