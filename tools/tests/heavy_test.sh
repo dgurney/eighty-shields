@@ -92,7 +92,7 @@ expect 75 "drained after starting 1 jobs" "limit_jobs stops starting jobs" bash 
 	exec sleep 60" >/dev/null 2>&1 &
 golden_holder=$!
 until_registered holding || fail "the holder never held the lock"
-"$tool" golden lock waiter -- true >/dev/null 2>&1 &
+"$tool" golden lock waiter -- touch "$tmp/waiter-ran" >/dev/null 2>&1 &
 golden_waiter=$!
 until_registered waiting || fail "the waiter never waited"
 until [[ -s $tmp/left.pid ]]; do sleep 0.1; done
@@ -103,10 +103,12 @@ done
 status=0
 wait "$golden_holder" || status=$?
 ((status != 0)) || fail "the ended holder exited 0"
-# Ended by the signal, not refused by the drain once the holder let go.
+# stop marks the drain before signalling. If the holder's lock is released
+# before the signal reaches the waiter, acquire can refuse with DRAINED (75).
 waited=0
 wait "$golden_waiter" || waited=$?
-((waited == 143)) || fail "the waiter exited $waited, not by SIGTERM"
+((waited == 143 || waited == 75)) || fail "the waiter exited $waited (expected SIGTERM or a drain refusal)"
+[[ ! -e $tmp/waiter-ran ]] || fail "the waiter ran its command"
 "$tool" golden resume >/dev/null
 echo "ok: golden stop --now ended the holder (exit $status), its run and the waiter (exit $waited)"
 
