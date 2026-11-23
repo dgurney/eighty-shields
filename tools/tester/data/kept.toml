@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "60c54117159a91e3b41d5bb2af7e3dd7585cbde37ccccfe93a2f35d1d04fe7da" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "1cfcf7472e172533608c3d06f6bd1e5d1f9d5c7e62297fdebe56383114a19eb9" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -3944,9 +3944,13 @@ region_map_initialize = { frame = [], registers = [] }
 region_map_reset = { frame = [], registers = [] }
 region_map_show_tip = { frame = [], registers = [] }
 region_map_timer = { frame = [], registers = [] }
+remark = { frame = [], registers = [] }
 remark_group_add = { frame = [], registers = [] }
 remark_groups_initialize = { frame = [], registers = [] }
 remark_output_debug_string = { frame = [], registers = [] }
+remark_output_format = { frame = [], registers = [] }
+remark_parse_command_line = { frame = [], registers = [] }
+remark_print = { frame = [], registers = [] }
 remove = { frame = [], registers = [] }
 remove_autosaves = { frame = [], registers = [] }
 rename = { frame = [], registers = [] }

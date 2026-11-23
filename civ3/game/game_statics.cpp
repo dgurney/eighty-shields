@@ -6,6 +6,7 @@
 #include "civ3/view.h"
 #include "platform/process.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/crt/strings.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/game.h"
 #include "civ3/game/hall_of_fame.h"
@@ -23,8 +24,12 @@
 
 CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_RECOMPILED(remark);
-CIV3_RECOMPILED(remark_parse_command_line);
+CIV3_HAND_WRITTEN(remark);
+CIV3_HAND_WRITTEN(remark_print);
+CIV3_HAND_WRITTEN(remark_parse_command_line);
+CIV3_HAND_WRITTEN(remark_output_format);
+CIV3_HAND_WRITTEN(strncpy);
+CIV3_RECOMPILED(_vsnprintf);
 CIV3_HAND_WRITTEN(opengl_construct);
 CIV3_HAND_WRITTEN(palette_construct);
 CIV3_HAND_WRITTEN(preferences_construct);
@@ -298,6 +303,108 @@ void construct_date(rc::Cpu& c, const civ3::Date& d) {
 // The debug remarks' output (0x0072d6b8's function): the text to the
 // debugger.
 CIV3_CDECL(remark_output_debug_string) { platform::process::debug_output(c, A(0)); return 0; }
+
+// Formats a remark notice with _vsnprintf into a stack buffer and sends it to
+// the configured remark output callback (0x0058a820).
+CIV3_CDECL(remark_output_format) {
+	constexpr uint32_t depth = 0x400;
+	const uint32_t buf = c.esp - depth;
+	civ3::call_at(c, depth, civ3__vsnprintf, {buf, 0x3fc, A(0), c.esp + 8});
+	return civ3::call_indirect_at(c, depth, rc::rd32(c.mem, globals::remark_output), {buf, 0});
+}
+
+// Formats and emits a debug remark for `group` when `level` is within its
+// enabled 2-bit threshold (0x0058ab60). Returns 1 when enabled, 0 otherwise.
+CIV3_CDECL(remark_print) {
+	constexpr uint32_t depth = 0x408;
+	const uint32_t group = A(0);
+	const int32_t level = static_cast<int32_t>(A(1));
+	const uint32_t fmt = A(2);
+	const uint32_t count = rc::rd32(c.mem, globals::remark_group_count);
+	uint32_t idx = 0;
+	while (idx < count && rc::rd32(c.mem, globals::remark_group_names + 4 * idx) != group) ++idx;
+	if (idx == count) {
+		civ3::call_at(c, depth, civ3_remark_output_format, {globals::str_remark_group_not_found, group});
+		idx = 0;
+	}
+	const uint64_t enabled = rc::rdT<uint64_t>(c.mem, globals::remark_groups_enabled);
+	const int32_t limit = static_cast<int32_t>((enabled >> ((2u * idx) & 63u)) & 3u);
+	if (level > limit) return 0;
+	if (!fmt) return 1;
+	const uint32_t buf = c.esp - 0x400;
+	civ3::call_at(c, depth, civ3_strncpy, {buf, group, 0x40});
+	const uint32_t len = static_cast<uint32_t>(std::strlen(civ3::ptr(c, buf)));
+	uint32_t p = buf + len;
+	rc::wr8(c.mem, p++, ':');
+	rc::wr8(c.mem, p++, ' ');
+	const uint32_t avail = (buf + 0x3fc) - p;
+	const uint32_t written = civ3::call_at(c, depth, civ3__vsnprintf, {p, avail, fmt, c.esp + 0x10});
+	civ3::copy_str(c, p + written, globals::str_newline);
+	civ3::call_indirect_at(c, depth, rc::rd32(c.mem, globals::remark_output), {buf, static_cast<uint32_t>(level)});
+	return 1;
+}
+
+// Emits a debug remark on the MAIN group (0x0058a900).
+CIV3_CDECL(remark) {
+	if (!rc::rd32(c.mem, globals::remarks_on)) return 0;
+	if (A(0) && !rc::rdT<uint64_t>(c.mem, globals::remark_groups_enabled)) return 0;
+	// The original saves its return address in remark_return_address so it can
+	// prepend remark_group_main directly in front of the caller's varargs.
+	const uint32_t ret_addr = rc::rd32(c.mem, c.esp);
+	rc::wr32(c.mem, globals::remark_return_address, ret_addr);
+	rc::wr32(c.mem, c.esp, rc::rd32(c.mem, globals::remark_group_main));
+	civ3::push(c, rc::return_to_host);
+	civ3_remark_print(c);
+	rc::wr32(c.mem, c.esp, rc::rd32(c.mem, globals::remark_return_address));
+	return c.eax;
+}
+
+// Parses /R<0-3> and /R<0-3>:<group> switches from the command line into
+// remarks_on and remark_groups_enabled (0x0058a940).
+CIV3_CDECL(remark_parse_command_line) {
+	// The original reuses its argument slot to spill the parsed level digit.
+	civ3::Field<int32_t> level_slot(c.mem, c.esp + 4);
+	uint32_t p = A(0);
+	while (const uint8_t ch = rc::rd8(c.mem, p)) {
+		++p;
+		if (ch != '/' || rc::rd8(c.mem, p) != 'R') continue;
+		++p;
+		const int32_t level = static_cast<int32_t>(static_cast<int8_t>(rc::rd8(c.mem, p))) - '0';
+		level_slot = level;
+		if (static_cast<uint32_t>(level) > 3u) continue;
+		++p;
+		rc::wr32(c.mem, globals::remarks_on, 1);
+		const uint8_t next = rc::rd8(c.mem, p);
+		if (next == ' ' || next == 0) {
+			const uint64_t all = static_cast<uint64_t>(static_cast<int64_t>(level)) * 0x5555555555555555ull;
+			rc::wrT<uint64_t>(c.mem, globals::remark_groups_enabled, all);
+			continue;
+		}
+		++p;
+		if (next != ':') continue;
+		const uint32_t count = rc::rd32(c.mem, globals::remark_group_count);
+		for (uint32_t i = 0; i < count; ++i) {
+			const uint32_t name = rc::rd32(c.mem, globals::remark_group_names + 4 * i);
+			uint32_t s = p, t = name;
+			while (const uint8_t sc = rc::rd8(c.mem, s)) {
+				const auto cs = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(sc)));
+				const auto ct = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(rc::rd8(c.mem, t))));
+				if (civ3::crt::to_upper(cs) != civ3::crt::to_upper(ct)) break;
+				++s;
+				++t;
+			}
+			// The original checks only that the switch token ended at space or
+			// NUL, so a prefix of a group name matches it.
+			const uint8_t end = rc::rd8(c.mem, s);
+			if (end != ' ' && end != 0) continue;
+			const uint32_t shift = (2u * i) & 63u;
+			uint64_t bits = rc::rdT<uint64_t>(c.mem, globals::remark_groups_enabled);
+			bits = (bits & ~(uint64_t{3} << shift)) | (uint64_t{static_cast<uint32_t>(level)} << shift);
+			rc::wrT<uint64_t>(c.mem, globals::remark_groups_enabled, bits);
+		}
+	}
+	return c.eax;
+}
 
 // The game's base (game.h's Game): its DataIO, its date and its plague with
 // the plague's two dates, then its FOURCCs, the arrays none, the rules'

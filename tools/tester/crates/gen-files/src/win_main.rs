@@ -78,6 +78,21 @@ const JGL_SLOTS: [(i64, &str); 7] = [
 ];
 const UNIT_ART_SIZE: i64 = 0x8c;
 const SIZES: [(i64, i64); 4] = [(1024, 768), (1152, 864), (1280, 1024), (1600, 1200)];
+const REMARK_LINES: [&[u8]; 8] = [
+    b"",
+    b"Civ3Conquests.exe /X /Ra /R9",
+    b"/R0",
+    b"/R2 ",
+    b"/R1x",
+    b"/R2:MAIN /R3:network",
+    b"/R1:MA /R2:nope",
+    b"/R3:net /R1:",
+];
+
+struct RemarkGroups {
+    main: i64,
+    net: i64,
+}
 
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     let param = k.text.split_once(':').map_or("", |p| p.1);
@@ -173,6 +188,52 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             ranges::reached(cx.st, Where::Name(format!("g:{name}")), Placed("static-on-loader-zeros"), 4);
             if k.base == "static-object" { at } else { 0 }
         }
+        "remark-command-line" => {
+            let line = match edge {
+                Some(e) => REMARK_LINES[e],
+                None => cx.rng.choice(&REMARK_LINES),
+            };
+            crate::string(cx.rng, cx.lay, cx.st, line)?
+        }
+        "remark-groups" => {
+            let main = crate::string(cx.rng, cx.lay, cx.st, b"MAIN")?;
+            let net = crate::string(cx.rng, cx.lay, cx.st, b"NetWork")?;
+            let names = cx.places["remark_group_names"];
+            let n = match edge {
+                Some(e) => e as i64,
+                None => cx.rng.choice(&[0, 1, 2]),
+            };
+            if n >= 1 {
+                cx.st.write32(names, main);
+            }
+            if n >= 2 {
+                cx.st.write32(names + 4, net);
+            }
+            cx.st.write32(cx.places["remark_group_main"], main);
+            cx.ctx.set(RemarkGroups { main, net });
+            n
+        }
+        "remark-group" => {
+            let (main, net) = cx.ctx.get::<RemarkGroups>().map_or((0, 0), |g| (g.main, g.net));
+            let other = crate::string(cx.rng, cx.lay, cx.st, b"Other")?;
+            match edge {
+                Some(0) => main,
+                Some(1) => net,
+                Some(_) => other,
+                None => cx.rng.choice(&[main, net, other]),
+            }
+        }
+        "remark-enabled-lo" => match edge {
+            Some(0) => 0,
+            Some(1) => 0x5555_5555,
+            Some(_) => 0x0e,
+            None => cx.rng.choice(&[0, 0x5555_5555, 0x0e]),
+        },
+        "remark-enabled-hi" => match edge {
+            Some(0) => 0,
+            Some(_) => 0x5555_5555,
+            None => cx.rng.choice(&[0, 0x5555_5555]),
+        },
         _ => unreachable!("{}", k.base),
     }))
 }
@@ -199,8 +260,13 @@ pub fn module() -> Module {
             KindDecl::new("win-art-list", 1),
             KindDecl::new("loader-zeros", 1).param(),
             KindDecl::new("static-object", 1).param(),
+            KindDecl::new("remark-command-line", REMARK_LINES.len() as i64),
+            KindDecl::new("remark-groups", 3),
+            KindDecl::new("remark-group", 3),
+            KindDecl::new("remark-enabled-lo", 3),
+            KindDecl::new("remark-enabled-hi", 2),
         ],
-        looping: Some(Loop::First(&[])),
+        looping: Some(Loop::First(&["remark-groups"])),
         value: Some(value),
         ..Module::default()
     }

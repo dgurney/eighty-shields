@@ -4131,6 +4131,7 @@ cursor_sprites = { address = 0x00a52240, size = 0x3f4, container = true }
 # groups that the command line turns on, two dwords, and where a remark
 # keeps its caller's return address while it prints; the message of a
 # group's add.
+remark_output = { address = 0x0072d6b8 }
 remark_group_main = { address = 0x0072d6bc }
 remark_groups_enabled = { address = 0x00c88580, size = 8 }
 remark_return_address = { address = 0x00c88578 }
@@ -4142,6 +4143,7 @@ remarks_on = { address = 0x0072d6c0 }
 remark_group_count = { address = 0x0072d6c4 }
 remark_group_names = { address = 0x0072d6c8, size = 0x80 }
 str_remark_too_many_groups = { address = 0x0072d774, size = 31 }
+str_remark_group_not_found = { address = 0x0072d794, size = 37 }
 
 # The static constructors' of civ3/ui/screen_statics.cpp and
 # civ3/game/game_statics.cpp: the input's timer (input_pause and
@@ -4266,12 +4268,16 @@ recompiled = true
 address = 0x0064a800
 recompiled = true
 
+[_vsnprintf]
+address = 0x0064c042
+recompiled = true
+
 [strncpy]
 address = 0x0064b120
 args = ["buffer", "string", "count"]
 needed_by = [
-	"biq_version_reset", "scenario_load_sequence", "scenario_set_up",
-	"tech_tree_draw_box", "tech_tree_read_labels",
+	"biq_version_reset", "remark_print", "scenario_load_sequence",
+	"scenario_set_up", "tech_tree_draw_box", "tech_tree_read_labels",
 ]
 level = "readable"
 
@@ -38802,11 +38808,23 @@ level = "readable"
 
 [remark]
 address = 0x0058a900
-recompiled = true
+args = ["int32", "printf-format", "printf-varargs"]
+globals = { remarks_on = "bool", remark_group_count = "remark-groups", remark_groups_enabled = "remark-enabled-lo", "remark_groups_enabled+4" = "remark-enabled-hi", remark_output = "callback:cdecl2", str_remark_group_not_found = "image", str_newline = "image", _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+returns = "none"
+level = "readable"
 
 [remark_parse_command_line]
 address = 0x0058a940
-recompiled = true
+args = ["remark-command-line"]
+globals = { remark_group_count = "remark-groups", remark_groups_enabled = "remark-enabled-lo", "remark_groups_enabled+4" = "remark-enabled-hi" }
+returns = "none"
+level = "readable"
+
+[remark_output_format]
+address = 0x0058a820
+args = ["printf-format", "printf-varargs"]
+globals = { remark_output = "callback:cdecl2", _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+level = "readable"
 
 # The interface's (civ3/ui/screen_statics.cpp).
 
@@ -43890,4 +43908,7 @@ level = "native"
 # What the layer calls of others' code: the remarks' printer (#432).
 [remark_print]
 address = 0x0058ab60
-recompiled = true
+args = ["remark-group", "int32", "printf-format", "printf-varargs"]
+globals = { remark_group_count = "remark-groups", remark_groups_enabled = "remark-enabled-lo", "remark_groups_enabled+4" = "remark-enabled-hi", remark_output = "callback:cdecl2", str_remark_group_not_found = "image", str_newline = "image", _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+returns = "al"
+level = "readable"

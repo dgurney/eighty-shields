@@ -15,9 +15,9 @@
 
 #include <cstring>
 
-CIV3_RECOMPILED(remark);
-CIV3_RECOMPILED(remark_print);
-CIV3_RECOMPILED(remark_parse_command_line);
+CIV3_HAND_WRITTEN(remark);
+CIV3_HAND_WRITTEN(remark_print);
+CIV3_HAND_WRITTEN(remark_parse_command_line);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(atexit);
