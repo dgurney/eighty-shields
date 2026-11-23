@@ -60,8 +60,8 @@ check "the base lacks the two functions" [ "$(grep -c '^\[year_to_turn\]$\|^\[ci
 
 # The stack audit's logs: none read, or one read of a register that
 # city_is_city_or_larger leaves, written at 0x0056bda6 (xor ecx, ecx) or 0x0056bd95
-# (xor edx, edx), as a stale slot of 0x0064a3c0 (strrchr: the recompiled C runtime stays
-# recompiled), in rc/audit.h's columns.
+# (xor edx, edx), as a stale slot of 0x0064a3c0 (strrchr, which is not hand-written),
+# in rc/audit.h's columns.
 logs() {
 	mkdir -p "$tmp/logs-$1"
 	{

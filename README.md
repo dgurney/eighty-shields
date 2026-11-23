@@ -6,15 +6,16 @@ engine: any resolution, HiDPI scaling, Vulkan/Metal presentation, uncapped or
 vsynced frame rates and a new audio engine.
 
 The game code is **statically recompiled** into C++ from your copy of
-`Civ3Conquests.exe` and `jgl.dll`, and is gradually being rewritten as readable
-source. Rewritten functions are checked against the originals, so every rule, AI
-decision and quirk matches the original game.
+`Civ3Conquests.exe` and `jgl.dll`, and rewritten from it as hand-written source.
+The game is built from the rewrite alone; the recompiled originals are the reference
+that every rewritten function is checked against, so every rule, AI decision and
+quirk matches the original game.
 
 ## Status
 
 | Area | State |
 |---|---|
-| Game code (recompiled, partly rewritten) | Menus, new games, saves, player and AI turns |
+| Game code (rewritten, checked against the recompiled original) | Menus, new games, saves, player and AI turns |
 | Display | Any resolution, HiDPI, windowed/fullscreen (Alt+Enter), sharp pixel-art scaling, non-blocking vsync |
 | Text, input | Working (FreeType with GDI metrics; mouse, keyboard, wheel, clipboard) |
 | Saves | The original format: saves move freely between this and the original game |

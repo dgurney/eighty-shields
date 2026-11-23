@@ -35,7 +35,7 @@ as GitHub issues (`gh issue list`), not notes in docs.
 - **The game, not its memory.** Don't reproduce original memory layout, stack frames,
   registers, padding, or unset bytes that decide nothing. Before keeping anything that
   complicates rewritten code, check whether the game reads it; keep original layout only
-  where recompiled code still reads it (typed views, the heap, and locals whose addresses
+  where guest memory still needs it (typed views, the heap, and locals whose addresses
   are passed on). When a check differs only in unread bytes, prove via stack and heap
   audit poison runs (`docs/re/stack.md`, `docs/re/heap.md`) that neither the game nor a
   reloaded save changes, then make the check ignore them. The golden master's verdict is
@@ -51,13 +51,14 @@ as GitHub issues (`gh issue list`), not notes in docs.
   `re/thirdparty/`'s C3X has no licence: read it, don't copy it).
 - **Use existing libraries** (SDL3, miniaudio, FFmpeg, FreeType, and TLSF) rather than
   reimplementing them.
-- **Don't hand-write C runtime functions** unless the platform or a hand-written caller
-  needs one (`docs/ROADMAP.md`, "Toward readable source"). Rewritten callers use host
-  libc, keeping original quirks (`qsort`'s order, `rand`, and number formatting) only
-  where game state or files depend on them; the recompiled runtime is already exact. Each
-  CRT entry in `overrides.toml` names `needed_by` (the platform reason or hand-written
-  callers), checked against code and the call graph by `recomp report` (ctest's
-  `areas_done` and `areas_done_jgl`).
+- **Don't hand-write C runtime functions** unless the platform needs one (the heap,
+  files) or a hand-written caller needs the original's behaviour (`qsort`'s order,
+  `rand`'s sequence; `docs/ROADMAP.md`, "Toward readable source"). Other callers use host
+  libc, with a thin wrapper (`civ3/include/civ3/crt/`) only where an MSVC 6 quirk reaches
+  game state or files; the game's build has no recompiled runtime to fall back on. Each
+  hand-written C runtime function (`civ3/crt/`, `jgl/crt.cpp`) names `needed_by` (the
+  platform reason or hand-written callers), checked against code and the call graph by
+  `recomp report` (ctest's `areas_done` and `areas_done_jgl`).
 - **No JSON in the tooling:** no JSON files, `json` imports, JSON crates, or JSON
   libraries. Only tool-mandated configs are allowed (`.vscode/`, `CMakePresets.json`,
   `vcpkg.json`, `.claude/settings.json`, and `.codex/hooks.json`), with no exceptions;
@@ -111,8 +112,10 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
   `jgl/` with `JGL_*` (`jgl/include/jgl/override.h`), `jgl/overrides.toml`, and
   `jgl::entries` (`docs/ARCHITECTURE.md`, "jgl.dll's hand-written functions").
 - **Recompiler traps:** runtime failures appear as traps with a guest address and host
-  backtrace, usually from a missed indirect-jump target (such as a switch table); see
-  `resolve_switch` in `tools/tester/crates/recomp/src/cfg.rs`.
+  backtrace. In the game's build one is a call of a dropped function or of an address with
+  no function; in recompiled code (the tester, the build without overrides) usually a
+  missed indirect-jump target (such as a switch table); see `resolve_switch` in
+  `tools/tester/crates/recomp/src/cfg.rs`.
 
 ## Testing
 

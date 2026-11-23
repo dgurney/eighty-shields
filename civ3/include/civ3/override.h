@@ -1,4 +1,4 @@
-// Hand-written functions that take the place of recompiled ones
+// Hand-written functions that take the place of the original's
 // (docs/ARCHITECTURE.md, "Hand-written functions").
 //
 // civ3/overrides.toml names each one and gives its entry; the
@@ -8,15 +8,16 @@
 // return address at esp), reads stack arguments with A(i) and returns the
 // result; the wrapper sets it and pops what the original's `ret` pops.
 //
-// Recompiled functions that the code calls are named in overrides.toml too
-// (`recompiled = true`), so that code names them rather than their address:
-// CIV3_RECOMPILED declares one, and civ3::call calls it, as it calls a
-// hand-written function of another file that CIV3_HAND_WRITTEN declares. So
-// are the game globals it uses ([globals]) and the Win32 functions it calls
-// ([imports]): civ3_names.h, which the recompiler writes,
-// has their addresses as civ3::globals::<name>, the IAT slots of the imports
-// as civ3::imports::<name>, and the entries of the functions as
-// civ3::entries::<name>. Guest function pointers (callbacks, vtables) and
+// A hand-written function of another file is called by name:
+// CIV3_HAND_WRITTEN declares it, and civ3::call calls it. The game's code
+// calls no recompiled function, as the build with overrides compiles none;
+// one that the tester's layer of the platform calls, or that tools know by
+// name, is in overrides.toml with `recompiled = true`, and CIV3_RECOMPILED
+// declares it. The game globals the code uses ([globals]) and the Win32
+// functions it calls ([imports]) have names too: civ3_names.h, which the
+// recompiler writes, has their addresses as civ3::globals::<name>, the IAT
+// slots of the imports as civ3::imports::<name>, and the entries of the
+// functions as civ3::entries::<name>. Guest function pointers (callbacks, vtables) and
 // imports are called with civ3::call_indirect and its variants.
 //
 // The code runs in the tester too (tools/tester), which has

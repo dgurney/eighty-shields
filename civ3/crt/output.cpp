@@ -63,8 +63,9 @@ constexpr uint32_t fl_sign = 0x1, fl_signsp = 0x2, fl_left = 0x4, fl_leadzero = 
 // The parser's states.
 enum State : uint32_t { normal, percent, flag, width, dot, precis, size, type };
 
-// Buffered guest streams still reach this engine from recompiled printf
-// callers. The platform owns their slow path (_flsbuf); no CRT helper ABI
+// A stream reaches this engine through fprintf's work (civ3::crt::print_list,
+// the Direct IP log's: civ3/net/connect.cpp). The platform owns its slow
+// path (_flsbuf); no CRT helper ABI
 // or its dead register results are needed within the native formatter.
 void write_character(rc::Cpu& c, uint32_t depth, uint32_t ch, uint32_t stream, uint32_t count) {
 	const uint32_t left = rd32(c, stream + f_cnt) - 1;

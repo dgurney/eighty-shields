@@ -11,18 +11,26 @@ bytes it never sets (`docs/ROADMAP.md`, goal 1).
 
 ## Approach: static recompilation
 
-The original x86 machine code is not rewritten by hand. A static recompiler
-(`tools/tester/crates/recomp`, Rust) translates every function of `Civ3Conquests.exe`
-and `jgl.dll` (the game's graphics/window library) into C++. The generated
-code calls a small runtime and a reimplementation of the Win32 API
+A static recompiler (`tools/tester/crates/recomp`, Rust) translates every function
+of `Civ3Conquests.exe` and `jgl.dll` (the game's graphics/window library) into
+C++, which calls a small runtime and a reimplementation of the Win32 API
 ("HLE", high-level emulation). Because the generated code performs exactly
 the original instructions, game rules, AI, RNG and save files behave like
 the original. That includes the bugs: warts and all.
+
+The translation is the reference. Every function of both modules is hand-written
+or dropped ("Hand-written functions", "Dropped libraries") and checked against it,
+so the game's build (`Civ3Remaster`) compiles no translated function body: from the
+recompiler it takes only the thunks that reach hand-written code by address, the
+import thunks, the traps of what nothing reaches, the dispatch tables and the
+names. The tester, the build without overrides (`Civ3RemasterWithout`) and the shadow
+check's build run the translation.
 
 ```
  Civ3Conquests.exe ─┐  crates/recomp    ┌─> build/gen/civ3/*.cpp ─┐
  jgl.dll ───────────┘  (Rust, iced-x86) └─> build/gen/jgl/*.cpp ──┤
                                                                    ├─> Civ3Remaster
+ civ3/, jgl/ hand-written game code (civ3::, jgl::) ───────────────┤
  runtime/  guest memory, loader, dispatch, threads (rc::) ─────────┤
  hle/      Win32 import adapters and replacement DLLs (hle::) ─────┤
  platform/ host services on SDL3, FreeType, miniaudio and FFmpeg ──┘
@@ -52,9 +60,9 @@ example), as `platform/src/autotest.cpp` does for the `.data` section.
 | `runtime/` | `rc::` runtime. `include/rc/guest.h` is included by the generated code: the CPU context, memory accessors, flag helpers, string ops, x87. |
 | `hle/` | Win32 import adapters and the replacement DLL entry points. |
 | `platform/` | Host implementations shared by the HLE and hand-written game code. The platform owns the windows, drawing contexts, input queue, timers, heaps, locks and files. The differential tester supplies its own platform implementations in `tools/tester/platform/`. |
-| `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
+| `civ3/` | The game's hand-written code, which takes the place of the original's functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
 | `jgl/` | Hand-written code of jgl.dll, the same way (`overrides.toml`, "jgl.dll's hand-written functions"). |
-| `src/main.cpp` | Launcher. |
+| `src/main.cpp`, `src/game_start.cpp` | Launcher, and the game's start-up in the build with overrides: the heap, the static objects' constructors in their original order, and WinMain. |
 | `docs/testing.md` | Running the checks: the gate a change must pass, the instruments, the machine's lock for heavy work, profiling, prefix replay, verified checkpoints, Boat and containers. |
 | `docs/re/` | `departures.md` (where the rewrite deliberately differs from the original), `stack.md` and `heap.md` (the audits of reads of dead stack, scratch registers and heap), `install.md` (the install's files). The game's systems are not documented (AGENTS.md, "The code is the only account of the game"). |
 | `re/` (ignored) | Ghidra project and exports. Regenerate with the scripts in `tools/ghidra`. |
@@ -269,7 +277,8 @@ and the game goes on without voice.
 
 ## Hand-written functions
 
-Readable source replaces recompiled functions one at a time (`docs/ROADMAP.md`).
+Readable source takes the place of the recompiled functions (`docs/ROADMAP.md`):
+every function of the game's code is hand-written or dropped.
 `civ3/overrides.toml` lists the functions of `Civ3Conquests.exe` that are
 hand-written, by name, with the entry of each. For those the recompiler emits no body, only a
 dispatch-table entry for `civ3_<name>` and, where the body would have been,
@@ -300,15 +309,16 @@ Hand-written code reads guest memory through `c.mem` (`civ3::ptr`,
 of its own and no HLE. A divide error
 goes through `civ3::divide_error`, which traps like a recompiled `div`.
 
-Hand-written code calls recompiled functions by name, not by address:
-`civ3/overrides.toml` lists each one it
-calls with `recompiled = true`, and the recompiler emits that function's
-body under the name `civ3_<name>` (the dispatch table uses it too, and
-recompiled callers reach it through its address's thunk). `CIV3_RECOMPILED(calloc)` declares it, and
-`civ3::call(c, civ3_calloc, {args})` pushes the arguments and a return
-address as the original's `call` does, calls it, and pops the arguments
-again. A hand-written function of another file is called the same way
-(`CIV3_HAND_WRITTEN(_getptd)` declares it). The recompiler refuses a
+Hand-written code calls a hand-written function of another file by name, not by
+address: `CIV3_HAND_WRITTEN(_flsbuf)` declares it, and `civ3::call(c, civ3__flsbuf,
+{args})` pushes the arguments and a return address as the original's `call` does,
+calls it, and pops the arguments again. It calls no recompiled function, as the build
+with overrides compiles none. `recompiled = true` in `overrides.toml` names a
+recompiled function that tools know by name (the audits' string functions and heap
+functions, the tester's copies of the float conversions) or that the tester's layer
+of the platform calls (`_CxxThrowException` and `_amsg_exit`, "Exceptions"): the
+builds that compile it give its body the name `civ3_<name>`, which the dispatch table
+uses too, and `CIV3_RECOMPILED(name)` declares it. The recompiler refuses a
 recompiled function that reads or returns flags, or does not always return
 to its caller.
 
@@ -373,8 +383,6 @@ recompiler finds each one's IAT slot in the exe's import table
 (`civ3::imports::<name>`; one that is missing is an error), and `civ3::call_import(c, civ3::imports::LeaveCriticalSection, {lock})`
 calls what the slot holds, the HLE's implementation in the game. The
 hand-written code never calls the HLE directly, as the tester has none.
-The C runtime's `qsort` calls its comparator this way, and its locks and
-startup call imports.
 
 In the tester, the same names resolve to the tester's places: it relocates
 the copied original's references to game data (absolute operands, tables
@@ -405,8 +413,8 @@ recompiled copy of it. Resume points that only exception dispatch enters
 (`__except` blocks and catch continuations) do not count, nor does code
 shared with the filters of the function's own scope table: guest
 exceptions are never dispatched ("Calls" above), so none of them can
-run, and the hand-written function leaves its `__try` blocks out. The
-recompiled copies of those filters stay, unreachable. Nor does code past a
+run, and the hand-written function leaves its `__try` blocks out. The build
+with overrides compiles no copy of those filters. Nor does code past a
 call to a function that `overrides.toml` says never returns (`noreturn =
 true`, the C runtime's `exit`, hand-written or recompiled): the CFG runs on
 past the call, into the next function where nothing else follows (the arena
@@ -437,10 +445,10 @@ difference can be bisected against. Every override is checked twice:
   value hashes and those saves leave out, so a difference is a hand-written
   function that reads it.
   `Civ3RemasterWithout`, which `ninja` builds only when named, shares with the
-  game every object that doesn't depend on the overrides: the generated code of
-  the functions not replaced, the exe's and jgl's (`recomp` writes them apart
-  from the originals and the thunks, `tools/tester/crates/recomp/src/emit.rs`),
-  the HLE's and the platform's. Two trees, one with `-DCIV3_OVERRIDES=OFF`, can be named instead:
+  game every object that doesn't depend on the overrides: the generated code that
+  both have alike, the exe's and jgl's (the import thunks: `recomp` writes it apart
+  from the originals and the thunks of hand-written functions,
+  `tools/tester/crates/recomp/src/emit.rs`), the HLE's and the platform's. Two trees, one with `-DCIV3_OVERRIDES=OFF`, can be named instead:
   `civ3-tester golden check <build> <build-off>`.
 
 The finished program keeps only the original's game logic, not its memory,
@@ -515,19 +523,29 @@ passes reaches (GameSpy's behind a peer that never connects) are `unreachable` i
 returns, and keeps only its two calls of `Sleep(0)`, as each advances the
 deterministic mode's virtual clock, which saved games' play time is read from;
 GameSpy's entries fail to connect as the
-original does without GameSpy's servers. An entry has
-`dropped = true` in `overrides.toml`, or `platform = true` where it is a C runtime
-function on the platform's (jgl.dll's heap, below), and the recompiler
-(`tools/tester/crates/recomp/src/libraries.rs`):
+original does without GameSpy's servers. An entry is hand-written: with
+`dropped = true` in `overrides.toml` where it does none of the library's work,
+`platform = true` where it is a C runtime function on the platform's (jgl.dll's heap,
+below), or rewritten (the DCL's `crc32`, `implode` and `explode`, `civ3/dcl/`). The
+recompiler (`tools/tester/crates/recomp/src/libraries.rs`):
 
-- leaves out the library's other functions once each of its entries has it or is
-  `unreachable`: what the entries reach by calls, tail jumps and the code addresses
-  they take, short of the C runtime, or its code. It refuses a library that recompiled
+- leaves out the library's other functions once each of its entries is hand-written
+  or `unreachable`: what the entries reach by calls, tail jumps and the code addresses
+  they take, short of the C runtime, or its code. A hand-written function in the
+  library's code is one of its entries whether `entries` names it or not, and is kept
+  (the C runtime's run of code holds those that hand-written callers or the platform
+  need). It refuses a library that recompiled
   code outside it calls past its entries, or whose functions' addresses that code
   takes. A hand-written function's original may: it is not compiled into the build that
   drops the library, and the builds that compile it keep what it calls (the build
   without overrides all of the library, the shadow check's build what the originals
   call);
+- has `recomp report --check` fail on a function it leaves out that reached
+  recompiled code calls or takes, or that a data slot holds, unless the library's
+  `waivers` in `areas.toml` give the reason nothing reaches it: by its address (`at`),
+  or, for one that only data holds, by the runs of data that hold every slot of it
+  (`held`, as the exception funclets' waiver gives the `FuncInfo` records' unwind
+  maps). A waiver that waives nothing fails too;
 - writes the library's `output` in `areas.toml`, what its original code writes that
   the game doesn't need, to the module's descriptor (`rc::ModuleDesc::unhashed`),
   with hand-written code or without. The golden master's state hash takes those bytes
@@ -545,6 +563,18 @@ tables of initializers and terminators, the scope tables of its `__try` blocks, 
 interfaces' `_purecall`) traps. The KERNEL32 functions that only that runtime calls
 stay in the HLE, as `Civ3RemasterWithout` and the `-DCIV3_OVERRIDES=OFF` build run it,
 and one HLE serves every build.
+
+The exe's C runtime is dropped so too (#441, `libraries.crt` in `areas.toml`). The
+build keeps only its hand-written functions (`civ3/crt/`), each of which the platform
+or a hand-written caller needs (`needed_by`, "Native functions"), and starts at its
+own start-up (`src/game_start.cpp`) rather than the runtime's entry point; what only
+the runtime's own tables hold is no function of the build, so a call through them
+traps. Unlike jgl.dll's, the exe's `_purecall` is
+hand-written, as the vtables of the game's abstract classes hold it: a pure virtual
+call ends the process with the runtime's fatal error R6025
+(`platform::process::runtime_error`). The compiler's exception funclets are a dropped
+library of their own (`libraries.funclets`), and the DCL is dropped too, its entries
+rewritten (`civ3/dcl/`), as only their originals call its internal functions.
 
 The scan of the drives for the game's CD (#167) is in
 `areas.toml` the same way, an entry nothing reaches and nothing else: only the
@@ -581,19 +611,29 @@ the 12 call sites of `_CxxThrowException`:
 
 None of them is caught: the exception reaches the C runtime's filter
 around WinMain (`_XcptFilter`, which passes on codes it does not know),
-then its unhandled-exception filter, which calls `terminate()`. The
-HLE reports the thrown type (from the ThrowInfo's first catchable type)
-and, for an `int`, its value, or for an `exception`, its message.
+then its unhandled-exception filter, which calls `terminate()`. In the
+game's build each throw ends the process on the platform's
+(`platform::process::uncaught_throw`), which the hand-written throwers call
+where the original calls `_CxxThrowException`: it reports the thrown type
+(from the ThrowInfo's first catchable type) and, for an `int`, its value, or
+for an `exception`, its message, and traps at the throw. The HLE's
+`RaiseException` ends a throw of recompiled code (the build without
+overrides) the same way. In the tester, the platform's layer calls
+`_CxxThrowException`'s stub instead, which ends the state as the original's
+call does (`tools/tester/platform/process.cpp`).
 
-So none of the C++ runtime is hand-written. `_CxxThrowException`, which
-builds the exception record and calls `RaiseException`, and the members of
-`exception` and `type_info` run only
-on the way to a fatal throw, and stay recompiled. The handlers, unwinders and filters (`__CxxFrameHandler` and what it calls,
+So none of the C++ runtime is hand-written, and the build with overrides
+leaves all of it out with the rest of the C runtime ("Dropped libraries"):
+`_CxxThrowException`, which builds the exception record and calls
+`RaiseException`, and the members of `exception` and `type_info`, which run
+only on the way to a fatal throw (the hand-written range errors make no
+`exception` base, which only a catch would read), and the handlers,
+unwinders and filters (`__CxxFrameHandler` and what it calls,
 `_except_handler3`, `__global_unwind2`, `__local_unwind2`, the array
-iterators' `__ArrayUnwind`, `__CxxUnhandledExceptionFilter`, `terminate`)
-are unreachable and stay recompiled: they switch `fs:[0]` frames, call
-funclets with another function's ebp, take register arguments and jump
-without returning, which an override cannot do, and none of it can run.
+iterators' `__ArrayUnwind`, `__CxxUnhandledExceptionFilter`, `terminate`),
+which are unreachable: they switch `fs:[0]` frames, call funclets with
+another function's ebp, take register arguments and jump without
+returning, which an override cannot do, and none of it can run.
 Hand-written functions with a `__try` leave it out but keep their
 exception registrations (above).
 
@@ -693,7 +733,7 @@ hand-written function and refuses on a recompiled one:
 |---|---|---|
 | `faithful` | the frame and locals in guest memory (`civ3::push`), register by register where the original is | the frame, the scratch registers, the return addresses its calls push |
 | `readable` | C++ locals, plain control flow, typed views; in guest memory only the locals whose addresses it passes on | its results, its writes to guest memory (the argument slots the original uses as variables among them), its calls in order with their arguments, and only the frame bytes and the parts of ecx and edx that `tools/tester/data/kept.toml` lists for it ("What a hand-written function keeps") |
-| `native` | a C++ signature (views, integers, `bool`, guest pointers) that hand-written callers call directly (#83, "Native functions") | the guest ABI only in the adapter that recompiled callers and indirect calls use |
+| `native` | a C++ signature (views, integers, `bool`, guest pointers) that hand-written callers call directly (#83, "Native functions") | the guest ABI only in the adapter that indirect calls, the tester and the shadow check's originals use |
 
 A function moves up to `readable` when it keeps only what the next section says it has
 to, and to `native` when it also has a C++ signature ("Native functions" below): the
@@ -708,8 +748,8 @@ the tester compares: it compares every function by its `keeps`.
 
 A `native` function (#84) is a C++ function in a namespace, with C++ parameters and
 result, which hand-written callers call directly. Only its adapter, `civ3_<name>`, has
-the guest ABI, and recompiled callers, indirect calls and the tester reach the function
-through the adapter. `civ3/include/civ3/native.h` has the mechanism:
+the guest ABI, and indirect calls, the tester and the shadow check's recompiled
+originals reach the function through the adapter. `civ3/include/civ3/native.h` has the mechanism:
 
 ```cpp
 // civ3/include/civ3/game/map.h
@@ -735,7 +775,7 @@ const Tile t = civ3::direct<civ3::map::tile>(c, map, index);
   bits, ST(0) for a double) and pops what the original's `ret` pops. `overrides.toml`
   keeps its `args`, which are the tester's argument kinds, not C++ types.
 - **The first parameter is `rc::Cpu& c`.** The function works on guest memory and calls
-  recompiled code through it, and it runs with c.esp at a return address, whether it is
+  guest code through it, and it runs with c.esp at a return address, whether it is
   reached through its adapter or directly. So it keeps what a `readable` function
   keeps, in the same places: the locals whose addresses it passes on, and the registers
   its callers read (`map::wrap_y` still sets ecx and edx as the original's paths leave
@@ -764,7 +804,7 @@ const Tile t = civ3::direct<civ3::map::tile>(c, map, index);
 - **Parameter types.** Game objects are views, integers are the original's widths,
   `bool` is used only where the original's eax is 0 or 1 (`map::in_bounds`), and a view
   is returned by its address. A guest string or buffer stays a guest address, not a host
-  pointer, because a recompiled callee needs the address: a `gaddr<T>`
+  pointer, because the callees it is passed on to take guest addresses: a `gaddr<T>`
   (`civ3/view.h`), the layouts' guest pointer, with `const` for what the function only
   reads (`gaddr<const char>` for a C string, `gaddr<void>` for bytes, `gaddr<CrtFile>`
   for a stream), which converts from a `uint32_t` address and gives it back as `.addr`.
@@ -778,7 +818,7 @@ const Tile t = civ3::direct<civ3::map::tile>(c, map, index);
   than one dword, so `sprintf`, whose arguments after the format are a guest
   va_list that the compatibility formatting walks in guest memory, keeps its guest ABI
   (`civ3/crt/output.cpp`). Native callers with fixed formats use the typed
-  host-library helper in `civ3/crt/format.h`.
+  host-library helper in `civ3/include/civ3/crt/format.h`.
 - **Overrides that only hand-written code calls** keep their address in
   `overrides.toml` as the link to the original, and their adapter only for the dispatch
   table. The City View's are such (`civ3/ui/aerial_view*.cpp`): its art's lookups and
@@ -788,32 +828,40 @@ The self-check's planted bugs in native functions are native functions with adap
 too, so it checks the adapters' conversions.
 
 Hand-written callers of the C runtime's string, memory, character and number
-functions call the host's C library instead (#102, #286): such as `std::memset`,
+functions call the host's C library instead (#102, #286, #441): such as `std::memset`,
 `std::strchr` and `std::strrchr`, the typed views' `Text::set` (the original's
-`strncpy(field, s, N - 1); field[N - 1] = 0`) and `Text::strncpy`, and
-`civ3/include/civ3/crt/strings.h`'s case folding, case-blind comparison, `_itoa` in
-decimal and `atoi`. For the arguments these callers pass (the C locale, strings that
-don't overlap, comparisons only tested for zero) they do what the runtime's do; what
-the original's calls leave on the stack only don't-care reads read. Those runtime
-functions stay recompiled for recompiled callers. The streams are the host's C
-library's (`fopen`, `fread`, `fgets` and the others: "The C runtime's streams"), called
-with `civ3::direct`. Allocation adapters call the platform's TLSF heap directly;
-there is no hand-written copy of the CRT's allocator, retries, locks or exit table.
-The launcher enters WinMain through native startup (`src/game_start.cpp`),
-which constructs the game objects in their original order. Host `std::atexit`
-owns their static lifetimes (`platform/lifetime.h`); CRT lock bridges use
-host recursive mutexes. There is no CRT command-line/environment setup,
-initializer walker, exit-table allocation or CRT teardown on this path.
-Remaining recompiled CRT callers still share a TLS record and heap handle,
-and retain their float-conversion and multibyte setup. The all-recompiled
-baseline continues to run the original entry point and teardown.
+`strncpy(field, s, N - 1); field[N - 1] = 0`) and `Text::strncpy`,
+`civ3/include/civ3/crt/strings.h`'s case folding, case-blind comparisons, decimal
+conversions and character classes, and `scan.h`'s readers of the formats that the
+game's `sscanf` and `fscanf` calls give. For the arguments these callers pass (the C
+locale, strings that don't overlap, comparisons only tested for zero) they do what
+the runtime's do; where an MSVC 6 quirk reaches game state or a file, such as the
+character classes of a signed byte from 0x80 up, the helper keeps the original's
+behaviour and says why. What the original's calls leave on the stack only don't-care
+reads read. The build has no other runtime code to fall back on: of the C runtime it
+compiles only the hand-written functions of `civ3/crt/` ("Dropped libraries"), each
+needed by the platform or by hand-written callers (`needed_by`). The streams are the
+host's C library's (`fopen`, `fread`, `fgets` and the others: "The C runtime's
+streams"), called with `civ3::direct`. Allocation adapters call the platform's TLSF
+heap directly; there is no hand-written copy of the CRT's allocator, retries, locks or
+exit table. The launcher enters WinMain through native start-up
+(`src/game_start.cpp`), which makes the heap's handle and constructs the game objects
+in their original order. Host `std::atexit` owns their static lifetimes
+(`platform/lifetime.h`); CRT lock bridges use host recursive mutexes. Nothing of the
+runtime's own start-up runs (its command line and environment, initializer walker,
+exit table and teardown, the thread data block's TLS index, the multibyte tables and
+the float conversions' table), as no code of the build reads what it sets. The build
+without overrides runs the original entry point and teardown.
 Fixed formatting calls use the host C library with host pointers and the integer
-types their formats expect. Unchecked file-supplied battle-log formats still use
-compatibility formatting; its code records why the conversions cannot be bounded
-by the installed templates. The other compatibility code records its observable
-callers: random draws, the ordering of equal sort keys and overlapping string
-copies. `_ftol` adapts the runtime's x87 conversion, and the array iterators call
-guest constructors and destructors; native arrays need neither guest ABI.
+types their formats expect (`civ3/include/civ3/crt/format.h`). The formats that are
+not fixed use the compatibility formatting (`civ3/crt/output.cpp`): the battle log's
+templates from `script.txt`, the victory status screen's graph labels, the network screens'
+labels, the debug remarks and the Direct IP log; its code and its callers' record why
+their conversions cannot be bounded. The other compatibility code records its
+observable callers: random draws, the ordering of equal sort keys and overlapping
+string copies. `_ftol` adapts the runtime's x87 conversion, and the array iterators
+(that of classes with virtual bases among them) call guest constructors and
+destructors; native arrays need neither guest ABI.
 
 ### The C runtime's streams
 
@@ -823,17 +871,20 @@ paths through the platform's file system (`platform/file.h`), and in Windows' te
 mode where the game opens a stream in text mode, as its text files are written for
 it (CR LF read as LF, a Ctrl-Z ending what is read, LF written as CR LF). A `FILE` stays
 in guest memory, owned by the stream adapter, as the game's handle on its
-stream: the game reads its end-of-file flag and its `_file`, and printf's and scanf's
-formatting call `_flsbuf`, `_filbuf` and `_ungetc_lk` for each byte, as its buffer
-stays empty. Recompiled formatters can still lock the critical section after
-the `FILE`. The adapter creates and releases it with the file; neither the
-CRT's stream table nor its global stream allocator needs initialization.
+stream: the game reads its end-of-file flag and its `_file`, and the formatted
+output and input (`fprintf`'s and `fscanf`'s work in hand-written code) call
+`_flsbuf`, `_filbuf` and `_ungetc_lk` for each byte, as its buffer stays empty. That
+work locks the critical section after the `FILE` (`civ3::crt::lock_stream`). The
+adapter creates and releases it with the file; neither the CRT's stream table nor its
+global stream allocator needs initialization.
 
 These functions have `platform = true` in `overrides.toml`: the recompiler takes them
 as hand-written, and the tester runs the original in their place, as a `recompiled =
 true` entry's ("Copies and their places", `tools/tester/README.md`), since what it
-compares is the original's guest memory, which the host's streams don't keep. The
-golden master checks them. Without the original's buffers, the heap's blocks after a
+compares is the original's guest memory, which the host's streams don't keep. So do
+`rand` and `srand`, whose state is the host thread's (`civ3/crt/rand.cpp`), and the file
+system's functions (`civ3/crt/fileops.cpp`), which set no errno, as nothing reads it.
+The golden master checks them. Without the original's buffers, the heap's blocks after a
 stream's open land elsewhere than the original's, which only a read of memory that no
 object of its own set can see (`docs/re/departures.md`, "The culture of a player not
 started").
@@ -1154,10 +1205,13 @@ direct callees are all hand-written, the largest first, marking those with
 indirect calls, whose callees are not known (`--out` has all of them; `recomp dump` prints it).
 Import thunks are not counted, nor the strays of `overrides.toml` (a hand-written
 function's `stray`, and `[strays]` for recompiled ones): places inside a function that the
-scan for code pointers takes for entries from data that holds no pointer. Code that two
-functions share counts in both. The areas (`tools/tester/data/areas.toml`):
+scan for code pointers takes for entries from data that holds no pointer. Nothing calls a
+stray, so the build with overrides compiles none of a hand-written function's, as it
+compiles none of its original; the builds that compile the originals keep them. Code
+that two functions share counts in both. The areas (`tools/tester/data/areas.toml`):
 
-- **the C runtime**: its run of code, from operator delete to the import thunks after it;
+- **the C runtime**: its run of code, from operator delete to the import thunks after
+  it, which `areas.toml` also gives a dropped library (`libraries.crt`), listed apart;
 - **the engine**: its run of code after the game's (#275), from the arena to the last
   function before the GameSpy SDK's last run, but the libraries' code in it, hand-written
   functions included;
@@ -1165,12 +1219,14 @@ functions share counts in both. The areas (`tools/tester/data/areas.toml`):
   `civ3/` that defines them (`engine/`; `game/`, `net/` and `ui/`). A few of the engine's
   objects (DataIO, the ini file's path) are among the game's, so the recompiled rest is
   one area, **game or engine**;
-- **third party**: PKWARE's DCL, the functions that its entries (`crc32`, `implode`,
-  `explode`) reach, short of the C runtime, and `civ3/libs/`, the dropped libraries'
-  entries, which the report lists apart;
-- the exception-handling funclets after everything else (`.text$x`) count in their
-  function's area: the one whose C++ exception frame registers the handler stub whose
-  FuncInfo lists them.
+- **third party**: the statically linked libraries that no issue drops. There are
+  none: PKWARE's DCL, the functions that its entries (`crc32`, `implode`, `explode`)
+  reach, short of the C runtime, and the libraries whose entries `civ3/libs/` has are
+  dropped, and the report lists them apart;
+- the exception-handling funclets after everything else (`.text$x`), which are a dropped
+  library too (`libraries.funclets`), listed apart. A funclet outside a library would
+  count in its function's area: the one whose C++ exception frame registers the handler
+  stub whose FuncInfo lists it.
 
 The game's code, the game and the game or engine, is also counted by subsystem (#112):
 the map, units, players, cities, the cities' founding, capture and loss, the player's
@@ -1205,8 +1261,9 @@ lists the largest (`--list N`, 10 by default, or `--list all`), marked:
   `entries::name`, `civ3_name`), and follows the calls, tail jumps and taken addresses of
   recompiled functions. It stops at a hand-written function, whose original code no
   longer runs. It cannot see a call by an address that hand-written code computes,
-  so such a callee would be marked wrongly. The recompiler still emits these functions:
-  the build without overrides needs them, and so would such a call;
+  so such a callee would be marked wrongly. The build with overrides compiles such a
+  function until `areas.toml` drops it (an `unreachable` entry or a library's code), as
+  such a call would need it;
 - **hand**: it is reached, and every function that calls it or takes its address is
   hand-written: the rewrite of its callers stopped at it;
 - **data**: it is reached, and only data holds it: vtable slots and tables of functions.

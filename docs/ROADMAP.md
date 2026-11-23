@@ -43,10 +43,9 @@ The engine work runs in phases:
 
 The macOS port needs the engine of phase 2, and is easiest after the robustness
 work of phase 4, so that problems seen on macOS are known not to be on Linux too.
-It doesn't wait for readable source. The recompiled code is portable C++ already,
-and the work of the port is in the platform layer, which is the same under
-recompiled and hand-written game code: the HLE, presentation, audio and the
-build.
+It doesn't wait for readable source. The game's code is portable C++, and the
+work of the port is in the platform layer, which is the same under recompiled
+and hand-written game code: the HLE, presentation, audio and the build.
 
 Readable source isn't a phase. It is a track of its own that runs alongside
 phases 2 to 5 from now on, and is verified by the tools of phase 3.
@@ -66,9 +65,7 @@ every step, as OpenRCT2 did:
    under the address's name), and a
    hand-written C++ function with the same ABI (`void civ3_<name>(rc::Cpu&)`,
    arguments on the guest stack) takes its place, for both direct and indirect
-   calls. The first ones were the C runtime's string and 64-bit helpers,
-   `rand` and `srand`, and the runtime's startup down to the entry, most of
-   which are recompiled again (#286, below).
+   calls.
 2. **Typed views of guest memory** (done, `docs/ARCHITECTURE.md`, "Typed views of
    game structures"). Game structures get C++ declarations laid out exactly like the
    original, so readable code works with `city.owner()` instead of offsets: the tiles,
@@ -94,10 +91,11 @@ every step, as OpenRCT2 did:
    are an aid. The switch came with #102, when hand-written code stopped
    keeping the bytes of the original's frames that later code reads without
    effect on the game (`docs/ARCHITECTURE.md`, "Hand-written functions").
-4. **Grow outwards.** Start with leaf utilities and data access, then subsystems
-   (map, cities, combat, AI), keeping the recompiled code as the reference until
-   nothing of it remains. At that point the game builds without the original exe's
-   code, though it still needs the original data files. Functions that only talk
+4. **Grow outwards** (done). From leaf utilities and data access to subsystems
+   (map, cities, combat, AI), with the recompiled code as the reference. The game
+   builds without the original exe's code (#441), though it still needs the original
+   data files; the tester and the build without overrides still run the recompiled
+   originals as the reference, until #440 removes them. Functions that only talk
    to GameSpy or DirectPlay are rewritten without them (goal 1), with the
    behaviour of the original when those services are unreachable (GameSpy's
    servers are gone) as the reference. They leave different guest memory behind, so their check is the saved game, not the
@@ -132,6 +130,7 @@ it adapts an existing library under the runtime's interface (TLSF for
 allocation and the host C library for streams): the streams are the host's
 buffered files, with Windows' text mode that the game's files are written for
 (`docs/ARCHITECTURE.md`, "The C runtime's streams"). How often the game runs
-a function is no reason: the
-recompiled code is exact by construction, and every hand-written copy is code
-to test and keep.
+a function is no reason: every hand-written copy is code to test and keep. The
+game's build has no recompiled runtime, so the rest is the host's C library,
+through a thin wrapper (`civ3/include/civ3/crt/`) where an MSVC 6 quirk reaches
+game state or files.

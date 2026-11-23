@@ -1,4 +1,4 @@
-// jgl.dll's hand-written functions, which take the place of recompiled ones
+// jgl.dll's hand-written functions, which take the place of the original's
 // as civ3/include/civ3/override.h's do of the exe's (docs/ARCHITECTURE.md,
 // "Hand-written functions"). jgl/overrides.toml names each one and gives its
 // entry; the recompiler then emits no body for it, and direct calls, tail

@@ -1,4 +1,4 @@
-# Hand-written functions that take the place of recompiled ones in jgl.dll
+# Hand-written functions that take the place of the original's in jgl.dll
 # (docs/ARCHITECTURE.md, "Hand-written functions"), as civ3/overrides.toml
 # lists the exe's, with the same keys (its header says what they mean).
 # [<name>] is the function `jgl_<name>` that a JGL_* macro defines in jgl/

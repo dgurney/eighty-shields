@@ -1,5 +1,7 @@
 // Civ3 remaster launcher: maps the original game's data from
-// Civ3Conquests.exe next to this executable and runs the recompiled code.
+// Civ3Conquests.exe next to this executable and starts the game: the
+// hand-written start-up in the build with overrides (src/game_start.cpp),
+// the original's entry point in the build without them.
 
 #include "civ3_funcs.h"
 #include "jgl_funcs.h"

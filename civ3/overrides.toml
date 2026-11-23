@@ -1,4 +1,4 @@
-# Hand-written functions that take the place of recompiled ones in
+# Hand-written functions that take the place of the original's in
 # Civ3Conquests.exe (docs/ARCHITECTURE.md, "Hand-written functions").
 #
 # [<name>] is the function `civ3_<name>` that a CIV3_* macro defines in civ3/.
@@ -42,10 +42,13 @@
 #               offset from the entry esp and parts of ecx and edx; they
 #               must hold what later code reads (tools/tester/data/kept.toml,
 #               docs/re/stack.md)
-#   recompiled  true for a recompiled function that hand-written ones call
-#               (CIV3_RECOMPILED), or that tools know by name: it keeps its
-#               body, under the name `civ3_<name>`, and has no args,
-#               returns, globals or thread
+#   recompiled  true for a recompiled function that tools know by name, or
+#               that the tester's layer of the platform calls
+#               (CIV3_RECOMPILED); it has no args, returns, globals or
+#               thread. The builds that compile it (the tester's and the
+#               build without overrides: each one is in the C runtime,
+#               which the build with overrides leaves out) name its body
+#               `civ3_<name>`
 #   stray       the places in it that the recompiler's scan for code
 #               pointers takes for entries of their own from data that holds
 #               no pointer, as [addresses]: the check that no recompiled
@@ -82,8 +85,10 @@
 #               does what the original does on Windows today, without the
 #               library's work, so the tester does not call it; the golden
 #               master's saved games check it. Once each of the library's
-#               entries has it, the library's other functions are not
-#               recompiled. Such an entry has only its level otherwise
+#               entries is hand-written (with this or not) or unreachable,
+#               the build with overrides leaves out the library's other
+#               functions, but its hand-written ones. Such an entry has
+#               only its level otherwise
 #   needed_by   what needs a function of the C runtime's code (civ3/crt/;
 #               jgl/crt.cpp in jgl/overrides.toml), which every one has and
 #               no other entry: AGENTS.md allows one only where the platform
@@ -174,13 +179,6 @@ _nhandle = { address = 0x00ccfaa0 }
 _iob = { address = 0x0073cdd0, size = 0x280 }
 __piob = { address = 0x00ccfaa4 }
 _nstream = { address = 0x00cd0ac0 }
-# _dosmaperr's table of Win32 errors and their errno values, 45 entries
-# of {oserr, errno}.
-errtable = { address = 0x0073d080, size = 0x168 }
-# The kind of program, which the runtime's startup sets: 1 a console
-# program, whose standard handles _set_osfhnd and _free_osfhnd set in
-# Windows too, 2 a GUI one, as the game is.
-__app_type = { address = 0x0073a944 }
 # The ioinfo entry of handles that have none (__badioinfo: no OS handle,
 # FTEXT), which _osfile_safe reads for a stream's handle of -1; how many
 # streams have been given a buffer or opened (_cflush), which exit's flush
@@ -190,10 +188,8 @@ __badioinfo = { address = 0x0073d050, size = 0x24 }
 _cflush = { address = 0x00ccf4bc }
 _commode = { address = 0x00ccf720 }
 # The default file mode for _open and fopen without O_TEXT or O_BINARY
-# (_O_TEXT 0x4000 or _O_BINARY 0x8000; anything but _O_BINARY is text),
-# and the umask that a new file's permissions are masked with.
+# (_O_TEXT 0x4000 or _O_BINARY 0x8000; anything but _O_BINARY is text).
 _fmode = { address = 0x00ccf758 }
-_umaskval = { address = 0x00ccf3a4 }
 # The C runtime's time zone: its seconds west of UTC and whether it has
 # daylight saving (_tzset_lk), and __tzset's flag that it has set them up.
 _timezone = { address = 0x0073d418 }
@@ -2726,18 +2722,16 @@ str_heap_notice = { address = 0x0072fde4, size = 14 }
 str_out_of_heap = { address = 0x00680400, size = 34 }
 str_aborting = { address = 0x00680424, size = 9 }
 # The empty string that the national language support wrappers ask
-# Windows with, which game code uses as its own, and the scope tables of the
-# wrappers' __try blocks.
+# Windows with, which game code uses as its own.
 ansi_empty = { address = 0x0074a808, size = 1 }
-lcmap_scopetable = { address = 0x00672f70, size = 0xc }
-stringtype_scopetable = { address = 0x00673320, size = 0xc }
 # The formatted output's and input's (civ3/crt/output.cpp, and the
-# recompiled scanf and float conversions): the table of the floating-point
+# originals' scanf and float conversions, which the tester runs for the
+# hand-written callers' tests): the table of the floating-point
 # conversions that _cfltcvt_init fills (_cfltcvt, _cropzeros, _fassign,
 # _forcdecpt, _positive, _cldcvt) and the largest multibyte character (1);
 # printf's character classes and states (__lookuptable, from ' ' to 'x'),
-# what %s and %S print for a null pointer (the pointers, and the strings,
-# "(null)" and L"(null)"), and scanf's scan sets of %c and %s ("]" and
+# what %s and %S print for a null pointer (the pointers to "(null)" and
+# L"(null)", and the wide string), and scanf's scan sets of %c and %s ("]" and
 # " \t-\r]"); the powers of ten, positive and negative (29 _LDBL12s each),
 # the IEEE formats' descriptors {largest exponent, smallest, precision,
 # exponent bits, total bits, bias}, the names of the infinities and NaNs
@@ -2747,7 +2741,6 @@ __mb_cur_max = { address = 0x0073ab5c }
 __lookuptable = { address = 0x00672ef8, size = 0x59 }
 __nullstring = { address = 0x0073cca0 }
 __wnullstring = { address = 0x0073cca4 }
-str_null = { address = 0x00672f64, size = 7 }
 str_wnull = { address = 0x00672f54, size = 14 }
 cbrackset = { address = 0x0073cdc8, size = 2 }
 sbrackset = { address = 0x0073cdc0, size = 7 }
@@ -3647,12 +3640,8 @@ str_out_of_sync = { address = 0x00729964, size = 33 }
 str_system_error = { address = 0x00729988, size = 34 }
 str_dataio_error = { address = 0x0072992c, size = 13 }
 
-# The heap's (civ3/crt/heap.cpp): the process
-# heap's handle (_crtheap), whether malloc goes to the new handler
-# (_newmode) and the new handler (_pnhHeap).
+# The heap's (civ3/crt/heap.cpp): the process heap's handle.
 _crtheap = { address = 0x00cd0ae8 }
-_newmode = { address = 0x00ccf480 }
-_pnhHeap = { address = 0x00ccf484 }
 
 # The start-up's folders, language, labels and fonts
 # (civ3/game/install.cpp): the folders it makes, the
@@ -17924,8 +17913,10 @@ thread = { 8 = "int32", 0xc = "int32" }
 needed_by = ["sprintf"]
 level = "readable"
 
-# The conversions that _cfltcvt_init puts in _cfltcvt_tab, which _output
-# calls through it: the tester copies them by name for the table it gives
+# The conversions that _cfltcvt_init puts in _cfltcvt_tab, which the
+# original _output and scanf's float conversion call through it (the
+# hand-written _output converts floats itself): the tester copies them by
+# name for the table it gives its states
 # (tools/tester/crates/gen-core/src/generate.rs, CFLTCVT_TABLE).
 [_cfltcvt]
 address = 0x0064e1da
@@ -42337,8 +42328,8 @@ level = "native"
 
 # FLAV's object's constructor, destructors and a flavour's read
 # (civ3/game/biq/flavor.cpp), whose reset the constructor and the destructor
-# call, and the flavour's defaults, the vectors of ints' assignment and the
-# throw of the readers, which stay recompiled.
+# call. The readers' throw on a version not 1 ends on the platform's
+# (platform::process::uncaught_throw).
 [flavor_read]
 address = 0x0052ccc0
 args = ["ecx=biq-flavor", "flav-stream:one"]

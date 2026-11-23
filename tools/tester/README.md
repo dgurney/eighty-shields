@@ -1072,9 +1072,10 @@ entry, which must not be null). Globals have kinds of their own:
   global keeps the image's value anyway); `image:strings` is `image` with the strings its dwords
   point to;
 - `stdio-world` sets nothing itself but gives the states the stdio world (below);
-- `cfltcvt-table` fills printf's and scanf's table of conversions (`_cfltcvt_tab`) with the
-  copies of the functions `_cfltcvt_init` puts there, which the test then copies too: the code
-  reaches them only through the table;
+- `cfltcvt-table` fills the original printf's and scanf's table of conversions (`_cfltcvt_tab`)
+  with the copies of the functions that the runtime's start-up (`_cfltcvt_init`) puts there in the
+  original's run, which the test then copies too: the original code reaches them only through the
+  table, and the hand-written `_output` converts floats itself;
 - `onexit`, the C runtime's atexit table.
 
 An entry's `world` lists kinds whose values the state makes as an argument's, in their
@@ -1092,10 +1093,12 @@ log.
 
 A copy holds a function's bytes from its first to its last, up to 64 KiB, and a function that
 the copies only jump to may return through the slot of its source's return address. A
-recompiled function that hand-written code calls (`recompiled = true`) is copied like the others
-and lifted under its name, and so is one that is the platform's in the game (`platform = true`, the C runtime's
-streams on the host's, `civ3/crt/streams.cpp`, and the allocation adapters on TLSF): the tester runs the original in its place, and the golden master
-checks the platform's. A hand-written function whose address a copy pushes (the scenario's
+recompiled function that the tester's platform layer calls or that tools know by name (`recompiled =
+true`) is copied like the others and lifted under its name, and so is one that is the platform's in the game
+(`platform = true`: the C runtime's streams on the host's, `civ3/crt/streams.cpp`, the allocation adapters on
+TLSF, `rand` and `srand`, whose state is the host thread's, and the file system's functions,
+`civ3/crt/fileops.cpp`): the tester runs the original in its place, and the golden master checks the
+platform's. A hand-written function whose address a copy pushes (the scenario's
 records' constructors and destructors, which the array iterators call) is copied too: the copies
 push its game entry as it is, as hand-written code passes it, and the iterators' stubs call its
 copy.
@@ -1183,7 +1186,12 @@ registers, esp among them, and the thread's exception list (fs:0, where the orig
 frame that it registered), which nothing sees once the process ends. They note their calls before they
 stop the run. So do the stubs of the game's functions that end it: `error_message`, and the range errors
 that throw what the game never catches (`vector_out_of_range` and its copies). Hand-written code that
-calls one of those calls its stub.
+calls one of those calls its stub. A throw or a fatal error of the hand-written code is the platform's end
+of the process (`platform::process::uncaught_throw` and `runtime_error`), which the tester's platform layer
+(`tools/tester/platform/process.cpp`) turns into a call of `_CxxThrowException`'s or `_amsg_exit`'s stub,
+as the originals call them there, so both runs stop at the same call. The stub of `exception`'s constructor
+(`exception_construct`), which the originals of the range errors call, leaves its call out of the call
+log, as the hand-written range errors make no exception base.
 
 The network game's send of a message (`mp_message_send`, `crates/gen-stubs/src/messages.rs`) records the
 message it is given as well as its arguments: the head's size and kind and every byte past the head up to the
@@ -1221,8 +1229,8 @@ block on the first call, or holds a block, whose fields an entry's `thread` can 
 In some states an allocation or `TlsSetValue` fails, so that the runtime's error paths run: in the C
 runtime's tests in the edge states, which go through nothing failing and each of those, and 15% of the others,
 in the game's, which meets them only when memory runs out, the thread's own edge states and 3% of the others,
-but not where the slot is empty: the game's code runs on a thread whose block the runtime made at start-up,
-which no failure ends ("Reachable states"). Nor in the states of a kind that says the game would crash on one,
+but not where the slot is empty: in the original's run the game's code runs on a thread whose block the
+runtime made at start-up, which no failure ends ("Reachable states"). Nor in the states of a kind that says the game would crash on one,
 nor in the game's code over the stdio world, whose files' code allocates its buffers and copies unchecked.
 
 The stubs and the callbacks that arguments and globals point to (`CALLBACKS`: `callback:<name>`,

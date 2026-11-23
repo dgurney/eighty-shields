@@ -2,8 +2,10 @@
 // the iterators that construct and destroy the elements of arrays of
 // objects (its runtime's ehvec.cpp), which hand-written code calls
 // (civ3/crt/runtime.h), and the pure virtual call's stub (purevirt.c),
-// which the game's abstract classes' vtables hold. The stack probe stays
-// recompiled: only recompiled code calls it.
+// which the game's abstract classes' vtables hold. The stack probe is not
+// hand-written: only the originals call it, and the build with overrides
+// leaves it out with the rest of the runtime (tools/tester/data/areas.toml,
+// crt).
 //
 // The iterators call the elements' constructors and destructors, game code.
 // Their __try's __finally calls __ArrayUnwind to destroy what was built when
