@@ -79,8 +79,7 @@ Continent construct(Cpu& c, Continent self) {
 	self.is_land() = 1;
 	self.tile_count() = 0;
 	self.io().fourcc() = civ3::record_code(c.mem + globals::str_cont, true);
-	self.io().set_block(c, self.addr + static_cast<uint32_t>(offsetof(Continent::Layout, is_land)),
-	                    self.addr + static_cast<uint32_t>(offsetof(Continent::Layout, tile_count)), 4);
+	self.io().set_block(c, self, CIV3_SAVED(Continent, is_land, tile_count));
 	return self;
 }
 

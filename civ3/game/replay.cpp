@@ -140,6 +140,16 @@ struct Below {
 // The frames of the clear and of the first turn's add.
 constexpr uint32_t clear_frame = 0x14, first_turn_frame = 0x24;
 
+// The turn's block, its turn and unknown_20. The entry's runs from its kind
+// past its other player to the dword's end, through the padding and the low
+// half of `text`, the heap address of its copy of the text, or 0: the write
+// saves that half as the address has it (bytes that depend on the heap,
+// docs/re/heap.md, "The saves"), and the read puts it in the text's low
+// half, which read_entry then overwrites with its copy's address where a
+// text follows. An entry saved without one has 0 there.
+constexpr civ3::SavedRange<ReplayTurn> turn_block = CIV3_SAVED(ReplayTurn, turn, unknown_20);
+constexpr civ3::SavedRange<ReplayEntry> entry_block = CIV3_SAVED_ADDRESSES(ReplayEntry, kind, other, 4, text);
+
 } // namespace
 
 namespace civ3::replay {
@@ -357,7 +367,7 @@ int32_t size(Cpu& c, Replay r) { return each(c, r.cursor(), r.turns(), DataIO::r
 // The turn's block (its turn and unknown_20), its count of entries, then
 // the entries.
 int32_t write_turn(Cpu& c, ReplayTurn t, gaddr<uint8_t> bytes) {
-	t.io().set_block(c, t.turn().addr, t.unknown_20().addr, 1);
+	t.io().set_block(c, t, turn_block);
 	const int32_t n = static_cast<int32_t>(call_method(c, civ3_dataio_write, t.addr, {bytes.addr}));
 	Field<int32_t>(c.mem, bytes.addr + u32(n)) = t.entry_count();
 	return each(c, t.cursor(), t.entries(), DataIO::write, bytes.addr + u32(n) + 4, n + 4);
@@ -366,7 +376,7 @@ int32_t write_turn(Cpu& c, ReplayTurn t, gaddr<uint8_t> bytes) {
 // As the log's read, each entry added (the count up) before its read's
 // result is tested; the entries are appended to those the turn has.
 int32_t read_turn(Cpu& c, ReplayTurn t, gaddr<const uint8_t> bytes) {
-	t.io().set_block(c, t.turn().addr, t.unknown_20().addr, 1);
+	t.io().set_block(c, t, turn_block);
 	const int32_t n = static_cast<int32_t>(call_method(c, civ3_dataio_read, t.addr, {bytes.addr}));
 	const int32_t count = Field<int32_t>(c.mem, bytes.addr + u32(n));
 	uint32_t at = bytes.addr + u32(n) + 4;
@@ -385,7 +395,7 @@ int32_t read_turn(Cpu& c, ReplayTurn t, gaddr<const uint8_t> bytes) {
 }
 
 int32_t turn_size(Cpu& c, ReplayTurn t) {
-	t.io().set_block(c, t.turn().addr, t.unknown_20().addr, 1);
+	t.io().set_block(c, t, turn_block);
 	const int32_t n = static_cast<int32_t>(call_method(c, civ3_dataio_record_size, t.addr));
 	if (n <= 0) return 0;
 	return each(c, t.cursor(), t.entries(), DataIO::record_size, 0, n + 4);
@@ -395,7 +405,7 @@ int32_t turn_size(Cpu& c, ReplayTurn t) {
 // padding and the low half of the text's address), then the text with its
 // NUL, or a NUL alone. A result of 0 is a failure, compared unsigned.
 int32_t write_entry(Cpu& c, ReplayEntry e, gaddr<uint8_t> bytes) {
-	e.io().set_block(c, e.kind().addr, e.other().addr, 4);
+	e.io().set_block(c, e, entry_block);
 	const uint32_t n = call_method(c, civ3_dataio_write, e.addr, {bytes.addr});
 	if (!n) return 0;
 	if (const uint32_t text = e.text()) {
@@ -409,7 +419,7 @@ int32_t write_entry(Cpu& c, ReplayEntry e, gaddr<uint8_t> bytes) {
 
 // An empty text leaves the entry's text as the block's read left it.
 int32_t read_entry(Cpu& c, ReplayEntry e, gaddr<const uint8_t> bytes) {
-	e.io().set_block(c, e.kind().addr, e.other().addr, 4);
+	e.io().set_block(c, e, entry_block);
 	const uint32_t n = call_method(c, civ3_dataio_read, e.addr, {bytes.addr});
 	if (!n) return 0;
 	const uint32_t text = bytes.addr + n;
@@ -422,7 +432,7 @@ int32_t read_entry(Cpu& c, ReplayEntry e, gaddr<const uint8_t> bytes) {
 }
 
 int32_t entry_size(Cpu& c, ReplayEntry e) {
-	e.io().set_block(c, e.kind().addr, e.other().addr, 4);
+	e.io().set_block(c, e, entry_block);
 	const uint32_t n = call_method(c, civ3_dataio_record_size, e.addr);
 	if (!n) return 0;
 	const uint32_t text = e.text();

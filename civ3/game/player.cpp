@@ -41,13 +41,19 @@ constexpr int32_t first_major_with_full_block = 0x16;
 constexpr int32_t first_major_with_160c = 0xf;
 constexpr int32_t first_minor_with_hotseat_offers = 3;
 constexpr int32_t first_minor_with_lists_1ed0 = 6;
-// The oldest record's block: 0x1c to 0x12b in the record, then two raw runs
-// that the read copies itself.
-constexpr uint32_t old_last = 0x108, old_size = 0x24, old_second = 0x148, old_third = 0x188, old_third_last = 0x11c4;
+// The record's block, and before major 0x16 a shorter one. The oldest
+// record's block (of minor 0) ends with 18 units by strategy, then two runs
+// that the read copies itself: 18 units in production, and army_count to
+// score_parts' last.
+constexpr civ3::SavedRange<Player> block = CIV3_SAVED(Player, id, cities_lost);
+constexpr civ3::SavedRange<Player> short_block = CIV3_SAVED(Player, id, contact_kind);
+constexpr civ3::SavedRange<Player> oldest_block = CIV3_SAVED_TO(Player, id, units_by_strategy, 0x24);
+constexpr civ3::SavedRange<Player> oldest_runs[2] = {
+	CIV3_SAVED_TO(Player, units_in_production, units_in_production, 0x24),
+	CIV3_SAVED(Player, army_count, score_parts[3]),
+};
 // The x87 compare's constants, float in the image.
 constexpr float version_scale = 0.01f, version_threshold = 3.0f;
-
-uint32_t at(const Player& p, uint32_t offset) { return p.addr + offset; }
 
 civ3::Field<int32_t> global(const Cpu& c, uint32_t a) { return {c.mem, a}; }
 int32_t building_count(const Cpu& c) { return global(c, civ3::globals::scenario_building_count); }
@@ -167,7 +173,7 @@ CIV3_THISCALL(player_base_construct, 0) {
 	culture.owner() = -1;
 	culture.io().fourcc() =
 		civ3::record_code(c.mem + civ3::globals::str_cult, true);
-	culture.io().set_block(c, culture.level().addr, culture.owner().addr, 4);
+	culture.io().set_block(c, culture, CIV3_SAVED(civ3::Culture, level, owner));
 	constexpr uint32_t kind_vtables[2] = {civ3::globals::espionage_vtable_1, civ3::globals::espionage_vtable_2};
 	for (uint32_t k = 0; k < 2; ++k) {
 		const civ3::Espionage e = p.espionage()[k];
@@ -237,7 +243,7 @@ CIV3_THISCALL(player_base_construct, 0) {
 // The record's bytes: the DataIO's record and what follows it.
 CIV3_THISCALL(player_record_size, 0) {
 	const Player p(c, c.ecx);
-	p.io().set_block(c, p.id().addr, p.cities_lost().addr, 4);
+	p.io().set_block(c, p, block);
 	uint32_t total = civ3::call_method(c, civ3_dataio_record_size, p.addr);
 	total = lists_size(p.lists(), total);
 	if (p.arrays_allocated()) {
@@ -282,7 +288,7 @@ CIV3_THISCALL(player_write, 1) {
 	const Player p(c, c.ecx);
 	const uint32_t bytes = A(0);
 	p.record_version() = Player::current_record_version;
-	p.io().set_block(c, p.id().addr, p.cities_lost().addr, 4);
+	p.io().set_block(c, p, block);
 	uint32_t offset = civ3::call_method(c, civ3_dataio_write, p.addr, {bytes});
 	if (!offset) return 0;
 	write_lists(c, p.lists(), bytes, offset);
@@ -367,21 +373,17 @@ CIV3_THISCALL(player_read, 1) {
 	p.record_version() = 0;
 	uint32_t offset;
 	if (civ3::save_minor(c) == 0) {
-		p.io().set_block(c, p.id().addr, at(p, old_last), old_size);
+		p.io().set_block(c, p, oldest_block);
 		if (!civ3::call_method(c, civ3_dataio_read, p.addr, {bytes})) return 0;
 		offset = civ3::call_method(c, civ3_dataio_record_size, p.addr);
 		// The two runs, which the original copies by the block's size.
-		for (const DataIO::Block& run : {DataIO::Block{old_second, old_second, old_size},
-		                                 DataIO::Block{old_third, old_third_last, 4}}) {
-			p.io().set_block(c, p.addr, run);
-			civ3::copy_forward(c, at(p, run.first), bytes + offset, civ3::call_method(c, civ3_dataio_size, p.addr));
+		for (const civ3::SavedRange<Player>& run : oldest_runs) {
+			p.io().set_block(c, p, run);
+			civ3::copy_saved(c, p, run, bytes + offset, civ3::call_method(c, civ3_dataio_size, p.addr));
 			offset += civ3::call_method(c, civ3_dataio_size, p.addr);
 		}
 	} else {
-		const uint32_t last = civ3::save_major(c) < first_major_with_full_block ? p.contact_kind().addr
-		                                                                          : p.cities_lost().addr;
-		const uint32_t last_size = civ3::save_major(c) < first_major_with_full_block ? 0x80u : 4u;
-		p.io().set_block(c, p.id().addr, last, last_size);
+		p.io().set_block(c, p, civ3::save_major(c) < first_major_with_full_block ? short_block : block);
 		offset = civ3::call_method(c, civ3_dataio_read, p.addr, {bytes});
 		if (!offset) return 0;
 	}

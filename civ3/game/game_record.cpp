@@ -67,8 +67,8 @@ uint32_t allocate(Cpu& c, uint32_t size) { return civ3::direct<civ3::crt::operat
 
 // The block's fields: the whole block, and the block of the records before
 // major 21.
-void set_block(Cpu& c, const Game& g) { g.io().set_block(c, g.save_nonce().addr, g.unknown_340()[10].addr, 4); }
-void set_short_block(Cpu& c, const Game& g) { g.io().set_block(c, g.save_nonce().addr, g.is_offline_mp().addr, 1); }
+void set_block(Cpu& c, const Game& g) { g.io().set_block(c, g, CIV3_SAVED(Game, save_nonce, unknown_340[10])); }
+void set_short_block(Cpu& c, const Game& g) { g.io().set_block(c, g, CIV3_SAVED(Game, save_nonce, is_offline_mp)); }
 
 // `n` bytes of an array to the record at `at`, and past them.
 void put(Cpu& c, uint32_t bytes, uint32_t& at, uint32_t array, uint32_t n) {
@@ -334,8 +334,8 @@ namespace {
 using civ3::call_method;
 using civ3::Plague;
 
-void first_block(Cpu& c, const Plague& p) { p.io().set_block(c, p.unknown_1c().addr, p.unknown_1c().addr, 4); }
-void second_block(Cpu& c, const Plague& p) { p.io().set_block(c, p.occurrences().addr, p.unknown_24().addr, 4); }
+void first_block(Cpu& c, const Plague& p) { p.io().set_block(c, p, CIV3_SAVED(Plague, unknown_1c, unknown_1c)); }
+void second_block(Cpu& c, const Plague& p) { p.io().set_block(c, p, CIV3_SAVED(Plague, occurrences, unknown_24)); }
 
 uint32_t plague_move(Cpu& c, const Plague& p, rc::HostFn move, uint32_t slot, uint32_t bytes) {
 	first_block(c, p);

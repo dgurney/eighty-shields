@@ -16,7 +16,6 @@
 
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_HAND_WRITTEN(date_format);
 CIV3_HAND_WRITTEN(date_format_current);
 CIV3_HAND_WRITTEN(date_haab);
@@ -127,7 +126,7 @@ CIV3_CDECL(date_tzolkin) {
 // The date's text (format(out, date)), appended to `out`: its year (none as
 // 1) and era as text parameters, then by its unit the years', the months'
 // (with the month's name) or the weeks' (the week) text into the date's own
-// at 0x1c. With the Mayan calendar (its FDT 1 to 4) a date of years or
+// text. With the Mayan calendar (its FDT 1 to 4) a date of years or
 // months is its long count instead, made with the tzolkin and haab dates
 // (which the original makes for any FDT but none, and keeps the last).
 CIV3_CDECL(date_format) {
@@ -168,9 +167,9 @@ CIV3_CDECL(date_format) {
 		break;
 	default: break;
 	}
-	if (text) call(c, civ3_process_text_snippet, {label(c, text), d.addr + 0x1c});
+	if (text) call(c, civ3_process_text_snippet, {label(c, text), d.text().addr});
 	const bool from_mayan = mayan && d.unit() != Date::weeks && calendar >= 1 && calendar <= 4;
-	civ3::guest_strcat(c, out, from_mayan ? mayan_text : civ3::ptr(c, d.addr + 0x1c));
+	civ3::guest_strcat(c, out, from_mayan ? mayan_text : civ3::ptr(c, d.text().addr));
 	// The original's string copy leaves eax 0.
 	return 0;
 }
@@ -182,12 +181,12 @@ namespace civ3::date {
 // leaves eax the year.
 uint32_t construct(rc::Cpu& c, Date d) {
 	d.io().fourcc() = civ3::record_code(c.mem + globals::str_date, true);
-	call_method(c, civ3_dataio_set_block, d.addr, {d.addr + Date::block_first, d.addr + Date::block_last, 4});
-	rc::wr8(c.mem, d.addr + 0x1c, 0);
+	d.io().set_block(c, d, date_block);
+	d.text().bytes()[0] = 0;
 	d.unit() = field(c, globals::game_setup_time_unit);
 	d.month() = field(c, globals::game_setup_start_month) - 1;
 	d.week() = field(c, globals::game_setup_start_week) - 1;
-	rc::wr32(c.mem, d.addr + 0x6c, 1);
+	d.unknown_6c() = 1;
 	d.year() = field(c, globals::game_setup_start_year);
 	return u32(d.year());
 }
@@ -230,14 +229,14 @@ CIV3_CDECL(date_format_current) {
 	civ3::method_at(c, depth, civ3_dataio_construct, d.addr);
 	d.io().vtable() = globals::date_vtable;
 	d.io().fourcc() = civ3::record_code(c.mem + globals::str_date, true);
-	civ3::method_at(c, depth, civ3_dataio_set_block, d.addr, {d.addr + Date::block_first, d.addr + Date::block_last, 4});
+	d.io().set_block_at(c, depth, d, civ3::date_block);
 	const int32_t month = field(c, globals::game_setup_start_month), year = field(c, globals::game_setup_start_year);
 	d.unit() = field(c, globals::game_setup_time_unit);
-	rc::wr8(c.mem, d.addr + 0x1c, 0);
+	d.text().bytes()[0] = 0;
 	d.month() = month - 1;
 	d.week() = field(c, globals::game_setup_start_week) - 1;
 	d.year() = year;
-	rc::wr32(c.mem, d.addr + 0x6c, 1);
+	d.unknown_6c() = 1;
 	switch (int32_t{d.unit()}) {
 	case Date::years: d.year() = i32(u32(civ3::direct_at<civ3::date::units_at_turn>(c, depth, d, u32(turn))) + u32(year)); break;
 	case Date::months: {
@@ -261,8 +260,9 @@ CIV3_CDECL(date_append_text) { return civ3::call(c, civ3_date_format_current, {g
 // bytes of the record's (the block is 0x54) without its size, and returns
 // the record's size with the header.
 namespace {
-void date_block(rc::Cpu& c, uint32_t self) {
-	civ3::call_method(c, civ3_dataio_set_block, self, {self + civ3::Date::block_first, self + civ3::Date::block_last, 4});
+void set_date_block(rc::Cpu& c, uint32_t self) {
+	const civ3::Date d(c, self);
+	d.io().set_block(c, d, civ3::date_block);
 }
 } // namespace
 
@@ -271,19 +271,19 @@ CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_fail);
 CIV3_THISCALL(date_record_size, 0) {
-	date_block(c, c.ecx);
+	set_date_block(c, c.ecx);
 	return civ3::call_method(c, civ3_dataio_record_size, c.ecx);
 }
 
 CIV3_THISCALL(date_write, 1) {
 	const uint32_t self = c.ecx, bytes = A(0);
-	date_block(c, self);
+	set_date_block(c, self);
 	return civ3::call_method(c, civ3_dataio_write, self, {bytes});
 }
 
 CIV3_THISCALL(date_read, 1) {
 	const uint32_t self = c.ecx, bytes = A(0);
-	date_block(c, self);
+	set_date_block(c, self);
 	return civ3::call_method(c, civ3_dataio_read, self, {bytes});
 }
 
@@ -297,7 +297,7 @@ CIV3_THISCALL(date_copy_record, 1) {
 		civ3::call_method(c, civ3_dataio_fail, io.addr, {0, civ3::DataIO::out_of_sync});
 		return 0;
 	}
-	uint32_t eax = 0, n = copied / 4, src = record + civ3::DataIO::header, dst = io.addr + civ3::Date::block_first;
+	uint32_t eax = 0, n = copied / 4, src = record + civ3::DataIO::header, dst = civ3::Date(c, io.addr).text().addr;
 	rc::rep_movs<uint32_t>(c, c.mem, eax, n, src, dst);
 	return rc::rd32(c.mem, record + 4) + civ3::DataIO::header;
 }

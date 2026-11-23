@@ -1428,12 +1428,42 @@ CIV3_ADAPTER(foreign_advice_text, civ3::ui::foreign_advice_text);
 // as its setting, slot 0xe8 of the same window.
 CIV3_THISCALL(window_scroll_tracked, 2) { return civ3::call_virtual(c, c.ecx, 0xe8, {A(0), A(1)}); }
 
-// The screen's members: the advisors' base, a DataIO (0x5b8, "FAXX", whose
-// block is 0x5d4 to the screen player at 0x60c and seven players after it),
-// two buttons (0x38f0 and 0x3fc4), two arrays of check boxes (six at
-// 0x4698, three at 0x6e10) and a scroll bar (0x81cc).
+// The screen's members: the advisors' base, a DataIO (0x5b8, "FAXX",
+// ForeignRecord below), two buttons (0x38f0 and 0x3fc4), two arrays of check
+// boxes (six at 0x4698, three at 0x6e10) and a scroll bar (0x81cc).
 namespace {
-constexpr uint32_t faxx_at = 0x5b8, faxx_first = 0x5d4, faxx_last = 0x60c;
+constexpr uint32_t faxx_at = 0x5b8;
+
+// The FAXX record's object at the screen's 0x5b8, which advisors.cpp's
+// set-up of the screen reads by the screen's offsets (in brackets).
+struct ForeignRecordLayout {
+	civ3::embed<civ3::DataIO> io;      // 0x00 [0x5b8], "FAXX"
+	int32_t mode;                      // 0x1c [0x5d4], which group of check boxes shows: 0 or 1; 0 when made
+	int32_t compared[8];               // 0x20 [0x5d8], the players it compares, -1 for none
+	uint8_t compared_flags[8];         // 0x40 [0x5f8], a flag of each (the other is the screen's 0x37f1); the first 1 when made
+	uint8_t mode_0_boxes[6];           // 0x48 [0x600], the first group's check boxes: the first two set when made
+	uint8_t mode_1_boxes[3];           // 0x4e [0x606], the second's
+	uint8_t pad0[0x54 - 0x51];
+	// The screen player, then for each of the players 1 to 7 the last player
+	// from it on who is in the game, played by a person and not the screen
+	// player, as made.
+	int32_t people[8];                 // 0x54 [0x60c]
+};
+static_assert(offsetof(ForeignRecordLayout, mode) == 0x1c);
+static_assert(offsetof(ForeignRecordLayout, compared) == 0x20);
+static_assert(offsetof(ForeignRecordLayout, compared_flags) == 0x40);
+static_assert(offsetof(ForeignRecordLayout, mode_0_boxes) == 0x48);
+static_assert(offsetof(ForeignRecordLayout, mode_1_boxes) == 0x4e);
+static_assert(offsetof(ForeignRecordLayout, people) == 0x54);
+static_assert(sizeof(ForeignRecordLayout) == 0x74);
+
+struct ForeignRecord : civ3::View<ForeignRecord, ForeignRecordLayout> {
+	using View::View;
+	CIV3_FIELDS(io, mode, compared, compared_flags, mode_0_boxes, mode_1_boxes, people)
+};
+
+// Its block, from the mode to the people.
+constexpr civ3::SavedRange<ForeignRecord> foreign_block = CIV3_SAVED(ForeignRecord, mode, people);
 constexpr uint32_t foreign_buttons[2] = {0x38f0, 0x3fc4}, foreign_bar_at = 0x81cc;
 struct BoxArray {
 	uint32_t at, count;
@@ -1460,7 +1490,7 @@ CIV3_THISCALL(foreign_advisor_construct, 0) {
 			civ3::entries::check_box_complete_destruct);
 	civ3::ui::construct_scroll_bar(c, a + foreign_bar_at);
 	civ3::ui::set_form_vtables(c, a, civ3::globals::foreign_advisor_vtable, civ3::globals::foreign_advisor_part_vtable);
-	rc::wr32(c.mem, a + faxx_at, civ3::globals::foreign_advisor_dataio_vtable);
+	ForeignRecord(c, a + faxx_at).io().vtable() = civ3::globals::foreign_advisor_dataio_vtable;
 	for (uint32_t k = 0; k < 0x2c; ++k) rc::wr8(c.mem, a + 0x62c + 0x104 * k, 0);
 	for (uint32_t k = 0; k < 6; ++k) rc::wr32(c.mem, a + 0x35fc + 4 * k, 0xffffffffu);
 	// The screen player, then for each of the players 1 to 7 the last
@@ -1468,17 +1498,18 @@ CIV3_THISCALL(foreign_advisor_construct, 0) {
 	// screen player (the original's loop, which starts each search at the
 	// slot's own player).
 	const int32_t me = static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::screen_player));
-	rc::wr32(c.mem, a + faxx_last, static_cast<uint32_t>(me));
+	const ForeignRecord record(c, a + faxx_at);
+	record.people()[0] = me;
 	const civ3::Game game = civ3::the_game(c);
 	for (int32_t k = 1; k < 8; ++k)
 		for (int32_t j = k; j < 32; ++j) {
 			const uint32_t bit = 1u << (static_cast<uint32_t>(civ3::the_players(c)[static_cast<uint32_t>(j)].id().get()) & 31);
 			if ((game.player_bits() & bit) && j != me && (game.human_players() & bit))
-				rc::wr32(c.mem, a + 0x610 + 4 * static_cast<uint32_t>(k - 1), static_cast<uint32_t>(j));
+				record.people()[static_cast<uint32_t>(k)] = j;
 		}
 	for (uint32_t k = 0; k < 8; ++k) {
 		rc::wr8(c.mem, a + 0x37f1 + k, 0);
-		rc::wr8(c.mem, a + 0x5f8 + k, 0);
+		record.compared_flags()[k] = 0;
 		const uint32_t box = a + 0x3830 + 16 * k;
 		rc::wr32(c.mem, box, static_cast<uint32_t>(leader_left[k]));
 		rc::wr32(c.mem, box + 4, static_cast<uint32_t>(leader_top[k]));
@@ -1487,13 +1518,12 @@ CIV3_THISCALL(foreign_advisor_construct, 0) {
 		rc::wr32(c.mem, a + 0x3614 + 4 * k, static_cast<uint32_t>(leader_3614[k]));
 		rc::wr32(c.mem, a + 0x3634 + 4 * k, static_cast<uint32_t>(leader_3634[k]));
 	}
-	rc::wr8(c.mem, a + 0x5f8, 1);
-	for (uint32_t k = 0; k < 6; ++k) rc::wr8(c.mem, a + 0x600 + k, k < 2 ? 1 : 0);
-	for (uint32_t k = 0; k < 3; ++k) rc::wr8(c.mem, a + 0x606 + k, k < 2 ? 1 : 0);
-	rc::wr32(c.mem, a + faxx_first, 0);
-	const civ3::DataIO io(c, a + faxx_at);
-	io.fourcc() = civ3::record_code(c.mem + civ3::globals::str_faxx, true);
-	io.set_block(c, a + faxx_first, a + faxx_last, 0x20);
+	record.compared_flags()[0] = 1;
+	for (uint32_t k = 0; k < 6; ++k) record.mode_0_boxes()[k] = k < 2 ? 1 : 0;
+	for (uint32_t k = 0; k < 3; ++k) record.mode_1_boxes()[k] = k < 2 ? 1 : 0;
+	record.mode() = 0;
+	record.io().fourcc() = civ3::record_code(c.mem + civ3::globals::str_faxx, true);
+	record.io().set_block(c, record, foreign_block);
 	return a;
 }
 

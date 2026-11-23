@@ -41,7 +41,6 @@
 #include <strings.h>
 #endif
 
-CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_record_size);
@@ -59,12 +58,7 @@ void wr32(Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 
 constexpr uint32_t none = 0xffffffff;
 
-// The "BIC " record's block: from biq_size to the file's last byte.
-void set_block(Cpu& c, uint32_t depth, Scenario s) {
-	constexpr uint32_t first = offsetof(civ3::ScenarioLayout, biq_size), last = offsetof(civ3::ScenarioLayout, file);
-	civ3::method_at(c, depth, civ3_dataio_set_block, s.addr,
-	                {s.addr + first, s.addr + last, sizeof(civ3::ScenarioLayout::file)});
-}
+void set_block(Cpu& c, uint32_t depth, Scenario s) { s.io().set_block_at(c, depth, s, civ3::scenario_block); }
 
 // Whether the default rules are those the scenario loaded last (0x0059b680,
 // which the original inlines).

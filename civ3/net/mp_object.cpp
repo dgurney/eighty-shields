@@ -75,7 +75,7 @@ MpObject construct(rc::Cpu& c, MpObject self) {
 	self.progress_from() = 0;
 	self.progress_to() = 0;
 	self.io().fourcc() = record_code(c.mem + globals::str_peer, true);
-	self.io().set_block(c, self.step().addr, self.progress_to().addr, 4);
+	self.io().set_block(c, self, CIV3_SAVED(MpObject, step, progress_to));
 	self.battle_tiles() = nullptr;
 	return self;
 }

@@ -669,16 +669,12 @@ CIV3_THISCALL(campaign_entry_delete, 1) {
 CIV3_THISCALL(campaign_entry_read, 1) {
 	const civ3::CampaignEntry e(c, c.ecx);
 	const uint32_t bytes = A(0);
-	const auto read = [&](uint32_t first, uint32_t last, uint32_t last_size, uint32_t at) {
-		e.io().set_block(c, first, last, last_size);
+	const auto read = [&](const civ3::SavedRange<civ3::CampaignEntry>& r, uint32_t at) {
+		e.io().set_block(c, e, r);
 		return civ3::call_method(c, civ3_dataio_read, e.addr, {at});
 	};
-	const uint32_t version_at = e.addr + offsetof(civ3::CampaignEntryLayout, version);
-	uint32_t n = read(version_at, version_at, 4, bytes);
-	n += read(e.addr + offsetof(civ3::CampaignEntryLayout, name), e.addr + offsetof(civ3::CampaignEntryLayout, race), 4,
-	          bytes + n);
-	if (e.version() >= 1)
-		n += read(e.addr + offsetof(civ3::CampaignEntryLayout, civilization_name),
-		          e.addr + offsetof(civ3::CampaignEntryLayout, difficulty_name), 0x104, bytes + n);
+	uint32_t n = read(civ3::campaign_entry_version, bytes);
+	n += read(civ3::campaign_entry_fields, bytes + n);
+	if (e.version() >= 1) n += read(civ3::campaign_entry_names, bytes + n);
 	return n;
 }

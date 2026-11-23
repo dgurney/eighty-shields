@@ -11,29 +11,29 @@
 
 namespace civ3 {
 
-// A date of the game's calendar, a record of its own (DATE). Its fields are
-// not declared yet but for the year.
+// A date of the game's calendar, a record of its own (DATE).
 struct DateLayout {
 	embed<DataIO> io;                  // 0x00, "DATE": its record is 0x1c to 0x6f
-	uint8_t pad0[0x5c - 0x1c];
+	// Its text, which its format (date_format) writes and reads as a string;
+	// empty from its construction, whose bytes past the NUL are the heap's.
+	char text[0x40];                   // 0x1c
 	int32_t unit;                      // 0x5c, Date::Unit: what the date counts in [likely]
 	int32_t month;                     // 0x60
 	int32_t week;                      // 0x64
 	int32_t year;                      // 0x68, -4000 for 4000 BC: the set-up's (0x005ee9b6), which a city's CTPG takes
-	uint8_t pad1[0x70 - 0x6c];
+	int32_t unknown_6c;                // 0x6c, 1 from the construction
 };
+static_assert(offsetof(DateLayout, text) == 0x1c);
 static_assert(offsetof(DateLayout, unit) == 0x5c);
 static_assert(offsetof(DateLayout, month) == 0x60);
 static_assert(offsetof(DateLayout, week) == 0x64);
 static_assert(offsetof(DateLayout, year) == 0x68);
+static_assert(offsetof(DateLayout, unknown_6c) == 0x6c);
 static_assert(sizeof(DateLayout) == 0x70);
 
 struct Date : View<Date, DateLayout> {
 	using View::View;
-	CIV3_FIELDS(io, unit, month, week, year)
-
-	// Its record's block: the fields from 0x1c to the dword at 0x6c.
-	static constexpr uint32_t block_first = 0x1c, block_last = 0x6c;
+	CIV3_FIELDS(io, text, unit, month, week, year, unknown_6c)
 
 	// The units of a date's time (GAME base_time_unit's [likely]): the
 	// corruption's comparison of founding dates goes by them.
@@ -44,6 +44,9 @@ struct Date : View<Date, DateLayout> {
 	// 0x50 bytes from 0x1c to 0x6b whatever the record's size.
 	static constexpr uint32_t read_version_1 = 0x14;
 };
+
+// A date's record's block: all of its fields after the DataIO.
+inline constexpr SavedRange<Date> date_block = CIV3_SAVED(Date, text, unknown_6c);
 
 // The game's plague of the GAME record (PLGI, PLaGue Info [likely]), with
 // two dates (civ3/game/world_turn.cpp).

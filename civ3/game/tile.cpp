@@ -45,14 +45,14 @@ constexpr uint32_t gap_before_view = 12;
 Tile tile_of(const Cpu& c) { return {c, c.ecx - static_cast<uint32_t>(offsetof(Tile::Layout, io))}; }
 
 // The blocks of the four records.
-constexpr civ3::DataIO::Block blocks[4] = {
-	{offsetof(Tile::Layout, rivers), offsetof(Tile::Layout, unknown_24), 4},
-	{offsetof(Tile::Layout, flags), offsetof(Tile::Layout, flags), 0xc},
-	{offsetof(Tile::Layout, unknown_34), offsetof(Tile::Layout, unknown_34), 4},
-	{offsetof(Tile::Layout, explored), offsetof(Tile::Layout, radar_cover), 4},
+constexpr civ3::SavedRange<Tile> blocks[4] = {
+	CIV3_SAVED(Tile, rivers, unknown_24),
+	CIV3_SAVED(Tile, flags, flags),
+	CIV3_SAVED(Tile, unknown_34, unknown_34),
+	CIV3_SAVED(Tile, explored, radar_cover),
 };
 
-void set_block(Cpu& c, const Tile& t, int k) { t.io().set_block(c, t.addr, blocks[k]); }
+void set_block(Cpu& c, const Tile& t, int k) { t.io().set_block(c, t, blocks[k]); }
 
 } // namespace
 

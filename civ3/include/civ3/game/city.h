@@ -64,6 +64,10 @@ struct CityPopulation : View<CityPopulation, CityPopulationLayout> {
 	CIV3_FIELDS(io, specialists, size)
 };
 
+// Its record's block, both counts as dwords (city_population_read reads
+// the older saves' two bytes).
+inline constexpr SavedRange<CityPopulation> city_population_block = CIV3_SAVED(CityPopulation, specialists, size);
+
 // A set of up to 256 bits ("BITM"), one per improvement in a city's: its
 // record is 0x1c to 0x43.
 struct BitmapLayout {

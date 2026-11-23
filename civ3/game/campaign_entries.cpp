@@ -17,7 +17,6 @@
 
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_record_size);
@@ -273,21 +272,21 @@ CIV3_THISCALL(campaign_entry_write, 1) {
 	const CampaignEntry e(c, c.ecx);
 	e.version() = 1;
 	const uint32_t bytes = A(0);
-	e.io().set_block(c, e.version().addr, e.version().addr, 4);
+	e.io().set_block(c, e, civ3::campaign_entry_version);
 	uint32_t n = civ3::call_method(c, civ3_dataio_write, e.addr, {bytes});
-	e.io().set_block(c, e.name().addr, e.race().addr, 4);
+	e.io().set_block(c, e, civ3::campaign_entry_fields);
 	n += civ3::call_method(c, civ3_dataio_write, e.addr, {bytes + n});
-	e.io().set_block(c, e.civilization_name().addr, e.difficulty_name().addr, name_size);
+	e.io().set_block(c, e, civ3::campaign_entry_names);
 	return n + civ3::call_method(c, civ3_dataio_write, e.addr, {bytes + n});
 }
 CIV3_THISCALL(campaign_entry_record_size, 0) {
 	const CampaignEntry e(c, c.ecx);
-	e.io().set_block(c, e.version().addr, e.version().addr, 4);
+	e.io().set_block(c, e, civ3::campaign_entry_version);
 	uint32_t n = civ3::call_method(c, civ3_dataio_record_size, e.addr);
-	e.io().set_block(c, e.name().addr, e.race().addr, 4);
+	e.io().set_block(c, e, civ3::campaign_entry_fields);
 	n += civ3::call_method(c, civ3_dataio_record_size, e.addr);
 	if (e.version() >= 1) {
-		e.io().set_block(c, e.civilization_name().addr, e.difficulty_name().addr, name_size);
+		e.io().set_block(c, e, civ3::campaign_entry_names);
 		n += civ3::call_method(c, civ3_dataio_record_size, e.addr);
 	}
 	return n;
@@ -302,9 +301,9 @@ CIV3_THISCALL(campaign_record_read, 1) {
 	const uint32_t bytes = A(0);
 	const uint32_t at = c.esp - temporary_at;
 	const Below below(c, temporary_at);
-	r.io().set_block(c, r.unknown_1c().addr, r.unknown_1c().addr, 4);
+	r.io().set_block(c, r, civ3::campaign_record_first);
 	uint32_t n = civ3::call_method(c, civ3_dataio_read, r.addr, {bytes});
-	r.io().set_block(c, r.count().addr, r.count().addr, 4);
+	r.io().set_block(c, r, civ3::campaign_record_count);
 	n += civ3::call_method(c, civ3_dataio_read, r.addr, {bytes + n});
 	const CampaignEntry fill = temporary(c, at);
 	const uint32_t target = static_cast<uint32_t>(r.count().get()) + static_cast<uint32_t>(spare);
@@ -319,18 +318,18 @@ CIV3_THISCALL(campaign_record_read, 1) {
 CIV3_THISCALL(campaign_record_write, 1) {
 	const CampaignRecord r(c, c.ecx);
 	const uint32_t bytes = A(0);
-	r.io().set_block(c, r.unknown_1c().addr, r.unknown_1c().addr, 4);
+	r.io().set_block(c, r, civ3::campaign_record_first);
 	uint32_t n = civ3::call_method(c, civ3_dataio_write, r.addr, {bytes});
-	r.io().set_block(c, r.count().addr, r.count().addr, 4);
+	r.io().set_block(c, r, civ3::campaign_record_count);
 	n += civ3::call_method(c, civ3_dataio_write, r.addr, {bytes + n});
 	for (int32_t i = 0; i < r.count(); ++i) n += r.entry(i).call_virtual(c, DataIO::write, {bytes + n});
 	return n;
 }
 CIV3_THISCALL(campaign_record_record_size, 0) {
 	const CampaignRecord r(c, c.ecx);
-	r.io().set_block(c, r.unknown_1c().addr, r.unknown_1c().addr, 4);
+	r.io().set_block(c, r, civ3::campaign_record_first);
 	uint32_t n = civ3::call_method(c, civ3_dataio_record_size, r.addr);
-	r.io().set_block(c, r.count().addr, r.count().addr, 4);
+	r.io().set_block(c, r, civ3::campaign_record_count);
 	n += civ3::call_method(c, civ3_dataio_record_size, r.addr);
 	for (int32_t i = 0; i < r.count(); ++i) n += r.entry(i).call_virtual(c, DataIO::record_size);
 	return n;

@@ -270,6 +270,9 @@ struct Scenario : View<Scenario, ScenarioLayout> {
 	static constexpr uint32_t magic_bicq = fourcc("BICQ");
 };
 
+// The "BIC " record's block: from biq_size to the file's last byte.
+inline constexpr SavedRange<Scenario> scenario_block = CIV3_SAVED(Scenario, biq_size, file);
+
 inline Scenario the_scenario(const rc::Cpu& c) { return {c, globals::scenario}; }
 
 // Also in the tester, which keeps every address of the image at its

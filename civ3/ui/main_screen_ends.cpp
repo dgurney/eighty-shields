@@ -18,7 +18,6 @@
 
 CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(dataio_construct);
-CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_HAND_WRITTEN(timer_construct);
 CIV3_HAND_WRITTEN(main_gui_construct);
 CIV3_HAND_WRITTEN(form_destruct);
@@ -273,10 +272,17 @@ CIV3_THISCALL(main_screen_construct, 0) {
 	units.count() = 0;
 	s.cycle_cursor() = 0;
 	s.completed_unit_cycle() = 0;
-	civ3::DataIO(c, self + screen::cnsl).fourcc() =
-		civ3::record_code(c.mem + g::str_cnsl, true);
-	civ3::method_at(c, depth, civ3_dataio_set_block, self + screen::cnsl,
-	                {s.screen_player().addr, s.scroll_x().addr, 8});
+	s.cnsl().fourcc() = civ3::record_code(c.mem + g::str_cnsl, true);
+	// Its block, from the screen's player to the scroll's two dwords. It
+	// holds hold_timer, an EngineTimer, whole, as the CNSL vtable's write
+	// and read (DataIO's own, 0x004fcb60 and 0x004fcbb0) copy it, so that a
+	// load overwrites the live timer with what was saved: its vtable word
+	// (the image's timer_vtable); at rest, as timer_reset leaves it, 0 but
+	// the resolution of 5; while a held left button waits
+	// (main_screen_mouse.cpp), the image's addresses of
+	// main_screen_hold_timer and of the main screen as its method and
+	// receiver, the tile, the wait and the platform's timer id.
+	s.cnsl().set_block_at(c, depth, s, CIV3_SAVED_ADDRESSES(civ3::MainScreen, screen_player, scroll_x, 8, hold_timer));
 	return self;
 }
 

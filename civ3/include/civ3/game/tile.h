@@ -52,6 +52,13 @@ struct MapBuilding : View<MapBuilding, MapBuildingLayout> {
 	CIV3_FIELDS(item_vtable, id, x, y, owner, airlifted)
 };
 
+// The record's block of a colony, an outpost, a radar tower and a victory
+// location: from its id to the owner's dword (a victory location's last
+// field, which its place sets -1); an airbase's runs to the dword of
+// `airlifted`.
+inline constexpr SavedRange<MapBuilding> map_building_block = CIV3_SAVED_TO(MapBuilding, id, owner, 4);
+inline constexpr SavedRange<MapBuilding> airbase_block = CIV3_SAVED_TO(MapBuilding, id, airlifted, 4);
+
 namespace tile {
 
 // The improvements by the index has_improvement, add_improvement and

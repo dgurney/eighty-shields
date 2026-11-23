@@ -17,7 +17,6 @@
 
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(date_construct);
@@ -203,15 +202,16 @@ CIV3_THISCALL(city_population_destruct, 0) {
 }
 
 CIV3_THISCALL(city_population_record_size, 0) {
-	const uint32_t self = c.ecx;
-	call_method(c, civ3_dataio_set_block, self, {self + 0x1c, self + 0x20, 4});
-	return call_method(c, civ3_dataio_record_size, self);
+	const civ3::CityPopulation p(c, c.ecx);
+	p.io().set_block(c, p, civ3::city_population_block);
+	return call_method(c, civ3_dataio_record_size, p.addr);
 }
 
 CIV3_THISCALL(city_population_write, 1) {
-	const uint32_t self = c.ecx, bytes = A(0);
-	call_method(c, civ3_dataio_set_block, self, {self + 0x1c, self + 0x20, 4});
-	return call_method(c, civ3_dataio_write, self, {bytes});
+	const civ3::CityPopulation p(c, c.ecx);
+	const uint32_t bytes = A(0);
+	p.io().set_block(c, p, civ3::city_population_block);
+	return call_method(c, civ3_dataio_write, p.addr, {bytes});
 }
 
 CIV3_THISCALL(city_population_delete, 1) {
@@ -615,7 +615,7 @@ CIV3_THISCALL(espionage_construct, 1) {
 	e.owner() = -1;
 	e.kind() = static_cast<int32_t>(A(0));
 	e.io().fourcc() = civ3::record_code(c.mem + globals::str_espn, true);
-	call_method(c, civ3_dataio_set_block, e.addr, {e.owner().addr, e.cost().addr, 4});
+	e.io().set_block(c, e, CIV3_SAVED(Espionage, owner, cost));
 	return e.addr;
 }
 

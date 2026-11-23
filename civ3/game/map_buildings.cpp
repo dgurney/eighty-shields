@@ -149,7 +149,7 @@ constexpr uint32_t maker_depth = 0x1c;
 // A colony's object.
 constexpr uint32_t colony_size = 0x30;
 // A victory location's object, and its last field, which its place sets -1
-// and its record's block ends before.
+// and its record's block ends with (map_building_block).
 constexpr uint32_t victory_location_size = 0x30, victory_location_last = 0x2c;
 
 } // namespace
@@ -491,7 +491,7 @@ MapBuilding add_victory_location(rc::Cpu& c, Map, int32_t x, int32_t y, int32_t 
 		rc::wr32(c.mem, mem + IdList::item_base, globals::victory_location_item_vtable);
 		rc::wr32(c.mem, mem + victory_location_last, ~0u);
 		io.fourcc() = civ3::record_code(c.mem + globals::str_vloc, true);
-		io.set_block(c, mem + uint32_t{offsetof(MapBuilding::Layout, id)}, mem + victory_location_last, 4);
+		io.set_block(c, MapBuilding(c, mem), map_building_block);
 		return mem;
 	});
 	if (!obj) return {c.mem, 0};

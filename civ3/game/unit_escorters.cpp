@@ -13,7 +13,6 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
-CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_write);
@@ -89,8 +88,7 @@ void reset(Cpu& c, uint32_t depth, const UnitEscorters& e, bool by_calls) {
 }
 
 void set_block(Cpu& c, const UnitEscorters& e) {
-	e.io().set_block(c, e.addr + offsetof(UnitEscorters::Layout, unknown_1c),
-	                 e.addr + offsetof(UnitEscorters::Layout, count), 4);
+	e.io().set_block(c, e, CIV3_SAVED(UnitEscorters, unknown_1c, count));
 }
 
 int32_t magnitude(int32_t v) { return v < 0 ? static_cast<int32_t>(0u - u32(v)) : v; }

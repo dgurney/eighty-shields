@@ -4,6 +4,7 @@
 #pragma once
 
 #include "civ3/engine/drawing.h"
+#include "civ3/engine/timer.h"
 #include "civ3/game/city.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
@@ -141,7 +142,7 @@ struct MainScreenLayout {
 	uint32_t clicked_city;             // 0x4d7c, or null
 	int32_t clicked_box_part;          // 0x4d80
 	uint32_t clicked_unit;             // 0x4d84, or null
-	uint8_t click_timer[0x30];         // 0x4d88, a Timer
+	embed<EngineTimer> click_timer;    // 0x4d88
 		int32_t scroll_speed;              // 0x4db8, 0 to 2, which + and - change (C3X's scroll_speed)
 	int32_t screen_player;             // 0x4dbc, the player whose screen it is
 	// The city site that a unit that can found a city shows
@@ -158,7 +159,7 @@ struct MainScreenLayout {
 	// after which the hold starts its go-to's drag.
 	uint8_t left_held;                 // 0x4e21
 	uint8_t pad3a[0x4e24 - 0x4e22];
-	uint8_t hold_timer[0x30];          // 0x4e24, a Timer
+	embed<EngineTimer> hold_timer;     // 0x4e24
 	uint8_t pad3b[0x4e5c - 0x4e54];
 	int32_t dirty_area[4];             // 0x4e5c, the bounds of the tiles changed (main_screen_extend_dirty): least x, most x, least y, most y; -1 at a new game
 	uint8_t pad3c[0x4e70 - 0x4e6c];

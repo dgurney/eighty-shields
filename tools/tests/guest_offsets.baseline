@@ -55,7 +55,7 @@ civ3/game/city_queries.cpp 1
 civ3/game/city_raze.cpp 4
 civ3/game/city_wonders.cpp 1
 civ3/game/cxx_string.cpp 2
-civ3/game/dates.cpp 8
+civ3/game/dates.cpp 3
 civ3/game/diplomacy_deals.cpp 6
 civ3/game/folded_methods.cpp 1
 civ3/game/game_statics.cpp 11
@@ -63,7 +63,7 @@ civ3/game/hall_of_fame.cpp 4
 civ3/game/install.cpp 9
 civ3/game/int_vector.cpp 16
 civ3/game/map_buildings.cpp 3
-civ3/game/map_object_constructs.cpp 2
+civ3/game/map_object_constructs.cpp 1
 civ3/game/map_placement.cpp 1
 civ3/game/map_rivers.cpp 5
 civ3/game/map_scenario.cpp 1
@@ -105,7 +105,7 @@ civ3/ui/advisor_culture.cpp 86
 civ3/ui/advisor_demographics.cpp 3
 civ3/ui/advisor_domestic.cpp 100
 civ3/ui/advisor_espionage.cpp 16
-civ3/ui/advisor_foreign.cpp 79
+civ3/ui/advisor_foreign.cpp 74
 civ3/ui/advisor_military.cpp 15
 civ3/ui/advisor_military_draw.cpp 50
 civ3/ui/advisor_military_hit.cpp 21

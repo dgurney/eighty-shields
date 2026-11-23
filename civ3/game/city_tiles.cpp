@@ -456,7 +456,7 @@ Citizen add_to(rc::Cpu& c, IdList list, gaddr<int32_t> id) {
 		z.owner_race() = -1;
 		z.owner_turn() = -1;
 		z.io().fourcc() = civ3::record_code(c.mem + globals::str_ctzn, true);
-		z.io().set_block(c, z.status().addr, z.owner_turn().addr, 4);
+		z.io().set_block(c, z, CIV3_SAVED(civ3::Citizen, status, owner_turn));
 		item = z.addr + IdList::item_base;
 	}
 	list.slots()[u32(at)].item() = item;

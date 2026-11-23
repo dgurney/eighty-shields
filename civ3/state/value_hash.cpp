@@ -189,6 +189,7 @@ void visit(Hasher& h, const biq::Terrain& v);
 void visit(Hasher& h, const biq::UnitType& v);
 void visit(Hasher& h, const DataIO& v);
 void visit(Hasher& h, const Random& v);
+void visit(Hasher& h, const Date& v);
 void visit(Hasher& h, const Game& v);
 void visit(Hasher& h, const UnitEscorters& v);
 void visit(Hasher& h, const Animation& v);
@@ -808,6 +809,10 @@ void visit(Hasher& h, const Scenario& s) {
 void visit(Hasher& h, const DataIO& v) { h.fields(v, {"last_error"}, {"fourcc", "size"}); }
 
 void visit(Hasher& h, const Random& v) { h.fields(v, {}, {"state"}); }
+
+// A date's text, whose bytes past its NUL are the heap's or a temporary's
+// that nothing set ("the dates' bytes" above), and the dword after its year.
+void visit(Hasher& h, const Date& v) { h.fields(v, {"text", "unknown_6c"}); }
 
 // The game object's arrays, by the scenario's counts as the GAME record has
 // them.

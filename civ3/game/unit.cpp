@@ -32,27 +32,26 @@ constexpr int32_t first_major_with_unknown_1ed = 0x13;
 constexpr int32_t first_major_as_one_record = 0x12;
 constexpr int32_t first_major_with_long_path = 0x10;
 
-uint32_t field(const Unit& u, uint32_t offset) { return u.addr + offset; }
-
-using Block = DataIO::Block;
+using Range = civ3::SavedRange<Unit>;
 // The record of today, and the shorter ones of older saves.
-constexpr Block record = {offsetof(Unit::Layout, id), offsetof(Unit::Layout, leader_kind), 4};
-constexpr Block record_to_unknown_1ed = {offsetof(Unit::Layout, id), offsetof(Unit::Layout, unknown_1ed), 1};
-constexpr Block record_to_captive_race = {offsetof(Unit::Layout, id), offsetof(Unit::Layout, captive_race), 1};
+constexpr Range record = CIV3_SAVED(Unit, id, leader_kind);
+constexpr Range record_to_unknown_1ed = CIV3_SAVED(Unit, id, unknown_1ed);
+constexpr Range record_to_captive_race = CIV3_SAVED(Unit, id, captive_race);
 // The first fields of the oldest records (the name's first 0x20 bytes), and
-// what is copied after them.
-constexpr Block oldest_record = {offsetof(Unit::Layout, id), offsetof(Unit::Layout, name), 0x20};
-constexpr Block oldest_goto_and_short_path = {offsetof(Unit::Layout, goto_x), offsetof(Unit::Layout, path), 0x80};
-constexpr Block oldest_goto_to(uint32_t last) { return {offsetof(Unit::Layout, goto_x), last, 1}; }
-constexpr Block oldest_path_length_to(uint32_t last) { return {offsetof(Unit::Layout, path_length), last, 1}; }
+// what is copied after them: the go-to and the path's first 0x80 bytes
+// before the save format 0x10, then the path's length on, or from 0x10 the
+// go-to on, either to captive_race, or in a save of minor 0, which lacks the
+// fields from 0x1dd on, to unknown_1dc.
+constexpr Range oldest_record = CIV3_SAVED_TO(Unit, id, name, 0x20);
+constexpr Range oldest_goto_and_short_path = CIV3_SAVED_TO(Unit, goto_x, path, 0x80);
+constexpr Range oldest_goto[2] = {CIV3_SAVED(Unit, goto_x, unknown_1dc), CIV3_SAVED(Unit, goto_x, captive_race)};
+constexpr Range oldest_path_length[2] = {CIV3_SAVED(Unit, path_length, unknown_1dc),
+                                         CIV3_SAVED(Unit, path_length, captive_race)};
 
-void set_block(Cpu& c, const Unit& u, const Block& b) { u.io().set_block(c, u.addr, b); }
+void set_block(Cpu& c, const Unit& u, const Range& r) { u.io().set_block(c, u, r); }
 
-// The last field of what the oldest records copy at the end: a save of
-// minor 0 lacks the fields from 0x1dd on.
-uint32_t oldest_last(const Cpu& c) {
-	return civ3::save_minor(c) ? offsetof(Unit::Layout, captive_race) : offsetof(Unit::Layout, unknown_1dc);
-}
+// Which of the oldest records' ends a save has.
+uint32_t oldest_end(const Cpu& c) { return civ3::save_minor(c) ? 1 : 0; }
 
 } // namespace
 
@@ -193,17 +192,18 @@ CIV3_THISCALL(unit_read, 1) {
 	set_block(c, u, oldest_record);
 	civ3::call_method(c, civ3_dataio_read, u.addr, {bytes});
 	uint32_t n = civ3::call_method(c, civ3_dataio_record_size, u.addr);
-	// Copies the block from bytes + n, and adds its size to n.
-	const auto copy = [&](const Block& b) {
-		set_block(c, u, b);
-		civ3::copy_forward(c, field(u, b.first), bytes + n, civ3::call_method(c, civ3_dataio_size, u.addr));
+	// Copies the range from bytes + n, by the block's size, and adds that
+	// size to n.
+	const auto copy = [&](const Range& r) {
+		set_block(c, u, r);
+		civ3::copy_saved(c, u, r, bytes + n, civ3::call_method(c, civ3_dataio_size, u.addr));
 		n += civ3::call_method(c, civ3_dataio_size, u.addr);
 	};
 	if (major >= first_major_with_long_path) {
-		copy(oldest_goto_to(oldest_last(c)));
+		copy(oldest_goto[oldest_end(c)]);
 	} else {
 		copy(oldest_goto_and_short_path);
-		copy(oldest_path_length_to(oldest_last(c)));
+		copy(oldest_path_length[oldest_end(c)]);
 	}
 	civ3::call_method(c, civ3_unit_add_escorter, u.addr, {static_cast<uint32_t>(u.old_escorter().get())});
 	return n;

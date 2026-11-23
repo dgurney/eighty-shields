@@ -62,6 +62,13 @@ struct CampaignEntry : View<CampaignEntry, CampaignEntryLayout> {
 	static constexpr int32_t no_score = -1;
 };
 
+// An entry's three blocks: its version, its fields from its name to its
+// race, and its two names.
+inline constexpr SavedRange<CampaignEntry> campaign_entry_version = CIV3_SAVED(CampaignEntry, version, version);
+inline constexpr SavedRange<CampaignEntry> campaign_entry_fields = CIV3_SAVED(CampaignEntry, name, race);
+inline constexpr SavedRange<CampaignEntry> campaign_entry_names =
+	CIV3_SAVED(CampaignEntry, civilization_name, difficulty_name);
+
 // The record's std::vector<CampaignEntry>.
 struct CampaignEntriesLayout {
 	uint8_t allocator;                 // 0x00, an empty class's byte
@@ -111,6 +118,10 @@ struct CampaignRecord : View<CampaignRecord, CampaignRecordLayout> {
 		return {mem, entries().first().get() + static_cast<uint32_t>(i) * CampaignEntry::size};
 	}
 };
+
+// The record's two blocks, of a dword each.
+inline constexpr SavedRange<CampaignRecord> campaign_record_first = CIV3_SAVED(CampaignRecord, unknown_1c, unknown_1c);
+inline constexpr SavedRange<CampaignRecord> campaign_record_count = CIV3_SAVED(CampaignRecord, count, count);
 
 inline CampaignRecord the_campaign_record(const rc::Cpu& c) { return {c, globals::campaign_record}; }
 

@@ -372,13 +372,22 @@ template <class Derived, class L> struct View {
 // The accessors of all of a view's layout fields (its padding has none), and
 // for_each_field(f), which calls f(name, accessor's result) for each in their
 // order: what walks a structure by its fields (civ3/state/value_hash.cpp).
-// A view lists its fields in one CIV3_FIELDS, in the layout's order.
-#define CIV3_FIELDS(...)                                   \
-	CIV3_FOR_EACH(CIV3_FIELD, __VA_ARGS__)                 \
-	template <class F> void for_each_field(F&& f) const { \
-		CIV3_FOR_EACH(CIV3_VISIT_FIELD, __VA_ARGS__)       \
+// for_each_layout_field(f) calls f(std::type_identity<T>, name, offset) for
+// each at compile time, with the field's layout type and offset: what checks
+// a structure's fields without an object (civ3/engine/dataio.h's saved
+// ranges). A view lists its fields in one CIV3_FIELDS, in the layout's order.
+#define CIV3_FIELDS(...)                                                    \
+	CIV3_FOR_EACH(CIV3_FIELD, __VA_ARGS__)                                  \
+	template <class F> void for_each_field(F&& f) const {                  \
+		CIV3_FOR_EACH(CIV3_VISIT_FIELD, __VA_ARGS__)                        \
+	}                                                                       \
+	template <class F> static constexpr void for_each_layout_field(F&& f) { \
+		CIV3_FOR_EACH(CIV3_VISIT_LAYOUT_FIELD, __VA_ARGS__)                 \
 	}
 #define CIV3_VISIT_FIELD(name) f(#name, name());
+#define CIV3_VISIT_LAYOUT_FIELD(name)                                        \
+	f(std::type_identity<decltype(Layout::name)>{}, std::string_view(#name), \
+	  static_cast<uint32_t>(offsetof(Layout, name)));
 
 // m(x) for each argument, for up to 256 of them.
 #define CIV3_FOR_EACH(m, ...) __VA_OPT__(CIV3_EXPAND(CIV3_FOR_EACH_1(m, __VA_ARGS__)))

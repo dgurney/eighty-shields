@@ -48,7 +48,6 @@ CIV3_HAND_WRITTEN(scenario_resize_colonies);
 CIV3_HAND_WRITTEN(biq_game_setup_reset);
 CIV3_HAND_WRITTEN(biq_rules_reset);
 CIV3_HAND_WRITTEN(strncpy);
-CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(interface_sound_load);
 CIV3_HAND_WRITTEN(window_shown);
@@ -184,7 +183,7 @@ void renew_flavors(Cpu& c, Scenario s) {
 }
 
 uint32_t record_size(Cpu& c, Scenario s) {
-	s.io().set_block(c, s.biq_size().addr, s.file().addr, sizeof(Scenario::Layout::file));
+	s.io().set_block(c, s, scenario_block);
 	return call_method(c, civ3_dataio_record_size, s.addr) + s.biq_size();
 }
 

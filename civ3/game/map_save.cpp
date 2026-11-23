@@ -32,11 +32,11 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 Map map_of(Cpu& c, const DataIO& io) { return {c, io.addr - static_cast<uint32_t>(offsetof(Map::Layout, world_record))}; }
 
 // The map's parts as the record has them: the landmasses' count, the WMAP
-// fields from largest_sea to wrap_flags, and the map's own from 0x04 to
-// 0x34.
-DataIO::Block count_part() { return {offsetof(Map::Layout, unknown_230), offsetof(Map::Layout, unknown_230), 2}; }
-DataIO::Block wmap_part() { return {offsetof(Map::Layout, largest_sea), offsetof(Map::Layout, wrap_flags), 4}; }
-constexpr DataIO::Block own_part{0x04, 0x34, 4};
+// fields from largest_sea to wrap_flags, and the map's own, its WCHR
+// record's fields.
+constexpr civ3::SavedRange<Map> count_part = CIV3_SAVED(Map, unknown_230, unknown_230);
+constexpr civ3::SavedRange<Map> wmap_part = CIV3_SAVED(Map, largest_sea, wrap_flags);
+constexpr civ3::SavedRange<Map> own_part = CIV3_SAVED(Map, world.value.aridity, world.value.world_size);
 
 // The tile by its index, or the dummy tile beyond the map's tiles.
 Tile tile_of(Cpu& c, const Map& m, uint16_t index) {
@@ -52,11 +52,11 @@ namespace civ3::map {
 
 uint32_t world_write(Cpu& c, DataIO io, uint32_t bytes) {
 	const Map m = map_of(c, io);
-	io.set_block(c, m.addr, count_part());
+	io.set_block(c, m, count_part);
 	uint32_t n = call_method(c, civ3_dataio_write, io.addr, {bytes});
 	if (!n) return 0;
-	for (const DataIO::Block& part : {wmap_part(), own_part}) {
-		io.set_block(c, m.addr, part);
+	for (const civ3::SavedRange<Map>& part : {wmap_part, own_part}) {
+		io.set_block(c, m, part);
 		const uint32_t k = call_method(c, civ3_dataio_write, io.addr, {bytes + n});
 		if (!k) return 0;
 		n += k;
@@ -82,15 +82,15 @@ uint32_t world_write(Cpu& c, DataIO io, uint32_t bytes) {
 
 uint32_t world_read(Cpu& c, DataIO io, uint32_t bytes) {
 	const Map m = map_of(c, io);
-	io.set_block(c, m.addr, count_part());
+	io.set_block(c, m, count_part);
 	uint32_t n = call_method(c, civ3_dataio_read, io.addr, {bytes});
 	if (!n) return 0;
-	io.set_block(c, m.addr, wmap_part());
+	io.set_block(c, m, wmap_part);
 	const uint32_t k = call_method(c, civ3_dataio_read, io.addr, {bytes + n});
 	if (!k) return 0;
 	n += k;
 	if (Field<int32_t>(c.mem, globals::save_major) >= 13) {
-		io.set_block(c, m.addr, own_part);
+		io.set_block(c, m, own_part);
 		const uint32_t r = call_method(c, civ3_dataio_read, io.addr, {bytes + n});
 		if (!r) return 0;
 		n += r;
@@ -130,8 +130,8 @@ uint32_t world_record_size(Cpu& c, DataIO io) {
 	constexpr uint32_t frame = 0x100, copy_at = 0x18;
 	const Map m = map_of(c, io);
 	uint32_t n = 0;
-	for (const DataIO::Block& part : {count_part(), wmap_part(), own_part}) {
-		io.set_block(c, m.addr, part);
+	for (const civ3::SavedRange<Map>& part : {count_part, wmap_part, own_part}) {
+		io.set_block(c, m, part);
 		n += call_method(c, civ3_dataio_record_size, io.addr);
 	}
 	c.esp -= frame;

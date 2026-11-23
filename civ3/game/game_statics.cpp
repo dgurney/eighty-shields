@@ -549,7 +549,7 @@ CIV3_THISCALL(palace_construct, 0) {
 	p.io().vtable() = globals::palace_vtable;
 	p.levels_to_build() = 0;
 	p.io().fourcc() = civ3::record_code(c.mem + globals::str_palv, true);
-	p.io().set_block(c, p.achievements().addr, p.levels_to_build().addr, 4);
+	p.io().set_block(c, p, CIV3_SAVED(civ3::Palace, achievements, levels_to_build));
 	return p.addr;
 }
 

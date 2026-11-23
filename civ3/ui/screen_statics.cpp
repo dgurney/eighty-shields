@@ -11,6 +11,7 @@
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/hall_of_fame.h"
+#include "civ3/game/tutorial.h"
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/advisors_form.h"
@@ -781,7 +782,8 @@ CIV3_THISCALL(tutorial_construct, 0) {
 	civ3::guest_fill(c, self + 0x78, 0, 0x58);
 	civ3::guest_fill(c, self + 0x2784, 0, 0x10);
 	io.fourcc() = civ3::record_code(c.mem + globals::str_tutr, true);
-	io.set_block(c, self + 0x1c, self + 0x20, 0x58);
+	const civ3::Tutorial t(c, self);
+	io.set_block(c, t, CIV3_SAVED(civ3::Tutorial, on, given));
 	return self;
 }
 // Its destructor (0x005b08d0): its vtable; its four dwords' blocks freed
