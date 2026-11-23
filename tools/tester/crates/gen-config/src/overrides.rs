@@ -2,8 +2,8 @@
 //! functions and the recompiled ones they call, by name, with the function's
 //! entry and what the overrides suite needs to call it.
 //!
-//! An entry with `recompiled = true` is a recompiled function that hand-written
-//! code calls. A function that never returns (`noreturn = true`), hand-written
+//! An entry with `recompiled = true` is a recompiled function that tools know by
+//! name or that the tester's layer of the platform calls. A function that never returns (`noreturn = true`), hand-written
 //! or recompiled, ends what counts as the code of the functions that call it.
 //! Each hand-written function has a `level`, how far it is from a transcription
 //! of the original. [globals] names game globals, with their address (and the
@@ -212,7 +212,7 @@ pub fn global_field(path: &str, name: &str, text: &str) -> (String, i64) {
 
 fn indexed(table: civ3_recomp::overrides::Overrides) -> Overrides {
     // The tester runs the original in place of a platform function, as it does a
-    // recompiled function that hand-written code calls.
+    // `recompiled = true` one.
     let items: Vec<Override> = table
         .iter()
         .map(|(_, ov)| Override { recompiled: ov.recompiled || ov.platform, ..ov.clone() })
@@ -321,8 +321,8 @@ pub fn module_names(root: &Path, module: &civ3_recomp::module::Module, img: &Ima
 }
 
 /// Refuses a test-only override of a function that civ3/overrides.toml lists:
-/// hand-written there, or recompiled there for hand-written code to call, whose
-/// name would then be both the lifted copy's and the test-only function's.
+/// hand-written there, or named there with `recompiled = true`, whose name would
+/// then be both the lifted copy's and the test-only function's.
 pub fn check_test_only(root: &Path, game: &Overrides, test_only: &Overrides) {
     check_test_only_of(root, &civ3_recomp::module::EXE, game, test_only);
 }
@@ -337,7 +337,7 @@ pub fn check_test_only_of(root: &Path, module: &civ3_recomp::module::Module, gam
         let (tt, gt) = (test_toml_of(root, module), module_toml(root, module));
         if g.recompiled {
             panic!(
-                "{}: [{}] is [{}], a recompiled function that hand-written code calls ({}); make it hand-written there instead",
+                "{}: [{}] is [{}], a recompiled function that {} names; make it hand-written there instead",
                 tt.display(),
                 t.name,
                 g.name,
@@ -581,8 +581,8 @@ pub fn frame_tables(prog: &Program, game: &Overrides, test_only: &Overrides, kep
             read.insert(ov.entry, k.frame.clone());
         }
     }
-    // The test-only overrides are recompiled in the game: what the runs read of
-    // their frames is the recompiled function's.
+    // The game has no hand-written version of a test-only override: what the runs
+    // read of its frames is its original's.
     for ov in test_only.items.iter().filter(|ov| !ov.recompiled) {
         read.insert(ov.entry, kept.recompiled.get(&ov.entry).cloned().unwrap_or_default());
     }

@@ -14,8 +14,8 @@
 // of the session (globals::multiplayer_state), this machine's and the
 // host's ids, the queue that the poll takes messages from, the hosts that
 // the lobby lists, and what a host answers searches with. DirectPlay's
-// objects, its buffers and its statistics are gone: nothing recompiled
-// read them (the original's code alone named their globals).
+// objects, its buffers and its statistics are gone: only the original's
+// network code named their globals.
 //
 // DirectPlay Voice is not part of the remaster (#435). The original's voice
 // start-up fails under it, as DirectPlay Voice's COM classes are not

@@ -216,7 +216,7 @@ CIV3_THISCALL(list_box_part_attach, 4) {
 
 // The thunks of the box's paint (form slot 0x58, and the list part's slot
 // 8), its mouse's moves and presses (0x6c, 0x78) and its keys (0x90), whose
-// bodies are recompiled.
+// bodies are civ3/ui/list_box_input.cpp's.
 CIV3_HAND_WRITTEN(list_box_paint);
 CIV3_HAND_WRITTEN(list_box_mouse_move);
 CIV3_HAND_WRITTEN(list_box_mouse_down);

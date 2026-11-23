@@ -386,10 +386,10 @@ level = "native"
 # exe's sprite_draw and its variants pass (civ3/engine/sprites.cpp's
 # palette(): the engine palette's jgl palette, or none for none): none from
 # every caller of the direct, keyed, shaded, filtered, alpha and translucent
-# draws (slots 0x5c, 0x74, 0x7c, 0x84, 0x50 and 0x94): the hand-written
-# callers' 0, and the recompiled ones' (sub_004f7d80's direct draw at
-# 0x004f88d7, animation_draw_extra's shaded draw at 0x004031c5, and the
-# tinted draw's fifteen calls from 0x0048103e to 0x005cf193). Slot 0x44's is none from the exe too
+# draws (slots 0x5c, 0x74, 0x7c, 0x84, 0x50 and 0x94): 0 from each
+# hand-written caller, credits_draw's direct draw (0x004f88d7),
+# animation_draw_extra's shaded draw (0x004031c5) and the tinted draw's
+# fifteen calls (0x0048103e to 0x005cf193) among them. Slot 0x44's is none from the exe too
 # (leader_art.cpp's window_palette, which no code writes: its 13 uses in the
 # exe read it), but surface slot 0x84 passes its surface's (jgl/surface_draw.cpp,
 # through_sprite), which an 8-bit PCX read gives the file's (civ3/engine/pcx.cpp).

@@ -397,7 +397,7 @@ pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
         name: "count_units_at_unit",
         blocks: &[0x005A6038],
-        reason: "no unit (null): its recompiled callers pass a unit they read fields of first, this of unit_ai_move_artillery's helpers (0x00464270, 0x00465b00, 0x00466290, esi from ecx) and a unit of the list it tested not null (0x00445730, edi from 0x00445779, tested at 0x00445788), and the hand-written ones (civ3/game/ai_units.cpp, ai_fleet.cpp, ai_production.cpp) a unit's view they read first",
+        reason: "no unit (null): its callers pass a unit they read fields of first, in the originals this of unit_ai_move_artillery's helpers (0x00464270, 0x00465b00, 0x00466290, esi from ecx) and a unit of the list it tested not null (0x00445730, edi from 0x00445779, tested at 0x00445788), and in the hand-written code (civ3/game/unit_orders.cpp, ai_player.cpp, ai_fleet.cpp, ai_production.cpp) a unit's view they read first",
     },
     Unreachable {
         name: "aerial_view_mouse_move",
@@ -431,7 +431,7 @@ pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
         name: "city_form_building_icon",
         blocks: &[0x0042570A],
-        reason: "a large icon: every caller passes `large` 0 (the culture advisor's, civ3/ui/advisor_culture.cpp; the domestic advisor's, civ3/ui/advisor_domestic.cpp; the Civilopedia's buildings, civ3/ui/civilopedia_buildings.cpp; the production menu, civ3/ui/city_production_menu.cpp), and no recompiled code calls it",
+        reason: "a large icon: every caller passes `large` 0 (the culture advisor's, civ3/ui/advisor_culture.cpp; the domestic advisor's, civ3/ui/advisor_domestic.cpp; the Civilopedia's buildings, civ3/ui/civilopedia_buildings.cpp; the production menu, civ3/ui/city_production_menu.cpp)",
     },
     Unreachable {
         name: "city_form_draw_citizens",

@@ -870,7 +870,7 @@ fn callbacks() -> Vec<(String, Guest)> {
     ]
 }
 
-/// The recompiled window methods these call, recorded with their arguments, and the subsystems
+/// The window methods these call, recorded with their arguments, and the subsystems
 /// that the engine's start and shutdown call, each with what it can return.
 fn stubs() -> Vec<(String, Guest)> {
     let zero = |why: &'static str| answers::one_of(&[0], why);

@@ -139,7 +139,7 @@ why = "a join's result, after it came: its one caller, 0x0047b220, calls it (0x0
 evidence = [0x0047b2b2]
 
 [mp_layer_is_multiplayer]
-why = "the network interface's jump to is_multiplayer, which every hand-written caller's original calls and seven network game functions still recompiled call: mp_key_down, mp_setup_screen and the handlers of received messages at 0x00479370, 0x004da070, 0x004f5160, 0x0051c6b0 and 0x0056aae0, each of a network game alone; no session plays a network game"
+why = "the network interface's jump to is_multiplayer, which only its callers' originals call: their hand-written versions call is_multiplayer itself, and no hand-written code calls its native function (civ3/net/layer_state.cpp, layer_is_multiplayer)"
 evidence = [
     0x004160f8, 0x00416119, 0x00416122, 0x0041b6df, 0x0041b861, 0x0041bc74, 0x0041bc7d, 0x0041be72,
     0x0041be7b, 0x0041bf7c, 0x0041c176, 0x0041c2d5, 0x0041c338, 0x0041e30d, 0x0041eb30, 0x0041eb39,
@@ -1116,7 +1116,7 @@ why = "sends a change of a city's citizens to the other players of a network gam
 evidence = [0x0041b881, 0x004bf1ba, 0x004bf2da, 0x004bf415, 0x004e9d36, 0x00499fe0]
 
 [mp_send_upgrade_all]
-why = "sends the upgrade of a type's units to the other players of a network game: its callers (sub_0056aae0) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends the upgrade of a type's units to the other players of a network game: its callers (player_upgrade_all_units) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x0056ad27, 0x00499fe0]
 
 [mp_send_mobilization]
@@ -1136,7 +1136,7 @@ why = "sends a relation's count to the other players of a network game: its call
 evidence = [0x004383c6, 0x005071f4, 0x00507ab7, 0x005084d1, 0x0050868c, 0x00508753, 0x0050d97c, 0x00517250, 0x0051728b, 0x005176f5, 0x005178d8, 0x00517964, 0x00499fe0]
 
 [mp_send_end_deals]
-why = "sends the end of two players' deals to the other players of a network game: its callers (diplomacy_form_accept_deal, diplomacy_form_close, diplomacy_form_end_meeting, diplomacy_form_handle_left_click, diplomacy_form_leave, sub_0051b930, sub_0051c6b0) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends the end of two players' deals to the other players of a network game: its callers (diplomacy_form_accept_deal, diplomacy_form_close, diplomacy_form_end_meeting, diplomacy_form_handle_left_click, diplomacy_form_leave, diplomacy_form_withdraw_mutual, diplomacy_form_clear_deal) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x00505eac, 0x0050add5, 0x0050d866, 0x0050db2b, 0x0051717a, 0x0051752f, 0x0051b984, 0x0051c74e, 0x00499fe0]
 
 [mp_send_war]
@@ -1152,7 +1152,7 @@ why = "sends a unit's action to the other players of a network game: its callers
 evidence = [0x004a4646, 0x005c19e2, 0x005c1aaa, 0x005c6a26, 0x005c6ee5, 0x00499fe0]
 
 [mp_send_step_delay]
-why = "sends the host's delay of the steps to the other players of a network game: its callers (sub_00467d50) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends the host's delay of the steps to the other players of a network game: its callers (mp_host_poll) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x00467e4f, 0x004680bc, 0x00499fe0]
 
 [mp_send_fortify_all]
@@ -1208,7 +1208,7 @@ why = "sends a player's research to the other players of a network game: its cal
 evidence = [0x00561dd3, 0x0056236f, 0x00499fe0]
 
 [mp_send_check_elimination]
-why = "sends a check of a player's elimination to the other players of a network game: its callers (sub_00495b00) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a check of a player's elimination to the other players of a network game: its callers (mp_departures_handle) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x00495cc5, 0x00499fe0]
 
 [mp_send_diplomacy]
@@ -1236,7 +1236,7 @@ why = "sends the end of a deal's item to the other players of a network game: it
 evidence = [0x0043a9ec, 0x0043ab07, 0x0043ae8f, 0x0043af55, 0x0050af3e, 0x0050b0de, 0x00499fe0]
 
 [mp_send_drop_player]
-why = "sends a slot joined to the other players of a network game: its callers (sub_0047dd70, sub_0047ddb0) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a slot joined to the other players of a network game: its callers (mp_waiting_on_button, mp_waiting_poll) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x0047dd91, 0x0047de4f, 0x00499fe0]
 
 [mp_send_landmass_rally]
@@ -1318,23 +1318,23 @@ evidence = [0x0046b771, 0x004a5664, 0x004e6e54, 0x00499fe0]
 why = "sends a capture to the other players of a network game: its callers (unit_capture_units) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x005b8771, 0x00499fe0]
 [mp_send_unit_moved]
-why = "sends a unit's move to the other players of a network game: its callers (main_screen_fortify_all, main_screen_wake_all, mp_fight, sub_0046f4d0, sub_0046f8b0, sub_00476330, sub_004768c0, sub_00476a90, sub_00476e60, sub_00476fb0, sub_00478250, unit_disembark_passengers, unit_group_turn) are the network game's own code or the branches for a network game, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a unit's move to the other players of a network game: its callers (main_screen_fortify_all, main_screen_wake_all, mp_fight, mp_send_world, mp_handle_message, mp_receive_step, mp_receive_battle, mp_receive_capture, mp_receive_unit_command, mp_receive_unit, mp_receive_unit_order, unit_disembark_passengers, unit_group_turn) are the network game's own code or the branches for a network game, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x00461e9c, 0x0046a0a5, 0x0046a0dc, 0x0046f59f, 0x0046f97c, 0x004766f6, 0x00476a26, 0x00476d24, 0x00476f45, 0x0047703f, 0x0047830c, 0x004ea6a6, 0x004ea854, 0x005c593a, 0x00499fe0]
 
 [mp_send_unit]
-why = "sends a unit made to the other players of a network game: its callers (city_spawn_unit_if_done, sub_0046f4d0, sub_00476e60, sub_00476fb0, sub_00477260, sub_00477590, sub_00478190, sub_00478250), which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a unit made to the other players of a network game: its callers (city_spawn_unit_if_done, mp_send_world, mp_receive_unit_command, mp_receive_unit, mp_receive_go_to, mp_receive_unit_set_state, mp_receive_unit_target, mp_receive_unit_order), which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x0046f598, 0x00476f4c, 0x00477055, 0x004772e8, 0x004775e4, 0x00478211, 0x00478300, 0x004b90b5, 0x00499fe0]
 
 [mp_send_city]
-why = "sends a city's state to the other players of a network game: its callers (map_place_scenario_city, player_do_capture_city, player_hut_outcome, sub_0046f4d0, sub_0046f8b0, sub_004761e0), which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a city's state to the other players of a network game: its callers (map_place_scenario_city, player_do_capture_city, player_hut_outcome, mp_send_world, mp_handle_message, mp_receive_found_city), which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x0046f618, 0x0046fd3a, 0x00476323, 0x0055ba91, 0x00564f08, 0x005d2bb2, 0x00499fe0]
 
 [mp_send_step]
-why = "sends the host's step in a network game: its callers (sub_00467f00, sub_00468b70, sub_0046f4d0, sub_00476330) are the network game's poll and its handlers, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends the host's step in a network game: its callers (mp_host_go, mp_game_poll, mp_send_world, mp_receive_step) are the network game's poll and its handlers, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x00467f92, 0x00468e20, 0x0046f522, 0x004763af, 0x00499fe0]
 
 [mp_due_step]
-why = "the step a network game's message is due at: its callers (mp_message_make, sub_00484420, sub_00484520) are the network game's queue of messages, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "the step a network game's message is due at: its callers (mp_message_make, net_queue_write, net_queue_record_size) are the network game's queue of messages, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x0047b44e, 0x00484441, 0x00484499, 0x00484542, 0x00499fe0]
 
 [mp_step_time]
@@ -1342,7 +1342,7 @@ why = "the time since a network game's step began: mp_message_make inlines it an
 evidence = [0x0047b45b, 0x00499fe0]
 
 [mp_moves_held]
-why = "whether a network game's unit has its moves held: its callers (mp_send_unit, mp_send_unit_moved, sub_0046f4d0, sub_00476330) are the network game's senders and handlers, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "whether a network game's unit has its moves held: its callers (mp_send_unit, mp_send_unit_moved, mp_send_world, mp_receive_step) are the network game's senders and handlers, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x0046f583, 0x004707ba, 0x00470970, 0x004766cf, 0x00499fe0]
 
 [mp_holds_unit]
@@ -1354,7 +1354,7 @@ why = "whether a unit is ready for a network game's actions: its callers (player
 evidence = [0x00449bab, 0x00449c74, 0x005becf8, 0x005c5909, 0x00499fe0]
 
 [mp_slot_of_player]
-why = "the record of a network game's machine that plays a player: its callers (diplomacy_form_send_chat, sub_00467d50, sub_00477a30, sub_00495b00), which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "the record of a network game's machine that plays a player: its callers (diplomacy_form_send_chat, mp_host_poll, mp_audience_reply_received, mp_departures_handle), which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x00467dd4, 0x00467e3b, 0x00477b28, 0x00495dfb, 0x0051c646, 0x0051c697, 0x00499fe0]
 
 [mp_drop_player]
@@ -1388,11 +1388,11 @@ evidence = [0x004e7242, 0x004e729b, 0x00499fe0]
 why = "sends an air unit's action to the other players of a network game: its callers (main_screen_go_to_city_popup, main_screen_perform_action), which only a network game's code and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x004e6e97, 0x004e6fed, 0x004e7035, 0x004e707d, 0x004e70c5, 0x004e710d, 0x004e71a2, 0x004e71ef, 0x004ec168, 0x00499fe0]
 [mp_pump]
-why = "closes the screens for a network game's step: its callers (diplomacy_form_do_diplomacy, sub_0046f020, sub_00478eb0), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "closes the screens for a network game's step: its callers (diplomacy_form_do_diplomacy, mp_check_draws, mp_apply_resynch), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x0046f145, 0x00478f46, 0x005066d3, 0x00499fe0]
 
 [mp_unit_wait]
-why = "moves a network game's selection on: its callers (main_gui_button_press, mp_key_down, mp_run_game, sub_004761e0, sub_004768c0, sub_00476a90, sub_00476e60, sub_00476fb0, sub_00477260, sub_00477590, sub_00478190, sub_00478250, sub_004784d0, sub_004785c0, sub_0047a670), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "moves a network game's selection on: its callers (main_gui_button_press, mp_key_down, mp_run_game, mp_receive_found_city, mp_receive_battle, mp_receive_capture, mp_receive_unit_command, mp_receive_unit, mp_receive_go_to, mp_receive_unit_set_state, mp_receive_unit_target, mp_receive_unit_order, mp_receive_join, mp_receive_air_action, mp_receive_rebase), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x00469649, 0x0046b515, 0x00476278, 0x00476a72, 0x00476d70, 0x00476f97, 0x00477083, 0x00477317, 0x00477612, 0x00478240, 0x0047833b, 0x004785ac, 0x004786e0, 0x0047a708, 0x00557953, 0x00499fe0]
 
 [mp_run_game]
@@ -1400,13 +1400,13 @@ why = "runs a network game's loop: its callers (game_loop), which only a network
 evidence = [0x004f6718, 0x00499fe0]
 
 [mp_check_current_combat]
-why = "tests a network game's battles shown: its callers (fighter_bombard_tile, main_screen_fortify_all, main_screen_issue_command, main_screen_wake_all, mp_unit_wait, sub_004768c0, sub_00476a90, sub_004784d0), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "tests a network game's battles shown: its callers (fighter_bombard_tile, main_screen_fortify_all, main_screen_issue_command, main_screen_wake_all, mp_unit_wait, mp_receive_battle, mp_receive_capture, mp_receive_join), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x00468a7e, 0x0047693e, 0x00476955, 0x00476b0e, 0x00476b25, 0x00476c14, 0x00478541, 0x00478554, 0x004a3aaf, 0x004daab3, 0x004ea687, 0x004ea811, 0x00499fe0]
 [mp_send_deal]
 why = "sends a trade agreed to the other players of a network game: its callers (diplomacy_form_accept_deal, 0x0051c300) are the diplomacy screen's branches for a network game, which is_multiplayer (0x00499fe0) decides; no session plays a network game"
 evidence = [0x00517397, 0x0051c3be, 0x00499fe0]
 [mp_queue_animation]
-why = "queues a unit's animation for a network game's other players: its callers (fighter_apply_zone_of_control, main_screen_fortify_all, mp_key_down, sub_0046f8b0), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "queues a unit's animation for a network game's other players: its callers (fighter_apply_zone_of_control, main_screen_fortify_all, mp_key_down, mp_handle_message), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x0046a9d8, 0x00470007, 0x004a81cd, 0x004ea837, 0x00499fe0]
 
 [mp_send_audience]

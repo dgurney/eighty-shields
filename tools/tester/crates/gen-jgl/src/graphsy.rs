@@ -78,7 +78,7 @@
 //!   deleting destructor (jgl_object_delete).
 //! - jgl-present-rect: Present's area, the engine's (window_present_rectangle, 0x00606780, its
 //!   only caller, whose callers all pass a RECT: civ3/engine/event_sink.cpp, window_tooltip.cpp,
-//!   window_pointer.cpp, window_helpers.cpp, window_redraw.cpp, and the recompiled 0x00602540,
+//!   window_pointer.cpp, window_helpers.cpp, window_redraw.cpp, and those at 0x00602540,
 //!   0x00606aa0, 0x00606b70, 0x00609bd0, 0x00609bf0 and 0x00609d60, of a local or the engine's
 //!   dirty RECTs), which the frame's border can take past the screen's edges, empty or not.
 //! - jgl-mouse-x, jgl-mouse-y, jgl-wheel, jgl-mouse-keys: the mouse's messages' point, wheel

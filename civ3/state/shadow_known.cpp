@@ -3,8 +3,8 @@
 // differences". Each entry is as narrow as its evidence: the departures
 // (docs/re/departures.md) by title, with the addresses that decide them,
 // and the bytes nothing reads, with their readers. And the functions it
-// leaves apart, with the evidence that nothing recompiled shares what
-// their originals would need.
+// leaves apart, with the evidence that no other code shares what their
+// originals would need.
 
 #include "shadow_known.h"
 
@@ -219,7 +219,7 @@ constexpr const char* mapped_view =
 	"of the mapped file's methods (0x0062ae90 to 0x0062b0c0) is, but for exception funclets, which no guest exception "
 	"runs; so is every call of CreateFileMappingA, MapViewOfFile and UnmapViewOfFile (the mapped file's and the "
 	"scenario stream's, 0x0059a440 and 0x0059a5e0); and the FLC's file (its 0x54) is read by the hand-written FLC "
-	"functions alone, whose recompiled destructors (0x004c8c80, 0x004034e0) call flc_close and flc_player_release";
+	"functions alone, whose destructors (0x004c8c80, 0x004034e0) call flc_close and flc_player_release";
 
 constexpr const char* luxury_vector =
 	"its original calls the luxuries' list's vector methods (0x00426730, 0x00426990, 0x0041c7b0), which the build "
@@ -271,7 +271,7 @@ constexpr FramePlace frame_places[] = {
 	 "grid's reset frees the items before the next adds"},
 	{FramePlace::Kind::field, 0x00666408, 0x578, 4,
 	 "a game popup's script text (Popup::script_text), its caller's text that popup_read_script keeps: nothing reads "
-	 "it. Hand-written code only writes it, and each of the exe's 56 recompiled reads of a field at 0x578 is of "
+	 "it. Hand-written code only writes it, and each of the original exe's 56 reads of a field at 0x578 is of "
 	 "another class's object: methods of the classes whose vtables are 0x0066ba10 (the credits), 0x0066b570 (the "
 	 "main interface, MainScreen::main_gui), 0x0066c418 (the era splash), 0x0066d380, 0x0066fe08 (the wonder movie) and 0x00670390 (the "
 	 "world setup), each in that vtable alone or called on its object, and the demographics, the palace view and "
@@ -279,7 +279,7 @@ constexpr FramePlace frame_places[] = {
 	{FramePlace::Kind::vector, 0, 0x00a28194, 0,
 	 "the animator's animations (Animator::animations, civ3/include/civ3/ui/animator.h), up to the storage's end. "
 	 "The animations of a strike are on its stack, and animator_queue_animations (0x004efb70) appends pointers to them; "
-	 "those left in [first, last) are read only through, by the animator's recompiled code, as the stack's bytes, "
+	 "those left in [first, last) are read only through, by the animator's code, as the stack's bytes, "
 	 "which the stack audit's poison runs cover (docs/re/stack.md, \"What the reads change\"). Those past last, "
 	 "which the strikes' clears (last set to first) leave, are read by no one before an append overwrites them: "
 	 "the vectors' insert (0x0057aff0) reads only [first, last), the readers (animator_collect_units, "

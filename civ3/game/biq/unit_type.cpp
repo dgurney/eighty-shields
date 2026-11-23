@@ -3,8 +3,8 @@
 // the reader of a record and of its lists, the record's write, and the PRTO
 // section's reader, which sets up what files of older versions lack.
 //
-// The lists are MSVC 6's std::vector<int>, whose methods stay recompiled
-// and are called as the original calls them.
+// The lists are MSVC 6's std::vector<int>, whose methods are called as the
+// original calls them.
 
 #include "platform/process.h"
 #include "records.h"

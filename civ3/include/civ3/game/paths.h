@@ -2,8 +2,8 @@
 // Civilization III and Play the World, the scenario's folder, and the
 // resolver that nearly every file the game opens
 // by name goes through. The folders and the resolver's result are fields of
-// the scenario (civ3/include/civ3/game/scenario.h), where recompiled code
-// reads them.
+// the scenario (civ3/include/civ3/game/scenario.h), where the rest of the
+// game reads them.
 #pragma once
 
 #include "civ3/game/scenario.h"

@@ -5,10 +5,8 @@
 // but the attributes, which tell the directories, left out, and the name,
 // which the lists' add copies from where the list's `name` points: where
 // the originals' frames have the data's cFileName, so that the list keeps
-// the same pointer. The lists' add, sort and constructor, the list box's
-// and its window's methods, the scenario's load for a description and the
-// screen's methods stay recompiled; the lists' cursor moves and current
-// item, which the originals call or inline, are the view's. Each pattern
+// the same pointer. The lists' cursor moves and current item, which the
+// originals call or inline, are the view's. Each pattern
 // and path is built in the game's temporary string as the originals'
 // string copies leave it.
 //

@@ -4,7 +4,7 @@
 // dotted lines that the engine draws on those surfaces.
 //
 // They work on jgl's surfaces and palettes through their vtables, and call
-// small methods of the engine's that stay recompiled. The compiler inlined
+// small methods of the engine's. The compiler inlined
 // the small methods, strlen, memcpy and memset. The lines return nothing,
 // but each path returns what the original leaves in eax: its last call's
 // result or the value it compared last.

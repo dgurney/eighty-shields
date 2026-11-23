@@ -5,9 +5,8 @@
 // Interactive\Civilization III, which only a CD install sets; where it is
 // set, the victory movies and the era music are looked for on a CD, found by
 // a scan of the drives (0x0054c950). The GOG install does not set it, and
-// the remaster is never a minimal install,
-// so the scan stays recompiled and nothing reaches it
-// (tools/tester/data/areas.toml).
+// the remaster is never a minimal install, so nothing reaches the scan,
+// which the build leaves out as a trap (tools/tester/data/areas.toml).
 //
 // The start-up's folders and stale font file go through the C runtime's
 // _mkdir, _chmod and remove, which are the platform's (civ3/crt/), and

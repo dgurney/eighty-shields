@@ -242,14 +242,13 @@ Files are the platform's (`platform/include/platform/file.h`, #146): opened by t
 guest's paths, read and written to guest memory by address or to host buffers, with
 errors as a small enum, and the directories they are in (attributes, removal, renames,
 new directories, listings with the guest's wildcards in Windows' order). Hand-written
-code is to call it directly, not the Win32 file functions (#146); those are adapters on it for
-recompiled code, the build without overrides and jgl.dll's C runtime, and keep only the
+code calls it directly, not the Win32 file functions (#146); those are adapters on it for
+the original's code (the build without overrides, jgl.dll's C runtime among it), and keep only the
 rules of Windows that the platform leaves to its callers (dispositions, last errors,
 the find data, and file mappings with their offsets and sizes, which the platform's views
 of whole files do not have). A file's handle is the platform's, which no HLE
-kernel object shares, so the Win32 functions take one whether recompiled code or
-hand-written code opened it (recompiled code asks GetFileSize of the mapped file's
-handle that the hand-written open made). The standard handles are the HLE's, as only
+kernel object shares, so the Win32 functions take one that hand-written code opened.
+The standard handles are the HLE's, as only
 the C runtime's startup and its runtime-error message use them. New HLE code that needs
 a file the guest names uses the platform too. Guest paths and buffers are guest addresses
 (`uint32_t`, as `rc::rd32` takes them), so a hand-written caller passes the game's own.
@@ -269,8 +268,8 @@ The backend is the local one (`platform/src/net.cpp`): a session on this machine
 is what hot seat and play by e-mail use. It finds no hosts and fails every join, as a machine
 without a network does. A socket backend for LAN and Direct IP (#88) is to come behind the
 same calls. DirectPlay 8's COM objects (`hle/src/dplay8.cpp`: the peer, its addresses, and a
-lobbied application that no lobby launched) are adapters on it for recompiled code and the
-build without overrides: they turn its events into the handler's messages and its results
+lobbied application that no lobby launched) are adapters on it for the build without
+overrides: they turn its events into the handler's messages and its results
 into HRESULTs, and keep the guest's receive buffers until the game returns them. The slots
 the game never calls trap with their names. DirectPlay Voice's classes stay unregistered,
 and the game goes on without voice.
@@ -315,14 +314,14 @@ address: `CIV3_HAND_WRITTEN(_flsbuf)` declares it, and `civ3::call(c, civ3__flsb
 calls it, and pops the arguments again. It calls no recompiled function, as the build
 with overrides compiles none. `recompiled = true` in `overrides.toml` names a
 recompiled function that tools know by name (the audits' string functions and heap
-functions, the tester's copies of the float conversions) or that the tester's layer
-of the platform calls (`_CxxThrowException` and `_amsg_exit`, "Exceptions"): the
-builds that compile it give its body the name `civ3_<name>`, which the dispatch table
+functions, the tester's copies of the float conversions and its stubs of the C
+runtime's) or that the tester's layer of the platform calls (`_CxxThrowException` and
+`_amsg_exit`, "Exceptions"): the builds that compile it give its body the name `civ3_<name>`, which the dispatch table
 uses too, and `CIV3_RECOMPILED(name)` declares it. The recompiler refuses a
 recompiled function that reads or returns flags, or does not always return
 to its caller.
 
-Recompiled code returns to its C++ caller, never to the return address, so
+A call returns to its C++ caller, never to the return address, so
 the address only matters as what the call leaves on the stack. What a
 function leaves below its esp is dead, but game code that later runs on
 the same stack reads some of it, through an uninitialised local or a local
@@ -400,8 +399,8 @@ game code whose frame a read that matters finds (none today) would also log
 the esp they are called with and the callee-saved registers that the game
 code saves in its frame, so that a call of one at another depth fails too
 (`tools/tester/README.md`, `overrides`). Functions that use
-parts of the mechanism that no hand-written game function uses yet have
-test-only overrides there, built into the tester only.
+parts of the mechanism that no hand-written game function uses would have
+test-only overrides there, built into the tester only; there are none.
 
 The recompiler refuses (with an error) an override that a function which
 only reads and writes the `Cpu` at its entry and return cannot implement:
@@ -468,8 +467,8 @@ holds until whole subsystems are native.
 
 jgl.dll's functions are replaced the same way (#369, #371): `jgl/overrides.toml` lists
 them, with the keys of `civ3/overrides.toml`, and `jgl/` defines them with the macros of
-`jgl/include/jgl/override.h` (`JGL_CDECL`, `JGL_THISCALL` and the others, and
-`JGL_RECOMPILED`), which name them `jgl_<name>`. Its globals, imports and entries are
+`jgl/include/jgl/override.h` (`JGL_CDECL`, `JGL_THISCALL` and the others), which name
+them `jgl_<name>`. Its globals, imports and entries are
 `jgl::globals::<name>`, `jgl::imports::<name>` and `jgl::entries::<name>`, from the
 `jgl_names.h` that the recompiler writes for jgl. The calls into guest code, the stack's
 helpers, the typed views and native functions' adapters are the exe's:
@@ -497,9 +496,9 @@ game's static destructors. The rest of the runtime is dropped ("Dropped librarie
 What jgl.dll does through Windows (its window and its procedure, the message pumps, the
 display's modes, Present's copy to the window, its fonts and their measures) is the
 platform's in its hand-written code (#377): `platform/window.h`, `display.h` and `text.h`,
-which the HLE implements, and on which its Win32 functions are adapters, so that recompiled
-callers and the build without hand-written code share the same window, queue, display and
-fonts and get the same results. A platform call stands for a Win32 sequence where the
+which the HLE implements, and on which its Win32 functions are adapters, so that the build
+without hand-written code shares the same window, queue, display and fonts and gets the
+same results. A platform call stands for a Win32 sequence where the
 sequence is Windows' bookkeeping (a font selected into a DC to be measured and deselected,
 a class registered for the one window made of it), and for one call where the call takes in
 the host's events, advances the virtual clock or pays a modelled cost: a peek is
@@ -670,7 +669,8 @@ elsewhere: bytewise little-endian, with no unaligned host access and no
   plain struct with explicit padding, `static_assert`ed field by field against the
   documented offsets (`offsetof`) and in size. No code reads memory through it. It is
   what the view's accessors are derived from, by one `CIV3_FIELDS(name, ...)` of its fields; the type
-  to cast to in a debugger; and the real structure once no recompiled code is left.
+  to cast to in a debugger; and the real structure once the game's state leaves guest
+  memory (#440).
   MSVC 6 aligns fields naturally, as the hosts' compilers do, and the asserts catch any
   difference.
 - **Text labels** are read by their byte offset in the labels' table, which
@@ -723,8 +723,8 @@ layout's fields in guest memory; by hand, `p *(civ3::MapLayout *)(map.mem + map.
 
 ### Levels of hand-written code
 
-A hand-written function replaces the recompiled one, but it can still be little easier
-to read than it: one that keeps the original's frame, registers and return addresses
+A hand-written function replaces the original, but it can still be little easier
+to read than the translation: one that keeps the original's frame, registers and return addresses
 is a transcription. So each one in
 `civ3/overrides.toml` has a `level`, which the recompiler requires of every
 hand-written function and refuses on a recompiled one:
@@ -1200,11 +1200,12 @@ tools/tests/recomp.sh report game_gog/Conquests/Civ3Conquests.exe \
 ```
 
 It counts functions and instruction bytes by level (and
-recompiled) and by area, and lists the frontier: the recompiled functions whose
+recompiled, which no function of the build with overrides is) and by area, and lists the
+frontier, empty for the same reason: the recompiled functions whose
 direct callees are all hand-written, the largest first, marking those with
 indirect calls, whose callees are not known (`--out` has all of them; `recomp dump` prints it).
 Import thunks are not counted, nor the strays of `overrides.toml` (a hand-written
-function's `stray`, and `[strays]` for recompiled ones): places inside a function that the
+function's `stray`, and `[strays]` for the others): places inside a function that the
 scan for code pointers takes for entries from data that holds no pointer. Nothing calls a
 stray, so the build with overrides compiles none of a hand-written function's, as it
 compiles none of its original; the builds that compile the originals keep them. Code
@@ -1217,8 +1218,8 @@ that two functions share counts in both. The areas (`tools/tester/data/areas.tom
   functions included;
 - **the engine** and **the game** elsewhere: for hand-written functions, the folder of
   `civ3/` that defines them (`engine/`; `game/`, `net/` and `ui/`). A few of the engine's
-  objects (DataIO, the ini file's path) are among the game's, so the recompiled rest is
-  one area, **game or engine**;
+  objects (DataIO, the ini file's path) are among the game's, so the rest, which no folder
+  of `civ3/` defines, is one area, **game or engine**;
 - **third party**: the statically linked libraries that no issue drops. There are
   none: PKWARE's DCL, the functions that its entries (`crc32`, `implode`, `explode`)
   reach, short of the C runtime, and the libraries whose entries `civ3/libs/` has are
@@ -1247,12 +1248,12 @@ players' `player_*` would take too). Otherwise a function that several subsystem
 DataIO's slots in every object's vtable, or one that two name, is none of them, and
 funclets go with their function. The rest is "shared" where every path to it goes through
 some subsystem's code, if through no one subsystem's seeds (a helper that two subsystems
-call), and in "none" otherwise: code that something outside the subsystems reaches,
-which no issue plans yet. The rows add up to the two areas' rows; with `--coverage` the report also gives what the sessions reach of each
+call), and in "none" otherwise: code that something outside the subsystems reaches.
+The rows add up to the two areas' rows; with `--coverage` the report also gives what the sessions reach of each
 subsystem, and the frontier gives each function's subsystem.
 
 Under each subsystem's row, and under "shared" and "none", the report counts the
-recompiled functions that are not funclets, which some issue still has to take, and
+recompiled functions that are not funclets, which a done row may not reach, and
 lists the largest (`--list N`, 10 by default, or `--list all`), marked:
 
 - **unreached**: nothing reaches it in the hand-written build. The walk starts at the
@@ -1309,9 +1310,9 @@ read and how many instructions read them in the end, by how (`--out` has the
 instructions).
 
 The report also gives the platform boundary (#149): each import of the exe, by DLL and
-name, with the recompiled functions that call it in the hand-written build (through its
-IAT slot, by a call, a tail jump or a load of the slot into a register, or through an
-import thunk) and the files of `civ3/` whose hand-written code calls it
+name, with the recompiled functions that call it in the hand-written build (none, as it
+compiles none: through its IAT slot, by a call, a tail jump or a load of the slot into a
+register, or through an import thunk) and the files of `civ3/` whose hand-written code calls it
 through its slot (`civ3::imports::<name>`, which `civ3::call_import` and
 `civ3::import_at` take, and which a few functions read to call it themselves), and apart
 the imports that nothing calls there, which the HLE keeps only for
@@ -1382,7 +1383,7 @@ functions and sites of the game's exe.
 
 - The game renders entirely in software into GDI DIB sections (16-bit
   RGB555) in guest memory. jgl presents by copying the primary surface
-  (`platform::window::present`, `BitBlt`'s for recompiled callers)
+  (`platform::window::present`, `BitBlt`'s for the build without overrides)
   to its window DC.
 - `platform/src/surface.cpp`: a window DC draws into the virtual display's screen
   buffer (`display::screen()`, XRGB8888, current display mode sized).
@@ -1751,7 +1752,7 @@ calls: none decides game state.
   report of each module with them (`--coverage`, "Toward readable source"), which sums up
   what the sessions run: functions and instruction bytes reached by area and
   by session (with what no other session reaches), how much of the frontier
-  they run, with each listed frontier function's calls, and the hand-written
+  (empty, as nothing is recompiled) they run, and the hand-written
   functions that no session reaches, which the golden master doesn't check.
   The `overrides` suite tests those all the same.
 - The shadow check: a build configured with `-DCIV3_SHADOW=ON` (Linux and
@@ -1811,8 +1812,8 @@ calls: none decides game state.
   `tools/tester/data/dead-copies.toml`'s stores of recompiled code, which the
   recompiler's `--shadow` gives a note). Its apart table holds the functions
   whose originals cannot run on what the hand-written functions keep (another
-  representation of the same state, the platform's, which nothing still
-  recompiled reads), each with that evidence, and so are the C runtime's
+  representation of the same state, the platform's, which no other code reads in the
+  original's form), each with that evidence, and so are the C runtime's
   functions on the platform's (`platform = true`, "The C runtime's streams"): `all`
   leaves them out and the report lists them, and naming one is refused. A shadowed call in another's
   hand-written run is compared too. `CIV3R_SHADOW_LOG=<file>` takes a line

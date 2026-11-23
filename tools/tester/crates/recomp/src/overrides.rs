@@ -6,8 +6,9 @@
 //! overridden function the recompiler emits no body: its name is
 //! `<prefix>_<name>`, which direct calls, tail jumps and the dispatch table (and
 //! so rc::call_indirect) reach, and civ3/ defines it. An entry with `recompiled
-//! = true` is a recompiled function that hand-written code calls: it keeps its
-//! body, under the name `<prefix>_<name>`. A function that never returns
+//! = true` is a recompiled function that tools know by name or that the tester's
+//! layer of the platform calls: the builds that compile it give its body the
+//! name `<prefix>_<name>`. A function that never returns
 //! (`noreturn = true`, the C runtime's exit), hand-written or recompiled, ends
 //! what check() takes for the code of the functions that call it. Each
 //! hand-written function has a `level`, how far it is from a transcription of
@@ -21,8 +22,9 @@
 //! Win32 functions that hand-written code calls through the import table, by
 //! DLL. names() resolves both in the image, and header() writes them as the
 //! constants of `civ3::globals` and `civ3::imports`
-//! (civ3/include/civ3/override.h). [strays] lists the strays of recompiled
-//! functions (load_strays()), as a hand-written function's `stray` does its own.
+//! (civ3/include/civ3/override.h). [strays] lists the strays of functions that
+//! are not hand-written (load_strays()), as a hand-written function's `stray`
+//! does its own.
 //!
 //! sources() lists the hand-written code's files, for the game's build (`recomp
 //! handwritten-sources`, CMakeLists.txt) and the tester's.
@@ -110,7 +112,7 @@ pub struct Override {
     pub dropped: bool,
     /// The platform's in the game: a C runtime function on the host's
     /// (civ3/crt/streams.cpp), hand-written there, and in the tester the
-    /// original's, as a recompiled function that hand-written code calls.
+    /// original's, as for a `recompiled = true` function.
     /// The golden master checks it.
     pub platform: bool,
     /// The places in it that the scan for code pointers takes for entries of
@@ -1103,9 +1105,9 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
     Ok(out)
 }
 
-/// [strays]: the places in recompiled functions that the scan for code pointers
-/// takes for entries of their own from data that holds no pointer, as
-/// `0x<function> = [addresses]`. The report leaves them out.
+/// [strays]: the places in functions that are not hand-written which the scan
+/// for code pointers takes for entries of their own from data that holds no
+/// pointer, as `0x<function> = [addresses]`. The report leaves them out.
 /// Refuses a function of `ovr` (the overrides at `path`) whose name the
 /// overrides at `other`, another module's, has too: CIV3R_SHADOW and the data
 /// files name functions without their module.
@@ -1726,9 +1728,9 @@ pub fn check_strays(
 }
 
 /// Refuses overrides whose calling convention a hand-written function cannot
-/// keep: it reads and writes the Cpu at its entry and return only. A recompiled
-/// function that hand-written code calls must likewise take and return nothing
-/// in the flags and return to its caller. Runs after emit::analyze_flags and
+/// keep: it reads and writes the Cpu at its entry and return only. A `recompiled
+/// = true` function, which the tester's layer of the platform may call, must
+/// likewise take and return nothing in the flags and return to its caller. Runs after emit::analyze_flags and
 /// emit::analyze_returns.
 ///
 /// A function whose only resume points are __except blocks and catch
@@ -1831,7 +1833,7 @@ pub fn check(prog: &Program, overrides: &Overrides) -> Res<()> {
         };
         if why.is_none() {
             // Code of the function that another function's CFG also holds:
-            // that copy would stay recompiled. The filters of its own scope
+            // that copy would be recompiled. The filters of its own scope
             // table may share it (the CRT entry's falls through from its
             // code), as they stay unreachable, below, and so may functions
             // that are hand-written too or that nothing reaches. So may the

@@ -4,8 +4,8 @@
 // 0x124 to 0x32f (biq_size, the folder and the file), and the BIQ data
 // follows it. A save has the writer write the scenario to bic__out.tmp and
 // copies the file into the saved game; a load copies the data out to
-// bic__in_.tmp and has the scenario loader (0x0059b030, which
-// stays recompiled) load that, keeping the folder the record gave. The
+// bic__in_.tmp and has the scenario loader (0x0059b030) load that, keeping
+// the folder the record gave. The
 // files go through the platform's (platform/file.h) instead of the
 // original's CreateFileA and file mappings: the save maps its file
 // read-only and copies biq_size bytes of the view, the load makes its file,

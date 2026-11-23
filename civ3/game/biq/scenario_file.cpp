@@ -9,7 +9,8 @@
 // section's reader, which reads the tag and count again. Where the stream has
 // not moved, as for a section the mask does not have, it skips the section by
 // its records' lengths. The section readers are native
-// (section_readers.h), called directly, but FLAV's, which stays recompiled.
+// (section_readers.h), called directly, but FLAV's (civ3/game/biq/flavor.cpp),
+// which goes through its adapter.
 //
 // The tags, counts and lengths that fread reads go to locals of the
 // original's frame in guest memory, at their places: a file that ends inside

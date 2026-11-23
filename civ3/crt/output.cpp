@@ -1,8 +1,9 @@
 // Compatibility formatting for formats the game does not fix: the battle
 // log's, read from script.txt, which FighterBattle::text (civ3/game/fight.cpp)
-// passes without validating the conversions; the labels' that the network
-// screens pass (civ3/ui/mp_waiting.cpp, mp_setup_pickers.cpp); the Direct IP
-// log's line, whose player's name and address are its format
+// passes without validating the conversions; the victory status graph's
+// labels (civ3/ui/histograph.cpp); the labels' that the network screens
+// pass (civ3/ui/mp_waiting.cpp, mp_setup_pickers.cpp); the Direct IP log's
+// line, whose player's name and address are its format
 // (civ3/net/connect.cpp); and the debug remarks', which pass their callers'
 // arguments on as a va_list (civ3/game/game_statics.cpp). Their syntax
 // cannot be bounded by the installed files. Native callers with fixed

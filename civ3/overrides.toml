@@ -51,9 +51,10 @@
 #               `civ3_<name>`
 #   stray       the places in it that the recompiler's scan for code
 #               pointers takes for entries of their own from data that holds
-#               no pointer, as [addresses]: the check that no recompiled
-#               function shares its code leaves them out
-#               (overrides.check)
+#               no pointer, as [addresses]: the check that no other
+#               function shares its code leaves them out, and the build
+#               leaves them out with the original (overrides.check,
+#               libraries::hand_written_strays)
 #   constants   immediates of the original's code that are numbers but
 #               fall in the image's data, which the tester's copies would
 #               relocate as addresses otherwise, as [numbers]
@@ -119,8 +120,9 @@
 #               <dll> = ["<function>", ...]; the import table has their
 #               IAT slots, civ3::imports::<function>, for
 #               civ3::call_import.
-#   [strays]    the `stray` of recompiled functions, as
-#               0x<function> = [addresses]
+#   [strays]    the `stray` of functions that are not hand-written, as
+#               0x<function> = [addresses], which the reports leave out
+#               of the functions they count
 
 # Named game globals and imports.
 
@@ -4192,20 +4194,21 @@ winmm = ["mmioStringToFOURCCA", "timeGetTime", "timeSetEvent", "timeKillEvent"]
 gdi32 = ["StretchBlt", "ChoosePixelFormat", "SetPixelFormat"]
 ole32 = ["CoCreateGuid"]
 
-# The strays of recompiled functions, as a hand-written function's `stray`
+# The strays of functions that are not hand-written (a dropped library's, a
+# trap, a `recompiled = true` entry), as a hand-written function's `stray`
 # lists its own: places in them that the scan for code pointers takes for
-# entries from data that holds no pointer, which the progress report leaves
-# out, as 0x<function> = [addresses] (overrides.check_strays).
+# entries from data that holds no pointer, which the progress report and
+# `recomp evidence` leave out of the functions they count, as 0x<function>
+# = [addresses] (overrides.check_strays).
 [strays]
-# An import's hint and name at 0x0067e52c.
 
 # The statically linked C runtime (MSVC 6).
 
-# Recompiled functions that the audits know by name: the string functions
-# that read a dword past a terminator (tools/tester/crates/recomp/src/heap_audit.rs,
-# STRING_SCANS), the copies of the heap audit (tools/tester/crates/recomp/src/emit.rs,
-# HEAP_ROLES) and the stack probe, which restores ecx
-# (tools/tester/data/reads.toml).
+# Recompiled functions that the audits of the build without overrides know
+# by name: the string functions that read a dword past a terminator
+# (tools/tester/crates/recomp/src/heap_audit.rs, STRING_SCANS), the copies of
+# the heap audit (tools/tester/crates/recomp/src/emit.rs, heap_functions) and
+# the stack probe, which restores ecx (tools/tester/data/reads.toml).
 [strlen]
 address = 0x00650440
 recompiled = true
@@ -4623,9 +4626,7 @@ level = "readable"
 # The network layer's predicates. Most callers reach
 # is_multiplayer and is_multiplayer_host through a function of the game's
 # network interface that is a single `jmp` to them (0x0047b530 and
-# 0x0047b550). Those keep their recompiled
-# `jmp`, which is a tail call of the hand-written function: an override of
-# their own would be the same body under a second name.
+# 0x0047b550, mp_layer_is_multiplayer and mp_layer_is_host).
 [is_multiplayer]
 address = 0x00499fe0
 globals = { multiplayer_state = "enum:7" }
@@ -4883,8 +4884,7 @@ level = "readable"
 # methods do where it compares their results, and where it indexes the
 # scenario's rules with one, a terrain or a player (tile_terrain_index,
 # tile_player_index), with the rules it reads (tools/tester/crates/gen-rules/src/tile_rules.rs).
-# The tile's own set_flags, clear_flags and set_resource
-# stay recompiled (tile.h), and get_unit is dataio_size. Callers read only
+# get_unit is dataio_size. Callers read only
 # al of the bools that set al alone, ax of the words, and nothing of eax
 # after the methods without a result (registers.rs checks the direct
 # calls; the others are virtual, and the original's callers were compiled
@@ -6976,7 +6976,7 @@ level = "native"
 
 # The main screen's keys (main-screen-keys: the screen with a world of
 # units, as main-screen-units', and the state the keys read), and what they
-# call: the commands, screens and the screen's own helpers, recompiled and
+# call: the commands, screens and the screen's own helpers, hand-written and
 # stubs in the tests. The names of the helpers that only a key calls are
 # the key's [guess: what they do].
 # A click on a tile in a mode (main-screen-keys' screen over its command
@@ -9667,7 +9667,7 @@ globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
 returns = "none"
 level = "native"
 
-# Its callers' indices are their loops' (sub_00570a70, military_advisor_list_by_type, unit_try_flying_over_tile), which the range error ends past the vector's end.
+# Its callers' indices are their loops' (military_advisor_type_row_hit, military_advisor_list_by_type, unit_try_flying_over_tile), which the range error ends past the vector's end.
 [int_vector_at]
 address = 0x00576960
 args = ["ecx=vector-ints", "vector-count"]
@@ -12944,8 +12944,7 @@ level = "readable"
 # destructor, the entries' addition, and the records' write, read and size of
 # the log, its turns and their entries, over tools/tester/crates/gen-files/src/replay.rs's objects, whose
 # nested turns and entries step over their records, as do those that the
-# reads and the constructor make (by the vtable globals). The clear that the
-# destructor and the log's read call stays recompiled.
+# reads and the constructor make (by the vtable globals).
 [replay_construct]
 address = 0x0058b110
 args = ["ecx=replay-room"]
@@ -13493,7 +13492,7 @@ level = "native"
 # Leader_get_tech_cost [community]); that cost between the least and most
 # turns of research at its science; the turns to a tech; the Great
 # Library's techs (C3X's Leader_update_great_library_unlocks); and the
-# next research, an AI's or a person's choice (recompiled).
+# next research, an AI's or a person's choice.
 [player_cities_science]
 address = 0x0055d750
 args = ["ecx=phase-player"]
@@ -16231,8 +16230,8 @@ returns = "none"
 level = "native"
 
 # Its callers pass the base's virtual base, 0x1c into the list: the popups'
-# destructors (civ3/include/civ3/ui/game_popup.h) and the recompiled ones
-# of the lists of names that the screens make.
+# destructors (civ3/include/civ3/ui/game_popup.h) and those of the lists of
+# names that the screens make.
 [name_list_base_destruct]
 address = 0x004010a0
 args = ["ecx=name-list-at-base"]
@@ -17325,8 +17324,8 @@ level = "readable"
 # a stream over a file of one record of their section (biq-stream), the
 # section's readers one of the section, and they and the resizes a
 # scenario with that section's array (biq-scenario). The TECH and CTZN
-# sections' readers are inline in the scenario's loader, which stays
-# recompiled.
+# sections' readers are inline in the scenario's loader
+# (civ3/game/biq/scenario_file.cpp).
 
 [biq_building_init]
 address = 0x005df920
@@ -17893,10 +17892,15 @@ address = 0x005eaa90
 args = ["ecx=dataio"]
 level = "readable"
 
-# Compatibility formatting for battle-log templates read from script.txt
-# (civ3/game/fight.cpp, FighterBattle::text). No parser checks their formats,
-# so MSVC conversions cannot be excluded by the installed templates. Fixed
-# formats in native callers use the host library (civ3/crt/format.h).
+# Compatibility formatting (civ3/crt/output.cpp) for the formats the game
+# does not fix: the battle log's templates read from script.txt
+# (civ3/game/fight.cpp, FighterBattle::text), the victory status graph's
+# labels (civ3/ui/histograph.cpp), the network screens' labels
+# (civ3/ui/mp_waiting.cpp, mp_setup_pickers.cpp), the Direct IP log's line
+# (civ3/net/connect.cpp) and the debug remarks (civ3/game/game_statics.cpp).
+# No parser checks their formats, so MSVC conversions cannot be excluded by
+# the installed files. Fixed formats in native callers use the host library
+# (civ3/crt/format.h).
 
 [sprintf]
 address = 0x0064a531
@@ -18116,9 +18120,11 @@ level = "readable"
 
 # Guest-pointer adapters on the platform's TLSF heap (civ3/crt/heap.cpp).
 # The C runtime's own allocation, retry and set-up are not in the
-# hand-written build (tools/tester/data/areas.toml, crt); the heap audit
-# knows two of them by name (tools/tester/crates/recomp/src/emit.rs,
-# HEAP_ROLES).
+# hand-written build (tools/tester/data/areas.toml, crt): their entries below
+# name them for the heap audit of the build without overrides (_nh_malloc,
+# _heap_alloc, calloc and _msize: tools/tester/crates/recomp/src/emit.rs,
+# heap_functions) and for the tester's stubs (calloc, _msize and _heap_init:
+# tools/tester/crates/gen-stubs/src/game_stubs_0.rs).
 [operator_new]
 address = 0x00649a8b
 platform = true
@@ -19472,11 +19478,9 @@ level = "native"
 
 # What the map's readers call, which the tester stubs for them: WCHR's and
 # WMAP's records' readers and WMAP's reset of the map, a tile's reader of its
-# BIQ record (file, old_format, version below 12.00), which are recompiled;
-# and the map's allocation of its tiles, a landmass's constructor, reset
-# (water) and reader and the map's clear, addition and completion of its
-# landmasses, which have tests of their own on the maps of
-# tools/tester/crates/gen-maps/src/map_slots.rs.
+# BIQ record (file, old_format, version below 12.00), the map's allocation of
+# its tiles, a landmass's constructor, reset (water) and reader and the map's
+# clear, addition and completion of its landmasses.
 
 # The readers of the map's records (civ3/game/biq/map_records.cpp), as
 # continent_read's test: a file of one record of each format.
@@ -19888,7 +19892,7 @@ level = "native"
 # and records itself, of an object whose vector holds as many flavours as
 # its count, or fewer or more, to a stream of the stdio world. It calls
 # int_vector_resize, and std::vector<Flavor>'s insert(where, n, &value) and
-# erase(first, last), which stay recompiled.
+# erase(first, last).
 
 [flavors_write]
 address = 0x0052d530
@@ -20380,7 +20384,7 @@ address = 0x004cb770
 args = ["hall-buffer", "hall-text"]
 level = "native"
 
-# What they call that stays recompiled: an entry's set-up of its FOURCC by
+# What they call: an entry's set-up of its FOURCC by
 # name, its clear and destructor; the entries' vector's constructor of n
 # copies, its insert of n copies, its erase, the copy of a range of entries
 # (cdecl) and the destruction of one, its reset to ten cleared entries; the
@@ -20624,12 +20628,11 @@ globals.str_backslash = "image"
 returns = "none"
 level = "native"
 
-# What they call that stays recompiled: the name lists' constructor, add
-# (a node of the id and an item that the list's slot 0 fills), sort (by
-# name, 1 without case) and the item's fill and the free of its name (the
-# vtable's slots 0 and 4); and the list box's clear, add of a row (name,
-# id, 0) and selection by id [guess]. Then what they call that is
-# hand-written: the destructor of Conquests!' search's list, which atexit
+# What they call: the name lists' constructor, add (a node of the id and an
+# item that the list's slot 0 fills), sort (by name, 1 without case) and the
+# item's fill and the free of its name (the vtable's slots 0 and 4); the list
+# box's clear, add of a row (name, id, 0) and selection by id [guess]; the
+# destructor of Conquests!' search's list, which atexit
 # gets, and the list box's draw of a row, which the set-up gives it
 # (civ3/ui/scenario_screen.cpp); its window's bounds, font and text colour;
 # the font of a size (cdecl); the scenario cleared and loaded with a
@@ -20784,7 +20787,7 @@ globals = { jgl = "object:jgl_is_rgb565@0xb4" }
 returns = "none"
 level = "native"
 
-# What they call that stays recompiled: the renderer's slot 0x114, which
+# What they call: the renderer's slot 0x114, which
 # sets its colours and its map; and the flavours' reset to their defaults
 # (FLAV's, which the loader calls too).
 
@@ -20942,7 +20945,7 @@ globals = { str_main_gui_labels = "image", str_interface_labels = "image", str_u
 returns = "none"
 level = "native"
 
-# What the interface's art calls that stays recompiled: the controls' art
+# What the interface's art calls: the controls' art
 # (the city view's buttons, the pull-down arrows, the scroll bars, the
 # buttons and the exit box), the cursors' art, and a building's art
 # record's destructor, which the vector iterators call.
@@ -26496,7 +26499,7 @@ args = ["ecx=tagged-list", "city-form-row-box", "only-of:0"]
 returns = "none"
 level = "native"
 
-# The screen's methods that recompiled callers call: the network's change
+# The screen's methods that other code calls: the network's change
 # of the city's order (0x00476d80) loads its unit's animation, and the
 # tutorial's city screen lessons (tutorial_city_screen_lessons) draw the citizens.
 [city_form_load_unit_art]
@@ -32354,8 +32357,8 @@ returns = "none"
 level = "native"
 
 # What they call: the start-up's initialisation (hand-written in its own
-# file), the map's renderer's constructor and destructor, which stay
-# recompiled, the map's base's destructor and the map emptied of its tiles,
+# file), the map's renderer's constructor and destructor, the map's base's
+# destructor and the map emptied of its tiles,
 # resource counts and landmasses (civ3/game/map_life.cpp), and the
 # destructor of an entry of the improvements' art.
 [map_base_destruct]
@@ -37153,7 +37156,7 @@ args = ["ecx=diplomacy-click-network", "diplomacy-click-civ", "diplomacy-click-c
 returns = "none"
 level = "native"
 
-# Its callers' items are the AI's offers' (civ3/game/ai_offers.cpp), the hotseat offers' (civ3/game/diplomacy_hotseat.cpp) and 0x0051b730's (recompiled), which nothing bounds.
+# Its callers' items are the AI's offers' (civ3/game/ai_offers.cpp), the hotseat offers' (civ3/game/diplomacy_hotseat.cpp) and 0x0051b730's (diplomacy_form_offer_mutual), which nothing bounds.
 [triple_list_prepend]
 address = 0x00441ce0
 args = ["ecx=triple-list", "int32", "int32", "int32"]
@@ -41655,7 +41658,7 @@ level = "native"
 # posts message 0x401 to the window (0x0062086e) or calls the timer's direct
 # callback (+4, 0x00620840). timer_construct clears that callback (0x0062052c),
 # and neither the timer's functions nor the hand-written code set it; a write
-# of it through a pointer elsewhere in recompiled code is not ruled out. Either
+# of it through a pointer elsewhere in the original's code is not ruled out. Either
 # way a write of done or of the tick's time from another thread during a wait
 # is seen at the wait's end, at most one tick's interval later, by the same
 # tests that the original's spin makes.
@@ -42512,8 +42515,7 @@ level = "readable"
 # The scenario screen's own methods (civ3/ui/scenario_screen.cpp): its
 # labels, art and buttons, its run, its paint and description, its buttons'
 # handler, its selection and its surface part's deleting destructor; and
-# what stays recompiled that they call: its end, its deleting destructor and
-# the minimap's draw.
+# what they call: its end, its deleting destructor and the minimap's draw.
 [scenario_screen_load_labels]
 address = 0x0059eb70
 args = ["ecx=scenario-screen"]

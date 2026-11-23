@@ -178,7 +178,7 @@ endif()
 include(cmake/Dependencies.cmake)
 
 # The release build: longer builds for a faster game. CIV3_RELEASE compiles the
-# game's code (recompiled, hand-written, HLE and platform, not the libraries
+# game's code (generated, hand-written, HLE and platform, not the libraries
 # of Dependencies.cmake) at -O3 with link-time optimisation, and with CIV3_PGO
 # with profile-guided optimisation: the build makes an instrumented build of
 # the same code in pgo-instrumented/, plays some of the golden master's

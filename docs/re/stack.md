@@ -1,6 +1,6 @@
 # Reads of dead stack and of scratch registers
 
-Recompiled code that runs later on the same stack can read what a function's
+Code that runs later on the same stack can read what a function's
 frame left there, and callers what it left in its scratch registers, so a
 hand-written function keeps the parts of the original's frame and scratch
 registers that such code reads (`docs/ARCHITECTURE.md`, "What a hand-written

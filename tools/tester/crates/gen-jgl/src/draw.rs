@@ -55,9 +55,9 @@
 //!   sprite_draw_tinted's callers (civ3/engine/sprites.cpp) give the era splash's share (0 to
 //!   0.9375, era_splash.cpp), the wonder splash's fade (sixteenths, city_wonders.cpp's idle),
 //!   the spaceship's parts' (advisor_spaceship.cpp: shields over cost, which the code does not
-//!   bound above) and the recompiled callers' 0.3, 0.5 and 0.75 (0x0048101c, 0x005898d7,
+//!   bound above) and the other callers' 0.3, 0.5 and 0.75 (0x0048101c, 0x005898d7,
 //!   0x0057c23d), 1 - v/256 (0x0058a46e) and 1 - t/1024 (0x005cf0f0), and the credits' fade-in
-//!   (sub_004f7d80, 0x004f7ee9: (now - start - 0x800)/2048 from credits_run's start, 0x004f8a86,
+//!   (credits_draw, 0x004f7ee9: (now - start - 0x800)/2048 from credits_run's start, 0x004f8a86,
 //!   so from -1 for its first 2048 ms): -1 to 1.1 here.
 
 use crate::{palette, sprite, surface};

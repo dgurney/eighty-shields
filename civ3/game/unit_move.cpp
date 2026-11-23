@@ -353,8 +353,7 @@ void set_state(rc::Cpu& c, Unit u, int32_t state) {
 	constexpr uint32_t depth = 4;
 	const uint32_t at = c.esp - depth;
 	if (u.state() == state) return;
-	// The moves left are asked twice, as the original asks them:
-	// max_move_points calls recompiled code.
+	// The moves left are asked twice, as the original asks them.
 	if (!multiplayer(c, depth) && state != no_orders && inlined_moves_left(c, depth, u) <= 0 && u.container() == -1 &&
 	    state != Unit::auto_bombard && state != Unit::auto_air_bombard && state != Unit::auto_precision_strike && inlined_moves_left(c, depth, u) <= 0) {
 		u.state() = turn_done;

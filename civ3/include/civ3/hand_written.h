@@ -2,7 +2,7 @@
 // (docs/ARCHITECTURE.md, "Hand-written functions"): calls into guest code as
 // the original's `call` makes them, the guest stack's helpers, and the
 // macros that define `<prefix><name>`, the function that takes the place of
-// a recompiled one. Each module's header gives the macros its prefix and
+// the original's. Each module's header gives the macros its prefix and
 // includes the names the recompiler writes for it: civ3/include/civ3/override.h
 // the exe's (`CIV3_CDECL`, `civ3_<name>`, civ3_names.h), and
 // jgl/include/jgl/override.h jgl.dll's (`JGL_CDECL`, `jgl_<name>`,
@@ -184,7 +184,7 @@ inline void call_indirect_unguarded(rc::Cpu& c, uint32_t target, std::initialize
 } // namespace detail
 
 // Calls `fn` as the original's `call` would: `args` pushed right to left,
-// then a return address, which recompiled code never returns to. Afterwards
+// then a return address, which no callee returns to. Afterwards
 // the arguments are popped, whether the callee popped them (stdcall) or not
 // (cdecl); one that popped some of them was given the wrong number
 // (detail::check_pops). Returns eax (edx is c.edx); `fn` keeps ebx, esi, edi

@@ -19,7 +19,7 @@ use std::path::Path;
 pub struct ModuleInfo {
     pub prefix: String,
     /// Entry -> C++ name of the functions overrides.rs names: the hand-written
-    /// ones and the recompiled ones that those call.
+    /// ones and the `recompiled = true` ones.
     pub names: FxMap<u32, String>,
     /// Whether calls name every function by its address (callee), as the game
     /// build's do: a name that overrides.rs gives then changes only the code of

@@ -182,8 +182,8 @@ pub const ENDS: [&str; 1] = ["_amsg_exit"];
 // whose civ3::entries has them (copy_entries): both sides keep the same pointers,
 // and call the original callbacks' copies, whose hand-written functions have their
 // own tests. And the Civilopedia's order of its entries, which its reading gives
-// qsort, and the landmasses' order, which their sort gives it (both recompiled:
-// their copies are the ones both sides call); and the city screen's queue's choice of
+// qsort, and the landmasses' order, which their sort gives it; and the city screen's
+// queue's choice of
 // a row, which its fill gives the queue's list box (city_form_queue_fill), whose
 // select calls it; the histograph's ranking's order, which its sides give qsort
 // (civ3/ui/histograph.cpp); and the orders of the history book's pages and of the

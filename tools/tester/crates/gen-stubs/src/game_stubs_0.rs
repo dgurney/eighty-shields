@@ -132,7 +132,7 @@ fn game_stubs_0_0(t: &mut Tables) {
     // it: the constructor on each element from the first, the destructor on
     // each from the last. The code passes the functions by their game entries,
     // whose copies POINTED_TABLE gives; an element whose constructor the test
-    // did not copy (a recompiled one) is zeroed, and the destructor not called.
+    // did not copy is zeroed, and the destructor not called.
     // Each call is made with STUB_FRAME bytes below the stub cleared, as an
     // element's constructor reads an uninitialised local (a std::vector's
     // allocator byte, which only don't-care reads read): so that it reads the

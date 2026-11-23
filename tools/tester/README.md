@@ -1429,12 +1429,10 @@ state on both sides.
 
 ### Test-only overrides
 
-The test-only overrides of `tools/tester/overrides/overrides.toml`, with sources beside it, are tested the same way but built
-into the tester only: small game functions that use parts of the mechanism no hand-written game function uses yet; none
-is left of the exe's (the last, a COM call through a global's vtable, became the network layer's hand-written
-`dplay_cancel_connect`). A function with a hand-written game override has no test-only one; the
-suite refuses one in both lists. jgl.dll's are in `tools/tester/overrides/jgl/` (its globals, an import through its own import
-table and the thread world of a test that calls one), whose names are no exe function's.
+The test-only overrides of `tools/tester/overrides/overrides.toml`, with sources beside it, and of
+`tools/tester/overrides/jgl/` for jgl.dll, are tested the same way but built into the tester only. There are none, as
+every game function is hand-written or dropped, and a function with a hand-written game override has no test-only one
+(the suite refuses one in both lists). A jgl.dll one's name would be no exe function's.
 
 ## Unit tests
 

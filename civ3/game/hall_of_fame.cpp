@@ -5,10 +5,9 @@
 // copy of the file's bytes on the platform's files: create makes it at 1.1
 // times the size of the record's records and the record's vtable writes them
 // into its view, which the close writes back; a read gives the view to the
-// vtable's read. Its vector of entries, the entries' own methods and the
-// record's virtual methods stay recompiled; the record's create lists the
-// folder of Conquests!' scenarios with the platform's directory search, as
-// the original does with FindFirstFileA, whose find data nothing else reads.
+// vtable's read. The record's create lists the folder of Conquests!'
+// scenarios with the platform's directory search, as the original does with
+// FindFirstFileA, whose find data nothing else reads.
 // The high scores are a text file of the C runtime's streams, a line of
 // "%s %d %d %d %d %d\n" (str_high_score_format) each, written as fprintf
 // writes it, which the host's formatting does for a string and integers,

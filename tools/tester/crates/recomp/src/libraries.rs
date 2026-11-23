@@ -756,8 +756,8 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
         .flat_map(|lib| lib.functions.iter().copied())
         .collect();
     for lib in dropping {
-        // A hand-written function of it is compiled, so that recompiled code
-        // may call it.
+        // A hand-written function of it is compiled, so that code outside the
+        // library may call it.
         let leak = lib
             .leaks
             .iter()

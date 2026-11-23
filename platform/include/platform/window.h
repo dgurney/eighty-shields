@@ -7,9 +7,9 @@
 // (guest code) receives Windows' messages, numbered as Windows numbers them.
 //
 // The platform owns the queue and drawing contexts. The Win32
-// functions are adapters on it, so that the exe's recompiled code, the build
-// without hand-written code and jgl.dll's hand-written code share one window,
-// one queue and one display, and give the same results whichever path calls.
+// functions are adapters on it, so that the hand-written code and the build
+// without it share one window, one queue and one display, and give the same
+// results whichever path calls.
 // Each call pumps and advances the deterministic mode's virtual clock exactly
 // as the Win32 function it stands for does: a peek as PeekMessageA, a wait as
 // WaitMessage, a presentation as a BitBlt to the window, with its modelled

@@ -422,7 +422,8 @@ bool screen_is(const Frame& f) {
 	return true;
 }
 
-// The recompiled function that holds a guest code address, if any.
+// The function of a module's function table that holds a guest code address,
+// if any.
 uint32_t function_of(uint32_t addr) {
 	for (const rc::LoadedModule* m : rc::loaded_modules()) {
 		if (!m->desc || addr < m->base || addr - m->base >= m->size) continue;

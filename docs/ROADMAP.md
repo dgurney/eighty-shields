@@ -103,15 +103,13 @@ every step, as OpenRCT2 did:
 5. **From transcription to readable code.** Each hand-written function has a level,
    `faithful`, `readable` or `native` (`docs/ARCHITECTURE.md`, "Levels of
    hand-written code"), and `recomp report` counts the functions and bytes
-   at each level, by area, and lists the frontier of recompiled
-   functions whose callees are all hand-written.
+   at each level, by area.
 
    An issue that rewrites part of the game holds every function it leaves
    behind (#330). A class's issue lists its constructor, destructors, static
    initialiser and `atexit` destructor by address, found from the code that
    installs its vtable, as the report's dominance leaves them in "shared" or
-   "none". Each `recompiled = true` entry that a rewrite adds is named in an open
-   issue or removed before the issue closes. An area's issue closes by setting
+   "none". An area's issue closes by setting
    its subsystem's `done = true` in `areas.toml`, which `recomp report --check`
    tests, or by pointing its `rest` at the open issues that hold what is left
    (`docs/ARCHITECTURE.md`, "Levels of hand-written code").

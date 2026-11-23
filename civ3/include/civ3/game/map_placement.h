@@ -20,7 +20,7 @@ enum PlacementSlot : uint32_t {
 	// (): a step of the progress dialog (0x005d16e0).
 	progress_slot = 0x00c,
 	// camp_site_ok, resource_site_ok, hut_site_ok and city_site_blocked
-	// below; the resources' check is recompiled (map_resource_site_ok).
+	// below.
 	camp_site_ok_slot = 0x040,
 	resource_site_ok_slot = 0x044,
 	hut_site_ok_slot = 0x048,

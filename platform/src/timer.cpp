@@ -53,7 +53,7 @@ uint32_t frequency(rc::Cpu& c, uint32_t dest) {
 // each map border edge: the default grey ramp, then the civilization's colours.
 // Two reads of the same count leave the grey tables in place, and the edge is
 // drawn grey. On the hardware of the time the two reads were always ticks
-// apart; the recompiled code is fast enough to make them coincide.
+// apart; the remaster is fast enough to make them coincide.
 uint32_t counter(rc::Cpu& c, uint32_t dest) {
 	static std::atomic<uint64_t> last{0};
 	platform::clock::on_query();

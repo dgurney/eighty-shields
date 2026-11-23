@@ -173,8 +173,8 @@ constexpr uint32_t page = 0x1000;
 const std::string platform_apart =
 	"a C runtime function on the platform's (docs/ARCHITECTURE.md, \"The C runtime's streams\", and jgl/crt.cpp): "
 	"its original works on the runtime's own state, the streams' lowio handles and buffers, its lock table, its "
-	"exit table and its heap, which the platform keeps instead (of a FILE, recompiled code still reads only its "
-	"end-of-file flag, its _file and the lock after it, which the adapter keeps), so it fails or crashes on what the "
+	"exit table and its heap, which the platform keeps instead (of a FILE, the game reads only its end-of-file "
+	"flag, its _file and the lock after it, which the adapter keeps), so it fails or crashes on what the "
 	"hand-written functions leave; the tester runs the original in its place, and the golden master checks it";
 constexpr uint32_t shown_ranges = 8, shown_bytes = 16, shown_files = 8;
 
@@ -277,8 +277,8 @@ void say(const std::string& line) {
 
 // ----------------------------------------------------------------- memory
 
-// The pages the game state lives in, in order: the recompiled modules'
-// writable sections (the exe's and jgl's data), the heaps', VirtualAlloc's
+// The pages the game state lives in, in order: the modules' writable
+// sections (the exe's and jgl's data), the heaps', VirtualAlloc's
 // and the stacks' committed pages. Made again only where the address space
 // changed since.
 const std::vector<uint32_t>& state_pages() {

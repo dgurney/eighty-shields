@@ -13,9 +13,7 @@
 #include "jgl_names.h"
 #include "civ3/hand_written.h"
 
-// Declares the recompiled function jgl/overrides.toml names `name`, or a
-// hand-written one of another file, for civ3::call.
-#define JGL_RECOMPILED(name) CIV3_DECLARE_IN(jgl_, name)
+// Declares a hand-written function of another file, for civ3::call.
 #define JGL_HAND_WRITTEN(name) CIV3_DECLARE_IN(jgl_, name)
 
 // The conventions, as civ3/include/civ3/override.h's CIV3_CDECL and the

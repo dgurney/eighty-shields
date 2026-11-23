@@ -3,7 +3,7 @@
 // its tag on, into the scenario (the map's, into the game's map, as the
 // originals do), where the loader's request mask has the section's bit; the
 // loader sets the bit after it. The records' readers are each record's
-// (civ3/game/biq/). FLAV's reader stays recompiled.
+// (civ3/game/biq/). FLAV's reader is civ3/game/biq/flavor.cpp's.
 #pragma once
 
 #include "civ3/crt/runtime.h"
@@ -33,7 +33,7 @@ void read_leaders(rc::Cpu& c, Scenario s, gaddr<CrtFile> file);
 void read_units(rc::Cpu& c, Scenario s, gaddr<CrtFile> file);
 
 // The map's (civ3/game/biq/map_sections.cpp), into the game's map, which the
-// records' readers (recompiled) read into: WCHR's world settings, WMAP's
+// records' readers read into: WCHR's world settings, WMAP's
 // size and wrapping after the map's defaults, TILE's tiles after the map
 // allocates them, CONT's landmasses one at a time through a local record.
 // WCHR's and WMAP's read a count that nothing uses: their record is one.

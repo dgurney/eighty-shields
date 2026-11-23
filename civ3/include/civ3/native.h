@@ -10,8 +10,8 @@
 //   }
 //   CIV3_NATIVE(thiscall, civ3::map::tile, map_tile);
 //
-// Its source file defines the adapter that recompiled callers, indirect calls
-// and the tester reach as `civ3_<name>`:
+// Its source file defines the adapter that indirect calls, the tester and the
+// shadow check's originals reach as `civ3_<name>`:
 //
 //   CIV3_ADAPTER(map_tile, civ3::map::tile);
 //
@@ -270,10 +270,10 @@ template <auto Fn, class... Args> decltype(auto) direct_at(rc::Cpu& c, uint32_t 
 	template <> inline constexpr ::civ3::Convention civ3::convention_of<&::fn> = ::civ3::Convention::convention; \
 	template <> inline constexpr ::rc::HostFn civ3::adapter_of<&::fn> = &CIV3_CAT(prefix, name)
 
-// Defines `<prefix><name>`, which the recompiler gives recompiled callers and
-// the dispatch table for the function its module's overrides.toml names
-// `name`: it takes the arguments of the native function `fn` where its
-// convention has them.
+// Defines `<prefix><name>`, which the recompiler gives the thunk at the
+// address and the dispatch table for the function its module's
+// overrides.toml names `name`: it takes the arguments of the native function
+// `fn` where its convention has them.
 #define CIV3_ADAPTER_IN(prefix, name, fn)                                     \
 	CIV3_ENTRY_IN(prefix, name) { ::civ3::detail::Native<&::fn>::adapter(c); } \
 	static_assert(true, "so that a semicolon follows")

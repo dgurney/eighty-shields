@@ -2,7 +2,7 @@
 // (civ3/include/civ3/game/biq/section_readers.h), which the loader calls for
 // a scenario with a map. They read into the game's map, whatever scenario the
 // loader reads into, as the originals do, and give each record to its reader,
-// which is the map's, a tile's or a landmass's and stays recompiled.
+// which is the map's, a tile's or a landmass's.
 //
 // Each reads the tag and the count with `fread(&x, 4, 1, file)` into the
 // original's frame or its argument's slot, and calls below them.

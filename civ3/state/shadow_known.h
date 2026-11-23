@@ -33,9 +33,9 @@ bool known_field(const char* function, uint32_t a, const uint8_t* mem);
 
 // A hand-written function whose original cannot run on what the hand-written
 // functions leave: they keep, by design, another representation of some
-// state (the platform's under them, issue #146), which nothing that is still
-// recompiled reads or writes. `all` leaves it out and says so; naming it is
-// refused.
+// state (the platform's under them, issue #146), which no other code reads
+// or writes in the original's form. `all` leaves it out and says so; naming
+// it is refused.
 struct Apart {
 	const char* function;
 	const char* reason;

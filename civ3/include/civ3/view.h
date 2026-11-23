@@ -13,7 +13,7 @@
 // original's layout, whose offsets and size are checked with static_asserts.
 // No code reads memory through it. It is what the view's accessors are
 // derived from, the type to cast to in a debugger, and the structure itself
-// once no recompiled code is left:
+// once the game's state leaves guest memory (#440):
 //
 //   struct MapLayout {
 //       uint8_t pad0[0x154];

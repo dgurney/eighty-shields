@@ -113,8 +113,8 @@ int32_t cost_factor(const Cpu& c, const Player& p, bool full) {
 	return f < 1 ? 1 : f > most_factor ? most_factor : f;
 }
 
-// A player's science of a turn: its cities' specialists' (recompiled, as
-// the original calls it) and their science, a quarter more in a scientific
+// A player's science of a turn: its cities' specialists' (called as the
+// original calls it) and their science, a quarter more in a scientific
 // age, as the x87 multiplies it at the guest's precision and _ftol cuts it.
 int32_t science(Cpu& c, const Player& p, bool ask_age) {
 	int32_t sum = 0;

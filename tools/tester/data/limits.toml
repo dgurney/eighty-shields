@@ -5251,7 +5251,7 @@ why = "a tile of the city's 21: the AI's from its walk below 21 (0x004357d0 to 0
 lo = -2147483648
 hi = 2147483647
 evidence = [0x0052c207, 0x0052c217]
-why = "a BLDG flag word: the callers' constants (0x2 to 0x2000000) and the path finder's field at +0x1c (sub_0052c070, 0x0052c207 to 0x0052c217), which nothing bounds"
+why = "a BLDG flag word: the callers' constants (0x2 to 0x2000000) and the path finder's field at +0x1c (path_finder_find_city, 0x0052c207 to 0x0052c217), which nothing bounds"
 
 # The path finder (civ3/game/path_finder.cpp) and the escorts' step
 # (civ3/game/unit_move.cpp).
@@ -6229,7 +6229,7 @@ why = "the lava's size asked for: world_climate (civ3/game/world_turn.cpp) asks 
 lo = 0
 hi = 2147483647
 evidence = [0x004ae2a0, 0x004bbed0]
-why = "the count of copies: its callers pass counts they compute (city_set_up and city_read, civ3/game/city.cpp; the animator's and the flavours' recompiled inserts; the unit art's), an empty insert among them where the count is the size it already has"
+why = "the count of copies: its callers pass counts they compute (city_set_up and city_read, civ3/game/city.cpp; the animator's and the flavours' inserts; the unit art's), an empty insert among them where the count is the size it already has"
 
 ["int_construct:s0"]
 lo = -2147483648
@@ -6385,7 +6385,7 @@ why = "null before the network's first set-up, where its static initializer leav
 ["civilization_has_trait:s0"]
 lo = -2147483648
 hi = 2147483647
-why = "the trait's index, from callers through the civilization's vtable (its slot 0), which cannot be told apart to bound it: the hand-written ones pass 0 to 7 and the traits' constants, the recompiled ones are virtual calls; the shift's count is taken mod 32, so any int is defined"
+why = "the trait's index, from callers through the civilization's vtable (its slot 0), which cannot be told apart to bound it: the hand-written callers pass 0 to 7 and the traits' constants; the shift's count is taken mod 32, so any int is defined"
 
 ["city_hud_icon_at:s0"]
 lo = 0
@@ -7217,7 +7217,7 @@ why = "the colour that slot 0x74 passes its kernel onto 16 bits, a civilization 
 lo = -2147483648
 hi = 2139095040
 evidence = [0x004f7ee9, 0x004f8a86, 0x0058a46e, 0x100092c0, 0x100092d5, 0x005f8a70, 0x004f8a00]
-why = "slot 0x94's level, a float's bits as a signed word, finite, which its callers do not bound (sprite_draw_tinted's, civ3/engine/sprites.cpp): the credits' fade-in from -1 (sub_004f7d80, 0x004f7ee9: (now - start - 0x800)/2048 for credits_run's start, 0x004f8a86), whose negative bits are -2147483648 to -1082130432, and above 1 the spaceship's parts' shields over cost (civ3/ui/advisor_spaceship.cpp) and 1 - v/256 for v below 0x100 (0x0058a46e), up to +inf's 2139095040; the slot draws nothing outside 0 to 1 (0x100092c0, 0x100092d5)"
+why = "slot 0x94's level, a float's bits as a signed word, finite, which its callers do not bound (sprite_draw_tinted's, civ3/engine/sprites.cpp): the credits' fade-in from -1 (credits_draw, 0x004f7ee9: (now - start - 0x800)/2048 for credits_run's start, 0x004f8a86), whose negative bits are -2147483648 to -1082130432, and above 1 the spaceship's parts' shields over cost (civ3/ui/advisor_spaceship.cpp) and 1 - v/256 for v below 0x100 (0x0058a46e), up to +inf's 2139095040; the slot draws nothing outside 0 to 1 (0x100092c0, 0x100092d5)"
 
 # The animation class and the units' art (#324).
 

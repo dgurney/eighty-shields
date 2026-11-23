@@ -1,9 +1,5 @@
 # Test-only hand-written functions: the overrides suite tests them like those
 # of civ3/overrides.toml (same keys), but they are built into the tester only
-# (tools/tester/README.md, "overrides"). They are small game functions
-# that use parts of the override mechanism no hand-written game function
-# uses yet: game globals set by the tests, guest function pointers and
-# Win32 imports by name. A function that gets a hand-written game override
-# loses its test-only one.
-
-# The last, dplay_cancel_connect, became the game's (civ3/net/connect.cpp).
+# (tools/tester/README.md, "Test-only overrides"). A function with a
+# hand-written game override has none, so with every game function
+# hand-written or dropped there are none.

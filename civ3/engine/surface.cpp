@@ -6,7 +6,7 @@
 // reader's flags pick.
 //
 // They call jgl's object and surfaces, the palettes and the mapped file
-// through their vtables, and methods of the engine's that stay recompiled.
+// through their vtables, and methods of the engine's.
 // The compiler inlined the base's constructor, the default font, the
 // mapped file's size and view, the palettes' deleting destructor, the
 // reader's string functions and the palette list's `add` but for the

@@ -529,8 +529,8 @@ CIV3_HAND_WRITTEN(strcmp);
     // [reg-0x14] that could reach it through the main screen (0x009f8700),
     // 0x004235e0 stores 0 and the other three (0x004943fb, 0x0057b4ea,
     // 0x005d0791) are taken, by their base registers, to be other objects'.
-    // The other calls of the key handler's paths go to recompiled code, which
-    // an extra argument leaves as it was, so the bug is in the Ctrl key's test.
+    // The other calls of the key handler's paths go to other functions, which
+    // an extra argument leaves as they were, so the bug is in the Ctrl key's test.
     Plant { name: "main_screen_key_down", bug: r#"takes no key for one with Ctrl"#, code: File("ui/main_screen.cpp", &[(r#"if (key & 0x20000) ctrl = true;"#, r#"if (key & 0x40000) ctrl = true;"#, 1)]), fails: true },
     // A popup's choices given another member than its list (the spy
     // missions' once were, 8 bytes past it), which the popup does not show.
@@ -553,8 +553,8 @@ CIV3_HAND_WRITTEN(strcmp);
     // [reg-0x14] that could reach it through the main screen (0x009f8700),
     // 0x004235e0 stores 0 and the other three (0x004943fb, 0x0057b4ea,
     // 0x005d0791) are taken, by their base registers, to be other objects'.
-    // The other calls of the key handler's paths go to recompiled code, which
-    // an extra argument leaves as it was, so the bug is in the Ctrl key's test.
+    // The other calls of the key handler's paths go to other functions, which
+    // an extra argument leaves as they were, so the bug is in the Ctrl key's test.
     // A popup's choices given another member than its list (the spy
     // missions' once were, 8 bytes past it), which the popup does not show.
     // On-map x has no high word, so halving it before truncating agrees.

@@ -1,4 +1,4 @@
-// Text substitution records shared with recompiled popup and drawing code.
+// Text substitution records that the popups and the drawing code share.
 #pragma once
 
 #include "civ3/view.h"

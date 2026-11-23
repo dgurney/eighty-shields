@@ -256,7 +256,8 @@ uint32_t wait_handles(rc::Cpu& c, uint32_t count, uint32_t handles, bool all, ui
 
 // jgl's surface and sprite constructors pass the embedded section's address
 // (0x100015f0 and 0x10007e80). The dispatcher owns the lock state whether the
-// owner is hand-written or still enters from recompiled code.
+// hand-written constructors or the originals (the build without overrides)
+// made the section.
 namespace {
 std::unordered_map<uint32_t, std::shared_ptr<Mutex>> sections;
 }
