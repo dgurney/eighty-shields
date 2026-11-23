@@ -4268,10 +4268,6 @@ recompiled = true
 address = 0x0064a800
 recompiled = true
 
-[_vsnprintf]
-address = 0x0064c042
-recompiled = true
-
 [strncpy]
 address = 0x0064b120
 args = ["buffer", "string", "count"]
@@ -4281,6 +4277,9 @@ needed_by = [
 ]
 level = "readable"
 
+# rand and srand (civ3/crt/rand.cpp), whose state is the host thread's: the
+# tester runs the originals, which keep it in the thread's data block, and
+# the golden master's state hash takes it.
 [rand]
 address = 0x0064a20e
 needed_by = [
@@ -4298,6 +4297,13 @@ needed_by = [
 	"trade_advisor_more_advice", "trade_advisor_route_advice",
 	"world_setup_run",
 ]
+platform = true
+level = "readable"
+
+[srand]
+address = 0x0064a201
+needed_by = ["win_main"]
+platform = true
 level = "readable"
 
 # qsort and its helpers.
@@ -4403,15 +4409,11 @@ needed_by = [
 ]
 level = "native"
 
-# rand, srand and other remaining CRT callers share a lazily created TLS
-# record. The lock adapters use host recursive mutexes (crt/host.cpp).
+# The remaining recompiled CRT callers share a lazily created TLS record.
+# The lock adapters use host recursive mutexes (crt/host.cpp).
 
 [_initptd]
 address = 0x0064dc80
-recompiled = true
-
-[_getptd]
-address = 0x0064dc93
 recompiled = true
 
 [_lock]
@@ -4541,17 +4543,12 @@ needed_by = { platform = "the size of a platform stream's file (platform/stream.
 level = "readable"
 
 # The file system (civ3/crt/fileops.cpp), on the platform's
-# (platform/file.h), with errno through the original's mapping of Win32
-# errors. errno and _doserrno (fields 8 and 0xc of the thread's data block)
-# start with values that a write shows.
-
-[_errno]
-address = 0x00651db0
-recompiled = true
-
-[__doserrno]
-address = 0x00651db9
-recompiled = true
+# (platform/file.h), without the errno and _doserrno that nothing reads
+# (fields 8 and 0xc of the thread's data block), which the originals set
+# through _dosmaperr, whose argument limits.toml bounds. The tester runs the
+# originals in their place: where a thread has no data block, the original's
+# errno makes one on the heap, which moves every later block of a caller's
+# test; the golden master checks them.
 
 [_dosmaperr]
 address = 0x00651d3d
@@ -4559,36 +4556,31 @@ recompiled = true
 
 [remove]
 address = 0x0064b0b2
-args = ["path"]
-thread = { 8 = "int32", 0xc = "int32" }
+platform = true
 needed_by = { platform = "the host's file system (platform/file.h)" }
 level = "native"
 
 [_access]
 address = 0x0064be95
-args = ["path", "access-mode"]
-thread = { 8 = "int32", 0xc = "int32" }
+platform = true
 needed_by = { platform = "the host's file system (platform/file.h)" }
 level = "native"
 
 [_chmod]
 address = 0x0064bfd7
-args = ["path", "only-of:0x100,0x180"]
-thread = { 8 = "int32", 0xc = "int32" }
+platform = true
 needed_by = { platform = "the host's file system (platform/file.h)" }
 level = "native"
 
 [_mkdir]
 address = 0x0064c016
-args = ["path"]
-thread = { 8 = "int32", 0xc = "int32" }
+platform = true
 needed_by = { platform = "the host's file system (platform/file.h)" }
 level = "native"
 
 [rename]
 address = 0x0064c9c2
-args = ["path", "path"]
-thread = { 8 = "int32", 0xc = "int32" }
+platform = true
 needed_by = { platform = "the host's file system (platform/file.h)" }
 level = "native"
 
@@ -4596,24 +4588,19 @@ level = "native"
 
 [_findfirst]
 address = 0x0064c0df
-args = ["find-pattern", "find-data"]
-thread = { 8 = "int32", 0xc = "int32" }
-globals = { days_before_month = "image" }
+platform = true
 needed_by = { platform = "the host's directory search (platform/file.h)" }
 level = "native"
 
 [_findnext]
 address = 0x0064c1ac
-args = ["find-handle", "find-data"]
-thread = { 8 = "int32", 0xc = "int32" }
-globals = { days_before_month = "image" }
+platform = true
 needed_by = { platform = "the host's directory search (platform/file.h)" }
 level = "native"
 
 [_findclose]
 address = 0x0064c274
-args = ["find-handle"]
-thread = { 8 = "int32", 0xc = "int32" }
+platform = true
 needed_by = { platform = "the host's directory search (platform/file.h)" }
 level = "native"
 
@@ -7237,10 +7224,6 @@ globals = { scenario_unit_types = "debug-unit-types", scenario_unit_type_count =
 returns = "none"
 level = "native"
 
-
-[crt_isdigit]
-address = 0x0064ba04
-recompiled = true
 
 [main_screen_choose_player]
 address = 0x004e3370
@@ -17981,10 +17964,6 @@ recompiled = true
 address = 0x0064ded2
 recompiled = true
 
-[wctomb]
-address = 0x0065474e
-recompiled = true
-
 # Intel's CPU-info library (civ3/libs/cpu_info.cpp), which is dropped: what
 # its entry leaves out, the golden master's saved games check, and its state
 # hashes leave out what the library writes (tools/tester/data/areas.toml).
@@ -20575,14 +20554,6 @@ address = 0x0055a270
 args = ["ecx=names-player"]
 level = "native"
 
-[fprintf]
-address = 0x0064b0dc
-recompiled = true
-
-[fscanf]
-address = 0x0064bedb
-recompiled = true
-
 # The scenario list (civ3/game/scenario_list.cpp):
 # the screen's lists made from the folders, the search of Conquests!'
 # folder for a campaign's file, the list box's set-up from the lists and
@@ -22095,12 +22066,6 @@ address = 0x004277c0
 args = ["ecx=ini-reading", "ini-key", "ini-out", "ini-default-string"]
 returns = "al"
 level = "readable"
-
-# The C runtime's atof, which hand-written code calls only where a read's
-# quirks are the original's (ini_file_read_float).
-[atof]
-address = 0x0064ad85
-recompiled = true
 
 # The engine's Windows file box (civ3/engine/file_dialog.cpp): the Save and
 # Load screens' dialogs where conquests.ini has WindowsFileBox, on the host's
@@ -27829,14 +27794,6 @@ args = ["minimap-x", "minimap-y", "pointer:4", "pointer:4", "span:300,426", "spa
 globals = { map = "map-world" }
 level = "native"
 
-[_stricmp]
-address = 0x0064ccc0
-recompiled = true
-
-[_strnicmp]
-address = 0x0064cfc0
-recompiled = true
-
 [culture_date_after]
 address = 0x004fc5b0
 args = ["ecx=culture-date", "culture-date-other"]
@@ -29788,10 +29745,6 @@ globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "tex
 returns = "none"
 level = "native"
 
-[crt_isprint]
-address = 0x0064ba81
-recompiled = true
-
 # The Civilopedia's form, its entries' shared code and the classes of the
 # concepts, the invalid entry, the base and the sections' heads (#277).
 [civilopedia_entry_name]
@@ -31325,18 +31278,6 @@ globals = { jgl = "drawing-jgl" }
 returns = "none"
 level = "native"
 
-[strtoul]
-address = 0x0064c907
-recompiled = true
-
-[_ultoa]
-address = 0x0064c9a7
-recompiled = true
-
-[_itoa]
-address = 0x0064c91e
-recompiled = true
-
 # What the world setup's art calls: a surface's rectangle filled with a
 # colour [guess], a font's width of a text, and a text field made and its
 # length limited [guess].
@@ -32511,12 +32452,6 @@ globals = { jgl = "win-dim-jgl", resource_shade = "only-of:0" }
 heap = 0x48000
 returns = "none"
 level = "native"
-
-# What they call that stays recompiled: the C runtime's srand, the saves'
-# version set to the game's (24.10), and a list of dwords' push.
-[srand]
-address = 0x0064a201
-recompiled = true
 
 [save_version_reset]
 address = 0x00593f00
@@ -42918,10 +42853,6 @@ args = ["ecx=message-animator", "message-rect"]
 globals = { map = "map-world", map_zoomed = "map-view" }
 returns = "eax"
 level = "native"
-
-[sscanf]
-address = 0x0064addc
-recompiled = true
 
 [right_click_menu_part_delete]
 address = 0x004edea0

@@ -33,6 +33,13 @@ inline constexpr uint32_t kScriptDevice = 0x43495633;
 using ValueHash = uint64_t (*)(std::FILE* dump, uint64_t& elsewhere);
 void set_value_hash(ValueHash fn);
 ValueHash value_hash(); // null until registered
+// The C runtime's rand state of the calling thread where the hand-written
+// rand keeps it (civ3/crt/rand.cpp), which the state hash and the debug
+// overlay read in place of the guest thread's data block; null where the
+// build has the original's rand (the build without overrides).
+using RandState = uint32_t (*)();
+void set_rand_state(RandState fn);
+RandState rand_state();
 // The memory's state hash, as `hash` logs it (without its dump).
 uint64_t memory_hash();
 // The screen's hash, as `hash` logs it: what the game drew.

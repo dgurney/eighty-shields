@@ -350,6 +350,19 @@ public:
 		mark_ = marked(a, n + 1);
 		leaf('s', s.size(), dump_ ? quoted(s).c_str() : "");
 	}
+	// A dword kept in host memory, hashed as a Field<uint32_t> of guest
+	// memory with the same value is: a state that a build keeps in the host
+	// and the other in the guest (the C runtime's rand's). The ranges record
+	// has no address for it.
+	void host_dword(const char* name, uint32_t v) {
+		const Path path(*this, name);
+		uint8_t bytes[4];
+		for (int k = 0; k < 4; ++k) bytes[k] = static_cast<uint8_t>(v >> 8 * k);
+		mix(bytes, sizeof bytes);
+		char text[24] = {};
+		if (dump_) std::snprintf(text, sizeof text, "%#" PRIx64, static_cast<uint64_t>(v));
+		leaf('i', sizeof v, text);
+	}
 	// An element of `n` bytes as they are, which the dump shows as their
 	// hash: for large tables, which a line per value would make too long to
 	// diff.
@@ -1096,9 +1109,14 @@ void walk(Hasher& h) {
 	h("tile_units", TileUnits(mem, globals::tile_units));
 	h("trade_net", TradeNet(mem, globals::trade_net));
 	h("replay", Replay(mem, globals::replay));
-	// The C runtime's rand, in the main thread's data block.
-	const uint32_t tls = rc::current_thread()->teb + 0xE10 + 4 * rc::rd32(mem, globals::__tlsindex);
-	if (const uint32_t ptd = rc::rd32(mem, tls)) h.as_numbers([&] { h("holdrand", Field<uint32_t>(mem, ptd + 0x14)); });
+	// The C runtime's rand: the hand-written one's state, or the original's
+	// in the main thread's data block.
+	if (const platform::host::autotest::RandState state = platform::host::autotest::rand_state()) {
+		h.as_numbers([&] { h.host_dword("holdrand", state()); });
+	} else {
+		const uint32_t tls = rc::current_thread()->teb + 0xE10 + 4 * rc::rd32(mem, globals::__tlsindex);
+		if (const uint32_t ptd = rc::rd32(mem, tls)) h.as_numbers([&] { h("holdrand", Field<uint32_t>(mem, ptd + 0x14)); });
+	}
 }
 
 void record_ranges();

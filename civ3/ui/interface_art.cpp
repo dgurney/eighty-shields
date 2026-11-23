@@ -40,7 +40,6 @@ CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(error_message);
 CIV3_HAND_WRITTEN(improvement_art_path);
 CIV3_HAND_WRITTEN(sprite_copy_surface);
-CIV3_RECOMPILED(crt_isdigit);
 
 namespace civ3::ui {
 
@@ -269,7 +268,7 @@ void improvement_art_load(rc::Cpu& c, gaddr<const char> file) {
 	// A record of `kind` set up for building `k`, its number the line's
 	// where it starts with a digit (then the next line read); the line after.
 	const auto init = [&](int32_t kind, int32_t k, uint32_t at) {
-		if (call_at(c, depth, civ3_crt_isdigit, {u32(static_cast<int8_t>(rc::rd8(c.mem, at)))})) {
+		if (crt::is_digit(c, static_cast<int8_t>(rc::rd8(c.mem, at)))) {
 			direct_at<improvement_art_init>(c, depth, record(k), kind, crt::read_decimal(c, at));
 			return line();
 		}

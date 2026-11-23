@@ -7,6 +7,7 @@
 #include "platform/dialog.h"
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/crt/strings.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
@@ -23,7 +24,6 @@
 #include <cstring>
 
 CIV3_HAND_WRITTEN(color_from_rgb);
-CIV3_RECOMPILED(crt_isprint);
 CIV3_HAND_WRITTEN(resource_is_luxury);
 CIV3_HAND_WRITTEN(resource_is_strategic);
 CIV3_HAND_WRITTEN(sprite_copy_surface);
@@ -258,7 +258,7 @@ struct Page {
 			const uint32_t n = length(line);
 			for (uint32_t k = 0; k < n; ++k) {
 				const auto ch = static_cast<int8_t>(rc::rd8(c.mem, line + k));
-				if (call_at(c, depth, civ3_crt_isprint, {u32(ch)}) && !std::strchr("^{}[]", ch)) return false;
+				if (crt::is_print(c, ch) && !std::strchr("^{}[]", ch)) return false;
 			}
 		}
 		return true;

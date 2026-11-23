@@ -1,7 +1,7 @@
 # Raw guest accesses at a constant offset in each file of hand-written code, which
 # tools/tests/guest_offsets.cpp holds them to. Lower a line when converting to typed
 # views (guest_offsets_test <repository> --write); never raise one.
-civ3/crt/output.cpp 9
+civ3/crt/output.cpp 6
 civ3/dcl/dcl.cpp 31
 civ3/engine/animation.cpp 5
 civ3/engine/audio.cpp 8

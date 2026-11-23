@@ -83,13 +83,6 @@ pub const PLANTS: &[Plant] = &[
 "#, r#"void pad(rc::Cpu& c, uint32_t d, uint32_t n) {
 	if (n) --n;
 "#, 1)]), fails: true },
-    Plant { name: "rand", bug: r#"keeps its state in host memory"#, code: Text(r#"CIV3_RECOMPILED(_getptd);
-CIV3_CDECL(rand) {
-	static uint32_t state = 1;
-	civ3::call(c, civ3__getptd);
-	state = state * 214013u + 2531011u;
-	return state >> 16 & 0x7FFF;
-}"#), fails: true },
     Plant { name: "qsort", bug: r#"compares the pivot with the element, not the element with the pivot"#, code: File("crt/qsort.cpp", &[(r#"comp, loguy, lo);
 					if (order > 0) break;"#, r#"comp, lo, loguy);
 					if (order < 0) break;"#, 1)]), fails: true },

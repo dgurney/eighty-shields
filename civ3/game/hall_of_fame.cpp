@@ -9,21 +9,25 @@
 // record's virtual methods stay recompiled; the record's create lists the
 // folder of Conquests!' scenarios with the platform's directory search, as
 // the original does with FindFirstFileA, whose find data nothing else reads.
-// The high scores are a text file of the C runtime's streams, written with
-// fprintf and read with fscanf, which stay recompiled; the read never
+// The high scores are a text file of the C runtime's streams, a line of
+// "%s %d %d %d %d %d\n" (str_high_score_format) each, written as fprintf
+// writes it, which the host's formatting does for a string and integers,
+// and read as fscanf reads it (civ3/crt/scan.h), byte by byte through the
+// stream as _input does, as the player can edit the file; the read never
 // closes its file, as the original does not.
 //
 // The locals whose addresses go to the callees stay where the originals'
 // frames have them (the entries, the mapped files, the text reader, the
-// surface, fscanf's targets), and the calls go from the originals' depths
-// but in the record's create, once its search has found a file. What else
-// the frames hold nothing reads: the copies of the file names that the
-// create makes before it compares them, and the find data.
+// surface, the targets of the read's fields), and the calls go from the
+// originals' depths but in the record's create, once its search has found a
+// file. What else the frames hold nothing reads: the copies of the file
+// names that the create makes before it compares them, and the find data.
 
 #include "civ3/view.h"
 #include "civ3/game/hall_of_fame.h"
 
 #include "civ3/crt/runtime.h"
+#include "civ3/crt/scan.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/difficulty.h"
@@ -34,7 +38,9 @@
 #include "civ3/override.h"
 #include "platform/file.h"
 
+#include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <string>
 #include <string_view>
 
@@ -70,8 +76,8 @@ CIV3_HAND_WRITTEN(window_show);
 CIV3_HAND_WRITTEN(button_create);
 CIV3_HAND_WRITTEN(button_set_tooltip);
 CIV3_HAND_WRITTEN(player_leader_name);
-CIV3_RECOMPILED(fprintf);
-CIV3_RECOMPILED(fscanf);
+CIV3_HAND_WRITTEN(_filbuf);
+CIV3_HAND_WRITTEN(_ungetc_lk);
 
 namespace {
 
@@ -495,6 +501,61 @@ bool civ3::hall_of_fame::screen_init(Cpu& c, CampaignScreen screen, uint8_t show
 	return true;
 }
 
+namespace {
+
+// The stream as _input reads it: getc's next byte of the buffer, else
+// _filbuf's of the stream (0x00651083), and a byte but EOF given back with
+// _ungetc_lk (0x0065109d).
+struct StreamBytes {
+	Cpu& c;
+	uint32_t depth;
+	uint32_t f;
+	int32_t get() {
+		const civ3::CrtFile file(c, f);
+		file.cnt() -= 1;
+		if (file.cnt() >= 0) {
+			const uint32_t at = file.ptr();
+			file.ptr() = at + 1;
+			return rc::rd8(c.mem, at);
+		}
+		return static_cast<int32_t>(civ3::call_at(c, depth, civ3__filbuf, {f}));
+	}
+	void unget(int32_t ch) {
+		if (ch != crt::scan::end) civ3::call_at(c, depth, civ3__ungetc_lk, {static_cast<uint32_t>(ch), f});
+	}
+};
+
+// fscanf(f, "%s %d %d %d %d %d\n", name, ...) (0x00540820's call): the name's
+// bytes as they are read, its terminator, and each number into its target,
+// up to the first that does not convert or the stream's end; what is not
+// read keeps what it held.
+void read_score(Cpu& c, uint32_t depth, uint32_t f, uint32_t name, std::initializer_list<uint32_t> targets) {
+	namespace scan = crt::scan;
+	StreamBytes in{c, depth, f};
+	crt::lock_stream(c, depth, f);
+	struct Unlock {
+		Cpu& c;
+		uint32_t depth, f;
+		~Unlock() { crt::unlock_stream(c, depth, f); }
+	} unlock{c, depth, f};
+	uint32_t at = name;
+	const scan::Read word = scan::word(in, [&](uint8_t b) { rc::wr8(c.mem, at++, b); });
+	if (!word.converted) return;
+	rc::wr8(c.mem, at, 0);
+	if (word.ended) return;
+	for (const uint32_t target : targets) {
+		scan::white(in);
+		int32_t v;
+		const scan::Read r = scan::decimal(in, v);
+		if (!r.converted) return;
+		rc::wr32(c.mem, target, static_cast<uint32_t>(v));
+		if (r.ended) return;
+	}
+	scan::white_at_end(in);
+}
+
+} // namespace
+
 void civ3::hall_of_fame::scores_write(Cpu& c, HallOfFame, int32_t victory, int32_t won) {
 	// The calls are below the original's frame, which saves edi only around
 	// the loop.
@@ -516,12 +577,16 @@ void civ3::hall_of_fame::scores_write(Cpu& c, HallOfFame, int32_t victory, int32
 		rc::fpush(c, static_cast<double>(p.score().get()));
 		score = static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));
 	}
-	call_at(c, depth, civ3_fprintf,
-	        {f, globals::str_high_score_format, buffer, static_cast<uint32_t>(p.race().get()),
-	         static_cast<uint32_t>(score), static_cast<uint32_t>(p.difficulty().get()), static_cast<uint32_t>(victory),
-	         static_cast<uint32_t>(won)});
-	// fprintf's arguments stay on the stack until fclose has returned.
-	direct_at<crt::fclose>(c, depth + 0x20, gaddr<CrtFile>(f));
+	const char* format = civ3::ptr(c, globals::str_high_score_format);
+	const int32_t race = p.race(), difficulty = p.difficulty();
+	const int n = std::snprintf(nullptr, 0, format, civ3::ptr(c, buffer), race, score, difficulty, victory, won);
+	std::string line(static_cast<size_t>(n) + 1, '\0');
+	std::snprintf(line.data(), line.size(), format, civ3::ptr(c, buffer), race, score, difficulty, victory, won); // raw: a host string
+	line.pop_back();
+	crt::lock_stream(c, depth, gaddr<CrtFile>(f));
+	crt::put_text(c, depth, gaddr<CrtFile>(f), line);
+	crt::unlock_stream(c, depth, gaddr<CrtFile>(f));
+	direct_at<crt::fclose>(c, depth, gaddr<CrtFile>(f));
 }
 
 void civ3::hall_of_fame::scores_read(Cpu& c, HallOfFame hall) {
@@ -554,9 +619,8 @@ void civ3::hall_of_fame::scores_read(Cpu& c, HallOfFame hall) {
 	if (!f || CrtFile(c, f).flag() & CrtFile::eof) return;
 	const uint32_t name = c.esp - name_at;
 	do {
-		call_at(c, reading, civ3_fscanf,
-		        {f, globals::str_high_score_format, name, c.esp - race_at, c.esp - score_at, c.esp - difficulty_at,
-		         c.esp - victory_at, c.esp - won_at});
+		read_score(c, reading, f, name,
+		           {c.esp - race_at, c.esp - score_at, c.esp - difficulty_at, c.esp - victory_at, c.esp - won_at});
 		std::string s = text(c, name);
 		for (char& ch : s)
 			if (ch == '_') ch = ' ';

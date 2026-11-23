@@ -9,6 +9,8 @@
 #include "civ3/native.h"
 #include "civ3/view.h"
 
+#include <string_view>
+
 namespace civ3 {
 
 // A stream, the C runtime's FILE, which the game holds as its handle on the
@@ -84,11 +86,19 @@ int32_t ftell(rc::Cpu& c, gaddr<CrtFile> stream);
 int32_t fflush(rc::Cpu& c, gaddr<CrtFile> stream);
 void rewind(rc::Cpu& c, gaddr<CrtFile> stream);
 gaddr<char> fgets(rc::Cpu& c, gaddr<char> buffer, int32_t n, gaddr<CrtFile> stream);
+// The stream's lock, which fprintf and fscanf hold around their work, from
+// `depth` bytes below c.esp (civ3::call_at); and fprintf's write of a text
+// that the host formatted, a byte at a time as its putc writes, false where a
+// write failed (which ends it).
+void lock_stream(rc::Cpu& c, uint32_t depth, gaddr<CrtFile> stream);
+void unlock_stream(rc::Cpu& c, uint32_t depth, gaddr<CrtFile> stream);
+bool put_text(rc::Cpu& c, uint32_t depth, gaddr<CrtFile> stream, std::string_view text);
 
-// The file system (civ3/crt/fileops.cpp), on the
-// platform's (platform/file.h): 0, or -1 with errno. _access's mode asks for
-// writing with 2; _chmod's is ignored, as the platform keeps no read-only
-// attribute. A search's handle is the platform's, or -1.
+// The file system (civ3/crt/fileops.cpp), on the platform's
+// (platform/file.h): 0, or -1, without the errno that nothing reads.
+// _access's mode asks for writing with 2; _chmod's is ignored, as the
+// platform keeps no read-only attribute. A search's handle is the
+// platform's, or -1.
 int32_t remove(rc::Cpu& c, gaddr<const char> path);
 int32_t rename(rc::Cpu& c, gaddr<const char> from, gaddr<const char> to);
 int32_t _access(rc::Cpu& c, gaddr<const char> path, int32_t mode);
@@ -97,6 +107,10 @@ int32_t _mkdir(rc::Cpu& c, gaddr<const char> path);
 int32_t _findfirst(rc::Cpu& c, gaddr<const char> pattern, FindData data);
 int32_t _findnext(rc::Cpu& c, int32_t search, FindData data);
 int32_t _findclose(rc::Cpu& c, int32_t search);
+
+// rand's state of the calling thread (civ3/crt/rand.cpp), which srand sets,
+// for the state hash.
+uint32_t rand_state();
 
 // The compiler's helpers (civ3/crt/fp.cpp, civ3/crt/helpers.cpp). _ftol
 // converts ST(0), which it pops, truncating towards zero. The iterators

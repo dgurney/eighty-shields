@@ -4,6 +4,7 @@
 #include "civ3/ui/advisor_culture.h"
 
 #include "civ3/crt/runtime.h"
+#include "civ3/crt/strings.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
@@ -34,7 +35,6 @@ CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(scroll_bar_defaults_small);
-CIV3_RECOMPILED(_stricmp);
 CIV3_HAND_WRITTEN(text_spread);
 CIV3_HAND_WRITTEN(button_create);
 CIV3_HAND_WRITTEN(button_set_tooltip);
@@ -825,7 +825,7 @@ void culture_advisor_sort(rc::Cpu& c, Form self) {
 					                                                  : u32(direct<culture_date_after>(c, a, b)));
 					if (!after) take();
 				} else {
-					const auto compared = s32(call(c, civ3__stricmp, {city + 0x1e0, city_at(c, best_id) + 0x1e0}));
+					const int32_t compared = crt::compare_ignoring_case(c, city + 0x1e0, city_at(c, best_id) + 0x1e0);
 					if (ascending ? compared >= 0 : compared <= 0) take();
 				}
 				continue;

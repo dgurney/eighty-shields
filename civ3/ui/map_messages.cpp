@@ -4,6 +4,7 @@
 // second and then starts its time again.
 
 #include "platform/timer.h"
+#include "civ3/crt/scan.h"
 #include "civ3/game/map.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
@@ -26,7 +27,6 @@ CIV3_HAND_WRITTEN(surface_fill_pattern);
 CIV3_HAND_WRITTEN(surface_set_style0);
 CIV3_HAND_WRITTEN(surface_draw_text_rect_with_font);
 CIV3_HAND_WRITTEN(script_line_condition);
-CIV3_RECOMPILED(sscanf);
 CIV3_HAND_WRITTEN(message_log_add);
 CIV3_HAND_WRITTEN(scenario_resolve);
 CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
@@ -79,8 +79,13 @@ void map_message_show(rc::Cpu& c, MapMessage self, int32_t x, int32_t y, gaddr<c
 				const auto condition = static_cast<int32_t>(call_at(c, line_depth, civ3_script_line_condition, {cursor}));
 				if (condition == -1) break;
 				if (condition == time_condition) {
-					call_at(c, line_depth, civ3_sscanf, {rc::rd32(c.mem, cursor), globals::str_decimal_line, duration});
-					rc::wr32(c.mem, duration, rc::rd32(c.mem, duration) * 1000);
+					// sscanf's "%d\n" (str_decimal_line): the seconds, or the
+					// time as it was where the line has no number. The
+					// newline's white space decides nothing after it.
+					civ3::crt::scan::Text text{c, rc::rd32(c.mem, cursor)};
+					auto seconds = static_cast<int32_t>(rc::rd32(c.mem, duration));
+					civ3::crt::scan::decimal(text, seconds);
+					rc::wr32(c.mem, duration, static_cast<uint32_t>(seconds) * 1000);
 				}
 			} else {
 				uint32_t end = self.text().addr;

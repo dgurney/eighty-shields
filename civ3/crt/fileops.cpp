@@ -2,9 +2,19 @@
 // deletion, attributes and rename, directories, and the searches of a
 // directory's files.
 //
-// The file system is the platform's (platform/file.h), whose errors errno
-// gets as the Win32 errors they stand for, through the runtime's own
-// mapping (_dosmaperr, recompiled).
+// The file system is the platform's (platform/file.h). A failure is -1, as
+// the original's, without its errno and _doserrno (the thread's data block's
+// 8 and 0xc): nothing reads them after these functions. Every use of
+// _errno's pointer (0x00651db0) in the exe is a store, and of __doserrno's
+// (0x00651db9) the only loads, after its calls at 0x00655180 (in 0x00654f30)
+// and 0x00656068 (in 0x00655fcd), read what the _lseek (0x0065129d) or
+// _write (0x0065163c) just before them stored on its own failure. No game
+// code calls _errno or __doserrno.
+//
+// These are the platform's (overrides.toml): the tester runs the originals
+// in their place. It compares the guest's thread block, and where a state's
+// thread has none, the original's errno makes one on the heap (_getptd), so
+// that every later block of a caller's test lands elsewhere.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
@@ -12,23 +22,14 @@
 
 namespace file = platform::file;
 
-CIV3_RECOMPILED(_errno);
-CIV3_RECOMPILED(__doserrno);
-CIV3_RECOMPILED(_dosmaperr);
-
 namespace {
 
 using civ3::FindData;
 using civ3::FindDataLayout;
 
-// errno values, Win32 errors and FILE_ATTRIBUTE_NORMAL, and _access's write
-// permission.
-constexpr uint32_t enoent = 2, eacces = 0xd, einval = 0x16;
-constexpr uint32_t error_access_denied = 5, error_already_exists = 0xb7;
+// FILE_ATTRIBUTE_NORMAL, and _access's write permission.
 constexpr uint32_t file_attribute_normal = 0x80;
 constexpr uint32_t access_write = 2;
-
-void wr(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 
 // A FILETIME as the C runtime's time_t: the seconds since 1970, of 32 bits
 // for any date of the years 1970 to 2038 (a time past 2038-01-19 wraps), or
@@ -41,15 +42,6 @@ int32_t timet(uint64_t filetime) {
 	constexpr uint64_t past_2038 = (to_1970 + 2177452800) * per_second;
 	if (filetime < first || filetime >= past_2038) return -1;
 	return static_cast<int32_t>(static_cast<uint32_t>(filetime / per_second - to_1970));
-}
-
-// _findfirst's and _findnext's errno: ENOENT for no file or no more, and
-// EINVAL for the others, without _doserrno, as the original's cases of the
-// Win32 errors give them (its ENOMEM is for an error the platform has not).
-int32_t find_error(rc::Cpu& c, file::Error e) {
-	const bool none = e == file::Error::not_found || e == file::Error::path_not_found || e == file::Error::no_more_files;
-	wr(c, civ3::call(c, civ3__errno), none ? enoent : einval);
-	return -1;
 }
 
 // What a search found, as _finddata_t holds it: FILE_ATTRIBUTE_NORMAL is no
@@ -69,83 +61,58 @@ void fill(rc::Cpu& c, FindData data, const file::Entry& e) {
 
 } // namespace
 
-// Deletes a file: 0, or -1 with errno from the platform's error.
+// Deletes a file: 0, or -1.
 int32_t civ3::crt::remove(rc::Cpu& c, gaddr<const char> path) {
-	const file::Error e = file::remove(c, path.addr);
-	if (e == file::Error::none) return 0;
-	civ3::call(c, civ3__dosmaperr, {file::windows_error(e)});
-	return -1;
+	return file::remove(c, path.addr) == file::Error::none ? 0 : -1;
 }
 
 // 0 if the path exists and, where mode asks for write permission (bit 1, the
-// only one looked at), is not read-only; otherwise -1 with errno from the
-// platform's error, or EACCES and _doserrno ERROR_ACCESS_DENIED. A directory
-// passes like a file.
+// only one looked at), is not read-only; otherwise -1. A directory passes
+// like a file.
 int32_t civ3::crt::_access(rc::Cpu& c, gaddr<const char> path, int32_t mode) {
 	const file::Attributes a = file::attributes(c, path.addr);
-	if (a.error != file::Error::none) {
-		civ3::call(c, civ3__dosmaperr, {file::windows_error(a.error)});
-		return -1;
-	}
-	if (a.read_only && mode & access_write) {
-		wr(c, civ3::call(c, civ3__errno), eacces);
-		wr(c, civ3::call(c, civ3___doserrno), error_access_denied);
-		return -1;
-	}
-	return 0;
+	if (a.error != file::Error::none) return -1;
+	return a.read_only && mode & access_write ? -1 : 0;
 }
 
 // A file's read-only attribute: the platform keeps none of its own, as the
 // HLE's SetFileAttributesA set none. The game makes conquests.biq and
 // conquests.mb read-only, which changes nothing it reads, and LSANS.fot
 // writable before it deletes it, which the platform deletes either way. 0
-// if the path is there, or -1 with errno from the platform's error.
+// if the path is there, or -1.
 int32_t civ3::crt::_chmod(rc::Cpu& c, gaddr<const char> path, int32_t) {
-	const file::Attributes a = file::attributes(c, path.addr);
-	if (a.error == file::Error::none) return 0;
-	civ3::call(c, civ3__dosmaperr, {file::windows_error(a.error)});
-	return -1;
+	return file::attributes(c, path.addr).error == file::Error::none ? 0 : -1;
 }
 
 int32_t civ3::crt::_mkdir(rc::Cpu& c, gaddr<const char> path) {
-	const file::Error e = file::make_directory(c, path.addr);
-	if (e == file::Error::none) return 0;
-	civ3::call(c, civ3__dosmaperr, {file::windows_error(e, error_already_exists)});
-	return -1;
+	return file::make_directory(c, path.addr) == file::Error::none ? 0 : -1;
 }
 
 // Not onto a file that is there.
 int32_t civ3::crt::rename(rc::Cpu& c, gaddr<const char> from, gaddr<const char> to) {
-	const file::Error e = file::rename(c, from.addr, to.addr);
-	if (e == file::Error::none) return 0;
-	civ3::call(c, civ3__dosmaperr, {file::windows_error(e, error_already_exists)});
-	return -1;
+	return file::rename(c, from.addr, to.addr) == file::Error::none ? 0 : -1;
 }
 
 // A search of the files that `pattern` names, with the first in `data`: its
-// handle, or -1 with errno ENOENT when there is none or no directory, and
-// EINVAL for the platform's other errors.
+// handle, or -1 where there is none, no directory or another error.
 int32_t civ3::crt::_findfirst(rc::Cpu& c, gaddr<const char> pattern, FindData data) {
 	const file::Found f = file::find_first(c, pattern.addr);
-	if (f.error != file::Error::none) return find_error(c, f.error);
+	if (f.error != file::Error::none) return -1;
 	fill(c, data, f.entry);
 	return static_cast<int32_t>(f.search);
 }
 
-// The search's next file in `data`: 0, or -1 with errno ENOENT after the
-// last, EINVAL for another error.
+// The search's next file in `data`: 0, or -1 after the last or for another
+// error.
 int32_t civ3::crt::_findnext(rc::Cpu& c, int32_t search, FindData data) {
 	file::Entry e;
-	if (const file::Error error = file::find_next(c, static_cast<uint32_t>(search), e); error != file::Error::none)
-		return find_error(c, error);
+	if (file::find_next(c, static_cast<uint32_t>(search), e) != file::Error::none) return -1;
 	fill(c, data, e);
 	return 0;
 }
 
 int32_t civ3::crt::_findclose(rc::Cpu& c, int32_t search) {
-	if (file::find_close(c, static_cast<uint32_t>(search)) == file::Error::none) return 0;
-	wr(c, civ3::call(c, civ3__errno), einval);
-	return -1;
+	return file::find_close(c, static_cast<uint32_t>(search)) == file::Error::none ? 0 : -1;
 }
 
 CIV3_ADAPTER(remove, civ3::crt::remove);

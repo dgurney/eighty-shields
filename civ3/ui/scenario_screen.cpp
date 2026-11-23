@@ -8,6 +8,7 @@
 // surface, _itoa's digits) are where the originals' frames have them, the
 // calls below the frame.
 
+#include "civ3/crt/strings.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/scenario_list.h"
@@ -55,7 +56,6 @@ CIV3_HAND_WRITTEN(game_has_setup_kind);
 CIV3_HAND_WRITTEN(scenario_lists_fill);
 CIV3_HAND_WRITTEN(scenario_screen_list);
 CIV3_HAND_WRITTEN(text_spread);
-CIV3_RECOMPILED(_itoa);
 CIV3_HAND_WRITTEN(minimap_draw);
 CIV3_HAND_WRITTEN(scenario_screen_delete);
 CIV3_HAND_WRITTEN(scenario_screen_destruct);
@@ -149,8 +149,8 @@ void at(Cpu& c, uint32_t surface, uint32_t s, uint32_t x, uint32_t y) {
 
 // _itoa's decimal digits of `v`, into the buffer at `digits` (the
 // original's frame's), as _itoa writes them.
-std::string itoa(Cpu& c, uint32_t depth, int32_t v, uint32_t digits) {
-	civ3::call_at(c, depth, civ3__itoa, {u32(v), digits, 10});
+std::string itoa(Cpu& c, int32_t v, uint32_t digits) {
+	civ3::crt::write_decimal(c, digits, v);
 	return text(c, digits);
 }
 
@@ -329,7 +329,7 @@ void scenario_screen_draw_description(Cpu& c, uint32_t self) {
 	if (has_map || has_players) {
 		font(c, s, 0x12, 0, black);
 		std::string t = text(c, label(self, 4)) + text(c, globals::str_space);
-		t += itoa(c, depth, has_players ? sc.leader_count().get() : the_map(c).civ_count().get(), digits);
+		t += itoa(c, has_players ? sc.leader_count().get() : the_map(c).civ_count().get(), digits);
 		temp(c, t);
 		centered(c, s, globals::temp_str, 0x1f6, 0x5a, 0x1c5);
 	}
@@ -379,9 +379,9 @@ void scenario_screen_draw_description(Cpu& c, uint32_t self) {
 	if (!has_map) return;
 	font(c, s, 0x12, 0, black);
 	std::string t = text(c, label(self, 5)) + text(c, globals::str_space);
-	t += itoa(c, depth, the_map(c).width().get(), digits);
+	t += itoa(c, the_map(c).width().get(), digits);
 	t += text(c, globals::str_by);
-	t += itoa(c, depth, the_map(c).height().get(), digits);
+	t += itoa(c, the_map(c).height().get(), digits);
 	temp(c, t);
 	centered(c, s, globals::temp_str, 0x26f, 0x28a, 0xe6);
 }

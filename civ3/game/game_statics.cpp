@@ -5,6 +5,7 @@
 // that writes no more than its globals returns no caller reads.
 #include "civ3/view.h"
 #include "platform/process.h"
+#include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/unit_type.h"
@@ -29,7 +30,6 @@ CIV3_HAND_WRITTEN(remark_print);
 CIV3_HAND_WRITTEN(remark_parse_command_line);
 CIV3_HAND_WRITTEN(remark_output_format);
 CIV3_HAND_WRITTEN(strncpy);
-CIV3_RECOMPILED(_vsnprintf);
 CIV3_HAND_WRITTEN(opengl_construct);
 CIV3_HAND_WRITTEN(palette_construct);
 CIV3_HAND_WRITTEN(preferences_construct);
@@ -305,11 +305,15 @@ void construct_date(rc::Cpu& c, const civ3::Date& d) {
 CIV3_CDECL(remark_output_debug_string) { platform::process::debug_output(c, A(0)); return 0; }
 
 // Formats a remark notice with _vsnprintf into a stack buffer and sends it to
-// the configured remark output callback (0x0058a820).
+// the configured remark output callback (0x0058a820). Its one caller's
+// format is "Remark Group \"%s\" *** NOT FOUND ***\n" with a group's name;
+// the remarks reach only the debugger's output (remark_output), but their
+// arguments are their callers' va_list, which only the compatibility
+// formatting walks.
 CIV3_CDECL(remark_output_format) {
 	constexpr uint32_t depth = 0x400;
 	const uint32_t buf = c.esp - depth;
-	civ3::call_at(c, depth, civ3__vsnprintf, {buf, 0x3fc, A(0), c.esp + 8});
+	civ3::crt::format_list(c, depth, buf, 0x3fc, A(0), c.esp + 8);
 	return civ3::call_indirect_at(c, depth, rc::rd32(c.mem, globals::remark_output), {buf, 0});
 }
 
@@ -338,7 +342,7 @@ CIV3_CDECL(remark_print) {
 	rc::wr8(c.mem, p++, ':');
 	rc::wr8(c.mem, p++, ' ');
 	const uint32_t avail = (buf + 0x3fc) - p;
-	const uint32_t written = civ3::call_at(c, depth, civ3__vsnprintf, {p, avail, fmt, c.esp + 0x10});
+	const uint32_t written = civ3::crt::format_list(c, depth, p, avail, fmt, c.esp + 0x10);
 	civ3::copy_str(c, p + written, globals::str_newline);
 	civ3::call_indirect_at(c, depth, rc::rd32(c.mem, globals::remark_output), {buf, static_cast<uint32_t>(level)});
 	return 1;

@@ -6,6 +6,7 @@
 #include "civ3/ui/advisor_domestic.h"
 
 #include "civ3/crt/runtime.h"
+#include "civ3/crt/strings.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/city.h"
@@ -50,7 +51,6 @@ CIV3_HAND_WRITTEN(player_cities_corruption);
 CIV3_HAND_WRITTEN(player_units_maintenance);
 CIV3_HAND_WRITTEN(player_gold_paid);
 CIV3_HAND_WRITTEN(player_compute_income);
-CIV3_RECOMPILED(_stricmp);
 CIV3_HAND_WRITTEN(player_count_wonders_with_small_flag);
 CIV3_HAND_WRITTEN(government_unit_support);
 CIV3_HAND_WRITTEN(player_maintenance_free_units);
@@ -1225,7 +1225,7 @@ void domestic_advisor_sort(rc::Cpu& c, Form self) {
 				if (best == -1) {
 					take();
 				} else {
-					const auto compared = s32(call(c, civ3__stricmp, {city + 0x1e0, city_at(c, best) + 0x1e0}));
+					const int32_t compared = crt::compare_ignoring_case(c, city + 0x1e0, city_at(c, best) + 0x1e0);
 					if (up ? compared >= 0 : compared <= 0) take();
 				}
 				break;

@@ -5,6 +5,7 @@
 #include "civ3/ui/advisor_foreign.h"
 
 #include "civ3/crt/runtime.h"
+#include "civ3/crt/strings.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/resource.h"
@@ -51,7 +52,6 @@ CIV3_HAND_WRITTEN(text_open);
 CIV3_HAND_WRITTEN(text_read_line);
 CIV3_HAND_WRITTEN(script_line_condition);
 CIV3_HAND_WRITTEN(process_text_snippet);
-CIV3_RECOMPILED(_strnicmp);
 CIV3_HAND_WRITTEN(string_trim_start);
 CIV3_HAND_WRITTEN(text_reader_close);
 CIV3_HAND_WRITTEN(surface_construct);
@@ -173,7 +173,7 @@ void advisors_evaluate(rc::Cpu& c, AdvisorsForm self, uint32_t line, gaddr<int32
 		for (int32_t k = 0; line && !found && k < count; ++k) {
 			const uint32_t text = at + u32(k) * 0x104;
 			const auto n = static_cast<uint32_t>(std::strlen(ptr(c, text)));
-			if (call_at(c, depth, civ3__strnicmp, {line, text, n})) continue;
+			if (!crt::starts_ignoring_case(c, line, text, n)) continue;
 			found = true;
 			line += n;
 			call_at(c, depth, civ3_string_trim_start, {line});

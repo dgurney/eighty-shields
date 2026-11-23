@@ -27,7 +27,6 @@ CIV3_HAND_WRITTEN(popup_set_ok_tooltip);
 CIV3_HAND_WRITTEN(popup_set_cancel_button_text);
 CIV3_HAND_WRITTEN(popup_set_cancel_tooltip);
 CIV3_HAND_WRITTEN(string_trim);
-CIV3_RECOMPILED(crt_isdigit);
 CIV3_HAND_WRITTEN(pcx_image_size);
 CIV3_HAND_WRITTEN(sprite_defer_file);
 CIV3_HAND_WRITTEN(popup_choices_count);
@@ -215,7 +214,7 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, uint32_t path, uint32_t key, 
 		case Word::wave: {
 			const uint32_t to = sound(at);
 			// The C runtime's isdigit of the (signed) character.
-			if (call_c(civ3_crt_isdigit, {u32(static_cast<int8_t>(rc::rd8(c.mem, at)))})) {
+			if (civ3::crt::is_digit(c, static_cast<int8_t>(rc::rd8(c.mem, at)))) {
 				rc::wr32(c.mem, to + sound_number, u32(number(at)));
 			} else {
 				rc::wr8(c.mem, to, 0);

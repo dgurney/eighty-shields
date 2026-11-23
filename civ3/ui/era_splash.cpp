@@ -5,6 +5,7 @@
 #include "civ3/ui/era_splash.h"
 
 #include "civ3/crt/runtime.h"
+#include "civ3/crt/strings.h"
 #include "civ3/game/biq/era.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/paths.h"
@@ -52,7 +53,6 @@ CIV3_HAND_WRITTEN(window_open);
 CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(advisors_open);
-CIV3_RECOMPILED(_itoa);
 
 namespace civ3::ui {
 
@@ -230,7 +230,7 @@ void era_splash_show(rc::Cpu& c, EraSplash self, int32_t era) {
 	rc::wr8(c.mem, globals::temp_str, 0);
 	copy_str(c, globals::temp_str, globals::str_tech_new_era);
 	const int32_t r = static_cast<int32_t>(call_at(c, depth, civ3_rand)) % 2;
-	call_at(c, depth, civ3__itoa, {u32((r & 0xffff) + 1), number, 10});
+	crt::write_decimal(c, number, (r & 0xffff) + 1);
 	append(c, globals::temp_str, number);
 	const uint32_t script =
 	    direct_at<paths::scenario_resolve>(c, depth, scenario, gaddr<const char>(rc::rd32(c.mem, globals::script_file)), true).addr;

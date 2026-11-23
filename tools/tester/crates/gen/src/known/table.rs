@@ -780,6 +780,24 @@ pub static ALSO: &[Known] = &[
         },
         states: Count::Unset { recorded: 0, why: "the original's bytes are what the heap and its frame held, which can already equal the rewrite's zeros" },
     },
+    Known {
+        pattern: "^override [a-z0-9_]+ \\| civ3_[a-z0-9_]+ against Civ3Conquests\\.exe:",
+        reason: "a wide character from 0x100 up that the C runtime's formatting writes (_output's %C and %S, 0x0064f8f6) through wctomb, whose C locale's path stores EILSEQ in errno (0x00654800, through _errno at 0x00651db0), which nothing reads: every use of _errno's pointer in the exe is a store (civ3/crt/fileops.cpp); the rewrite stores none and writes no data block (civ3/crt/output.cpp): the thread's data block, which the original writes only there, at its errno (8), or, where the thread has none, makes (_getptd, 0x0064dc93), with its TLS slot and the heap's next free byte, the allocations left and the last block of the tester's heap, the block's 0x74 bytes rounded to the heap's 8, and the calls _getptd makes (TlsGetValue, the block's allocation, TlsSetValue, GetCurrentThreadId, SetLastError) in the call log only",
+        allow: Allow {
+            ranges: &[
+                Range { base: Base::At(DATA + 0x10), offset: 0x0, size: 0x78 },
+                Range { base: Base::Zero, offset: DATA + 0x10, size: 0x4 },
+                Range { base: Base::Zero, offset: DATA + 0x1c, size: 0x4 },
+                Range { base: Base::Zero, offset: DATA + 0x40, size: 0x4 },
+                Range { base: Base::Zero, offset: DATA + 0xe4, size: 0x4 },
+                Range { base: Base::Zero, offset: LOG_COUNT, size: 0xc },
+                Range { base: Base::At(LOG_COUNT + 0xc), offset: -LOG_SIZE, size: LOG_SIZE },
+            ],
+            when: &[Ran { all: &[0x654800], none: &[], starts: &[] }],
+            ..NONE
+        },
+        states: Count::Recorded(0),
+    },
 ];
 
 /// aerial_view_load_cultures's: the walls' pieces 5 to 13 (the view's 0x1824 to 0x1844, a sprite each), the

@@ -54,7 +54,6 @@ CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(font_text_width);
 CIV3_HAND_WRITTEN(text_field_create);
 CIV3_HAND_WRITTEN(text_field_set_limit);
-CIV3_RECOMPILED(_ultoa);
 CIV3_HAND_WRITTEN(sprite_from_surface);
 CIV3_HAND_WRITTEN(sprite_construct);
 CIV3_HAND_WRITTEN(combo_set_topbar);
@@ -109,7 +108,6 @@ CIV3_HAND_WRITTEN(text_reader_construct);
 CIV3_HAND_WRITTEN(text_reader_base_destruct);
 CIV3_HAND_WRITTEN(window_open);
 CIV3_HAND_WRITTEN(close_popups);
-CIV3_RECOMPILED(strtoul);
 CIV3_HAND_WRITTEN(world_setup_run);
 CIV3_HAND_WRITTEN(surface_get_pixel);
 CIV3_HAND_WRITTEN(feedback_on);
@@ -248,7 +246,7 @@ void world_setup_load_art(rc::Cpu& c, WorldSetup self, WorldCharacteristics, uin
 	if (new_game) {
 		text = settings.seed_name().addr;
 		if (settings.seed() && !std::strcmp(ptr(c, text), ptr(c, globals::str_zero)))
-			text = call_at(c, depth, civ3__ultoa, {u32(settings.seed()), digits, 10});
+			text = crt::write_unsigned_decimal(c, digits, u32(settings.seed()));
 	}
 	direct_at<text_field_set_text>(c, depth, seed, gaddr<int8_t>(text));
 	method_at(c, depth, civ3_text_field_set_limit, seed.addr, {10});
@@ -428,7 +426,7 @@ int32_t world_setup_run(rc::Cpu& c, WorldSetup self, WorldCharacteristics world,
 	settings.world_size() = self.world_size();
 	const uint32_t text = self.seed().text().get();
 	settings.seed_name().strncpy(ptr(c, text));
-	auto seed = static_cast<int32_t>(call_at(c, depth, civ3_strtoul, {text, 0, 10}));
+	auto seed = static_cast<int32_t>(crt::read_unsigned_decimal(c, text));
 	if (seed == 0) {
 		const char* s = ptr(c, text);
 		bool other = false;

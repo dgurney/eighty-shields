@@ -1,26 +1,49 @@
 // The C runtime's random number generator (MSVC 6, multithreaded): a linear
-// congruential generator with its state in the calling thread's data block.
+// congruential generator with its state per thread, seeded with 1.
 //
 // The sequence affects game setup (civ3/ui/front_end.cpp and player_setup.cpp),
 // city upkeep (civ3/game/city_upkeep.cpp) and save_nonce (save_body.cpp).
-// Host rand has a different sequence. While srand and other CRT callers
-// remain recompiled, they and this adapter share the original TLS state;
-// the multiplication and extraction themselves need no original code.
+// Host rand has a different sequence, so both functions are the original's
+// arithmetic. The original keeps the state in the thread's data block
+// (_tiddata's _holdrand at 0x14), which _getptd (0x0064dc93) makes and
+// _initptd (0x0064dc80) seeds with 1, and which of _getptd's callers only
+// rand (0x0064a20e) and srand (0x0064a201) read or write; here it is the
+// host thread's, which is the guest thread's: each guest thread is a host
+// thread of its own (rc::attach_thread binds one to the calling host thread,
+// runtime/src/thread.cpp), the main one (src/main.cpp) and those of
+// timeSetEvent's timers (platform/src/callback_timer.cpp), which run only
+// timer_callback_tick (civ3/engine/timer.cpp), whose direct callback nothing
+// sets but to 0, so that only the main thread calls rand and srand.
+// win_main seeds it (0x0056c1fa); the only other srand, GameSpy's pinger's
+// (0x006389de, in 0x006388e0), is in a library that is dropped
+// (civ3/libs/gamespy.cpp). The state hash and the debug overlay take
+// it in place of the block's (rand_state, which src/game_start.cpp
+// registers), on the main thread: autotest::tick runs the hash from
+// pump_host_events (platform/src/window.cpp), which takes SDL's events and so
+// runs on it, and the overlay's frame is built in display::present, which
+// the game calls; no thread of the platform's but the timers' is a guest one.
+//
+// Both are the platform's (overrides.toml): the tester, which compares the
+// guest's block, runs the originals in their place.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/override.h"
-
-// The calling thread's data block (_tiddata), allocated by its first call.
-CIV3_RECOMPILED(_getptd);
 
 namespace {
 
-constexpr uint32_t holdrand = 0x14; // offset in the thread's data block
+thread_local uint32_t holdrand = 1;
 
 } // namespace
 
+uint32_t civ3::crt::rand_state() { return holdrand; }
+
+CIV3_CDECL(srand) {
+	holdrand = A(0);
+	return c.eax;
+}
+
 CIV3_CDECL(rand) {
-	const uint32_t ptd = civ3::call(c, civ3__getptd);
-	const uint32_t state = rc::rd32(c.mem, ptd + holdrand) * 214013u + 2531011u;
-	rc::wr32(c.mem, ptd + holdrand, state);
-	return state >> 16 & 0x7FFF;
+	static_cast<void>(c);
+	holdrand = holdrand * 214013u + 2531011u;
+	return holdrand >> 16 & 0x7FFF;
 }

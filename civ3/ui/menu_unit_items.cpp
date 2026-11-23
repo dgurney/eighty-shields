@@ -3,6 +3,7 @@
 // menu.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/crt/strings.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/experience.h"
 #include "civ3/game/biq/unit_type.h"
@@ -15,7 +16,6 @@
 #include "civ3/ui/main_screen.h"
 
 CIV3_HAND_WRITTEN(unit_is_scientific_leader);
-CIV3_RECOMPILED(_itoa);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(race_player);
@@ -280,8 +280,8 @@ void menu_unit_item_write_text(rc::Cpu& c, MenuUnitItem self) {
 	// their depths in it, which change as it pushes and pops ebp.
 	constexpr uint32_t depth = 0x6c, later = 0x68;
 	const uint32_t digits = c.esp - 0x50;
-	const auto number = [&](uint32_t at, int32_t v) {
-		call_at(c, at, civ3__itoa, {u32(v), digits, 10});
+	const auto number = [&](int32_t v) {
+		crt::write_decimal(c, digits, v);
 		append(c, digits);
 	};
 	rc::wr8(c.mem, globals::temp_str, 0);
@@ -342,9 +342,9 @@ void menu_unit_item_write_text(rc::Cpu& c, MenuUnitItem self) {
 			// The clamp's bounds are pushed before the hit points are asked.
 			const int32_t most = static_cast<int32_t>(method_at(c, depth + 8, civ3_unit_max_hit_points, u.addr));
 			const int32_t left = static_cast<int32_t>(call_at(c, depth, civ3_clamp_int, {u32(most - u.damage()), 0, 9999}));
-			number(depth + 0xc, left);
+			number(left);
 			append(c, globals::str_slash);
-			number(depth, static_cast<int32_t>(method_at(c, depth, civ3_unit_max_hit_points, u.addr)));
+			number(static_cast<int32_t>(method_at(c, depth, civ3_unit_max_hit_points, u.addr)));
 			append(c, globals::str_close_paren);
 			append(c, globals::str_space);
 		}
@@ -358,15 +358,15 @@ void menu_unit_item_write_text(rc::Cpu& c, MenuUnitItem self) {
 		append(c, globals::str_space);
 	}
 	append(c, globals::str_open_paren);
-	number(depth, static_cast<int32_t>(method_at(c, depth, civ3_unit_attack_strength, u.addr)));
+	number(static_cast<int32_t>(method_at(c, depth, civ3_unit_attack_strength, u.addr)));
 	const biq::UnitType type = type_of(c, u.type());
 	if (type.bombard_strength() > 0) {
 		append(c, globals::str_open_paren);
-		number(later, type.bombard_strength());
+		number(type.bombard_strength());
 		append(c, globals::str_close_paren);
 	}
 	append(c, globals::str_dot);
-	number(later, static_cast<int32_t>(method_at(c, later, civ3_unit_defence_strength, u.addr)));
+	number(static_cast<int32_t>(method_at(c, later, civ3_unit_defence_strength, u.addr)));
 	// Its moves, but for an immobile unit or one in an army: those left of
 	// the screen player's, and its most, in whole moves.
 	if (!static_cast<uint8_t>(method_at(c, later, civ3_unit_has_ability, u.addr, {biq::UnitType::immobile})) && !army(later)) {
@@ -376,11 +376,11 @@ void menu_unit_item_write_text(rc::Cpu& c, MenuUnitItem self) {
 			const int32_t left = static_cast<int32_t>(method_at(c, later, civ3_unit_max_move_points, u.addr)) - used;
 			const int32_t now = left < 0 ? 0 : left > 9999 ? 9999 : left;
 			const int32_t rate = static_cast<int32_t>(rc::rd32(c.mem, globals::scenario_road_movement_rate));
-			number(later, (rate + now - 1) / rate);
+			number((rate + now - 1) / rate);
 			append(c, globals::str_slash);
 		}
 		const int32_t rate = static_cast<int32_t>(rc::rd32(c.mem, globals::scenario_road_movement_rate));
-		number(later, static_cast<int32_t>(method_at(c, later, civ3_unit_max_move_points, u.addr)) / rate);
+		number(static_cast<int32_t>(method_at(c, later, civ3_unit_max_move_points, u.addr)) / rate);
 	}
 	append(c, globals::str_close_paren);
 	// The debug bits cleared again where the game turned out to be a network

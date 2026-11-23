@@ -60,11 +60,16 @@ fn import_stubs_0(t: &mut Tables) {
     // BOOL, which the HLE's is (1, hle/src/gdi32.cpp), and Windows' 0 where it fails.
     t.import("AnimatePalette", g(4, rl(&["test eax, eax", "setne al", "movzx eax, al", "ret 16"])));
     t.import("DeleteCriticalSection", g(1, rl(&["ret 4"])));
-    // The count after the change (wctomb's and mbtowc's locale read lock).
+    // The count after the change: the C runtime's locale read lock, which
+    // only its own code takes (toupper, tolower, wctomb, mbtowc and the others
+    // that the report lists as these imports' callers), raising and lowering
+    // __unguarded_readlc_active (0x00cd0ac8) back to what it was. Not logged:
+    // the hand-written code that takes their place (civ3/crt/output.cpp's wide
+    // characters, civ3/include/civ3/crt/strings.h) takes no lock.
     t.import("InterlockedIncrement", g(1, l(&["mov ecx, dword ptr [esp+4]", "mov eax, 1",
-        "lock xadd dword ptr [ecx], eax", "inc eax", "ret 4"])));
+        "lock xadd dword ptr [ecx], eax", "inc eax", "ret 4"])).unrecorded());
     t.import("InterlockedDecrement", g(1, l(&["mov ecx, dword ptr [esp+4]", "mov eax, -1",
-        "lock xadd dword ptr [ecx], eax", "dec eax", "ret 4"])));
+        "lock xadd dword ptr [ecx], eax", "dec eax", "ret 4"])).unrecorded());
     // The code pages and the national language support (cp_info(), nls_copy(), string_type(), compare_string()).
     t.import("GetCPInfo", g(2, cp_info()));
     // MultiByteToWideChar(cp, flags, src, cb, dst, cch).

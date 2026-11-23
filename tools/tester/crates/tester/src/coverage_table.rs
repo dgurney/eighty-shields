@@ -1086,11 +1086,6 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "both of its callers (0x005b3916, 0x005d25c5) pass -1 for a new outpost: the paths of the id list's insertion at a given id run in no game; nor does operator new's null result (out of memory)",
     },
     Unreachable {
-        name: "_findclose",
-        blocks: &[0x0064C282],
-        reason: "its one caller (0x00593ac0) closes the search that _findfirst returned, which it compared with -1: FindClose's failure, and the error it sets, run in no game",
-    },
-    Unreachable {
         name: "list_part_prepare",
         blocks: &[0x0060C3C3, 0x0060C3CC, 0x0060C3E4, 0x0060C3F3, 0x0060C400, 0x0060C40E, 0x0060C41C, 0x0060C420, 0x0060C43C, 0x0060C445, 0x0060C45D, 0x0060C46A, 0x0060C477, 0x0060C486, 0x0060C494],
         reason: "the name list's clear is inlined three times: the first (0x0060c31d) leaves the first node null (0x0060c389), and nothing between it and the second (0x0060c3be) or the third (0x0060c437) adds a row (arena_resize touches only the arena), so their loops over the rows never run",

@@ -101,6 +101,7 @@ namespace platform::host::autotest {
 namespace {
 
 ValueHash g_value_hash = nullptr;
+RandState g_rand_state = nullptr;
 
 constexpr uint64_t kIdleTimeoutMs = 600000, kScreenTimeoutMs = 60000, kStableMs = 500;
 // How long a step may wait, in the host's time, for what it sent over the
@@ -1068,6 +1069,8 @@ void charged(uint64_t us) { g_idle.last_us += us; }
 
 void set_value_hash(ValueHash fn) { g_value_hash = fn; }
 ValueHash value_hash() { return g_value_hash; }
+void set_rand_state(RandState fn) { g_rand_state = fn; }
+RandState rand_state() { return g_rand_state; }
 uint64_t memory_hash() { return state_hash(nullptr, 0); }
 uint64_t screen_digest() { return screen_hash(); }
 std::string state_report() { return report(); }

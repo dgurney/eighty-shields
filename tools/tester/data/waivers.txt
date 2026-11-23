@@ -23,15 +23,15 @@ civ3/overrides.toml:keeps 26
 civ3/overrides.toml:rounds 2
 civ3/overrides.toml:waits 1
 consistent::QUEUED 22
-coverage::EXCEPTIONS 269
-coverage::EXCEPTIONS:blocks 1826
+coverage::EXCEPTIONS 268
+coverage::EXCEPTIONS:blocks 1825
 coverage::JGL_EXCEPTIONS 35
 coverage::JGL_EXCEPTIONS:blocks 1642
 data/areas.toml:output 3
 data/areas.toml:unreachable 447
 data/areas.toml:waivers 242
 data/dead-copies.toml 43
-data/evidence-baseline.txt:civ3/overrides.toml 4587
+data/evidence-baseline.txt:civ3/overrides.toml 4586
 data/evidence-baseline.txt:jgl/overrides.toml 217
 data/evidence-baseline.txt:limits.toml 435
 data/evidence-baseline.txt:unrecorded.toml 728
@@ -61,7 +61,7 @@ golden::save::NEVER_SET 1
 golden::save::UNSET 23
 jgl/overrides.toml:frame 0
 jgl/overrides.toml:keeps 0
-known::ALSO 2
+known::ALSO 3
 known::KNOWN 119
 messages::LAST_BYTES 2
 messages::TEXTS 8

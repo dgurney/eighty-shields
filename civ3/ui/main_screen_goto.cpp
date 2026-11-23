@@ -2,6 +2,7 @@
 // drawn on the map from the unit to the drag's tile, the tile's marker and
 // the turns the go-to takes.
 
+#include "civ3/crt/strings.h"
 #include "civ3/game/map.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
@@ -24,7 +25,6 @@ CIV3_HAND_WRITTEN(animation_decode_frame);
 CIV3_HAND_WRITTEN(flc_player_sprite);
 CIV3_HAND_WRITTEN(sprite_draw_blended);
 CIV3_HAND_WRITTEN(sprite_draw_blended_scaled);
-CIV3_RECOMPILED(_itoa);
 
 namespace civ3::ui {
 
@@ -181,7 +181,7 @@ void main_screen_goto_path(rc::Cpu& c, MainScreen self) {
 		if (moves == 0 || (cost == INT32_MIN && moves == -1)) civ3::divide_error(c, "main_screen_goto_path");
 		turns = cost / moves + 1;
 	}
-	call_at(c, depth, civ3__itoa, {u32(turns), digits, 10});
+	crt::write_decimal(c, digits, turns);
 	uint32_t end = globals::temp_str;
 	while (rc::rd8(c.mem, end)) ++end;
 	for (uint32_t from = digits;; ++from, ++end) {

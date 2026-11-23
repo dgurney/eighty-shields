@@ -11,7 +11,6 @@
 # evidence <exe> <jgl> --prune` drops the lines of claims that are gone, changed
 # or have their evidence now, and no command adds one: a line added by hand
 # shows in review.
-civ3/overrides.toml	_chmod:s1	only-of:0x100,0x180
 civ3/overrides.toml	_output:g:_cflush	span:0,2387
 civ3/overrides.toml	advisor_advice:s0	only-of:0,1,2,3,3,3,4,5
 civ3/overrides.toml	advisor_close:g:multiplayer_state	enum:7

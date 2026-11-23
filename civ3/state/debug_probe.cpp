@@ -3,6 +3,7 @@
 // hash, without overrides too.
 
 #include "civ3/game/game.h"
+#include "platform/host/autotest.h"
 #include "platform/host/overlay.h"
 #include "rc/runtime.h"
 
@@ -16,10 +17,13 @@ void read(platform::host::overlay::GameInfo& out) {
 	out.turn = game.turn();
 	out.debug_bits = game.debug_bits();
 	out.random = game.random().state();
-	// The C runtime's rand, in the main thread's data block,
-	// as the value hash finds it.
+	// The C runtime's rand, as the value hash finds it: the hand-written
+	// one's state, or the original's in the main thread's data block.
 	out.has_holdrand = false;
-	if (const rc::GuestThread* t = rc::current_thread()) {
+	if (const platform::host::autotest::RandState state = platform::host::autotest::rand_state()) {
+		out.has_holdrand = true;
+		out.holdrand = state();
+	} else if (const rc::GuestThread* t = rc::current_thread()) {
 		const uint32_t tls = t->teb + 0xE10 + 4 * rc::rd32(mem, globals::__tlsindex);
 		if (const uint32_t ptd = rc::rd32(mem, tls)) {
 			out.has_holdrand = true;

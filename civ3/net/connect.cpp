@@ -13,7 +13,6 @@
 #include <cstring>
 
 CIV3_HAND_WRITTEN(mp_joining_setup);
-CIV3_RECOMPILED(fprintf);
 
 namespace civ3::net {
 
@@ -34,10 +33,13 @@ uint8_t connect_direct(rc::Cpu& c, MpConnecting self, gaddr<const char> name, ga
 	if (const gaddr<CrtFile> log = direct_at<crt::fopen>(c, line_at, gaddr<const char>(globals::str_ip_logfile),
 	                                                      gaddr<const char>(globals::str_a_plus));
 	    log.addr) {
-		// The line is fprintf's format, as the original passes it.
+		// The line is fprintf's format, as the original passes it, with no
+		// arguments: a '%' of the name or the address converts what follows
+		// the format's slot, the line's own bytes, with MSVC 6's
+		// conversions, which only the compatibility formatting has.
 		const uint32_t line = c.esp - line_at;
 		crt::format(c, line, globals::str_ip_log_format, crt::string_arg(c, address.addr), crt::string_arg(c, name.addr));
-		call_at(c, line_at, civ3_fprintf, {log.addr, line});
+		crt::print_list(c, line_at, log.addr, line, line);
 		direct_at<crt::fclose>(c, line_at, log);
 	}
 	direct_at<ui::window_open>(c, line_at, Window(c.mem, self.addr), 0u);

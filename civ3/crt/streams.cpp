@@ -27,6 +27,10 @@
 #include <string_view>
 #include <vector>
 
+CIV3_HAND_WRITTEN(_lock);
+CIV3_HAND_WRITTEN(_unlock);
+CIV3_HAND_WRITTEN(_flsbuf);
+
 namespace stream = platform::stream;
 namespace file = platform::file;
 
@@ -90,9 +94,9 @@ Parsed parse(std::string_view m) {
 
 } // namespace
 
-// The host's opened stream, with a guest FILE for remaining guest readers.
-// Recompiled fprintf/fscanf lock the CRITICAL_SECTION immediately after it
-// (_lock_file, 0x006511b8), so that ABI bridge stays until those callers are native.
+// The host's opened stream, with a guest FILE for remaining guest readers,
+// and the CRITICAL_SECTION after it that the original's FILE (_FILEX) has,
+// which lock_stream takes.
 civ3::gaddr<civ3::CrtFile> civ3::crt::fopen(rc::Cpu& c, gaddr<const char> name, gaddr<const char> mode) {
 	const Parsed parsed = parse(civ3::ptr(c, mode.addr));
 	const stream::Opened o = stream::open(c, name.addr, parsed.mode);
@@ -211,6 +215,45 @@ int32_t civ3::crt::fflush(rc::Cpu& c, gaddr<CrtFile> at) {
 	const bool ok = stream::flush(*s);
 	mirror(CrtFile(c, at.addr), *s);
 	return ok ? 0 : -1;
+}
+
+// The lock that fprintf and fscanf take around their work (_lock_file and
+// _unlock_file, 0x00651194 and 0x006511e6): of one of _iob's twenty streams
+// the runtime's lock of it (_lock's 0x1c on, civ3/crt/host.cpp), of another
+// the CRITICAL_SECTION after its FILE, here the platform's lock. It decides
+// nothing in the game, where no other thread uses the game's streams; the
+// hand-written callers take it where the originals do, as the platform's
+// locks are calls that the tester's call log compares (as the network
+// layer's, civ3/net/layer.cpp).
+namespace {
+bool in_iob(uint32_t at) { return at >= civ3::globals::_iob && at <= civ3::globals::_iob + 19 * file_size; }
+} // namespace
+void civ3::crt::lock_stream(rc::Cpu& c, uint32_t depth, gaddr<CrtFile> at) {
+	if (in_iob(at.addr)) civ3::call_at(c, depth, civ3__lock, {0x1c + (at.addr - globals::_iob) / file_size});
+	else civ3::platform_at<platform::sync::enter>(c, depth, at.addr + file_size);
+}
+void civ3::crt::unlock_stream(rc::Cpu& c, uint32_t depth, gaddr<CrtFile> at) {
+	if (in_iob(at.addr)) civ3::call_at(c, depth, civ3__unlock, {0x1c + (at.addr - globals::_iob) / file_size});
+	else civ3::platform_at<platform::sync::leave>(c, depth, at.addr + file_size);
+}
+
+// fprintf's output of a text, each byte as its putc writes it (the buffer's
+// next byte, else _flsbuf), the char sign-extended as _output passes it, up
+// to the first that fails: false where one did.
+bool civ3::crt::put_text(rc::Cpu& c, uint32_t depth, gaddr<CrtFile> at, std::string_view text) {
+	const CrtFile f(c, at.addr);
+	for (const char ch : text) {
+		f.cnt() -= 1;
+		if (f.cnt() >= 0) {
+			const uint32_t p = f.ptr();
+			rc::wr8(c.mem, p, static_cast<uint8_t>(ch));
+			f.ptr() = p + 1;
+		} else if (civ3::call_at(c, depth, civ3__flsbuf, {static_cast<uint32_t>(static_cast<int32_t>(ch)), at.addr}) ==
+		           eof) {
+			return false;
+		}
+	}
+	return true;
 }
 
 CIV3_ADAPTER(fopen, civ3::crt::fopen);

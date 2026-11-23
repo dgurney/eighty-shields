@@ -11,6 +11,8 @@
 #include "civ3/engine/ini_file.h"
 
 #include "civ3/crt/runtime.h"
+#include "civ3/crt/scan.h"
+#include "civ3/crt/strings.h"
 #include "civ3/engine/files.h"
 #include "civ3/override.h"
 #include "platform/vfs.h"
@@ -111,8 +113,6 @@ CIV3_HAND_WRITTEN(text_reader_read_line);
 CIV3_HAND_WRITTEN(string_trim);
 CIV3_HAND_WRITTEN(ini_file_profile_int);
 CIV3_HAND_WRITTEN(ini_file_profile_string);
-CIV3_RECOMPILED(sscanf);
-CIV3_RECOMPILED(atof);
 
 namespace {
 
@@ -168,23 +168,26 @@ uint32_t find_key(rc::Cpu& c, uint32_t file, uint32_t section, uint32_t key, uin
 } // namespace
 
 // profile_int(section, key, default, path) (0x00427b00): the number after
-// the key's " = ", which sscanf reads into a local of the original's frame
-// (at 0x10c below the entry), or `default` where the key is not found. Where
-// sscanf reads no number the original returns what the local held before,
-// which the stack decides; the rewrite returns `default` there, as for a key
-// it does not find (docs/re/departures.md, "An INI's number that is no
-// number").
+// the key's " = ", as sscanf's " = %d" (str_ini_int_format) reads it into a
+// local of the original's frame, or `default` where the key is not found.
+// Where sscanf reads no number the original returns what the local held
+// before, which the stack decides; the rewrite returns `default` there, as
+// for a key it does not find (docs/re/departures.md, "An INI's number that
+// is no number").
 CIV3_THISCALL(ini_file_profile_int, 4) {
-	constexpr uint32_t depth = 0x120, value_at = 0x10c;
+	constexpr uint32_t depth = 0x120;
 	const uint32_t file = c.ecx, key = A(1), fallback = A(2);
-	const uint32_t entry = c.esp;
 	const uint32_t line = find_key(c, file, A(0), key, A(3), depth);
 	if (!line) return fallback;
-	const uint32_t value = entry - value_at;
-	rc::wr32(c.mem, value, fallback);
-	const uint32_t after = line + static_cast<uint32_t>(std::strlen(civ3::ptr(c, key)));
-	civ3::call_at(c, depth, civ3_sscanf, {after, civ3::globals::str_ini_int_format, value});
-	return rc::rd32(c.mem, value);
+	namespace scan = civ3::crt::scan;
+	scan::Text text{c, line + static_cast<uint32_t>(std::strlen(civ3::ptr(c, key)))};
+	auto value = static_cast<int32_t>(fallback);
+	scan::white(text);
+	if (scan::literal(text, '=')) {
+		scan::white(text);
+		scan::decimal(text, value);
+	}
+	return static_cast<uint32_t>(value);
 }
 
 // profile_string(section, key, default, buffer, size, path) (0x00427cf0):
@@ -255,17 +258,15 @@ CIV3_THISCALL(ini_file_read_int, 3) {
 }
 
 // read_float(key, out, default) (0x00427700): the key's value read by atof
-// into `out` (from a copy of the string, both in the original's frame), and
-// true; else `default`, as the x87 loads and stores it, and false.
+// into `out` (the original's from a copy of the string in its frame, which
+// nothing reads after), as a float, and true; else `default`, as the x87
+// loads and stores it, and false.
 CIV3_THISCALL(ini_file_read_float, 3) {
-	constexpr uint32_t depth = 0x26c, buffer_at = 0x200, copy_at = 0x264;
+	constexpr uint32_t depth = 0x26c, buffer_at = 0x200;
 	const uint32_t file = c.ecx, key = A(0), out = A(1), entry = c.esp;
-	const uint32_t buffer = entry - buffer_at, copy = entry - copy_at;
+	const uint32_t buffer = entry - buffer_at;
 	if (read_value(c, file, key, buffer, depth).read) {
-		civ3::guest_strcpy(c, copy, buffer);
-		civ3::call_at(c, depth, civ3_atof, {copy});
-		rc::wrf32(c.mem, out, static_cast<float>(FST(0)));
-		rc::fpop(c);
+		rc::wrf32(c.mem, out, static_cast<float>(civ3::crt::read_float(civ3::ptr(c, buffer))));
 		return 1;
 	}
 	rc::fpush(c, static_cast<double>(std::bit_cast<float>(A(2))));
