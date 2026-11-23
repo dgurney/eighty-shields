@@ -3649,13 +3649,10 @@ str_dataio_error = { address = 0x0072992c, size = 13 }
 
 # The heap's (civ3/crt/heap.cpp): the process
 # heap's handle (_crtheap), whether malloc goes to the new handler
-# (_newmode) and the new handler (_pnhHeap), and the heap that
-# __heap_select chose (__active_heap: 1 the process heap, 2 MSVC 5's
-# small-block heap, 3 MSVC 6's).
+# (_newmode) and the new handler (_pnhHeap).
 _crtheap = { address = 0x00cd0ae8 }
 _newmode = { address = 0x00ccf480 }
 _pnhHeap = { address = 0x00ccf484 }
-__active_heap = { address = 0x00cd0aec }
 
 # The start-up's folders, language, labels and fonts
 # (civ3/game/install.cpp): the folders it makes, the
@@ -4409,23 +4406,17 @@ needed_by = [
 ]
 level = "native"
 
-# The remaining recompiled CRT callers share a lazily created TLS record.
 # The lock adapters use host recursive mutexes (crt/host.cpp).
-
-[_initptd]
-address = 0x0064dc80
-recompiled = true
-
 [_lock]
 address = 0x0064f65f
 platform = true
-needed_by = { platform = "native startup (src/game_start.cpp) sets up none of the C runtime's locks: its recompiled callers lock host recursive mutexes" }
+needed_by = { platform = "native startup (src/game_start.cpp) sets up none of the C runtime's locks: its callers, the streams' hand-written functions (civ3/crt/streams.cpp), lock host recursive mutexes" }
 level = "native"
 
 [_unlock]
 address = 0x0064f6c0
 platform = true
-needed_by = { platform = "native startup (src/game_start.cpp) sets up none of the C runtime's locks: its recompiled callers lock host recursive mutexes" }
+needed_by = { platform = "native startup (src/game_start.cpp) sets up none of the C runtime's locks: its callers, the streams' hand-written functions (civ3/crt/streams.cpp), lock host recursive mutexes" }
 level = "native"
 
 # The float-to-integer conversion of every cast, which truncates ST(0) and
@@ -4511,12 +4502,6 @@ address = 0x0064c534
 platform = true
 needed_by = { platform = "the host's buffered files (platform/stream.h)" }
 level = "native"
-
-[_fflush_lk]
-address = 0x0064c563
-platform = true
-needed_by = { platform = "the runtime's flush of every stream at the exit, on the host's buffered files (platform/stream.h)" }
-level = "readable"
 
 [_filbuf]
 address = 0x00651e79
@@ -4604,25 +4589,8 @@ platform = true
 needed_by = { platform = "the host's directory search (platform/file.h)" }
 level = "native"
 
-[__timet_from_ft]
-address = 0x0064c294
-recompiled = true
-
-# Exit tables and locks are used only by the recompiled baseline. The
-# native process uses host static lifetimes through the atexit/exit bridges.
-
-[_lockexit]
-address = 0x0064a1d5
-recompiled = true
-
-[_unlockexit]
-address = 0x0064a1de
-recompiled = true
-
-[_onexit]
-address = 0x0064a3f0
-recompiled = true
-
+# The exit tables are only the original's: the native process keeps the
+# game's static lifetimes on the host's (platform/lifetime.h).
 [atexit]
 address = 0x0064a46e
 platform = true
@@ -4636,9 +4604,24 @@ platform = true
 needed_by = { platform = "host static lifetimes (platform/lifetime.h): native startup keeps no exit table of the C runtime's" }
 level = "native"
 
+# The C runtime's fatal error, which the build with overrides leaves out: the
+# tester's stubs end the state at it, and the tester's layer of the
+# platform's runtime_error calls its stub (tools/tester/platform/process.cpp).
 [_amsg_exit]
 address = 0x0064caf8
 recompiled = true
+
+# The pure virtual call's stub (civ3/crt/helpers.cpp), which only the vtables
+# of the game's abstract classes hold: the C runtime's fatal error R6025
+# (_amsg_exit(25)), on the platform's end of the process, whose tester's
+# layer calls _amsg_exit's stub as the original does
+# (tools/tester/platform/process.cpp).
+[_purecall]
+address = 0x0064a3e7
+returns = "none"
+noreturn = true
+needed_by = { platform = "the process's end at a fatal error of the C runtime's (platform/process.h, runtime_error)" }
+level = "readable"
 
 # Game code.
 
@@ -18141,7 +18124,10 @@ test = "flc"
 level = "readable"
 
 # Guest-pointer adapters on the platform's TLSF heap (civ3/crt/heap.cpp).
-# The CRT's internal allocation, retry and setup functions stay recompiled.
+# The C runtime's own allocation, retry and set-up are not in the
+# hand-written build (tools/tester/data/areas.toml, crt); the heap audit
+# knows two of them by name (tools/tester/crates/recomp/src/emit.rs,
+# HEAP_ROLES).
 [operator_new]
 address = 0x00649a8b
 platform = true
@@ -18166,10 +18152,6 @@ recompiled = true
 
 [_heap_alloc]
 address = 0x00649fe5
-recompiled = true
-
-[_callnewh]
-address = 0x0064f6d5
 recompiled = true
 
 [free]
@@ -18386,13 +18368,6 @@ level = "readable"
 address = 0x006003f0
 test = "pcx"
 level = "readable"
-
-# Recompiled functions that hand-written ones call.
-
-# The original startup's heap selection.
-[__heap_select]
-address = 0x0064e27d
-recompiled = true
 
 # The game's temporary string (temp_str): appending a newline to a string.
 [append_newline]
@@ -35897,9 +35872,14 @@ returns = "none"
 level = "native"
 
 
+# The array iterator of classes with virtual bases (civ3/crt/helpers.cpp),
+# whose constructors take the flag that makes the virtual bases: the check
+# boxes of the preferences and the foreign advisor.
 [eh_vector_vb_constructor_iterator]
 address = 0x0064bdb1
-recompiled = true
+args = ["array", "element-size", "elements", "callback:thiscall1", "callback:thiscall0"]
+needed_by = ["foreign_advisor_construct", "preferences_construct"]
+level = "native"
 
 
 [check_box_construct]
@@ -42389,6 +42369,10 @@ globals = { text_labels = "label-table", text_buffer = "text-buffer", "text_buff
 heap = 0x8000
 level = "native"
 
+# The C++ runtime's throw, which the build with overrides leaves out: the
+# hand-written throws end on the platform's (platform::process::uncaught_throw),
+# whose tester's layer calls its stub as the originals do
+# (tools/tester/platform/process.cpp).
 [cxx_throw_exception]
 address = 0x0064aa07
 noreturn = true
@@ -42803,7 +42787,9 @@ args = ["ecx=range-error-text-empty", "only-of:27", "only-of:1"]
 returns = "al"
 level = "readable"
 
-# The C runtime's exception constructor, which the range errors call.
+# The C runtime's exception constructor, which the range errors' originals
+# call and the hand-written ones leave out (civ3/game/int_vector.cpp); the
+# tester's stub of it leaves its call out of the call log.
 [exception_construct]
 address = 0x0064a918
 recompiled = true

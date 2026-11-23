@@ -9,11 +9,10 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/cxx_string.h"
 #include "civ3/override.h"
+#include "platform/process.h"
 
 #include <algorithm>
 #include <cstring>
-
-CIV3_RECOMPILED(cxx_throw_exception);
 
 namespace {
 
@@ -118,14 +117,16 @@ void split(rc::Cpu& c, const CxxString s) {
 	set_size(c, s, n);
 }
 
-// _Xlen: a throw of the int -1, fatal (docs/ARCHITECTURE.md,
-// "Exceptions"), from a local below the entry esp.
+// _Xlen: a throw of the int -1 from a local below the entry esp, the
+// platform's end of the process (docs/ARCHITECTURE.md, "Exceptions";
+// platform::process::uncaught_throw), where _Xlen calls _CxxThrowException
+// (0x00499803).
 [[noreturn]] void throw_length(rc::Cpu& c) {
-	constexpr uint32_t depth = 4;
+	constexpr uint32_t depth = 4, thrown = 0x00499803;
 	const uint32_t at = c.esp - depth;
 	rc::wr32(c.mem, at, 0xffffffff);
-	civ3::call_at(c, depth, civ3_cxx_throw_exception, {at, civ3::globals::throw_info_int});
-	rc::trap(c, rc::rd32(c.mem, c.esp), "_CxxThrowException returned");
+	civ3::platform_at<platform::process::uncaught_throw>(c, depth, thrown, at, civ3::globals::throw_info_int, "-1");
+	rc::trap(c, thrown, "the platform's uncaught throw returned");
 }
 
 // erase(at, n) of a string of its own, n within it: the rest moved down

@@ -3,7 +3,8 @@
 // only one the game runs: the exe has no setlocale, and nothing writes
 // __lc_handle (0x00ccf494), _pctype (0x0073a950), __mb_cur_max (0x0073ab5c)
 // or the decimal point (0x0073ab60), or takes their addresses. The
-// originals stay recompiled for the recompiled code that calls them.
+// originals are not in the hand-written build (tools/tester/data/areas.toml,
+// crt), as nothing else of it calls them.
 //
 // Where a quirk of MSVC 6's reaches game state, a file or a choice of the
 // game, the helper says so and does what the original does; elsewhere it is

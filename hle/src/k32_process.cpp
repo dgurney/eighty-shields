@@ -11,26 +11,20 @@ using namespace platform::sync;
 // the game catches what it raises, so RaiseException is where it ends, as
 // the original does after the C runtime's unhandled-exception filter calls
 // terminate(). A C++ throw (_CxxThrowException's code, MSVC's magic number,
-// then the object and its ThrowInfo) is reported by the thrown type's
-// decorated name: ".H" for the int the game throws, else a class derived
-// from `exception`, whose message is its second dword.
+// then the object and its ThrowInfo) ends as the platform ends one that the
+// hand-written code throws (platform::process::uncaught_throw), with what the
+// object says: the int the game throws, else that of a class derived from
+// `exception`, its message, the second dword.
 namespace {
 constexpr uint32_t kCxxExceptionCode = 0xE06D7363, kCxxMagic = 0x19930520;
 
-void report_cxx_throw(uint32_t object, uint32_t throw_info) {
+[[noreturn]] void end_cxx_throw(rc::Cpu& c, uint32_t object, uint32_t throw_info) {
 	const uint32_t types = throw_info ? rd32(throw_info + 12) : 0;
 	const uint32_t type = types && rd32(types) ? rd32(rd32(types + 4) + 4) : 0;
-	if (!type) {
-		RC_ERROR("C++ exception: object %08x, ThrowInfo %08x without types", object, throw_info);
-		return;
-	}
-	const std::string name = cstr(type + 8);
-	if (name == ".H") {
-		RC_ERROR("C++ exception: int %d", static_cast<int32_t>(rd32(object)));
-	} else {
-		const uint32_t what = rd32(object + 4);
-		RC_ERROR("C++ exception: %s (\"%s\")", name.c_str(), what ? cstr(what).c_str() : "");
-	}
+	std::string what;
+	if (type && cstr(type + 8) == ".H") what = std::to_string(static_cast<int32_t>(rd32(object)));
+	else if (type) what = rd32(object + 4) ? cstr(rd32(object + 4)) : "";
+	platform::process::uncaught_throw(c, rd32(c.esp), object, throw_info, what);
 }
 } // namespace
 
@@ -166,8 +160,7 @@ HLE_API("kernel32", RaiseException, 4) {
 	RC_ERROR("RaiseException(code=%08x, flags=%x, nargs=%u)", code, flags, nargs);
 	for (uint32_t i = 0; i < nargs && i < 8; ++i) RC_ERROR("  arg[%u] = %08x", i, rd32(args + 4 * i));
 	if (code == kCxxExceptionCode && nargs == 3 && rd32(args) == kCxxMagic) {
-		report_cxx_throw(rd32(args + 4), rd32(args + 8));
-		rc::trap(c, rd32(c.esp), "uncaught C++ exception (guest exceptions are fatal)");
+		end_cxx_throw(c, rd32(args + 4), rd32(args + 8));
 	}
 	rc::trap(c, rd32(c.esp), "RaiseException (guest exceptions are fatal)");
 }

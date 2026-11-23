@@ -44,8 +44,8 @@
 //! on a reached function of a done row, on a dropped library's trap or dropped
 //! function that a reached recompiled function (but a funclet) calls or takes, or
 //! that a data slot holds, unless the library's `waivers` give the reason nothing
-//! reaches it so, and on a waiver of one that nothing does, and prints the rest's
-//! issues.
+//! reaches it so (by its address, or by the runs of data that hold it, `held`),
+//! and on a waiver of one that nothing does, and prints the rest's issues.
 //!
 //! Before any of it, the report refuses a hand-written function of the C
 //! runtime's code without `needed_by`, and a `needed_by` that the code and the
@@ -760,6 +760,38 @@ impl References {
     }
 }
 
+/// A library's waiver of what data holds by where it holds it (`held = [[start,
+/// end], ...]`), as runs of addresses: None for a waiver by address (`at`).
+pub fn held_waiver(waiver: &toml::Value) -> Option<Vec<(i64, i64)>> {
+    let runs = waiver.get("held")?.as_array()?;
+    Some(
+        runs.iter()
+            .filter_map(|r| match r.as_array()?.as_slice() {
+                [toml::Value::Integer(a), toml::Value::Integer(b)] if a < b => Some((*a, *b)),
+                _ => None,
+            })
+            .collect(),
+    )
+}
+
+/// Which of a `held` waiver's runs hold a dropped function's data slots, where
+/// it waives the function: nothing reached calls or takes it (`uncalled`), data
+/// holds it and every slot that does is in one of the runs. None otherwise.
+pub fn held_by(runs: &[(i64, i64)], uncalled: bool, slots: &[u32]) -> Option<Vec<usize>> {
+    if !uncalled || slots.is_empty() {
+        return None;
+    }
+    let mut out: Vec<usize> = Vec::new();
+    for s in slots {
+        let s = i64::from(*s);
+        let k = runs.iter().position(|(a, b)| *a <= s && s < *b)?;
+        if !out.contains(&k) {
+            out.push(k);
+        }
+    }
+    Some(out)
+}
+
 /// The marks of the subsystems' lists: nothing reaches the function in the
 /// hand-written build; it is reached and every function that calls it or takes
 /// its address is hand-written; it is reached and only data slots hold it.
@@ -792,8 +824,8 @@ impl Census<'_> {
         self.kept.contains(&va) && !self.hand.contains_key(&va)
     }
 
-    /// A recompiled function that some issue has to take: funclets stay
-    /// recompiled (#276).
+    /// A recompiled function that some issue has to take: no funclet, which
+    /// runs only while a throw unwinds (#276; data/areas.toml drops them).
     fn remaining(&self, va: u32) -> bool {
         self.recompiled(va) && self.funclet_of(va).is_none()
     }
@@ -1199,9 +1231,12 @@ pub fn report(
     // function calls or takes (but a funclet, which no guest exception runs), or that a
     // data slot holds: an `unreachable` entry that something may reach after all,
     // unless its library's `waivers` give the reason it cannot, as
-    // `{ at = [addresses], why = "..." }`.
+    // `{ at = [addresses], why = "..." }`, or, for the functions of the library that
+    // only data holds, every slot in some of the runs [start, end) of the data that
+    // holds them, `{ held = [[start, end], ...], why = "..." }` (held_waiver).
     let mut dropped_held: Vec<Value> = Vec::new();
     let mut used: FxSet<u32> = FxSet::default();
+    let mut used_runs: FxSet<(String, usize, usize)> = FxSet::default();
     let mut needless: Vec<Value> = Vec::new();
     {
         let mut out: Vec<u32> = gone.gone.iter().chain(&gone.traps).copied().collect();
@@ -1222,15 +1257,26 @@ pub fn report(
                 continue;
             }
             let lib = lib_of.get(&va).map_or("", |l| l.name.as_str());
-            let why = table
+            let waivers = table
                 .get("libraries")
                 .and_then(|l| l.get(lib))
                 .and_then(|l| l.get("waivers"))
                 .and_then(toml::Value::as_array)
-                .and_then(|w| {
-                    w.iter().find_map(|e| {
-                        let at = e.get("at")?.as_array()?;
-                        at.iter().any(|a| a.as_integer() == Some(i64::from(va))).then(|| e.get("why")?.as_str().map(str::to_owned)).flatten()
+                .map_or(&[][..], Vec::as_slice);
+            let why = waivers
+                .iter()
+                .find_map(|e| {
+                    let at = e.get("at")?.as_array()?;
+                    at.iter().any(|a| a.as_integer() == Some(i64::from(va))).then(|| e.get("why")?.as_str().map(str::to_owned)).flatten()
+                })
+                .or_else(|| {
+                    waivers.iter().enumerate().find_map(|(k, e)| {
+                        let runs = held_waiver(e)?;
+                        let used = held_by(&runs, callers.is_empty(), &slots)?;
+                        for r in used {
+                            used_runs.insert((lib.to_owned(), k, r));
+                        }
+                        e.get("why")?.as_str().map(str::to_owned)
                     })
                 });
             used.insert(va);
@@ -1251,6 +1297,13 @@ pub fn report(
             for a in waivers.iter().filter_map(|w| w.get("at")?.as_array()).flatten().filter_map(toml::Value::as_integer) {
                 if !used.contains(&(a as u32)) {
                     needless.push(map! {"library" => name.clone(), "entry" => a});
+                }
+            }
+            for (k, runs) in waivers.iter().enumerate().filter_map(|(k, w)| Some((k, held_waiver(w)?))) {
+                for (r, (start, _)) in runs.iter().enumerate() {
+                    if !used_runs.contains(&(name.clone(), k, r)) {
+                        needless.push(map! {"library" => name.clone(), "entry" => *start, "run" => true});
+                    }
                 }
             }
         }
@@ -2202,6 +2255,14 @@ fn check(r: &Value) -> (Vec<String>, Vec<i64>) {
         ));
     }
     for d in r["needless_waivers"].list() {
+        if d["run"].truthy() {
+            errors.push(format!(
+                "library {}'s waiver of what the data from {:08x} holds is needless: that run holds none of its functions that only data holds (data/areas.toml)",
+                d["library"].str(),
+                d["entry"].int()
+            ));
+            continue;
+        }
         errors.push(format!(
             "library {}'s waiver of {:08x} is needless: nothing reached calls or takes it, and no data slot holds it (data/areas.toml)",
             d["library"].str(),

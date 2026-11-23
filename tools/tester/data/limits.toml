@@ -2761,11 +2761,6 @@ lo = 0
 hi = 2147483647
 why = "a LEAD record's count of starting techs, which its reader takes from the file and allocates for unbounded (civ3/game/biq/leader.cpp, read)"
 
-["g:__tlsindex"]
-lo = 0
-hi = 1087
-why = "the C runtime's thread data's TLS index, which _mtinit takes from TlsAlloc: an index below TLS_MINIMUM_AVAILABLE + 1024 (1088), and the runtime does not start on TLS_OUT_OF_INDEXES"
-
 ["g:unit_list+0x10"]
 lo = -1
 hi = 209715199

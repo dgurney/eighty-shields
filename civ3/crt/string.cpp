@@ -2,8 +2,9 @@
 // loader calls on a copy that can overlap its source
 // (civ3/game/biq/scenario_file.cpp), so that the original's order of reads
 // and writes decides the bytes. The runtime's other string and memory
-// functions stay recompiled; hand-written callers use the host's, which
-// give the same results where the copies do not overlap.
+// functions are not in the hand-written build (tools/tester/data/areas.toml,
+// crt); hand-written callers use the host's, which give the same results
+// where the copies do not overlap.
 
 #include "civ3/override.h"
 

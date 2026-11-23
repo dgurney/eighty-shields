@@ -87,7 +87,6 @@ CIV3_HAND_WRITTEN(advisor_click);
 CIV3_HAND_WRITTEN(advisor_draw);
 CIV3_HAND_WRITTEN(advisor_poll);
 CIV3_HAND_WRITTEN(advisors_hover_tabs);
-CIV3_RECOMPILED(eh_vector_vb_constructor_iterator);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(rand);
@@ -1461,9 +1460,9 @@ CIV3_THISCALL(foreign_advisor_construct, 0) {
 	civ3::call_method(c, civ3_dataio_construct, a + faxx_at);
 	for (const uint32_t at : foreign_buttons) civ3::ui::construct_button(c, a + at);
 	for (const BoxArray& b : foreign_boxes)
-		civ3::call(c, civ3_eh_vector_vb_constructor_iterator,
-		           {a + b.at, check_box_size, b.count, civ3::entries::check_box_construct,
-		            civ3::entries::check_box_complete_destruct});
+		civ3::direct<civ3::crt::eh_vector_vb_constructor_iterator>(c, civ3::gaddr<void>(a + b.at), check_box_size,
+			static_cast<int32_t>(b.count), civ3::entries::check_box_construct,
+			civ3::entries::check_box_complete_destruct);
 	civ3::ui::construct_scroll_bar(c, a + foreign_bar_at);
 	civ3::ui::set_form_vtables(c, a, civ3::globals::foreign_advisor_vtable, civ3::globals::foreign_advisor_part_vtable);
 	rc::wr32(c.mem, a + faxx_at, civ3::globals::foreign_advisor_dataio_vtable);

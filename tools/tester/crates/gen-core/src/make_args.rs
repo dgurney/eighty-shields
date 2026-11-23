@@ -1236,7 +1236,13 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
     }
     for j in 0..args.len() {
         if args[j].1.base == "element-size" {
-            let sizes: &[i64] = if matches!(name, "qsort" | "shortsort" | "swap") { &QSORT_SIZES } else { &EH_SIZES };
+            let sizes: &[i64] = if matches!(name, "qsort" | "shortsort" | "swap") {
+                &QSORT_SIZES
+            } else if name == "eh_vector_vb_constructor_iterator" {
+                &VB_SIZES
+            } else {
+                &EH_SIZES
+            };
             vals[j] = Val::Int(if edge { sizes[(index % sizes.len() as i64) as usize] } else { rng.choice(sizes) });
         }
     }
@@ -1263,6 +1269,9 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
         // sorts only from one (0x00541880).
         if name == "qsort" {
             num = num.max(1);
+        }
+        if name == "eh_vector_vb_constructor_iterator" {
+            num = if edge { VB_COUNTS[(index % VB_COUNTS.len() as i64) as usize] } else { rng.choice(&VB_COUNTS) };
         }
         if let Some(j) = elements {
             vals[j] = Val::Int(num);

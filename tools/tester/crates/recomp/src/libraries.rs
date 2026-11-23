@@ -9,11 +9,13 @@
 //! call graph (subsystems()), and apart the code that only theirs reaches
 //! (shared()).
 //!
-//! A library is dropped once each of its entries is either in overrides.toml
-//! with `dropped = true` or `platform = true` (the C runtime's adapters on the
-//! platform's, as jgl.dll's heap is), or one that areas.toml says nothing
-//! reaches (`unreachable`), which keeps only a body that traps. Its other
-//! functions are then unreachable, unless code outside it calls them past its
+//! A library is dropped once each of its entries is either hand-written in
+//! overrides.toml (with `dropped = true` where it does none of the library's
+//! work, `platform = true` for the C runtime's adapters on the platform's, as
+//! jgl.dll's heap is, or rewritten, as the DCL's are), or one that areas.toml
+//! says nothing reaches (`unreachable`), which keeps only a body that traps.
+//! Its other functions are then unreachable, but the hand-written ones among
+//! them, which are its entries too, unless code outside it calls them past its
 //! entries or takes their addresses, which dropped() refuses: recompiled code,
 //! as a hand-written function's original is not compiled into the build that
 //! drops the library (the build without overrides and the shadow check's
@@ -684,13 +686,17 @@ pub fn shared(prog: &Program, found: &FxMap<u32, String>, strays: &FxSet<u32>) -
         .collect()
 }
 
-/// What the recompiler leaves out of the dropped libraries: each library whose
-/// entries overrides.toml all has with `dropped = true` or `platform = true`,
-/// but for those nothing reaches, which trap. The other functions of it get
-/// nothing. An override with `dropped = true` must be an entry of a library that
-/// an issue drops, and recompiled code outside the library must reach only its
-/// entries: what a hand-written function's original calls, the hand-written
-/// build does not compile.
+/// What the recompiler leaves out of the dropped libraries: each library that an
+/// issue drops whose entries are all hand-written (with `dropped = true` or
+/// `platform = true` where they do none of the library's work, or rewritten, as
+/// the DCL's are), but for those nothing reaches, which trap. The other
+/// functions of it get nothing, but its hand-written ones, which are its entries
+/// whether `entries` names them or not (the C runtime's run of code holds the
+/// rewritten functions that hand-written callers need among those that only its
+/// own code reaches). An override with `dropped = true` must be an entry of a
+/// library that an issue drops, and recompiled code outside the library must
+/// reach only its entries: what a hand-written function's original calls, the
+/// hand-written build does not compile.
 pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Dropped> {
     if overrides.is_empty() {
         return Ok(Dropped::default());
@@ -736,10 +742,10 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
         .iter()
         .filter(|lib| {
             lib.issue.is_some()
-                && lib.entries.iter().all(|va| {
-                    lib.unreachable.contains(va)
-                        || overrides.get(va).is_some_and(|ov| ov.dropped || ov.platform)
-                })
+                && lib
+                    .entries
+                    .iter()
+                    .all(|va| lib.unreachable.contains(va) || hand_written.contains(va))
         })
         .collect();
     // What the dropped libraries' code calls or takes of another dropped
@@ -750,9 +756,12 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
         .flat_map(|lib| lib.functions.iter().copied())
         .collect();
     for lib in dropping {
+        // A hand-written function of it is compiled, so that recompiled code
+        // may call it.
         let leak = lib
             .leaks
             .iter()
+            .filter(|(va, _)| !hand_written.contains(va))
             .filter_map(|(va, outside)| {
                 let outside = outside
                     .iter()
@@ -767,7 +776,12 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
                 lib.name,
             );
         }
-        let entries: FxSet<u32> = lib.entries.iter().copied().collect();
+        let entries: FxSet<u32> = lib
+            .entries
+            .iter()
+            .copied()
+            .chain(lib.functions.iter().copied().filter(|va| hand_written.contains(va)))
+            .collect();
         let inner: FxSet<u32> = lib.functions.difference(&entries).copied().collect();
         for f in prog.funcs() {
             if !lib.functions.contains(&f.entry)
@@ -792,6 +806,19 @@ pub fn dropped(prog: &Program, table: &Table, overrides: &Overrides) -> Res<Drop
         out.traps.extend(lib.unreachable.iter().copied());
     }
     Ok(out)
+}
+
+/// The strays of the hand-written functions (overrides.toml's `stray`): places in
+/// their originals that the scan for code pointers takes for entries from data that
+/// holds no pointer. The build with overrides compiles none of those originals, and
+/// nothing calls a stray, so it gets nothing there either; the builds that compile
+/// the originals keep them (emit.rs).
+pub fn hand_written_strays(overrides: &Overrides) -> FxSet<u32> {
+    overrides
+        .values()
+        .filter(|ov| !ov.recompiled)
+        .flat_map(|ov| ov.strays.iter().map(|s| *s as u32))
+        .collect()
 }
 
 /// What the dropped libraries' original code writes that the game never reads

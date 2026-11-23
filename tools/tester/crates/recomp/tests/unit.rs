@@ -7,7 +7,7 @@ use civ3_recomp::cfg::Program;
 use civ3_recomp::emit::{EmitOptions, emit_module};
 use civ3_recomp::frame::{Exposure, arguments_end};
 use civ3_recomp::libraries::{
-    Dropped, Tracking, dominators, dropped, libraries, parts, shared, stored, subsystems,
+    Dropped, Tracking, dominators, dropped, hand_written_strays, libraries, parts, shared, stored, subsystems,
     subsystems_by_code, tracking, unhashed,
 };
 use civ3_recomp::lift::ZF;
@@ -18,7 +18,7 @@ use civ3_recomp::overrides::{
 };
 use civ3_recomp::pe::{Image, Import, Section};
 use civ3_recomp::registers::{self, How, levels, mask};
-use civ3_recomp::report::{folders, named_entries, reached};
+use civ3_recomp::report::{folders, held_by, held_waiver, named_entries, reached};
 use civ3_recomp::stack::StackDepths;
 use civ3_recomp::util::{FxMap, FxSet, OrdMap, RecompileError, Res};
 use iced_x86::Register as R;
@@ -3004,6 +3004,28 @@ mod report_areas {
     }
 }
 
+mod held_waivers {
+    use super::*;
+
+    #[test]
+    fn runs_of_the_data() {
+        // A waiver by where data holds a library's functions: its runs, and which of
+        // them hold a function that only data holds, every slot of it in one.
+        let w = parse_table("held = [[0x100, 0x200], [0x300, 0x400]]\nwhy = \"w\"\n").unwrap();
+        let runs = held_waiver(&toml::Value::Table(w)).unwrap();
+        assert_eq!(runs, vec![(0x100, 0x200), (0x300, 0x400)]);
+        assert_eq!(held_by(&runs, true, &[0x104, 0x1fc]), Some(vec![0]));
+        assert_eq!(held_by(&runs, true, &[0x104, 0x304]), Some(vec![0, 1]));
+        // A slot outside them, none, or a reached recompiled caller: no waiver.
+        assert_eq!(held_by(&runs, true, &[0x104, 0x200]), None);
+        assert_eq!(held_by(&runs, true, &[]), None);
+        assert_eq!(held_by(&runs, false, &[0x104]), None);
+        // A waiver by address is none of these.
+        let at = parse_table("at = [0x100]\nwhy = \"w\"\n").unwrap();
+        assert_eq!(held_waiver(&toml::Value::Table(at)), None);
+    }
+}
+
 mod dropped_libraries {
     use super::*;
 
@@ -3083,11 +3105,26 @@ mod dropped_libraries {
                 traps: FxSet::default()
             }
         );
-        // Not until every entry has dropped = true, and not without overrides.
+        // So does an entry rewritten with the library's work, which is no
+        // dropped = true, as the DCL's are; not while an entry is recompiled,
+        // nor without overrides.
         assert_eq!(
             dropped(&prog, &areas(""), &lib_entry(false)).unwrap(),
-            Dropped::default()
+            Dropped {
+                gone: set_of(&[INNER]),
+                traps: FxSet::default()
+            }
         );
+        let recompiled: Overrides = [(
+            LIB,
+            Override {
+                recompiled: true,
+                ..Override::new("lib", LIB, "eax")
+            },
+        )]
+        .into_iter()
+        .collect();
+        assert_eq!(dropped(&prog, &areas(""), &recompiled).unwrap(), Dropped::default());
         assert_eq!(
             dropped(&prog, &areas(""), &Overrides::new()).unwrap(),
             Dropped::default()
@@ -3126,6 +3163,19 @@ mod dropped_libraries {
             dropped(&prog, &areas(""), &with(lib_entry(true), crt)),
             r"\[crt\] has dropped = true, but it is the entry of no ",
         );
+    }
+
+    #[test]
+    fn strays_of_hand_written_functions() {
+        // A hand-written function's strays get nothing in the build with overrides,
+        // a recompiled one's are not the table's to give.
+        let ovs: Overrides = [
+            (LIB, Override { level: "readable".into(), strays: vec![i64::from(LIB) + 4], ..Override::new("lib", LIB, "eax") }),
+            (INNER, Override { recompiled: true, strays: vec![i64::from(INNER) + 4], ..Override::new("inner", INNER, "eax") }),
+        ]
+        .into_iter()
+        .collect();
+        assert_eq!(hand_written_strays(&ovs), set_of(&[LIB + 4]));
     }
 
     #[test]
@@ -3237,6 +3287,53 @@ mod dropped_libraries {
         assert!(shadow.contains(&body));
         assert!(shadow.contains("void ut_orig_helper(rc::Cpu& c) {"));
         assert!(!emit(false).contains(&body));
+    }
+
+    #[test]
+    fn hand_written_functions_of_its_code() {
+        // A library given by its code keeps the hand-written functions in it, which
+        // are its entries whether `entries` names them or not (the C runtime's run of
+        // code: what hand-written callers need of it), so that recompiled code
+        // outside may call them and take their addresses; the rest of it goes, and
+        // recompiled code that calls that is still refused.
+        let other = TEXT + 0x140;
+        let mut prog = program(&[
+            (TEXT, cat(&[&call(TEXT, LIB), &call(TEXT + 5, HELPER), b"\xc3"])),
+            (
+                HELPER,
+                cat(&[&call(HELPER, INNER), b"\x68", &le(&[INNER as i64]), b"\x58\xc3"]),
+            ),
+            (LIB, cat(&[&call(LIB, INNER), &call(LIB + 5, other), b"\xc3"])),
+            (INNER, cat(&[&call(INNER, CRT), b"\xc3"])),
+            (other, b"\xc3".to_vec()),
+            (CRT, b"\xc3".to_vec()),
+        ]);
+        prog.discover().unwrap();
+        let areas = parse_table(&format!(
+            "crt = [{CRT}, {}]\n[libraries.x]\ntitle = \"X\"\nissue = 1\nentries = [\"lib\"]\ncode = [[{LIB}, {CRT}]]\n",
+            CRT + 0x100
+        ))
+        .unwrap();
+        let inner: Overrides = [(
+            INNER,
+            Override {
+                level: "native".into(),
+                ..Override::new("inner", INNER, "eax")
+            },
+        )]
+        .into_iter()
+        .collect();
+        assert_eq!(
+            dropped(&prog, &areas, &with(with(lib_entry(false), inner), helper(true))).unwrap(),
+            Dropped {
+                gone: set_of(&[other]),
+                traps: FxSet::default()
+            }
+        );
+        assert_err(
+            dropped(&prog, &areas, &with(lib_entry(false), helper(true))),
+            &format!("{HELPER:08x}, outside it, calls its {INNER:08x}"),
+        );
     }
 
     #[test]

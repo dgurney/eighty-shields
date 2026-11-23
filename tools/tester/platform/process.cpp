@@ -1,8 +1,13 @@
 // The platform's process API (platform/process.h) on the same guest stubs as
 // the originals' Win32 calls, so that the call log has the lock's name and
-// handle, and the debugger's text.
+// handle, and the debugger's text; and the process's fatal ends on the stubs
+// of the C runtime's functions that the originals call there,
+// _CxxThrowException and _amsg_exit, which end the state as those calls do.
 #include "platform/process.h"
 #include "civ3/override.h"
+
+CIV3_RECOMPILED(cxx_throw_exception);
+CIV3_RECOMPILED(_amsg_exit);
 
 namespace platform::process {
 
@@ -23,5 +28,15 @@ void debug_output(rc::Cpu& c, uint32_t text) { civ3::platform_import(c, civ3::im
 
 void make_guid(rc::Cpu& c, uint32_t destination) {
 	civ3::platform_import(c, civ3::imports::CoCreateGuid, {destination});
+}
+
+void uncaught_throw(rc::Cpu& c, uint32_t at, uint32_t object, uint32_t throw_info, std::string_view) {
+	civ3::call(c, civ3_cxx_throw_exception, {object, throw_info});
+	rc::trap(c, at, "_CxxThrowException's stub returned");
+}
+
+void runtime_error(rc::Cpu& c, uint32_t number, std::string_view) {
+	civ3::call(c, civ3__amsg_exit, {number});
+	rc::trap(c, rc::rd32(c.mem, c.esp), "_amsg_exit's stub returned");
 }
 } // namespace platform::process

@@ -31,10 +31,17 @@
 #                reaches among them. `issue` is the issue that drops it:
 #                the report lists it apart, and as dropped once its entries
 #                are all hand-written. Once civ3/overrides.toml has each
-#                entry with `dropped = true`, but those that nothing reaches
-#                (`unreachable`, by address), which get a body that traps,
-#                the recompiler leaves its other functions out
-#                (tools/tester/crates/recomp/src/libraries.rs). `output` is what its original
+#                entry hand-written (with `dropped = true` where it does
+#                none of the library's work), but those that nothing
+#                reaches (`unreachable`, by address), which get a body
+#                that traps, the recompiler leaves its other functions
+#                out but the hand-written ones, which are its entries too
+#                (tools/tester/crates/recomp/src/libraries.rs). Its
+#                `waivers` give the reason that nothing reaches a function
+#                it leaves out that data holds or reached recompiled code
+#                calls: by address (`at`), or, for those that only data
+#                holds, by where the data holds them (`held`, runs
+#                [start, end) that hold every slot of each). `output` is what its original
 #                code writes that the game doesn't need, as [address,
 #                size]: the golden master's state hash takes it for zeros
 #                (rc::ModuleDesc::unhashed), as it is in a build that drops
@@ -58,9 +65,13 @@ crt = [0x00649a80, 0x00656790]
 
 funclets = 0x00656820
 
-# PKWARE's Data Compression Library.
+# PKWARE's Data Compression Library: its entries are hand-written
+# (civ3/dcl/dcl.cpp, with its internal functions), and nothing else reaches
+# its 13 internal functions (0x00648ac0 to 0x00649980), which only the
+# entries' originals call.
 [libraries.dcl]
 title = "PKWARE DCL"
+issue = 441
 entries = ["crc32", "implode", "explode"]
 
 # Intel's CPU-info and hyper-threading detection library, which WinMain
@@ -906,6 +917,90 @@ unreachable = [0x004a0640, 0x0052ddb0, 0x0052de90, 0x005426b0, 0x0058bea0, 0x005
 # one's, whatever else lists it; otherwise a function that several
 # subsystems list is none of theirs. Addresses are those of the issues
 # that hand-write them.
+
+# The C runtime (MSVC 6's, linked statically), of which the build keeps
+# only its hand-written functions (civ3/crt/), which hand-written callers or
+# the platform need (their `needed_by`): no recompiled code is left to call
+# the rest. The program starts at native start-up (src/game_start.cpp,
+# which src/main.cpp calls in place of the original's entry point,
+# 0x0064c9f0, whose start-up and exit only the build without overrides
+# runs), and its throws and fatal errors end on the platform's
+# (platform::process). What only data holds of it traps where something
+# calls through it, as it is no function of the build: below, each slot's
+# readers, all of them the runtime's own code that the build leaves out.
+# The C++ runtime's frame handler, __CxxFrameHandler (0x00649b2a), is
+# reached only by the 554 handler stubs that the exception funclets'
+# prologues register (`funclets` below), for exception dispatch to call.
+[libraries.crt]
+title = "The C runtime"
+issue = 441
+code = [[0x00649a80, 0x00656790]]
+
+[[libraries.crt.waivers]]
+at = [0x00649f28, 0x00649f80, 0x0064a04c, 0x0064a0a8, 0x0064a2bf, 0x0064a313, 0x0064a519, 0x0064b67d, 0x0064b7cd,
+      0x0064be1b, 0x0064cad9, 0x0064d77a, 0x0064d8e7, 0x0064d909, 0x0064db3f, 0x0064dba1, 0x0064dd42, 0x0064dd56,
+      0x0064dd98, 0x0064ddac, 0x0064f757, 0x0064f7d2, 0x00650210, 0x006502c4, 0x006537e2, 0x006538c6, 0x0065394f,
+      0x006563b7, 0x00656426]
+why = "held only by the filters and handlers of the scope tables of the runtime's __try blocks (0x00672d08 to 0x00673528), which only the runtime's prologues take, for _except_handler3 (0x0064d2a4) and __local_unwind2 (0x00649dc2) to read while an exception is dispatched or unwound, and guest exceptions never are (docs/ARCHITECTURE.md, \"Exceptions\")"
+
+[[libraries.crt.waivers]]
+at = [0x00649e6e, 0x0064a480, 0x0064cea2, 0x006510d8, 0x0065561c, 0x0065058a]
+why = "held only by the start-up's tables, _FPinit (0x0073a8fc) and __xi (0x006803c8 to 0x006803e0), which only _cinit (0x0064a0e1, at 0x0064a0e1 and through _initterm, 0x0064a1e7) reads, which only the original's entry point (0x0064c9f0) calls, which the hand-written build does not run (src/main.cpp)"
+
+[[libraries.crt.waivers]]
+at = [0x00651180, 0x0065059b]
+why = "held only by the exit's tables, __xp (0x006803e4 to 0x006803ec) and __xt (0x006803f0 to 0x006803f8), which only doexit (0x0064a130, through _initterm, 0x0064a1e7) reads, which only exit (0x0064a10e, hand-written on the platform's: civ3/crt/host.cpp) and _exit (0x0064a11f) call"
+
+[[libraries.crt.waivers]]
+at = [0x0064a11f]
+why = "held only by _aexit_rtn (0x0073a940), which only _amsg_exit (0x0064caf8, at 0x0064cb14) reads, whose callers are all the runtime's (_purecall's, 0x0064a3e7, hand-written on the platform's: civ3/crt/helpers.cpp)"
+
+[[libraries.crt.waivers]]
+at = [0x006546d8]
+why = "held only by _cfltcvt_tab (0x0073ab98 to 0x0073abac), which only _cfltcvt_init (0x00649e86, under _FPinit's _fpmath, 0x00649e6e) writes and only _output (0x0064f8f6, at 0x0064fca0 to 0x0064fcd8, hand-written: civ3/crt/output.cpp converts floats itself) and _input's float conversion (0x00650627, at 0x00650a57, which only sscanf and fscanf call, 0x0064addc and 0x0064bedb, whose hand-written callers call the host's) read"
+
+[[libraries.crt.waivers]]
+at = [0x0064dcfa]
+why = "held only by __pUnexpected (0x0073ab94), which only unexpected (0x0064dd5b, at 0x0064dd84) reads, whose callers (0x00649d04, 0x0064d3be, 0x0064d459, 0x0064d713, 0x0064d987) are the C++ runtime's frame handler's, which only exception dispatch runs"
+
+[[libraries.crt.waivers]]
+at = [0x00649e85, 0x00650544]
+why = "held only by 0x0073a900 and 0x0073a904 (a `ret`, 0x00649e85) and by 0x0073a928 and 0x0073ab80 (__CxxUnhandledExceptionFilter, 0x00650544, which 0x0065058a of __xi gives SetUnhandledExceptionFilter), which no instruction or data refers to"
+
+[[libraries.crt.waivers]]
+at = [0x0064a8fc, 0x0064a9b5]
+why = "held only by exception's vtable (0x00672d68), which only exception's constructors (0x0064a918, 0x0064a955) and destructor (0x0064a99f) store, whose callers are dropped or hand-written functions' originals (0x00425ee0, 0x00425fd0, 0x00426170, 0x004261e0, 0x004edbe0, 0x004f72e0, 0x00576cd0, 0x005771d0, 0x0058c250, 0x005b2670: the hand-written range errors make no exception base, civ3/game/int_vector.cpp) and exception funclets, so no object has it"
+
+[[libraries.crt.waivers]]
+at = [0x0064a9eb]
+why = "held only by type_info's vtable (0x00672d88), which only type_info's destructor (0x0064a9c2) stores and the type descriptors (0x00684190, 0x006841a8, 0x006841c8, 0x006857f4, 0x0073a910) hold, which no instruction refers to: only the exception tables' catchable types and catch entries in .rdata (0x00673528 to 0x0067558c), which exception dispatch reads, and the platform's report of an uncaught throw, for a type's name"
+
+[[libraries.crt.waivers]]
+at = [0x0064a955]
+why = "held only by the copy function of exception's catchable type (0x006740e8, of the out_of_range's ThrowInfos' catchable types at 0x00674140 and 0x006741b4), with which only the C++ runtime's frame handler copies a thrown object that it catches by value, while a throw is dispatched, and guest throws are fatal"
+
+[[libraries.crt.waivers]]
+at = [0x0065006c]
+why = "held by no pointer: 0x00685870 is the \"le\" of the UTF-16 text \"Mission Impossible\" (0x00685850), which only the DirectPlay start-up (0x00499d00, dropped: mp_network_directplay) refers to"
+
+# The compiler's exception funclets (.text$x, to the end of the code): the
+# 3462 "Unwind@" ones, which only the 554 FuncInfo records' unwind maps
+# hold, and the 554 handler stubs, which only their functions' prologues
+# take, to register for __CxxFrameHandler (0x00649b2a), to which they jump.
+# They run only while a throw unwinds or is caught, and guest throws are
+# fatal (docs/ARCHITECTURE.md, "Exceptions"). Each slot that holds a
+# funclet is an unwind action of a FuncInfo record (the records of 0x006735c4
+# to 0x0067dfe8, each the operand of its stub); the run that holds them
+# holds the exception tables' other parts too (catchable types, catch
+# entries, ThrowInfos), which hold none of the funclets.
+[libraries.funclets]
+title = "The exception funclets"
+issue = 441
+code = [[0x00656820, 0x006644b5]]
+
+[[libraries.funclets.waivers]]
+held = [[0x006735b8, 0x0067dfe8]]
+why = "held only by the FuncInfo records' unwind maps (above), which only __CxxFrameHandler (0x00649b2a) reads while a throw unwinds, and guest throws are fatal"
 
 # The scenario's data (#81): the records of its rules (unit
 # types, terrains, buildings, techs and the rest) and their readers, not

@@ -4896,7 +4896,6 @@ tools/tester/data/limits.toml	file_window_row_icon:s5	lo=-2147483648 hi=21474836
 tools/tester/data/limits.toml	flavor_vector_insert:s1	lo=0 hi=2147483647
 tools/tester/data/limits.toml	foreign_advice_text:s1	values=0,1,2
 tools/tester/data/limits.toml	fseek:s1	lo=-2147483648 hi=2147483647
-tools/tester/data/limits.toml	g:__tlsindex	lo=0 hi=1087
 tools/tester/data/limits.toml	g:airbase_list+0x10	lo=-1 hi=209715199
 tools/tester/data/limits.toml	g:animator	values=0,10000000
 tools/tester/data/limits.toml	g:city_list+0x10	lo=-1 hi=209715199

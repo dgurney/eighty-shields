@@ -1,6 +1,7 @@
-// Guest-pointer adapters on the platform's TLSF heap. The handle and the
-// 16-byte request rounding remain while recompiled CRT callers use _msize
-// to determine a block's capacity. There is no MSVC allocator here.
+// Guest-pointer adapters on the platform's TLSF heap, whose handle is
+// _crtheap (src/game_start.cpp makes it). A request is rounded up to 16
+// bytes, as the original's _heap_alloc rounds it for the process heap
+// (0x0064a0be). There is no MSVC allocator here.
 
 #include "civ3/crt/runtime.h"
 #include "platform/heap.h"

@@ -22,14 +22,15 @@
 #include "civ3/game/int_vector.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "platform/process.h"
 
 #include <cstring>
+#include <string>
 
 CIV3_HAND_WRITTEN(int_vector_resize);
 CIV3_HAND_WRITTEN(int_vector_insert);
 CIV3_HAND_WRITTEN(int_vector_assign);
 CIV3_HAND_WRITTEN(flavor_set_defaults);
-CIV3_RECOMPILED(cxx_throw_exception);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 
 namespace {
@@ -82,11 +83,15 @@ void resize_relations(Cpu& c, uint32_t depth, const IntVector& v, uint32_t n, ui
 	else if (v.first() && n < size) v.last().set(v.first().get() + 4 * n);
 }
 
-// The readers' throw on a version not 1, of the int at `at`: fatal (the
-// game catches none, docs/ARCHITECTURE.md's "Exceptions").
-void throw_int_at(Cpu& c, uint32_t depth, uint32_t at, uint32_t value) {
+// The readers' throw on a version not 1, of the int at `at`: the
+// platform's end of the process (the game catches none,
+// docs/ARCHITECTURE.md's "Exceptions"; platform::process::uncaught_throw),
+// where the original calls _CxxThrowException (`thrown`).
+[[noreturn]] void throw_int_at(Cpu& c, uint32_t depth, uint32_t thrown, uint32_t at, uint32_t value) {
 	wr(c, at, value);
-	civ3::call_at(c, depth, civ3_cxx_throw_exception, {at, civ3::globals::throw_info_int});
+	civ3::platform_at<platform::process::uncaught_throw>(c, depth, thrown, at, civ3::globals::throw_info_int,
+		std::to_string(static_cast<int32_t>(value)));
+	rc::trap(c, thrown, "the platform's uncaught throw returned");
 }
 
 // The flavour's copy constructor and assignment, as the vector's insert and
@@ -242,7 +247,7 @@ void read(Cpu& c, Flavor f, gaddr<CrtFile> file) {
 	const auto get = [&](uint32_t at, uint32_t size) { direct_at<crt::fread>(c, depth, gaddr<void>(at), size, 1u, file); };
 	get(f.version().addr, 4);
 	// The original throws its argument's slot, which it has made the int.
-	if (f.version() != Flavors::current_version) throw_int_at(c, depth, c.esp + 4, 1);
+	if (f.version() != Flavors::current_version) throw_int_at(c, depth, 0x0052cd79, c.esp + 4, 1);
 	get(f.name().addr, name_size);
 	get(f.relation_count().addr, 4);
 	wr(c, slot, 0);
@@ -335,7 +340,7 @@ void read(Cpu& c, Flavors f, gaddr<CrtFile> file) {
 	const uint32_t zero = c.esp + read_zero;
 	const auto get = [&](uint32_t at) { direct<crt::fread>(c, gaddr<void>(at), 4u, 1u, file); };
 	get(f.version().addr);
-	if (f.version() != Flavors::current_version) throw_int_at(c, 0, c.esp + read_thrown, 0);
+	if (f.version() != Flavors::current_version) throw_int_at(c, 0, 0x0052d31d, c.esp + read_thrown, 0);
 	get(f.count().addr);
 	value.version() = Flavors::current_version;
 	civ3::guest_fill(c.mem, value.name().addr, 0, name_size);

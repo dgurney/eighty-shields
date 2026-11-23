@@ -795,7 +795,6 @@ CIV3_HAND_WRITTEN(picker_destruct);
 CIV3_HAND_WRITTEN(scroll_bar_construct);
 CIV3_HAND_WRITTEN(button_destruct_members);
 CIV3_HAND_WRITTEN(button_base_destruct);
-CIV3_RECOMPILED(eh_vector_vb_constructor_iterator);
 CIV3_HAND_WRITTEN(preferences_destruct);
 CIV3_HAND_WRITTEN(operator_delete);
 
@@ -805,8 +804,8 @@ CIV3_THISCALL(preferences_construct, 0) {
 	civ3::call_method(c, civ3_sprite_construct, prefs.background().addr);
 	civ3::call_method(c, civ3_button_construct, prefs.ok_button().addr);
 	civ3::call_method(c, civ3_button_construct, prefs.cancel_button().addr);
-	civ3::call(c, civ3_eh_vector_vb_constructor_iterator, {prefs.box(0).addr, 0x694, 33,
-		civ3::entries::check_box_construct, civ3::entries::check_box_complete_destruct});
+	civ3::direct<civ3::crt::eh_vector_vb_constructor_iterator>(c, civ3::gaddr<void>(prefs.box(0).addr), 0x694u, 33,
+		civ3::entries::check_box_construct, civ3::entries::check_box_complete_destruct);
 	civ3::call_method(c, civ3_picker_construct, prefs.speed_picker().addr);
 	prefs.speed_picker().vtable() = g::preferences_picker_vtable;
 	civ3::call_method(c, civ3_scroll_bar_construct, prefs.effects_slider().addr);

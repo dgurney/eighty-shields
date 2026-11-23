@@ -791,7 +791,7 @@ pub static ALSO: &[Known] = &[
                 Range { base: Base::Zero, offset: DATA + 0x40, size: 0x4 },
                 Range { base: Base::Zero, offset: DATA + 0xe4, size: 0x4 },
                 Range { base: Base::Zero, offset: LOG_COUNT, size: 0xc },
-                Range { base: Base::At(LOG_COUNT + 0xc), offset: -LOG_SIZE, size: LOG_SIZE },
+                Range { base: Base::At(LOG_END), offset: -LOG_SIZE, size: LOG_SIZE },
             ],
             when: &[Ran { all: &[0x654800], none: &[], starts: &[] }],
             ..NONE

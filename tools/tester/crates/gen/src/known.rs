@@ -233,7 +233,7 @@ fn reg_index(name: &str) -> usize {
 
 // The overrides suite's call log and stub results, in the data region's fixed slots.
 pub const LOG_COUNT: i64 = DATA + 0x20;
-const LOG_END: i64 = DATA + 0x2C;
+pub const LOG_END: i64 = DATA + 0x2C;
 const RESULTS: i64 = DATA + 0x30;
 pub const LOG_SIZE: i64 = 0x400;
 const UNITS_COUNTED: i64 = DATA + 0x130;

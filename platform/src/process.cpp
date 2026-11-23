@@ -10,7 +10,9 @@
 #include "platform/host/rounds.h"
 
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
+#include <string>
 #include <map>
 #include <mutex>
 #include <random>
@@ -202,6 +204,29 @@ void debug_output(rc::Cpu&, uint32_t text) { platform::host::debug_output(text);
 void make_guid(rc::Cpu& c, uint32_t destination) {
 	static std::mt19937 rng{platform::clock::deterministic() ? 0x43495633u : std::random_device{}()};
 	for (int i = 0; i < 4; ++i) rc::wr32(c.mem, destination + 4 * static_cast<uint32_t>(i), rng());
+}
+
+void uncaught_throw(rc::Cpu& c, uint32_t at, uint32_t object, uint32_t throw_info, std::string_view what) {
+	// The ThrowInfo's catchable types (its 12), the first of them (their 4)
+	// and its type descriptor (its 4), whose decorated name is at its 8.
+	const uint32_t types = throw_info ? rc::rd32(c.mem, throw_info + 12) : 0;
+	const uint32_t type = types && rc::rd32(c.mem, types) ? rc::rd32(c.mem, rc::rd32(c.mem, types + 4) + 4) : 0;
+	const std::string what_text(what);
+	if (!type) {
+		RC_ERROR("C++ exception: object %08x, ThrowInfo %08x without types", object, throw_info);
+	} else if (const std::string name = platform::host::cstr(type + 8); name == ".H") {
+		RC_ERROR("C++ exception: int %s", what_text.c_str());
+	} else {
+		RC_ERROR("C++ exception: %s (\"%s\")", name.c_str(), what_text.c_str());
+	}
+	rc::trap(c, at, "uncaught C++ exception (guest exceptions are fatal)");
+}
+
+void runtime_error(rc::Cpu& c, uint32_t number, std::string_view message) {
+	const std::string text(message);
+	RC_ERROR("C runtime error %u: %s", number, text.c_str());
+	platform::lifetime::terminate(c, 255);
+	std::abort();
 }
 
 } // namespace platform::process

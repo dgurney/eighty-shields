@@ -28,6 +28,12 @@ pub const EH_SIZES: [i64; 32] = [
     13508, 13528,
 ];
 pub const QSORT_SIZES: [i64; 2] = [4, 8];
+// The iterator of classes with virtual bases: its three calls construct check
+// boxes (0x694 bytes, pushed at 0x00533b5f, 0x00533b81 and 0x00587ac8), 6 and 3
+// of them for the foreign advisor (0x00533b57, 0x00533b79) and 33 for the
+// preferences (0x00587ac0).
+pub const VB_SIZES: [i64; 1] = [0x694];
+pub const VB_COUNTS: [i64; 3] = [3, 6, 33];
 pub const ELEMENT_SIZE_EDGES: [i64; 7] = [8, 16, 24, 72, 312, 1596, 13528];
 // rand_int's limits: of its low word only, so 0x10000 is 0 (66 of its 259
 // callers pass a computed count or sum, which nothing bounds to a word; the

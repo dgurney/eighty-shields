@@ -266,10 +266,6 @@ CIV3_ADAPTER(rewind, civ3::crt::rewind);
 CIV3_ADAPTER(fgets, civ3::crt::fgets);
 CIV3_ADAPTER(fflush, civ3::crt::fflush);
 
-// _fflush_lk(stream), which the runtime's flush of every stream in use calls
-// (flsall, at the exit): fflush's of one stream.
-CIV3_CDECL(_fflush_lk) { return static_cast<uint32_t>(civ3::crt::fflush(c, civ3::gaddr<CrtFile>{A(0)})); }
-
 // _filbuf(stream), which getc calls once the buffer is empty: the next byte,
 // or EOF where the stream ends or fails, or is sscanf's string at its end.
 CIV3_CDECL(_filbuf) {

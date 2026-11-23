@@ -9,14 +9,13 @@
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/override.h"
+#include "platform/process.h"
 
 #include <cstring>
 
 CIV3_HAND_WRITTEN(string_grow);
 CIV3_HAND_WRITTEN(string_tidy);
 CIV3_HAND_WRITTEN(string_assign);
-CIV3_RECOMPILED(exception_construct);
-CIV3_RECOMPILED(cxx_throw_exception);
 CIV3_HAND_WRITTEN(vector_out_of_range);
 
 namespace {
@@ -265,15 +264,18 @@ namespace {
 
 // The vectors' range error (MSVC 6's _Xran): an out_of_range of "invalid
 // vector<T> subscript" built in the frame and thrown, which the game never
-// catches (docs/ARCHITECTURE.md, "Exceptions"). Its strings' allocators,
-// empty classes, take 0. The lava's and the military advisor's unit rows'
-// copies of it (lava_out_of_range, unit_rows_out_of_range) differ only in
-// their unwind tables.
-[[noreturn]] void throw_out_of_range(rc::Cpu& c) {
-	// The frame's objects, from the entry esp: the message's string, the
-	// pointer that the exception's constructor takes, and the out_of_range
-	// with its string at 0xc.
-	const uint32_t text = c.esp - 0x38, what = c.esp - 0x3c, error = c.esp - 0x28, message = error + 0xc;
+// catches (docs/ARCHITECTURE.md, "Exceptions"): the throw is the platform's
+// end of the process (platform::process::uncaught_throw), and the
+// exception's base, which only a catch would read, is not made, as its
+// constructor is the C++ runtime's (exception::exception, 0x0064a918). Its
+// strings' allocators, empty classes, take 0. `thrown` is the original's
+// call of _CxxThrowException (0x0064aa07): the vectors' (0x00576da0), the
+// lava's (0x004f73b0) and the military advisor's unit rows' (0x005772a0),
+// whose copies of it differ only in their unwind tables.
+[[noreturn]] void throw_out_of_range(rc::Cpu& c, uint32_t thrown) {
+	// The frame's objects, from the entry esp: the message's string, and the
+	// out_of_range with its string at 0xc.
+	const uint32_t text = c.esp - 0x38, error = c.esp - 0x28, message = error + 0xc;
 	constexpr uint32_t depth = 0x4c;
 	// Its exception registration, which the throw leaves in place: the
 	// thread's chain (fs:0) at the record 0xc below the entry esp, linked to
@@ -292,18 +294,17 @@ namespace {
 		wr(c, text + 8, n);
 		rc::wr8(c.mem, rd(c, text + 4) + n, 0);
 	}
-	wr(c, what, civ3::globals::str_none);
-	civ3::method_at(c, depth, civ3_exception_construct, error, {what});
 	rc::wr8(c.mem, message, rc::rd8(c.mem, text));
 	civ3::method_at(c, depth, civ3_string_tidy, message, {0});
 	civ3::method_at(c, depth, civ3_string_assign, message, {text, 0, 0xffffffff});
 	wr(c, error, civ3::globals::out_of_range_vtable);
-	civ3::call_at(c, depth, civ3_cxx_throw_exception, {error, civ3::globals::out_of_range_throw_info});
-	rc::trap(c, rd(c, c.esp), "_CxxThrowException returned");
+	civ3::platform_at<platform::process::uncaught_throw>(c, depth, thrown, error,
+		civ3::globals::out_of_range_throw_info, civ3::ptr(c, literal));
+	rc::trap(c, thrown, "the platform's uncaught throw returned");
 }
 
 } // namespace
 
-CIV3_THISCALL(vector_out_of_range, 0) { throw_out_of_range(c); }
-CIV3_THISCALL(lava_out_of_range, 0) { throw_out_of_range(c); }
-CIV3_THISCALL(unit_rows_out_of_range, 0) { throw_out_of_range(c); }
+CIV3_THISCALL(vector_out_of_range, 0) { throw_out_of_range(c, 0x00576da0); }
+CIV3_THISCALL(lava_out_of_range, 0) { throw_out_of_range(c, 0x004f73b0); }
+CIV3_THISCALL(unit_rows_out_of_range, 0) { throw_out_of_range(c, 0x005772a0); }

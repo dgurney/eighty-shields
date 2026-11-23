@@ -1,11 +1,10 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "1cfcf7472e172533608c3d06f6bd1e5d1f9d5c7e62297fdebe56383114a19eb9" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "288598d324bb67fb50ac9cfcac23469a7d42bd0dadeeb960748e84fb790cfff8" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
 _access = { frame = [], registers = [] }
 _chmod = { frame = [], registers = [] }
-_fflush_lk = { frame = [], registers = [] }
 _filbuf = { frame = [], registers = [] }
 _filelength = { frame = [], registers = [] }
 _findclose = { frame = [], registers = [] }
@@ -16,6 +15,7 @@ _ftol = { frame = [], registers = ["edx"] }
 _lock = { frame = [], registers = [] }
 _mkdir = { frame = [], registers = [] }
 _output = { frame = [], registers = [] }
+_purecall = { frame = [], registers = [] }
 _ungetc_lk = { frame = [], registers = [] }
 _unlock = { frame = [], registers = [] }
 advisor_advice = { frame = [], registers = [] }
@@ -1309,6 +1309,7 @@ edit_field_wrap = { frame = [], registers = [] }
 effect_animation_load = { frame = [], registers = [] }
 eh_vector_constructor_iterator = { frame = [], registers = [] }
 eh_vector_destructor_iterator = { frame = [], registers = [] }
+eh_vector_vb_constructor_iterator = { frame = [], registers = [] }
 engine_check_box_sprite_first_construct = { frame = [], registers = [] }
 engine_check_box_sprite_first_destroy = { frame = [], registers = [] }
 engine_check_box_sprite_first_initialize = { frame = [], registers = [] }
@@ -4517,6 +4518,7 @@ sprite_temporary_register = { frame = [], registers = [] }
 sprite_vector_delete = { frame = [], registers = [] }
 sprite_width = { frame = [], registers = [] }
 spy_can_act = { frame = [], registers = [] }
+srand = { frame = [], registers = [] }
 startup_init = { frame = [], registers = [] }
 startup_load_art = { frame = [], registers = [] }
 static_palette_destroy = { frame = [], registers = [] }

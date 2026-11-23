@@ -55,9 +55,14 @@ fn game_stubs_0_0(t: &mut Tables) {
     // the tester cannot copy: they give back `this`.
     t.game("flak_range_error_text", g(2, l(&["mov eax, ecx", "ret 8"])).this());
     t.game("flak_range_error", g(1, l(&["mov eax, ecx", "ret 4"])).this());
-    // The same for the exception's construction on vector_out_of_range's path
-    // (civ3/game/int_vector.cpp), which leaves its object.
-    t.game("exception_construct", g(1, l(&["mov eax, ecx", "ret 4"])).this().game());
+    // The same for the exception's construction on vector_out_of_range's path,
+    // which leaves its object, and which the call log leaves out: the
+    // hand-written range error (civ3/game/int_vector.cpp) makes no exception
+    // base, as its constructor is the C++ runtime's and only a catch would
+    // read it, and its throw is the platform's end of the process
+    // (platform::process::uncaught_throw), which the tester's platform makes
+    // the throw's call of cxx_throw_exception (tools/tester/platform/process.cpp).
+    t.game("exception_construct", g(1, l(&["mov eax, ecx", "ret 4"])).this().unrecorded().game());
     // The tiles' animated effects' list (civ3/game/tile.cpp): removing one,
     // which the call log has with the list and its arguments; it gives the
     // effect's next one, which the frame's queue walks on to

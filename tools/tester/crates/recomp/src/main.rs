@@ -143,10 +143,12 @@ fn recompile(argv: &[String]) -> i32 {
                 Some(m) => Some(libraries::load_areas_of(m)?),
                 None => None,
             };
-            let dropped = match &areas {
+            let mut dropped = match &areas {
                 Some(a) => libraries::dropped(&prog, a, &ovr)?,
                 None => libraries::Dropped::default(),
             };
+            // Nor the hand-written functions' strays, pieces of their originals.
+            dropped.gone.extend(libraries::hand_written_strays(&ovr));
             let unhashed = match &areas {
                 Some(a) => libraries::unhashed(a)?,
                 None => Vec::new(),

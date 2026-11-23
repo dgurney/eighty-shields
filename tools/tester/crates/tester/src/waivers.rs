@@ -101,15 +101,16 @@ fn waits(module: &civ3_recomp::module::Module, rounds: bool) -> Result<usize, St
     Ok(table.values().map(|ov| ov.waits.iter().filter(|w| w.is_round() == rounds).count()).sum())
 }
 
-/// The libraries' `unreachable` addresses, `waivers`' addresses or `output` ranges
-/// of an areas table.
+/// The libraries' `unreachable` addresses, `waivers`' addresses and runs of the data
+/// whose functions they waive (`at`, `held`), or `output` ranges of an areas table.
 fn library_entries(name: &str, key: &str) -> Result<usize, String> {
     let table = data_table(name)?;
     let libraries = table.get("libraries").and_then(Value::as_table).into_iter().flat_map(|l| l.items.iter().map(|(_, v)| v));
+    let count = |w: Option<&Table>, part: &str| w.and_then(|w| w.get(part)).and_then(Value::as_array).map_or(0, <[Value]>::len);
     Ok(libraries
         .filter_map(|lib| lib.as_table()?.get(key)?.as_array())
         .flatten()
-        .map(|e| if key == "waivers" { e.as_table().and_then(|w| w.get("at")).and_then(Value::as_array).map_or(0, <[Value]>::len) } else { 1 })
+        .map(|e| if key == "waivers" { count(e.as_table(), "at") + count(e.as_table(), "held") } else { 1 })
         .sum())
 }
 

@@ -1,7 +1,8 @@
 // The C runtime's float-to-integer conversion (MSVC 6), which every cast in
 // hand-written code calls (civ3/crt/runtime.h). The floating-point
-// initialisation and the control word functions stay recompiled: only the
-// startup and recompiled code call them.
+// initialisation and the control word functions are not in the hand-written
+// build: only the original's start-up and the runtime's own code call them
+// (tools/tester/data/areas.toml, crt).
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"

@@ -260,21 +260,17 @@ const rc::HostFn initialize[] = {
 
 void start_game(rc::Cpu& c) {
 	platform::lifetime::start();
-	// Recompiled allocation and per-thread CRT helpers still read these
-	// ABI fields. The heap itself is the platform's TLSF heap; _getptd
-	// lazily creates its record on the platform's TLS slot (0x0064dc93).
+	// The heap's handle, which the hand-written allocation adapters read
+	// (civ3/crt/heap.cpp): the platform's TLSF heap. Nothing of the C
+	// runtime's own start-up runs: no code of the build reads what it sets
+	// (the heap's kind, the thread's data block's TLS index, the multibyte
+	// tables of _setmbcp, the float conversions' table of _cfltcvt_init), as
+	// none of the runtime's code but the hand-written functions is in it
+	// (tools/tester/data/areas.toml, crt).
 	rc::wr32(c.mem, civ3::globals::_crtheap, platform::heap::create());
-	rc::wr32(c.mem, civ3::globals::__active_heap, 1);
-	rc::wr32(c.mem, civ3::globals::__tlsindex,
-		civ3::call_import(c, civ3::imports::TlsAlloc));
 	// The hand-written rand keeps its state in the host (civ3/crt/rand.cpp),
 	// where the state hash takes it.
 	platform::host::autotest::set_rand_state(civ3::crt::rand_state);
-	// Recompiled multibyte helpers use the platform's ANSI code page. The
-	// float conversions' table (_cfltcvt_init, 0x00649e86) is not filled:
-	// the compatibility formatting converts floats itself, and nothing else
-	// calls through it (civ3/crt/output.cpp).
-	civ3::call(c, civ3_0065561c);
 	for (const rc::HostFn construct : initialize) civ3::call(c, construct);
 	RC_INFO("starting game at WinMain");
 	const uint32_t result = civ3::call(c, civ3_0056bf90, {civ3_module.base, 0, 0, 10});
