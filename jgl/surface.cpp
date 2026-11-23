@@ -11,6 +11,7 @@
 
 #include "platform/surface.h"
 #include "platform/dialog.h"
+#include "platform/process.h"
 #include "platform/sync.h"
 #include "platform/guest_rect.h"
 #include "jgl/object.h"
@@ -39,10 +40,7 @@ inline constexpr uint32_t bits = 0xb0;      // (): the display's bits a pixel (i
 constexpr uint32_t system_font = 0xd;      // GetStockObject
 constexpr uint32_t dibindex = 0x10ff0000;  // a COLORREF of a palette index
 constexpr uint32_t mb_iconwarning = 0x30;  // MessageBoxA
-// FormatMessageA: FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-// in the user's default language, into the buffer of 0x400 bytes.
-constexpr uint32_t from_system = 0x1200;
-constexpr uint32_t lang_user_default = 0x400;
+// The system error buffer size (the original's frame holds 0x400 bytes).
 constexpr uint32_t message_size = 0x400;
 
 // A colours_serial that no palette's serial number is.
@@ -151,9 +149,7 @@ uint32_t create(rc::Cpu& c, Surface self, int32_t width, int32_t height, int32_t
 		// The system's message, into the original's buffer (its frame's
 		// 0x400 bytes), which nothing shows; then the program ends.
 		const uint32_t message = c.esp - message_size;
-		const uint32_t error = civ3::import_at(c, message_size, imports::GetLastError);
-		civ3::import_at(c, message_size, imports::FormatMessageA,
-		                {from_system, 0, error, lang_user_default, message, message_size, 0});
+		civ3::platform_at<platform::process::format_last_error>(c, message_size, message, message_size);
 		civ3::platform_at<platform::dialog::message>(c, message_size, 0, globals::str_draw_buffer_failed, globals::str_fatal_error, mb_iconwarning);
 		civ3::call(c, jgl_crt_exit, {4});
 	}

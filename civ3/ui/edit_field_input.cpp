@@ -5,6 +5,7 @@
 // keyboard's state come from the platform.
 #include "platform/input.h"
 #include "platform/clipboard.h"
+#include "platform/dialog.h"
 #include "civ3/override.h"
 #include "civ3/ui/edit_field.h"
 #include "civ3/ui/scroll_bar.h"
@@ -37,7 +38,7 @@ void move_string(rc::Cpu& c, uint32_t to, uint32_t from) {
 
 void redraw(rc::Cpu& c, TextField f) { civ3::call_virtual(c, f.addr, TextField::redraw); }
 int32_t beep(rc::Cpu& c) {
-	civ3::call_import(c, civ3::imports::MessageBeep, {0});
+	platform::dialog::beep(c, 0);
 	return 1;
 }
 
@@ -205,7 +206,7 @@ CIV3_THISCALL(edit_field_character, 2) {
 					rc::wr8(c.mem, text + u(anchor < caret ? anchor : caret), 0);
 				} else if (length_at(c, text) == s32(f.length())) {
 					full = true;
-					civ3::import_at(c, depth, civ3::imports::MessageBeep, {0});
+					civ3::platform_at<platform::dialog::beep>(c, depth, 0u);
 				} else {
 					tail = civ3::ptr(c, text + u(caret));
 					rc::wr8(c.mem, text + u(caret), 0);

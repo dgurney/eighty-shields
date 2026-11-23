@@ -79,6 +79,11 @@ struct Opened {
 // messages of its creation (WM_NCCREATE, WM_CREATE, WM_SIZE, WM_MOVE) before
 // this returns. No window is made where the class is not registered.
 Opened open(rc::Cpu& c, const Spec& spec);
+// Creates a window (CreateWindowExA's): a registered class, or a built-in
+// control class such as the file browser's invisible LISTBOX.
+uint32_t create(rc::Cpu& c, uint32_t ex_style, uint32_t class_name, uint32_t title, uint32_t style, int32_t x,
+                int32_t y, int32_t width, int32_t height, uint32_t parent, uint32_t menu, uint32_t instance,
+                uint32_t param);
 // The window destroyed, its procedure getting WM_DESTROY and WM_NCDESTROY,
 // its timers gone: false for no window.
 bool destroy(rc::Cpu& c, uint32_t window);

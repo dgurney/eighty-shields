@@ -602,7 +602,7 @@ void do_production_phase(rc::Cpu& c, Player p);
 void set_treasury(rc::Cpu& c, Player p, int32_t amount);
 // The treasury's split, which every change of the original's makes inline:
 // `total` (none for less) into the two fields, timeGetTime called `depth`
-// bytes below the entry esp (civ3::import_at). The fields are a player's
+// bytes below the entry esp (civ3::platform_at). The fields are a player's
 // own or another's at the players_ globals.
 void split_treasury(rc::Cpu& c, uint32_t depth, Field<int32_t> key, Field<int32_t> rest, int32_t total);
 void collect_income(rc::Cpu& c, Player p);

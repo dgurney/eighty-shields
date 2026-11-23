@@ -113,7 +113,6 @@ int32_t count_of(const Cpu& c, uint32_t global) { return Field<int32_t>(c.mem, g
 } // namespace
 
 namespace globals = civ3::globals;
-using civ3::call_import;
 using civ3::call_method;
 using civ3::call_virtual;
 using civ3::direct;

@@ -18,4 +18,5 @@ uint32_t load_cursor(rc::Cpu& c, uint32_t module, uint32_t name);
 uint32_t set_cursor(rc::Cpu& c, uint32_t cursor);
 uint32_t key_state(rc::Cpu& c, uint32_t key);
 uint32_t cursor(rc::Cpu& c);
+bool release_capture(rc::Cpu& c);
 } // namespace platform::input

@@ -201,6 +201,11 @@ namespace platform::process {
 uint32_t command_line(rc::Cpu&) { return platform::host::command_line(); }
 void debug_output(rc::Cpu&, uint32_t text) { platform::host::debug_output(text); }
 
+uint32_t format_last_error(rc::Cpu&, uint32_t, uint32_t) {
+	platform::host::set_last_error(platform::host::ERROR_CALL_NOT_IMPLEMENTED);
+	return 0;
+}
+
 void make_guid(rc::Cpu& c, uint32_t destination) {
 	static std::mt19937 rng{platform::clock::deterministic() ? 0x43495633u : std::random_device{}()};
 	for (int i = 0; i < 4; ++i) rc::wr32(c.mem, destination + 4 * static_cast<uint32_t>(i), rng());
@@ -244,6 +249,10 @@ void close(rc::Cpu&, Handle) {
 uint32_t symbol(rc::Cpu&, Handle handle, uint32_t name) { return platform::host::module_symbol(handle, name); }
 uint32_t ordinal(rc::Cpu&, Handle handle, uint16_t number) {
 	return platform::host::module_symbol(handle, number);
+}
+
+uint32_t file_name(rc::Cpu&, Handle handle, uint32_t buffer, uint32_t size) {
+	return platform::host::module_file(handle, buffer, size);
 }
 
 } // namespace platform::module

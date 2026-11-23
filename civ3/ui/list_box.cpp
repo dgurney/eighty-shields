@@ -4,6 +4,7 @@
 // window's flags, the scroll bar's width, the selected row), the attach's
 // set-up and the window's making.
 
+#include "platform/input.h"
 #include "civ3/override.h"
 #include "civ3/ui/list_box.h"
 
@@ -177,7 +178,7 @@ int32_t list_box_refresh(rc::Cpu& c, ListBox self) {
 		if (const int32_t error = list_box_set_up(c, self, w.window().parent(), w.window().flags()))
 			return error;
 		direct<list_box_select_row>(c, self, selected == -1 ? -1 : 0, 1);
-		call_import(c, imports::ReleaseCapture);
+		platform::input::release_capture(c);
 		if (shown) direct<window_open>(c, w.window(), 0u);
 	} else {
 		direct<list_box_select_row>(c, self, selected, 1);

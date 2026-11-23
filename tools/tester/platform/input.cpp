@@ -32,4 +32,7 @@ uint32_t key_state(rc::Cpu& c, uint32_t key) {
 uint32_t cursor(rc::Cpu& c) {
 	return civ3::platform_import(c, civ3::imports::GetCursor);
 }
+bool release_capture(rc::Cpu& c) {
+	return civ3::platform_import(c, civ3::imports::ReleaseCapture) != 0;
+}
 } // namespace platform::input

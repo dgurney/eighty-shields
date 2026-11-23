@@ -84,7 +84,6 @@ namespace crt = civ3::crt;
 namespace engine = civ3::engine;
 namespace file = platform::file;
 namespace globals = civ3::globals;
-namespace imports = civ3::imports;
 
 using civ3::CampaignEntry;
 using civ3::CampaignRecord;

@@ -22,6 +22,9 @@ void make_guid(rc::Cpu& c, uint32_t destination);
 uint32_t command_line(rc::Cpu& c);
 // A text for the debugger (OutputDebugStringA).
 void debug_output(rc::Cpu& c, uint32_t text);
+// Formats the thread's last system error into `buffer` (GetLastError +
+// FormatMessageA from the system in the user's default language).
+uint32_t format_last_error(rc::Cpu& c, uint32_t buffer, uint32_t size);
 
 // The end of the process at a C++ exception that the game throws
 // (docs/ARCHITECTURE.md, "Exceptions"): nothing in the game catches one, and

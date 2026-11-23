@@ -5,6 +5,7 @@
 // _CxxThrowException and _amsg_exit, which end the state as those calls do.
 #include "platform/process.h"
 #include "civ3/override.h"
+#include "jgl/override.h"
 
 // The tester's stubs of the two, which take the names that overrides.toml
 // gives them (`recompiled = true`) as the tester's other stubs do
@@ -28,6 +29,12 @@ uint32_t unlock_instance(rc::Cpu& c, uint32_t handle) { return civ3::platform_im
 uint32_t command_line(rc::Cpu& c) { return civ3::platform_import(c, civ3::imports::GetCommandLineA); }
 
 void debug_output(rc::Cpu& c, uint32_t text) { civ3::platform_import(c, civ3::imports::OutputDebugStringA, {text}); }
+
+uint32_t format_last_error(rc::Cpu& c, uint32_t buffer, uint32_t size) {
+	// FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, LANG_USER_DEFAULT.
+	const uint32_t error = civ3::platform_import(c, jgl::imports::GetLastError);
+	return civ3::platform_import(c, jgl::imports::FormatMessageA, {0x1200, 0, error, 0x400, buffer, size, 0});
+}
 
 void make_guid(rc::Cpu& c, uint32_t destination) {
 	civ3::platform_import(c, civ3::imports::CoCreateGuid, {destination});

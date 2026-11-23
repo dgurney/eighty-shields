@@ -141,7 +141,7 @@ HLE_API("kernel32", SetProcessAffinityMask, 2) { return 1; }
 
 HLE_API("kernel32", GetModuleHandleA, 1) { return find_module(c, A(0)); }
 
-HLE_API("kernel32", GetModuleFileNameA, 3) { return module_file(A(0), A(1), A(2)); }
+HLE_API("kernel32", GetModuleFileNameA, 3) { return platform::module::file_name(c, A(0), A(1), A(2)); }
 
 HLE_API("kernel32", LoadLibraryA, 1) { return platform::module::open(c, A(0)); }
 

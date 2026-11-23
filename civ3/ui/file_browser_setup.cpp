@@ -360,9 +360,9 @@ CIV3_THISCALL(file_browser_open, 4) {
 	rc::wr32(c.mem, part() + 0x38, static_cast<uint32_t>(Sprite(c, globals::file_browser_file_icon).width() * 3 / 2));
 	rc::wr32(c.mem, list + 0x4c, entries::file_browser_row_icon);
 	const uint32_t instance = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0x24);
-	const uint32_t hwnd = import_at(c, depth, imports::CreateWindowExA,
-	                                {0, globals::str_listbox, globals::str_none, 0x40000040, 0, 0, 0x80000000, 0x80000000, 0,
-	                                 1, instance, 0});
+	const uint32_t hwnd = civ3::platform_at<platform::window::create>(
+	    c, depth, 0u, globals::str_listbox, globals::str_none, 0x40000040u, 0, 0, static_cast<int32_t>(0x80000000u),
+	    static_cast<int32_t>(0x80000000u), 0u, 1u, instance, 0u);
 	self.hwnd() = hwnd;
 	return done(hwnd ? 0 : 1);
 }

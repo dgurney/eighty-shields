@@ -1278,6 +1278,7 @@ uint32_t set_cursor(rc::Cpu&, uint32_t cursor) {
 	platform::host::rounds::effect("input::set_cursor");
 	return platform::host::user::set_cursor(cursor);
 }
+bool release_capture(rc::Cpu&) { return true; }
 } // namespace platform::input
 
 namespace platform::dialog {
@@ -1285,6 +1286,7 @@ uint32_t message(rc::Cpu&, uint32_t owner, uint32_t text, uint32_t caption, uint
 	platform::host::rounds::effect("dialog::message");
 	return platform::host::user::message_box(owner, text, caption, style);
 }
+bool beep(rc::Cpu&, uint32_t) { return true; }
 } // namespace platform::dialog
 
 // ------------------------------------------------------ the platform's window
@@ -1330,6 +1332,13 @@ Opened open(rc::Cpu&, const Spec& spec) {
 	out.dc = win(out.window) ? platform::host::gdi::window_dc(out.window) : 0;
 	platform::host::gdi::set_bk_mode(out.dc, 1); // TRANSPARENT
 	return out;
+}
+
+uint32_t create(rc::Cpu&, uint32_t ex_style, uint32_t class_name, uint32_t title, uint32_t style, int32_t x, int32_t y,
+                int32_t width, int32_t height, uint32_t parent, uint32_t menu, uint32_t instance, uint32_t param) {
+	platform::host::rounds::effect("window::create");
+	return platform::host::user::create_window(ex_style, class_name, title, style, x, y, width, height, parent, menu,
+	                                           instance, param);
 }
 
 bool destroy(rc::Cpu&, uint32_t window) {

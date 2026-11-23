@@ -35,8 +35,8 @@ HLE_API("user32", RegisterClassA, 1) {
 HLE_API("user32", UnregisterClassA, 2) { return platform::window::unregister(c, A(0), A(1)) ? 1 : 0; }
 
 HLE_API("user32", CreateWindowExA, 12) {
-	return create_window(A(0), A(1), A(2), A(3), static_cast<int32_t>(A(4)), static_cast<int32_t>(A(5)),
-	                     static_cast<int32_t>(A(6)), static_cast<int32_t>(A(7)), A(8), A(9), A(10), A(11));
+	return platform::window::create(c, A(0), A(1), A(2), A(3), static_cast<int32_t>(A(4)), static_cast<int32_t>(A(5)),
+	                                static_cast<int32_t>(A(6)), static_cast<int32_t>(A(7)), A(8), A(9), A(10), A(11));
 }
 
 HLE_API("user32", DestroyWindow, 1) { return platform::window::destroy(c, A(0)) ? 1 : 0; }
@@ -133,7 +133,7 @@ HLE_API("user32", ScreenToClient, 2) {
 
 HLE_API("user32", ClipCursor, 1) { return platform::input::confine_cursor(c, A(0)); }
 
-HLE_API("user32", ReleaseCapture, 0) { return 1; }
+HLE_API("user32", ReleaseCapture, 0) { return platform::input::release_capture(c) ? 1 : 0; }
 
 HLE_API("user32", LoadCursorA, 2) { return platform::input::load_cursor(c, A(0), A(1)); }
 
@@ -155,7 +155,7 @@ HLE_API("user32", ChangeDisplaySettingsA, 2) {
 
 HLE_API("user32", MessageBoxA, 4) { return platform::dialog::message(c, A(0), A(1), A(2), A(3)); }
 
-HLE_API("user32", MessageBeep, 1) { return 1; }
+HLE_API("user32", MessageBeep, 1) { return platform::dialog::beep(c, A(0)) ? 1 : 0; }
 
 HLE_CDECL("user32", wsprintfA) {
 	const std::string fmt = cstr(A(1));

@@ -13,5 +13,7 @@ Handle open(rc::Cpu& c, uint32_t name);
 void close(rc::Cpu& c, Handle handle);
 uint32_t symbol(rc::Cpu& c, Handle handle, uint32_t name);
 uint32_t ordinal(rc::Cpu& c, Handle handle, uint16_t number);
+// Copies the guest path of `handle` (0 for the game executable) into `buffer`.
+uint32_t file_name(rc::Cpu& c, Handle handle, uint32_t buffer, uint32_t size);
 
 } // namespace platform::module

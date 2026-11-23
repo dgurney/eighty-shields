@@ -54,4 +54,7 @@ void answer(std::optional<std::string> host_path);
 // Shows a message with the original button choices and returned button id.
 uint32_t message(rc::Cpu& c, uint32_t owner, uint32_t text, uint32_t caption, uint32_t style);
 
+// Plays a system alert sound (MessageBeep's).
+bool beep(rc::Cpu& c, uint32_t kind);
+
 } // namespace platform::dialog

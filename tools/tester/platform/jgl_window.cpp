@@ -196,4 +196,11 @@ uint32_t drawing_context(rc::Cpu& c, uint32_t window) {
 uint32_t icon(rc::Cpu& c, uint32_t module, uint32_t name) {
 	return civ3::platform_import(c, jgl::imports::LoadIconA, {module, name});
 }
+uint32_t create(rc::Cpu& c, uint32_t ex_style, uint32_t class_name, uint32_t title, uint32_t style, int32_t x, int32_t y,
+                int32_t width, int32_t height, uint32_t parent, uint32_t menu, uint32_t instance, uint32_t param) {
+	return civ3::platform_import(
+	    c, civ3::imports::CreateWindowExA,
+	    {ex_style, class_name, title, style, static_cast<uint32_t>(x), static_cast<uint32_t>(y),
+	     static_cast<uint32_t>(width), static_cast<uint32_t>(height), parent, menu, instance, param});
+}
 } // namespace platform::window

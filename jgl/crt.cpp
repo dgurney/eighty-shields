@@ -14,6 +14,7 @@
 
 #include "platform/lifetime.h"
 #include "platform/dialog.h"
+#include "platform/module.h"
 #include "jgl/override.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
@@ -77,7 +78,7 @@ uint32_t heap() {
 uint32_t invalid_size(rc::Cpu& c, uint32_t size) {
 	const uint32_t name = c.esp - frame, text = name + name_size;
 	std::string program = "<program name unknown>";
-	if (civ3::import_at(c, frame, jgl::imports::GetModuleFileNameA, {0, name, name_size}))
+	if (civ3::platform_at<platform::module::file_name>(c, frame, 0u, name, name_size))
 		program = civ3::ptr(c, name);
 	if (program.size() > longest_name) program = "..." + program.substr(program.size() - longest_name + 3);
 	char message[64];
