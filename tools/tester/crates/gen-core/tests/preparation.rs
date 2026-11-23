@@ -6,14 +6,13 @@ mod common;
 use civ3_gen::harness::{ABS, ABS_SIZE, IMAGE_BASE, JGL, JGL_BASE, JGL_SIZE, Snippet, game_place, image_place, layouts};
 use civ3_gen::pack::pack;
 use civ3_gen::program::{Block, Function, Image, Kind, NO_TARGET, Program, Section};
-use civ3_gen_config::overrides::{Names, Overrides, check_test_only, load_text};
+use civ3_gen_config::overrides::Names;
 use civ3_gen_core::generate::{closure_copies, import_calls, root_copy, sides_possible};
 use civ3_gen_core::relocation::{ImageData, check_fits, data_refs};
 use common::tables;
 use iced_x86::{Decoder, DecoderOptions};
 use std::collections::HashMap;
 use std::panic::catch_unwind;
-use std::path::Path;
 use std::sync::Arc;
 
 /// A program whose one function is `jmp [slot]` at `site`: the block a computed jump, no switch's.
@@ -92,29 +91,6 @@ fn filter_sides() {
     for p in ["^recompiled against", "^hand-written ", "^recomp"] {
         assert!(sides_possible(p), "{p}");
     }
-}
-
-fn table(text: &str) -> Overrides {
-    load_text("t.toml", text).unwrap()
-}
-
-fn test_only_refused(game: &str, test_only: &str) -> String {
-    let (game, test_only) = (table(game), table(test_only));
-    let raised = catch_unwind(|| check_test_only(Path::new("."), &game, &test_only)).expect_err("refused");
-    raised.downcast_ref::<String>().cloned().expect("a message")
-}
-
-#[test]
-fn both_lists() {
-    const HAND: &str = "[strlen]\naddress = 1\nlevel = \"faithful\"\n";
-    const CALLED: &str = "[_getptd]\naddress = 2\nrecompiled = true\n";
-    let root = Path::new(".");
-    check_test_only(root, &table(HAND), &table("[other]\naddress = 3\nlevel = \"faithful\"\n"));
-    check_test_only(root, &table(CALLED), &table(CALLED));
-    let why = test_only_refused(HAND, HAND);
-    assert!(why.contains("[strlen] is the hand-written game function [strlen] too"), "{why}");
-    let why = test_only_refused(CALLED, "[_getptd]\naddress = 2\nlevel = \"faithful\"\n");
-    assert!(why.contains("[_getptd] is [_getptd], a recompiled function"), "{why}");
 }
 
 fn image_at(base: i64, size: i64, mem: Vec<u8>) -> Image {

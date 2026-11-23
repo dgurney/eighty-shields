@@ -884,7 +884,6 @@ pub fn code_of(prog: &Program, module: &crate::module::Module) -> Res<Code> {
     let mut strays: FxSet<u32> = FxSet::default();
     if std::path::Path::new(&path).exists() {
         strays.extend(overrides::load(&path)?.values().flat_map(|ov| ov.strays.iter().map(|s| *s as u32)));
-        strays.extend(overrides::load_strays(&path)?.values().flatten().map(|s| *s as u32));
     }
     Ok(Code::new(prog, &strays))
 }

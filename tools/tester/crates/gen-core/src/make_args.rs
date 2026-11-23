@@ -313,7 +313,8 @@ struct Made {
     list_name: Vec<Option<&'static str>>,
     numeric_fns: Arc<NumericFns>,
     invariant_places: invariants::Places,
-    /// None without a record of real games, or for a test-only function.
+    /// None without a record of real games, or for a test of no hand-written
+    /// function.
     plan: Option<ranges::Plan>,
 }
 

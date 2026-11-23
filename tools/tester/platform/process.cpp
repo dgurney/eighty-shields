@@ -6,8 +6,11 @@
 #include "platform/process.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(cxx_throw_exception);
-CIV3_RECOMPILED(_amsg_exit);
+// The tester's stubs of the two, which take the names that overrides.toml
+// gives them (`recompiled = true`) as the tester's other stubs do
+// (tools/tester/crates/gen-core/src/generate.rs, prepare).
+void civ3_cxx_throw_exception(rc::Cpu& c);
+void civ3__amsg_exit(rc::Cpu& c);
 
 namespace platform::process {
 

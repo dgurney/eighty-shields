@@ -13,8 +13,8 @@ fn game_stubs_0_0(t: &mut Tables) {
     // _amsg_exit(code) ends the process after a runtime error such as a failed
     // allocation, which the per-thread data and the locks do not check: its
     // stub ends the state as exit's does (EXIT), with the call in the log.
-    // _amsg_exit and the functions that end the process are hand-written too:
-    // their own tests copy them (generate).
+    // The functions that end the process are hand-written too: their own
+    // tests copy them (generate).
     t.game("calloc", g(2, cat(&[&l(&["mov ecx, dword ptr [esp+4]", "imul ecx, dword ptr [esp+8]"]), &alloc(true),
         &l(&["ret"])])).game());
     t.game("malloc", g(1, cat(&[&l(&["mov ecx, dword ptr [esp+4]"]), &alloc(false), &l(&["ret"])])).game());

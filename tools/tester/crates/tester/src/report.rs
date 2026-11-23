@@ -692,8 +692,6 @@ fn unrecorded(input: &Input) -> Option<(civ3_recomp::stamp::Unrecorded, usize)> 
     let table = civ3_recomp::evidence::unrecorded_names().unwrap_or_else(|e| fail(e));
     let keys = civ3_gen_checks::ranges::keys();
     let names: BTreeSet<&str> = input.tests.iter().filter(|t| t.suite == "overrides").filter_map(|t| t.group.strip_prefix("override ")).collect();
-    // Not the tester's own examples (tools/tester/overrides), which are no functions
-    // of the game: no session could call them.
     let functions: Vec<(&str, civ3_recomp::stamp::Function)> = names.into_iter().filter_map(|n| Some((n, keys.function(n)?))).collect();
     let recorded = |f: civ3_recomp::stamp::Function| rec.raw.function(&keys.function_text(f.0, f.1)).is_some();
     Some((civ3_recomp::stamp::judge(&functions, recorded, &stamp, &list, &table), list.len()))

@@ -11,10 +11,7 @@
 // A hand-written function of another file is called by name:
 // CIV3_HAND_WRITTEN declares it, and civ3::call calls it. The game's code
 // calls no recompiled function, as the build with overrides compiles none.
-// overrides.toml names a few recompiled functions with `recompiled = true`,
-// for the tools that know them by name and for the tester's layer of the
-// platform, which calls the stubs of two of them (CIV3_RECOMPILED). The game
-// globals the code uses ([globals]) and the Win32
+// The game globals the code uses ([globals]) and the Win32
 // functions it calls ([imports]) have names too: civ3_names.h, which the
 // recompiler writes, has their addresses as civ3::globals::<name>, the IAT
 // slots of the imports as civ3::imports::<name>, and the entries of the
@@ -37,16 +34,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
-#undef __argc
-#undef __argv
 #undef __mb_cur_max
-#undef _acmdln
-#undef _commode
 #undef _daylight
-#undef _environ
-#undef _fmode
 #undef _pctype
-#undef _pgmptr
 #undef _timezone
 #endif
 
@@ -57,10 +47,6 @@
 // below).
 #define CIV3_ENTRY(name) CIV3_ENTRY_IN(civ3_, name)
 
-// Declares the recompiled function overrides.toml names `name`, for
-// civ3::call: only the tester's layer of the platform calls one
-// (tools/tester/platform/process.cpp), where its stub stands in for it.
-#define CIV3_RECOMPILED(name) CIV3_DECLARE_IN(civ3_, name)
 // Declares a hand-written function of another file, for civ3::call.
 #define CIV3_HAND_WRITTEN(name) CIV3_DECLARE_IN(civ3_, name)
 

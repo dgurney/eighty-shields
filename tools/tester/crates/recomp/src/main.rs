@@ -113,11 +113,7 @@ fn recompile(argv: &[String]) -> i32 {
             let mut prog = Program::new(img, &metadata)?;
             prog.discover()?;
             let ovr: Overrides = match &overrides_path {
-                Some(p) => {
-                    let ovr = overrides::load(p)?;
-                    overrides::check_strays(&prog, &overrides::load_strays(p)?, &ovr)?;
-                    ovr
-                }
+                Some(p) => overrides::load(p)?,
                 None => Overrides::new(),
             };
             // The libraries that are dropped rather than rewritten
@@ -273,8 +269,8 @@ fn exit_of(result: Res<()>) -> i32 {
 const USAGE: &str = "\
 usage: recomp --input <pe> --metadata <meta> --prefix <prefix> --out <dir> [--overrides <toml>]
               [--names <toml>] [--stack-audit] [--coverage] [--shadow] [--cache <dir>]
-       recomp report <exe> [--overrides <toml>] [--src <dir>] [--frontier N] [--list N|all] [--out <file>]
-              [--functions <tsv>] [--coverage <tsv>...] [--check]
+       recomp report <exe> [--overrides <toml>] [--src <dir>] [--out <file>] [--functions <tsv>]
+              [--coverage <tsv>...] [--check]
        recomp audit <exe> <logs> [--markdown <file>] [--out <file>] [--kept <file>]
        recomp heap-audit <exe> <logs> [--markdown <file>] [--out <file>]
        recomp value-coverage <exe> <dir> [--out <file>] [--top N]

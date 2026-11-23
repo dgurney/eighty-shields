@@ -1,6 +1,0 @@
-# Test-only hand-written functions of jgl.dll, as ../overrides.toml has the
-# exe's: the overrides suite tests them like those of jgl/overrides.toml (same
-# keys), but they are built into the tester only. A function with a
-# hand-written override in jgl/overrides.toml has none, so with every function
-# of jgl.dll hand-written or dropped there are none. A name is no function's of
-# the exe too.

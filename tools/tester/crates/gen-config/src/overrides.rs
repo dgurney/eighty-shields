@@ -1,6 +1,6 @@
-//! civ3/overrides.toml and the tester's own: the hand-written
-//! functions and the recompiled ones they call, by name, with the function's
-//! entry and what the overrides suite needs to call it.
+//! civ3/overrides.toml and jgl/overrides.toml: the hand-written functions and
+//! the recompiled ones that tools know by name, with the function's entry and
+//! what the overrides suite needs to call it.
 //!
 //! An entry with `recompiled = true` is a recompiled function that tools know by
 //! name or that the tester's layer of the platform calls. A function that never returns (`noreturn = true`), hand-written
@@ -8,8 +8,7 @@
 //! Each hand-written function has a `level`, how far it is from a transcription
 //! of the original. [globals] names game globals, with their address (and the
 //! size of a table, for the tester), and [imports] names the Win32 functions
-//! that hand-written code calls through the import table, by DLL. [strays] is
-//! the report's.
+//! that hand-written code calls through the import table, by DLL.
 
 use crate::kept::Kept;
 use crate::registers;
@@ -47,11 +46,6 @@ impl Overrides {
     pub fn sorted(&self) -> impl Iterator<Item = &Override> {
         self.by_va.iter().map(|k| &self.items[*k as usize])
     }
-
-    /// No entries: the test-only overrides of a module that has none.
-    pub fn empty() -> Overrides {
-        Overrides { items: Vec::new(), index: HashMap::new(), by_va: Vec::new() }
-    }
 }
 
 /// The named globals and imports: their addresses, and for an import its IAT
@@ -76,21 +70,10 @@ pub fn game_toml(root: &Path) -> PathBuf {
     root.join("civ3").join("overrides.toml")
 }
 
-/// The test-only overrides (`TEST_TOML`).
-pub fn test_toml(root: &Path) -> PathBuf {
-    root.join("tools").join("tester").join("overrides").join("overrides.toml")
-}
-
 /// The overrides.toml of a module whose functions hand-written code replaces
 /// (civ3_recomp::module): civ3/overrides.toml, jgl/overrides.toml.
 pub fn module_toml(root: &Path, module: &civ3_recomp::module::Module) -> PathBuf {
     root.join(module.folder).join("overrides.toml")
-}
-
-/// A module's test-only overrides: the exe's (`test_toml`), and those of jgl.dll in
-/// a folder of its name beside them.
-pub fn test_toml_of(root: &Path, module: &civ3_recomp::module::Module) -> PathBuf {
-    if module.is_exe() { test_toml(root) } else { root.join("tools").join("tester").join("overrides").join(module.folder).join("overrides.toml") }
 }
 
 fn is_identifier(s: &str) -> bool {
@@ -283,69 +266,15 @@ pub fn names(path: &Path, img: &Image) -> Names {
     out
 }
 
-/// The named globals and imports of both overrides.toml files, and the entries
-/// of their hand-written functions.
+/// The named globals and imports of civ3/overrides.toml, and the entries of its
+/// functions.
 pub fn game_names(root: &Path, img: &Image) -> Names {
     module_names(root, &civ3_recomp::module::EXE, img)
 }
 
-/// game_names() of a module: its overrides.toml's and its test-only ones'.
+/// game_names() of a module, from its overrides.toml.
 pub fn module_names(root: &Path, module: &civ3_recomp::module::Module, img: &Image) -> Names {
-    let mut out = Names::default();
-    let mut sizes: OrdMap<String, i64> = OrdMap::default();
-    for path in [module_toml(root, module), test_toml_of(root, module)].into_iter().filter(|p| p.exists()) {
-        let n = names(&path, img);
-        for (name, a) in n.globals.iter() {
-            let size = n.sizes.get(name).copied().unwrap_or(4);
-            if !out.globals.contains(name) {
-                out.globals.insert(name.clone(), *a);
-                sizes.insert(name.clone(), size);
-            }
-            if (out.globals.get(name), sizes.get(name)) != (Some(a), Some(&size)) {
-                panic!("{}: global {name} has another address or size than in the other overrides.toml", path.display());
-            }
-        }
-        for (name, v) in n.imports.items {
-            out.imports.insert(name, v);
-        }
-        for (name, v) in n.entries.items {
-            out.entries.insert(name, v);
-        }
-    }
-    for (name, size) in sizes.items {
-        if size != 4 {
-            out.sizes.insert(name, size);
-        }
-    }
-    out
-}
-
-/// Refuses a test-only override of a function that civ3/overrides.toml lists:
-/// hand-written there, or named there with `recompiled = true`, whose name would
-/// then be both the lifted copy's and the test-only function's.
-pub fn check_test_only(root: &Path, game: &Overrides, test_only: &Overrides) {
-    check_test_only_of(root, &civ3_recomp::module::EXE, game, test_only);
-}
-
-/// check_test_only() of a module's overrides.toml and its test-only ones.
-pub fn check_test_only_of(root: &Path, module: &civ3_recomp::module::Module, game: &Overrides, test_only: &Overrides) {
-    for t in test_only.sorted() {
-        let Some(g) = game.get(t.entry) else { continue };
-        if t.recompiled {
-            continue;
-        }
-        let (tt, gt) = (test_toml_of(root, module), module_toml(root, module));
-        if g.recompiled {
-            panic!(
-                "{}: [{}] is [{}], a recompiled function that {} names; make it hand-written there instead",
-                tt.display(),
-                t.name,
-                g.name,
-                gt.display()
-            );
-        }
-        panic!("{}: [{}] is the hand-written game function [{}] too; remove its test-only override", tt.display(), t.name, g.name);
-    }
+    names(&module_toml(root, module), img)
 }
 
 /// Checks that the `keeps` of an override without its frame hold what later
@@ -510,22 +439,19 @@ pub fn frame_end(prog: &Program, func: &Function, ov: &Override, noreturn: &Hash
     4 + pops + if ov.dead_args { 4 * stack_args(&ov.args) } else { 0 }
 }
 
-/// The hand-written functions of `tables` that do not keep their whole frame,
-/// by entry, with the bytes of it that they keep (keeps_frame).
-pub fn frame_keeps(tables: &[&Overrides]) -> OrdMap<u32, Ranges> {
+/// The hand-written functions of `game` that do not keep their whole frame, by
+/// entry, with the bytes of it that they keep (keeps_frame).
+pub fn frame_keeps(game: &Overrides) -> OrdMap<u32, Ranges> {
     let mut out = OrdMap::default();
-    for t in tables {
-        for ov in t.items.iter().filter(|ov| !ov.recompiled && !ov.frame) {
-            out.insert(ov.entry, ov.keeps_frame.clone());
-        }
+    for ov in game.items.iter().filter(|ov| !ov.recompiled && !ov.frame) {
+        out.insert(ov.entry, ov.keeps_frame.clone());
     }
     out
 }
 
-/// generate's `by_entry`: both tables' overrides, the test-only ones' over the
-/// game's.
-pub fn by_entry<'a>(game: &'a Overrides, test_only: &'a Overrides) -> HashMap<u32, &'a Override> {
-    game.items.iter().chain(&test_only.items).map(|ov| (ov.entry, ov)).collect()
+/// generate's `by_entry`: the overrides by entry.
+pub fn by_entry(game: &Overrides) -> HashMap<u32, &Override> {
+    game.items.iter().map(|ov| (ov.entry, ov)).collect()
 }
 
 /// generate's `noreturn`.
@@ -550,11 +476,11 @@ pub struct FrameTables {
 /// function's copy keeps what later code reads of its frame (kept's
 /// `recompiled`, from the stack audit), nothing for one whose frames the runs
 /// never read, as a hand-written function keeps its `keeps`.
-pub fn frame_tables(prog: &Program, game: &Overrides, test_only: &Overrides, kept: &Kept) -> FrameTables {
-    let by_entry = by_entry(game, test_only);
+pub fn frame_tables(prog: &Program, game: &Overrides, kept: &Kept) -> FrameTables {
+    let by_entry = by_entry(game);
     let noreturn = noreturn_of(&by_entry);
     let mut keeps: OrdMap<u32, (i64, Ranges)> = OrdMap::default();
-    for (va, ranges) in frame_keeps(&[game, test_only]).items {
+    for (va, ranges) in frame_keeps(game).items {
         let func = prog.function(va).unwrap_or_else(|| panic!("{va:08x} is no function"));
         keeps.insert(va, (frame_end(prog, func, by_entry[&va], &noreturn), ranges));
     }
@@ -581,11 +507,6 @@ pub fn frame_tables(prog: &Program, game: &Overrides, test_only: &Overrides, kep
             read.insert(ov.entry, k.frame.clone());
         }
     }
-    // The game has no hand-written version of a test-only override: what the runs
-    // read of its frames is its original's.
-    for ov in test_only.items.iter().filter(|ov| !ov.recompiled) {
-        read.insert(ov.entry, kept.recompiled.get(&ov.entry).cloned().unwrap_or_default());
-    }
     FrameTables { keeps, read }
 }
 
@@ -605,13 +526,5 @@ mod tests {
         let entry = KeptEntry { frame: vec![(-8, 8)], registers: Vec::new() };
         let kept = Kept { hand_written: HashMap::from([("f".to_owned(), entry)]), recompiled: HashMap::new() };
         check_keeps(Path::new("t.toml"), &t.items[0], &kept);
-    }
-
-    #[test]
-    #[should_panic(expected = "is the hand-written game function [g] too")]
-    fn test_only_of_a_hand_written_function() {
-        let game = table("[g]\naddress = 0x1000\nlevel = \"readable\"\n");
-        let test_only = table("[t]\naddress = 0x1000\nlevel = \"readable\"\n");
-        check_test_only(Path::new("."), &game, &test_only);
     }
 }

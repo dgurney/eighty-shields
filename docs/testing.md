@@ -253,13 +253,13 @@ so take the machine's lock.
   runs"). The file is sealed, and git merges it entry by entry ("Generated data
   files" above); `--check` checks the seal and lists the sessions it is stale for
   without running the audit.
-- **Areas' issues:** `tools/tests/areas-issues.sh` checks the subsystems' `done`
-  and `rest` in `tools/tester/data/areas.toml`, and jgl.dll's parts' in
-  `tools/tester/data/jgl-areas.toml`, against `recomp report --check`
-  and the issues' states on GitHub. It needs `gh` and the network, so ctest runs
-  only the first half (the script's header).
+- **No recompiled function in the game's build:** `recomp report <exe> --check`
+  (ctest's `report_check` and `report_check_jgl`) fails on each function of the
+  module that the build with overrides would compile from its original, and on a
+  dropped function that data holds without a waiver in
+  `tools/tester/data/areas.toml` (`jgl-areas.toml` for jgl.dll).
 - **One name per address:** `recomp names <exe>` (ctest's `names_unique`, and the
-  tester at its start) checks that the test-only overrides.toml, the generators'
+  tester at its start) checks that the generators'
   tables of the game's functions (`(0x00443300, "game_building_kinds")`) and the
   hand-written code's named constants of an address name it as overrides.toml
   does, and that no name is two addresses' there or in the metadata

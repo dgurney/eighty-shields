@@ -18,7 +18,8 @@ pub type Guests = HashMap<String, Snip>;
 /// keys are its own types in `ext`, so that core needs no field for them.
 #[derive(Default)]
 pub struct Ctx {
-    /// The hand-written function under test ("" for a test-only one).
+    /// The hand-written function under test ("" for a test of none, as the
+    /// dedicated tests' and the tester's own unit tests).
     pub function: String,
     /// "negative-kinds": the kinds of the inputs real games pass negative
     /// values to this function.

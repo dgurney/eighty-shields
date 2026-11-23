@@ -481,16 +481,23 @@ endif()
 # rc::f2xm1's pow stays pow, which Clang otherwise turns into exp2 and another
 # result. Not the HLE's: its pixel loops have no use for either.
 set(CIV3_GAME_FLAGS -fwrapv -fno-builtin-pow)
-function(recompiled_library name)
+function(generated_library name)
 	add_library(${name} OBJECT ${ARGN})
 	target_include_directories(${name} PRIVATE runtime/include ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
 	target_compile_options(${name} PRIVATE -w ${CIV3_GENERATED_OPT} -fno-strict-aliasing ${CIV3_GAME_FLAGS})
 endfunction()
-recompiled_library(recompiled ${CIV3_GENERATED_SOURCES} ${JGL_GENERATED_SOURCES})
+# The generated code in three parts (tools/tester/crates/recomp/src/emit.rs):
+# what a build with the overrides and one without compile alike (the import
+# thunks; with the overrides off and one build, every function); the build's
+# module (its table of functions, and with the overrides the names of the
+# hand-written functions and the dropped libraries' traps); and the recompiled
+# originals with their table, which the build without overrides runs in their
+# place.
+generated_library(generated_shared ${CIV3_GENERATED_SOURCES} ${JGL_GENERATED_SOURCES})
 # Compiled only for an executable that takes them.
-recompiled_library(recompiled_with EXCLUDE_FROM_ALL ${CIV3_WITH_SOURCES} ${JGL_WITH_SOURCES})
+generated_library(generated_module EXCLUDE_FROM_ALL ${CIV3_WITH_SOURCES} ${JGL_WITH_SOURCES})
 if(CIV3_WITHOUT_SOURCES)
-	recompiled_library(recompiled_without EXCLUDE_FROM_ALL ${CIV3_WITHOUT_SOURCES} ${JGL_WITHOUT_SOURCES})
+	generated_library(generated_originals EXCLUDE_FROM_ALL ${CIV3_WITHOUT_SOURCES} ${JGL_WITHOUT_SOURCES})
 endif()
 
 add_library(rcruntime STATIC
@@ -549,7 +556,7 @@ function(game_executable name)
 		# The application manifest: UTF-8 narrow strings (src/win32/civ3remaster.manifest).
 		target_sources(${name} PRIVATE src/win32/civ3remaster.manifest)
 	endif()
-	target_link_libraries(${name} PRIVATE recompiled hle rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
+	target_link_libraries(${name} PRIVATE generated_shared hle rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
 	target_include_directories(${name} PRIVATE ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
 	target_compile_options(${name} PRIVATE ${CIV3_WARNINGS})
 	# Exported symbols give trap backtraces the generated function names.
@@ -557,15 +564,15 @@ function(game_executable name)
 endfunction()
 game_executable(Civ3Remaster)
 if(CIV3_OVERRIDES OR civ3_one_build)
-	target_link_libraries(Civ3Remaster PRIVATE recompiled_with)
+	target_link_libraries(Civ3Remaster PRIVATE generated_module)
 else()
-	target_link_libraries(Civ3Remaster PRIVATE recompiled_without)
+	target_link_libraries(Civ3Remaster PRIVATE generated_originals)
 endif()
 # The golden master's other half beside the game, sharing its objects: not
 # built unless asked for by name (tools/tester/crates/golden).
 if(CIV3_OVERRIDES AND NOT civ3_one_build)
 	game_executable(Civ3RemasterWithout EXCLUDE_FROM_ALL)
-	target_link_libraries(Civ3RemasterWithout PRIVATE recompiled_without)
+	target_link_libraries(Civ3RemasterWithout PRIVATE generated_originals)
 endif()
 # Hand-written game code. It builds against rc/guest.h only, as it also runs
 # in the recompiler's tester (civ3/include/civ3/override.h), and the
@@ -625,8 +632,8 @@ endif()
 # the tests that link the runtime.
 if(CIV3_STACK_AUDIT)
 	target_compile_definitions(rcruntime PUBLIC RC_STACK_AUDIT)
-	target_compile_definitions(recompiled PRIVATE RC_STACK_AUDIT)
-	target_compile_definitions(recompiled_with PRIVATE RC_STACK_AUDIT)
+	target_compile_definitions(generated_shared PRIVATE RC_STACK_AUDIT)
+	target_compile_definitions(generated_module PRIVATE RC_STACK_AUDIT)
 	if(CIV3_OVERRIDES)
 		target_compile_definitions(handwritten PRIVATE RC_STACK_AUDIT)
 		target_compile_definitions(handwritten_jgl PRIVATE RC_STACK_AUDIT)
@@ -688,11 +695,12 @@ if(IOS)
 	return()
 endif()
 enable_testing()
-# A subsystem that tools/tester/data/areas.toml calls done has no recompiled
-# function left that something reaches (recomp report --check, #330), nor
-# does a part of jgl.dll that tools/tester/data/jgl-areas.toml calls done.
-add_test(NAME areas_done COMMAND "${RECOMP}" report "${CIV3_EXE}" --check)
-add_test(NAME areas_done_jgl COMMAND "${RECOMP}" report "${CIV3_JGL}" --check)
+# The build with overrides compiles no recompiled function of either module,
+# the dropped libraries' functions that data holds are waived, and the
+# hand-written code's declarations, needed_by and proven waits bear out
+# overrides.toml (recomp report --check).
+add_test(NAME report_check COMMAND "${RECOMP}" report "${CIV3_EXE}" --check)
+add_test(NAME report_check_jgl COMMAND "${RECOMP}" report "${CIV3_JGL}" --check)
 # The tester's limits and narrowed inputs cite the game's code that bounds them,
 # or are the baseline's from before the check (recomp evidence, #391), and its
 # reached marks the code that reaches their values (#393).

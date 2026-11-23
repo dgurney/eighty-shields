@@ -168,7 +168,7 @@ uint32_t find_key(rc::Cpu& c, uint32_t file, uint32_t section, uint32_t key, uin
 } // namespace
 
 // profile_int(section, key, default, path) (0x00427b00): the number after
-// the key's " = ", as sscanf's " = %d" (str_ini_int_format) reads it into a
+// the key's " = ", as sscanf's " = %d" (0x0068421c) reads it into a
 // local of the original's frame, or `default` where the key is not found.
 // Where sscanf reads no number the original returns what the local held
 // before, which the stack decides; the rewrite returns `default` there, as

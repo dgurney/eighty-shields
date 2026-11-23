@@ -1,5 +1,0 @@
-# Test-only hand-written functions: the overrides suite tests them like those
-# of civ3/overrides.toml (same keys), but they are built into the tester only
-# (tools/tester/README.md, "Test-only overrides"). A function with a
-# hand-written game override has none, so with every game function
-# hand-written or dropped there are none.

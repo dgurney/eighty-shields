@@ -313,13 +313,14 @@ address: `CIV3_HAND_WRITTEN(_flsbuf)` declares it, and `civ3::call(c, civ3__flsb
 {args})` pushes the arguments and a return address as the original's `call` does,
 calls it, and pops the arguments again. It calls no recompiled function, as the build
 with overrides compiles none. `recompiled = true` in `overrides.toml` names a
-recompiled function that tools know by name (the audits' string functions and heap
-functions, the tester's copies of the float conversions and its stubs of the C
-runtime's) or that the tester's layer of the platform calls (`_CxxThrowException` and
-`_amsg_exit`, "Exceptions"): the builds that compile it give its body the name `civ3_<name>`, which the dispatch table
-uses too, and `CIV3_RECOMPILED(name)` declares it. The recompiler refuses a
-recompiled function that reads or returns flags, or does not always return
-to its caller.
+function that the build with overrides leaves out but tools know by name (the audits'
+string functions and heap functions, the tester's copies of the float conversions and
+its stubs of the C runtime's): the builds that compile it give its body the name
+`civ3_<name>`, which the dispatch table uses too, and in the tester its stub takes that
+name, which the tester's layer of the platform calls for `_CxxThrowException` and
+`_amsg_exit` ("Exceptions"; `tools/tester/platform/process.cpp` declares the two). The
+recompiler refuses a recompiled function that reads or returns flags, or does not always
+return to its caller.
 
 A call returns to its C++ caller, never to the return address, so
 the address only matters as what the call leaves on the stack. What a
@@ -354,7 +355,7 @@ bytes overlap: one thing has one name. A global whose parts are named too
 says so (`container = true`), and a second name for the same bytes, a vtable
 or string the linker folded, names the first and why (`alias = { of, why }`).
 A function and a global have names of their own, and so do the checkout's
-other names of an address: the test-only overrides.toml, the tester's tables
+other names of an address: the tester's tables
 of the game's functions and the hand-written code's constants of an address
 take overrides.toml's name of it, and no name is two addresses' (`recomp
 names`, a ctest test, and the tester at its start: `crates/recomp/src/unique.rs`).
@@ -377,7 +378,8 @@ does.
 `slot` of the vtable `self` starts with.
 
 Win32 imports are called the same way, through the import table, as the
-original's `call [import]` is: `[imports]` lists them by DLL, the
+original's `call [import]` is: `[imports]` lists those that hand-written code and
+the tester's layer of the platform (`tools/tester/platform/`) call, by DLL, the
 recompiler finds each one's IAT slot in the exe's import table
 (`civ3::imports::<name>`; one that is missing is an error), and `civ3::call_import(c, civ3::imports::LeaveCriticalSection, {lock})`
 calls what the slot holds, the HLE's implementation in the game. The
@@ -398,9 +400,7 @@ its place depends on the depths of the calls before. Those that stand for
 game code whose frame a read that matters finds (none today) would also log
 the esp they are called with and the callee-saved registers that the game
 code saves in its frame, so that a call of one at another depth fails too
-(`tools/tester/README.md`, `overrides`). Functions that use
-parts of the mechanism that no hand-written game function uses would have
-test-only overrides there, built into the tester only; there are none.
+(`tools/tester/README.md`, `overrides`).
 
 The recompiler refuses (with an error) an override that a function which
 only reads and writes the `Cpu` at its entry and return cannot implement:
@@ -539,12 +539,11 @@ recompiler (`tools/tester/crates/recomp/src/libraries.rs`):
   drops the library, and the builds that compile it keep what it calls (the build
   without overrides all of the library, the shadow check's build what the originals
   call);
-- has `recomp report --check` fail on a function it leaves out that reached
-  recompiled code calls or takes, or that a data slot holds, unless the library's
-  `waivers` in `areas.toml` give the reason nothing reaches it: by its address (`at`),
-  or, for one that only data holds, by the runs of data that hold every slot of it
-  (`held`, as the exception funclets' waiver gives the `FuncInfo` records' unwind
-  maps). A waiver that waives nothing fails too;
+- has `recomp report --check` fail on a function it leaves out that a data slot
+  holds, unless the library's `waivers` in `areas.toml` give the reason nothing reaches
+  it: by its address (`at`), or by the runs of data that hold every slot of it (`held`,
+  as the exception funclets' waiver gives the `FuncInfo` records' unwind maps). A
+  waiver that waives nothing fails too;
 - writes the library's `output` in `areas.toml`, what its original code writes that
   the game doesn't need, to the module's descriptor (`rc::ModuleDesc::unhashed`),
   with hand-written code or without. The golden master's state hash takes those bytes
@@ -919,7 +918,7 @@ are reads of memory that nothing set), and it is allowed only on these terms:
   which only `Proven` can make (`platform::timer::Spin`, `platform/timer.h`), and
   `platform::timer::wait_until` takes one. A function without a proven wait has no
   token, and its call does not compile. `recomp report --check` (ctest's
-  `areas_done`) fails where `civ3/` names a token other than once, or outside the file
+  `report_check`) fails where `civ3/` names a token other than once, or outside the file
   that defines its function, where a statement names `wait_until` without a token, and
   where anything names `Spin`. The check is of files, not of the function's body:
   finding a native function's body in its file would need a parse of C++ that could
@@ -1195,21 +1194,17 @@ call graph:
 
 ```sh
 tools/tests/recomp.sh report game_gog/Conquests/Civ3Conquests.exe \
-    [--frontier N] [--list N|all] [--out out.bin] [--functions out.tsv] \
-    [--coverage <session>.tsv ...] [--check]
+    [--out out.bin] [--functions out.tsv] [--coverage <session>.tsv ...] [--check]
 ```
 
-It counts functions and instruction bytes by level (and
-recompiled, which no function of the build with overrides is) and by area, and lists the
-frontier, empty for the same reason: the recompiled functions whose
-direct callees are all hand-written, the largest first, marking those with
-indirect calls, whose callees are not known (`--out` has all of them; `recomp dump` prints it).
-Import thunks are not counted, nor the strays of `overrides.toml` (a hand-written
-function's `stray`, and `[strays]` for the others): places inside a function that the
-scan for code pointers takes for entries from data that holds no pointer. Nothing calls a
-stray, so the build with overrides compiles none of a hand-written function's, as it
-compiles none of its original; the builds that compile the originals keep them. Code
-that two functions share counts in both. The areas (`tools/tester/data/areas.toml`):
+It counts functions and instruction bytes by level (and recompiled, which no function
+of the build with overrides is) and by area (`--out` has the report's data; `recomp
+dump` prints it). Import thunks are not counted, nor the strays of a hand-written
+function (its `stray` in `overrides.toml`): places inside it that the scan for code
+pointers takes for entries from data that holds no pointer. Nothing calls a stray, so
+the build with overrides compiles none of a hand-written function's, as it compiles
+none of its original; the builds that compile the originals keep them. Code that two
+functions share counts in both. The areas (`tools/tester/data/areas.toml`):
 
 - **the C runtime**: its run of code, from operator delete to the import thunks after
   it, which `areas.toml` also gives a dropped library (`libraries.crt`), listed apart;
@@ -1250,31 +1245,12 @@ funclets go with their function. The rest is "shared" where every path to it goe
 some subsystem's code, if through no one subsystem's seeds (a helper that two subsystems
 call), and in "none" otherwise: code that something outside the subsystems reaches.
 The rows add up to the two areas' rows; with `--coverage` the report also gives what the sessions reach of each
-subsystem, and the frontier gives each function's subsystem.
+subsystem.
 
-Under each subsystem's row, and under "shared" and "none", the report counts the
-recompiled functions that are not funclets, which a done row may not reach, and
-lists the largest (`--list N`, 10 by default, or `--list all`), marked:
-
-- **unreached**: nothing reaches it in the hand-written build. The walk starts at the
-  entry point, the exports, the functions whose addresses data holds, and the
-  `recompiled = true` entries that the sources of `civ3/` name (`CIV3_RECOMPILED(name)`,
-  `entries::name`, `civ3_name`), and follows the calls, tail jumps and taken addresses of
-  recompiled functions. It stops at a hand-written function, whose original code no
-  longer runs. It cannot see a call by an address that hand-written code computes,
-  so such a callee would be marked wrongly. The build with overrides compiles such a
-  function until `areas.toml` drops it (an `unreachable` entry or a library's code), as
-  such a call would need it;
-- **hand**: it is reached, and every function that calls it or takes its address is
-  hand-written: the rewrite of its callers stopped at it;
-- **data**: it is reached, and only data holds it: vtable slots and tables of functions.
-
-A line after the subsystems totals the unreached functions everywhere, by area.
 `--functions <file>` writes every function, a line each: its address, name, bytes,
-state (its level, `recompiled`, `recompiled-entry` for a `recompiled = true` entry,
-`dropped`, `trap`, `thunk` or `stray`), the function of a funclet, its area,
-subsystem and whether a recompiled one is reached, and its callers, the functions that
-take its address, the data slots that hold it and its callees.
+state (its level, `recompiled`, `dropped`, `trap`, `thunk` or `stray`), the function of
+a funclet, its area, subsystem, and its callers, the functions that take its address,
+the data slots that hold it and its callees.
 
 jgl.dll has a report of its own (`recomp report game_gog/Conquests/jgl.dll`), from its
 areas file `tools/tester/data/jgl-areas.toml` and the hand-written code of `jgl/`
@@ -1286,17 +1262,14 @@ entry, a funclet included, and every function is in one part, so there are no sh
 none rows. `--coverage` counts what the sessions run of it from the same `.tsv` files,
 which count every module's calls.
 
-An area's issue closing is a claim that the report tests. Each subsystem in
-`areas.toml`, and the `[shared]` and `[none]` tables for those rows, has either
-`done = true` or `rest`, the open issues that list what is left of it; the row shows
-them (`(#108; rest #331, #341)`, `(#282, done)`). `recomp report --check`, which ctest
-runs for both modules (`areas_done`, `areas_done_jgl`), fails on each reached function of a done row and prints the
-`rest` issues; `tools/tests/areas-issues.sh` runs it and also fails if one of those
-issues is closed, which needs `gh` and the network, so only it does.
+`recomp report --check`, which ctest runs for both modules (`report_check`,
+`report_check_jgl`), fails on every recompiled function, naming each, as the build with
+overrides compiles none: a function that is neither hand-written nor dropped would be
+compiled from its original. It also fails on a dropped function or trap that data holds
+without a waiver, and on a needless waiver ("Dropped libraries").
 
 Intel's CPU-info library and the GameSpy SDK are dropped rather than rewritten (#86,
-#87, "Dropped libraries"): the report lists them apart, out of the totals, and as
-dropped once their entries are all hand-written or unreachable. A library is what its
+#87, "Dropped libraries"): the report lists them apart, out of the totals. A library is what its
 entries reach by calls, tail jumps and the code addresses it takes, or the code
 `areas.toml` gives it, and the report counts the functions of it that code
 outside it calls past them: entries that `areas.toml` lacks, or library code that
@@ -1310,16 +1283,11 @@ read and how many instructions read them in the end, by how (`--out` has the
 instructions).
 
 The report also gives the platform boundary (#149): each import of the exe, by DLL and
-name, with the recompiled functions that call it in the hand-written build (none, as it
-compiles none: through its IAT slot, by a call, a tail jump or a load of the slot into a
-register, or through an import thunk) and the files of `civ3/` whose hand-written code calls it
-through its slot (`civ3::imports::<name>`, which `civ3::call_import` and
-`civ3::import_at` take, and which a few functions read to call it themselves), and apart
-the imports that nothing calls there, which the HLE keeps only for
-`-DCIV3_OVERRIDES=OFF` and jgl.dll. The text names the first callers of each, and
-`--out` all of them; with `--coverage` it also gives the calls the sessions make of each
-import's recompiled callers. It is what tells how far the HLE can be stripped. The
-hand-written column is read from the source.
+name, with the files of `civ3/` whose hand-written code calls it through its slot
+(`civ3::imports::<name>`, which `civ3::call_import` and `civ3::import_at` take, and
+which a few functions read to call it themselves), and apart the imports that it does
+not call, which the HLE keeps for `-DCIV3_OVERRIDES=OFF` and jgl.dll. It is what tells
+how far the HLE can be stripped. The callers are read from the source.
 
 ### Callers' reads of scratch registers
 
@@ -1751,8 +1719,7 @@ calls: none decides game state.
   `tools/tests/coverage.sh <build> <out>` does that and runs the progress
   report of each module with them (`--coverage`, "Toward readable source"), which sums up
   what the sessions run: functions and instruction bytes reached by area and
-  by session (with what no other session reaches), how much of the frontier
-  (empty, as nothing is recompiled) they run, and the hand-written
+  by session (with what no other session reaches), and the hand-written
   functions that no session reaches, which the golden master doesn't check.
   The `overrides` suite tests those all the same.
 - The shadow check: a build configured with `-DCIV3_SHADOW=ON` (Linux and

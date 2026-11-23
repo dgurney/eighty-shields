@@ -109,10 +109,9 @@ every step, as OpenRCT2 did:
    behind (#330). A class's issue lists its constructor, destructors, static
    initialiser and `atexit` destructor by address, found from the code that
    installs its vtable, as the report's dominance leaves them in "shared" or
-   "none". An area's issue closes by setting
-   its subsystem's `done = true` in `areas.toml`, which `recomp report --check`
-   tests, or by pointing its `rest` at the open issues that hold what is left
-   (`docs/ARCHITECTURE.md`, "Levels of hand-written code").
+   "none". `recomp report --check` fails on any function that the build with
+   overrides would compile from its original (`docs/ARCHITECTURE.md`, "Levels of
+   hand-written code").
 
 The C runtime is the exception to growing outwards. Most of it is plumbing
 that a program without the original's code doesn't have (startup, exit and

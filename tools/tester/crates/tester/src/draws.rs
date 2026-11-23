@@ -277,39 +277,33 @@ struct Group {
 }
 
 /// The module's test groups, as generate.rs's `module_tests` makes them: its hand-written
-/// functions' and its test-only ones', but those that a dedicated test covers or that
-/// have no tests.
+/// functions', but those that a dedicated test covers or that have no tests.
 fn groups(root: &Path, module: &Module, reg: &Registry, names: &HashMap<String, u32>) -> Vec<Group> {
     let mut out = Vec::new();
-    for path in [ov_toml::module_toml(root, module), ov_toml::test_toml_of(root, module)] {
-        if !path.exists() {
+    for ov in ov_toml::load(&ov_toml::module_toml(root, module)).sorted() {
+        if ov.recompiled || !ov.test.is_empty() || ov.dropped || !ov.untested.is_empty() {
             continue;
         }
-        for ov in ov_toml::load(&path).sorted() {
-            if ov.recompiled || !ov.test.is_empty() || ov.dropped || !ov.untested.is_empty() {
-                continue;
-            }
-            let bases: HashSet<&str> = ov
-                .args
-                .iter()
-                .map(|a| a.rsplit_once('=').map_or(a.as_str(), |(_, k)| k))
-                .chain(ov.globals.iter().map(|(_, k)| k.as_str()))
-                .chain(ov.thread.iter().map(|(_, k)| k.as_str()))
-                .map(|k| k.split_once(':').map_or(k, |(b, _)| b))
-                .collect();
-            let (table, tiles, slots) = copied_methods(reg, &|b| bases.contains(b));
-            let mut methods: Vec<u32> = table
-                .iter()
-                .chain(&tiles)
-                .copied()
-                .chain(slots.iter().filter(|s| s.2).flat_map(|s| s.1.iter().copied()))
-                .filter_map(|n| names.get(n).copied())
-                .filter(|e| *e != ov.entry)
-                .collect();
-            methods.sort_unstable();
-            methods.dedup();
-            out.push(Group { name: ov.name.clone(), entry: ov.entry, methods });
-        }
+        let bases: HashSet<&str> = ov
+            .args
+            .iter()
+            .map(|a| a.rsplit_once('=').map_or(a.as_str(), |(_, k)| k))
+            .chain(ov.globals.iter().map(|(_, k)| k.as_str()))
+            .chain(ov.thread.iter().map(|(_, k)| k.as_str()))
+            .map(|k| k.split_once(':').map_or(k, |(b, _)| b))
+            .collect();
+        let (table, tiles, slots) = copied_methods(reg, &|b| bases.contains(b));
+        let mut methods: Vec<u32> = table
+            .iter()
+            .chain(&tiles)
+            .copied()
+            .chain(slots.iter().filter(|s| s.2).flat_map(|s| s.1.iter().copied()))
+            .filter_map(|n| names.get(n).copied())
+            .filter(|e| *e != ov.entry)
+            .collect();
+        methods.sort_unstable();
+        methods.dedup();
+        out.push(Group { name: ov.name.clone(), entry: ov.entry, methods });
     }
     out
 }
@@ -331,11 +325,7 @@ pub struct Finding {
 /// The findings of one module, of every stub whose function's original reaches a draw.
 fn module_findings(root: &Path, module: &Module, prog: &Program, tables: &Tables, reg: &Registry, without: &[String]) -> Vec<Finding> {
     let mut names: HashMap<String, u32> = HashMap::new();
-    for path in [ov_toml::module_toml(root, module), ov_toml::test_toml_of(root, module)] {
-        if path.exists() {
-            names.extend(ov_toml::load(&path).sorted().map(|ov| (ov.name.clone(), ov.entry)));
-        }
-    }
+    names.extend(ov_toml::load(&ov_toml::module_toml(root, module)).sorted().map(|ov| (ov.name.clone(), ov.entry)));
     let without: HashSet<u32> = without
         .iter()
         .filter_map(|n| names.get(n).copied().or_else(|| u32::from_str_radix(n.trim_start_matches("0x"), 16).ok()))
@@ -427,11 +417,7 @@ pub fn findings(root: &Path, game: &str, modules: Vec<civ3_gen_core::registry::M
         let prog = crate::pool(8).install(|| discover(game, exe)).map_err(|e| e.0)?;
         out.extend(module_findings(root, module, &prog, &tables, &reg, without));
         names.extend(prog.names.iter().map(|(a, n)| (*a, n.clone())));
-        for path in [ov_toml::module_toml(root, module), ov_toml::test_toml_of(root, module)] {
-            if path.exists() {
-                names.extend(ov_toml::load(&path).sorted().map(|ov| (ov.entry, ov.name.clone())));
-            }
-        }
+        names.extend(ov_toml::load(&ov_toml::module_toml(root, module)).sorted().map(|ov| (ov.entry, ov.name.clone())));
     }
     Ok((out, names))
 }

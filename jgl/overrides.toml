@@ -70,6 +70,12 @@ font_vtable = { address = 0x100688ac, size = 0x14 }
 font_object_vtable = { address = 0x100688c0, size = 4 }
 font_base_vtable = { address = 0x100688c4, size = 0x18 }
 
+# The Win32 functions that hand-written code and the tester's layer of the
+# platform call, and those that code calls through the exe's names: an import
+# that both modules' tables list is one stub in the tester's tests of either
+# module (civ3/overrides.toml's [imports] says why), so IntersectRect,
+# MessageBoxA, QueryPerformanceCounter, InitializeCriticalSection and
+# DeleteCriticalSection are here for civ3::imports.
 [imports]
 user32 = [
 	"IntersectRect",
@@ -113,9 +119,6 @@ kernel32 = [
 	"FormatMessageA",
 	# The tester's platform::module::game (tools/tester/platform/jgl_module.cpp).
 	"GetModuleHandleA",
-	# The font's load (0x1003c3e0), which the tester's platform::file
-	# (tools/tester/platform/file.cpp, current_directory) agrees with.
-	"GetCurrentDirectoryA",
 ]
 gdi32 = [
 	# The tester's definitions of the platform's present, palettes and text

@@ -79,7 +79,7 @@ void map_message_show(rc::Cpu& c, MapMessage self, int32_t x, int32_t y, gaddr<c
 				const auto condition = static_cast<int32_t>(call_at(c, line_depth, civ3_script_line_condition, {cursor}));
 				if (condition == -1) break;
 				if (condition == time_condition) {
-					// sscanf's "%d\n" (str_decimal_line): the seconds, or the
+					// sscanf's "%d\n" (0x00685f24): the seconds, or the
 					// time as it was where the line has no number. The
 					// newline's white space decides nothing after it.
 					civ3::crt::scan::Text text{c, rc::rd32(c.mem, cursor)};

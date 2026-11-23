@@ -209,16 +209,13 @@ pub fn crt_functions() -> &'static HashSet<String> {
     })
 }
 
-// `CIV3_(?!RECOMPILED)[A-Z_]+\(\s*([A-Za-z_0-9]+)`, every match.
+// `CIV3_[A-Z_]+\(\s*([A-Za-z_0-9]+)`, every match.
 fn crt_names(text: &[u8], out: &mut HashSet<String>) {
     let mut at = 0;
     while let Some(p) = text[at..].windows(5).position(|w| w == b"CIV3_") {
         let start = at + p;
         at = start + 1;
         let mut k = start + 5;
-        if text[k..].starts_with(b"RECOMPILED") {
-            continue;
-        }
         let word = k;
         while text.get(k).is_some_and(|c| c.is_ascii_uppercase() || *c == b'_') {
             k += 1;

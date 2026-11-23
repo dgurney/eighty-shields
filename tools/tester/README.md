@@ -1427,13 +1427,6 @@ the checkout's `game_gog/` and the saves in its root), each content once. Each m
 A file a test's driver reads whole (a link in the build directory to the install's file, when it is large) is part of the
 state on both sides.
 
-### Test-only overrides
-
-The test-only overrides of `tools/tester/overrides/overrides.toml`, with sources beside it, and of
-`tools/tester/overrides/jgl/` for jgl.dll, are tested the same way but built into the tester only. There are none, as
-every game function is hand-written or dropped, and a function with a hand-written game override has no test-only one
-(the suite refuses one in both lists). A jgl.dll one's name would be no exe function's.
-
 ## Unit tests
 
 ```sh

@@ -58,7 +58,7 @@ as GitHub issues (`gh issue list`), not notes in docs.
   game state or files; the game's build has no recompiled runtime to fall back on. Each
   hand-written C runtime function (`civ3/crt/`, `jgl/crt.cpp`) names `needed_by` (the
   platform reason or hand-written callers), checked against code and the call graph by
-  `recomp report` (ctest's `areas_done` and `areas_done_jgl`).
+  `recomp report` (ctest's `report_check` and `report_check_jgl`).
 - **No JSON in the tooling:** no JSON files, `json` imports, JSON crates, or JSON
   libraries. Only tool-mandated configs are allowed (`.vscode/`, `CMakePresets.json`,
   `vcpkg.json`, `.claude/settings.json`, and `.codex/hooks.json`), with no exceptions;
@@ -219,7 +219,7 @@ Run on demand or to generate test data:
 | What do sessions run, and which overrides do they miss? | `tools/tests/coverage.sh <build> <out>` | `docs/ARCHITECTURE.md`, "Testing aids" |
 | What reads dead stack, scratch regs, or unset heap, and does it matter? | `tools/tests/tool.sh golden audit`, `tools/tests/stack-poison.sh`, `tools/tests/stack-bisect.sh` | `docs/re/stack.md`, `docs/re/heap.md` |
 | What original frame bytes does an override keep (`kept.toml`)? | `tools/tests/kept.sh`; seal/staleness without a run: `tools/tests/kept.sh --check` | `docs/re/stack.md`, "The runs" |
-| Do `areas.toml`'s and `jgl-areas.toml`'s `done`/`rest` match code and issues? | `tools/tests/areas-issues.sh` | "Tools" below |
+| Does the game's build compile no recompiled function, with every dropped function that data holds waived? | `tools/tests/recomp.sh report <exe> --check` (ctest's `report_check` and `report_check_jgl`) | `docs/ARCHITECTURE.md`, "Levels of hand-written code" |
 | Which stubs skip RNG draws seen by later draws? | `civ3-tester draws` | `tools/tester/README.md`, "Stubs, callbacks and the call log" |
 | Is every address/name mapping 1-to-1? | `recomp names <exe>` (ctest's `names_unique`) | `docs/testing.md`, "The instruments" |
 | How fast does a build play, and does it play the same game? | `tools/tests/bench.sh <build> [session ...]` | Script header |
@@ -251,9 +251,6 @@ Run on demand or to generate test data:
   written and merged only by their generators, never by hand. The gate checks seals
   (`recomp sealed`), and git merges branches with the generators once
   `tools/hooks/install.sh` has run (`docs/testing.md`, "Generated data files").
-- **Closing an area's issue:** set its subsystem's `done` or `rest` in
-  `tools/tester/data/areas.toml` (`jgl-areas.toml` for `jgl.dll`), then run
-  `tools/tests/areas-issues.sh` (checks `recomp report --check` and GitHub issue states).
 
 ### Testing on Boat (only when explicitly requested)
 

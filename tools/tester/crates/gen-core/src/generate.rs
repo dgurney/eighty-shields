@@ -126,7 +126,6 @@ pub struct Gen<'a> {
     pub prog: &'a Program,
     pub root: PathBuf,
     pub game: Overrides,
-    pub test_only: Overrides,
     pub kept: Kept,
     pub reads: registers::Analysis<'a>,
     pub read_sites: HashMap<i64, Vec<(i64, bool)>>,
@@ -154,9 +153,8 @@ pub struct Gen<'a> {
     recompiled: HashMap<u32, String>,
     entry_names: HashMap<u32, String>,
     entry_constants: HashMap<u32, Vec<i64>>,
-    /// The module's overrides.toml and its test-only overrides.
+    /// The module's overrides.toml.
     toml_path: PathBuf,
-    test_toml_path: PathBuf,
     /// The bytes of each named global and import slot, by its game address.
     named_places: Arc<HashMap<i64, i64>>,
     all_names: Arc<HashMap<String, i64>>,
@@ -665,17 +663,15 @@ pub fn sides_possible(pattern: &str) -> bool {
 /// `matching`: the functions of `g`'s module whose tests `pattern` (--filter) can pick.
 fn matching(g: &Gen, pattern: &Regex) -> HashSet<String> {
     let mut out = HashSet::new();
-    for t in [&g.game, &g.test_only] {
-        for ov in t.sorted().filter(|ov| !ov.recompiled && ov.test.is_empty() && !ov.dropped && ov.untested.is_empty()) {
-            let at_precision = |who: String, bits: i64| {
-                let suffix = if ov.precision.len() > 1 { format!(" at {bits}-bit precision") } else { String::new() };
-                format!("{who} against {}:{:08x}{suffix}", g.exe(), ov.entry)
-            };
-            let hit = pattern.search(&format!("override {}", ov.name))
-                || ov.precision.iter().any(|b| pattern.search(&at_precision(g.cxx(&ov.name), *b)) || pattern.search(&at_precision("recompiled".to_owned(), *b)));
-            if hit {
-                out.insert(ov.name.clone());
-            }
+    for ov in g.game.sorted().filter(|ov| !ov.recompiled && ov.test.is_empty() && !ov.dropped && ov.untested.is_empty()) {
+        let at_precision = |who: String, bits: i64| {
+            let suffix = if ov.precision.len() > 1 { format!(" at {bits}-bit precision") } else { String::new() };
+            format!("{who} against {}:{:08x}{suffix}", g.exe(), ov.entry)
+        };
+        let hit = pattern.search(&format!("override {}", ov.name))
+            || ov.precision.iter().any(|b| pattern.search(&at_precision(g.cxx(&ov.name), *b)) || pattern.search(&at_precision("recompiled".to_owned(), *b)));
+        if hit {
+            out.insert(ov.name.clone());
         }
     }
     out
@@ -734,16 +730,6 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, programs: &[Pro
             j.other_import_slots.insert(*other, *addr);
         }
     }
-    // A name is one function's in both modules (the recompiler's overrides::check_unique,
-    // for overrides.toml): the test-only ones' too, which data files name.
-    for ov in &j.test_only.items {
-        assert!(
-            !g.all_names.contains_key(&ov.name) && !g.test_only.items.iter().any(|o| o.name == ov.name),
-            "{}: [{}] is a function of the exe's overrides too",
-            j.test_toml_path.display(),
-            ov.name
-        );
-    }
     // kept.toml names hand-written functions: one that no overrides.toml has is a
     // function renamed since the stack audit, whose frame's reads would go unread.
     let mut stale: Vec<&String> = g.kept.hand_written.keys().filter(|n| !g.all_names.contains_key(*n) && !j.all_names.contains_key(*n)).collect();
@@ -789,22 +775,21 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, programs: &[Pro
     Generated { tests, hand_written: j.hand_written, named: j.named, header: g.header, jgl_header: j.header, untested, masked, places, image }
 }
 
-/// The tests of `g`'s module's hand-written functions and its test-only ones, those that
-/// `pattern` can pick, in their entries' order; and those of them that have no world yet
-/// (`untested`), which `untested` gets with why.
+/// The tests of `g`'s module's hand-written functions, those that `pattern` can pick, in
+/// their entries' order; and those of them that have no world yet (`untested`), which
+/// `untested` gets with why.
 fn module_tests(g: &mut Gen, pattern: Option<&Regex>, tests: &mut Vec<Test>, untested: &mut Vec<(String, String)>) {
     let picked = pattern.map(|p| matching(g, p));
-    let order: Vec<(bool, u32)> = g.game.sorted().map(|ov| (true, ov.entry)).chain(g.test_only.sorted().map(|ov| (false, ov.entry))).collect();
-    for (is_game, va) in order {
-        let table = if is_game { &g.game } else { &g.test_only };
-        let ov = table.get(va).unwrap().clone();
+    let order: Vec<u32> = g.game.sorted().map(|ov| ov.entry).collect();
+    for va in order {
+        let ov = g.game.get(va).unwrap().clone();
         if !ov.untested.is_empty() && pattern.is_none_or(|p| p.search(&format!("override {}", ov.name))) {
             untested.push((ov.name.clone(), ov.untested.clone()));
         }
         if ov.recompiled || !ov.test.is_empty() || ov.dropped || !ov.untested.is_empty() || picked.as_ref().is_some_and(|p| !p.contains(&ov.name)) {
             continue;
         }
-        let path = if is_game { g.toml_path.clone() } else { g.test_toml_path.clone() };
+        let path = g.toml_path.clone();
         let made = override_tests(g, &ov, &path, false);
         add(tests, made);
         // Its crash test: states of crash_args, on which the original crashes, each of which must trap on both sides
@@ -817,7 +802,7 @@ fn module_tests(g: &mut Gen, pattern: Option<&Regex>, tests: &mut Vec<Test>, unt
     }
 }
 
-/// The Gen of a module: its overrides.toml and its test-only ones, its names at their
+/// The Gen of a module: its overrides.toml, its names at their
 /// places in the tester, its image's data and what the suite asks of the
 /// recompiler's analyses of its code, checked.
 #[allow(clippy::too_many_arguments)]
@@ -838,18 +823,12 @@ fn module_gen<'a>(
     let crt = civ3_recomp::libraries::crt(&areas);
     let read_sites: HashMap<i64, Vec<(i64, bool)>> = registers::read_sites(&reads, crt).items.into_iter().map(|(k, v)| (k as i64, v)).collect();
     let toml_path = ov_toml::module_toml(root, module);
-    let test_toml_path = ov_toml::test_toml_of(root, module);
     let game = ov_toml::load(&toml_path);
-    let test_only = if test_toml_path.exists() { ov_toml::load(&test_toml_path) } else { Overrides::empty() };
-    ov_toml::check_test_only_of(root, module, &game, &test_only);
     // Only jgl.dll's hand-written functions may wait for a world: they may land before the
     // tester can make their states, checked by the shadow check and the golden master
-    // meanwhile (#369's decisions), which have no test-only function. Every function of
-    // the exe has its tests.
-    for (path, t, game_side) in [(&toml_path, &game, true), (&test_toml_path, &test_only, false)] {
-        if let Some(ov) = t.items.iter().find(|ov| !ov.untested.is_empty() && (module.is_exe() || !game_side || ov.recompiled || !ov.test.is_empty())) {
-            panic!("{}: [{}] is untested, which only a hand-written function of jgl/overrides.toml without a dedicated test can be", path.display(), ov.name);
-        }
+    // meanwhile (#369's decisions). Every function of the exe has its tests.
+    if let Some(ov) = game.items.iter().find(|ov| !ov.untested.is_empty() && (module.is_exe() || ov.recompiled || !ov.test.is_empty())) {
+        panic!("{}: [{}] is untested, which only a hand-written function of jgl/overrides.toml without a dedicated test can be", toml_path.display(), ov.name);
     }
     let kept = load_kept(root);
     // An entry of a dropped library keeps nothing of the library's frames.
@@ -860,8 +839,8 @@ fn module_gen<'a>(
     }
     check_stub_pops(prog, tables);
     check_answers(&reads, tables);
-    let frames = ov_toml::frame_tables(prog, &game, &test_only, &kept);
-    let by_entry = ov_toml::by_entry(&game, &test_only);
+    let frames = ov_toml::frame_tables(prog, &game, &kept);
+    let by_entry = ov_toml::by_entry(&game);
     let noreturn = ov_toml::noreturn_of(&by_entry);
     let pointers: HashSet<u32> = by_entry.iter().filter(|(_, ov)| !ov.recompiled).map(|(va, _)| *va).collect();
     let recompiled: HashMap<u32, String> = by_entry.iter().filter(|(_, ov)| ov.recompiled).map(|(va, ov)| (*va, ov.name.clone())).collect();
@@ -917,7 +896,6 @@ fn module_gen<'a>(
         prog,
         root: root.to_owned(),
         game,
-        test_only,
         kept,
         reads,
         read_sites,
@@ -942,7 +920,6 @@ fn module_gen<'a>(
         entry_names,
         entry_constants,
         toml_path,
-        test_toml_path,
         named_places: Arc::new(named_places),
         all_names: Arc::new(all_names),
         noreturn: Arc::new(noreturn),
@@ -1271,7 +1248,6 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, crash: bool) -> Vec<T
     let pointed: Vec<(i64, Snip)> = pointed_at.iter().map(|t| (*t as i64, g.copies[&(*t as i64)].clone())).collect();
     let wide_kind = |b: &str| b == "map" || reg.kinds.get(b).is_some_and(|(_, d)| d.wide);
     let wide = ov.heap > DATA_SIZE / 2 || args_.iter().any(|(_, k)| wide_kind(k.base)) || COMMAND_WORLDS.contains(&ov.name.as_str());
-    let is_game = *path == g.toml_path;
     let rec = ranges::record();
     let arg_texts: Vec<&str> = ov.args.iter().map(String::as_str).collect();
     let global_texts: Vec<&str> = ov.globals.iter().map(|(n, _)| n.as_str()).collect();
@@ -1287,7 +1263,7 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, crash: bool) -> Vec<T
     spec.wide = wide;
     spec.failures = in_crt;
     spec.rec = rec;
-    spec.name = if is_game { ov.name.clone() } else { String::new() };
+    spec.name = ov.name.clone();
     spec.inputs = inputs;
     spec.input_sizes = input_sizes;
     let (args, enumerated) = make_args(reg, spec);

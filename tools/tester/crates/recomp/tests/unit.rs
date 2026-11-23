@@ -7,18 +7,18 @@ use civ3_recomp::cfg::Program;
 use civ3_recomp::emit::{EmitOptions, emit_module};
 use civ3_recomp::frame::{Exposure, arguments_end};
 use civ3_recomp::libraries::{
-    Dropped, Tracking, dominators, dropped, hand_written_strays, libraries, parts, shared, stored, subsystems,
-    subsystems_by_code, tracking, unhashed,
+    Dropped, dominators, dropped, hand_written_strays, libraries, parts, shared, subsystems,
+    subsystems_by_code, unhashed,
 };
 use civ3_recomp::lift::ZF;
 use civ3_recomp::metadata::{Computed, MetaFunction, Metadata};
 use civ3_recomp::overrides::{
-    self, Names, Override, Overrides, Tokens, check_dead_args, check_returns, check_strays, header,
-    imports_of, load_strays, parse_table,
+    self, Names, Override, Overrides, Tokens, check_dead_args, check_returns, header, imports_of,
+    parse_table,
 };
 use civ3_recomp::pe::{Image, Import, Section};
 use civ3_recomp::registers::{self, How, levels, mask};
-use civ3_recomp::report::{folders, held_by, held_waiver, named_entries, reached};
+use civ3_recomp::report::{folders, held_by, held_waiver};
 use civ3_recomp::stack::StackDepths;
 use civ3_recomp::util::{FxMap, FxSet, OrdMap, RecompileError, Res};
 use iced_x86::Register as R;
@@ -2908,100 +2908,6 @@ mod report_areas {
             r"^overrides.toml:\n  \[crt_free\] is defined in jgl/crt.cpp, the C runtime's, but has no needed_by[^\n]*$",
         );
     }
-
-    #[test]
-    fn tracking_of_rows() {
-        let rows = "[shared]\ndone = true\n[none]\nrest = [7]\n";
-        let table = |sub: &str| parse_table(&format!("[subsystems.one]\n{sub}{rows}")).unwrap();
-        let got = tracking(&table("rest = [3, 5]\n"), &["shared", "none"]).unwrap();
-        let got: Vec<(&str, &Tracking)> = got.iter().map(|(k, v)| (k.as_str(), v)).collect();
-        assert_eq!(
-            got,
-            [
-                ("one", &Tracking::Rest(vec![3, 5])),
-                ("shared", &Tracking::Done),
-                ("none", &Tracking::Rest(vec![7]))
-            ]
-        );
-        let rows_of = |sub: &str| tracking(&table(sub), &["shared", "none"]);
-        assert_err(
-            rows_of("done = true\nrest = [3]\n"),
-            "subsystem one has both `done` and `rest`",
-        );
-        assert_err(
-            rows_of(""),
-            "subsystem one has neither `done = true` nor `rest`",
-        );
-        assert_err(
-            rows_of("done = false\n"),
-            "subsystem one's `done` is not `true`",
-        );
-        assert_err(
-            rows_of("rest = []\n"),
-            "subsystem one's `rest` is not a list",
-        );
-        assert_err(
-            rows_of("rest = [\"#3\"]\n"),
-            "subsystem one's `rest` holds something",
-        );
-        assert_err(
-            tracking(&table("done = true\n"), &["shared", "none", "other"]),
-            "\\[other\\] is missing",
-        );
-    }
-
-    #[test]
-    fn reached_in_the_hand_written_build() {
-        // The entry point calls a, which calls b and takes c's address; data holds the
-        // hand-written h, whose original code calls d and e; d calls g; e, which the
-        // hand-written code names, calls f. What only h's original code reaches is
-        // not reached through it.
-        let [a, b, c, h, d, e, f, g] = [0u32, 1, 2, 3, 4, 5, 6, 7].map(|k| TEXT + 0x100 + 0x20 * k);
-        let slot = DATA + 0x200;
-        let mut prog = program(&[
-            (TEXT, cat(&[&call(TEXT, a), b"\xc3"])),
-            (a, cat(&[&call(a, b), b"\x68", &le(&[c as i64]), b"\xc3"])),
-            (b, b"\xc3".to_vec()),
-            (c, b"\xc3".to_vec()),
-            (h, cat(&[&call(h, d), &call(h + 5, e), b"\xc3"])),
-            (d, cat(&[&call(d, g), b"\xc3"])),
-            (e, cat(&[&call(e, f), b"\xc3"])),
-            (f, b"\xc3".to_vec()),
-            (g, b"\xc3".to_vec()),
-            (slot, le(&[h as i64])),
-        ]);
-        prog.discover().unwrap();
-        let kept: FxSet<u32> = prog.functions.keys().copied().collect();
-        assert_eq!(kept, set_of(&[TEXT, a, b, c, h, d, e, f, g]));
-        let mut roots = stored(&prog);
-        roots.extend([TEXT, e]);
-        let got = reached(&prog, &kept, &set_of(&[h]), &roots);
-        assert_eq!(got, set_of(&[TEXT, a, b, c, h, e, f]));
-    }
-
-    #[test]
-    fn entries_the_sources_name() {
-        let src = TempDir::new();
-        let ovr_path = src.join("overrides.toml");
-        let [e, g, k, x] = [0x401000, 0x401010, 0x401020, 0x401030];
-        std::fs::write(
-            &ovr_path,
-            format!(
-                "[f_e]\naddress = {e:#x}\nrecompiled = true\n[f_g]\naddress = {g:#x}\nrecompiled = true\n\
-                 [f_k]\naddress = {k:#x}\nrecompiled = true\n[f_x]\naddress = {x:#x}\nrecompiled = true\n"
-            ),
-        )
-        .unwrap();
-        let ovr = overrides::load(&ovr_path).unwrap();
-        std::fs::create_dir_all(src.join("game")).unwrap();
-        std::fs::write(
-            src.join("game/a.cpp"),
-            "civ3::call(c, civ3_f_e, {});\ncall(c, entries::f_k);\nmy_civ3_f_x; civ3_f_xy;\n",
-        )
-        .unwrap();
-        std::fs::write(src.join("game/b.h"), "CIV3_RECOMPILED(f_g);\n").unwrap();
-        assert_eq!(named_entries(src.path(), &ovr).unwrap(), set_of(&[e, g, k]));
-    }
 }
 
 mod held_waivers {
@@ -3014,12 +2920,11 @@ mod held_waivers {
         let w = parse_table("held = [[0x100, 0x200], [0x300, 0x400]]\nwhy = \"w\"\n").unwrap();
         let runs = held_waiver(&toml::Value::Table(w)).unwrap();
         assert_eq!(runs, vec![(0x100, 0x200), (0x300, 0x400)]);
-        assert_eq!(held_by(&runs, true, &[0x104, 0x1fc]), Some(vec![0]));
-        assert_eq!(held_by(&runs, true, &[0x104, 0x304]), Some(vec![0, 1]));
-        // A slot outside them, none, or a reached recompiled caller: no waiver.
-        assert_eq!(held_by(&runs, true, &[0x104, 0x200]), None);
-        assert_eq!(held_by(&runs, true, &[]), None);
-        assert_eq!(held_by(&runs, false, &[0x104]), None);
+        assert_eq!(held_by(&runs, &[0x104, 0x1fc]), Some(vec![0]));
+        assert_eq!(held_by(&runs, &[0x104, 0x304]), Some(vec![0, 1]));
+        // A slot outside them, or none: no waiver.
+        assert_eq!(held_by(&runs, &[0x104, 0x200]), None);
+        assert_eq!(held_by(&runs, &[]), None);
         // A waiver by address is none of these.
         let at = parse_table("at = [0x100]\nwhy = \"w\"\n").unwrap();
         assert_eq!(held_waiver(&toml::Value::Table(at)), None);
@@ -3400,77 +3305,8 @@ mod dropped_libraries {
     }
 }
 
-mod strays {
+mod shared_rows {
     use super::*;
-
-    const FN: u32 = TEXT + 0x100;
-
-    fn load(text: &str) -> Res<Vec<(u32, Vec<i64>)>> {
-        let dir = TempDir::new();
-        let path = dir.join("o.toml");
-        std::fs::write(&path, text).unwrap();
-        Ok(load_strays(&path)?
-            .iter()
-            .map(|(k, v)| (*k, v.clone()))
-            .collect())
-    }
-
-    #[test]
-    fn loads() {
-        assert_eq!(
-            load("[strays]\n0x00401000 = [0x401004]\n").unwrap(),
-            [(0x401000, vec![0x401004])]
-        );
-        assert!(load("[f]\naddress = 1\n").unwrap().is_empty());
-        for (bad, err) in [
-            ("[strays]\nf = [1]\n", "not the address"),
-            ("[strays]\n0x0g = [1]\n", "not the address"),
-            ("[strays]\n0x401000 = []\n", "not a list"),
-            ("[strays]\n0x401000 = [true]\n", "not a list"),
-            ("strays = 1\n", "not a table"),
-        ] {
-            assert_err(load(bad), err);
-        }
-    }
-
-    #[test]
-    fn check() {
-        // FN: mov eax, imm32; ret. Data points at its second byte (inside the mov) and
-        // at its ret.
-        let f = FN;
-        let code = vec![
-            (TEXT, cat(&[&call(TEXT, f), b"\xc3"])),
-            (f, b"\xb8\x01\x02\x03\x04\xc3".to_vec()),
-            (DATA + 0x20, le(&[(f + 1) as i64, (f + 5) as i64])),
-        ];
-        let mut prog = program(&code);
-        prog.discover().unwrap();
-        assert!(prog.scanned.contains(&(f + 5)));
-        // The scan takes none inside an instruction of a function it knows, but one it
-        // builds later can cover it (0x00544450); as if it did:
-        prog.scanned.insert(f + 1);
-        let strays = |va: u32, places: &[u32]| -> OrdMap<u32, Vec<i64>> {
-            [(va, places.iter().map(|p| *p as i64).collect())]
-                .into_iter()
-                .collect()
-        };
-        let empty = Overrides::new();
-        check_strays(&prog, &strays(f, &[f + 1, f + 5]), &empty).unwrap();
-        assert_err(check_strays(&prog, &strays(f, &[f]), &empty), "no entry");
-        assert_err(
-            check_strays(&prog, &strays(TEXT, &[f + 5]), &empty),
-            "no entry",
-        );
-        assert_err(
-            check_strays(&prog, &strays(f + 2, &[f + 5]), &empty),
-            "not the entry of a function",
-        );
-        let hand: Overrides = [(f, override_of(f, "helper"))].into_iter().collect();
-        assert_err(
-            check_strays(&prog, &strays(f, &[f + 5]), &hand),
-            "hand-written",
-        );
-    }
 
     #[test]
     fn shared_code() {
@@ -4672,8 +4508,8 @@ mod one_name_per_address {
         assert_err(names(&dir, &[&with("paint = { address = 0x404000 }")]), r"\[draw\] is at 00404000, which is global paint's address");
     }
 
-    // A second name of a place fails unless it is an alias of the same bytes; the
-    // test-only file names the game's places as the game's does.
+    // A second name of a place fails unless it is an alias of the same bytes; a
+    // second file names the places as the first does.
     #[test]
     fn a_second_name_is_an_alias_or_fails() {
         let dir = TempDir::new();
@@ -5186,7 +5022,7 @@ mod waits {
     }
 
     #[test]
-    fn recompiled_and_hand_written_declarations_match_overrides() {
+    fn hand_written_declarations_match_overrides() {
         use civ3_recomp::module::EXE;
         use civ3_recomp::report::check_declarations;
         let src = TempDir::new();
@@ -5195,9 +5031,9 @@ mod waits {
         let write = |name: &str, text: &str| std::fs::write(src.join(name), text).unwrap();
         write(
             "include/civ3/override.h",
-            "// CIV3_RECOMPILED(ignored)\n#define CIV3_RECOMPILED(name) void civ3_##name(rc::Cpu&);\n#define CIV3_HAND_WRITTEN(name) void civ3_##name(rc::Cpu&);\n",
+            "// CIV3_HAND_WRITTEN(ignored)\n#define CIV3_HAND_WRITTEN(name) void civ3_##name(rc::Cpu&);\n",
         );
-        write("net/a.cpp", "CIV3_RECOMPILED(orig);\nCIV3_HAND_WRITTEN(hand);\nconst char* s = \"CIV3_RECOMPILED(missing)\";\n");
+        write("net/a.cpp", "CIV3_HAND_WRITTEN(hand);\nconst char* s = \"CIV3_HAND_WRITTEN(missing)\";\n");
         let ovr: Overrides = [
             (TEXT, Override { recompiled: true, ..Override::new("orig", TEXT, "none") }),
             (TEXT + 0x10, Override { level: "native".into(), ..Override::new("hand", TEXT + 0x10, "none") }),
@@ -5206,13 +5042,10 @@ mod waits {
         .collect();
         let check = || check_declarations("overrides.toml", src.path(), &EXE, &ovr);
         check().unwrap();
-        write("net/a.cpp", "CIV3_RECOMPILED(hand);\n");
-        assert_err(check(), r"civ3/net/a.cpp:1 declares CIV3_RECOMPILED\(hand\), which is hand-written in overrides.toml");
-        write("net/a.cpp", "CIV3_RECOMPILED (hand);\n");
-        assert_err(check(), r"civ3/net/a.cpp:1 declares CIV3_RECOMPILED\(hand\), which is hand-written in overrides.toml");
-        write("net/a.cpp", "CIV3_HAND_WRITTEN(orig);\n");
+        write("net/a.cpp", "CIV3_HAND_WRITTEN (orig);\n");
         assert_err(check(), r"civ3/net/a.cpp:1 declares CIV3_HAND_WRITTEN\(orig\), which is recompiled in overrides.toml");
-        write("net/a.cpp", "CIV3_RECOMPILED(missing);\n");
-        assert_err(check(), r"civ3/net/a.cpp:1 declares CIV3_RECOMPILED\(missing\), which overrides.toml doesn't list");
+        write("net/a.cpp", "CIV3_HAND_WRITTEN(missing);\n");
+        assert_err(check(), r"civ3/net/a.cpp:1 declares CIV3_HAND_WRITTEN\(missing\), which overrides.toml doesn't list");
     }
+
 }

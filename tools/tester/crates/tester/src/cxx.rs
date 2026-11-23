@@ -229,12 +229,10 @@ impl Build {
             cpp_files(&civ3, &mut sources, &[civ3.join("test"), civ3.join("state")]);
             cpp_files(&self.root.join("jgl"), &mut sources, &[]);
             sources.sort();
-            let tester_dir = self.root.join("tools/tester");
-            let mut more = Vec::new();
-            cpp_files(&tester_dir.join("overrides"), &mut more, &[]);
-            cpp_files(&tester_dir.join("platform"), &mut more, &[]);
-            more.sort();
-            sources.extend(more);
+            let mut platform = Vec::new();
+            cpp_files(&self.root.join("tools/tester/platform"), &mut platform, &[]);
+            platform.sort();
+            sources.extend(platform);
             let hand_dir = &self.hand_dir;
             std::fs::create_dir_all(hand_dir).map_err(|e| e.to_string())?;
             for (file, text) in &hand.headers {
@@ -277,14 +275,14 @@ impl Build {
             if !hand.source.is_empty() {
                 jobs.push(Job { src: write_if_changed(&dir.join("civ3_entry_copies.cpp"), &hand.source), flags: hw.clone(), dir: dir.clone(), pch: None });
             }
-            // A hand-written source is linked whole where a test needs one of its
-            // functions, and its others call recompiled functions that a filtered
-            // run lifts none of: a definition of each that traps, which a lifted
-            // one takes the place of.
+            // The tester's layer of the platform is linked whole, and calls the
+            // stubs of recompiled functions by their names (process.cpp), which a
+            // filtered run may make none of: a definition of each name that traps,
+            // which a lifted copy or stub takes the place of.
             let lifted_names: BTreeSet<&String> = hand.named.iter().map(|(_, n)| n).collect();
             let mut recompiled = BTreeSet::new();
             let jgl = civ3_gen_config::overrides::module_toml(&self.root, &civ3_recomp::module::JGL);
-            for (path, prefix) in [(civ3_gen_config::overrides::game_toml(&self.root), "civ3"), (civ3_gen_config::overrides::test_toml(&self.root), "civ3"), (jgl, "jgl")] {
+            for (path, prefix) in [(civ3_gen_config::overrides::game_toml(&self.root), "civ3"), (jgl, "jgl")] {
                 for ov in &civ3_gen_config::overrides::load(&path).items {
                     let name = format!("{prefix}_{}", ov.name);
                     if ov.recompiled && !lifted_names.contains(&name) {

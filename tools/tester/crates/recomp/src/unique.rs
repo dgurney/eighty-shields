@@ -2,14 +2,12 @@
 //! overrides.toml names a function or a global is named so wherever else the
 //! checkout names that address, and no name is two things'.
 //!
-//! overrides.toml (civ3/, jgl/, and the tester's test-only ones) names each
+//! overrides.toml (civ3/ and jgl/) names each
 //! function by its entry and each global by its address: load_table refuses a
 //! name that is a function's and a global's, or an entry that is a global's
 //! address, and globals_of two globals of one place but for a container's parts
 //! and an `alias = { of, why }`, the same bytes' second name (a vtable the linker
 //! folded). Here, against those names:
-//! - the test-only overrides.toml, whose names of the game's places are the
-//!   game's (check_test_only refuses a test-only function the game's has);
 //! - the tester's tables that pair an address with a name (`(0x00443300,
 //!   "game_building_kinds")`, its stubs' entries) in the generators' crates;
 //! - the hand-written code's named constants of an address (`constexpr
@@ -30,7 +28,7 @@
 
 use crate::bail;
 use crate::metadata::Metadata;
-use crate::module::{MODULES, Module};
+use crate::module::MODULES;
 use crate::overrides;
 use crate::pe::Image;
 use crate::util::{RecompileError, Res, path_str};
@@ -52,7 +50,7 @@ pub struct Named {
 
 impl Named {
     /// The names of the overrides.toml at `path`, checked against those already
-    /// added (the game's, for the test-only file).
+    /// added.
     pub fn add_file(&mut self, path: &str) -> Res<()> {
         let table = overrides::read(path)?;
         for (name, &(address, _)) in overrides::globals_of(path, &table)?.iter() {
@@ -93,26 +91,15 @@ impl Named {
     }
 }
 
-/// The names of each module's overrides.toml files of the checkout at `root`:
-/// the game's and the tester's test-only ones.
+/// The names of each module's overrides.toml of the checkout at `root`.
 pub fn named(root: &Path) -> Res<Vec<Named>> {
     let mut out = Vec::new();
     for m in MODULES {
         let mut named = Named::default();
-        for path in overrides_files(root, m) {
-            if path.exists() {
-                named.add_file(&path_str(&path))?;
-            }
-        }
+        named.add_file(&path_str(&root.join(m.folder).join("overrides.toml")))?;
         out.push(named);
     }
     Ok(out)
-}
-
-fn overrides_files(root: &Path, m: &Module) -> [std::path::PathBuf; 2] {
-    let tester = root.join("tools").join("tester").join("overrides");
-    let test_only = if m.is_exe() { tester.join("overrides.toml") } else { tester.join(m.folder).join("overrides.toml") };
-    [root.join(m.folder).join("overrides.toml"), test_only]
 }
 
 /// Refuses a name of the metadata `meta` of the module named `named` that is

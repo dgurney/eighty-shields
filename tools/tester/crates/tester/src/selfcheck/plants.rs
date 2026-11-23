@@ -116,7 +116,7 @@ CIV3_CDECL(is_single_player) {
     // A virtual call's, which the call log catches.
     Plant { name: "tile_is_volcano", bug: r#"calls the method twice"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return t.call_virtual(c, Tile::terrain_type) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { t.call_virtual(c, Tile::terrain_type); return t.call_virtual(c, Tile::terrain_type) == Tile::volcano; }"#, 1)]), fails: true },
     Plant { name: "tile_is_volcano", bug: r#"passes the vtable as this"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return t.call_virtual(c, Tile::terrain_type) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { const uint32_t vtable = rc::rd32(c.mem, t.addr); return civ3::call_thiscall(c, rc::rd32(c.mem, vtable + Tile::terrain_type), vtable) == Tile::volcano; }"#, 1)]), fails: true },
-    // The test-only ones (tests/overrides), which the call log catches.
+    // The network layer's, which the call log catches.
     Plant { name: "mp_message_next", bug: r#"takes the message on a peek"#, code: File("net/layer_state.cpp", &[(r#"	if (!peek) received_drop_front(c);"#, r#"	received_drop_front(c);"#, 1)]), fails: true },
     Plant { name: "mp_message_send", bug: r#"addresses a message to the host by this machine's id"#, code: File("net/layer_state.cpp", &[(r#"	case to_host: message.to_id() = rc::rd32(c.mem, globals::mp_host_id); break;"#, r#"	case to_host: message.to_id() = rc::rd32(c.mem, globals::mp_local_id); break;"#, 1)]), fails: true },
     Plant { name: "random_step", bug: r#"takes the bits from the state before the step"#, code: Text(r#"#include "civ3/game/random.h"

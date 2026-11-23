@@ -42,13 +42,14 @@
 #               offset from the entry esp and parts of ecx and edx; they
 #               must hold what later code reads (tools/tester/data/kept.toml,
 #               docs/re/stack.md)
-#   recompiled  true for a recompiled function that tools know by name, or
-#               that the tester's layer of the platform calls
-#               (CIV3_RECOMPILED); it has no args, returns, globals or
-#               thread. The builds that compile it (the tester's and the
-#               build without overrides: each one is in the C runtime,
-#               which the build with overrides leaves out) name its body
-#               `civ3_<name>`
+#   recompiled  true for a function that the build with overrides leaves
+#               out but tools know by name: the audits, the tester's copies
+#               and its stubs, which the tester's layer of the platform
+#               calls by that name (tools/tester/platform/process.cpp); it
+#               has no args, returns, globals or thread. The builds that
+#               compile it (the tester's and the build without overrides:
+#               each one is in the C runtime) name its body, or the
+#               tester's stub of it, `civ3_<name>`
 #   stray       the places in it that the recompiler's scan for code
 #               pointers takes for entries of their own from data that holds
 #               no pointer, as [addresses]: the check that no other
@@ -110,19 +111,17 @@
 #
 # Addresses are the entries Ghidra names in tools/tester/data/.
 #
-# Three tables are not functions:
+# Two tables are not functions:
 #   [globals]   game globals that hand-written code uses, or that the
 #               tester sets for it (`globals` above), as
 #               <name> = { address = <address> }. The code reads them at
 #               civ3::globals::<name>. A table has `size = <bytes>` too,
 #               the bytes the tester sets of it.
-#   [imports]   Win32 functions that hand-written code calls, as
+#   [imports]   Win32 functions that hand-written code or the tester's
+#               layer of the platform (tools/tester/platform/) calls, as
 #               <dll> = ["<function>", ...]; the import table has their
 #               IAT slots, civ3::imports::<function>, for
-#               civ3::call_import.
-#   [strays]    the `stray` of functions that are not hand-written, as
-#               0x<function> = [addresses], which the reports leave out
-#               of the functions they count
+#               civ3::call_import and civ3::platform_import.
 
 # Named game globals and imports.
 
@@ -182,16 +181,11 @@ _iob = { address = 0x0073cdd0, size = 0x280 }
 __piob = { address = 0x00ccfaa4 }
 _nstream = { address = 0x00cd0ac0 }
 # The ioinfo entry of handles that have none (__badioinfo: no OS handle,
-# FTEXT), which _osfile_safe reads for a stream's handle of -1; how many
+# FTEXT), which _osfile_safe reads for a stream's handle of -1; and how many
 # streams have been given a buffer or opened (_cflush), which exit's flush
-# looks at; and the commit flag new streams start with (_commode: 0 or
-# _IOCOMMIT).
+# looks at.
 __badioinfo = { address = 0x0073d050, size = 0x24 }
 _cflush = { address = 0x00ccf4bc }
-_commode = { address = 0x00ccf720 }
-# The default file mode for _open and fopen without O_TEXT or O_BINARY
-# (_O_TEXT 0x4000 or _O_BINARY 0x8000; anything but _O_BINARY is text).
-_fmode = { address = 0x00ccf758 }
 # The C runtime's time zone: its seconds west of UTC and whether it has
 # daylight saving (_tzset_lk), and __tzset's flag that it has set them up.
 _timezone = { address = 0x0073d418 }
@@ -1273,15 +1267,12 @@ dplay_other = { address = 0x009afd6c }
 # "NetWork".
 mp_remark_return_address = { address = 0x009afd78 }
 mp_remark_group = { address = 0x006857c8 }
-# DirectPlay Voice's players, their lock and their count, whether it is up
-# and its client (an IDirectPlayVoiceClient): the voice's start (0x0049c130)
-# clears the players, the count and the flag, and its notification handler
-# (0x0049be50) alone adds players, once voice is up.
-voice_lock = { address = 0x009af9d0, size = 0x18 }
+# DirectPlay Voice's players, their count and whether it is up: the voice's
+# start (0x0049c130) clears the players, the count and the flag, and its
+# notification handler (0x0049be50) alone adds players, once voice is up.
 voice_players = { address = 0x009af9e8, size = 0x20 }
 voice_player_count = { address = 0x009afa08 }
 voice_ready = { address = 0x009afa0c, size = 1 }
-voice_client = { address = 0x009afd8c }
 # The layer's texts: its remarks', the join's connect data and the host's
 # two answers to it (0x0049ba7c, 0x0049bab0), the session's default name,
 # and the preference that asks for voice.
@@ -2608,10 +2599,9 @@ double_1_1 = { address = 0x00666af0, size = 8 }
 double_1_25 = { address = 0x00666af8, size = 8 }
 double_1_5 = { address = 0x00666b00, size = 8 }
 double_1_2 = { address = 0x00666b08, size = 8 }
-# The culture a civilization needs to win's factors (civ3/game/score.cpp,
-# which uses them as literals), named for the tester, which sets them.
+# The image's 0.01f, which the flavours' preferences are scaled by
+# (civ3/game/win_main.cpp, read_prefs).
 float_0_01 = { address = 0x00666ac8, size = 4 }
-float_minus_half = { address = 0x0066cb18, size = 4 }
 # The tech value's (civ3/game/player_ai.cpp): the factor of the affinity's
 # square, the base of the flavours' factor (the preferences'
 # FlavorTechBasePortion, 0.3 until WinMain reads it, civ3/game/win_main.cpp),
@@ -2802,7 +2792,6 @@ text_reader_vtable = { address = 0x00666218 }
 ini_file_vtable = { address = 0x00666a9c, size = 4 }
 str_cini_error = { address = 0x00684208, size = 10 }
 str_ini_null = { address = 0x00684214, size = 5 }
-str_ini_int_format = { address = 0x0068421c, size = 6 }
 text_index_vtable = { address = 0x006716e8 }
 string_pool_vtable = { address = 0x006716fc }
 text_label_count = { address = 0x00cadc10 }
@@ -2950,7 +2939,6 @@ gamespy_staging = { address = 0x00990f90 }
 gamespy_staging_vtable = { address = 0x006676d8, size = 0x170 }
 gamespy_staging_surface_vtable = { address = 0x006676c0, size = 0x14 }
 gamespy_picker_vtable = { address = 0x00667848, size = 0xc }
-gamespy_qr = { address = 0x00990f88 }
 mp_players_state = { address = 0x0074af34 }
 mp_lock = { address = 0x00990370, size = 0x18 }
 mp_lock_held = { address = 0x00b4260b, size = 1 }
@@ -3215,7 +3203,6 @@ str_whichicon = { address = 0x00686444 }
 str_consoledrag = { address = 0x007295a4 }
 str_gcon_embassies = { address = 0x00729594 }
 str_gcon_espionage = { address = 0x00729584 }
-str_decimal_line = { address = 0x00685f24 }
 str_explosion_palette = { address = 0x0072c25c, size = 25 }
 # A unit type's icon's PediaIcons entry: its separator, the scientific
 # leader's suffix and its prefix (civ3/game/unit_screens.cpp).
@@ -3465,10 +3452,9 @@ str_fantasy = { address = 0x0072e1b4, size = 8 }
 scenario_fantasy = { address = 0x009c4180, size = 4 }
 scenario_search_folders = { address = 0x009c4184, size = 0x1450 }
 scenario_search_path = { address = 0x009c5d74, size = 0x1450 }
-# The registry keys of the folders of Civilization III and Play the World,
-# which only the tester's stubs of the registry tell apart.
+# The registry key of the folder of Civilization III, which the tester's
+# stubs of the registry tell apart from Play the World's.
 registry_civ3_key = { address = 0x0072c2e4, size = 49 }
-registry_ptw_key = { address = 0x0072c32c, size = 28 }
 # Saved games written and read (civ3/game/save.cpp):
 # the magic, which the originals copy and compare and the save's size
 # measures, the "." and the pointer to the extension a save's path gets without one ("SAV"), the
@@ -3626,9 +3612,8 @@ default_font = { address = 0x00cc3f20 }
 region_tip_font = { address = 0x00cadbe8 }
 str_pcx = { address = 0x00680594, size = 5 }
 
-# The baseline's atexit table, a block in the heap, and its end; the
+# The end of the baseline's atexit table, a block in the heap; the
 # differential tester supplies it to original static-initializer calls.
-__onexitbegin = { address = 0x00cd0b00 }
 __onexitend = { address = 0x00cd0afc }
 
 # The serialisation base class, DataIO (civ3/engine/dataio.cpp): its vtable,
@@ -4172,35 +4157,32 @@ high_score_list_vtable = { address = 0x0066d360 }
 diplomacy_form_vtable = { address = 0x0066c0d8 }
 diplomacy_form_surface_vtable = { address = 0x0066c0c4 }
 
+# The Win32 functions that hand-written code and the tester's layer of the
+# platform call. An import that both modules' tables list is one stub in the
+# tester's tests of either module, whichever module's slot the tester's layer
+# of the platform calls it through (tools/tester/crates/gen-core/src/generate.rs,
+# other_import_slots), so each table also lists those that code calls through
+# the other module's names: GetModuleFileNameA, GetModuleHandleA, DestroyWindow
+# and StretchBlt here, for jgl::imports.
 [imports]
 binkw32 = [{ name = "_BinkOpen@8", as = "BinkOpen" }, { name = "_BinkClose@4", as = "BinkClose" }, { name = "_BinkDoFrame@4", as = "BinkDoFrame" }, { name = "_BinkNextFrame@4", as = "BinkNextFrame" }, { name = "_BinkWait@4", as = "BinkWait" }, { name = "_BinkCopyToBuffer@28", as = "BinkCopyToBuffer" }, { name = "_BinkGetRects@8", as = "BinkGetRects" }, { name = "_BinkSetIOSize@4", as = "BinkSetIOSize" }, { name = "_BinkSetSoundSystem@8", as = "BinkSetSoundSystem" }, { name = "_BinkOpenDirectSound@4", as = "BinkOpenDirectSound" }, { name = "_BinkBufferOpen@16", as = "BinkBufferOpen" }, { name = "_BinkBufferClose@4", as = "BinkBufferClose" }, { name = "_BinkBufferLock@4", as = "BinkBufferLock" }, { name = "_BinkBufferUnlock@4", as = "BinkBufferUnlock" }, { name = "_BinkBufferBlit@12", as = "BinkBufferBlit" }, { name = "_BinkBufferSetOffset@12", as = "BinkBufferSetOffset" }]
 opengl32 = ["wglCreateContext", "wglMakeCurrent", "wglDeleteContext", "glEnable", "glDisable", "glHint", "glBlendFunc", "glLineWidth", "glLineStipple", "glColor4f", "glMatrixMode", "glLoadIdentity", "glOrtho", "glBegin", "glVertex2i", "glEnd", "glFlush"]
-kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
-            "GetEnvironmentStrings", "GetEnvironmentStringsW", "GetLastError", "GetModuleFileNameA",
-            "GetModuleHandleA", "GetProcAddress", "InitializeCriticalSection", "LeaveCriticalSection",
-            "SetEvent", "ResetEvent", "WaitForMultipleObjects", "SetLastError", "TlsAlloc", "TlsGetValue", "TlsSetValue", "WideCharToMultiByte",
-            "GetSystemTimeAsFileTime", "GetStartupInfoA", "GetFileType", "GetStdHandle", "SetHandleCount",
-            "GetVersion", "GetCommandLineA", "SetStdHandle", "GetACP", "GetOEMCP", "GetCPInfo",
-            "CompareStringA", "CompareStringW", "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
-            "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
-            "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA",
-            "QueryPerformanceCounter", "QueryPerformanceFrequency", "DeleteCriticalSection", "lstrcpynA", "LoadLibraryA", "FreeLibrary", "GetVersionExA",
-            "GlobalAlloc", "GlobalLock", "GlobalUnlock", "CreateMutexA", "ReleaseMutex"]
-user32 = ["IntersectRect", "MapVirtualKeyA", "GetSystemMetrics", "GetForegroundWindow", "ClipCursor", "MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
-          "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor", "InflateRect", "OffsetRect", "DestroyWindow", "CreateWindowExA",
-          "OpenClipboard", "EmptyClipboard", "SetClipboardData", "GetClipboardData", "CloseClipboard", "MessageBeep",
+kernel32 = ["EnterCriticalSection", "GetLastError", "GetModuleFileNameA", "GetModuleHandleA", "GetProcAddress", "InitializeCriticalSection",
+            "LeaveCriticalSection", "SetEvent", "ResetEvent", "WaitForMultipleObjects", "WideCharToMultiByte",
+            "GetCommandLineA", "CompareStringA", "CompareStringW", "LCMapStringA", "LCMapStringW",
+            "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar", "OutputDebugStringA", "Sleep",
+            "GetTickCount", "GetLocalTime", "QueryPerformanceCounter", "QueryPerformanceFrequency",
+            "DeleteCriticalSection", "lstrcpynA", "LoadLibraryA", "FreeLibrary", "GlobalAlloc", "GlobalLock",
+            "GlobalUnlock", "CreateMutexA", "ReleaseMutex"]
+user32 = ["IntersectRect", "MapVirtualKeyA", "GetSystemMetrics", "GetForegroundWindow", "ClipCursor",
+          "MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState",
+          "GetAsyncKeyState", "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer",
+          "KillTimer", "ShowCursor", "InflateRect", "OffsetRect", "DestroyWindow", "CreateWindowExA", "OpenClipboard",
+          "EmptyClipboard", "SetClipboardData", "GetClipboardData", "CloseClipboard", "MessageBeep",
           "GetFocus", "GetWindowLongA", "SetRectEmpty", "IsRectEmpty"]
-winmm = ["mmioStringToFOURCCA", "timeGetTime", "timeSetEvent", "timeKillEvent"]
+winmm = ["timeGetTime", "timeSetEvent", "timeKillEvent"]
 gdi32 = ["StretchBlt", "ChoosePixelFormat", "SetPixelFormat"]
 ole32 = ["CoCreateGuid"]
-
-# The strays of functions that are not hand-written (a dropped library's, a
-# trap, a `recompiled = true` entry), as a hand-written function's `stray`
-# lists its own: places in them that the scan for code pointers takes for
-# entries from data that holds no pointer, which the progress report and
-# `recomp evidence` leave out of the functions they count, as 0x<function>
-# = [addresses] (overrides.check_strays).
-[strays]
 
 # The statically linked C runtime (MSVC 6).
 
@@ -18123,8 +18105,7 @@ level = "readable"
 # hand-written build (tools/tester/data/areas.toml, crt): their entries below
 # name them for the heap audit of the build without overrides (_nh_malloc,
 # _heap_alloc, calloc and _msize: tools/tester/crates/recomp/src/emit.rs,
-# heap_functions) and for the tester's stubs (calloc, _msize and _heap_init:
-# tools/tester/crates/gen-stubs/src/game_stubs_0.rs).
+# heap_functions).
 [operator_new]
 address = 0x00649a8b
 platform = true
@@ -18169,10 +18150,6 @@ recompiled = true
 
 [_msize]
 address = 0x0064f6f0
-recompiled = true
-
-[_heap_init]
-address = 0x0064e3c5
 recompiled = true
 
 # The engine's text files, search path and mapped files
@@ -37721,8 +37698,7 @@ level = "native"
 # The network layer's functions that the popups and the lobby call
 # (#88's): a join of the lobby's listed session, of an address, of a
 # Direct IP's address and name, the connect's state asked again and the
-# connect called off (hand-written, civ3/net/mp_connect.cpp: it was the
-# test-only overrides' example of a COM call through a global's vtable);
+# connect called off (hand-written, civ3/net/mp_connect.cpp);
 # and the drop of a player that a network game's wait
 # sends (#236's).
 # The lobby (civ3/ui/mp_lobby.cpp, mp_lobby_draw.cpp): the global
@@ -42779,14 +42755,6 @@ address = 0x004265f0
 args = ["ecx=range-error-text-empty", "only-of:27", "only-of:1"]
 returns = "al"
 level = "readable"
-
-# The C runtime's exception constructor, which the range errors' originals
-# call and the hand-written ones leave out (civ3/game/int_vector.cpp); the
-# tester's stub of it leaves its call out of the call log.
-[exception_construct]
-address = 0x0064a918
-recompiled = true
-
 
 # A flavour's reset, destructor and the flavours' count (civ3/game/biq/flavor.cpp).
 [flavor_set_defaults]

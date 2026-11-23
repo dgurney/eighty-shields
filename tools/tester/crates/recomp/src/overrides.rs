@@ -15,16 +15,14 @@
 //! the original (LEVELS, docs/ARCHITECTURE.md, "Levels of hand-written code");
 //! report.rs counts them.
 //!
-//! Three tables are not functions: [globals] names game globals, with their
+//! Two tables are not functions: [globals] names game globals, with their
 //! address (and the size of a table, for the tester), one name per thing
 //! (globals_of: overlaps only as a container's parts or a marked alias), and
 //! [imports] names the
 //! Win32 functions that hand-written code calls through the import table, by
 //! DLL. names() resolves both in the image, and header() writes them as the
 //! constants of `civ3::globals` and `civ3::imports`
-//! (civ3/include/civ3/override.h). [strays] lists the strays of functions that
-//! are not hand-written (load_strays()), as a hand-written function's `stray`
-//! does its own.
+//! (civ3/include/civ3/override.h).
 //!
 //! sources() lists the hand-written code's files, for the game's build (`recomp
 //! handwritten-sources`, CMakeLists.txt) and the tester's.
@@ -49,7 +47,7 @@ pub const RETURNS: [&str; 6] = ["eax", "al", "ax", "none", "edx:eax", "st0"];
 /// The x87 precision controls the tester's states can start with, in bits.
 pub const PRECISIONS: [i64; 3] = [24, 53, 64];
 /// Tables of overrides.toml that are not functions.
-pub const RESERVED: [&str; 3] = ["globals", "imports", "strays"];
+pub const RESERVED: [&str; 2] = ["globals", "imports"];
 /// The tester's dedicated tests, which test an override with `test = "<name>"`
 /// instead of states made from its args.
 pub const TESTS: [&str; 4] = ["dcl", "flc", "pcx", "text"];
@@ -1105,9 +1103,6 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
     Ok(out)
 }
 
-/// [strays]: the places in functions that are not hand-written which the scan
-/// for code pointers takes for entries of their own from data that holds no
-/// pointer, as `0x<function> = [addresses]`. The report leaves them out.
 /// Refuses a function of `ovr` (the overrides at `path`) whose name the
 /// overrides at `other`, another module's, has too: CIV3R_SHADOW and the data
 /// files name functions without their module.
@@ -1126,38 +1121,6 @@ pub fn check_unique(path: &str, other: &str, ovr: &Overrides) -> Res<()> {
         bail!("{path}: {} are names of {other} too", both.join(", "));
     }
     Ok(())
-}
-
-pub fn load_strays(path: &str) -> Res<OrdMap<u32, Vec<i64>>> {
-    let table = read(path)?;
-    let mut out = OrdMap::new();
-    let Some(spec) = table.get("strays") else {
-        return Ok(out);
-    };
-    let Some(spec) = spec.as_table() else {
-        bail!("{path}: [strays] is not a table")
-    };
-    for (key, places) in spec {
-        let va = key
-            .strip_prefix("0x")
-            .and_then(|h| i64::from_str_radix(h, 16).ok())
-            .unwrap_or(-1);
-        if !(0 < va && va < 1 << 32) {
-            bail!("{path}: [strays] has {key}, not the address of a function");
-        }
-        let list: Option<Vec<i64>> = places
-            .as_array()
-            .filter(|a| !a.is_empty())
-            .and_then(|a| a.iter().map(Value::as_integer).collect());
-        let Some(list) = list else {
-            bail!(
-                "{path}: [strays] has {key} = {}, not a list of addresses",
-                toml_text(places)
-            );
-        };
-        out.insert(va as u32, list);
-    }
-    Ok(out)
 }
 
 /// How many of an override's args (its kinds in overrides.toml) are on the
@@ -1691,40 +1654,6 @@ pub fn stray_of(prog: &Program, entry: u32, code: &[&Insn], f: i64) -> bool {
         && code
             .iter()
             .any(|ins| ins.ip() <= place && (place as u64) < ins.ip() as u64 + ins.len() as u64)
-}
-
-/// Refuses a stray of [strays] (load_strays()) that is no entry the scan for code
-/// pointers takes from its function's code, and one of a hand-written function,
-/// whose `stray` has it.
-pub fn check_strays(
-    prog: &Program,
-    strays: &OrdMap<u32, Vec<i64>>,
-    overrides: &Overrides,
-) -> Res<()> {
-    let noreturn: FxSet<u32> = overrides
-        .values()
-        .filter(|ov| ov.noreturn)
-        .map(|ov| ov.entry)
-        .collect();
-    let mut sorted: Vec<(&u32, &Vec<i64>)> = strays.iter().collect();
-    sorted.sort_by_key(|(va, _)| **va);
-    for (va, places) in sorted {
-        let Some(f) = prog.functions.get(va) else {
-            bail!("[strays] has {va:08x}, which is not the entry of a function");
-        };
-        if overrides.get(va).is_some_and(|ov| !ov.recompiled) {
-            bail!("[strays] has {va:08x}, which is hand-written: its `stray` lists them");
-        }
-        let code = runs(f, &noreturn);
-        for place in places {
-            if !stray_of(prog, f.entry, &code, *place) {
-                bail!(
-                    "[strays]: {place:08x} is no entry that the scan for code pointers takes from {va:08x}'s code"
-                );
-            }
-        }
-    }
-    Ok(())
 }
 
 /// Refuses overrides whose calling convention a hand-written function cannot

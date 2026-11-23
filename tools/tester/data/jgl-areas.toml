@@ -310,29 +310,25 @@ at = [0x100671d0, 0x100671f0, 0x10067210, 0x10067230, 0x10067250, 0x10067270, 0x
       0x100672f0, 0x10067310, 0x10067330, 0x10067350, 0x10067358, 0x10067390]
 why = "held only by the FuncInfo records' unwind maps (0x1006b214 to 0x1006b3f4), which only __CxxFrameHandler (0x1004dae0) reads while a throw unwinds, and guest throws are fatal"
 
-# Done. The object list's static initializer and its atexit destructor
+# The object list's static initializer and its atexit destructor
 # (0x10001250 to 0x10001290) and the static initializer 0x10001560 are
 # dropped with the start-up (`statics`), and the helpers that its
 # hand-written functions inline with the rest (`inlined_helpers`).
 [subsystems.surface]
 title = "surfaces, their software drawing and the PCX writer"
 code = [[0x10001000, 0x10007bb0]]
-done = true
 
 [subsystems.load_png]
 title = "LoadPNG"
 code = [[0x10007bb0, 0x10007e60]]
-done = true
 
 [subsystems.sprite]
 title = "the sprite object and its draw slots"
 code = [[0x10007e60, 0x10009f50]]
-done = true
 
 [subsystems.kernels]
 title = "the blit kernels"
 code = [[0x10009f50, 0x10015f90], [0x10032500, 0x1003b070]]
-done = true
 
 # What the C runtime's start-up calls after the kernels' object: the
 # initializers of three static objects (0x1003b070, 0x1003b110, 0x1003b1b0,
@@ -342,39 +338,31 @@ done = true
 [subsystems.statics]
 title = "static objects' initializers and destructors, and DllMain"
 code = [[0x1003b070, 0x1003b290]]
-done = true
 
 [subsystems.translucent_555]
 title = "the translucent kernels, RGB555"
 code = [[0x10015f90, 0x100242d0]]
-done = true
 
 [subsystems.translucent_565]
 title = "the translucent kernels, RGB565"
 code = [[0x100242d0, 0x10032500]]
-done = true
 
 [subsystems.graphsy]
 title = "graphsy: the window, its procedure, display modes, message pumps, palettes and fonts"
 code = [[0x1003b290, 0x1003d900]]
-done = true
 
 [subsystems.libpng]
 title = "libpng"
 code = [[0x1003d900, 0x1004d760]]
-done = true
 
 [subsystems.crt]
 title = "the debug C runtime"
 code = [[0x1004d760, 0x100629e0]]
-done = true
 
 [subsystems.zlib]
 title = "zlib's inflate"
 code = [[0x100629e0, 0x100671c4]]
-done = true
 
 [subsystems.funclets]
 title = "the unwind thunk and the exception funclets"
 code = [[0x100671c4, 0x100673a3]]
-done = true
