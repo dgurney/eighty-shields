@@ -4,7 +4,7 @@
 
 #include "civ3/ui/advisor_domestic.h"
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 namespace civ3::ui {
 

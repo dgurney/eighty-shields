@@ -13,7 +13,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/scenario_load.h"
 #include "civ3/net/mp_object.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/name_list.h"

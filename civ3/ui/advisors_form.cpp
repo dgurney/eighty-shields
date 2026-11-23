@@ -10,7 +10,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/player.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/context_menu.h"
 
 CIV3_HAND_WRITTEN(play_sound_effect);

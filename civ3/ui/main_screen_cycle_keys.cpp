@@ -10,7 +10,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"

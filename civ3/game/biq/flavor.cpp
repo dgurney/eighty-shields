@@ -21,7 +21,7 @@
 #include "civ3/game/biq/flavor.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/game/unit.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/process.h"
 
 #include <cstring>

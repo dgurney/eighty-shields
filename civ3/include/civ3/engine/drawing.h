@@ -29,14 +29,8 @@ struct DrawingFont : View<DrawingFont, DrawingFontLayout> {
 } // namespace civ3
 
 namespace civ3 {
-struct ArenaVirtualBaseLayout { uint32_t vtable, arena; };
-static_assert(sizeof(ArenaVirtualBaseLayout)==8);
-struct ArenaVirtualBase : View<ArenaVirtualBase,ArenaVirtualBaseLayout> {
-	using View::View;
-	CIV3_FIELDS(vtable,arena)
-};
 struct PaletteListItemLayout {
-	uint32_t vbtable;
+	vptr vbtable;
 	gaddr<Palette> palette;
 	embed<ArenaVirtualBase> base;
 };

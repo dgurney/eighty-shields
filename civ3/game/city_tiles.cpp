@@ -7,7 +7,7 @@
 // addresses it passes, or an argument's slot it has read, which stay where
 // its frame has them.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/citizen.h"
 #include "civ3/game/city.h"
@@ -16,7 +16,7 @@
 #include "civ3/game/random.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <utility>
 

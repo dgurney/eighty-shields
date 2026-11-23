@@ -5,7 +5,7 @@
 // it pops. The engine's own copies are in civ3/engine/audio_helpers.cpp.
 #include "civ3/net/poll.h"
 #include "civ3/engine/animation.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(surface_init);
 CIV3_HAND_WRITTEN(surface_create);

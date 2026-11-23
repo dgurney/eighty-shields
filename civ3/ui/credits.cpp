@@ -1,7 +1,7 @@
 // The credits' screen (civ3/include/civ3/ui/credits.h): its loaded parts
 // let go of, its frames, its input and its end.
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/credits.h"
 
 #include "platform/input.h"

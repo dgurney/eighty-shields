@@ -575,7 +575,7 @@ if(CIV3_OVERRIDES AND NOT civ3_one_build)
 	target_link_libraries(Civ3RemasterWithout PRIVATE generated_originals)
 endif()
 # Hand-written game code. It builds against rc/guest.h only, as it also runs
-# in the recompiler's tester (civ3/include/civ3/override.h), and the
+# in the recompiler's tester (civ3/include/civ3/guest/override.h), and the
 # game's named globals and imports, which the recompiler writes to
 # civ3_names.h.
 if(CIV3_OVERRIDES)
@@ -725,6 +725,12 @@ add_test(NAME raw_writes COMMAND raw_writes_test "${CMAKE_SOURCE_DIR}")
 add_executable(guest_offsets_test tools/tests/guest_offsets.cpp)
 add_test(NAME guest_offsets COMMAND guest_offsets_test "${CMAKE_SOURCE_DIR}")
 add_test(NAME guest_offsets_self COMMAND guest_offsets_test --self-test)
+# Only the backing directory (civ3/include/civ3/guest/) uses the guest machine:
+# each other file keeps to its line in tools/tests/guest_boundary.baseline,
+# which only falls (#454).
+add_executable(guest_boundary_test tools/tests/guest_boundary.cpp)
+add_test(NAME guest_boundary COMMAND guest_boundary_test "${CMAKE_SOURCE_DIR}")
+add_test(NAME guest_boundary_self COMMAND guest_boundary_test --self-test)
 # No JSON in the tooling, but the configuration files its tools dictate (#396).
 add_executable(json_ban_test tools/tests/json_ban.cpp)
 add_test(NAME json_ban COMMAND json_ban_test "${CMAKE_SOURCE_DIR}")

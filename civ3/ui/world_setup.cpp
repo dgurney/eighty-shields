@@ -6,7 +6,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/world_size.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/scroll_bar.h"

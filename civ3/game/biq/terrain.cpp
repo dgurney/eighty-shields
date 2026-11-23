@@ -12,7 +12,7 @@
 #include "civ3/game/biq/section_readers.h"
 #include "civ3/game/biq/writer.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <cstring>
 

@@ -26,7 +26,7 @@
 #include "civ3/ui/file_browser.h"
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/name_list.h"

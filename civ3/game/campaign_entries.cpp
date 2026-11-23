@@ -7,11 +7,11 @@
 // allocations and the entries' destructors, slot 0 of their vtables, are
 // what the game sees of them, in the library's order.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/hall_of_fame.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <cstring>
 

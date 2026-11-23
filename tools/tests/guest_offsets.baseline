@@ -12,10 +12,9 @@ civ3/engine/engine_statics.cpp 3
 civ3/engine/event_sink.cpp 7
 civ3/engine/file_dialog.cpp 1
 civ3/engine/files.cpp 2
-civ3/engine/flc.cpp 5
+civ3/engine/flc.cpp 4
 civ3/engine/fonts.cpp 1
 civ3/engine/lines.cpp 3
-civ3/engine/palette_list.cpp 2
 civ3/engine/pcx.cpp 12
 civ3/engine/progress_window.cpp 9
 civ3/engine/shade_tables.cpp 3
@@ -89,9 +88,7 @@ civ3/game/unit_opponent.cpp 2
 civ3/game/unit_spawn.cpp 1
 civ3/game/victory.cpp 4
 civ3/game/win_main.cpp 12
-civ3/include/civ3/engine/flc.h 2
 civ3/include/civ3/engine/list_template.h 5
-civ3/include/civ3/hand_written.h 1
 civ3/include/civ3/net/mp_setup.h 1
 civ3/include/civ3/ui/advisor_military_text.h 3
 civ3/include/civ3/ui/advisor_text.h 4
@@ -203,7 +200,6 @@ civ3/ui/screen_clears.cpp 4
 civ3/ui/screen_statics.cpp 22
 civ3/ui/scroll_bar_input.cpp 20
 civ3/ui/tagged_list_box.cpp 3
-civ3/ui/text_field.cpp 1
 civ3/ui/text_field_group.cpp 118
 civ3/ui/ui_styles.cpp 20
 civ3/ui/unit_draw.cpp 11

@@ -1,5 +1,5 @@
 // The tester substitutes the original entry points for platform bridges.
-#include "jgl/override.h"
+#include "civ3/guest/jgl_override.h"
 #include "platform/lifetime.h"
 
 #include <cstdlib>

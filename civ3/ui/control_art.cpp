@@ -6,7 +6,7 @@
 
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/art_loader.h"
 #include "civ3/ui/controls.h"
 

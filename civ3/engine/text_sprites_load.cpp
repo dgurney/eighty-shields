@@ -4,7 +4,7 @@
 // the frame.
 
 #include "civ3/engine/flc.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);

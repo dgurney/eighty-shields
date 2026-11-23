@@ -21,7 +21,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(best_specialist);
 CIV3_HAND_WRITTEN(city_add_specialists);

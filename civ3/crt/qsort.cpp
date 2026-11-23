@@ -4,7 +4,8 @@
 // std::qsort and std::sort do not specify that order. Keep the partition
 // and selection order, without the original's frames or argument writes.
 
-#include "civ3/override.h"
+#include "civ3/guest/code.h"
+#include "civ3/guest/override.h"
 
 #include <algorithm>
 
@@ -12,9 +13,10 @@ namespace {
 
 constexpr uint32_t cutoff = 8;
 
-int32_t compare(rc::Cpu& c, uint32_t comp, uint32_t a, uint32_t b) {
-	return static_cast<int32_t>(civ3::call_indirect(c, comp, {a, b}));
-}
+// The caller's comparison, as civ3::map::compare_continents is one.
+using Compare = civ3::Code<int32_t(civ3::gaddr<const void>, civ3::gaddr<const void>)>;
+
+int32_t compare(rc::Cpu& c, Compare comp, uint32_t a, uint32_t b) { return comp(c, a, b); }
 
 void swap(rc::Cpu& c, uint32_t a, uint32_t b, uint32_t width) {
 	if (a == b) return;
@@ -23,7 +25,7 @@ void swap(rc::Cpu& c, uint32_t a, uint32_t b, uint32_t width) {
 	RC_AUDIT_WRITE(b, width);
 }
 
-void shortsort(rc::Cpu& c, uint32_t lo, uint32_t hi, uint32_t width, uint32_t comp) {
+void shortsort(rc::Cpu& c, uint32_t lo, uint32_t hi, uint32_t width, Compare comp) {
 	for (; hi > lo; hi -= width) {
 		uint32_t largest = lo;
 		for (uint32_t p = lo + width; p <= hi; p += width)
@@ -35,7 +37,8 @@ void shortsort(rc::Cpu& c, uint32_t lo, uint32_t hi, uint32_t width, uint32_t co
 } // namespace
 
 CIV3_REGISTERS(qsort) {
-	const uint32_t base = A(0), num = A(1), width = A(2), comp = A(3);
+	const uint32_t base = A(0), num = A(1), width = A(2);
+	const Compare comp(A(3));
 	if (num < 2 || !width) return;
 	uint32_t lows[30], highs[30];
 	int32_t top = 0;

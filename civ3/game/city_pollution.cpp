@@ -13,7 +13,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/game/tile.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(main_screen_map_message);

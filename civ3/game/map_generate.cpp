@@ -19,7 +19,7 @@
 #include "civ3/game/map_generation.h"
 #include "civ3/game/map_placement.h"
 #include "civ3/game/new_game.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(form_reset);

@@ -38,10 +38,15 @@
 //   embed<V>, a structure in place   the view V
 //   T[N]                             Array<P, N>: [] gives the element's proxy
 //   char[N]                          Text<N>: std::string_view, set()
+//   vptr, a vfptr or a vbptr         VptrField: get() and = of a Vtable, and
+//                                    a vbptr's virtual_base<V>(entry)
+//   Code<Sig, C>, a function pointer CodeField (civ3/guest/code.h): get(),
+//                                    = of a Code, and a call
 // V is the view of the structure pointed to, or a field type (gaddr<int32_t>
 // gives a Ptr<Field<int32_t>>). A Layout is a plain struct of these, with
 // explicit padding, and it declares a C++ class flat, as MSVC laid it out:
-// the vfptr is a uint32_t field, never C++ inheritance.
+// the vfptr and any vbptr are fields (vptr, or uint32_t in the layouts not
+// yet moved to it), never C++ inheritance.
 //
 // Never deduce `auto` from a field: `auto h = map.height();` holds a proxy, a
 // reference into guest memory, not the value, and would change meaning when
@@ -52,7 +57,7 @@
 // values. A layout embeds a partial one (below) only as its last field.
 #pragma once
 
-#include "civ3/hand_written.h"
+#include "civ3/guest/hand_written.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -83,16 +88,32 @@ constexpr uint32_t record_code(const uint8_t* text, bool uppercase) {
 
 // Layout field types: a 32-bit guest pointer to V, and a V in place (V is a
 // view, or for gaddr a field type). A gaddr is also how a native function
-// (civ3/native.h) takes and returns a guest pointer: gaddr<const char> for a
+// (civ3/guest/native.h) takes and returns a guest pointer: gaddr<const char> for a
 // string, gaddr<void> for bytes, from the address.
 template <class V> struct gaddr {
 	uint32_t addr;
 
 	gaddr() = default;
 	constexpr gaddr(uint32_t a) : addr(a) {}
+	// The same address as a pointer to a U, as a static_cast of a void* is.
+	template <class U> constexpr gaddr<U> as() const { return gaddr<U>(addr); }
 };
 template <class V> struct embed {
 	typename V::Layout value;
+};
+
+// A vtable or vbtable of the image, as an object's vfptr or vbptr holds it:
+// what a constructor installs, and what code compares to tell an object's
+// class. CIV3_VTABLE(name) (civ3/guest/override.h) gives one of
+// civ3/overrides.toml's [globals] by its name, JGL_VTABLE(name) one of
+// jgl.dll's, so that code names the class's table, not its address.
+struct Vtable {
+	uint32_t addr;
+	friend constexpr bool operator==(Vtable, Vtable) = default;
+};
+// Layout field type: a vfptr or a vbptr, which a VptrField reads and writes.
+struct vptr {
+	uint32_t addr;
 };
 
 // A field's value in guest memory. Floats and doubles are loaded and stored
@@ -173,6 +194,7 @@ private:
 template <class V> struct Ptr;
 template <class P, size_t N> struct Array;
 template <size_t N> struct Text;
+struct VptrField;
 
 namespace detail {
 
@@ -181,6 +203,7 @@ template <class T> struct is_proxy<Field<T>> : std::true_type {};
 template <class V> struct is_proxy<Ptr<V>> : std::true_type {};
 template <class P, size_t N> struct is_proxy<Array<P, N>> : std::true_type {};
 template <size_t N> struct is_proxy<Text<N>> : std::true_type {};
+template <> struct is_proxy<VptrField> : std::true_type {};
 
 // What an accessor returns for P: a view is const, so that assigning to the
 // one a field returns (`city.rect() = r`, which would rebind a temporary
@@ -210,6 +233,9 @@ template <class T, size_t N> struct proxy<T[N]> {
 template <size_t N> struct proxy<char[N]> {
 	using type = Text<N>;
 };
+template <> struct proxy<vptr> {
+	using type = VptrField;
+};
 
 } // namespace detail
 
@@ -236,6 +262,7 @@ template <class T> inline constexpr uint32_t elem_size<Field<T>> = sizeof(T);
 template <class V> inline constexpr uint32_t elem_size<Ptr<V>> = 4;
 template <class P, size_t N> inline constexpr uint32_t elem_size<Array<P, N>> = N * elem_size<P>;
 template <size_t N> inline constexpr uint32_t elem_size<Text<N>> = N;
+template <> inline constexpr uint32_t elem_size<VptrField> = 4;
 
 // A pointer field. Like a C pointer, *p and p[i] are what it points to (a
 // view, or the proxy of a field type), and p-> a view's fields.
@@ -271,6 +298,34 @@ template <class V> struct Ptr {
 	Ptr& operator=(const V& v) requires(!detail::is_proxy<V>::value) {
 		set(v.addr);
 		return *this;
+	}
+};
+
+// A vfptr or vbptr field: the Vtable it holds. A vbptr also finds the
+// object's virtual bases, at the offsets from it that its vbtable gives, as
+// the original's code does through it.
+struct VptrField {
+	uint8_t* mem;
+	uint32_t addr;
+
+	VptrField(uint8_t* m, uint32_t a) : mem(m), addr(a) {}
+	VptrField(const VptrField&) = default;
+	Vtable get() const { return {rc::rd32(mem, addr)}; }
+	operator Vtable() const { return get(); }
+	void set(Vtable v) const { rc::wr32(mem, addr, v.addr); }
+	VptrField& operator=(Vtable v) {
+		set(v);
+		return *this;
+	}
+	VptrField& operator=(const VptrField& o) {
+		set(o.get());
+		return *this;
+	}
+	friend bool operator==(const VptrField& f, Vtable v) { return f.get() == v; }
+	// The virtual base at the offset from this vbptr that entry `index` of its
+	// vbtable gives (entry 0 is the vbptr's own offset back to the vfptr).
+	template <class B> B virtual_base(uint32_t index) const {
+		return B(mem, addr + rc::rd32(mem, rc::rd32(mem, addr) + 4 * index));
 	}
 };
 

@@ -2,7 +2,7 @@
 // (map_view_refresh) asks for each tile of a colour.
 
 #include "civ3/game/map.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(map_tile);
 

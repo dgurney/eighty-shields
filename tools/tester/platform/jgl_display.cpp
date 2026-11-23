@@ -3,7 +3,7 @@
 // stub that the original makes where it stands, with the same arguments, so
 // that the hand-written function and its original get the same answers and
 // leave the same call log.
-#include "jgl/override.h"
+#include "civ3/guest/jgl_override.h"
 #include "platform/display.h"
 
 namespace platform::display {

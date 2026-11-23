@@ -6,7 +6,7 @@
 // below the entry esp.
 
 #include "platform/guest_rect.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/context_menu.h"
 
 #include <cstring>

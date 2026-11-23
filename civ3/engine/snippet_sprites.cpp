@@ -1,6 +1,6 @@
 // The three sprites used by text controls have independent atexit guards.
 #include "civ3/engine/flc.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(sprite_construct);

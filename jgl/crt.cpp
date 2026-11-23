@@ -15,9 +15,9 @@
 #include "platform/lifetime.h"
 #include "platform/dialog.h"
 #include "platform/module.h"
-#include "jgl/override.h"
-#include "civ3/native.h"
-#include "civ3/view.h"
+#include "civ3/guest/jgl_override.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
 #include "platform/heap.h"
 
 #include <cstdio>

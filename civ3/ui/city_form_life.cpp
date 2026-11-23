@@ -9,7 +9,7 @@
 
 #include "civ3/net/poll.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/list_part.h"
 

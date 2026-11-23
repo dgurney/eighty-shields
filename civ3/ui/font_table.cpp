@@ -3,7 +3,7 @@
 // object, and the destructor it gives atexit, which releases the fonts.
 
 #include "civ3/engine/drawing.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(font_table_construct);

@@ -2,7 +2,7 @@
 // Cancel labels, its title, a line of its list, the choices' row size and
 // selection, and its place.
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/popup.h"
 

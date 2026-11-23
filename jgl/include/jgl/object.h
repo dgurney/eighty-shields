@@ -12,9 +12,9 @@
 // and the runtime's exit never runs (jgl/start.cpp).
 #pragma once
 
-#include "jgl/override.h"
-#include "civ3/native.h"
-#include "civ3/view.h"
+#include "civ3/guest/jgl_override.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
 
 #include <cstddef>
 #include <cstdint>

@@ -2,7 +2,7 @@
 // thirteen statistics with their ranks among the others in the game.
 #pragma once
 
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
 
 namespace civ3 {

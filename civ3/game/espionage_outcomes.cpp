@@ -24,7 +24,7 @@
 #include "civ3/game/biq/tech.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/net/senders.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);

@@ -3,7 +3,7 @@
 
 #include "platform/cp1252.h"
 #include "civ3/crt/strings.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 // text_change_case(s, how): for 1 its first character raised (toupper of
 // it as a signed char), for 2 all of it (CharUpperA); otherwise unchanged.

@@ -2,7 +2,7 @@
 // addresses they pass on (the asterisks' buffer, the starts of the lines,
 // the rectangle and the count of lines) stay where the original's frames
 // have them, and they call from below them.
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/edit_field.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/scroll_bar.h"

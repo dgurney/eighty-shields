@@ -6,7 +6,7 @@
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/biq/writer.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 int32_t civ3::biq::world_characteristics::write(rc::Cpu& c, WorldCharacteristics w, gaddr<CrtFile> file) {
 	RecordWriter r(c, file);

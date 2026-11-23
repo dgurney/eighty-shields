@@ -21,7 +21,7 @@
 //   enters, and returns 1.
 
 #include "jgl/graphsy.h"
-#include "jgl/override.h"
+#include "civ3/guest/jgl_override.h"
 
 JGL_STDCALL(dll_entry, 3) {
 	jgl::GrowingArray(c, jgl::globals::display_modes).growth() = 1;

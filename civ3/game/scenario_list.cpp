@@ -21,7 +21,7 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/prefs.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/file.h"
 
 #include <algorithm>

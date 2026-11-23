@@ -6,7 +6,7 @@
 
 #include "platform/timer.h"
 #include "civ3/net/mp_object.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/popup.h"
 
 CIV3_HAND_WRITTEN(mp_layer_local_id);

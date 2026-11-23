@@ -9,7 +9,7 @@
 
 #include "civ3/engine/pcx.h"
 #include "civ3/game/map.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/replay_screen.h"
 

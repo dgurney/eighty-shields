@@ -2,7 +2,7 @@
 // with two virtual bases, a form at +0x64 and a list part at +0x5dc, which
 // a complete box makes itself and a box inside another class (the popup's
 // choices) leaves to it.
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
 
 CIV3_HAND_WRITTEN(form_construct);

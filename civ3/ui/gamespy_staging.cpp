@@ -3,7 +3,7 @@
 #include "civ3/ui/gamespy_staging.h"
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 
 CIV3_HAND_WRITTEN(form_construct);

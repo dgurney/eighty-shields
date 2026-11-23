@@ -10,7 +10,7 @@
 #include "civ3/crt/strings.h"
 #include "civ3/game/labels.h"
 #include "civ3/net/mp_player.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/net/poll.h"
 #include "civ3/net/senders.h"

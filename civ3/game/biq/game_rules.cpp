@@ -10,7 +10,7 @@
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "version.h"
 
 #include <cstring>

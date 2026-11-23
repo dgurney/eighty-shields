@@ -2,7 +2,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/list_template.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(palette_construct);
 CIV3_HAND_WRITTEN(palette_destruct);
@@ -29,10 +29,8 @@ using civ3::ArenaVirtualBase;
 using civ3::call;
 using civ3::call_method;
 using civ3::call_virtual;
-uint32_t base_of(rc::Cpu& c,uint32_t object) { return object+rc::rd32(c.mem,rc::rd32(c.mem,object)+4); }
-ArenaVirtualBase list_base(rc::Cpu& c,PaletteList list) {
-	return {c,list.addr+4+rc::rd32(c.mem,list.vbtable()+4)};
-}
+// A node's or an item's virtual base, by its vbptr (at 0 in both).
+ArenaVirtualBase base_of(const civ3::VptrField& vbptr) { return vbptr.virtual_base<ArenaVirtualBase>(1); }
 void clear(rc::Cpu& c,PaletteList list) {
 	if (!list.head()) return;
 	for (int32_t i=0;i<list.count();++i) {
@@ -40,9 +38,9 @@ void clear(rc::Cpu& c,PaletteList list) {
 		list.current()=node.next();
 		const uint32_t item=node.item();
 		call_virtual(c,list.addr,4,{item});
-		if (item) call_virtual(c,base_of(c,item),0,{1});
+		if (item) base_of(PaletteListItem(c,item).vbtable()).destroy(c,1);
 		node.item()=0;
-		if (list.head()) call_virtual(c,base_of(c,list.head()),0,{1});
+		if (list.head()) base_of(PaletteListNode(c,list.head()).vbtable()).destroy(c,1);
 		list.head()=list.current();
 	}
 	list.head()=0;list.last()=0;list.count()=0;
@@ -59,56 +57,56 @@ CIV3_THISCALL(palette_list_add, 1) {
 CIV3_THISCALL(palette_list_construct,1) {
 	const PaletteList list(c,c.ecx);
 	if (A(0)) {
-		list.vbtable()=civ3::globals::palette_list_vbtable;
+		list.vbtable()=CIV3_VTABLE(palette_list_vbtable);
 		const ArenaVirtualBase base(c,list.addr+0x20);
-		base.vtable()=civ3::globals::arena_object_vtable;
+		base.vtable()=CIV3_VTABLE(arena_object_vtable);
 		base.arena()=rc::rd32(c.mem,civ3::globals::object_arena);
 		rc::wr32(c.mem,civ3::globals::object_arena,0);
 	}
-	list.vtable()=civ3::globals::palette_list_base_vtable;
-	list_base(c,list).vtable()=civ3::globals::palette_list_base_virtual_vtable;
+	list.vtable()=CIV3_VTABLE(palette_list_base_vtable);
+	list.base().vtable()=CIV3_VTABLE(palette_list_base_virtual_vtable);
 	list.head()=0;list.current()=0;list.count()=0;list.last()=0;list.arena()=0;
-	list.vtable()=civ3::globals::palette_list_vtable;
-	list_base(c,list).vtable()=civ3::globals::palette_list_virtual_vtable;
+	list.vtable()=CIV3_VTABLE(palette_list_vtable);
+	list.base().vtable()=CIV3_VTABLE(palette_list_virtual_vtable);
 	return list.addr;
 }
 CIV3_THISCALL(palette_list_node_construct,1) {
 	const PaletteListNode node(c,c.ecx);
 	if (A(0)) {
-		node.vbtable()=civ3::globals::palette_node_vbtable;
-		node.base_vtable()=civ3::globals::arena_object_vtable;
+		node.vbtable()=CIV3_VTABLE(palette_node_vbtable);
+		node.base_vtable()=CIV3_VTABLE(arena_object_vtable);
 		node.base_arena()=rc::rd32(c.mem,civ3::globals::object_arena);
 		rc::wr32(c.mem,civ3::globals::object_arena,0);
 	}
-	ArenaVirtualBase(c,base_of(c,node.addr)).vtable()=civ3::globals::palette_node_virtual_vtable;
+	base_of(node.vbtable()).vtable()=CIV3_VTABLE(palette_node_virtual_vtable);
 	return node.addr;
 }
 CIV3_THISCALL(palette_list_item_construct,1) {
 	const PaletteListItem item(c,c.ecx);
 	if (A(0)) {
-		item.vbtable()=civ3::globals::palette_item_vbtable;
-		item.base().vtable()=civ3::globals::arena_object_vtable;
+		item.vbtable()=CIV3_VTABLE(palette_item_vbtable);
+		item.base().vtable()=CIV3_VTABLE(arena_object_vtable);
 		item.base().arena()=rc::rd32(c.mem,civ3::globals::object_arena);
 		rc::wr32(c.mem,civ3::globals::object_arena,0);
 	}
-	ArenaVirtualBase(c,base_of(c,item.addr)).vtable()=civ3::globals::palette_item_virtual_vtable;
+	base_of(item.vbtable()).vtable()=CIV3_VTABLE(palette_item_virtual_vtable);
 	return item.addr;
 }
 CIV3_THISCALL(palette_list_destruct,0) {
 	const PaletteList list(c,c.ecx-0x20);
-	list.vtable()=civ3::globals::palette_list_vtable;
-	list_base(c,list).vtable()=civ3::globals::palette_list_virtual_vtable;
+	list.vtable()=CIV3_VTABLE(palette_list_vtable);
+	list.base().vtable()=CIV3_VTABLE(palette_list_virtual_vtable);
 	clear(c,list);
 	list.last()=0;
-	list.vtable()=civ3::globals::palette_list_base_vtable;
-	list_base(c,list).vtable()=civ3::globals::palette_list_base_virtual_vtable;
+	list.vtable()=CIV3_VTABLE(palette_list_base_vtable);
+	list.base().vtable()=CIV3_VTABLE(palette_list_base_virtual_vtable);
 	return c.eax;
 }
 CIV3_THISCALL(palette_list_delete,1) {
 	const uint32_t self=c.ecx,flags=A(0),list=self-0x20;
 	call_method(c,civ3_palette_list_destruct,self);
 	const ArenaVirtualBase base(c,self);
-	base.vtable()=civ3::globals::arena_object_vtable;
+	base.vtable()=CIV3_VTABLE(arena_object_vtable);
 	const uint32_t arena=base.arena();
 	rc::wr32(c.mem,civ3::globals::object_arena,arena);
 	if ((flags&1)&&list) {
@@ -144,7 +142,7 @@ CIV3_CDECL(palette_list_global_destruct) {
 		rc::wr8(c.mem,civ3::globals::palette_list_destroyed,rc::rd8(c.mem,civ3::globals::palette_list_destroyed)|1);
 		call_method(c,civ3_palette_list_destruct,civ3::globals::palette_list+0x20);
 		const ArenaVirtualBase base(c,civ3::globals::palette_list+0x20);
-		base.vtable()=civ3::globals::arena_object_vtable;
+		base.vtable()=CIV3_VTABLE(arena_object_vtable);
 		rc::wr32(c.mem,civ3::globals::object_arena,base.arena());
 	}
 	return c.eax;

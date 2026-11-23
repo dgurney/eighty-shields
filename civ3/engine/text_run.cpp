@@ -6,7 +6,7 @@
 #include "civ3/crt/strings.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/flc.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/regions.h"
 
 #include <algorithm>

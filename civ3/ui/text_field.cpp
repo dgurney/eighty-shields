@@ -2,10 +2,9 @@
 // switch (civ3/include/civ3/ui/text_field.h). The original inlines all but
 // the text's setter, and the engine's string wrappers.
 
-#include "civ3/override.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/text_field.h"
-
-#include <cstring>
 
 namespace civ3::ui {
 
@@ -14,7 +13,7 @@ namespace {
 // The caret at the end of the field's text, and the field redrawn.
 void caret_to_end(rc::Cpu& c, TextField self, uint32_t depth = 0) {
 	self.selection() = 0;
-	self.caret() = static_cast<int32_t>(std::strlen(ptr(c, self.text().get())));
+	self.caret() = static_cast<int32_t>(Bytes(self.text()).str().size());
 	virtual_at(c, depth, self.addr, TextField::redraw);
 }
 
@@ -23,13 +22,13 @@ void caret_to_end(rc::Cpu& c, TextField self, uint32_t depth = 0) {
 void text_field_set_text(rc::Cpu& c, TextField self, gaddr<int8_t> text) {
 	if (!self.text()) return;
 	self.first_shown() = 0;
-	const uint32_t buffer = self.text().get();
-	rc::wr8(c.mem, buffer, 0);
-	if (text.addr) {
+	const Bytes buffer(self.text());
+	buffer.at<uint8_t>(0) = 0;
+	if (const Bytes s(c, text); s) {
 		// The caller's string loses its last character until it fits.
-		for (size_t n = std::strlen(ptr(c, text.addr)); n && n > self.length(); n = std::strlen(ptr(c, text.addr)))
-			rc::wr8(c.mem, text.addr + static_cast<uint32_t>(n) - 1, 0);
-		copy_str(c, buffer, text.addr);
+		for (size_t n = s.str().size(); n && n > self.length(); n = s.str().size())
+			s.at<uint8_t>(static_cast<uint32_t>(n) - 1) = 0;
+		buffer.strcpy(s);
 	}
 	caret_to_end(c, self);
 }

@@ -1,7 +1,7 @@
 // Sprites and the FLC player's drawing state.
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include <cstring>
 
 CIV3_HAND_WRITTEN(sprite_construct);

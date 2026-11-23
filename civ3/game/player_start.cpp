@@ -27,7 +27,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(player_free_arrays);
 CIV3_HAND_WRITTEN(player_allocate_arrays);

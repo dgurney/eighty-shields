@@ -1,7 +1,7 @@
 // The foreign advisor's screen (civ3/include/civ3/ui/advisor_foreign.h).
 
 #include "civ3/net/poll.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "platform/input.h"
 #include "platform/timer.h"
 #include "civ3/ui/advisor_foreign.h"
@@ -19,7 +19,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/advisor_culture.h"
 #include "civ3/ui/advisors.h"

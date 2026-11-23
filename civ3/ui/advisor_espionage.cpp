@@ -15,7 +15,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/controls.h"

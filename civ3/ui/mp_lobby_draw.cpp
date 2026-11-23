@@ -8,7 +8,7 @@
 #include "civ3/crt/format.h"
 #include "civ3/game/labels.h"
 #include "civ3/engine/pcx.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(sprite_draw);

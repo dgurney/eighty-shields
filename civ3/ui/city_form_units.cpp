@@ -16,7 +16,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/city_draw.h"
 #include "civ3/ui/city_citizens.h"
 #include "civ3/ui/city_form.h"

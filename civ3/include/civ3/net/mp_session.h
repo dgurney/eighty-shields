@@ -7,11 +7,11 @@
 #pragma once
 
 #include "civ3/net/mp_player.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/picker.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/text_field.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 #include <cstdint>
 

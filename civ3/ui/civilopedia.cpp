@@ -13,7 +13,7 @@
 #include "civ3/game/labels.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/civilopedia_entry.h"
 #include "civ3/ui/civilopedia_section.h"
 #include "civ3/ui/civilopedia_records.h"

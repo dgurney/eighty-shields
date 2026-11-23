@@ -1,7 +1,7 @@
 // The science advisor's own slots: the pages of other players it turns.
 #pragma once
 
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 #include "civ3/ui/advisor_base.h"
 #include "civ3/ui/controls.h"
 

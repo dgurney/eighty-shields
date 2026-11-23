@@ -3,7 +3,7 @@
 // and its lists emptied, then told what kind of choices it has and in which
 // arena they are made. The original inlines the name lists' clears.
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/main_screen.h"

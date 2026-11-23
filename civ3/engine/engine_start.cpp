@@ -3,7 +3,7 @@
 // start with its code; and the shutdown, which releases them all whatever
 // was started. The cursor's static sprite, which a start option would load,
 // lives with them.
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/input.h"
 
 CIV3_HAND_WRITTEN(engine_load_jgl);

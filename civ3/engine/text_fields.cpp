@@ -8,7 +8,7 @@
 #include "civ3/engine/arena.h"
 #include "civ3/engine/files.h"
 #include "civ3/crt/strings.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <cstring>
 #include <string>

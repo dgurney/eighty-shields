@@ -4,7 +4,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/reader.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(clamp_int);
 

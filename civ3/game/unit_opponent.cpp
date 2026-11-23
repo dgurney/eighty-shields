@@ -3,7 +3,7 @@
 // which mp_fight and fighter_fight set and read.
 
 #include "civ3/game/unit.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 // unit_opponent_set(unit): the opponent made `unit`'s id, or -1 for none.
 // Returns what the original leaves: the id, or 0 for none.

@@ -10,7 +10,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(map_refresh_tile);
 CIV3_HAND_WRITTEN(trade_net_road_changed);

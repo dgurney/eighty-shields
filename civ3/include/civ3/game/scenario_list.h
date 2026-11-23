@@ -12,10 +12,10 @@
 // the folders were listed in, which the screen's list box shows them by.
 #pragma once
 
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/name_list.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 

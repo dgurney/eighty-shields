@@ -47,7 +47,7 @@
 #include "civ3/game/biq/section_readers.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/save.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/popup.h"
 
 #include <algorithm>

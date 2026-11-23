@@ -8,7 +8,7 @@
 
 #include "civ3/net/mp_player.h"
 #include "civ3/net/senders.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 namespace civ3::ui {
 

@@ -1,6 +1,6 @@
 // The notification hooks inherited by engine windows.
 #pragma once
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 namespace civ3 {
 struct WindowHooksLayout {
 	uint32_t vtable;

@@ -1,7 +1,7 @@
 // Exe-side sound proxies and channel policy.
 #include "civ3/engine/audio.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/module.h"
 #include "platform/timer.h"
 

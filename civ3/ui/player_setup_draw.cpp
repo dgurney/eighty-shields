@@ -9,7 +9,7 @@
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/player_setup.h"
 
 CIV3_HAND_WRITTEN(font_get);

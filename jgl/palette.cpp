@@ -3,7 +3,7 @@
 
 #include "platform/display.h"
 #include "platform/timer.h"
-#include "jgl/override.h"
+#include "civ3/guest/jgl_override.h"
 #include "jgl/palette.h"
 
 JGL_HAND_WRITTEN(object_construct);

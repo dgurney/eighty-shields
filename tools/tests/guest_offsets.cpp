@@ -1,5 +1,5 @@
 // Hand-written code (civ3/ and jgl/) reaches the game's structures through
-// typed views (civ3/include/civ3/view.h), not through a raw accessor at a
+// typed views (civ3/include/civ3/guest/view.h), not through a raw accessor at a
 // base plus a constant offset: `rc::rd32(c.mem, city + 0x10)` hides which
 // field it means, and such an offset once left the debug unit-creation
 // tool's popup blank (#395). This test holds each file to its count in
@@ -15,8 +15,9 @@
 // A bare address (`rd32(c.mem, 0x00a52e98)`) is a missing name rather than
 // a field (#397): it is counted apart and never fails. Comments and strings
 // don't count, and a call may span lines. Not checked, as not hand-written
-// game code: view.h, which the views are built on, the testing aids of
-// civ3/state/, and the unit tests in test/.
+// game code: the backing directory (civ3/include/civ3/guest/), which the
+// views are built on, the testing aids of civ3/state/, and the unit tests in
+// test/.
 //   guest_offsets_test <repository>           check against the baseline
 //   guest_offsets_test <repository> --write   lower the baseline to the counts
 //   guest_offsets_test --self-test            check the scanner and the baseline
@@ -368,7 +369,8 @@ private:
 };
 
 bool checked(const std::string& rel) {
-	return rel != "civ3/include/civ3/view.h" && !rel.starts_with("civ3/state/") && rel.find("/test/") == std::string::npos;
+	return !rel.starts_with("civ3/include/civ3/guest/") && !rel.starts_with("civ3/state/") &&
+	       rel.find("/test/") == std::string::npos;
 }
 
 // Each checked file's constant-offset accesses, and the bare addresses.
@@ -424,7 +426,7 @@ int run(const fs::path& root, bool write, std::ostream& out, std::ostream& err) 
 		if (n > allowed) {
 			++rose;
 			err << rel << ": " << n << " raw guest accesses at a constant offset, the baseline allows " << allowed
-			    << ": use a typed view (civ3/include/civ3/view.h), or A(i) for a stack argument\n";
+			    << ": use a typed view (civ3/include/civ3/guest/view.h), or A(i) for a stack argument\n";
 			for (const Found& f : list) err << "  " << rel << ":" << f.line << ": " << f.call << "\n";
 		} else if (n < allowed) {
 			++fell;
@@ -502,7 +504,7 @@ int self_test() {
 	fs::create_directories(root / "civ3/ui");
 	fs::create_directories(root / "civ3/state");
 	fs::create_directories(root / "civ3/test");
-	fs::create_directories(root / "civ3/include/civ3");
+	fs::create_directories(root / "civ3/include/civ3/guest");
 	fs::create_directories(root / "tools/tests");
 	const auto put = [&](const char* rel, const std::string& text) {
 		std::ofstream(root / rel, std::ios::binary) << text;
@@ -510,7 +512,7 @@ int self_test() {
 	const std::string one = "void f(rc::Cpu& c, uint32_t a) { rc::wr32(c.mem, a + 0x10, 1); }\n";
 	const std::string two = one + "void g(rc::Cpu& c, uint32_t a) { rc::rd8(c.mem,\n\ta + 3); }\n";
 	put("civ3/ui/form.cpp", one);
-	for (const char* rel : {"civ3/state/aid.cpp", "civ3/test/view_test.cpp", "civ3/include/civ3/view.h"}) put(rel, two);
+	for (const char* rel : {"civ3/state/aid.cpp", "civ3/test/view_test.cpp", "civ3/include/civ3/guest/view.h"}) put(rel, two);
 	put(baseline_path, "civ3/ui/form.cpp 1\n");
 	std::ostringstream sink;
 	expect("the tree as its baseline", run(root, false, sink, sink) == 0);

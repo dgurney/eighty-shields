@@ -6,10 +6,10 @@
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/player.h"
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 #include "civ3/ui/leader_art.h"
 #include "civ3/ui/regions.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 

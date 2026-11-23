@@ -34,7 +34,7 @@
 #include "civ3/game/score.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/victory.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/replay_screen.h"
 #include "civ3/ui/victory_status.h"

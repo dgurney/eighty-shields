@@ -3,9 +3,9 @@
 // the original's `call` makes them, the guest stack's helpers, and the
 // macros that define `<prefix><name>`, the function that takes the place of
 // the original's. Each module's header gives the macros its prefix and
-// includes the names the recompiler writes for it: civ3/include/civ3/override.h
+// includes the names the recompiler writes for it: civ3/include/civ3/guest/override.h
 // the exe's (`CIV3_CDECL`, `civ3_<name>`, civ3_names.h), and
-// jgl/include/jgl/override.h jgl.dll's (`JGL_CDECL`, `jgl_<name>`,
+// civ3/include/civ3/guest/jgl_override.h jgl.dll's (`JGL_CDECL`, `jgl_<name>`,
 // jgl_names.h).
 //
 // The code runs in the tester too (tools/tester), which has guest memory of
@@ -13,7 +13,7 @@
 // only rc/guest.h and the log (rc/log.h) are available.
 #pragma once
 
-#include "civ3/call_guard.h"
+#include "civ3/guest/call_guard.h"
 #include "rc/guest.h"
 #ifdef CIV3_COVERAGE
 #include "rc/coverage.h"
@@ -131,7 +131,7 @@ namespace detail {
 // before the call and after it. A local kept below that esp and read after
 // the call, or handed to the callee, then reads the fill, whatever the
 // callee of the day pushes (docs/ARCHITECTURE.md, "What a hand-written
-// function keeps"). How many bytes: civ3/call_guard.h.
+// function keeps"). How many bytes: civ3/guest/call_guard.h.
 //
 // Fills the guard's bytes below `top`, down to the stack's limit: a raw
 // write, which leaves the stack audit's record of the bytes as it was.
@@ -360,7 +360,7 @@ inline void frame_pointer_left([[maybe_unused]] const ::rc::Cpu& c, [[maybe_unus
 // through the shadow check, which runs the original beside it where
 // CIV3R_SHADOW names it.
 #ifdef CIV3_SHADOW
-#include "civ3/shadow_run.h"
+#include "civ3/guest/shadow_run.h"
 #define CIV3_SHADOW_RUN(prefix, name, c)                                                           \
 	do {                                                                                           \
 		static ::civ3::shadow::Site site_;                                                         \

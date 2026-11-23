@@ -1,7 +1,7 @@
 // The scenario screen's own methods (civ3/ui/scenario_screen.cpp).
 #pragma once
 
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 
 namespace civ3::ui {
 

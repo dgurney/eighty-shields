@@ -4,7 +4,7 @@
 // Mayan calendar the preferences' FDT asks for, its long count and its
 // tzolkin and haab dates.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "platform/process.h"
 #include "civ3/crt/format.h"
 #include <cstring>
@@ -12,7 +12,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/game.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);

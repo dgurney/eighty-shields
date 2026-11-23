@@ -36,7 +36,7 @@
 #include "civ3/net/battles.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 
 CIV3_HAND_WRITTEN(unit_escorters_next);

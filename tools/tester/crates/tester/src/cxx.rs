@@ -290,7 +290,7 @@ impl Build {
                     }
                 }
             }
-            let mut text = String::from("#include \"civ3/override.h\"\n\n");
+            let mut text = String::from("#include \"civ3/guest/override.h\"\n\n");
             for (cxx, n) in &recompiled {
                 text.push_str(&format!("__attribute__((weak)) void {cxx}(rc::Cpu& c) {{ rc::trap(c, rc::rd32(c.mem, c.esp), \"{n} not lifted\"); }}\n"));
             }

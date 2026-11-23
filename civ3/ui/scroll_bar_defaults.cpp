@@ -3,7 +3,7 @@
 // in the defaults that a scroll bar's reset copies (scroll_bar_live_defaults,
 // scroll_bar_input.cpp), and the bar's width the thumb's.
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 namespace {
 

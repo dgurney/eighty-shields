@@ -10,7 +10,7 @@
 // pointer entering, of a press repeated, of a release, a press and a click.
 #include "platform/timer.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 
 #include <cstring>

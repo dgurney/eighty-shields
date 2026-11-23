@@ -19,11 +19,11 @@
 
 #include "platform/guest_rect.h"
 #include "jgl/blit.h"
-#include "jgl/override.h"
+#include "civ3/guest/jgl_override.h"
 #include "jgl/palette.h"
 #include "jgl/sprite.h"
 #include "jgl/surface.h"
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 
 #include <initializer_list>
 #include <utility>

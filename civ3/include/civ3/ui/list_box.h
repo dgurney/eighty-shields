@@ -7,10 +7,10 @@
 
 #include "civ3/engine/arena.h"
 
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/name_list.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 

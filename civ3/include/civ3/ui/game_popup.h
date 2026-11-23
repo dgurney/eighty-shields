@@ -5,7 +5,7 @@
 // Their calls go `depth` below the caller's esp, under their frames.
 #pragma once
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
 

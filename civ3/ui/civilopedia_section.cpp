@@ -5,7 +5,7 @@
 #include <cstring>
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/civilopedia_entry.h"
 #include "civ3/ui/civilopedia_form.h"
 #include "civ3/ui/civilopedia_page.h"

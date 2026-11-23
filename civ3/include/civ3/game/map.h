@@ -8,9 +8,10 @@
 #include "civ3/engine/dataio.h"
 #include "civ3/game/city.h"
 #include "civ3/game/id_list.h"
-#include "civ3/override.h"
-#include "civ3/native.h"
-#include "civ3/view.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
+#include "civ3/guest/virtual.h"
 
 namespace civ3 {
 
@@ -458,6 +459,14 @@ struct Map : View<Map, MapLayout> {
 		// count, out left alone.
 		scenario_record = 0x08c,
 	};
+
+	// The slots as methods (civ3/guest/virtual.h).
+	CIV3_VIRTUAL(reorder_continents, reorder_continents_slot, void(gaddr<const int32_t>))
+	CIV3_VIRTUAL(zoomed, zoomed_slot, bool())
+	CIV3_VIRTUAL(tile_xy, tile_xy_slot, Tile(int32_t, int32_t))
+	CIV3_VIRTUAL(tile_unchecked, tile_unchecked_slot, Tile(int32_t))
+	CIV3_VIRTUAL(continent, continent_slot, Continent(int32_t))
+	CIV3_VIRTUAL(continent_count, continent_count_slot, int32_t())
 };
 
 // The game's map, and the tile that the lookups return for an index outside
@@ -475,7 +484,7 @@ inline int32_t continent_count(const Map& map) {
 }
 
 // The coordinate and tile helpers (civ3/game/map.cpp), native functions
-// (civ3/native.h).
+// (civ3/guest/native.h).
 namespace map {
 
 // The tile at an index of the map's tiles, or the dummy tile for an index
@@ -561,6 +570,10 @@ int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t play
 // their numbers (map_compare_continents' order) and renumbers the tiles.
 void finish_sorted_continents(rc::Cpu& c, Map map);
 void sort_continents(rc::Cpu& c, Map map);
+// qsort's comparison of two landmasses' numbers, of the map at
+// landmass_sort_map, which sort_continents sets: -1 where a's comes first
+// (land before water, then the larger), 1 where b's does, else 0.
+int32_t compare_continents(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
 } // namespace map
 
 } // namespace civ3
@@ -573,6 +586,7 @@ CIV3_NATIVE(thiscall, civ3::map::continent_at, map_continent);
 CIV3_NATIVE(thiscall, civ3::map::wrap_x, map_wrap_x);
 CIV3_NATIVE(thiscall, civ3::map::finish_sorted_continents, map_finish_sorted_continents);
 CIV3_NATIVE(thiscall, civ3::map::sort_continents, map_sort_continents);
+CIV3_NATIVE(cdecl, civ3::map::compare_continents, map_compare_continents);
 CIV3_NATIVE(thiscall, civ3::map::wrap_y, map_wrap_y);
 CIV3_NATIVE(thiscall, civ3::map::in_bounds, map_in_bounds);
 CIV3_NATIVE(cdecl, civ3::map::neighbor_offset, neighbor_offset);

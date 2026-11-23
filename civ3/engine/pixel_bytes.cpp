@@ -3,7 +3,7 @@
 // IsRGB565 (slot 0xb4) for the screen's format, which answers 0: RGB555
 // (jgl/include/jgl/surface.h, SurfaceFormat).
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 // color_red_byte(pixel): its red.
 CIV3_CDECL(color_red_byte) {

@@ -4,11 +4,11 @@
 // network game's start runs (mp_setup_screen).
 #pragma once
 
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 #include "civ3/net/mp_player.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/ui/game_popup.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 namespace civ3::ui {
 

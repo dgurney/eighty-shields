@@ -9,7 +9,7 @@
 // the originals do with a trimmed sprite.
 
 #include "platform/sync.h"
-#include "jgl/override.h"
+#include "civ3/guest/jgl_override.h"
 #include "jgl/sprite.h"
 
 JGL_HAND_WRITTEN(object_construct);

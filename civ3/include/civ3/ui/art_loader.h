@@ -7,7 +7,7 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);

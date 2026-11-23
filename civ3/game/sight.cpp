@@ -9,7 +9,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(main_screen_redraw_tile);
 CIV3_HAND_WRITTEN(main_screen_extend_dirty);

@@ -6,7 +6,7 @@
 // The recompiler (`recomp --coverage`) gives each module an array of
 // counters, one per entry of its function table, and each recompiled
 // function adds to its own on entry. A hand-written function's wrapper
-// (civ3/include/civ3/override.h) finds its counter by its host function in
+// (civ3/include/civ3/guest/override.h) finds its counter by its host function in
 // the table the first time it runs. Without the option nothing is counted
 // and nothing is registered.
 #pragma once

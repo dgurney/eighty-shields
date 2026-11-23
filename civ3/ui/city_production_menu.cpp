@@ -7,7 +7,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/player.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/city_citizens.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/civilopedia.h"

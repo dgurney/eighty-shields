@@ -17,9 +17,9 @@
 #pragma once
 
 #include "civ3/engine/dataio.h"
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 #include "civ3/net/message.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 #include <cstdint>
 

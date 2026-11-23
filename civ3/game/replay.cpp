@@ -4,12 +4,12 @@
 // links to itself, and the nodes before it, as the original's inlined
 // push_back and its helpers link them.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/game.h"
 #include "civ3/game/replay.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <cstring>
 

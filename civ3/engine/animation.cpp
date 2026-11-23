@@ -5,7 +5,7 @@
 #include "civ3/engine/animation.h"
 #include "civ3/engine/flc.h"
 #include "civ3/game/player.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(unit_art_load_animation);
 CIV3_HAND_WRITTEN(sound_mixer_remove);

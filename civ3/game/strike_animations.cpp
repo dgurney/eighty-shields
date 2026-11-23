@@ -10,7 +10,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/tile_effect.h"
 #include "civ3/game/unit.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/animator.h"
 
 #include <cstdlib>

@@ -21,7 +21,7 @@
 #include "civ3/game/biq/section_readers.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(scenario_resize_difficulties);

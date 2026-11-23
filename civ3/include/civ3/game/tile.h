@@ -1,6 +1,6 @@
 // The tile's methods: its vtable's and its base's slots, which game code
 // calls through the vtable, and the few that it calls directly, native
-// functions (civ3/native.h) in civ3/game/tile_methods.cpp, and the resets in
+// functions (civ3/guest/native.h) in civ3/game/tile_methods.cpp, and the resets in
 // civ3/game/tile.cpp. Where the original calls a method
 // through the vtable, so does its hand-written version (Tile::call_virtual),
 // so that a base tile, whose constructor runs with the base's vtable, gets
@@ -16,8 +16,8 @@
 #pragma once
 
 #include "civ3/game/map.h"
-#include "civ3/native.h"
-#include "civ3/view.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 

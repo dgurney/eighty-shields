@@ -8,7 +8,7 @@
 #include "platform/dialog.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <charconv>
 #include <cstring>

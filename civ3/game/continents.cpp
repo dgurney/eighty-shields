@@ -6,11 +6,11 @@
 // as it is (a DataIO and a list item at 0x1c): the destructor, the deleting
 // destructor and the record's size.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/continents.h"
 #include "civ3/game/game.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);

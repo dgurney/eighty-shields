@@ -3,9 +3,9 @@
 // list_set_default_text_style).
 #pragma once
 
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 #include "civ3/ui/list_box.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 

@@ -1,7 +1,7 @@
 // The engine movie loop on the shared FFmpeg-backed Bink operations.
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/input.h"
 #include "platform/movie.h"
 

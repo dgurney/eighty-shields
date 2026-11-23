@@ -6,7 +6,8 @@
 #pragma once
 
 #include "civ3/engine/files.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
+#include "civ3/guest/virtual.h"
 
 namespace civ3 {
 
@@ -295,12 +296,27 @@ struct Flc : View<Flc, FlcLayout> {
 	};
 };
 
+// The virtual base of the objects that an arena can hold (the palette list,
+// its nodes and its items): its vtable and the arena it was made in.
+struct ArenaVirtualBaseLayout {
+	vptr vtable;                       // 0x00
+	uint32_t arena;                    // 0x04
+};
+static_assert(sizeof(ArenaVirtualBaseLayout) == 8);
+struct ArenaVirtualBase : View<ArenaVirtualBase, ArenaVirtualBaseLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, arena)
+
+	// (flags): the scalar deleting destructor.
+	CIV3_VIRTUAL(destroy, 0x00, void(uint32_t))
+};
+
 // The engine's palette list (0x00caade8): a list template's instance, whose
 // `add` makes a node and an item and has the list's slot 0 fill the item,
 // which leaves the palette in `made`. The compiler inlined `add` into open.
 struct PaletteListLayout {
-	uint32_t vtable;                   // 0x00, slot 0 (item): makes its palette into `made`
-	uint32_t vbtable;                  // 0x04, [1] is the virtual base's offset from here
+	vptr vtable;                       // 0x00, slot 0 (item): makes its palette into `made`
+	vptr vbtable;                      // 0x04, [1] is the virtual base's offset from here
 	uint32_t head;                     // 0x08, a PaletteListNode
 	uint32_t current;                  // 0x0c
 	int32_t count;                     // 0x10
@@ -321,23 +337,21 @@ struct PaletteList : View<PaletteList, PaletteListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, vbtable, head, current, count, last, arena, made)
 
-	// The arena of the list's virtual base, which nodes and items are made in
-	// when the list has none of its own: the base's second dword, the base at
-	// the offset from the vbptr that the vbtable's second entry gives.
-	uint32_t base_arena() const {
-		const uint32_t vbptr = addr + static_cast<uint32_t>(offsetof(PaletteListLayout, vbtable));
-		return rc::rd32(mem, vbptr + rc::rd32(mem, vbtable() + 4) + 4);
-	}
+	// The list's virtual base, at the offset from the vbptr that the
+	// vbtable's second entry gives, and its arena, which nodes and items are
+	// made in when the list has none of its own.
+	ArenaVirtualBase base() const { return vbtable().virtual_base<ArenaVirtualBase>(1); }
+	uint32_t base_arena() const { return base().arena(); }
 };
 
 // A node of the list, 0x1c bytes, in a circle through `next` and `prev`.
 struct PaletteListNodeLayout {
-	uint32_t vbtable;                  // 0x00
+	vptr vbtable;                      // 0x00
 	uint32_t key;                      // 0x04, add's argument: 0
 	uint32_t item;                     // 0x08
 	uint32_t next;                     // 0x0c
 	uint32_t prev;                     // 0x10
-	uint32_t base_vtable;              // 0x14, the virtual base
+	vptr base_vtable;                  // 0x14, the virtual base
 	uint32_t base_arena;               // 0x18
 };
 static_assert(offsetof(PaletteListNodeLayout, item) == 0x08);

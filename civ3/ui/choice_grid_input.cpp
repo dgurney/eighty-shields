@@ -6,7 +6,7 @@
 // popup choices' dispatch (0x00619400 to 0x00619860), so the bodies are
 // entries of the metadata of their own.
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/regions.h"
 
 CIV3_HAND_WRITTEN(region_map_at);

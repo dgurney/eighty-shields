@@ -6,7 +6,7 @@
 #include "platform/input.h"
 #include "platform/clipboard.h"
 #include "platform/dialog.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/edit_field.h"
 #include "civ3/ui/scroll_bar.h"
 

@@ -22,7 +22,7 @@
 // file. What else the frames hold nothing reads: the copies of the file
 // names that the create makes before it compares them, and the find data.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/game/hall_of_fame.h"
 
 #include "civ3/crt/runtime.h"
@@ -34,7 +34,7 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/file.h"
 
 #include <cstdio>

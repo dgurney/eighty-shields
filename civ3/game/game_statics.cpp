@@ -3,7 +3,7 @@
 // WinMain, and the destructors that they give atexit, which its exit calls
 // on each walk of its callbacks, last registered first. What a constructor
 // that writes no more than its globals returns no caller reads.
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "platform/process.h"
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
@@ -18,7 +18,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/victory_status.h"
 
 #include <cstring>
@@ -531,7 +531,7 @@ CIV3_THISCALL(history_delete, 1) {
 // Scalar deleting destructor of a HistoryTurn (0x00541d10).
 CIV3_THISCALL(history_turn_delete, 1) {
 	const civ3::HistoryTurn t(c.mem, c.ecx);
-	t.vtable() = globals::history_turn_vtable;
+	t.vtable() = CIV3_VTABLE(history_turn_vtable);
 	for (const uint32_t p : {t.players().get(), t.power().get(), t.scores().get(), t.cultures().get(),
 	                         t.victory_points().get()}) {
 		if (p) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(p));

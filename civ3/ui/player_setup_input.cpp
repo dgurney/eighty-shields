@@ -10,7 +10,7 @@
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/list_box.h"

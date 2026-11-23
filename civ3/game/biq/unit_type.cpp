@@ -13,7 +13,7 @@
 #include "civ3/game/biq/section_readers.h"
 #include "civ3/game/biq/writer.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(int_list_read);
 CIV3_HAND_WRITTEN(int_list_reset);

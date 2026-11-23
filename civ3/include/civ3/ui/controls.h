@@ -8,9 +8,10 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/timer.h"
 #include "civ3/ui/regions.h"
-#include "civ3/override.h"
-#include "civ3/native.h"
-#include "civ3/view.h"
+#include "civ3/guest/code.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 
@@ -106,7 +107,7 @@ struct WindowLayout {
 	gaddr<uint32_t> descendants;       // 0x224, owned window pointers
 	int32_t descendant_capacity;       // 0x228
 	int32_t descendant_count;          // 0x22c
-	uint32_t resize_callback;          // 0x230, cdecl (width, height)
+	Code<void(uint32_t, uint32_t)> resize_callback; // 0x230, (width, height), told of a new size
 	uint32_t unknown_234;              // 0x234
 	uint32_t unknown_238;              // 0x238
 	uint32_t input_callbacks[11];      // 0x23c, cdecl callbacks before virtual dispatch

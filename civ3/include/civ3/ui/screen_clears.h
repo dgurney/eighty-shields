@@ -3,8 +3,8 @@
 // choices none (-1) and its counts and scrolls 0.
 #pragma once
 
-#include "civ3/native.h"
-#include "civ3/view.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
 
 namespace civ3::ui {
 

@@ -4,8 +4,8 @@
 // host's (platform/dialog.h).
 #pragma once
 
-#include "civ3/native.h"
-#include "civ3/view.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 

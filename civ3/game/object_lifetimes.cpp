@@ -6,14 +6,14 @@
 // originals' exception registrations are left out, as everywhere
 // ("Hand-written functions" in docs/ARCHITECTURE.md).
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/player.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);

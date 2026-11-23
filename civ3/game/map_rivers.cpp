@@ -19,7 +19,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map_generation.h"
 #include "civ3/game/tile.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 namespace {
 

@@ -4,7 +4,7 @@
 // field's constructor and destructors.
 #include "platform/guest_rect.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/picker.h"
 #include "civ3/ui/game_popup.h"

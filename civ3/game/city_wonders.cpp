@@ -18,7 +18,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/city_citizens.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/game_popup.h"

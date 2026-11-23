@@ -29,8 +29,8 @@
 // can take the place.
 #pragma once
 
-#include "civ3/hand_written.h"
-#include "civ3/view.h"
+#include "civ3/guest/hand_written.h"
+#include "civ3/guest/view.h"
 
 #include <array>
 #include <cstddef>
@@ -62,6 +62,15 @@ template <auto Fn> inline constexpr Convention convention_of = Convention::none;
 template <auto Fn> inline constexpr rc::HostFn adapter_of = nullptr;
 
 namespace detail {
+// The guest address of a native function's entry, the one its module's
+// overrides.toml names (civ3::code_of, civ3/guest/code.h): a function, which
+// CIV3_ADAPTER defines where the module's names are, as they are not in
+// every header's reach (the views' unit test has none, and in the tester
+// some are not constants).
+template <auto Fn> inline constexpr uint32_t (*entry_of)() = nullptr;
+} // namespace detail
+
+namespace detail {
 
 template <class T> concept view = requires(const rc::Cpu& c, T v) {
 	typename T::Layout;
@@ -74,25 +83,33 @@ template <class V> struct is_gaddr<gaddr<V>> : std::true_type {};
 template <class T> struct is_by_value : std::false_type {};
 template <class V> struct is_by_value<by_value<V>> : std::true_type {};
 
-// A parameter type takes one dword: an integer, an enum, bool, a view or a
-// guest pointer (gaddr).
-template <class T> concept dword_param =
-	view<T> || is_gaddr<T>::value || std::is_enum_v<T> || (std::is_integral_v<T> && sizeof(T) <= 4);
+// Another guest address that a parameter can be, kept as its `addr`: a
+// guest function pointer (civ3::Code, civ3/guest/code.h) says so.
+template <class T> concept guest_word = requires(T v) {
+	requires T::guest_word;
+	T(0u);
+	{ v.addr } -> std::convertible_to<uint32_t>;
+};
+
+// A parameter type takes one dword: an integer, an enum, bool, a view, a
+// guest pointer (gaddr) or another guest word.
+template <class T> concept dword_param = view<T> || is_gaddr<T>::value || guest_word<T> || std::is_enum_v<T> ||
+                                         (std::is_integral_v<T> && sizeof(T) <= 4);
 
 // A dword of the guest as a parameter: an integer or an enum keeps its low
 // bytes, bool is its low byte, as MSVC tests one, a view is the structure at
-// the address and a gaddr the address.
+// the address and a gaddr or another guest word the address.
 template <dword_param T> T from_guest(const rc::Cpu& c, uint32_t v) {
 	if constexpr (std::is_same_v<T, bool>) return static_cast<uint8_t>(v) != 0;
 	else if constexpr (view<T>) return T(c, v);
-	else if constexpr (is_gaddr<T>::value) return T(v);
+	else if constexpr (is_gaddr<T>::value || guest_word<T>) return T(v);
 	else return static_cast<T>(v);
 }
 
 // A parameter or a result as the dword the guest holds it in: bool is 0 or 1,
-// a view or a gaddr its address.
+// a view, a gaddr or another guest word its address.
 template <class T> uint32_t to_guest(const T& v) {
-	if constexpr (view<T> || is_gaddr<T>::value) return v.addr;
+	if constexpr (view<T> || is_gaddr<T>::value || guest_word<T>) return v.addr;
 	else return static_cast<uint32_t>(v);
 }
 
@@ -264,20 +281,29 @@ template <auto Fn, class... Args> decltype(auto) direct_at(rc::Cpu& c, uint32_t 
 
 // Declares the convention of the native function `fn` (cdecl, stdcall or
 // thiscall) and its adapter, `<prefix><name>` for the function its module's
-// overrides.toml names `name`, next to its declaration.
+// overrides.toml names `name`, next to its declaration, and that its entry
+// is `name`'s (detail::entry_of).
 #define CIV3_NATIVE_IN(prefix, convention, fn, name)                                                              \
 	CIV3_DECLARE_IN(prefix, name);                                                                                 \
+	namespace civ3::detail::entry_fns {                                                                            \
+	uint32_t CIV3_CAT(prefix, name)();                                                                             \
+	}                                                                                                              \
 	template <> inline constexpr ::civ3::Convention civ3::convention_of<&::fn> = ::civ3::Convention::convention; \
-	template <> inline constexpr ::rc::HostFn civ3::adapter_of<&::fn> = &CIV3_CAT(prefix, name)
+	template <> inline constexpr ::rc::HostFn civ3::adapter_of<&::fn> = &CIV3_CAT(prefix, name);                 \
+	template <> inline constexpr uint32_t (*civ3::detail::entry_of<&::fn>)() = &::civ3::detail::entry_fns::CIV3_CAT(prefix, name)
 
 // Defines `<prefix><name>`, which the recompiler gives the thunk at the
 // address and the dispatch table for the function its module's
 // overrides.toml names `name`: it takes the arguments of the native function
-// `fn` where its convention has them.
-#define CIV3_ADAPTER_IN(prefix, name, fn)                                     \
-	CIV3_ENTRY_IN(prefix, name) { ::civ3::detail::Native<&::fn>::adapter(c); } \
+// `fn` where its convention has them. `names` is the namespace of the
+// module's names (civ3 or jgl), whose entries give `name`'s entry.
+#define CIV3_ADAPTER_IN(prefix, names, name, fn)                                       \
+	CIV3_ENTRY_IN(prefix, name) { ::civ3::detail::Native<&::fn>::adapter(c); }          \
+	namespace civ3::detail::entry_fns {                                                 \
+	uint32_t CIV3_CAT(prefix, name)() { return ::names::entries::name; }                \
+	}                                                                                   \
 	static_assert(true, "so that a semicolon follows")
 
 // The exe's: `civ3_<name>`, for civ3/overrides.toml's `name`.
 #define CIV3_NATIVE(convention, fn, name) CIV3_NATIVE_IN(civ3_, convention, fn, name)
-#define CIV3_ADAPTER(name, fn) CIV3_ADAPTER_IN(civ3_, name, fn)
+#define CIV3_ADAPTER(name, fn) CIV3_ADAPTER_IN(civ3_, civ3, name, fn)

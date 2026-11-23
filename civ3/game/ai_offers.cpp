@@ -14,7 +14,7 @@
 #include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/diplomacy_form.h"
 
 CIV3_HAND_WRITTEN(triple_list_prepend);

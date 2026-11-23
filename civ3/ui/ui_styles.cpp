@@ -7,7 +7,7 @@
 // them. The original asks jgl's IsRGB565 (slot 0xb4) before most of them,
 // also where it does not use the answer, and picks RGB565's where it answers
 // 1; it answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/window_defaults.h"
 

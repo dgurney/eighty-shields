@@ -11,7 +11,7 @@
 //!
 //! With `scribble`, the executable with overrides plays with the call guard on
 //! (CIV3R_CALL_SCRIBBLE=1): each call from hand-written code fills the stack below the
-//! esp it is made from (civ3/include/civ3/hand_written.h, detail::scribble), so that a
+//! esp it is made from (civ3/include/civ3/guest/hand_written.h, detail::scribble), so that a
 //! hand-written function that keeps a local there through a call plays otherwise. The
 //! fill reaches only dead stack, which the compared hashes and saves leave out or never
 //! hold (docs/re/stack.md, "What the reads change"). The executable without overrides

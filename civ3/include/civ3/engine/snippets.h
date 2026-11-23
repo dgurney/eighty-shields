@@ -1,7 +1,7 @@
 // Text substitution records that the popups and the drawing code share.
 #pragma once
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 

@@ -14,7 +14,7 @@
 #include "civ3/crt/scan.h"
 #include "civ3/crt/strings.h"
 #include "civ3/engine/files.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/vfs.h"
 
 CIV3_HAND_WRITTEN(text_reader_close);

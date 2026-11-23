@@ -4,7 +4,7 @@
 // window and the setters of the surface's text styles.
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 
 #include <cstring>

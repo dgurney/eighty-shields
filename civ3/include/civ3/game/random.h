@@ -3,8 +3,8 @@
 // art, the map generator).
 #pragma once
 
-#include "civ3/native.h"
-#include "civ3/view.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 
@@ -19,7 +19,7 @@ struct Random : View<Random, RandomLayout> {
 	CIV3_FIELDS(state)
 };
 
-// Its methods (civ3/game/random.cpp), native functions (civ3/native.h).
+// Its methods (civ3/game/random.cpp), native functions (civ3/guest/native.h).
 namespace random {
 
 // Steps the state: the next fraction, from 0 to 32767 / 32768.

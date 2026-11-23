@@ -1,5 +1,5 @@
 """gdb pretty-printers for the typed views of hand-written code
-(civ3/include/civ3/view.h): a proxy prints the guest memory it refers to,
+(civ3/include/civ3/guest/view.h): a proxy prints the guest memory it refers to,
 and a view the fields of its layout there.
 
     (gdb) source tools/gdb/civ3_views.py

@@ -9,7 +9,7 @@
 // the Win32 functions gave, in the same order where they take in the host's
 // events or advance the virtual clock.
 
-#include "jgl/override.h"
+#include "civ3/guest/jgl_override.h"
 #include "jgl/graphsy.h"
 #include "jgl/surface.h"
 #include "platform/display.h"

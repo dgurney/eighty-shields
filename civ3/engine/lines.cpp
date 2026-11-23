@@ -1,7 +1,7 @@
 // The game's line object, using the shared software renderer.
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/graphics.h"
 #include <cstring>
 

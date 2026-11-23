@@ -12,7 +12,7 @@
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/scenario_load.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/screen_lifetimes.h"
 

@@ -15,7 +15,7 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/advisor_foreign.h"
 #include "civ3/ui/advisors_form.h"
 #include "civ3/ui/controls.h"

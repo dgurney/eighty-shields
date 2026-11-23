@@ -1,9 +1,9 @@
 // The unit's constructors and its UNIT record's write, read and size.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/game/save.h"
 #include "civ3/game/unit.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_write);

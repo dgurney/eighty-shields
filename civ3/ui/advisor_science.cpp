@@ -3,7 +3,7 @@
 #include "civ3/ui/advisor_science.h"
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 
 CIV3_HAND_WRITTEN(font_get);

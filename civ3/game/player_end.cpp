@@ -24,7 +24,7 @@
 #include "civ3/game/victory.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(game_city_site_value);
 CIV3_HAND_WRITTEN(player_spawn_unit);

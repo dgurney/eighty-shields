@@ -6,7 +6,7 @@
 // rounds (gen-stubs' marks::rounds, which the end screens' states make): a
 // round that the real wait drops must leave memory as the round before it left
 // it, and make the same calls, or the state fails here.
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/rounds.h"
 #include "platform/window.h"
 #include "tester_clock.h"

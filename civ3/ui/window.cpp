@@ -5,7 +5,7 @@
 // bit and the control list's count, the copies and offsets of its rectangles
 // and the telling of the hooks.
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/text_field.h"
 

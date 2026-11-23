@@ -2,7 +2,7 @@
 // new last node's id and item swapped down to the first node, a pair at a
 // time, by the list's inlined seek by index, as the original does.
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/name_list.h"
 
 CIV3_HAND_WRITTEN(name_list_add);

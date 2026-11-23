@@ -11,7 +11,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/section_readers.h"
 #include "civ3/game/map.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(world_characteristics_read);

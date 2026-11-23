@@ -8,7 +8,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/tile.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/map_view.h"
 

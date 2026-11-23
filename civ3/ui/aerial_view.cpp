@@ -7,7 +7,7 @@
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/map.h"
 #include "civ3/game/tile.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/aerial_view_parts.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/game_popup.h"

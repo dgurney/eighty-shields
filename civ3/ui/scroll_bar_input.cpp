@@ -14,7 +14,7 @@
 // the bar's callbacks (+0x13b8, +0x13bc) the same; its event hooks 28 and
 // 29 through their slot 0x1c.
 #include "platform/timer.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/screen_lifetimes.h"
 

@@ -713,8 +713,10 @@ needs its evidence and its reviewer's eye. `civ3-tester waivers` prints the
 counts beside the file's, and `--write` writes them and names each table
 whose count rose. A new table is a line of `TABLES` in
 `crates/tester/src/waivers.rs` and one of the file. The selfcheck's planted
-bugs (each a check that must fail or pass) and `tools/tests/guest_offsets.baseline`
-(a count of raw offsets in hand-written code that only falls) are no waivers.
+bugs (each a check that must fail or pass), `tools/tests/guest_offsets.baseline`
+(a count of raw offsets in hand-written code that only falls) and
+`tools/tests/guest_boundary.baseline` (the same of the guest machine's uses outside
+the backing directory) are no waivers.
 
 ## Known differences
 

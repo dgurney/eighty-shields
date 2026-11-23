@@ -11,7 +11,7 @@
 #include "civ3/game/labels.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/screen_lifetimes.h"

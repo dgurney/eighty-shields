@@ -8,7 +8,7 @@
 #include "civ3/engine/flc.h"
 #include "civ3/game/game.h"
 #include "civ3/game/labels.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
 

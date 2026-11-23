@@ -8,7 +8,7 @@
 // block comes from operator new and goes back to operator delete.
 #include "civ3/crt/runtime.h"
 #include "civ3/game/cxx_string.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/process.h"
 
 #include <algorithm>

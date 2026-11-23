@@ -1,6 +1,6 @@
 // Native renderer operations use the originals' import contracts in differential tests.
 #include "platform/graphics.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include <bit>
 namespace platform::graphics {
 uint32_t choose_pixel_format(rc::Cpu& c, uint32_t dc, uint32_t descriptor) {

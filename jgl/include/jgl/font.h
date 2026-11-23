@@ -7,8 +7,8 @@
 // (platform/text.h), in the measuring context that graphsy slot 0xb8 opens.
 #pragma once
 
-#include "jgl/override.h"
-#include "civ3/view.h"
+#include "civ3/guest/jgl_override.h"
+#include "civ3/guest/view.h"
 
 #include <cstddef>
 #include <cstdint>

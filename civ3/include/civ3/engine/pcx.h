@@ -4,7 +4,7 @@
 #pragma once
 
 #include "civ3/engine/flc.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 

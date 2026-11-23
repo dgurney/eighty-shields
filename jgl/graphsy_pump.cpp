@@ -6,7 +6,7 @@
 // takes in the host's events and advances the virtual clock where it finds
 // nothing, as PeekMessageA did: the pumps peek as often, in the same order.
 
-#include "jgl/override.h"
+#include "civ3/guest/jgl_override.h"
 #include "jgl/graphsy.h"
 #include "platform/window.h"
 

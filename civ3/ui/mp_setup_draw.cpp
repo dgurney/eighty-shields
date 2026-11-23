@@ -18,7 +18,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/net/mp_object.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(surface_set_style0);

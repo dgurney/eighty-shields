@@ -13,7 +13,7 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/advisors.h"
 #include "civ3/ui/controls.h"
 

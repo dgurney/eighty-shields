@@ -27,7 +27,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/senders.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/popup.h"
 
 CIV3_HAND_WRITTEN(get_popup_form);

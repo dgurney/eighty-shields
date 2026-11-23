@@ -1,6 +1,6 @@
 // The drawing defaults copied when a Window is constructed or reset.
 #pragma once
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 namespace civ3 {
 struct WindowResourceDefaultsLayout {
 	uint32_t background_sprite, title_font, title_color, frame_dark;

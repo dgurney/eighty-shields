@@ -17,7 +17,7 @@
 // that every later block of a caller's test lands elsewhere.
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/file.h"
 
 namespace file = platform::file;

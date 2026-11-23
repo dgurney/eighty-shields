@@ -1,4 +1,4 @@
-// Stands in for the recompiler's civ3_names.h, which civ3/override.h
+// Stands in for the recompiler's civ3_names.h, which civ3/guest/override.h
 // includes: the test of the views needs the names of the game's objects that
 // the headers it includes use, but not their addresses, except where the
 // headers check them (the battle, the screen's size, the map's zoom and the

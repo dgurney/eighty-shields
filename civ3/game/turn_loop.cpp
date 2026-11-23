@@ -31,7 +31,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/game/victory.h"
 #include "civ3/net/mp_screens.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/history_book.h"
 

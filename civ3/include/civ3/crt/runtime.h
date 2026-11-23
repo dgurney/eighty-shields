@@ -1,5 +1,5 @@
 // The C runtime's functions that hand-written code outside civ3/crt/ calls,
-// as native functions (civ3/native.h): MSVC 6's, statically linked, with
+// as native functions (civ3/guest/native.h): MSVC 6's, statically linked, with
 // their C signatures, a guest pointer for each pointer (gaddr). Their
 // definitions say what they keep of the originals; they are in civ3/crt/
 // with the rest of the runtime's hand-written functions, which only
@@ -8,8 +8,8 @@
 // crt).
 #pragma once
 
-#include "civ3/native.h"
-#include "civ3/view.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
 
 #include <string_view>
 

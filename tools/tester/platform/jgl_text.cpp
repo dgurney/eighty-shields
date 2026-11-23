@@ -5,7 +5,7 @@
 // constant), so that the hand-written function and its original get the same
 // answers and leave the same call log. The last error is the stubs' own,
 // which GetLastError, not logged, gives.
-#include "jgl/override.h"
+#include "civ3/guest/jgl_override.h"
 #include "platform/text.h"
 
 namespace platform::text {

@@ -10,10 +10,10 @@
 // record's constructor (0x00484830, 0x00495fa0) does.
 #pragma once
 
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 #include "civ3/net/mp_object.h"
-#include "civ3/override.h"
-#include "civ3/view.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/view.h"
 
 #include <cstdint>
 

@@ -1,6 +1,6 @@
 // Movie operations retain the originals' import contracts in differential tests.
 #include "platform/movie.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 namespace platform::movie {
 uint32_t open(rc::Cpu& c, uint32_t path, uint32_t open_flags) {
 	return civ3::platform_import(c,civ3::imports::BinkOpen,{path, open_flags});

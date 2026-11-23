@@ -53,6 +53,7 @@
 // with.
 
 #include "civ3/game/city.h"
+#include "civ3/guest/code.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/game/replay.h"
@@ -624,6 +625,11 @@ private:
 		mark_ = marked(t.addr, static_cast<uint32_t>(s.size() < N ? s.size() + 1 : N));
 		leaf('s', s.size(), dump_ ? quoted(s).c_str() : "");
 	}
+	// A vfptr, a vbptr or a function pointer is hashed as the dword it is, as
+	// before it had a type of its own: an address in the image, the same in
+	// every process.
+	void any(const VptrField& f) { any(Field<uint32_t>(f.mem, f.addr)); }
+	template <class Sig, Convention C> void any(const CodeField<Sig, C>& f) { any(Field<uint32_t>(f.mem, f.addr)); }
 	template <view V> void any(const V& v) {
 		if constexpr (walked<V>) visit(*this, v);
 		else fields(v);

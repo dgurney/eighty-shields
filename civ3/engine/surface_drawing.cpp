@@ -1,6 +1,6 @@
 // Surface copying and geometry.
 #include "civ3/engine/drawing.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 namespace {
 using civ3::Surface;

@@ -6,11 +6,11 @@
 // the interface's command buttons, the redraw list's points and the
 // progress window's. Each member goes in the reverse of its construction,
 // as the compiler's destructors take them.
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include <cstring>
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/game_popup.h"

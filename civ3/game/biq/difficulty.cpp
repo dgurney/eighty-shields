@@ -5,7 +5,7 @@
 #include "civ3/game/biq/difficulty.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 // The name, then the rest as one group. Returns fseek's result.
 CIV3_THISCALL(biq_difficulty_read, 1) {

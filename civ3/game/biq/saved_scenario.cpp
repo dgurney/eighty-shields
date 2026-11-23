@@ -29,7 +29,7 @@
 
 #include "civ3/engine/dataio.h"
 #include "civ3/game/biq/scenario_file.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/file.h"
 
 #include <cstddef>

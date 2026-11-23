@@ -22,7 +22,7 @@
 //! Win32 functions that hand-written code calls through the import table, by
 //! DLL. names() resolves both in the image, and header() writes them as the
 //! constants of `civ3::globals` and `civ3::imports`
-//! (civ3/include/civ3/override.h).
+//! (civ3/include/civ3/guest/override.h).
 //!
 //! sources() lists the hand-written code's files, for the game's build (`recomp
 //! handwritten-sources`, CMakeLists.txt) and the tester's.
@@ -1184,14 +1184,14 @@ pub fn names(path: &str, img: &Image) -> Res<Names> {
     })
 }
 
-/// The C++ header with `names`' constants (civ3/include/civ3/override.h includes
+/// The C++ header with `names`' constants (civ3/include/civ3/guest/override.h includes
 /// it as civ3_names.h). `what` says where they come from.
 pub fn header(names: &Names, what: &str) -> String {
     header_in(names, what, "civ3")
 }
 
 /// header() of a module whose names are in namespace `ns` (`jgl::globals`, as
-/// jgl/include/jgl/override.h includes jgl_names.h).
+/// civ3/include/civ3/guest/jgl_override.h includes jgl_names.h).
 pub fn header_in(names: &Names, what: &str, ns: &str) -> String {
     fn sorted<'a, V>(m: &'a OrdMap<String, V>) -> Vec<(&'a String, &'a V)> {
         let mut v: Vec<_> = m.iter().collect();
@@ -2024,7 +2024,7 @@ fn top_of_stack(m: &iced_x86::UsedMemory, size: u64) -> bool {
 ///   either is not known; an indirect call of other than an import is taken where
 ///   no argument was pushed for it since the round's start or the last call, and
 ///   pops none (a callee that pops any is given arguments it does not take, and
-///   the hand-written code's calls trap at it: civ3/include/civ3/hand_written.h,
+///   the hand-written code's calls trap at it: civ3/include/civ3/guest/hand_written.h,
 ///   detail::check_pops); `add esp, <n>` pops n; nothing else writes esp (no pop,
 ///   no `sub esp`, no `mov` or `lea` of it).
 ///

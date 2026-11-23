@@ -6,7 +6,7 @@
 
 #include "civ3/game/map.h"
 #include "civ3/game/unit.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(neighbor_index_of_offset);
 

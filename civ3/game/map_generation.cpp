@@ -11,7 +11,7 @@
 #include "platform/timer.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map_generation.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(continent_construct);

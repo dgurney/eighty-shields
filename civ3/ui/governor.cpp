@@ -14,7 +14,7 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/prefs.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/list_part.h"
 
 CIV3_HAND_WRITTEN(surface_construct);

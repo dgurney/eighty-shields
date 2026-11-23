@@ -6,7 +6,7 @@
 // of rows by a row of columns. Here are its constructor, its reset and
 // destructor, its rows' add, its layout, its fields' making and its paint.
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/text_field.h"

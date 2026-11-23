@@ -5,7 +5,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/map.h"
 #include "civ3/game/tile.h"
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 
 namespace civ3::map {
 

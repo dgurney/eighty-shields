@@ -6,7 +6,7 @@
 // frame has it, 0x10 bytes below the entry esp.
 
 #include "platform/input.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/regions.h"
 

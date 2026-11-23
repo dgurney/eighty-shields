@@ -3,7 +3,7 @@
 
 #include "civ3/game/animation_queue.h"
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <iterator>
 

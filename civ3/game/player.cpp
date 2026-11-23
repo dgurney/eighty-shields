@@ -3,12 +3,12 @@
 // The record is one DataIO record of the block 0x1c to 0x15b7 and raw data
 // after it, which the functions step through themselves.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/game/save.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_write);

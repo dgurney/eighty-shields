@@ -6,7 +6,7 @@
 // list's parts, which move `this` back to the form, are here too.
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
 
 CIV3_HAND_WRITTEN(form_destruct);

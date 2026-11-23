@@ -14,7 +14,7 @@
 // the iterators leave it out, with their exception registrations.
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/process.h"
 
 // `eh vector destructor iterator'(array, element size, count, destructor):

@@ -14,7 +14,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/flc.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -260,11 +260,11 @@ void add_list_palette(rc::Cpu& c) {
 			head = civ3::call(c, civ3_arena_new, {PaletteListNode::size, list.arena()});
 			if (head) {
 				const PaletteListNode n = node(head);
-				n.vbtable() = civ3::globals::palette_node_vbtable;
-				n.base_vtable() = civ3::globals::arena_object_vtable;
+				n.vbtable() = CIV3_VTABLE(palette_node_vbtable);
+				n.base_vtable() = CIV3_VTABLE(arena_object_vtable);
 				n.base_arena() = rd32(c, civ3::globals::object_arena);
 				wr32(c, civ3::globals::object_arena, 0);
-				wr32(c, n.addr + rd32(c, n.vbtable() + 4), civ3::globals::palette_node_virtual_vtable);
+				n.vbtable().virtual_base<civ3::ArenaVirtualBase>(1).vtable() = CIV3_VTABLE(palette_node_virtual_vtable);
 			}
 		} else {
 			head = make(PaletteListNode::size, civ3_palette_list_node_construct);

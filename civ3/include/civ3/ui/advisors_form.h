@@ -2,7 +2,7 @@
 // advisors' screens and the tabs that choose among them.
 #pragma once
 
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
 
 namespace civ3 {

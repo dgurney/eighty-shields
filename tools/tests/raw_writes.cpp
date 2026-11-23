@@ -1,6 +1,6 @@
 // Hand-written code (civ3/ and jgl/) writes guest memory with the host's
 // memcpy, memmove, memset and string functions only through
-// civ3/include/civ3/hand_written.h's guest_copy, guest_fill, guest_strcpy
+// civ3/include/civ3/guest/hand_written.h's guest_copy, guest_fill, guest_strcpy
 // and guest_strcat, which tell the stack and heap audits of the bytes: a
 // write they don't see leaves bytes that the stack poison then overwrites
 // (#368). This test fails on a call of one of those functions that isn't

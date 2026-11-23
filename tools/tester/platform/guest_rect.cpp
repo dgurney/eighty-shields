@@ -1,6 +1,6 @@
 #include "platform/guest_rect.h"
-#include "civ3/override.h"
-#include "jgl/override.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/jgl_override.h"
 
 namespace platform::rect {
 bool clear(rc::Cpu& c, uint32_t out) {

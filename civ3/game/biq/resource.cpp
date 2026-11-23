@@ -7,7 +7,7 @@
 #include "records.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(resource_construct);
 

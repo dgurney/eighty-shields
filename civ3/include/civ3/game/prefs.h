@@ -6,8 +6,8 @@
 // holds. With `flag` set, a reader takes the default without asking the file.
 #pragma once
 
-#include "civ3/native.h"
-#include "civ3/view.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
 
 namespace civ3::prefs {
 

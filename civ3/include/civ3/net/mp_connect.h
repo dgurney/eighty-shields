@@ -4,9 +4,9 @@
 // reads and writes it. Its drawing and its poll are the lobby's (#283).
 #pragma once
 
-#include "civ3/native.h"
-#include "civ3/override.h"
-#include "civ3/view.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/view.h"
 
 #include <cstdint>
 

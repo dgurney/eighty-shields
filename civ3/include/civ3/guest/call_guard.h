@@ -1,4 +1,4 @@
-// How many bytes below a call's esp the call guard fills (civ3/hand_written.h,
+// How many bytes below a call's esp the call guard fills (civ3/guest/hand_written.h,
 // detail::scribble). The tester fills 0x8000 bytes, below the deepest kept
 // local (0x62e4), as its callees are stubs that push little; the game 0x200
 // where CIV3R_CALL_SCRIBBLE=1 (golden check sets it), and none otherwise, as

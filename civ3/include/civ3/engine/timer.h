@@ -1,7 +1,7 @@
 // The engine timer, shared by windows, buttons and hover regions.
 #pragma once
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 

@@ -4,12 +4,12 @@
 // and its error message. Every record of a saved game and a scenario goes
 // through them.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "platform/dialog.h"
 #include "platform/process.h"
 #include "civ3/crt/format.h"
 #include "civ3/engine/dataio.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(dataio_fail);
 

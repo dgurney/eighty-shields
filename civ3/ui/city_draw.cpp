@@ -12,7 +12,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/advisor_military_text.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/unit_draw.h"

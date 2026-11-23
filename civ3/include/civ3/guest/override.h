@@ -23,7 +23,7 @@
 // rc::mem(), and only rc/guest.h and the log (rc/log.h) are available. The
 // tester writes a civ3_names.h of its own, with the addresses where it keeps
 // the globals and the import table. What jgl.dll's hand-written code shares
-// with this is civ3/include/civ3/hand_written.h.
+// with this is civ3/include/civ3/guest/hand_written.h.
 #pragma once
 
 #ifdef _WIN32
@@ -41,7 +41,7 @@
 #endif
 
 #include "civ3_names.h"
-#include "civ3/hand_written.h"
+#include "civ3/guest/hand_written.h"
 
 // `civ3_<name>`, which runs the body that follows (the wrapper of a macro
 // below).
@@ -49,6 +49,10 @@
 
 // Declares a hand-written function of another file, for civ3::call.
 #define CIV3_HAND_WRITTEN(name) CIV3_DECLARE_IN(civ3_, name)
+
+// One of civ3/overrides.toml's vtables or vbtables, by its name
+// (civ3::Vtable).
+#define CIV3_VTABLE(name) (::civ3::Vtable{::civ3::globals::name})
 
 // cdecl, result in eax: the caller pops the arguments.
 #define CIV3_CDECL(name) CIV3_CDECL_IN(civ3_, name)

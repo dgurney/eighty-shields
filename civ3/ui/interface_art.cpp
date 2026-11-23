@@ -16,7 +16,7 @@
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/art_loader.h"
 #include "civ3/ui/control_art.h"
 #include "civ3/ui/front_end.h"

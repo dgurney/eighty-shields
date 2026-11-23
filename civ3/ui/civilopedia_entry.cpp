@@ -9,7 +9,7 @@
 #include "civ3/engine/drawing.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/civilopedia_page.h"
 
 CIV3_HAND_WRITTEN(surface_draw_text);

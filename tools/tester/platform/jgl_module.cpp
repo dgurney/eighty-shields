@@ -1,7 +1,7 @@
 // The platform's own module (platform::module::game) in the tester, for
 // jgl.dll's Init: GetModuleHandleA(NULL) of jgl's import table, as the
 // original asks it.
-#include "jgl/override.h"
+#include "civ3/guest/jgl_override.h"
 #include "platform/module.h"
 
 namespace platform::module {

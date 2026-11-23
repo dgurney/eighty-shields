@@ -11,7 +11,7 @@
 #include "civ3/game/biq/government.h"
 #include "civ3/game/city.h"
 #include "civ3/game/player.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/city_draw.h"
 #include "civ3/ui/city_form.h"

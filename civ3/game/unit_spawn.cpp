@@ -16,7 +16,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_queries.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(operator_new);
 #include "civ3/ui/main_screen.h"

@@ -8,7 +8,7 @@
 #include "civ3/net/layer.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/animator.h"

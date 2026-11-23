@@ -1,7 +1,7 @@
 // Engine font objects and the eight style rows of the font table.
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include <cstring>
 
 CIV3_HAND_WRITTEN(font_construct);

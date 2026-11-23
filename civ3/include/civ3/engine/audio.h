@@ -1,7 +1,7 @@
 // Guest headers shared by the exe's sound proxies and the platform mixer.
 #pragma once
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 

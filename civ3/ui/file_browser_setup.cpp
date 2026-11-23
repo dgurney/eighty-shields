@@ -8,7 +8,7 @@
 #include "platform/window.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/file_browser.h"
 

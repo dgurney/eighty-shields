@@ -6,7 +6,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/flc.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <bit>
 

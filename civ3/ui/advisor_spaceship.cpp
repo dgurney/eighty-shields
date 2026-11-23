@@ -16,7 +16,7 @@
 #include "civ3/game/game.h"
 #include "civ3/net/message.h"
 #include "civ3/game/player.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 
 CIV3_HAND_WRITTEN(building_civilopedia_kind);

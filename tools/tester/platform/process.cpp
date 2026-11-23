@@ -4,8 +4,8 @@
 // of the C runtime's functions that the originals call there,
 // _CxxThrowException and _amsg_exit, which end the state as those calls do.
 #include "platform/process.h"
-#include "civ3/override.h"
-#include "jgl/override.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/jgl_override.h"
 
 // The tester's stubs of the two, which take the names that overrides.toml
 // gives them (`recompiled = true`) as the tester's other stubs do

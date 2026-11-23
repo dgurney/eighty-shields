@@ -5,10 +5,10 @@
 #include "civ3/engine/animation.h"
 #include "civ3/game/tile_effect.h"
 #include "civ3/game/biq/unit_type.h"
-#include "civ3/override.h"
-#include "civ3/native.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/native.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 

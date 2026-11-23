@@ -7,7 +7,7 @@
 // The scratch surface of the window's making is where the original's frame
 // has it, the calls below the frame.
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/ui/file_window.h"

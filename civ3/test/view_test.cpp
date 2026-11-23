@@ -1,9 +1,9 @@
-// Checks of the typed views (civ3/include/civ3/view.h) on a small guest
+// Checks of the typed views (civ3/include/civ3/guest/view.h) on a small guest
 // memory, and of the game's layouts, whose static_asserts compile here. Run
 // with `ctest --test-dir build`.
 
-#include "civ3/override.h"
-#include "civ3/view.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/view.h"
 
 #include "civ3/engine/arena.h"
 #include "civ3/engine/dataio.h"

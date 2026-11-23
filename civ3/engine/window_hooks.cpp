@@ -1,6 +1,6 @@
 // A window's notification hooks and the global defaults copied into them.
 #include "civ3/engine/window_hooks.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 namespace {
 void reset(rc::Cpu& c,civ3::WindowHooks hooks) {
 	const civ3::WindowHookDefaults defaults(c,civ3::globals::window_hook_defaults);

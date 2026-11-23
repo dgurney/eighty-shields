@@ -5,7 +5,7 @@
 // set-up and the window's making.
 
 #include "platform/input.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
 
 #include <strings.h>

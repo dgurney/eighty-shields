@@ -4,7 +4,7 @@
 // made in one with `operator new(size, arena)` (arena_new).
 #pragma once
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 

@@ -7,7 +7,7 @@
 // The procedure is guest code to the platform, which calls it at its
 // address (jgl::entries::graphsy_window_procedure) as Windows did.
 
-#include "jgl/override.h"
+#include "civ3/guest/jgl_override.h"
 #include "jgl/graphsy.h"
 #include "jgl/surface.h"
 #include "platform/window.h"

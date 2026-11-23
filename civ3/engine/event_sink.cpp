@@ -5,7 +5,7 @@
 
 #include "platform/guest_rect.h"
 #include "platform/input.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 
 CIV3_HAND_WRITTEN(timer_stop);

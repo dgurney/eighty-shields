@@ -9,7 +9,7 @@
 #include "civ3/ui/list_part.h"
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(arena_construct);
 CIV3_HAND_WRITTEN(arena_reset);

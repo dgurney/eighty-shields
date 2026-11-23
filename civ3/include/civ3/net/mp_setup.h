@@ -15,13 +15,13 @@
 
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/picker.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/text_field.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 #include <cstdint>
 

@@ -21,7 +21,7 @@
 #include "civ3/net/layer.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/net/setup_screen_messages.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"

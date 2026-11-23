@@ -6,7 +6,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/net/senders.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(is_multiplayer_host);

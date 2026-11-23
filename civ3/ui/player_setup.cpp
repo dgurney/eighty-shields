@@ -8,7 +8,7 @@
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/game.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/ui/game_popup.h"
 

@@ -4,7 +4,7 @@
 
 #include "platform/process.h"
 #include "civ3/net/layer.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/popup.h"
 

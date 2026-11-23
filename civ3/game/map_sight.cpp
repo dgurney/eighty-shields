@@ -9,7 +9,8 @@
 
 #include "civ3/game/map.h"
 #include "civ3/game/map_sight.h"
-#include "civ3/override.h"
+#include "civ3/guest/frame.h"
+#include "civ3/guest/override.h"
 
 namespace {
 
@@ -28,14 +29,15 @@ struct Place {
 
 // The tile `d` from (x, y) (neighbor_offset's), wrapped where the map wraps.
 Place step(Cpu& c, const Map& map, Place from, int32_t d) {
-	const civ3::gaddr<int32_t> dx(c.esp - 4), dy(c.esp - 8);
-	civ3::direct_at<civ3::map::neighbor_offset>(c, 8, d, dx, dy);
-	int32_t x = plus(static_cast<int32_t>(rc::rd32(c.mem, dx.addr)), from.x);
+	const civ3::Frame frame(c);
+	const civ3::Local<int32_t> dx = frame.local<int32_t>(4), dy = frame.local<int32_t>(8);
+	civ3::direct_at<civ3::map::neighbor_offset>(c, 8, d, dx.ptr(), dy.ptr());
+	int32_t x = plus(dx, from.x);
 	if (map.wrap_flags() & Map::wraps_x) {
 		if (x < 0) x = plus(map.width(), x);
 		else if (x >= map.width()) x = minus(x, map.width());
 	}
-	int32_t y = plus(static_cast<int32_t>(rc::rd32(c.mem, dy.addr)), from.y);
+	int32_t y = plus(dy, from.y);
 	if (map.wrap_flags() & Map::wraps_y) {
 		if (y < 0) y = plus(map.height(), y);
 		else if (y >= map.height()) y = minus(y, map.height());
@@ -45,10 +47,7 @@ Place step(Cpu& c, const Map& map, Place from, int32_t d) {
 
 bool on_map(const Map& map, Place p) { return p.x >= 0 && p.x < map.width() && p.y >= 0 && p.y < map.height(); }
 
-int32_t terrain(Cpu& c, const Map& map, Place p) {
-	const Tile t(c, map.call_virtual(c, Map::tile_xy_slot, {u32(p.x), u32(p.y)}));
-	return static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type));
-}
+int32_t terrain(Cpu& c, const Map& map, Place p) { return map.tile_xy(c, p.x, p.y).terrain_of(c); }
 
 // The game's map's tile by tile_at's index, or the dummy tile beyond its
 // tiles, as the original inlines it.
@@ -91,7 +90,7 @@ void refresh_tile(Cpu& c, Map map, int32_t x, int32_t y) {
 			for (int32_t d = 1; d < first_ring_end; ++d) {
 				const Place a = step(c, map, centre, d);
 				if (!on_map(map, a)) continue;
-				const Tile t(c, map.call_virtual(c, Map::tile_xy_slot, {u32(a.x), u32(a.y)}));
+				const Tile t = map.tile_xy(c, a.x, a.y);
 				if (static_cast<uint8_t>(t.call_virtual(c, Tile::is_water)) && beyond(a, d)) return true;
 			}
 			if (terrain(c, map, centre) == T::mountains || terrain(c, map, centre) == T::volcano) {

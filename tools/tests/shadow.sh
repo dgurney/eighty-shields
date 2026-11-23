@@ -20,7 +20,7 @@
 # apart table, and the C runtime's functions on the platform's), which the
 # summary lists with why. Needs CIV3_DIR: the
 # install the build was made from. The hand-written run plays with the
-# call guard on (civ3/call_guard.h), as golden check's does, unless
+# call guard on (civ3/guest/call_guard.h), as golden check's does, unless
 # CIV3R_CALL_SCRIBBLE is set to something else (0 leaves it off). The copy
 # turns it off, but inherits the stack that the game's earlier calls
 # filled: originals that read or copy stack nothing set see the fill there,

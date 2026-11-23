@@ -9,7 +9,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/net/mp_screens.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
 

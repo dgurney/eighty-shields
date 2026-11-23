@@ -1,0 +1,51 @@
+// Named virtual methods (#454): a view's method for a slot of its class's
+// vtable, typed as a native function is, so that code calls
+// `map.tile_xy(c, x, y)` rather than `call_virtual(c, map.addr,
+// Map::tile_xy_slot, {x, y})`. In a view's body,
+//
+//   CIV3_VIRTUAL(tile_xy, tile_xy_slot, Tile(int32_t, int32_t))
+//
+// declares tile_xy(c, x, y), the call from c.esp, and tile_xy_at(c, depth,
+// x, y), from `depth` bytes below it (as civ3::virtual_at, below the locals
+// whose addresses the caller passes on). `this` is the view. The parameters
+// and the result are what a native function's may be, and convert as its
+// adapter converts them (civ3/guest/native.h); a result the original reads
+// as al alone is bool or uint8_t. The slot is the vtable's byte offset,
+// which the view's Slot enum names.
+//
+// On guest memory the call goes through the vtable the object holds, as
+// civ3::virtual_at's: whatever the vtable reaches (a hand-written method, an
+// HLE thunk, the tester's callbacks and their ANSWER_SITES) sees the same
+// call. On the native build (#443) the methods dispatch through the C++
+// classes that take the vtables' place.
+#pragma once
+
+#include "civ3/guest/native.h"
+
+#include <cstdint>
+#include <type_traits>
+#include <utility>
+
+namespace civ3::detail {
+
+template <uint32_t Slot, class Sig> struct Virtual;
+
+template <uint32_t Slot, class R, class... P> struct Virtual<Slot, R(P...)> {
+	static_assert((dword_param<P> && ...), "a parameter is an integer, an enum, bool, a view or a guest word");
+	static_assert(std::is_void_v<R> || dword_param<R>, "a result is void or what a parameter may be");
+
+	static R call(rc::Cpu& c, uint32_t depth, uint32_t self, P... args) {
+		[[maybe_unused]] const uint32_t r = virtual_at(c, depth, self, Slot, {to_guest(args)...});
+		if constexpr (!std::is_void_v<R>) return from_guest<R>(c, r);
+	}
+};
+
+} // namespace civ3::detail
+
+#define CIV3_VIRTUAL(name, slot, ...)                                                                 \
+	template <class... A> decltype(auto) name(::rc::Cpu& c, A&&... a) const {                        \
+		return ::civ3::detail::Virtual<(slot), __VA_ARGS__>::call(c, 0, this->addr, std::forward<A>(a)...); \
+	}                                                                                                 \
+	template <class... A> decltype(auto) CIV3_CAT(name, _at)(::rc::Cpu & c, uint32_t depth, A && ... a) const { \
+		return ::civ3::detail::Virtual<(slot), __VA_ARGS__>::call(c, depth, this->addr, std::forward<A>(a)...); \
+	}

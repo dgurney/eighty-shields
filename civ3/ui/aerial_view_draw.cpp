@@ -11,7 +11,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/random.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/aerial_view.h"
 #include "civ3/ui/aerial_view_parts.h"
 

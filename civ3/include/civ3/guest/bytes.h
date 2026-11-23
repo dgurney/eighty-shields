@@ -1,0 +1,76 @@
+// Guest bytes that no view's field describes (#454): a buffer a caller
+// passes, a record's bytes behind a pointer, a C string, known by an address
+// and at most a size the code computes. Bytes reads and writes them through
+// the views' proxies and the helpers that tell the stack and heap audits of
+// their writes (guest_copy and the others, civ3/guest/hand_written.h), so
+// that hand-written code needs neither civ3::ptr nor raw accessors:
+//
+//   const Bytes out(c, bytes);                // a gaddr<uint8_t> parameter
+//   out.at<uint32_t>(0) = h.io().fourcc();
+//   out.at<int32_t>(4) = h.turn_count();
+//   if (Bytes(self.text()).str().size() > n) ...
+//
+// On the native build (#443) it becomes a host pointer with the same
+// operations.
+#pragma once
+
+#include "civ3/guest/frame.h"
+#include "civ3/guest/view.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <string_view>
+#include <type_traits>
+
+namespace civ3 {
+
+struct Bytes {
+	uint8_t* mem;
+	uint32_t addr;
+
+	Bytes(uint8_t* m, uint32_t a) : mem(m), addr(a) {}
+	Bytes(const rc::Cpu& c, uint32_t a) : mem(c.mem), addr(a) {}
+	template <class V> Bytes(const rc::Cpu& c, gaddr<V> p) : mem(c.mem), addr(p.addr) {}
+	// What a pointer field points to.
+	template <class V> explicit Bytes(const Ptr<V>& p) : mem(p.mem), addr(p.get()) {}
+
+	explicit operator bool() const { return addr != 0; }
+	Bytes operator+(uint32_t n) const { return {mem, addr + n}; }
+	// The address, to pass on to a function that takes a guest pointer.
+	template <class V = void> gaddr<V> ptr() const { return gaddr<V>(addr); }
+
+	// The T at byte `at`: a view, a scalar's Local or another layout type's
+	// proxy (civ3::Frame::local's). For a byte format (a record, a packet,
+	// a buffer's text), not for a structure, which has a view whose fields
+	// name its offsets.
+	template <class T> auto at(uint32_t off) const { return detail::place<T>(mem, addr + off); }
+
+	// The C string here, to its NUL.
+	std::string_view str() const {
+		const char* p = reinterpret_cast<const char*>(mem + addr);
+		return {p, std::strlen(p)};
+	}
+
+	// memmove of n bytes from host memory or from other guest bytes, and
+	// memset, as the audits are told of them.
+	void copy(const void* src, size_t n) const { guest_copy(mem, addr, src, n); }
+	void copy(const Bytes& src, size_t n) const { guest_copy(mem, addr, src.mem + src.addr, n); }
+	void fill(int byte, size_t n) const { guest_fill(mem, addr, byte, n); }
+	// strcpy and strcat of a host string or of a guest one (guest_strcpy's
+	// and guest_strcat's).
+	void strcpy(const char* s) const { copy(s, std::strlen(s) + 1); }
+	void strcpy(const Bytes& src) const { copy(src, src.str().size() + 1); }
+	void strcat(const char* s) const { (*this + static_cast<uint32_t>(str().size())).strcpy(s); }
+	void strcat(const Bytes& src) const { (*this + static_cast<uint32_t>(str().size())).strcpy(src); }
+	// n bytes from src, forwards and a dword at a time, as the compiler's
+	// inlined `rep movsd` and `rep movsb` (civ3::copy_forward): a destination
+	// above an overlapping source reads what the copy wrote.
+	void copy_forward(rc::Cpu& c, const Bytes& src, uint32_t n) const { ::civ3::copy_forward(c, addr, src.addr, n); }
+};
+
+// What a guest pointer points to, as *p: a view, a scalar's Local or another
+// layout type's proxy, read-only or not as the code uses it.
+template <class T> auto deref(const rc::Cpu& c, gaddr<T> p) { return detail::place<std::remove_const_t<T>>(c.mem, p.addr); }
+
+} // namespace civ3

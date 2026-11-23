@@ -10,9 +10,9 @@
 
 #include "civ3/engine/dataio.h"
 #include "civ3/net/net_queue.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 

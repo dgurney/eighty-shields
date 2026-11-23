@@ -5,7 +5,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/flc.h"
 #include "civ3/game/map_life.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/map_renderer.h"
 
 CIV3_HAND_WRITTEN(map_renderer_free_resource_sprites);

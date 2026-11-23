@@ -18,7 +18,7 @@
 // Windows but not under the HLE; that reseed is left out, as nothing needs
 // it.
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <utility>
 

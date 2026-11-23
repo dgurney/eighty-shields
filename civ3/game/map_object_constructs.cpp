@@ -4,11 +4,11 @@
 // the block from 0x20: three dwords, an airbase's four, the last a byte
 // that it clears, and a victory location's last -1.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/tile.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
 

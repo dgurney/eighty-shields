@@ -1,6 +1,6 @@
 // The native module API and original Win32 imports use the same stubs.
 #include "platform/module.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 namespace platform::module {
 

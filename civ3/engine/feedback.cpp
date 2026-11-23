@@ -1,5 +1,5 @@
 // The optional force-feedback wrappers.
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/feedback.h"
 
 CIV3_CDECL(feedback_initialize) {

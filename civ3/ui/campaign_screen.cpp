@@ -14,7 +14,7 @@
 #include "civ3/game/biq/difficulty.h"
 #include "civ3/game/hall_of_fame.h"
 #include "civ3/game/scenario_list.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <cstring>
 

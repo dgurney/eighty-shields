@@ -4,7 +4,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/id_list.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(id_list_reset);
 CIV3_HAND_WRITTEN(id_list_grow);

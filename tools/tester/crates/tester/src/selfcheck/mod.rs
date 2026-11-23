@@ -158,7 +158,7 @@ impl Rounds {
             .iter()
             .map(|r| {
                 let code: Vec<&str> = r.iter().map(|k| self.bugs[*k].code.as_str()).collect();
-                format!("#include \"civ3/override.h\"\n\n#include <cstring>\n\n{}\n", code.join("\n\n"))
+                format!("#include \"civ3/guest/override.h\"\n\n#include <cstring>\n\n{}\n", code.join("\n\n"))
             })
             .collect()
     }

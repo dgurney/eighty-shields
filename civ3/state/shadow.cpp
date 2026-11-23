@@ -86,8 +86,8 @@
 
 #include "shadow_known.h"
 
-#include "civ3/call_guard.h"
-#include "civ3/shadow_run.h"
+#include "civ3/guest/call_guard.h"
+#include "civ3/guest/shadow_run.h"
 #include "platform/clock.h"
 #include "platform/host/display.h"
 #include "platform/host/gdi.h"

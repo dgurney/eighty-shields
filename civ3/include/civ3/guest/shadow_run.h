@@ -1,5 +1,5 @@
 // The shadow check's entry (civ3/state/shadow.cpp), which a shadow build's
-// hand-written functions go through (civ3/override.h, CIV3_SHADOW_RUN).
+// hand-written functions go through (civ3/guest/override.h, CIV3_SHADOW_RUN).
 #pragma once
 
 #include "rc/guest.h"

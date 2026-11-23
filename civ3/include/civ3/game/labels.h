@@ -4,8 +4,8 @@
 // byte offset in the table.
 #pragma once
 
-#include "civ3/override.h"
-#include "civ3/view.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/view.h"
 
 #include <cstdint>
 

@@ -123,7 +123,7 @@ enum class CallConv { cdecl_, stdcall_ };
 uint32_t guest_call(uint32_t addr, std::initializer_list<uint32_t> args, CallConv cc = CallConv::stdcall_);
 uint32_t guest_call(Cpu& c, uint32_t addr, std::initializer_list<uint32_t> args, CallConv cc = CallConv::stdcall_);
 // How many bytes below its esp a call into guest code fills with the call
-// guard's byte, before the call and after it (civ3/call_guard.h), so that a
+// guard's byte, before the call and after it (civ3/guest/call_guard.h), so that a
 // hand-written caller's local kept below its esp across a host call that
 // reaches guest code reads the fill: 0, the default, for none.
 inline uint32_t guest_call_scribble = 0;

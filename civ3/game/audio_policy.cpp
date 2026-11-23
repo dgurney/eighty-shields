@@ -11,7 +11,7 @@
 #include "civ3/game/prefs.h"
 #include "civ3/game/install.h"
 #include "civ3/net/senders.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <bit>
 #include <cstring>

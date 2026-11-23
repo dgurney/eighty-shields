@@ -18,7 +18,7 @@
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/prefs.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/history_book.h"

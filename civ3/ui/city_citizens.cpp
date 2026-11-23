@@ -14,7 +14,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/net/senders.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/city_citizens.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/game_popup.h"

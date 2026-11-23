@@ -3,8 +3,8 @@
 
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
-#include "civ3/override.h"
-#include "civ3/view.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/view.h"
 
 CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(surface_tile_sprite);

@@ -1,12 +1,12 @@
 // Territory: which city's claim on a tile wins,
 // and the owner the borders' hole-filling pass gives a tile, native
-// functions (civ3/native.h) in civ3/game/territory.cpp. Thiscall on the map.
+// functions (civ3/guest/native.h) in civ3/game/territory.cpp. Thiscall on the map.
 #pragma once
 
 #include "civ3/game/city.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 
 namespace civ3 {
 

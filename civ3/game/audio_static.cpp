@@ -1,7 +1,7 @@
 // The static sound headers and their CRT exit registrations. What the
 // destructors return no caller reads (overrides.toml).
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(sound_wave_construct);

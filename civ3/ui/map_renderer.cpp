@@ -17,7 +17,7 @@
 #include <bit>
 #include <cstring>
 #include <strings.h>
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/map_renderer.h"
 

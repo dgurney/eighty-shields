@@ -3,13 +3,13 @@
 // resource, the generation's preparation, and the slots that only pass a
 // call on.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/ai.h"
 #include "civ3/game/map_slots.h"
 #include "civ3/game/scenario_life.h"
 #include "civ3/game/tile.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(integer_square_root);
 CIV3_HAND_WRITTEN(tile_base_construct);

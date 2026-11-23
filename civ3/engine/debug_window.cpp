@@ -4,7 +4,7 @@
 // process's start and destroyed at its exit.
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(form_construct);

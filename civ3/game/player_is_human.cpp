@@ -4,7 +4,7 @@
 
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_THISCALL(player_is_human, 0) {
 	const uint32_t id = static_cast<uint32_t>(civ3::Player(c, c.ecx).id());

@@ -5,7 +5,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/map_renderer.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/game/unit.h"

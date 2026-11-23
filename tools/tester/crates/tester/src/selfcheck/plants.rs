@@ -273,8 +273,8 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"#), fails: true }
     // test, with its edge cases only).
     Plant { name: "text_reader_open", bug: r#"does not go round from the start"#, code: File("engine/files.cpp", &[(r#"			civ3::direct_at<civ3::crt::rewind>(c, depth, stream());
 "#, r#""#, 1)]), fails: true },
-    Plant { name: "text_reader_open", bug: r#"compares keys with their case"#, code: File("engine/files.cpp", &[(r#"#include "civ3/override.h"
-"#, r#"#include "civ3/override.h"
+    Plant { name: "text_reader_open", bug: r#"compares keys with their case"#, code: File("engine/files.cpp", &[(r#"#include "civ3/guest/override.h"
+"#, r#"#include "civ3/guest/override.h"
 CIV3_HAND_WRITTEN(strcmp);
 "#, 1), (r#"strcasecmp(civ3::ptr(c, key_buffer), civ3::ptr(c, reader.line().get()))"#, r#"civ3::call_at(c, depth, civ3_strcmp, {key_buffer, reader.line().get()})"#, 1)]), fails: true },
     Plant { name: "text_reader_read_line", bug: r#"keeps the white space around a line"#, code: File("engine/files.cpp", &[(r#"	civ3::call(c, civ3_string_trim, {reader.line().get()});
@@ -473,7 +473,7 @@ CIV3_HAND_WRITTEN(strcmp);
 			s.link_names()[i] = 0;
 "#, r#"civ3::direct<civ3::crt::free>(c, block);
 "#, 1)]), fails: true },
-    // The call guard (civ3/include/civ3/hand_written.h, detail::scribble): a local kept
+    // The call guard (civ3/include/civ3/guest/hand_written.h, detail::scribble): a local kept
     // below the esp of a call made from the entry esp, whose callee here pushes nowhere near
     // it, reads the guard's fill; a local whose address is taken before such a call and that
     // is written only after it does not.

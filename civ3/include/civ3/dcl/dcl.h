@@ -3,7 +3,7 @@
 // their state, the callbacks among it.
 #pragma once
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 

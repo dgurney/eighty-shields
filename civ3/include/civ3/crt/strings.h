@@ -11,7 +11,7 @@
 // the host's function, whose result for these arguments is the original's.
 #pragma once
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <charconv>
 #include <cctype>

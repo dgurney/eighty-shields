@@ -4,7 +4,7 @@
 
 #include "civ3/ui/diplomacy_click.h"
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(triple_list_prepend);
 

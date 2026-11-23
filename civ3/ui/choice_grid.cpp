@@ -10,7 +10,7 @@
 // The methods reached through the virtual bases' vtables are entered at the
 // base, past its vtordisp (the word before it, which the thunks subtract).
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
 
 #include <cstdlib>

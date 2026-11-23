@@ -10,7 +10,7 @@
 // neighbor_offset's offsets stay where the original's frame has them, and
 // the calls are below them.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
@@ -19,7 +19,7 @@
 #include "civ3/game/sight.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(deferred_delete);
 CIV3_HAND_WRITTEN(trade_net_recompute_resources);

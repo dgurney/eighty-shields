@@ -68,7 +68,7 @@ void clear_cursor(civ3::Window window) {
 }
 
 void clear_input(civ3::Window window) {
-	window.resize_callback() = 0;
+	window.resize_callback() = nullptr;
 	window.unknown_234() = 0;
 	window.unknown_238() = 0;
 	for (uint32_t i = 0; i < 11; ++i) window.input_callbacks()[i] = 0;

@@ -4,8 +4,7 @@
 // players.
 #pragma once
 
-#include "civ3/view.h"
-#include "rc/guest.h"
+#include "civ3/guest/view.h"
 
 #include <cstdint>
 

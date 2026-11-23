@@ -6,8 +6,8 @@
 
 #include "civ3/game/map.h"
 #include "civ3/game/random.h"
-#include "civ3/native.h"
-#include "civ3/view.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 
@@ -55,7 +55,7 @@ struct NoiseMap : View<NoiseMap, NoiseMapLayout> {
 };
 
 // The noise maps' functions (civ3/game/map_generation.cpp), native functions
-// (civ3/native.h).
+// (civ3/guest/native.h).
 namespace noise {
 
 // Fills the noise map for a map of width by height tiles: the generator

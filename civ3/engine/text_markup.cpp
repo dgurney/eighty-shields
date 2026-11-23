@@ -1,6 +1,6 @@
 // The engine's inline text styles, links and drop-down markers.
 #include "civ3/engine/drawing.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <cstring>
 

@@ -9,7 +9,7 @@
 #include "civ3/game/labels.h"
 #include "civ3/game/player.h"
 #include "civ3/net/mp_object.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/popup.h"
 

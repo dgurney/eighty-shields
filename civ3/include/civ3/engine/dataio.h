@@ -11,8 +11,8 @@
 // layout leaves as padding. A record holds them as the original's 32-bit
 // layout has them, little-endian, so a saved range is checked at compile
 // time to hold no pointer and no vtable word, whose value would not mean the
-// same in another process: no field typed as a pointer (gaddr), none named
-// for a vtable, and none inside a structure in place. Two of the original's
+// same in another process: no field typed as a pointer (gaddr) or a vfptr
+// (vptr), none named for a vtable, and none inside a structure in place. Two of the original's
 // ranges do hold addresses, in a field typed as an integer (RPLE's) and in an
 // object in place (CNSL's); each names that field (CIV3_SAVED_ADDRESSES) and
 // says at its range what the record holds there and what reads it back.
@@ -23,8 +23,8 @@
 // reads them field by field instead (#443).
 #pragma once
 
-#include "civ3/override.h"
-#include "civ3/view.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/view.h"
 
 #include <string_view>
 #include <type_traits>
@@ -79,6 +79,8 @@ template <class T> consteval void check_saved_bytes(uint32_t from, uint32_t to) 
 		}
 	} else if constexpr (saved_kind<T>::pointer) {
 		saved_range_holds_a_pointer();
+	} else if constexpr (std::is_same_v<T, vptr>) {
+		saved_range_holds_a_vtable_word();
 	} else if constexpr (saved_kind<T>::embedded) {
 		check_saved<typename saved_kind<T>::view>(from, to);
 	}

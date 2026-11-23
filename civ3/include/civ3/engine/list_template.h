@@ -10,7 +10,7 @@
 #pragma once
 
 #include "civ3/engine/arena.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 namespace civ3 {
 

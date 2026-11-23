@@ -6,7 +6,7 @@
 // crt); hand-written callers use the host's, which give the same results
 // where the copies do not overlap.
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 namespace {
 

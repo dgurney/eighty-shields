@@ -8,7 +8,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/unit.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(int_vector_insert);
 CIV3_HAND_WRITTEN(vector_out_of_range);

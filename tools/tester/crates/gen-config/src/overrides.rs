@@ -301,14 +301,14 @@ pub fn check_keeps(path: &Path, ov: &Override, kept: &Kept) {
     }
 }
 
-/// The C++ header with `names`' constants (civ3/include/civ3/override.h
+/// The C++ header with `names`' constants (civ3/include/civ3/guest/override.h
 /// includes it as civ3_names.h). `what` says where they come from.
 pub fn header(names: &Names, what: &str) -> String {
     header_in(names, what, "civ3")
 }
 
 /// header() of a module whose names are in namespace `ns` (jgl::globals, which
-/// jgl/include/jgl/override.h includes as jgl_names.h).
+/// civ3/include/civ3/guest/jgl_override.h includes as jgl_names.h).
 pub fn header_in(names: &Names, what: &str, ns: &str) -> String {
     // The waits' tokens' types (tokens_section), of the exe's code alone.
     let timer = if ns == "civ3" { "#include \"platform/timer.h\"\n#include \"platform/window.h\"\n\n" } else { "" };

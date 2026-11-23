@@ -13,7 +13,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/popup.h"
 
 CIV3_HAND_WRITTEN(trade_net_free_arrays);

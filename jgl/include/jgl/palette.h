@@ -4,9 +4,9 @@
 // a 16-bit surface, rebuilt when the palette's serial number changes.
 #pragma once
 
-#include "jgl/override.h"
-#include "civ3/native.h"
-#include "civ3/view.h"
+#include "civ3/guest/jgl_override.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
 
 #include <cstddef>
 #include <cstdint>

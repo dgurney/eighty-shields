@@ -6,7 +6,7 @@
 #pragma once
 
 #include "civ3/game/player.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 #include <cstdint>
 

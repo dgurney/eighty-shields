@@ -6,7 +6,7 @@
 // stay where the original's frame has them, 0x20 and 0x10 bytes below the
 // entry esp, and every call is made from below them.
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
 
 #include <cstring>

@@ -11,7 +11,7 @@
 // not overrides, and follow the original's code register by register.
 
 #include "civ3/dcl/dcl.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 namespace {
 

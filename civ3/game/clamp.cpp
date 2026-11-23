@@ -2,7 +2,7 @@
 // often), percentages and counts. Some ranges start below zero (-100 to 100,
 // -10000 to 10000), so the compares are signed.
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 // clamp_int(value, low, high). Where high is below low, low wins: the
 // original tests that first.

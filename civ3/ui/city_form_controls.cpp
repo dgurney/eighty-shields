@@ -7,7 +7,7 @@
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/game.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/regions.h"

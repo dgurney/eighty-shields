@@ -99,17 +99,23 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
   `hle/src/<area>.cpp`; access guest memory via `hle::rd32`/`wr32` and `rc::gptr`.
 - **Typed views:** represent game structures in `civ3/include/civ3/` (`game/`, `ui/`,
   `engine/`, `crt/`, `dcl/`) with a `Layout` struct (offset `static_assert`s) and a view
-  (`civ3/include/civ3/view.h`) that lists its fields in `CIV3_FIELDS(...)`. Never deduce
+  (`civ3/include/civ3/guest/view.h`) that lists its fields in `CIV3_FIELDS(...)`. Never deduce
   `auto` from a field.
 - **No new raw offsets:** ctest's `guest_offsets` fails on any new raw constant-offset
   access (`rc::rd32(c.mem, city + 0x10)`, including file-local wrappers), holding each
   file to `tools/tests/guest_offsets.baseline`. Lower the baseline in the same commit with
   `build/guest_offsets_test . --write` (never raises counts).
+- **The guest backing:** only `civ3/include/civ3/guest/` touches guest memory, the guest's
+  registers and calling convention, and guest addresses; other code uses its interfaces
+  (`docs/ARCHITECTURE.md`, "The guest backing"). ctest's `guest_boundary` holds each file
+  to `tools/tests/guest_boundary.baseline`; lower it in the same commit with
+  `build/guest_boundary_test . --write` (never raises counts).
 - **Hand-written code:** lives in `civ3/`, uses `CIV3_*` macros from
-  `civ3/include/civ3/override.h`, and is listed with its address in `civ3/overrides.toml`.
-  Pass a code address as its entry's `civ3::entries::<name>`. Check each with the
+  `civ3/include/civ3/guest/override.h`, and is listed with its address in `civ3/overrides.toml`.
+  Pass a function's entry as `civ3::code_of<&fn>()` (`civ3/include/civ3/guest/code.h`),
+  making the function native first where it is not. Check each with the
   `overrides` suite and `civ3-tester golden check`. `jgl.dll` follows the same pattern in
-  `jgl/` with `JGL_*` (`jgl/include/jgl/override.h`), `jgl/overrides.toml`, and
+  `jgl/` with `JGL_*` (`civ3/include/civ3/guest/jgl_override.h`), `jgl/overrides.toml`, and
   `jgl::entries` (`docs/ARCHITECTURE.md`, "jgl.dll's hand-written functions").
 - **Recompiler traps:** runtime failures appear as traps with a guest address and host
   backtrace. In the game's build one is a call of a dropped function or of an address with

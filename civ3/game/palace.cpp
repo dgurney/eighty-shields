@@ -15,7 +15,8 @@
 #include "civ3/game/map.h"
 #include "civ3/game/map_slots.h"
 #include "civ3/game/player.h"
-#include "civ3/override.h"
+#include "civ3/guest/frame.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(resource_is_tradable);
 CIV3_HAND_WRITTEN(resource_is_luxury);
@@ -113,7 +114,7 @@ void earn_upgrade(Cpu&, Palace self, uint32_t a) {
 // count of a resource's holders in the player's argument slot.
 void add_levels(Cpu& c, Palace self, int32_t player) {
 	constexpr uint32_t depth = 0x40;
-	Field<int32_t> slot(c.mem, c.esp + 4);
+	Local<int32_t> slot = Frame(c).arg<int32_t>(0);
 	const Player p{c.mem, globals::players + u32(player) * player_size};
 	const auto earn = [&](uint32_t a) { earn_upgrade(c, self, a); };
 	const auto earn_call = [&](uint32_t a) { direct_at<earn_upgrade>(c, depth, self, a); };

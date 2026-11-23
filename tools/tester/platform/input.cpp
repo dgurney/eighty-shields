@@ -1,4 +1,4 @@
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/input.h"
 
 namespace platform::input {

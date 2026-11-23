@@ -2,7 +2,7 @@
 // calls, so the call log compares the timer ids, callbacks and intervals.
 #include "platform/timer.h"
 #include "platform/clock.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "tester_clock.h"
 
 namespace platform::timer {

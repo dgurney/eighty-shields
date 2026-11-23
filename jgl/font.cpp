@@ -7,7 +7,7 @@
 // GetTextExtentPoint32A with the font selected into it, and leaves its
 // selection as the original's last SelectObject left it: the system font.
 
-#include "jgl/override.h"
+#include "civ3/guest/jgl_override.h"
 #include "jgl/font.h"
 #include "platform/file.h"
 #include "platform/text.h"

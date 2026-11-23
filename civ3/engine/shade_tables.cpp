@@ -3,7 +3,7 @@
 // colours.
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(palette_construct);
 CIV3_HAND_WRITTEN(palette_destruct);

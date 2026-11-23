@@ -1,6 +1,6 @@
 // The engine's script parameters and substitutions.
 #include "civ3/engine/snippets.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <charconv>
 #include <cstring>

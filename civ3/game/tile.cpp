@@ -5,11 +5,11 @@
 // The record functions are the DataIO's methods, so they get the DataIO at
 // 0x3c in ecx.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/game/map.h"
 #include "civ3/game/save.h"
 #include "civ3/game/tile.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);

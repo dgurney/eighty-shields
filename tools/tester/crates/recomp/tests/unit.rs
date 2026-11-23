@@ -5026,11 +5026,11 @@ mod waits {
         use civ3_recomp::module::EXE;
         use civ3_recomp::report::check_declarations;
         let src = TempDir::new();
-        std::fs::create_dir_all(src.join("include/civ3")).unwrap();
+        std::fs::create_dir_all(src.join("include/civ3/guest")).unwrap();
         std::fs::create_dir_all(src.join("net")).unwrap();
         let write = |name: &str, text: &str| std::fs::write(src.join(name), text).unwrap();
         write(
-            "include/civ3/override.h",
+            "include/civ3/guest/override.h",
             "// CIV3_HAND_WRITTEN(ignored)\n#define CIV3_HAND_WRITTEN(name) void civ3_##name(rc::Cpu&);\n",
         );
         write("net/a.cpp", "CIV3_HAND_WRITTEN(hand);\nconst char* s = \"CIV3_HAND_WRITTEN(missing)\";\n");

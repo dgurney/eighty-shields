@@ -1,6 +1,6 @@
 // Text boundaries, metrics and alignment on the engine's surfaces.
 #include "civ3/engine/drawing.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <algorithm>
 #include <cstring>

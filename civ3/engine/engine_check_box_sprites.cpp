@@ -4,7 +4,7 @@
 // (0x0061f330), each with its CRT startup initializer, constructor, atexit
 // registration and guarded exit destructor.
 #include "civ3/engine/flc.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(sprite_construct);

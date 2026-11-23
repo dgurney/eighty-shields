@@ -5,14 +5,14 @@
 // Each constructs its global with its class's constructor; the classes'
 // own constructors and destructors are written with their classes, or here
 // for the classes that only these globals are of.
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/hall_of_fame.h"
 #include "civ3/game/tutorial.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/advisors_form.h"
 #include "civ3/ui/civilopedia_form.h"

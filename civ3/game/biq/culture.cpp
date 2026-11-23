@@ -5,7 +5,7 @@
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 // find_lowest_culture_ratio(): the first record of the lowest ratio_percent
 // (signed), and its index, unless the loader's -1 is an index already and

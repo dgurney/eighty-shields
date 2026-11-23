@@ -31,7 +31,7 @@
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/mp_screens.h"
 #include "civ3/net/senders.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/map_view.h"

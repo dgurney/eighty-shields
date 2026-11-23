@@ -1,6 +1,6 @@
 // Pattern tiling with the original's clipping and phase.
 #include "civ3/engine/drawing.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/rect.h"
 
 CIV3_HAND_WRITTEN(surface_set_clip);

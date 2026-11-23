@@ -7,9 +7,9 @@
 #pragma once
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
-#include "civ3/native.h"
-#include "civ3/view.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
 
 namespace civ3::biq {
 

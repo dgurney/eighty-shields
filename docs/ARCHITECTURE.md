@@ -60,7 +60,7 @@ example), as `platform/src/autotest.cpp` does for the `.data` section.
 | `runtime/` | `rc::` runtime. `include/rc/guest.h` is included by the generated code: the CPU context, memory accessors, flag helpers, string ops, x87. |
 | `hle/` | Win32 import adapters and the replacement DLL entry points. |
 | `platform/` | Host implementations shared by the HLE and hand-written game code. The platform owns the windows, drawing contexts, input queue, timers, heaps, locks and files. The differential tester supplies its own platform implementations in `tools/tester/platform/`. |
-| `civ3/` | The game's hand-written code, which takes the place of the original's functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
+| `civ3/` | The game's hand-written code, which takes the place of the original's functions (`overrides.toml`, see below), the typed views of the game's structures (`include/civ3/game/`), and the guest backing that they stand on (`include/civ3/guest/`, "The guest backing"). |
 | `jgl/` | Hand-written code of jgl.dll, the same way (`overrides.toml`, "jgl.dll's hand-written functions"). |
 | `src/main.cpp`, `src/game_start.cpp` | Launcher, and the game's start-up in the build with overrides: the heap, the static objects' constructors in their original order, and WinMain. |
 | `docs/testing.md` | Running the checks: the gate a change must pass, the instruments, the machine's lock for heavy work, profiling, prefix replay, verified checkpoints, Boat and containers. |
@@ -288,7 +288,7 @@ function by its address, so direct calls, tail jumps and
 file that held the original (`tools/tester/crates/recomp/src/emit.rs`; the files are split
 by the instructions of every function, with a body or not, for the same
 reason). It is defined with a macro from
-`civ3/include/civ3/override.h`, in the manner of `HLE_API`:
+`civ3/include/civ3/guest/override.h`, in the manner of `HLE_API`:
 
 ```cpp
 CIV3_CDECL(rand) { ... return state >> 16 & 0x7FFF; }                  // result in eax, caller pops
@@ -375,7 +375,8 @@ arguments and a return address pushed and then popped as `civ3::call`
 does.
 `civ3::call_thiscall(c, target, self, {args})` sets ecx first, and
 `civ3::call_virtual(c, self, slot, {args})` calls the method at byte offset
-`slot` of the vtable `self` starts with.
+`slot` of the vtable `self` starts with. Typed function pointers and a view's
+named virtual methods ("The guest backing") make the same calls.
 
 Win32 imports are called the same way, through the import table, as the
 original's `call [import]` is: `[imports]` lists those that hand-written code and
@@ -467,13 +468,13 @@ holds until whole subsystems are native.
 
 jgl.dll's functions are replaced the same way (#369, #371): `jgl/overrides.toml` lists
 them, with the keys of `civ3/overrides.toml`, and `jgl/` defines them with the macros of
-`jgl/include/jgl/override.h` (`JGL_CDECL`, `JGL_THISCALL` and the others), which name
+`civ3/include/civ3/guest/jgl_override.h` (`JGL_CDECL`, `JGL_THISCALL` and the others), which name
 them `jgl_<name>`. Its globals, imports and entries are
 `jgl::globals::<name>`, `jgl::imports::<name>` and `jgl::entries::<name>`, from the
 `jgl_names.h` that the recompiler writes for jgl. The calls into guest code, the stack's
 helpers, the typed views and native functions' adapters are the exe's:
-`civ3/include/civ3/hand_written.h`, which both modules' macros stand on, `civ3::call` and
-the others, `civ3/include/civ3/view.h` and `civ3/include/civ3/native.h`. A name is one
+`civ3/include/civ3/guest/hand_written.h`, which both modules' macros stand on, `civ3::call` and
+the others, `civ3/include/civ3/guest/view.h` and `civ3/include/civ3/guest/native.h`. A name is one
 function's in both modules, which the recompiler checks of jgl's, so the shadow check's
 `CIV3R_SHADOW` and the data files that name functions (`kept.toml`, `limits.toml`) need no
 module, nor those keyed by address (`dead-copies.toml`, `ranges.bin`), as the two images'
@@ -638,7 +639,7 @@ exception registrations (above).
 ### Typed views of game structures
 
 Game code works with structures: the map, cities, units, the rules data. Hand-written
-code sees them through typed views (`civ3/include/civ3/view.h`), so that it reads
+code sees them through typed views (`civ3/include/civ3/guest/view.h`), so that it reads
 `map.width()`, not `rc::rd32(c.mem, map + 0x168)`. Guest memory stays what it is
 elsewhere: bytewise little-endian, with no unaligned host access and no
 `reinterpret_cast` of guest memory to a structure.
@@ -675,9 +676,11 @@ elsewhere: bytewise little-endian, with no unaligned host access and no
 - **Text labels** are read by their byte offset in the labels' table, which
   `civ3/include/civ3/game/labels.h` names.
 - **C++ classes** are declared flat, as MSVC laid them out: the vfptr and any vbptr are
-  `uint32_t` fields, never C++ inheritance in a layout. A view's `call_virtual(c, slot,
-  {args})` calls through the vtable as `civ3::call_virtual` does. Bitfields are the
-  containing integer with named masks, as the machine code tests them.
+  fields, never C++ inheritance in a layout: `vptr`, whose proxy takes and gives a
+  `Vtable`, or `uint32_t` in the layouts not yet moved to it. A view's named virtual
+  methods (`CIV3_VIRTUAL`, "The guest backing") and its `call_virtual(c, slot, {args})`
+  call through the vtable as `civ3::call_virtual` does. Bitfields are the containing
+  integer with named masks, as the machine code tests them.
 - **Copying a structure in and out** (`std::memcpy` of its bytes into a host struct) is
   allowed only as a local idiom for tiny value structures (a RECT, a file's record
   header) within one function with no guest call in between. It is never how a game
@@ -748,7 +751,7 @@ the tester compares: it compares every function by its `keeps`.
 A `native` function (#84) is a C++ function in a namespace, with C++ parameters and
 result, which hand-written callers call directly. Only its adapter, `civ3_<name>`, has
 the guest ABI, and indirect calls, the tester and the shadow check's recompiled
-originals reach the function through the adapter. `civ3/include/civ3/native.h` has the mechanism:
+originals reach the function through the adapter. `civ3/include/civ3/guest/native.h` has the mechanism:
 
 ```cpp
 // civ3/include/civ3/game/map.h
@@ -804,7 +807,7 @@ const Tile t = civ3::direct<civ3::map::tile>(c, map, index);
   `bool` is used only where the original's eax is 0 or 1 (`map::in_bounds`), and a view
   is returned by its address. A guest string or buffer stays a guest address, not a host
   pointer, because the callees it is passed on to take guest addresses: a `gaddr<T>`
-  (`civ3/view.h`), the layouts' guest pointer, with `const` for what the function only
+  (`civ3/guest/view.h`), the layouts' guest pointer, with `const` for what the function only
   reads (`gaddr<const char>` for a C string, `gaddr<void>` for bytes, `gaddr<CrtFile>`
   for a stream), which converts from a `uint32_t` address and gives it back as `.addr`.
   `std::string_view` is allowed only for read-only input that never goes back to the
@@ -861,6 +864,47 @@ observable callers: random draws, the ordering of equal sort keys and overlappin
 string copies. `_ftol` adapts the runtime's x87 conversion, and the array iterators
 (that of classes with virtual bases among them) call guest constructors and
 destructors; native arrays need neither guest ABI.
+
+### The guest backing
+
+Hand-written code is to stop saying how its memory is kept (#442, step 2 of #440), so
+that a native build can replace the guest machine under it (#443) without rewriting
+the callers. Only the backing directory, `civ3/include/civ3/guest/`, touches guest
+memory, the guest's registers and calling convention and the guest addresses of the
+game's names; everything else goes through its interfaces, which are implemented on
+guest memory here and are what step 4 implements natively.
+
+| Header | What it gives |
+|---|---|
+| `view.h` | Typed views and their proxies ("Typed views of game structures"), guest pointers (`gaddr<V>`, with `as<U>()` for a cast), and vtables: a vfptr or vbptr field is a `vptr`, whose proxy is assigned and compared a `Vtable`, which `CIV3_VTABLE(name)` (`override.h`) and `JGL_VTABLE(name)` name by `[globals]` name; a vbptr's `virtual_base<B>(entry)` is the virtual base at the offset that entry of its vbtable gives |
+| `native.h` | Native functions and their adapters ("Native functions") |
+| `virtual.h` | Named virtual methods: `CIV3_VIRTUAL(tile_xy, tile_xy_slot, Tile(int32_t, int32_t))` in a view's body declares `map.tile_xy(c, x, y)` and `map.tile_xy_at(c, depth, x, y)`, whose parameters and result convert as a native function's |
+| `code.h` | Guest function pointers: `Code<Sig, Convention>` is called as `f(c, args...)` or `f.at(c, depth, args...)`, is a layout field type, and `code_of<&fn>()` is a native function's entry, which `CIV3_ADAPTER` resolves where the module's names are, so that code passes a function, not `civ3::entries::<name>` |
+| `frame.h` | Locals whose addresses a function passes on: `Frame(c).local<T>(at)`, at the original's place `at` bytes below the entry esp, and `arg<T>(i)`, a stack argument's slot; a scalar is a `Local<T>`, a `Field<T>` whose `ptr()` is its address to pass on |
+| `bytes.h` | Bytes that no view describes: a buffer, a record's byte format or a C string behind a guest pointer (`Bytes(c, p)`, `Bytes(ptr_field)`), with `at<T>(offset)`, `str()`, `ptr<V>()`, the audited copies (`copy`, `fill`, `strcpy`, `strcat`, `copy_forward`), and `deref(c, p)` for `*p` |
+| `hand_written.h`, `override.h`, `jgl_override.h`, `call_guard.h`, `shadow_run.h` | The guest ABI's definitions and calls (`CIV3_CDECL` and the others, `civ3::call` and the others, `A(i)`), the call guard and the shadow check's entry |
+
+On guest memory each interface makes the same guest reads, writes and calls as the
+code it replaces: a named virtual method or a `Code` call goes through the same
+`rc::call_indirect` with the same arguments at the same depth, a frame's local is the
+original's frame slot and a `Bytes` write is the audited helper's. So the call guard,
+the tester's call log (stack addresses as constants, `POPUP_ANCHOR`'s offsets), its
+`ANSWER_SITES` and the kept bytes see what they saw before, and a file moves to them
+under today's tester.
+
+`ctest`'s `guest_boundary` holds each file of `civ3/` and `jgl/` outside the backing
+directory to its count in `tools/tests/guest_boundary.baseline` of what is left of the
+guest machine (`tools/tests/guest_boundary.cpp` says what counts): an `rc/` include, an
+`rc::` name but `rc::Cpu`, a member of `c`, `A(i)`, `civ3::ptr` and `civ3::addr`, the
+raw copies, the guest ABI's calls, `civ3::globals`, `civ3::entries` and
+`civ3::imports`, and the guest ABI's definitions (`CIV3_CDECL` and the others, below
+level `native` whatever `overrides.toml` says). A count may only fall, in the commit
+that lowers it (`build/guest_boundary_test . --write`), and each area's migration takes
+its files to 0 (#446, #447, #448, #450, #455). The `rc::Cpu& c` parameter and the
+stack depths stay until the guest machine is stripped (#445), as the tester compares
+the addresses of stack locals. The shadow check (`civ3/state/shadow*`) and the views'
+unit test (`civ3/test/`) are guest-only and go with the tester, so they are not
+counted.
 
 ### The C runtime's streams
 
@@ -1136,7 +1180,7 @@ in `docs/re/stack.md`, "Classes". Decisions:
   return address that nothing reads. Its callee-saved registers hold what its own
   code leaves in them. A callee may write anything below the esp it is called
   from, and the call guard makes that so on every call from hand-written code
-  (`detail::scribble` in `civ3/include/civ3/hand_written.h`): the stack below that
+  (`detail::scribble` in `civ3/include/civ3/guest/hand_written.h`): the stack below that
   esp is filled with the stack poison's byte, 0xa5, before the call and after it,
   so a local kept there and read after the call, or handed to the callee, reads
   the fill whatever the callee of the day pushes. A local left below a plain call

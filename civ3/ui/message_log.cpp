@@ -5,7 +5,7 @@
 #include "platform/timer.h"
 #include "platform/cp1252.h"
 #include "civ3/game/map.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
 

@@ -10,7 +10,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/score.h"
 #include "civ3/game/tile.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(city_citizens_in_mood);
 CIV3_HAND_WRITTEN(replay_add);
@@ -289,7 +289,7 @@ HistoryTurn construct_turn(Cpu& c, HistoryTurn t, int32_t turn, int32_t year, in
 	constexpr uint32_t depth = 0x28;
 	const uint32_t entries = c.esp - 0x14;
 	const uint32_t size = u32(count) * 4;
-	t.vtable() = globals::history_turn_vtable;
+	t.vtable() = CIV3_VTABLE(history_turn_vtable);
 	t.next().set(0);
 	t.count() = count;
 	t.turn() = turn;

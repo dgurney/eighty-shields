@@ -4,7 +4,7 @@
 // which the call log and the jgl surface's slots see.
 #pragma once
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/text_field.h"
 
 #include <climits>

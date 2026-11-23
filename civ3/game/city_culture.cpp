@@ -12,7 +12,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/territory.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/popup.h"
 
 CIV3_HAND_WRITTEN(culture_building_points);

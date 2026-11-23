@@ -9,7 +9,7 @@
 #include "civ3/game/labels.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/victory_status.h"

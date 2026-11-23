@@ -7,8 +7,8 @@
 
 #include "civ3/engine/dataio.h"
 #include "civ3/game/game.h"
-#include "civ3/native.h"
-#include "civ3/view.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 
@@ -18,7 +18,7 @@ namespace civ3 {
 // alliances), its arrays of `count` dwords.
 struct HistoryTurn;
 struct HistoryTurnLayout {
-	uint32_t vtable;                   // 0x00
+	vptr vtable;                       // 0x00
 	gaddr<HistoryTurn> next;           // 0x04, the next turn's, or 0
 	int32_t turn;                      // 0x08, Game::turn
 	int32_t year;                      // 0x0c, its date's year, 1 for 0

@@ -3,7 +3,7 @@
 // form (at 0x20c), its surface and the list part (at 0x784).
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/list_part.h"

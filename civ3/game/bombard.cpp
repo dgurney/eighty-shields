@@ -18,7 +18,8 @@
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_screens.h"
 #include "civ3/net/senders.h"
-#include "civ3/override.h"
+#include "civ3/guest/frame.h"
+#include "civ3/guest/override.h"
 
 #include <cstdint>
 
@@ -379,10 +380,11 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 
 void missile_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction) {
 	constexpr uint32_t depth = 8;
-	const gaddr<int32_t> dx{c.esp - depth}, dy{c.esp - 4};
-	direct_at<map::neighbor_offset>(c, depth, direction, dx, dy);
-	const int32_t x = direct_at<map::wrap_x>(c, depth, the_map(c), plus(u.x(), Field<int32_t>(c.mem, dx.addr)));
-	const int32_t y = direct_at<map::wrap_y>(c, depth, the_map(c), plus(u.y(), Field<int32_t>(c.mem, dy.addr)));
+	const Frame frame(c);
+	const Local<int32_t> dx = frame.local<int32_t>(depth), dy = frame.local<int32_t>(4);
+	direct_at<map::neighbor_offset>(c, depth, direction, dx.ptr(), dy.ptr());
+	const int32_t x = direct_at<map::wrap_x>(c, depth, the_map(c), plus(u.x(), dx));
+	const int32_t y = direct_at<map::wrap_y>(c, depth, the_map(c), plus(u.y(), dy));
 	const Unit d = direct<bombard_defender>(c, f, u, x, y, u.owner(), true, true);
 	if (!d) {
 		if (const City city = direct<map::city_at>(c, x, y)) {

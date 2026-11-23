@@ -4,7 +4,7 @@
 #include "game_start.h"
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3_funcs.h"
 #include "platform/heap.h"
 #include "platform/host/autotest.h"

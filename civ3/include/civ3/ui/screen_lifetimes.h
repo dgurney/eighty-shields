@@ -3,7 +3,7 @@
 // originals do, each member's own way.
 #pragma once
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/regions.h"

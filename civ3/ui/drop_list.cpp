@@ -7,7 +7,7 @@
 // form's destructor and its deleting destructors.
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
 
 CIV3_HAND_WRITTEN(form_destruct);

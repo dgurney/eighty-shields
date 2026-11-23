@@ -5,8 +5,8 @@
 // stack, which the call log takes for a constant), so that the hand-written
 // function and its original get the same answers and leave the same call log,
 // as the HLE's definitions stand on the same work as its Win32 functions.
-#include "civ3/override.h"
-#include "jgl/override.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/jgl_override.h"
 #include "platform/window.h"
 
 namespace platform::window {

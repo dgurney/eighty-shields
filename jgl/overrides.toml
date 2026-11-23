@@ -2,7 +2,7 @@
 # (docs/ARCHITECTURE.md, "Hand-written functions"), as civ3/overrides.toml
 # lists the exe's, with the same keys (its header says what they mean).
 # [<name>] is the function `jgl_<name>` that a JGL_* macro defines in jgl/
-# (jgl/include/jgl/override.h). A name is one function's in both modules:
+# (civ3/include/civ3/guest/jgl_override.h). A name is one function's in both modules:
 # the recompiler refuses one that civ3/overrides.toml has too.
 
 [globals]

@@ -1,6 +1,6 @@
 // The frame's default sprite pointers, copied in the caller's order.
-#include "civ3/view.h"
-#include "civ3/override.h"
+#include "civ3/guest/view.h"
+#include "civ3/guest/override.h"
 
 CIV3_CDECL(window_frame_set_defaults) {
 	const uint32_t source = A(0);

@@ -1,5 +1,5 @@
 // jgl's object, which the engine loads before creating its windows.
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/engine/pcx.h"
 
 CIV3_HAND_WRITTEN(surface_construct);

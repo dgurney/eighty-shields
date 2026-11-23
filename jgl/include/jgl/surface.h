@@ -4,10 +4,10 @@
 // slots (civ3/include/civ3/engine/pcx.h's jgl_surface).
 #pragma once
 
-#include "jgl/override.h"
+#include "civ3/guest/jgl_override.h"
 #include "jgl/palette.h"
-#include "civ3/native.h"
-#include "civ3/view.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
 
 #include <cstddef>
 #include <cstdint>

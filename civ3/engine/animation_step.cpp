@@ -9,7 +9,7 @@
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/process.h"
 
 #include <cmath>

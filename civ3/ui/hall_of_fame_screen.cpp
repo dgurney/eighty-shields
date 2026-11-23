@@ -18,7 +18,7 @@
 #include "civ3/game/biq/difficulty.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/cp1252.h"
 #include "platform/timer.h"
 

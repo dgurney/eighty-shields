@@ -1,7 +1,7 @@
 // The menu bar window: a form whose titles open context menus, which pass
 // their choice back to it.
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/regions.h"
 

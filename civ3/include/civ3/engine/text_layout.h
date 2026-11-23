@@ -1,7 +1,7 @@
 // The shared cursor used while measuring and drawing paragraphs.
 #pragma once
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 namespace civ3 {
 struct TextFlowLayout {

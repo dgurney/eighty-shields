@@ -2,7 +2,7 @@
 // field's limit, its line under an offset, its redraws and
 // its caret's blink; the group's fields' texts, limits and labels.
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/text_field.h"
 

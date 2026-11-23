@@ -23,7 +23,7 @@
 #include "civ3/game/prefs.h"
 #include "civ3/game/scenario_life.h"
 #include "civ3/game/win_main.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/input.h"
 #include "platform/process.h"
 #include "platform/timer.h"

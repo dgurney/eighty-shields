@@ -5,7 +5,7 @@
 #include "civ3/ui/advisor_military.h"
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(int_vector_destruct);
 CIV3_HAND_WRITTEN(int_vector_erase);

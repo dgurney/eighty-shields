@@ -2,8 +2,8 @@
 // (civ3/ui/scenario_art.cpp).
 #pragma once
 
-#include "civ3/override.h"
-#include "civ3/native.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/native.h"
 #include "civ3/ui/advisors_form.h"
 
 namespace civ3 {

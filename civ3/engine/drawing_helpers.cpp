@@ -1,9 +1,9 @@
 // Numeric and memory helpers called by the engine's drawing objects.
 #include "civ3/crt/strings.h"
 #include "civ3/engine/pcx.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/regions.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 CIV3_HAND_WRITTEN(parse_binary);
 CIV3_HAND_WRITTEN(parse_hexadecimal);

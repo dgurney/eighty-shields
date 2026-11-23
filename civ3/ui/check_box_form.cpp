@@ -7,7 +7,7 @@
 // the surface's and the list part's deleting destructors, are here too.
 
 #include "civ3/crt/runtime.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/check_box.h"
 
 CIV3_HAND_WRITTEN(window_blit);

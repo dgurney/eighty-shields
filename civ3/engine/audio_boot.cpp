@@ -1,5 +1,5 @@
 // Static sound managers are constructed before main and destroyed by atexit.
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(sound_wave_manager_construct);

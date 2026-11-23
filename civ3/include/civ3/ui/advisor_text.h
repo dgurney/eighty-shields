@@ -3,7 +3,7 @@
 // the display's mode, and the city list's slots.
 #pragma once
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <charconv>
 #include <cstring>

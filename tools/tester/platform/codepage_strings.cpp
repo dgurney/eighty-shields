@@ -1,5 +1,5 @@
 #include "platform/cp1252.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 namespace platform::cp1252 {
 void widen(rc::Cpu& c, uint32_t src, uint32_t dst, int32_t count) {

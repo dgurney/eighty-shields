@@ -169,8 +169,8 @@ fn folders_from(src: &str, module: &Module, defs: &FxMap<String, String>) -> Res
 /// The file that defines each hand-written function of a module, relative to
 /// `src`, with `/` between its folders.
 pub fn definitions_of(src: &str, module: &Module) -> Res<FxMap<String, String>> {
-    // The macros that define a hand-written function (civ3/include/civ3/override.h,
-    // and the adapter of a native one, civ3/include/civ3/native.h).
+    // The macros that define a hand-written function (civ3/include/civ3/guest/override.h,
+    // and the adapter of a native one, civ3/include/civ3/guest/native.h).
     let definition = Regex::new(&format!(
         r"(?m)^{}_(?:CDECL|STDCALL|THISCALL|REGISTERS|ADAPTER)\((\w+)",
         module.macros
@@ -480,7 +480,7 @@ pub fn check_declarations(toml_path: &str, src: &str, module: &Module, ovr: &Ove
 /// that call them.
 fn handwritten_imports(src: &str) -> Res<FxMap<String, Vec<String>>> {
     // An import that hand-written code calls through its IAT slot
-    // (civ3/include/civ3/override.h, civ3::call_import and civ3::import_at).
+    // (civ3/include/civ3/guest/override.h, civ3::call_import and civ3::import_at).
     let import = Regex::new(r"\bimports::(\w+)").unwrap();
     let mut out: FxMap<String, Vec<String>> = FxMap::default();
     for path in cpp_files(src) {

@@ -8,8 +8,8 @@
 // with Windows is the platform's (platform/window.h, display.h, text.h).
 #pragma once
 
-#include "jgl/override.h"
-#include "civ3/view.h"
+#include "civ3/guest/jgl_override.h"
+#include "civ3/guest/view.h"
 
 #include <cstddef>
 #include <cstdint>

@@ -2,7 +2,7 @@
 // their culture, sorted by a column, and the chosen city's map and buildings.
 #pragma once
 
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
 
 namespace civ3::ui {

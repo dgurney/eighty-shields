@@ -5,10 +5,10 @@
 #pragma once
 
 #include "civ3/game/unit.h"
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/net/net_queue.h"
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 
 namespace civ3::net {
 

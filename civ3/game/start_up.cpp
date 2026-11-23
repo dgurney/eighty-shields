@@ -8,7 +8,7 @@
 #include "civ3/game/install.h"
 #include "civ3/game/player.h"
 #include "civ3/game/prefs.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/screens_start_up.h"
 
 CIV3_HAND_WRITTEN(id_list_clear);

@@ -1,4 +1,4 @@
-#include "jgl/override.h"
+#include "civ3/guest/jgl_override.h"
 #include "platform/surface.h"
 
 namespace platform::surface {

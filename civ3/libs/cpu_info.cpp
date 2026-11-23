@@ -14,7 +14,7 @@
 // the play time in every saved game is read from.
 
 #include "platform/timer.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_CDECL(cpu_info) {
 	if (!A(1)) return 0;

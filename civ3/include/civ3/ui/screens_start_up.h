@@ -7,7 +7,7 @@
 
 #include "civ3/game/map.h"
 #include "civ3/game/palace.h"
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 #include "civ3/ui/advisor_demographics.h"
 #include "civ3/ui/advisors.h"
 #include "civ3/ui/advisors_form.h"

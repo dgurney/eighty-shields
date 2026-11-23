@@ -3,7 +3,7 @@
 // or 0xfc to 0xfe for its buttons, by pixel).
 #pragma once
 
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
 
 namespace civ3::ui {

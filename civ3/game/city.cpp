@@ -4,11 +4,11 @@
 // vector's fill value, a DATE on the stack), the local is at its place in the
 // original's frame, and the calls are below it.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/city.h"
 #include "civ3/game/save.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);

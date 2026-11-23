@@ -1,14 +1,14 @@
 // The map's WRLD record of a save: its DataIO's (the map's world_record's)
 // slots that write and read it, part by part, through the DataIO's block.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/game/continents.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/map_save.h"
 #include "civ3/game/map_slots.h"
 #include "civ3/game/tile.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_read);

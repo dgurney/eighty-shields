@@ -25,7 +25,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/mp_queries.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(main_screen_unit_on_screen);
 CIV3_HAND_WRITTEN(main_screen_map_message);

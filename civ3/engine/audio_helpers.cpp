@@ -1,6 +1,6 @@
 // Shared folded methods and the static playlist proxy's lifetime.
 #include "civ3/engine/audio.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(sound_wave_construct);
 CIV3_HAND_WRITTEN(sound_wave_destroy);

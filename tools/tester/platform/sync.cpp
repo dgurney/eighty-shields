@@ -1,5 +1,5 @@
 #include "platform/sync.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 namespace platform::sync {
 void initialize(rc::Cpu& c, uint32_t section) {

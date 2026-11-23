@@ -5,7 +5,7 @@
 // background, draws its picture and its text, and leaves where the choices
 // go.
 #include "civ3/engine/flc.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/popup.h"
 

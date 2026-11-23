@@ -5,7 +5,7 @@
 #include "civ3/engine/files.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "platform/ini.h"
 
 #include <algorithm>

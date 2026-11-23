@@ -5,7 +5,7 @@
 // and the text field at 0x17c. Its constructor, the making of the chosen
 // control's window, its measure, its value and the reset of all five.
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/check_box.h"
 
 CIV3_HAND_WRITTEN(form_construct);

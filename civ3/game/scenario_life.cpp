@@ -20,7 +20,7 @@
 // null before its destructor (0x004c95c8) is MSVC's cast of a member, which
 // is never null, and is left out.
 
-#include "civ3/view.h"
+#include "civ3/guest/view.h"
 #include "civ3/game/scenario_life.h"
 
 #include "civ3/crt/runtime.h"
@@ -30,7 +30,7 @@
 #include "civ3/game/scenario_load.h"
 #include "civ3/game/prefs.h"
 #include "civ3/game/start_up.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/aerial_view.h"
 
 CIV3_HAND_WRITTEN(atexit);

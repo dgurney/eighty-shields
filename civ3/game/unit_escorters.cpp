@@ -11,7 +11,7 @@
 #include "civ3/engine/animation.h"
 #include "civ3/game/map.h"
 #include "civ3/game/unit.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(dataio_read);

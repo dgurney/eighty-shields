@@ -1,6 +1,6 @@
 // Text-list items own their copied text only when the list has no arena.
 #include "civ3/engine/snippets.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 #include <cstring>
 

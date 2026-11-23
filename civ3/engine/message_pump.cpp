@@ -1,6 +1,6 @@
 // The engine's message-pump filters. jgl owns the native window and the
 // host event queue; these wrappers decide which game events it dispatches.
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(debug_trace);
 CIV3_HAND_WRITTEN(engine_poll_movies);

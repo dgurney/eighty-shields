@@ -6,7 +6,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/scenario_life.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(biq_start_location_construct);
 CIV3_HAND_WRITTEN(biq_record_destruct);

@@ -17,7 +17,7 @@
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
-#include "civ3/hand_written.h"
+#include "civ3/guest/hand_written.h"
 #include "civ3/net/mp_screens.h"
 #include "platform/timer.h"
 

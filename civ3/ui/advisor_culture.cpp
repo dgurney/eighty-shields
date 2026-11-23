@@ -9,7 +9,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/advisor_text.h"
 #include "civ3/ui/advisors_form.h"

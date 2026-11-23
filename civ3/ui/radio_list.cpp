@@ -4,7 +4,7 @@
 // (radio_list_vbtable: the form at 0x28, the list's part at 0x5a0), its
 // pictures and colours.
 
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/ui/check_box.h"
 #include "civ3/ui/list_part.h"

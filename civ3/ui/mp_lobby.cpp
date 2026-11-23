@@ -18,7 +18,7 @@
 #include "civ3/net/mp_player.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/engine/pcx.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/gamespy_connecting.h"
 #include "civ3/ui/mp_filters.h"

@@ -8,7 +8,7 @@
 #include "platform/dialog.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text_layout.h"
-#include "civ3/override.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/regions.h"
 

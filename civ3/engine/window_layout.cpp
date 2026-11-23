@@ -148,7 +148,7 @@ CIV3_THISCALL(window_fit, 2) {
 			civ3::call_virtual(c, window.scroll_h(), 0x0c, {bar_width, bar_height, 0, 0});
 		}
 	}
-	if (const uint32_t callback = window.resize_callback()) civ3::call_indirect(c, callback, {width, height});
+	if (const civ3::Code<void(uint32_t, uint32_t)> resized = window.resize_callback()) resized(c, width, height);
 	civ3::call_virtual(c, window.addr, 0x5c, {width, height});
 	civ3::call_method(c, civ3_window_place_caption_buttons, window.addr);
 	return c.eax;

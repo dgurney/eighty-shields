@@ -8,7 +8,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
-#include "civ3/native.h"
+#include "civ3/guest/native.h"
 
 namespace civ3::biq {
 
