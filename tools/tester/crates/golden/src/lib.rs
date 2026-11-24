@@ -11,6 +11,7 @@ pub mod key;
 pub mod mp;
 pub mod panics;
 pub mod play;
+pub mod roundtrip;
 pub mod save;
 pub mod seeds;
 pub mod sessions;
@@ -27,6 +28,7 @@ pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessi
            golden mp [--sessions=<session>,...] [--game=<game>:<executable>]... [--keep=<dir>] [build dir]
            golden mp check [--sessions=<session>,...] [--no-build] [--no-scribble] [build dir]
            golden mp list
+           golden roundtrip [--saves=<save>,...] [--no-build] [--keep=<dir>] [-v] [build dir]
            golden lock [--writes <dir>]... <what> -- <command>...
            golden lock --status
            golden stop [--now]
@@ -484,6 +486,60 @@ fn stop_cmd(argv: &[String]) -> i32 {
     }
 }
 
+/// `golden roundtrip`, by a library call for the reference-free gate.
+pub fn roundtrip_build(build: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbose: bool, repo: &Path) -> Result<bool, String> {
+    let work = Work::new();
+    let mut o = base_options(repo, &work.0);
+    if let Some(g) = check::cached(build, "CIV3_DIR") {
+        o.game = g.into();
+    }
+    roundtrip::run(build, only, keep, verbose, &o)
+}
+
+fn roundtrip_cmd(argv: &[String]) -> i32 {
+    let (mut build_first, mut verbose) = (true, false);
+    let (mut only, mut keep) = (None, None);
+    let mut positional = Vec::new();
+    for a in argv {
+        match a.as_str() {
+            "--no-build" => build_first = false,
+            "-v" | "--verbose" => verbose = true,
+            _ => {
+                if let Some(v) = a.strip_prefix("--saves=") {
+                    only = Some(names_of(v));
+                } else if let Some(v) = a.strip_prefix("--keep=") {
+                    keep = Some(absolute(v));
+                } else if a.starts_with("--") {
+                    die(USAGE);
+                } else {
+                    positional.push(a.clone());
+                }
+            }
+        }
+    }
+    let build = absolute(positional.first().map_or("build", |s| s));
+    let mut writes = vec![build.as_path()];
+    writes.extend(keep.as_deref());
+    let lock = heavy::acquire(&format!("golden roundtrip {}", argv.join(" ")), &writes);
+    let start = std::time::Instant::now();
+    let result = (if build_first {
+        let status = std::process::Command::new("ninja").arg("-C").arg(&build).arg(check::ON).stdout(std::process::Stdio::null()).status();
+        match status {
+            Ok(s) if s.success() => Ok(()),
+            _ => Err(format!("building {} failed", build.display())),
+        }
+    } else {
+        Ok(())
+    })
+    .and_then(|()| roundtrip_build(&build, &only, keep.as_deref(), verbose, &repo_root()));
+    heavy::release(lock);
+    eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
+    match result {
+        Ok(ok) => i32::from(!ok),
+        Err(e) => die(&e),
+    }
+}
+
 fn golden(argv: &[String]) -> i32 {
     match argv.first().map(String::as_str) {
         Some("list") => {
@@ -502,6 +558,7 @@ fn golden(argv: &[String]) -> i32 {
         Some("seeds") => seeds_cmd(&argv[1..]),
         #[cfg(unix)]
         Some("mp") => mp_cmd(&argv[1..]),
+        Some("roundtrip") => roundtrip_cmd(&argv[1..]),
         Some("lock") => lock_cmd(&argv[1..]),
         Some("stop") => stop_cmd(&argv[1..]),
         Some("resume") if argv.len() == 1 => heavy::resume(),

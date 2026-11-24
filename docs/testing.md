@@ -219,6 +219,33 @@ so take the machine's lock.
   so the gate runs it (`multiplayer`).
 - **Map generation from many seeds:** `civ3-tester golden seeds`, beyond the
   golden master's six maps (`docs/ARCHITECTURE.md`, "Testing aids").
+- **Save round trip:** `civ3-tester golden roundtrip [--saves=<name>,...]
+  [--no-build] [--keep=<dir>] [-v] [build]` (also via `tools/tests/tool.sh`)
+  loads every `.SAV` in `saves/` with one build, saves it again with no turn
+  played, and compares the resaved file against the original under the heavy
+  lock (`crates/golden/src/roundtrip.rs`). It needs no recompiler and no second
+  build. All 64 saves currently round-trip unattended (the hot-seat save
+  `hotseat_vikings_3400bc.SAV` dismisses its turn-handoff dialog first). The
+  comparison strips heap-unset bytes (`save::UNSET` / `save::NEVER_SET`), the
+  17-byte empty turn-0 `RPLT` that `replay::read` (`civ3/game/replay.cpp:335`)
+  prepends on load (verifying `RPLS` turn count increased by 1 and the exact
+  prepended bytes), and the narrow fields that loading and saving rewrite by
+  design: the header GUID (`0x0e..0x1d`), `GAME` `save_nonce` / `play_time` (and
+  `random` only when `!(flags & keep_random_state)`), `CNSL` viewport bounds and
+  scroll, non-negative `TILE` `unit` slot renumbering (preserving empty vs.
+  occupied), boolean `UNIT` `selected`, `CITY` `hud_icons`, and the trade-network
+  / happiness fields recomputed on load by `rebuild_trade_network`
+  (`CITY` `resources` and `unhappiness`, `CTZN` `mood`, and `LEAD` post-block
+  `unknown_1614` / `spare_resources`). Every other byte in every record must
+  match.
+  - **Manual check in the original game:** `golden roundtrip` checks that the
+    remaster reads and writes its own format consistently, not that the
+    original `Civ3Conquests.exe` still accepts the file after layout or
+    serialization changes (especially when migrating away from guest-memory
+    layouts in step 4). Whenever save serialization or `SavedRange` layouts
+    change, copy a resaved file (`--keep=<dir>`) into a Wine/Windows install's
+    `Conquests/Saves/` folder, load it in the original `Civ3Conquests.exe`, end
+    at least one turn, save again, and load that save back in the remaster.
 - **The shadow check:** `tools/tests/shadow.sh <build> <out> <function>,...`, on
   a `-DCIV3_SHADOW=ON` build (Linux and macOS), runs each named hand-written
   function beside its original at every call in the sessions and compares what

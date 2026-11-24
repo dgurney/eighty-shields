@@ -287,11 +287,9 @@ const HOT_SEAT_SAVES: &[&str] = &["hotseat_vikings_3400bc.SAV"];
 /// The prefix of the sessions that the stack audit adds to the golden master's.
 pub const LOAD: &str = "load-";
 
-/// The stack audit's sessions (docs/re/stack.md, "The runs"): the golden master's,
-/// then load-<save> for each save of saves/, by name, which loads it and saves it
-/// again. Those are the audit's alone: the golden master has no use for them.
-pub fn audit(repo: &Path) -> Result<Vec<Session>, String> {
-    let mut all = load(repo)?;
+/// One load-and-resave session per `.sav`/`.SAV` in `saves/`, paired with its
+/// filename stem (used by both `golden audit` and `golden roundtrip`).
+pub fn save_sessions(repo: &Path) -> Result<Vec<(String, Session)>, String> {
     let dir = repo.join("saves");
     let mut saves: Vec<String> = std::fs::read_dir(&dir)
         .map_err(|e| format!("{}: {e}", dir.display()))?
@@ -300,12 +298,13 @@ pub fn audit(repo: &Path) -> Result<Vec<Session>, String> {
         .filter(|n| Path::new(n).extension().is_some_and(|x| x.eq_ignore_ascii_case("sav")))
         .collect();
     saves.sort();
+    let mut out = Vec::with_capacity(saves.len());
     for file in saves {
         let save = format!("saves/{file}");
-        let stem = &file[..file.rfind('.').unwrap()];
+        let stem = file[..file.rfind('.').unwrap()].to_owned();
         let script = if HOT_SEAT_SAVES.contains(&file.as_str()) { LOAD_HANDED_OVER } else { LOAD_AGAIN };
         let args = [("save", save.as_str()), ("autosaves", "0"), ("saved", "1"), ("script", script)];
-        all.push(Session {
+        let session = Session {
             name: format!("{LOAD}{stem}"),
             save: Some(save.clone()),
             autosaves: 0,
@@ -313,8 +312,18 @@ pub fn audit(repo: &Path) -> Result<Vec<Session>, String> {
             script: script.to_owned(),
             args: args.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect(),
             ..Session::default()
-        });
+        };
+        out.push((stem, session));
     }
+    Ok(out)
+}
+
+/// The stack audit's sessions (docs/re/stack.md, "The runs"): the golden master's,
+/// then load-<save> for each save of saves/, by name, which loads it and saves it
+/// again. Those are the audit's alone: the golden master has no use for them.
+pub fn audit(repo: &Path) -> Result<Vec<Session>, String> {
+    let mut all = load(repo)?;
+    all.extend(save_sessions(repo)?.into_iter().map(|(_, s)| s));
     Ok(all)
 }
 

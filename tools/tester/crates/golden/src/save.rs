@@ -201,7 +201,7 @@ pub fn records(a: &[u8], b: &[u8]) -> Vec<Record> {
 }
 
 /// Zeroes the unset bytes of the records, and the never-set counts.
-fn clear_unset(data: &mut [u8], recs: &[Record]) {
+pub(crate) fn clear_unset(data: &mut [u8], recs: &[Record]) {
     for r in recs {
         for (lo, hi) in unset_of(&r.tag, r.size) {
             data[r.at + 8 + lo..=r.at + 8 + hi].fill(0);
@@ -256,30 +256,11 @@ fn ranges(offsets: &[usize]) -> Vec<(usize, usize)> {
     out
 }
 
-/// Prints where two saves differ, by record: each record type whose records differ,
-/// how many of them do, and the byte ranges within the records' data that differ in
-/// any of them, so that a difference confined to the memory the game leaves
-/// uninitialised there tells itself apart from one in the game's state. With
-/// `verbose`, every differing range, with the bytes of both. Exit status 0 when the
-/// files are identical, 1 when they differ.
-pub fn diff(a_path: &Path, b_path: &Path, verbose: bool, unset: bool) -> Result<i32, String> {
-    let (mut a, mut b) = (load(a_path)?, load(b_path)?);
-    if a.len() != b.len() {
-        eprintln!(
-            "the files differ in size: {} and {} bytes; the records are not where they would be compared",
-            a.len(),
-            b.len()
-        );
-        return Ok(1);
-    }
-    let recs = records(&a, &b);
-    if unset {
-        clear_unset(&mut a, &recs);
-        clear_unset(&mut b, &recs);
-    }
+/// Formats where two equal-length saves differ, by record. Empty when equal.
+pub(crate) fn format_diff(a: &[u8], b: &[u8], recs: &[Record], verbose: bool) -> String {
     let differing: Vec<usize> = (0..a.len()).filter(|k| a[*k] != b[*k]).collect();
     if differing.is_empty() {
-        return Ok(0);
+        return String::new();
     }
     let starts: Vec<usize> = recs.iter().map(|r| r.at).collect();
     // Each record's number among those of its type, and their counts.
@@ -312,7 +293,7 @@ pub fn diff(a_path: &Path, b_path: &Path, verbose: bool, unset: bool) -> Result<
     for k in by_record.keys().flatten() {
         tags.entry(recs[*k].tag).or_default().push(*k);
     }
-    println!("{} bytes differ", differing.len());
+    let mut out = format!("{} bytes differ\n", differing.len());
     for (tag, ks) in &tags {
         let offsets: Vec<usize> = ks
             .iter()
@@ -325,17 +306,20 @@ pub fn diff(a_path: &Path, b_path: &Path, verbose: bool, unset: bool) -> Result<
             .iter()
             .map(|(lo, hi)| if lo == hi { format!("{lo:#x}") } else { format!("{lo:#x}-{hi:#x}") })
             .collect();
-        println!(
-            "{}: {} of {} records, {} bytes, at {}",
+        out.push_str(&format!(
+            "{}: {} of {} records, {} bytes, at {}\n",
             String::from_utf8_lossy(tag),
             ks.len(),
             count[tag],
             offsets.len(),
             spans.join(", ")
-        );
+        ));
     }
     if let Some(outside) = by_record.get(&None) {
-        println!("outside the records found: {} bytes", outside.iter().map(|(lo, hi)| hi - lo + 1).sum::<usize>());
+        out.push_str(&format!(
+            "outside the records found: {} bytes\n",
+            outside.iter().map(|(lo, hi)| hi - lo + 1).sum::<usize>()
+        ));
     }
     if verbose {
         let mut listed: Vec<(&Option<usize>, &Vec<(usize, usize)>)> = by_record.iter().collect();
@@ -350,10 +334,39 @@ pub fn diff(a_path: &Path, b_path: &Path, verbose: bool, unset: bool) -> Result<
             };
             for (lo, hi) in spans {
                 let rel = k.map_or(String::new(), |k| format!(" (+{:#x})", lo - recs[k].at - 8));
-                println!("{lo:#09x}{rel} {place}: {} / {}", hex(&a[*lo..=*hi]), hex(&b[*lo..=*hi]));
+                out.push_str(&format!("{lo:#09x}{rel} {place}: {} / {}\n", hex(&a[*lo..=*hi]), hex(&b[*lo..=*hi])));
             }
         }
     }
+    out
+}
+
+/// Prints where two saves differ, by record: each record type whose records differ,
+/// how many of them do, and the byte ranges within the records' data that differ in
+/// any of them, so that a difference confined to the memory the game leaves
+/// uninitialised there tells itself apart from one in the game's state. With
+/// `verbose`, every differing range, with the bytes of both. Exit status 0 when the
+/// files are identical, 1 when they differ.
+pub fn diff(a_path: &Path, b_path: &Path, verbose: bool, unset: bool) -> Result<i32, String> {
+    let (mut a, mut b) = (load(a_path)?, load(b_path)?);
+    if a.len() != b.len() {
+        eprintln!(
+            "the files differ in size: {} and {} bytes; the records are not where they would be compared",
+            a.len(),
+            b.len()
+        );
+        return Ok(1);
+    }
+    let recs = records(&a, &b);
+    if unset {
+        clear_unset(&mut a, &recs);
+        clear_unset(&mut b, &recs);
+    }
+    let report = format_diff(&a, &b, &recs, verbose);
+    if report.is_empty() {
+        return Ok(0);
+    }
+    print!("{report}");
     Ok(1)
 }
 
@@ -365,7 +378,7 @@ const DEBUG_OFFSET: usize = 0x28 - 0x1c;
 // one, which the game no longer writes.
 const MIN_MAJOR: u32 = 0x15;
 
-fn u32_at(data: &[u8], at: usize) -> u32 {
+pub(crate) fn u32_at(data: &[u8], at: usize) -> u32 {
     u32::from_le_bytes(data[at..at + 4].try_into().unwrap())
 }
 
