@@ -13,6 +13,9 @@ trade espionage_plant_spy 0x00527870 unaffordable | actor=4 victim=5 chance=50 s
 trade espionage_plant_spy 0x00527870 planted | actor=4 victim=5 chance=50 started=true spent=129 spy=1 caught=0 rng=0x00003039 crt_rng=0x00000000
 trade espionage_plant_spy 0x00527870 caught | actor=4 victim=5 chance=50 started=true spent=129 spy=0 caught=1 rng=0x91978406 crt_rng=0x00000048
 trade espionage_plant_spy 0x00527870 retry_after_capture | actor=4 victim=5 chance=50 started=true spent=129 spy=0 caught=1 rng=0x00003039 crt_rng=0x00000000
+trade espionage_sabotage_production 0x005283e0 undetected | actor=7 victim=4 city=19 chance=75 spent=2757 lost_shields=91 caught=0 spy=1 rng=0xd3dc167e crt_rng=0x00000000
+trade espionage_sabotage_production 0x005283e0 caught_after_success | actor=7 victim=4 city=19 chance=75 spent=2757 lost_shields=91 caught=1 spy=0 rng=0x3c22da46 crt_rng=0x0000002b
+trade espionage_sabotage_production 0x005283e0 caught_on_failure | actor=7 victim=4 city=19 chance=75 spent=2757 lost_shields=0 caught=1 spy=0 rng=0x91978406 crt_rng=0x00000048
 trade player_apply_deal_item 0x00502d90 lump_sum | received=10 paid=10 rng=0x2468ace1
 trade player_apply_deal_item 0x00502d90 gold_per_turn | treasury=10 scheduled=2 rng=0x2468ace1
 trade player_end_deal_item 0x005035b0 gold_per_turn_expired | treasury=10 scheduled=0 rng=0x2468ace1

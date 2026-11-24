@@ -259,6 +259,52 @@ void test_planting_spies(Harness& h) {
 	}
 }
 
+void test_sabotage_production(Harness& h) {
+	Context& ctx = h.ctx();
+	constexpr int32_t mission = espionage::mission::sabotage_production;
+	constexpr uint32_t spies_caught = 4;
+	struct Case {
+		const char* name;
+		uint32_t random_state;
+	};
+	// random_int's first two draws in 100 are (0, 65), (9, 4)
+	// and (99, 13). Sabotage's exposure threshold is 20, and only
+	// succeeding at the mission uses the second draw (0x005283e0).
+	for (const Case& scenario : {Case{"undetected", 0}, Case{"caught_after_success", 43}, Case{"caught_on_failure", 72}}) {
+		h.load_save("saves/xerxes_rich_rivals_spies.SAV");
+		constexpr uint32_t actor_id = 7, victim_id = 4;
+		const Player actor = player(ctx, actor_id), victim = player(ctx, victim_id);
+		const Game game = the_game(ctx);
+		h.require(!(game.human_players() & ((1u << actor_id) | (1u << victim_id))) &&
+		          (actor.contact()[victim_id] & Player::has_contact), "Greece knows the AI rival");
+		const Espionage spy = actor.espionage()[1];
+		h.require(direct<espionage::spy_can_act>(ctx, spy), "Greece has an Intelligence Agency");
+		const int32_t immunity = the_scenario(ctx).governments()[victim.government()].immune_to();
+		h.require(immunity != mission, "The rival is susceptible to sabotage");
+		if (!actor.spy()[victim_id]) {
+			h.require(!actor.unknown_d90()[victim_id] && immunity != espionage::mission::plant_spy,
+			          "Greece can plant a spy in the rival's capital");
+			h.set_game_rng(0);
+			direct<espionage::start_planting>(ctx, spy, victim_id, gaddr<EspionageChoice>{});
+		}
+		h.require(direct<espionage::can_run>(ctx, spy, mission, victim_id), "The planted spy can sabotage production");
+		// The normal AI mission selects the city itself (0x0044a800).
+		const City city = find_city(the_city_list(ctx), direct<players::ai_sabotage_target>(ctx, actor, victim_id));
+		h.require(city && city.shields() > 1, "The chosen city has stored production");
+		const int32_t gold = treasury(actor), shields = city.shields();
+		const int32_t caught = victim.relations()[actor_id][spies_caught];
+		h.set_game_rng(scenario.random_state);
+		h.set_crt_rng(scenario.random_state);
+		const bool started = direct<espionage::start_sabotage>(ctx, spy, victim_id, gaddr<EspionageChoice>{});
+		h.require(started && treasury(actor) < gold, "The AI spy starts and pays for sabotage");
+		h.check(scenario.name, Record().add("actor", actor_id).add("victim", victim_id).add("city", city.id().get())
+		        .add("chance", spy.chance().get()).add("spent", gold - treasury(actor)).add("lost_shields", shields - city.shields())
+		        .add("caught", victim.relations()[actor_id][spies_caught] - caught).add("spy", actor.spy()[victim_id].get())
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
+CIV3_RULE_TEST("trade", "espionage_sabotage_production", "0x005283e0", test_sabotage_production);
 CIV3_RULE_TEST("trade", "espionage_plant_spy", "0x00527870", test_planting_spies);
 CIV3_RULE_TEST("trade", "espionage_cost", "0x00523e40", test_espionage_prices);
 CIV3_RULE_TEST("trade", "player_pact_value", "0x00438650", test_treaty_values);
