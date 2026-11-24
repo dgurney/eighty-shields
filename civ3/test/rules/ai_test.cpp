@@ -913,6 +913,73 @@ void test_nearby_opponents(Harness& h) {
 	check(veii, true, "peaceful_neighbor_excluded");
 }
 
+void test_settler_transport(Harness& h) {
+	Context& ctx = h.ctx();
+	for (const bool escorted : {false, true}) {
+		h.load_save("saves/rome_multiplayer.SAV");
+		const Map map = the_map(ctx);
+		const City port = direct<map::city_at>(ctx, 29, 55);
+		h.require(port && port.name().get() == "Madrid" && !(the_game(ctx).human_players() & (1u << port.owner())),
+		          "Madrid belongs to a saved AI rival");
+		Scratch<int32_t> direction(ctx), sea(ctx);
+		h.require(direct<map::sea_direction>(ctx, map, port.x(), port.y(), port.owner(), direction.ptr(), sea.ptr()) &&
+		          direction.get() > 0, "Madrid is a port");
+		const Player owner = player(ctx, port.owner());
+		const Scenario scenario = the_scenario(ctx);
+		const auto spawn = [&](const char* name) {
+			for (int32_t id = 0; id < scenario.unit_type_count(); ++id) {
+				const biq::UnitType type = scenario.unit_types()[static_cast<uint32_t>(id)];
+				if (type.name().get() != name) continue;
+				return direct<players::spawn_unit>(ctx, owner, id, port.x(), port.y(), -1, -1, 1, 0, -1);
+			}
+			return Unit::none(ctx);
+		};
+		// Shift+F1 can place the stock transport and passengers in a
+		// coastal city. The game's load order keeps them on the ship.
+		const Unit ship = spawn("Transport"), settler = spawn("Settler");
+		h.require(ship && settler && direct<units::can_load>(ctx, ship, settler), "The transport can take its settler");
+		direct<units::load>(ctx, settler, ship);
+		const Unit rifleman = spawn("Rifleman");
+		h.require(rifleman && direct<units::can_load>(ctx, ship, rifleman), "The transport has room for a defender");
+		direct<units::load>(ctx, rifleman, ship);
+		if (escorted) {
+			const Unit destroyer = spawn("Destroyer");
+			// The naval combat AI's last escort search allows a
+			// transport that is still at its port (ai_naval_power).
+			h.require(destroyer && direct<units::seek_escortee>(ctx, destroyer, 10, 0u, 0u, 0u) &&
+			          destroyer.escortee() == ship.id(), "A destroyer joins the transport as escort");
+		}
+		const int32_t ship_id = ship.id(), settler_id = settler.id();
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		// The fleet AI at 0x0045a170 chooses a landing coast only
+		// after checking the settler and its military passengers.
+		direct<units::ai_naval_transport>(ctx, ship);
+		const IdList units = the_unit_list(ctx);
+		const Unit after = find_unit(units, ship_id), passenger = find_unit(units, settler_id);
+		h.require(after && passenger, "The transport and settler survive the port move");
+		h.check(escorted ? "with_naval_escort" : "without_naval_escort", Record()
+		        .add("port", port.name().get()).add("x", after.x().get()).add("y", after.y().get())
+		        .add("target_x", after.target_x().get()).add("target_y", after.target_y().get()).add("state", after.state().get())
+		        .add("carried", direct<units::carried_count>(ctx, after)).add("settler_aboard", passenger.container() == ship_id)
+		        .add("requires_escort", direct<units::has_ability>(ctx, after, 0x1e))
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		if (escorted) {
+			const int32_t x = after.target_x(), y = after.target_y();
+			h.require(direct<map::in_bounds>(ctx, map, x, y), "The escorted ship sets a landing target");
+			const Unit next = spawn("Settler");
+			h.require(static_cast<bool>(next), "The next settler can start at the port");
+			// 0x0044d450 counts founding passengers when another
+			// unit checks the claimed coast.
+			const bool own = direct<units::site_unclaimed>(ctx, after, x, y);
+			const bool other = direct<units::site_unclaimed>(ctx, next, x, y);
+			h.check("unit_site_unclaimed", "0x0044d450", "coast_claimed_by_transport", Record()
+			        .add("x", x).add("y", y).add("own_claim_ignored", own).add("other_claim_ignored", other)
+			        .hex("rng", h.game_rng()));
+		}
+	}
+}
+
 void test_escort_scores(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_unit_actions.SAV");
@@ -969,6 +1036,7 @@ CIV3_RULE_TEST("ai", "map_city_site_value", "0x005d3830", test_start_sites);
 CIV3_RULE_TEST("ai", "player_landmass_has_site", "0x00449cf0", test_island_without_site);
 CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_first_settler);
 CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_settler_in_full_empire);
+CIV3_RULE_TEST("ai", "unit_ai_naval_transport", "0x0045a170", test_settler_transport);
 CIV3_RULE_TEST("ai", "unit_ai_can_form_army", "0x005bc980", test_leader_choices);
 CIV3_RULE_TEST("ai", "player_ai_tech_value", "0x00448bf0", test_technology_choices);
 CIV3_RULE_TEST("ai", "player_ai_adjust_value", "0x00438470", test_trade_markup);
