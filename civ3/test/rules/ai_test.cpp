@@ -1,6 +1,7 @@
 #include "civ3/test/rules/harness.h"
 
 #include "civ3/game/ai.h"
+#include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
@@ -173,6 +174,45 @@ void test_peace_offer(Harness& h) {
 		return;
 	}
 	h.require(false, "The rival's last city, Vitoria, is present");
+}
+
+void test_proposals(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Fixture {
+		const char* name;
+		const char* file;
+		uint32_t rivals[3];
+	};
+	// The two saves have different map knowledge, spare luxuries and
+	// advances. Some offers need gold per turn, cash or a technology.
+	for (const Fixture& fixture : {Fixture{"persia", "saves/benchmark_civ3complete.SAV", {2, 5, 8}},
+	                               Fixture{"iroquois", "saves/iroquois_growth_limit.SAV", {2, 6, 7}}}) {
+		h.load_save(fixture.file);
+		const Game game = the_game(ctx);
+		for (const uint32_t id : fixture.rivals) {
+			const Player ai = player(ctx, id);
+			h.require((game.player_bits() & (1u << id)) && (ai.contact()[1] & Player::has_contact) && !ai.at_war()[1],
+			          "The saved rival knows the human and is at peace");
+			const auto proposal = [&]<auto Propose>(const char* function, const char* entry) {
+				// The single-player negotiation caller (0x00439a10)
+				// enables attitude and haggles for unprompted offers.
+				for (const bool haggle : {true, false}) {
+					const OfferList ask(ctx), give(ctx);
+					h.set_game_rng(seed);
+					h.set_crt_rng(seed);
+					const bool made = direct<Propose>(ctx, ai, ask.view(), give.view(), 1, haggle, true);
+					const std::string name = std::string(fixture.name) + "_" + std::to_string(id)
+					                       + (haggle ? "_unprompted" : "_prompted");
+					h.check(function, entry, name, Record().add("made", made).add("ask", ask.terms())
+					        .add("give", give.terms()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+				}
+			};
+			proposal.operator()<players::propose_luxury>("player_ai_propose_luxury", "0x0043c700");
+			proposal.operator()<players::propose_tech>("player_ai_propose_tech", "0x0043c480");
+			proposal.operator()<players::propose_map_0>("player_ai_propose_map_0", "0x0043cb50");
+			proposal.operator()<players::propose_map_1>("player_ai_propose_map_1", "0x0043cd00");
+		}
+	}
 }
 
 void test_trade_markup(Harness& h) {
@@ -866,6 +906,7 @@ CIV3_RULE_TEST("ai", "player_ai_adjust_value", "0x00438470", test_trade_markup);
 CIV3_RULE_TEST("ai", "player_ai_add_gold", "0x0043a5d0", test_trade_gold_balance);
 CIV3_RULE_TEST("ai", "player_ai_offer_pact", "0x0043d8c0", test_pact_offer);
 CIV3_RULE_TEST("ai", "player_ai_offer_peace", "0x0043d160", test_peace_offer);
+CIV3_RULE_TEST("ai", "player_ai_propose_luxury", "0x0043c700", test_proposals);
 CIV3_RULE_TEST("ai", "player_balance_rates", "0x00444cc0", test_budget_rates);
 CIV3_RULE_TEST("ai", "unit_ai_air_danger_at", "0x0044b2a0", test_air_risk);
 CIV3_RULE_TEST("ai", "player_ai_tech_value_untradeable", "0x00448bf0", test_untradeable_technology);
