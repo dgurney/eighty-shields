@@ -28,6 +28,14 @@ ai city_cheapest_defender_order 0x0042bee0 rival_city | city=2 unit=17 cost=8
 ai city_ai_unit_value 0x0042c030 gold_8 | unit=17 gold=8 value=141 rng=0x7fedcba9
 ai city_ai_unit_value 0x0042c030 gold_16 | unit=17 gold=16 value=101 rng=0x7fedcba9
 ai city_ai_unit_value 0x0042c030 gold_32 | unit=17 gold=32 value=69 rng=0x7fedcba9
+ai city_ai_tile_value 0x0042b670 keep_manual | tile=2 free_value=18 rng=0x7fedcba9
+ai city_assign_citizens 0x00435520 keep_manual | specialists=1 worked=0x000375ca food=5 shields=30 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai city_ai_tile_value 0x0042b670 reassign_from_city_centre | tile=2 free_value=18 rng=0x7fedcba9
+ai city_assign_citizens 0x00435520 reassign_from_city_centre | specialists=0 worked=0x000375ce food=8 shields=31 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai city_ai_tile_value 0x0042b670 manage_food | tile=2 free_value=18 rng=0x7fedcba9
+ai city_assign_citizens 0x00435520 manage_food | specialists=0 worked=0x000375ce food=8 shields=31 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai city_ai_tile_value 0x0042b670 manage_shields | tile=2 free_value=66 rng=0x7fedcba9
+ai city_assign_citizens 0x00435520 manage_shields | specialists=0 worked=0x000375ce food=8 shields=31 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai city_best_worker_tile 0x004362d0 city_0_exact_0 | slot=3 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai city_best_worker_tile 0x004362d0 city_0_exact_1 | slot=3 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai city_best_worker_tile 0x004362d0 city_7_exact_0 | slot=7 rng=0x5a03652e crt_rng=0x7fedcba9

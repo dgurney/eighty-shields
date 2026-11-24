@@ -6,11 +6,14 @@
 #include "civ3/game/map.h"
 #include "civ3/game/map_placement.h"
 #include "civ3/game/map_queries.h"
+#include "civ3/game/native/city_governor_settings.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
+#include "civ3/ui/city_citizens.h"
 
 #include <string>
+#include <utility>
 
 namespace {
 
@@ -385,6 +388,58 @@ void test_production_choice(Harness& h) {
 		++choices;
 	}
 	h.require(choices > 0, "Saved rival cities present");
+}
+
+void test_governor_assignment(Harness& h) {
+	Context& ctx = h.ctx();
+	constexpr uint32_t manages_citizens = 1u, emphasises_food = 2u, emphasises_shields = 4u;
+	struct Setting {
+		const char* name;
+		uint32_t governor;
+		uint32_t reassign;
+	};
+	for (const Setting& setting : {Setting{"keep_manual", 0u, 0u}, Setting{"reassign_from_city_centre", 0u, 1u},
+	                              Setting{"manage_food", manages_citizens | emphasises_food, 0u},
+	                              Setting{"manage_shields", manages_citizens | emphasises_shields, 0u}}) {
+		h.load_save("saves/iroquois_growth_limit.SAV");
+		const City city = find_city(the_city_list(ctx), player(ctx, 1).capital());
+		h.require(city && city.name().get() == "Salamanca", "The saved capital is Salamanca");
+		const Map map = the_map(ctx);
+		const auto location = [&](int32_t index) {
+			Scratch<int32_t> dx(ctx), dy(ctx);
+			direct<map::neighbor_offset>(ctx, index, dx.ptr(), dy.ptr());
+			return std::pair{direct<map::wrap_x>(ctx, map, city.x() + dx.get()),
+			                 direct<map::wrap_y>(ctx, map, city.y() + dy.get())};
+		};
+		direct<game::city_set_governor>(ctx, city, 0u);
+		const int32_t worst = direct<cities::worst_worked_tile>(ctx, city);
+		h.require(worst > 0, "The saved city is already working tiles");
+		const int32_t specialists = city.population().specialists();
+		// Clicking a worked tile (city_toggle_tile, 0x004bb950) turns
+		// its worker into a specialist when the governor is disabled.
+		direct<ui::city_toggle_tile>(ctx, city, worst);
+		h.require(city.population().specialists() == specialists + 1, "The click adds a specialist");
+		// The governor's settings (governor_apply) use the same bits
+		// the assignment reads. The city-centre click passes 1.
+		direct<game::city_set_governor>(ctx, city, setting.governor);
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		const auto [candidate_x, candidate_y] = location(worst);
+		const int32_t free_value = direct<cities::ai_tile_value>(ctx, city, candidate_x, candidate_y, 0);
+		h.check("city_ai_tile_value", "0x0042b670", setting.name,
+		        Record().add("tile", worst).add("free_value", free_value).hex("rng", h.game_rng()));
+		direct<cities::assign_citizens>(ctx, city, setting.reassign);
+		uint32_t worked = 0;
+		for (int32_t index = 1; index < 21; ++index) {
+			const auto [x, y] = location(index);
+			if (!direct<map::in_bounds>(ctx, map, x, y)) continue;
+			if (direct<map::tile_at>(ctx, x, y).city_area() == city.id())
+				worked |= 1u << index;
+		}
+		h.check(setting.name, Record().add("specialists", city.population().specialists().get())
+		        .hex("worked", worked).add("food", city.yields()[City::food_surplus].get())
+		        .add("shields", city.yields()[City::shields_net].get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
 }
 
 void test_unit_treasury_value(Harness& h) {
@@ -816,5 +871,6 @@ CIV3_RULE_TEST("ai", "unit_ai_air_danger_at", "0x0044b2a0", test_air_risk);
 CIV3_RULE_TEST("ai", "player_ai_tech_value_untradeable", "0x00448bf0", test_untradeable_technology);
 CIV3_RULE_TEST("ai", "city_best_worker_tile", "0x004362d0", test_worker_choices);
 CIV3_RULE_TEST("ai", "city_ai_prefers_irrigation", "0x0042b820", test_worker_terrain);
+CIV3_RULE_TEST("ai", "city_assign_citizens", "0x00435520", test_governor_assignment);
 
 } // namespace
