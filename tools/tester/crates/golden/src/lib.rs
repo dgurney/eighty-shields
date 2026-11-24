@@ -106,7 +106,11 @@ fn selected<'a>(all: &'a [sessions::Session], only: &Option<Vec<String>>) -> Vec
 }
 
 fn names_of(v: &str) -> Vec<String> {
-    v.split(',').filter(|n| !n.is_empty()).map(str::to_owned).collect()
+    let names: Vec<_> = v.split(',').filter(|n| !n.is_empty()).map(str::to_owned).collect();
+    if names.is_empty() {
+        die("expected at least one name in the filter");
+    }
+    names
 }
 
 fn play_cmd(argv: &[String]) -> i32 {

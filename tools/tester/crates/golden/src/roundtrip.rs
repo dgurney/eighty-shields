@@ -68,18 +68,12 @@ const HEADER_GUID: (usize, usize) = (0x0e, 0x1d);
 ///     screen-coordinate triples), cleared and rewritten on map redraw after load
 ///     by `cities::draw_hud_icon` (`civ3/game/city_queries.cpp:605,630-632`,
 ///     0x004b9c60).
-/// - `CTZN` (`0x12c`):
-///   - `0x108..=0x10b`: `Citizen::mood` (`Citizen+0x128`), recomputed on load by
-///     `trade_net::recompute_resources` -> `cities::recompute_happiness`
-///     (`civ3/game/trade_net.cpp:574`, `civ3/game/city_moods.cpp:87,90,190,197`,
-///     0x004bcff0).
 pub const ROUNDTRIP_RANGES: &[save::Unset] = &[
     (b"GAME", 0x350, &[(0x254, 0x257)]),
     (b"CNSL", 0xe4, &[(0xb4, 0xc3), (0xdc, 0xe3)]),
     (b"CITY", 0x88, &[(0x7c, 0x7f)]),
     (b"CITY", 0x10, &[(0x00, 0x08)]),
     (b"CITY", 0x24, &[(0x00, 0x23)]),
-    (b"CTZN", 0x12c, &[(0x108, 0x10b)]),
 ];
 
 // Conditional record-local exclusions (checked with stricter invariants than a
@@ -103,10 +97,11 @@ const GAME_PLAYER_BITS_OFFSET: usize = 0x4c; // Game+0x68 - 0x1c
 //   (`civ3/game/tile.cpp:213`, 0x005d9ba0) resets it to -1, `empty_units`
 //   (`civ3/game/save_body.cpp:258-265`) resets `the_tile_units` free list, and
 //   `place_unit` -> `tile_units::enter` (`civ3/game/save_body.cpp:232`,
-//   `civ3/game/unit.cpp:236`) assigns sequential compacted `TileUnits` slot
-//   indices `0..unit_count`. Empty tiles stay -1 in both, and occupied resaved
-//   slots must lie in `0..unit_count`.
+//   `civ3/game/unit.cpp:236`) assigns sequential slots in UNIT record order.
+//   The last unit placed on each tile becomes the head of its chain.
 const TILE_UNIT_OFFSET: usize = 0x08;
+const UNIT_X_OFFSET: usize = 0x04;
+const UNIT_Y_OFFSET: usize = 0x08;
 
 // - `UNIT` (`0x1d8`) `0x3c` (`Unit::selected`, `Unit+0x5c`): `serialize_game_data`
 //   (`civ3/game/save_body.cpp:250,405`) and `main_screen_select_unit`
@@ -114,6 +109,12 @@ const TILE_UNIT_OFFSET: usize = 0x08;
 //   unit after load. Excused only when every value is boolean (`0` or `1`) and
 //   at most one unit is selected in the resaved file.
 const UNIT_SELECTED_OFFSET: usize = 0x3c;
+
+// CTZN's saved block starts at Citizen::status (city.cpp, city_read).
+// recompute_happiness (0x004bcff0) updates mood only for ordinary workers
+// who do not resist, and only to happy, content, or unhappy (0, 1, or 2).
+const CITIZEN_MOOD_OFFSET: usize = 0x108;
+const CITIZEN_WORKER_TYPE_OFFSET: usize = 0x11c;
 
 /// Counts and resource tradability flags needed from the scenario's BIQ data
 /// (embedded in the save's `BIC ` payload, or falling back to
@@ -127,6 +128,7 @@ pub struct BiqCounts {
     pub unit_types: usize,
     pub resources: usize,
     pub spaceship_parts: usize,
+    pub default_citizen: u32,
     /// Per-resource tradability (`Resource::luxury` or `Resource::strategic`,
     /// `civ3/game/biq/resource.cpp:80`). Non-tradable (bonus) resources are not
     /// touched by `trade_net::recompute_resources` and must survive round trip.
@@ -139,6 +141,7 @@ struct PartialBiq {
     unit_types: Option<usize>,
     resources: Option<usize>,
     spaceship_parts: Option<usize>,
+    default_citizen: Option<u32>,
     tradable: Option<Vec<bool>>,
 }
 
@@ -196,6 +199,7 @@ fn parse_biq_stream(biq: &[u8]) -> Option<PartialBiq> {
         match &tag {
             b"BLDG" => out.buildings = Some(count),
             b"PRTO" => out.unit_types = Some(count),
+            b"CTZN" => out.default_citizen = Some(0),
             b"GOOD" => {
                 out.resources = Some(count);
                 out.tradable = Some(Vec::with_capacity(count));
@@ -225,6 +229,9 @@ fn parse_biq_stream(biq: &[u8]) -> Option<PartialBiq> {
                 // clamped to 0..=100 (`civ3/game/biq/game_rules.cpp:311-319`).
                 let raw = i32::from_le_bytes(payload[0x60..0x64].try_into().ok()?);
                 out.spaceship_parts = Some(raw.clamp(0, 100) as usize);
+            } else if &tag == b"CTZN" && payload.len() >= 4 && save::u32_at(payload, 0) != 0 {
+                // scenario_file.cpp takes the last citizen kind with is_default set.
+                out.default_citizen = Some(i as u32);
             } else if &tag == b"GOOD" && payload.len() >= 0x3c {
                 // GOOD payload: name[24] (0x00) + civilopedia_entry[32] (0x18) + type (0x38).
                 // Type 1 = luxury, 2 = strategic; 0 = bonus (not tradable).
@@ -256,6 +263,7 @@ pub fn default_biq_counts(game: &Path) -> Result<BiqCounts, String> {
         unit_types: parsed.unit_types.ok_or_else(|| format!("{}: no PRTO", path.display()))?,
         resources,
         spaceship_parts: parsed.spaceship_parts.ok_or_else(|| format!("{}: no RULE", path.display()))?,
+        default_citizen: parsed.default_citizen.ok_or_else(|| format!("{}: no CTZN", path.display()))?,
         tradable,
     })
 }
@@ -284,6 +292,7 @@ fn counts_for_save(data: &[u8], recs: &[Record], defaults: &BiqCounts) -> BiqCou
         unit_types: p.unit_types.unwrap_or(defaults.unit_types),
         resources,
         spaceship_parts: p.spaceship_parts.unwrap_or(defaults.spaceship_parts),
+        default_citizen: p.default_citizen.unwrap_or(defaults.default_citizen),
         tradable,
     }
 }
@@ -462,6 +471,46 @@ fn clear_lead_resource_arrays(a: &mut [u8], b: &mut [u8], recs: &[Record], count
     Ok(())
 }
 
+fn check_tile_unit_slots(a: &mut [u8], b: &mut [u8], recs: &[Record]) -> Result<(), String> {
+    // map_world_write (0x005d9410) writes the landmass count, WMAP fields (height at +4,
+    // width at +0x18), and WCHR fields before the TILE records in map order.
+    let Some(world) = recs.iter().find(|r| r.tag == *b"WRLD" && r.size == 0xa4) else {
+        return Err("no WRLD(0xa4) map dimensions found".into());
+    };
+    let width = save::u32_at(a, world.at + 8 + 0x18);
+    let height = save::u32_at(a, world.at + 8 + 4);
+    let half_width = width / 2;
+    let tile_count = half_width.checked_mul(height).filter(|n| (1..=0xffff).contains(n))
+        .ok_or_else(|| format!("invalid WRLD map dimensions {width}x{height}"))?;
+    let mut expected = vec![-1; tile_count as usize];
+    for (slot, r) in recs.iter().filter(|r| r.tag == *b"UNIT" && r.size == 0x1d8).enumerate() {
+        let x = save::u32_at(a, r.at + 8 + UNIT_X_OFFSET);
+        let y = save::u32_at(a, r.at + 8 + UNIT_Y_OFFSET);
+        let index = half_width.wrapping_mul(y).wrapping_add((x & 0xffff) / 2) & 0xffff;
+        let head = expected.get_mut(index as usize)
+            .ok_or_else(|| format!("UNIT slot {slot} has coordinates outside the map: {x}, {y}"))?;
+        *head = slot as i32;
+    }
+    let tiles = recs.iter().filter(|r| r.tag == *b"TILE" && r.size == 0x24 && r.at > world.at);
+    let mut count = 0;
+    for (index, r) in tiles.enumerate() {
+        let head = *expected.get(index).ok_or("more TILE records than the map holds")?;
+        let off = r.at + 8 + TILE_UNIT_OFFSET;
+        let old = save::u32_at(a, off) as i32;
+        let new = save::u32_at(b, off) as i32;
+        if new != head || (old >= 0) != (head >= 0) || old < -1 {
+            return Err(format!("TILE: tile {index} unit slot {old} became {new}, expected {head}"));
+        }
+        a[off..off + 4].fill(0);
+        b[off..off + 4].fill(0);
+        count += 1;
+    }
+    if count != expected.len() {
+        return Err(format!("WRLD describes {} tiles, found {count} TILE records", expected.len()));
+    }
+    Ok(())
+}
+
 fn clear_roundtrip_diffs(a: &mut [u8], b: &mut [u8], recs: &[Record], defaults: &BiqCounts) -> Result<(), String> {
     if a.len() > HEADER_GUID.1 {
         a[HEADER_GUID.0..=HEADER_GUID.1].fill(0);
@@ -475,18 +524,10 @@ fn clear_roundtrip_diffs(a: &mut [u8], b: &mut [u8], recs: &[Record], defaults: 
     let player_bits = if player_bits_a == player_bits_b { player_bits_a } else { 0 };
     let counts = counts_for_save(a, recs, defaults);
 
-    // Precompute UNIT invariants: total UNIT count bounds compacted TileUnits
-    // slots, and at most one unit may be selected in the resaved file.
-    let mut unit_count = 0usize;
-    let mut selected_b = 0usize;
-    for r in recs {
-        if r.tag == *b"UNIT" && r.size == 0x1d8 {
-            unit_count += 1;
-            if b[r.at + 8 + UNIT_SELECTED_OFFSET] == 1 {
-                selected_b += 1;
-            }
-        }
-    }
+    check_tile_unit_slots(a, b, recs)?;
+    let selected_b = recs.iter().filter(|r| {
+        r.tag == *b"UNIT" && r.size == 0x1d8 && b[r.at + 8 + UNIT_SELECTED_OFFSET] == 1
+    }).count();
 
     for r in recs {
         if let Some((_, _, ranges)) = ROUNDTRIP_RANGES.iter().find(|(t, s, _)| **t == r.tag && *s == r.size) {
@@ -508,19 +549,23 @@ fn clear_roundtrip_diffs(a: &mut [u8], b: &mut [u8], recs: &[Record], defaults: 
                 a[off..off + 4].fill(0);
                 b[off..off + 4].fill(0);
             }
-        } else if r.tag == *b"TILE" && r.size == 0x24 {
-            let off = r.at + 8 + TILE_UNIT_OFFSET;
-            let ua = i32::from_le_bytes(a[off..off + 4].try_into().unwrap());
-            let ub = i32::from_le_bytes(b[off..off + 4].try_into().unwrap());
-            if ua >= 0 && ub >= 0 && (ub as usize) < unit_count {
-                a[off..off + 4].fill(0);
-                b[off..off + 4].fill(0);
-            }
         } else if r.tag == *b"UNIT" && r.size == 0x1d8 {
             let off = r.at + 8 + UNIT_SELECTED_OFFSET;
             if a[off] <= 1 && b[off] <= 1 && selected_b <= 1 {
                 a[off] = 0;
                 b[off] = 0;
+            }
+        } else if r.tag == *b"CTZN" && r.size == 0x12c {
+            let data = r.at + 8;
+            let kind = data + CITIZEN_WORKER_TYPE_OFFSET;
+            let mood = data + CITIZEN_MOOD_OFFSET;
+            if a[data] == 0 && b[data] == 0 &&
+                save::u32_at(a, kind) == counts.default_citizen &&
+                save::u32_at(b, kind) == counts.default_citizen &&
+                save::u32_at(b, mood) <= 2
+            {
+                a[mood..mood + 4].fill(0);
+                b[mood..mood + 4].fill(0);
             }
         }
     }
@@ -542,7 +587,9 @@ pub fn compare_bytes(mut orig: Vec<u8>, mut resaved: Vec<u8>, defaults: &BiqCoun
     let recs = save::records(&orig, &resaved);
     save::clear_unset(&mut orig, &recs);
     save::clear_unset(&mut resaved, &recs);
-    clear_roundtrip_diffs(&mut orig, &mut resaved, &recs, defaults)?;
+    if let Err(e) = clear_roundtrip_diffs(&mut orig, &mut resaved, &recs, defaults) {
+        return Ok(Some(e));
+    }
     let report = save::format_diff(&orig, &resaved, &recs, verbose);
     if report.is_empty() { Ok(None) } else { Ok(Some(report)) }
 }
@@ -635,6 +682,7 @@ mod tests {
             unit_types: 2,
             resources: 2,
             spaceship_parts: 1,
+            default_citizen: 0,
             // resource 0 = tradable (luxury/strategic), resource 1 = non-tradable (bonus)
             tradable: vec![true, false],
         }
@@ -668,6 +716,10 @@ mod tests {
         game[GAME_PLAYER_BITS_OFFSET..GAME_PLAYER_BITS_OFFSET + 4].copy_from_slice(&0b110u32.to_le_bytes());
         push_rec(&mut s, b"GAME", &game);
 
+        let mut world = [0; 0xa4];
+        world[4] = 1; // height, little-endian
+        world[0x18] = 2; // width, little-endian
+        push_rec(&mut s, b"WRLD", &world);
         let mut tile = vec![0u8; 0x24];
         tile[TILE_UNIT_OFFSET..TILE_UNIT_OFFSET + 4].copy_from_slice(&5i32.to_le_bytes());
         push_rec(&mut s, b"TILE", &tile);
@@ -722,7 +774,7 @@ mod tests {
         let orig = synthetic_save(false);
         let mut resaved = prepend_rplt(&orig);
         // Allowed changes: GUID, save_nonce (< 1024), random (since !keep_random), play_time,
-        // compacted TILE::unit (< unit_count = 2), at most one UNIT::selected toggle,
+        // compacted TILE::unit (slot 1 on the stack of two units), at most one UNIT::selected toggle,
         // and tradable resource (good 0) for active player (other = 1).
         resaved[0x0e] ^= 0xff;
         let game = find_bytes(&resaved, b"GAME").unwrap() + 8;
@@ -730,7 +782,7 @@ mod tests {
         resaved[game + GAME_RANDOM_OFFSET] ^= 0xaa;
         resaved[game + 0x254] ^= 0x77;
         let tile = find_bytes(&resaved, b"TILE").unwrap() + 8;
-        resaved[tile + TILE_UNIT_OFFSET..tile + TILE_UNIT_OFFSET + 4].copy_from_slice(&0i32.to_le_bytes());
+        resaved[tile + TILE_UNIT_OFFSET..tile + TILE_UNIT_OFFSET + 4].copy_from_slice(&1i32.to_le_bytes());
         let unit0 = find_bytes(&resaved, b"UNIT").unwrap() + 8;
         let unit1 = unit0 + 0x1d8 + 8;
         resaved[unit0 + UNIT_SELECTED_OFFSET] = 1;
@@ -753,9 +805,9 @@ mod tests {
         let diff = compare_bytes(orig.clone(), bad_nonce, &defs, false).unwrap().expect("must fail");
         assert!(diff.contains("GAME:"), "{diff}");
 
-        // Out-of-range TILE::unit (i32::MAX >= unit_count) must fail!
+        // A valid slot holding the wrong unit (the first of the two) must fail.
         let mut bad_slot = resaved.clone();
-        bad_slot[tile + TILE_UNIT_OFFSET..tile + TILE_UNIT_OFFSET + 4].copy_from_slice(&i32::MAX.to_le_bytes());
+        bad_slot[tile + TILE_UNIT_OFFSET..tile + TILE_UNIT_OFFSET + 4].copy_from_slice(&0i32.to_le_bytes());
         let diff = compare_bytes(orig.clone(), bad_slot, &defs, false).unwrap().expect("must fail");
         assert!(diff.contains("TILE:"), "{diff}");
 
@@ -789,6 +841,8 @@ mod tests {
         let defs = defaults();
         let orig = synthetic_save(true);
         let mut resaved = prepend_rplt(&orig);
+        let tile = find_bytes(&resaved, b"TILE").unwrap() + 8 + TILE_UNIT_OFFSET;
+        resaved[tile..tile + 4].copy_from_slice(&1i32.to_le_bytes());
         let game = find_bytes(&resaved, b"GAME").unwrap() + 8;
         resaved[game + GAME_RANDOM_OFFSET] ^= 1;
         let diff = compare_bytes(orig, resaved, &defs, false).unwrap().expect("must fail");

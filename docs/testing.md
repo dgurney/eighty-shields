@@ -254,10 +254,11 @@ so take the machine's lock.
   design: the header GUID (`0x0e..0x1d`), `GAME` `save_nonce` (bounded to
   `0..1023`) / `play_time` (and `random` only when `!(flags &
   keep_random_state)`), `CNSL` viewport bounds and scroll, compacted `TILE`
-  `unit` slot renumbering (`0..unit_count`, preserving empty vs. occupied),
+  `unit` slots (the last `UNIT` record placed on each tile supplies its head),
   boolean `UNIT` `selected` (at most one unit selected), `CITY` `hud_icons`,
   and the trade-network / happiness fields recomputed on load by
-  `rebuild_trade_network` (`CITY` `resources` and `unhappiness`, `CTZN` `mood`,
+  `rebuild_trade_network` (`CITY` `resources` and `unhappiness`, `CTZN` `mood`
+  for citizens who work and do not resist,
   and active players' tradable-resource entries of `LEAD` post-block
   `unknown_1614` / `spare_resources`). Every other byte in every record must
   match.
