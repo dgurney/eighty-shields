@@ -557,11 +557,7 @@ fn verify_cmd(argv: &[String]) -> i32 {
     let lock = heavy::acquire(&format!("golden verify {}", argv.join(" ")), &[build.as_path()]);
     let start = std::time::Instant::now();
     let result = (if build_first {
-        let status = std::process::Command::new("ninja").arg("-C").arg(&build).arg(check::ON).stdout(std::process::Stdio::null()).status();
-        match status {
-            Ok(s) if s.success() => Ok(()),
-            _ => Err(format!("building {} failed", build.display())),
-        }
+        check::build_targets(&build, &[check::ON])
     } else {
         Ok(())
     })
@@ -651,11 +647,7 @@ fn roundtrip_cmd(argv: &[String]) -> i32 {
     let lock = heavy::acquire(&format!("golden roundtrip {}", argv.join(" ")), &writes);
     let start = std::time::Instant::now();
     let result = (if build_first {
-        let status = std::process::Command::new("ninja").arg("-C").arg(&build).arg(check::ON).stdout(std::process::Stdio::null()).status();
-        match status {
-            Ok(s) if s.success() => Ok(()),
-            _ => Err(format!("building {} failed", build.display())),
-        }
+        check::build_targets(&build, &[check::ON])
     } else {
         Ok(())
     })

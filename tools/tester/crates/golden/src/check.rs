@@ -19,6 +19,7 @@
 //! stack.
 
 use crate::play::{self, Job, Options, Report};
+use crate::heavy;
 use crate::save;
 use crate::sessions::Session;
 use std::path::{Path, PathBuf};
@@ -79,20 +80,23 @@ pub fn pairs(builds: &[PathBuf]) -> Result<Vec<Pair>, String> {
     Ok(out)
 }
 
+pub(crate) fn build_targets(build: &Path, targets: &[&str]) -> Result<(), String> {
+    let status = Command::new("ninja")
+        .arg("-C").arg(build).arg("-j").arg(heavy::jobs().to_string())
+        .args(targets).stdout(std::process::Stdio::null()).status();
+    match status {
+        Ok(s) if s.success() => Ok(()),
+        _ => Err(format!("building {} failed", build.display())),
+    }
+}
+
 /// Brings the builds up to date: their executables, and nothing else.
 pub fn bring_up_to_date(builds: &[PathBuf]) -> Result<(), String> {
-    let run = |b: &Path, targets: &[&str]| {
-        let status = Command::new("ninja").arg("-C").arg(b).args(targets).stdout(std::process::Stdio::null()).status();
-        match status {
-            Ok(s) if s.success() => Ok(()),
-            _ => Err(format!("building {} failed", b.display())),
-        }
-    };
     if builds.len() == 1 {
-        return run(&builds[0], &[ON, OFF]);
+        return build_targets(&builds[0], &[ON, OFF]);
     }
     for b in builds {
-        run(b, &[ON])?;
+        build_targets(b, &[ON])?;
     }
     Ok(())
 }
