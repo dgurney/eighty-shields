@@ -79,10 +79,6 @@ constexpr int32_t site_chokepoint = 4, site_sea = 8, site_fresh_water = 4;
 constexpr int32_t site_base = 1000000, best_distance = 5;
 // A sea of more than 20 tiles is no lake.
 constexpr int32_t lake_most = 20;
-// The terrains: plains (whose pine forests, has_feature_16, give a shield)
-// [guess], and those that the fussy value divides by: coast, desert and
-// tundra [guess: 8, 0 and 3].
-constexpr int32_t terrain_plains = 2, terrain_coast = 8, terrain_desert = 0, terrain_tundra = 3;
 // The fresh water's reach of the fussy value: a river within 45 tiles, a
 // lake within 77 [guess: map_river_within's and map_lake_within's counts].
 constexpr int32_t river_reach = 0x2d, lake_reach = 0x4d;
@@ -251,7 +247,7 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 		if (static_cast<uint8_t>(tile(tx, ty).is_water(c)) &&
 		    landmass_tiles(map, tile(tx, ty).get_landmass(c)) > lake_most)
 			++shields;
-		if (static_cast<int32_t>(tile(tx, ty).terrain_type(c)) == terrain_plains &&
+		if (static_cast<int32_t>(tile(tx, ty).terrain_type(c)) == Tile::grassland &&
 		    static_cast<uint8_t>(tile(tx, ty).has_feature_16(c)))
 			++shields;
 		commerce = t.commerce();
@@ -301,14 +297,14 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 				luxury = true;
 		}
 		if (!luxury) f /= 16;
-		int32_t coasts = 0;
+		int32_t jungle_tiles = 0;
 		for (int32_t i = 1; i < area; ++i) {
 			int32_t tx, ty;
 			near(i, tx, ty);
-			if (in_map(map, tx, ty) && static_cast<int32_t>(tile(tx, ty).terrain_type(c)) == terrain_coast)
-				++coasts;
+			if (in_map(map, tx, ty) && static_cast<int32_t>(tile(tx, ty).terrain_type(c)) == Tile::jungle)
+				++jungle_tiles;
 		}
-		v = f / plus(times(coasts, 32) / 20, 1);
+		v = f / plus(times(jungle_tiles, 32) / 20, 1);
 		int32_t good_tiles = 0, strong = 0;
 		for (int32_t i = 1; i < ring_1; ++i) {
 			int32_t tx, ty;
@@ -324,7 +320,7 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 			if (yield <= 1) continue;
 			++good_tiles;
 			if (civ3::direct_at<civ3::tile::base_shields>(c, depth, tile(tx, ty)) > 0 ||
-			    (static_cast<int32_t>(tile(tx, ty).terrain_type(c)) == terrain_plains &&
+			    (static_cast<int32_t>(tile(tx, ty).terrain_type(c)) == Tile::grassland &&
 			     static_cast<uint8_t>(tile(tx, ty).has_feature_16(c))) ||
 			    (free_resource && good(c, resource).shields() > 0))
 				++strong;
@@ -342,9 +338,9 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 			else
 				v /= 512;
 		}
-		if (static_cast<int32_t>(tile(x, y).terrain_type(c)) == terrain_coast) v /= 1024;
-		if (static_cast<int32_t>(tile(x, y).terrain_type(c)) == terrain_desert) v /= 2048;
-		if (static_cast<int32_t>(tile(x, y).terrain_type(c)) == terrain_tundra) v /= 4096;
+		if (static_cast<int32_t>(tile(x, y).terrain_type(c)) == Tile::jungle) v /= 1024;
+		if (static_cast<int32_t>(tile(x, y).terrain_type(c)) == Tile::desert) v /= 2048;
+		if (static_cast<int32_t>(tile(x, y).terrain_type(c)) == Tile::tundra) v /= 4096;
 	}
 	if (details.addr) {
 		const int32_t values[detail_count] = {food, shields, commerce, fresh_water, sea, luxuries, food_shields,
