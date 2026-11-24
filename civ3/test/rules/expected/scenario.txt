@@ -1,0 +1,3 @@
+# Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
+# Format: <group> <function> <orig_addr> <case> | <key=value ...>
+scenario scenario_set_up 0x005940f0 writes-cleared-title-and-description | major=12 minor=8 title_nonzero=0 description_nonzero=0
