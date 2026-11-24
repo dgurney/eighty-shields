@@ -218,3 +218,8 @@ city culture_opinion 0x004f8c50 equal | opinion=2 rng=0x13579bdf
 city culture_opinion 0x004f8c50 less | opinion=5 rng=0x13579bdf
 city culture_opinion 0x004f8c50 more | opinion=1 rng=0x13579bdf
 city culture_opinion 0x004f8c50 fraction | opinion=2 rng=0x13579bdf
+city territory_stronger_claim 0x005d3850 rival_cities | veii_culture=56 washington_culture=2 winner=Veii reversed=Veii rng=0x13579bdf
+city territory_claimant_at 0x005d4290 veii_center | x=50 y=58 owner=1 rng=0x13579bdf
+city territory_claimant_at 0x005d4290 washington_center | x=48 y=56 owner=5 rng=0x13579bdf
+city territory_claimant_at 0x005d4290 shared_neighbor | x=48 y=58 owner=1 rng=0x13579bdf
+city territory_claimant_at 0x005d4290 no_nearby_city | x=0 y=0 owner=0 rng=0x13579bdf

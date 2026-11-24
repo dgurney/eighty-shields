@@ -5,6 +5,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
+#include "civ3/game/territory.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/ui/main_screen.h"
@@ -18,6 +19,39 @@ using namespace civ3;
 using namespace civ3::rule_test;
 
 constexpr uint32_t seed = 0x13579bdf;
+
+void test_border_claims(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_borders_buildings.SAV");
+	const Map map = the_map(ctx);
+	const City veii = direct<map::city_at>(ctx, 50, 58);
+	const City washington = direct<map::city_at>(ctx, 48, 56);
+	h.require(veii && washington && veii.name().get() == "Veii" && washington.name().get() == "Washington",
+	          "The saved Veii and Washington occupy their original tiles");
+
+	// territory_stronger_claim compares the cities' own culture before
+	// consulting their founding dates and their owners' total culture.
+	h.set_game_rng(seed);
+	const City first = direct<territory::stronger_claim>(ctx, map, veii, washington);
+	const City reversed = direct<territory::stronger_claim>(ctx, map, washington, veii);
+	h.check("rival_cities", Record().add("veii_culture", veii.culture()[veii.owner().get()].get())
+	        .add("washington_culture", washington.culture()[washington.owner().get()].get())
+	        .add("winner", first.name().get()).add("reversed", reversed.name().get()).hex("rng", h.game_rng()));
+
+	const auto claimant = [&](const char* name, int32_t x, int32_t y) {
+		h.set_game_rng(seed);
+		h.check("territory_claimant_at", "0x005d4290", name, Record().add("x", x).add("y", y)
+		        .add("owner", direct<territory::claimant_at>(ctx, map, x, y)).hex("rng", h.game_rng()));
+	};
+	claimant("veii_center", veii.x(), veii.y());
+	claimant("washington_center", washington.x(), washington.y());
+
+	// The fallback at 0x005d4290 scans the first nine offsets around
+	// the queried tile. (48,58) borders both cities and holds neither.
+	h.require(!direct<map::city_at>(ctx, 48, 58), "The shared neighbor has no city");
+	claimant("shared_neighbor", 48, 58);
+	claimant("no_nearby_city", 0, 0);
+}
 
 void test_culture_opinion(Harness& h) {
 	Context& ctx = h.ctx();
@@ -451,6 +485,7 @@ void test_production_completion(Harness& h) {
 }
 
 CIV3_RULE_TEST("city", "city_do_production", "0x004b9950", test_production_completion);
+CIV3_RULE_TEST("city", "territory_stronger_claim", "0x005d3850", test_border_claims);
 CIV3_RULE_TEST("city", "city_culture_flip", "0x004b28d0", test_culture_flip);
 CIV3_RULE_TEST("city", "city_can_draft", "0x004b4dd0", test_draft);
 CIV3_RULE_TEST("city", "city_hurry_price", "0x004b50a0", test_hurry_price);
