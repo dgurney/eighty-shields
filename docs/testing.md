@@ -217,6 +217,27 @@ so take the machine's lock.
   `Civ3Remaster`, and `--game=<game>:<executable>` gives a game another one, such
   as a wrapper that runs a build of another machine. A play takes a few seconds,
   so the gate runs it (`multiplayer`).
+- **Committed expected session hashes (`golden verify` / `golden record`):**
+  `tools/tests/golden-hashes.txt` holds the expected machine-independent hashes
+  (`value hash`, `--unset` `save`, and `file` lines, verified across x86-64 GCC,
+  x86-64 Clang, arm64 Linux, and macOS Apple silicon in #457) for all 123
+  single-player and 10 multiplayer sessions.
+  - `civ3-tester golden verify [--sp-only | --mp-only] [--sessions=<name>,...]
+    [--no-build] [build]` (also via `tools/tests/tool.sh`) checks a single
+    `Civ3Remaster` build against `tools/tests/golden-hashes.txt` under the heavy
+    lock, with no recompiler and no second build. Before starting any game, it
+    checks each selected session's definition and input-file SHA-256 key
+    (`crates/golden/src/key.rs`) and fails with a staleness message if a session
+    script or save changed since recording; on a hash difference it names the
+    session and step.
+  - `civ3-tester golden record [--no-build] [--no-scribble] [build]` runs
+    `golden check` and `golden mp check` against `Civ3RemasterWithout` and
+    updates `tools/tests/golden-hashes.txt` only if both pass. The file lives in
+    `tools/tests/` rather than `tools/tester/data/` and uses per-session
+    definition keys instead of `recomp sealed` so it survives step 5 (#445) when
+    `crates/recomp` is removed. Screen hashes are not committed (they depend on
+    FreeType and host `libm`); when editing UI or rendering code, compare
+    `golden [build]` against a same-machine baseline taken before the edit.
 - **Map generation from many seeds:** `civ3-tester golden seeds`, beyond the
   golden master's six maps (`docs/ARCHITECTURE.md`, "Testing aids").
 - **Save round trip:** `civ3-tester golden roundtrip [--saves=<name>,...]

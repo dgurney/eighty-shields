@@ -10,6 +10,7 @@
 #   tools/tests/container.sh <arm64|amd64> guest            # guest_test (rc/guest.h's host paths)
 #   tools/tests/container.sh amd64 tester [args]            # civ3-tester [args]: its reference needs an x86-64 CPU
 #   tools/tests/container.sh <arm64|amd64> golden           # build the game, ctest, the golden master
+#   tools/tests/container.sh <arm64|amd64> verify [args]    # build the game and verify committed session hashes
 #   tools/tests/container.sh <arm64|amd64> shell
 #
 # The checkout is copied (with uncommitted changes, without what git
@@ -50,7 +51,7 @@ fi
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 root=${CIV3_CONTAINER_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/civ3-container}/$arch
 case $cmd in
-guest | tester | golden)
+guest | tester | golden | verify)
 	# Under the lock, which runs this again with the same arguments.
 	civ3r_writes=("$root")
 	source "$repo/tools/tests/heavy.sh"
@@ -95,6 +96,10 @@ golden)
 	script='cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=/game &&
 		ninja -C /work/build -j "$JOBS" && ctest --test-dir /work/build --output-on-failure &&
 		tools/tests/tool.sh golden /work/build' ;;
+verify)
+	script='cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=/game &&
+		ninja -C /work/build -j "$JOBS" Civ3Remaster &&
+		tools/tests/tool.sh golden verify --no-build "$@" /work/build' ;;
 shell) script='exec bash' ;;
 *)
 	echo "unknown command: $cmd" >&2

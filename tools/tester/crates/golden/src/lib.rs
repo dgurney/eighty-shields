@@ -16,6 +16,8 @@ pub mod save;
 pub mod seeds;
 pub mod sessions;
 pub mod usage;
+#[cfg(unix)]
+pub mod verify;
 
 use play::{Job, LogDirs, Options};
 use std::path::{Path, PathBuf};
@@ -28,6 +30,8 @@ pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessi
            golden mp [--sessions=<session>,...] [--game=<game>:<executable>]... [--keep=<dir>] [build dir]
            golden mp check [--sessions=<session>,...] [--no-build] [--no-scribble] [build dir]
            golden mp list
+           golden record [--no-build] [--no-scribble] [build dir]
+           golden verify [--sp-only | --mp-only] [--sessions=<session>,...] [--no-build] [build dir]
            golden roundtrip [--saves=<save>,...] [--no-build] [--keep=<dir>] [-v] [build dir]
            golden lock [--writes <dir>]... <what> -- <command>...
            golden lock --status
@@ -234,11 +238,10 @@ fn check_cmd(argv: &[String]) -> i32 {
     }
 }
 
-/// `golden mp check`, by a library call for `civ3-tester all`: each session played with
-/// the build's two executables in its three variants (crate::mp), compared. Prints each
-/// session's lines and what differs; false where anything does or a play failed.
+/// `golden mp check`, by a library call for `civ3-tester all` and `golden record`:
+/// returns whether all sessions matched and each session's verified `with` lines.
 #[cfg(unix)]
-pub fn mp_check(build: &Path, only: &Option<Vec<String>>, scribble: bool, repo: &Path) -> Result<bool, String> {
+pub(crate) fn mp_check_reports(build: &Path, only: &Option<Vec<String>>, scribble: bool, repo: &Path) -> Result<(bool, Vec<Option<Vec<String>>>), String> {
     let all = mp::load(repo)?;
     let chosen: Vec<&mp::Session> = all.iter().filter(|s| only.as_ref().is_none_or(|n| n.contains(&s.name))).collect();
     if let Some(names) = only {
@@ -264,6 +267,7 @@ pub fn mp_check(build: &Path, only: &Option<Vec<String>>, scribble: bool, repo: 
     }
     let results = mp::play_all(&plays, &o, o.jobs);
     let mut same = true;
+    let mut recorded = Vec::with_capacity(chosen.len());
     for (k, s) in chosen.iter().enumerate() {
         let three = &results[3 * k..3 * k + 3];
         let mut first: Option<Vec<String>> = None;
@@ -305,8 +309,17 @@ pub fn mp_check(build: &Path, only: &Option<Vec<String>>, scribble: bool, repo: 
             }
         }
         println!("{}: {}", s.name, if three.iter().all(|r| r.is_ok()) && first.is_some() { "with, without and mixed played" } else { "FAILED" });
+        recorded.push(first);
     }
-    Ok(same)
+    Ok((same, recorded))
+}
+
+/// `golden mp check`, by a library call for `civ3-tester all`: each session played with
+/// the build's two executables in its three variants (crate::mp), compared. Prints each
+/// session's lines and what differs; false where anything does or a play failed.
+#[cfg(unix)]
+pub fn mp_check(build: &Path, only: &Option<Vec<String>>, scribble: bool, repo: &Path) -> Result<bool, String> {
+    Ok(mp_check_reports(build, only, scribble, repo)?.0)
 }
 
 #[cfg(unix)]
@@ -486,6 +499,106 @@ fn stop_cmd(argv: &[String]) -> i32 {
     }
 }
 
+/// `golden verify`, by a library call for the reference-free gate.
+#[cfg(unix)]
+pub fn verify_build(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<String>>, repo: &Path) -> Result<bool, String> {
+    let work = Work::new();
+    let mut o = base_options(repo, &work.0);
+    if let Some(g) = check::cached(build, "CIV3_DIR") {
+        o.game = g.into();
+    }
+    verify::verify(build, sp_only, mp_only, only, &o)
+}
+
+#[cfg(unix)]
+fn verify_cmd(argv: &[String]) -> i32 {
+    let (mut build_first, mut sp_only, mut mp_only) = (true, false, false);
+    let mut only = None;
+    let mut positional = Vec::new();
+    for a in argv {
+        match a.as_str() {
+            "--no-build" => build_first = false,
+            "--sp-only" => sp_only = true,
+            "--mp-only" => mp_only = true,
+            _ => {
+                if let Some(v) = a.strip_prefix("--sessions=") {
+                    only = Some(names_of(v));
+                } else if a.starts_with("--") {
+                    die(USAGE);
+                } else {
+                    positional.push(a.clone());
+                }
+            }
+        }
+    }
+    if sp_only && mp_only {
+        die("--sp-only and --mp-only cannot be used together");
+    }
+    let repo = repo_root();
+    if let Err(e) = verify::preflight(&repo, sp_only, mp_only, &only) {
+        die(&e);
+    }
+    let build = absolute(positional.first().map_or("build", |s| s));
+    let lock = heavy::acquire(&format!("golden verify {}", argv.join(" ")), &[build.as_path()]);
+    let start = std::time::Instant::now();
+    let result = (if build_first {
+        let status = std::process::Command::new("ninja").arg("-C").arg(&build).arg(check::ON).stdout(std::process::Stdio::null()).status();
+        match status {
+            Ok(s) if s.success() => Ok(()),
+            _ => Err(format!("building {} failed", build.display())),
+        }
+    } else {
+        Ok(())
+    })
+    .and_then(|()| verify_build(&build, sp_only, mp_only, &only, &repo));
+    heavy::release(lock);
+    eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
+    match result {
+        Ok(ok) => i32::from(!ok),
+        Err(e) => die(&e),
+    }
+}
+
+#[cfg(unix)]
+fn record_cmd(argv: &[String]) -> i32 {
+    let (mut build_first, mut scribble) = (true, true);
+    let mut positional = Vec::new();
+    for a in argv {
+        match a.as_str() {
+            "--no-build" => build_first = false,
+            "--no-scribble" => scribble = false,
+            _ => {
+                if a.starts_with("--") {
+                    die(USAGE);
+                } else {
+                    positional.push(a.clone());
+                }
+            }
+        }
+    }
+    let build = absolute(positional.first().map_or("build", |s| s));
+    if let Err(e) = check::pairs(std::slice::from_ref(&build)) {
+        die(&e);
+    }
+    let repo = repo_root();
+    let lock = heavy::acquire(&format!("golden record {}", argv.join(" ")), &[build.as_path(), repo.as_path()]);
+    let start = std::time::Instant::now();
+    let result = (if build_first { check::bring_up_to_date(std::slice::from_ref(&build)) } else { Ok(()) }).and_then(|()| {
+        let work = Work::new();
+        let mut o = base_options(&repo, &work.0);
+        if let Some(g) = check::cached(&build, "CIV3_DIR") {
+            o.game = g.into();
+        }
+        verify::record(&build, scribble, &o)
+    });
+    heavy::release(lock);
+    eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
+    match result {
+        Ok(()) => 0,
+        Err(e) => die(&e),
+    }
+}
+
 /// `golden roundtrip`, by a library call for the reference-free gate.
 pub fn roundtrip_build(build: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbose: bool, repo: &Path) -> Result<bool, String> {
     let work = Work::new();
@@ -558,6 +671,10 @@ fn golden(argv: &[String]) -> i32 {
         Some("seeds") => seeds_cmd(&argv[1..]),
         #[cfg(unix)]
         Some("mp") => mp_cmd(&argv[1..]),
+        #[cfg(unix)]
+        Some("record") => record_cmd(&argv[1..]),
+        #[cfg(unix)]
+        Some("verify") => verify_cmd(&argv[1..]),
         Some("roundtrip") => roundtrip_cmd(&argv[1..]),
         Some("lock") => lock_cmd(&argv[1..]),
         Some("stop") => stop_cmd(&argv[1..]),

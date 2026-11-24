@@ -1,0 +1,2125 @@
+# Expected machine-independent session hashes for `golden verify` (#458).
+# Written by `golden record` after passing `golden check` and `golden mp check`.
+# Do not edit by hand; re-run `golden record [build]` when a session or save changes.
+#
+# Format (plain text):
+#   sp <session> key <sha256>
+#   mp <session> key <sha256>
+#   <hash line>   (value hash, --unset save, or file line, in step order)
+
+sp benchmark key add78998ed24944cfee014629baea9373f29617f385450bcc070563884e24dba
+benchmark: value hash 67790c3d9743a33b
+benchmark: value hash 3e1b7c03b3ef60d9
+benchmark: value hash f6127b3bf4bfacfa
+benchmark: value hash c9b9628706347461
+benchmark: value hash e7cfa9f55c86598b
+benchmark: save e30f8657b21052883a429f27caf0a9e7ad946e74a52e6ade55487d2092aa29ad Conquests Autosave 2051 AD.SAV
+benchmark: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp doomstacked key 91d97e5f6f8282cc8eadc288b36aa3f47e896192d9841e98c03416d89e024fe0
+doomstacked: value hash 85cebac8b1adc6c2
+doomstacked: value hash 10944904b82764c4
+doomstacked: save 068e404057759c1f1199782702b8cc7f9a874bb0ad048bb7557537b21adeb1f3 Conquests Autosave 1786 AD.SAV
+doomstacked: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp newgame key ce7596f8147ad3704aaeba4b1ecad8d93b9fa8a0c82a4243a04eca29c8125a38
+newgame: value hash cb490500d0c71ee8
+newgame: value hash fbed6f2bf78fc7ae
+newgame: save 41f9af64ce37a9b973ad96a01b5025e3b834c5a4e7b9cc4baa1bdf93ee30e512 Conquests Autosave 3750 BC.SAV
+newgame: save 731c442779f7193e993da1d4b64f0ab7fbec577508d1392bd8a7cc39eb48011b Conquests Autosave 3800 BC.SAV
+newgame: save d2da478927f2a366c9cc21c9f79d9ec84b1826bfc518bcbfcf2bae2876cd9131 Conquests Autosave 3850 BC.SAV
+newgame: save 9033339ebe3d58577a982f8bd3c4cc50b539b5f7b14f1558baa68232d0537d78 Conquests Autosave 3900 BC.SAV
+newgame: save fad83cacfeb444fccb8ec25ad3e265e4218cd420135ce15dab0e052d20d5f4ad Conquests Autosave 3950 BC.SAV
+newgame: save 748dffe2020e00e150a62f4d475b0073fb0d0a8a89713841a2fbb53afec9f8bc Conquests Autosave 4000 BC.SAV
+newgame: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp idleworkers key 65c46b947fa035e8a936fbb2f33c7f4989bdbd5068a743b4019a76df647e926d
+idleworkers: value hash 9ff81132f01d123f
+idleworkers: value hash 4dc1225c6c52cc8c
+idleworkers: save 70b1c4aa740e06d760326ca42c8b178457f12be2be56b7492b97772022ef2d58 Conquests Autosave 1350 AD.SAV
+idleworkers: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp victory key 2c51d2f5fcb859bc54ad0fe251ab0aa808db7e160604412b04848b74dfddcbb2
+victory: value hash eb78ca6d7ed47be3
+victory: value hash 5d970079a3a0c061
+victory: save 3a5c2f5ca89fb122bf4ea2bbfdcbddd34d21d65963e2033156fdc56e3a46630a Conquests Autosave 2050 AD.SAV
+victory: file 1cc6dfe82d4716eb5c9bd8d3870c0d58e77647f20be2e248ea6c32257a661769 HighScores.cv3
+victory: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp defeat key ce3cd5a343901d5fa2889c654097abff06279816ebba75e748c54ee7d28352f4
+defeat: value hash 1d7456a6e90f9fa1
+defeat: value hash db04c9db3dde63d6
+defeat: save 2c7bdce392860a9ab5f57dda86e2cebfe2eb3395faed865551a882c82c687313 Conquests Autosave 1844 AD.SAV
+defeat: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp skirmish key 60c9f0b3fd62bd4ff7b3c3de4f3941731624837def96d7e63afbcd71d45d2a37
+skirmish: value hash 4b3ff3d5d4a3d8bd
+skirmish: save 09bd6beecaa0aa0315854eefa1cb39aaf13626aea0bc955dc2f0c2437cc1d270 Conquests Autosave 1786 AD.SAV
+skirmish: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp battles key 450c223c0ff122b166f434c285e3b86ef60434e098dc147af331361331d5f36a
+battles: value hash fade722b15251198
+battles: value hash e4a185d87184e153
+battles: save 960a6ce934bab62ffd038e20a81453bda92d058c7727e659ca8fc09479d5c46e Conquests Autosave 326 AD.SAV
+battles: save 66fad53fa7693bf19c0eac816c7c9db218a4c6dc2d559ef22e544f67e57ce18e Conquests Autosave 328 AD.SAV
+battles: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp amphibious key 9a2cb442401d26e09048cc11a941cabd923e7dcce7554cfbca12d161beec602b
+amphibious: value hash 308fa9a8398c9ebd
+amphibious: value hash b2d94df96738bb83
+amphibious: save f2de08ee587148500224bc60a58d3ae41bfdfe2757e9978422caded621e04c4f Conquests Autosave 326 AD.SAV
+amphibious: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp government key 6b26c4625ee87b1b77541a37c146ad6d08c4f9f1676543981bb5f4ee4364272b
+government: value hash 9f2d114a3573ccb6
+government: value hash b7c031377167c0b6
+government: value hash f82828584ccdc8eb
+government: save 9d8f30779b9555a030c23b6653dac3aa9626019049fcc2b3802f72f2e7aabe12 Conquests Autosave 1360 AD.SAV
+government: save b0ce73c4b1e5c0e30fd5052a60c22c00821f47c6616a6ae2a57be2cb67452b58 Conquests Autosave 1365 AD.SAV
+government: save c0b9aee40286090cade0a278a53965b0565f2bfed0e9cb19cf035c8c956722d6 Conquests Autosave 1370 AD.SAV
+government: save d1aee39934aea77346996b4f155f8dc99de7ef9118a60d6f41ecf66d5e490339 Conquests Autosave 1375 AD.SAV
+government: save 7bb921b3f92815ddccecfb2256c7ea1c7c3c2ca37cccdd19fff6a3f8ad6fdebf Conquests Autosave 1380 AD.SAV
+government: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp scenario key 0cd8e3ed4e97b0f098e0ab393ebcf4d40afb41a8ddce9038aafad8dcf9c6a3b2
+scenario: value hash 70712294fd19322d
+scenario: value hash 827413fed404ecb9
+scenario: save 32d7739c2063342424432e6deb22635cd5cacec3bf09a1f2cb502e2e0d128151 Conquests Autosave 3960 BC.SAV
+scenario: save d353063db5b7e37da18379dd4dd0aab79a0f21543eaa38bd56b8b58bf25491cf Conquests Autosave 4000 BC.SAV
+scenario: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp rotation key cd2700132f649262ee5a69f1172324c4e743d71e0803b7285504bed8458d7f1b
+rotation: value hash 140029b5e4cb6784
+rotation: save 8aa2f63d2708e1a60a0c9bbd334759464dec6cb5755e75fd6b458349930eb7ee Conquests Autosave 1330 AD.SAV
+rotation: save 8aa2f63d2708e1a60a0c9bbd334759464dec6cb5755e75fd6b458349930eb7ee Conquests Autosave 1335 AD.SAV
+rotation: save 8aa2f63d2708e1a60a0c9bbd334759464dec6cb5755e75fd6b458349930eb7ee Conquests Autosave 1340 AD.SAV
+rotation: save 8aa2f63d2708e1a60a0c9bbd334759464dec6cb5755e75fd6b458349930eb7ee Conquests Autosave 1345 AD.SAV
+rotation: save eebedec1557dba24483d0fd1138ebec98d0c33f4051d152b67b8dd1eae32bcfe Conquests Autosave 1350 AD.SAV
+rotation: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp campaign key 80737d7e01c1ab826d4bfb26b2810f81a5b30045c3773c9a79c82bf11d9ff66f
+campaign: value hash ab411e08b035921d
+campaign: value hash 78e42864506a8d60
+campaign: file 4d660e7baacce4917d87b26977226cc6301fe1e32c9eaf58d5ebd0f0ec3344c7 CampaignRecord.hof
+
+sp scenariolist key af11ebe5d06868cde33987c7f905ba16f32615eb8a3efccb87958637e560f81a
+scenariolist: value hash c1ed7e85757ebc73
+scenariolist: value hash 0aa11b4983f1df09
+scenariolist: save 5a84551e9a7d103890b4c455749494c86a13f5cb1c7e66f4c9af1fa8c71668fc Conquests Autosave 3950 BC.SAV
+scenariolist: save 61bdc70f6b236ea790696716a789a54204d3e9e5940ff1b9090da260443bea5f Conquests Autosave 4000 BC.SAV
+scenariolist: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp withdrawal key 5d41853a3429cc4eb35d205e96bf5915aa6a4b2e67f310779e4d7a9f3dbc98dc
+withdrawal: value hash 85cebac8b1adc6c2
+withdrawal: value hash 8b2aea6b93b2d60d
+withdrawal: save 1ac827ab9dd3ffcd38f02cf10cde99ac7e8f7f72f8cca113dac077a7ba884cb9 Conquests Autosave 1786 AD.SAV
+withdrawal: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp borders key 28e4f928b1680f8ac5b21680dfc5fdeb0a412a264de09f3859876d4fc24d9f75
+borders: value hash ed8c9c3631e64eff
+borders: value hash 14a4e92da2e6a4ff
+borders: value hash a310cce25c484cad
+borders: save 5c61318e94a515850f8fcfc296b899019596a9670321f56bea762fc0b3872a6d Conquests Autosave 3700 BC.SAV
+borders: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp unitactions key 2a49dff23e675fb566083c565578efcc3fa7092f4c5959853aea2ffefe9f5095
+unitactions: value hash 6a3a67f0cf7ef916
+unitactions: value hash 302f3a07a369c49f
+unitactions: save 8641d90f3cb9f7538641942472f8d259a714ed57a8b24190461d3b49d245cf5b Conquests Autosave 3650 BC.SAV
+unitactions: save 6f317052805c5dcbe638bc662078c915bdf90f60d2d3117a2dc82954374a6fa0 Conquests Autosave 3700 BC.SAV
+unitactions: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp fate key db9d9c4fab5f3ce73663eb5f571d29e3465eb557d4fd98e549268ac07b2e9968
+fate: value hash 059249b739de6e9c
+fate: value hash 3607678af4104e16
+fate: value hash d3a2a1bbcda2863c
+fate: save 76929e280156df720467297444ee9af7f769e4622e6e87a505f969fcaff8b64b Conquests Autosave 3350 BC.SAV
+fate: save 37c39bd61a61bed88d5a2435cb31dea6c30d98839a90b2f8171e482f2b697ed3 Conquests Autosave 3400 BC.SAV
+fate: save 2c5f278fddcabf80dff9c6de3cbf8e2e3c10a3ac24ea170f44ceb5e85f8fad64 Conquests Autosave 3450 BC.SAV
+fate: save 9a4133d977f90be2b7c097ca9bba52a8933861302b750dcd3e6ac4a373bf5a50 Conquests Autosave 3500 BC.SAV
+fate: save 5ef550991a660bf65c76fd232f46cd080df3dd6220e12742a5698ec178c4eb55 Conquests Autosave 3550 BC.SAV
+fate: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp rebuff key f47c0f8c554ddf31b73c23cea78c78acaa94960366d108a944333e1cc775ce3f
+rebuff: value hash 059249b739de6e9c
+rebuff: value hash 3607678af4104e16
+rebuff: value hash ef71fe8bb941bda8
+rebuff: save a53ad0ad9cd7412bf0997f69a2a9b8bd30ceac249b6d62d1923e6ac78d0fbb29 Conquests Autosave 3500 BC.SAV
+rebuff: save 5ef550991a660bf65c76fd232f46cd080df3dd6220e12742a5698ec178c4eb55 Conquests Autosave 3550 BC.SAV
+rebuff: save a3aa7d9ef8e28fdd724bd2e78d5304dd9ccb1127424702c62aeb3c94d109379d Conquests Autosave 3600 BC.SAV
+rebuff: save 7d6dca943e54a3d8374084c2ef8ecbd0bb953a79f99decc170ba3d6b76cfd393 Conquests Autosave 3650 BC.SAV
+rebuff: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp regicide key 1875b29999c694ee3955bc025b08004a6043ad913563a31d04ea67cc5aca9f61
+regicide: value hash f1e541804e6f73e4
+regicide: value hash 841412bc329e5ae4
+regicide: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp wonders key 474236fc1c4b524e42fabc7761cea64caa71eb951b7c454d5606b0714363d959
+wonders: value hash 902d833257d62316
+wonders: value hash 2334017cfcc2d1a3
+wonders: value hash 24c4b72998aa48a6
+wonders: save 5917e2a99e92cc9e0468215946c49d3a783b44da2d1bbce98e5f49ca554211c0 Conquests Autosave 3500 BC.SAV
+wonders: save 9da93f40314716a1da20b9145c9cd4c783410d8bfa6852f678cddecf56e5d332 Conquests Autosave 3550 BC.SAV
+wonders: save ad73871a5ba984f53811870a146ca3b0f979ba0a7620ad0c31bee64b7576bd0a Conquests Autosave 3600 BC.SAV
+wonders: save fc2e88ef821d918293f04b73410bcce7e1bb1cc35c997c726270bb67c773d336 Conquests Autosave 3650 BC.SAV
+wonders: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp plague key 10249faaee43bd11da661d4a615f89218f87cbee359541792953e53407c200ef
+plague: value hash 829f1344a0ea20b0
+plague: value hash 9664e0bf7ead3b78
+plague: save 0449984252d76b37789b355f61c5b2d4c3ebd012d6b2ac68b99df1beba61782a Conquests Autosave 1324 AD.SAV
+plague: save 0e9add37cc6d75340164f04e0b74589ee6971327edf62e7da6cb89ba1966551b Conquests Autosave 2324 AD.SAV
+plague: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp era key 97c0ca252853c71f25bde9d85482480ad39fd20a571d275d78da7109c208d1d0
+era: value hash dcc045fb1aa5e2a3
+era: value hash e8e1991518f5e50a
+era: save c88f3988bb6798a2f683e2ccbebd7809a0b4f703add02ddc5f924750915587f6 Conquests Autosave 1350 AD.SAV
+era: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp revolution key d183d2bef98a1889a3b514d6afd7a74298152cebdbe2d68430ab07a037377f54
+revolution: value hash 37ba15b618efc535
+revolution: value hash 868feb881f4c3ead
+revolution: value hash 7034e21646aa530b
+revolution: save af826e7f1a35ec13feade1574bdbcedd6b63762b15f8d1b2a697560247bb8ff5 Conquests Autosave 1350 AD.SAV
+revolution: save be19291162c4b306c6e4bf59469c8ae802ef202a4d3da4b6238e569d4c3f2eff Conquests Autosave 1355 AD.SAV
+revolution: save 43af17b8bceaf913b6b5fe23344796d5dce9f0ece806ba1925c96e8e0fddaac6 Conquests Autosave 1360 AD.SAV
+revolution: save 48da42836ed2c5bb77d5355e6715e1c5c882cbf390d095493fbce09f8154fc70 Conquests Autosave 1365 AD.SAV
+revolution: save b8465c28f625c48affc400017f4920cde7212720f3fd27be8490f4fffb463aef Conquests Autosave 1370 AD.SAV
+revolution: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp goldenwonder key 7ce6f0272e42dad5337848ee3aec48df5b2d86cea89b7d863504c2b1e7f80f68
+goldenwonder: value hash 9c9a5c7d12bc7862
+goldenwonder: value hash 68de6f35026b125f
+goldenwonder: save 177bd527de95b1065b291e7d81f18b9f4495e39a3c024add34f8ccf9a9a9da7f Conquests Autosave 3700 BC.SAV
+goldenwonder: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp goldenbattle key b9ae972bcd532751c63ad9de775d85e9f22597efa4e2e91b7ae3a6f2be1a541d
+goldenbattle: value hash 9c9a5c7d12bc7862
+goldenbattle: value hash 93e935b1d81a29dd
+goldenbattle: value hash 9a67db64b4bcbde9
+goldenbattle: save 6be42cecdc7d8cae7acbd7a73f9c0a25321b057b962457909cfc3a94d8dc7554 Conquests Autosave 3700 BC.SAV
+goldenbattle: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp table key a2bba5878f588937a09e3500cf44dd1f567c1d0ff4d1332f60299fa6ec749950
+table: value hash 6085fa136b2fab23
+table: value hash 51676c07358c51a8
+table: value hash 55df2e733f10583f
+table: save 2f3edaf99b321e1c76d2a2cf446326d729eaa8d516f5742b92607df43ec7a60c Conquests Autosave 2047 AD.SAV
+table: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp peace key ef6a81655098684d8dacba6da49c36acc0c3d7c8e3390fb0f0b0e955ec7056e5
+peace: value hash 6085fa136b2fab23
+peace: value hash f13850c5007be6b1
+peace: value hash 5c369206c199ee53
+peace: save c01940a20f8660a23e81c36293da5ee2699d4f9b0504aca836c306eb87b93ad8 Conquests Autosave 2047 AD.SAV
+peace: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp tribute key 9862a1b571fea4d362802b92afd972ab7995360152c50689211909762bd9627c
+tribute: value hash c2853ba6d6e65e05
+tribute: value hash 27fc3fcf5e634af2
+tribute: save cfe936b476160fea5033797c0ab51d769327e88e991deb2b990a33c69f6d6d07 Conquests Autosave 2047 AD.SAV
+tribute: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp warplan key 77bacfd5f370ea88734ce7b6e57d258456b7ee0296fd9888f4ac6620ce0b976f
+warplan: value hash 21ec4a4d0e4193ba
+warplan: value hash abf19c190eada272
+warplan: save 93ded4883efaac00977d43e1c261e875359f88646dc0e4de90b5495a9c62f602 Conquests Autosave 2047 AD.SAV
+warplan: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp plotwar key 33952e45df1ad9fda81b1f80b675808e0a50f3cc017cf03be1ad9b7269512691
+plotwar: value hash 57f567547b0872eb
+plotwar: value hash 9f6895bc47e0d5f2
+plotwar: save fcafa0ec8137db8e384daa5b7959fdd186adb18d6587a5154e6644469c13b1ce Conquests Autosave 1350 AD.SAV
+plotwar: save 34fb02f24af8498f03597e2b6ff0bfb8545c4bc5c241e2a51f6971368792db00 Conquests Autosave 1355 AD.SAV
+plotwar: save 554587d147203bf1150365684c1f9bff0ec956afcb0a3780d8fa2110230d5982 Conquests Autosave 1360 AD.SAV
+plotwar: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp intruders key 726dba990f076f49ac5f8829f5923ef7f2ad71c5700fbdf286c66c65d56a6e10
+intruders: value hash 902d833257d62316
+intruders: value hash a1936b7f4b50632d
+intruders: save a6f94dd8917446ed08fb4b038b663e1922b3380c77c1d716c606ec04c4717b5d Conquests Autosave 3650 BC.SAV
+intruders: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp spyai key c39bd3eabd5b95136b5933f53fd1eebec196ff5baaca2423c17ff9ca461f9e76
+spyai: value hash 6d76d1f625696fb9
+spyai: value hash e6d336c14c897f07
+spyai: save 6ce40a1f129916da86025ac0215f97b6d3b26d2d93f8dcf5a91bc8f52a938357 Conquests Autosave 2047 AD.SAV
+spyai: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp spyexpose key 774260ac0b720030b97e1662715f0794f7b70b4ac8b9e32d19284fd28d32d784
+spyexpose: value hash cdc36b233da4250b
+spyexpose: value hash c468023b2035865a
+spyexpose: save f51fd144b903276f75f0aa9c68e3227505d32fdaab7476ecc03f340419ba11f1 Conquests Autosave 2047 AD.SAV
+spyexpose: save c42ac732b7fad1c43f99e26fdcaa96dce85147928ab4520f888d5d67cb9d333f Conquests Autosave 2048 AD.SAV
+spyexpose: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp spies key 01c9c2dd7ec3deca2c9978011f898d64bf407b21c8c585bff8d5c3675c43ae5b
+spies: value hash c4a82f5eaeed3dac
+spies: value hash fbb43d7a309bbfbe
+spies: value hash 6743c2dbdbfbba74
+spies: save f0e247dcbd5cbe008b0a3fb51a89e4dab5e3007ceded8d23e3e7868c21e96a82 Conquests Autosave 2047 AD.SAV
+spies: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp princess key e441ad3000144c62cf3cbeb8a06eca2dfa4262a3190cba7ee892a0e2d5721658
+princess: value hash 94063ce643649c43
+princess: value hash 5151d9ba601e81cd
+princess: value hash fce6b438367f375e
+princess: save 96f41fa0e8866f01f11212b92bffb38c6e0b3cd9144fd7c940ca525be12d3e27 Conquests Autosave 3750 BC.SAV
+princess: save 53829260f8f578ef53ea4d3cd851114658096b178b1ef54390f14d0a3c8b968d Conquests Autosave 3800 BC.SAV
+princess: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp aiflag key b8a4bc79444ca0f44ce6739dd02d3baacfee5b51cb6623a663620ed2f195c73b
+aiflag: value hash 739ef80efe6b68d4
+aiflag: value hash daaa2ab16f724e17
+aiflag: value hash b9c17c1327465102
+aiflag: save 5b663394fa15ec8700f3f1d5cf2fae8992fa52aac6da0d493b2776d516456e17 Conquests Autosave 849 AD.SAV
+aiflag: save 64c5606d8120512b872ec299f6ad9dd125df4dea569aae76b2e18f7a98f59775 Conquests Autosave 852 AD.SAV
+aiflag: save 032163d1d894c538d3b1c3bd766106ddea40e73e62434ab43114da7f8ed85497 Conquests Autosave 855 AD.SAV
+aiflag: save 968145d65799261cc4bebf0069952ec8256b7ffa820dbb38fad2832b9ce6aa21 Conquests Autosave 858 AD.SAV
+aiflag: save 41ea4423692a4175f3d5a2e995f0c236f3f47a39ed9b0827382f455fe0c7aa51 Conquests Autosave 861 AD.SAV
+aiflag: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp tinyworld key e72e9cd9db68c8b1e195b118bb770067b6d2d68bb4fd9650c06c2f895d6582be
+tinyworld: value hash abe71ce0df7dfbfa
+tinyworld: value hash bce33056602e36e2
+tinyworld: save d81c5ed0e71c02b9303c8db81afb7371e5746561216fee24178cdcbdc3844c43 Conquests Autosave 3950 BC.SAV
+tinyworld: save 58305981c666b6c48c04c62826b4039bae43566c173891185b20bcca62c05292 Conquests Autosave 4000 BC.SAV
+tinyworld: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp smallworld key a619987f4c33e713d5be88641292485e4fb1fafc0894888025485c3d9b53c1de
+smallworld: value hash 34bb0afb50459054
+smallworld: value hash 2bde8daa111a5b70
+smallworld: save c2bcb00645af48d7a3996317046c525878e2ead63ee257382c8e31a0c915f5a5 Conquests Autosave 3950 BC.SAV
+smallworld: save 7fa0d01af81ce3c06c6e31b2be97b4684f44060906abcccb28d0f4b0d933b66a Conquests Autosave 4000 BC.SAV
+smallworld: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp largeworld key e508c8825d18e41f92d8394cbd1c1b1d2f7aa8d2f6d6e6eb31bf57c9301dbede
+largeworld: value hash 71023c222b438818
+largeworld: value hash cb2015635cd8a72a
+largeworld: save 75a010a20ce98f9495bc3ac055b80a44e448f5eff0ee1ce7935b72a35ae79373 Conquests Autosave 3950 BC.SAV
+largeworld: save 7d0555a9371ec0b2c136c26fcb2e6ff9245cd9dbdabd257bbda38810306f0564 Conquests Autosave 4000 BC.SAV
+largeworld: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp hugeworld key d2cc132e99804954763cbf240ca7b7ee05fe688f52fd2d8f2766ed0ffcecec3a
+hugeworld: value hash 299f193fc27fb5e1
+hugeworld: value hash ec7aad665d6e8941
+hugeworld: save c2cdad37d4854d57a8ef96df91a92f52481591b4e2ed6d421111c034bd7e1217 Conquests Autosave 3950 BC.SAV
+hugeworld: save d14f87150eff1ef509071b38f0762aefc5617194651cf91edb61a03781e32feb Conquests Autosave 4000 BC.SAV
+hugeworld: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp randomworld key 4f4ae5e914bc9f03596670739da77942b1fc5ec8b489a58f2f20ccc22ee807cc
+randomworld: value hash e5442b9d8dc36038
+randomworld: value hash 03c13ca44190a2cb
+randomworld: save 739de27ffb9ab997c55a430d244a0496747265c39699964869d66b3ce4f75270 Conquests Autosave 3950 BC.SAV
+randomworld: save 9a652138071a752c6acaa048d9c5d8527158c9b2c2da5ab0e831e3f376ced48f Conquests Autosave 4000 BC.SAV
+randomworld: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp pacific key 65545b98fb5b2234e88adf8607750506c2163ed364f5a6e777402efeede04a13
+pacific: value hash ad5b1133f0b69aed
+pacific: value hash b53a91d73b04b5cf
+pacific: save 675e2ae403deecf0f4dc70015c4ef7f0ac1145b4a720ec87cd89fe37bc192d76 Conquests Autosave Dec., 1941 AD.SAV
+pacific: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp domination key bbab3224af6d124d596e2344b7832bef2ac30fa3c3491508fdf028ee9baf5a59
+domination: value hash 87b97c908f9d9869
+domination: value hash 6db18e0ad02e57ab
+domination: value hash d9f1c1a4a16906dc
+domination: save 3c7a142c8c2c1a2f064b14882b24277f09e052122afca5ccfb7ea8ea5b21172f Conquests Autosave 1350 AD.SAV
+domination: file 296ff8754e71a7143d19c0d3b89c244dacb3f16ba0bac48b64c3c989eb6de377 HighScores.cv3
+domination: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp culturecity key 2dedb5047c41e10b97f419eb58a02b9ab15e2250d191255f3dbf59ae59323dd6
+culturecity: value hash 0cc195b908598a9e
+culturecity: value hash 4184601e6bb42255
+culturecity: value hash e213258b65b366d7
+culturecity: save 2d9702c05eff4cd95c2614b0c2480ba80b40f09a48680475db98ef08396b6058 Conquests Autosave 1350 AD.SAV
+culturecity: file 078c54031f46103d156036760d02c5e618aedc86e0114cee890605e126a02314 HighScores.cv3
+culturecity: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp culture key 7ea79e2361ea51a7c277def82526348a50c96e4392a75c663dcba099577d43e8
+culture: value hash fbfbf4cbc1e7cb00
+culture: value hash 4c644d394be8bbe4
+culture: value hash 9fc643a49c1f2b37
+culture: save cb284891b6518099b3f236cda024d0dce7950e1292988cc96ff3f52c006df612 Conquests Autosave 1350 AD.SAV
+culture: file 66d8ea03ee0bc184ea900ad0da1ce87e53082f6f640e98142785a7a812a17426 HighScores.cv3
+culture: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp wonderwin key 9df42a2c4bdc46b83a7ba1a86b1c4a85f4ed2a91c146933fb395f930ec12addb
+wonderwin: value hash 79ecd7f712f6d81c
+wonderwin: value hash a2a12ef2ec957457
+wonderwin: value hash 222eee62f8beec75
+wonderwin: save 1497cd479c0d28c8dec867a4c8a6ae8b4050de1749ff7cfaa2ee1f9b1053bd23 Conquests Autosave 1350 AD.SAV
+wonderwin: file e0b8b3a1043959f8a2a4439940a5b8973ca8b67dacb32b4fb782e3ba46cc4994 HighScores.cv3
+wonderwin: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp spacerace key 213cf6276dd2b14caae9b66b0e2a731d222db76f10c48d27a5d49cdf4bc6db2e
+spacerace: value hash 25980189717b2169
+spacerace: value hash 4f4d21c58b878136
+spacerace: value hash b381f6cb2dbb9697
+spacerace: save 90a32de722d58827dfbe9a93fe59e62e0d796d5d8ae155d5fc2a6bfde184b443 Conquests Autosave 2037 AD.SAV
+spacerace: file 8e75644ba947f860bf22b5113c649ec6937c910255d0a40da241453abacf395f HighScores.cv3
+spacerace: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp unvote key b7dc897bc3580a1dfffece3e006cbaafbc0c8ebaa68f7ad4065a67bdee624de0
+unvote: value hash 012565224fccfa9e
+unvote: value hash fe1f0f8a6f8a27c8
+unvote: value hash e8744388a7105337
+unvote: save cf6ec62730fc3f5d5d4b97684bd23342c139950247f899b97130c92b8b8a7b05 Conquests Autosave 2037 AD.SAV
+unvote: file 271e1180e2dfba4619d0610770810440fb859d3332e874c2779fe06473fdabd2 HighScores.cv3
+unvote: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp diplowin key a0ef24ae37b6517c94fd857390ae3a8171a95bade70377fd80b62d922ec3cc20
+diplowin: value hash 04cdf952fd7f17ca
+diplowin: value hash ee61c94212e4f006
+diplowin: value hash d09bfa9c4c3ca0d0
+diplowin: save 67658aeec4cfbb4f4fa32df10952e8275e6380cf2b3494a7125b87317bbbc033 Conquests Autosave 1948 AD.SAV
+diplowin: file 9dcb6f7018d264b17b16cb9b1eb77f5f13eb7479543f448c9642237d6963fd11 HighScores.cv3
+diplowin: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp conquest key fe949bf0562ab54bb7b1aa4640f9d6a8bcdd3c60e19387d8b9090137e2040faa
+conquest: value hash 8f10a518ddf64d20
+conquest: value hash 120a3edd8fb6ba94
+conquest: value hash 304f67d9ef66100c
+conquest: value hash 4882bd7cce5579fb
+conquest: save 3f854fad165b8a9c0420302adcc208cb40390ca3b5da40f874b3160ea88994cd Conquests Autosave 3650 BC.SAV
+conquest: file a3d3a6ae3861ab6fc78db5282b7bf1c316806819d9a09e58ac6227a3c0dea706 HighScores.cv3
+conquest: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp retire key 3d1c4cd4e16df20e7a6e57f4211630e7115b79e0e4ae936471be5f3b2b624571
+retire: value hash 9ff81132f01d123f
+retire: value hash 4212e71e39af0569
+retire: value hash cac63f1590e3a2f3
+retire: file c96461f94aea0597dff204e20f196d2f6d9b0bb66ec94248141edc3b4ca80b7f HighScores.cv3
+retire: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp alliancelimit key a4961e3715b97ddffc640c66adbb146502ebff6d5ef0e36eb58e230af97c1908
+alliancelimit: value hash c4698d14fe664f2a
+alliancelimit: value hash 85f31e8463212dd7
+alliancelimit: value hash 8fef81afe00ab5cf
+alliancelimit: save 1d1585eaa93f7ebd2dca23b7560fb37239e813284e5947b04563013d411a2eaf Conquests Autosave Jan., 1942 AD.SAV
+alliancelimit: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp alliancevp key a3b9e4608b39f577caa3a035a057d2f9f76a7005e3dcb7dcf01770e91ea9eb89
+alliancevp: value hash 2c00f788bb2241da
+alliancevp: value hash 6838f0e778012b3d
+alliancevp: value hash d264c4259db7e0b9
+alliancevp: save df508d9cc7af9c2a7e3d6dcf5f7ee21df633942a56e3085c8ae6ba7fe2e21783 Conquests Autosave Jan., 1942 AD.SAV
+alliancevp: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp menus key b10e46fc64dd56624a89264ba2dd09e6c348fe4f6244ea577ad6a5a9e878d2cc
+menus: value hash 80e72d5cafe6adf4
+menus: value hash 88a7a3650e7d9e96
+menus: value hash 20111b310724f9ac
+menus: value hash 191fbadf7b6d6215
+menus: value hash da9d4e6ba0a5c949
+menus: value hash 91a5757daed8b034
+menus: value hash 904164e7ab86e86d
+menus: value hash 70bdba983ec64e1a
+menus: value hash 0f2a4ed2b7ff5f20
+menus: value hash da12d3e77e392ef8
+menus: value hash 2abb7e76ad8d36c2
+menus: value hash 1f24d3cf58af0529
+menus: save 1669ee4e62920d1bd407f05b8366cf6e15e6f0658cf0764646e9c6193245ca38 Conquests Autosave 3600 BC.SAV
+menus: save 4f5a1bfc00a0c07278a97f42e9fb38eb1d9010587ceb5dff0f64c1095918afad Conquests Autosave 3650 BC.SAV
+menus: save 6fcf327e838394aeb62f6381544b202be5ca903b8ade2515c445754ff35284c7 Conquests Autosave 3700 BC.SAV
+menus: save da8bb47b956db7c42ac15e885a5fb002397654e5ede53e5027bf4207c3f2d3be Conquests Autosave 3750 BC.SAV
+menus: save 08cf2b322b1958869550f7bf869470ee0d23783070b408b1ee62eacb3ddee2ff Conquests Autosave 3800 BC.SAV
+menus: save f9c9aabfeb0c4ac9710bd38f4bf5883aae496fbc0dbf04fabb05ee1dc027bd27 Conquests Autosave 4000 BC.SAV
+menus: file 304e570b04d04d1cfa21b1ba03aca058260c62cde73d495fc5cc23365cd7af62 HighScores.cv3
+menus: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp interface key 9ee1a29afe6ace87b40eea26f474a770c972568c2d38ba3f0011ebf1138db18c
+interface: value hash c4a82f5eaeed3dac
+interface: value hash 65ae7c3646f896e4
+interface: value hash 71ed3b7e64826c53
+interface: value hash 45cae64349c38116
+interface: value hash b9d0ffd7e1c39746
+interface: value hash 076563111f7d9106
+interface: value hash dbf29a7b10d460d5
+interface: value hash 98d36e19a428c88c
+interface: value hash 88f05c7306b20f23
+interface: value hash 0f935ea0008d2a38
+interface: value hash 588aa6d44a0d778c
+interface: value hash 5a935283f7a92462
+interface: value hash 915315a29b422a2d
+interface: save 49eba9a930b4e562fc4114a85aadebe69cf35fba0e3f14ffa478b09fbc0dbfb2 Conquests Autosave 2047 AD.SAV
+interface: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp engineinput key 6cf3a17f9974cd820e1d8ecd23fe09607fb20d0a360db22f33524059f98ac27d
+engineinput: value hash c4a82f5eaeed3dac
+engineinput: value hash 39857aed54936b5f
+engineinput: value hash c329d702f2380eea
+engineinput: value hash 33f63c00227d368b
+engineinput: value hash 5d09199518c971ce
+engineinput: value hash 74a0a43344bd4c50
+engineinput: value hash bb875df0b5bcdeff
+engineinput: value hash 78e2b671a3e110d7
+engineinput: value hash 7de8aff80a6b2e5f
+engineinput: save 149f7a4f4cbc4ccf1e6481b47665b53911ce1a1b075deb75efd8065b28c7e23c Conquests Autosave 2047 AD.SAV
+engineinput: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp enginesound key 2285ccc80949d768a1615d5795570e1e23ded0182091e8b655bb1436fea429e9
+enginesound: value hash c4a82f5eaeed3dac
+enginesound: value hash 8f36a1cfc2813a05
+enginesound: value hash 34c086b63eed25fc
+enginesound: value hash 1d014f0aa281dc4d
+enginesound: value hash 70753094e8537c75
+enginesound: save bd184cf6a2b6581637244d48f9c8874e94b1facd2387cee29d27ad82e6784855 Conquests Autosave 2047 AD.SAV
+enginesound: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp nuclear key ec1ca902a48ab23feae44bc0907a3ccee694c8e1d30a6ee742379e18461ce214
+nuclear: value hash 6204283882375bc2
+nuclear: value hash a26ae70378aa6cfe
+nuclear: value hash ea0a19f98b15c8a6
+nuclear: value hash 4202d4cf6b184c5a
+nuclear: value hash cb0f3e74b6e3aa5f
+nuclear: save 8b6a696c820c9679243555d360d7a6b5b33c7d835752cd6f0593e6cbf9f7b746 Conquests Autosave 3700 BC.SAV
+nuclear: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp sdi key 0d1b09ac34d1405a58b0ba537a802c1b8a4578dc5bf938ab00e3358f75ff9067
+sdi: value hash 9d5b17781cfdc998
+sdi: value hash 882bbd39f2a79ae3
+sdi: value hash b5b6b82c34d862cd
+sdi: save 359bd8fca784b2a65020eeeb50e419974c250723e7d32863f4701fe4dc6e3277 Conquests Autosave 3700 BC.SAV
+sdi: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp airstrikes key 58e0bc349fb125a41a641f4bcdd72b42474a1d2bfdbec2f612814bade9fa2a95
+airstrikes: value hash 020d29686d5ecdd1
+airstrikes: value hash 9b5ff42841e85e7f
+airstrikes: value hash fe11c043e8bdb6a8
+airstrikes: value hash 130ba511ce82b56f
+airstrikes: value hash 3c9d3cda7d7906a3
+airstrikes: value hash b9157c51c11688c0
+airstrikes: save 7d78143cdf38d3b74875c19501679682521e120269b2b9d7c1091d7eadfbc24d Conquests Autosave 3650 BC.SAV
+airstrikes: save 6d4f58e37616f6cbfc0ed1303823daa430a32751e5fa87e09cf0b46780410f64 Conquests Autosave 3700 BC.SAV
+airstrikes: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp nuclearai key acf8123add6062be2e0f1c2d5f6c2ea0b014e92f4d2e8991fe313e2f5b868dd0
+nuclearai: value hash 020d29686d5ecdd1
+nuclearai: value hash 968d0cd74cc6cdb3
+nuclearai: value hash 3b506eb878ea43f2
+nuclearai: save 7940c7017005e12d8f1365faccf940cf9c6965036afe7ec773d8af8887828b5f Conquests Autosave 3700 BC.SAV
+nuclearai: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp aisdi key 5755d300b05a7d9b9f0bf09c23f11398c5acb89eabc42e606c285029e96ef0c9
+aisdi: value hash a0200fca9c2aa0cd
+aisdi: value hash a725cd9de7ec9e6f
+aisdi: value hash d4ea61ae828cf911
+aisdi: save 3f977bd621b52e65ef1ca7667c9ce4e4d529e6cb07406db157e6e968d22b15ea Conquests Autosave 3700 BC.SAV
+aisdi: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp advisors key fe4160345664665950ed8994f779497493184b4023c7512530ada4ce63340117
+advisors: value hash c4a82f5eaeed3dac
+advisors: value hash 15388c2c01c32c01
+advisors: value hash 16e692ff49e4cad1
+advisors: value hash 281ff3de9fc49ea9
+advisors: value hash 5368574be8f1391d
+advisors: value hash d01cbf319fd8d53c
+advisors: value hash 7b9562985df4d27e
+advisors: value hash 1e6e2ed5bed24eb0
+advisors: value hash 84cd449e0c79bad6
+advisors: value hash 731819eda2139316
+advisors: value hash e57c30580844090a
+advisors: value hash 64c8d2811f912b49
+advisors: value hash e9ec827af4fe4f50
+advisors: value hash 4eab203d815c78ab
+advisors: save f2114f385cbfa4fb26afc004471d5e0a20fac0f75fb1a5544073d58b3ac877e3 Conquests Autosave 2047 AD.SAV
+advisors: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp domesticadvisor key 52e35216277c5ff57fa2f960f3771b2dc893e4731bba8061efb92eb35a0fc85f
+domesticadvisor: value hash c4a82f5eaeed3dac
+domesticadvisor: value hash 385cb9ec57dbe9e0
+domesticadvisor: value hash 6b815c6fa3c672b8
+domesticadvisor: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp moreadvisors key 30ecf21ea8231b20e268fc71437ffd8fc0a921e10b2fd11597ab36c2b99f7435
+moreadvisors: value hash 713ac9897fabe9a9
+moreadvisors: value hash ea730e8f716faccf
+moreadvisors: value hash 48713dbbf4e91ad6
+moreadvisors: value hash f6bdd8d524b39fd2
+moreadvisors: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp civilopedia key 7db0f9436d20299b6499b3938c611f2cf3fc302e0fbf1387ca1dacc65f4ed145
+civilopedia: value hash c4a82f5eaeed3dac
+civilopedia: value hash b5aa13248210fd44
+civilopedia: value hash 4377c3fbbde19fdf
+civilopedia: value hash 640a04a9a8f8be63
+civilopedia: value hash 9d817634227cdd8b
+civilopedia: value hash 10b5e53d87f8b8e1
+civilopedia: value hash 674daa08dde8802e
+civilopedia: value hash b3ec6f2d8f5413a7
+civilopedia: value hash 9259e4cb45ec0f8e
+civilopedia: value hash 181365a90c6845bd
+civilopedia: value hash 8a774ab386aff7e7
+civilopedia: value hash 267d7ea923672005
+civilopedia: value hash 5dcc89f36a207981
+civilopedia: value hash 84881e606dfd6ff5
+civilopedia: value hash 7e845efc9d3d29e7
+civilopedia: value hash 9e7c8a0d92d89060
+civilopedia: value hash 62ac0ea8d2840705
+civilopedia: value hash d2d39be9cf181e0a
+civilopedia: value hash 92227027fd9dd515
+civilopedia: value hash 2a95f736cd34c26c
+civilopedia: value hash 405cd7ea5747b789
+civilopedia: value hash 3256c1a6324d713b
+civilopedia: value hash 47770a71bea01ec1
+civilopedia: value hash 0f604ea66c508362
+civilopedia: value hash 0ee59df600894365
+civilopedia: value hash 636fb88a0c3f31ab
+civilopedia: value hash 87bc0cc7f73fae51
+civilopedia: value hash 537f9b4b3e3f0791
+civilopedia: value hash 065576621fb00c14
+civilopedia: value hash 1192fab29b6db08d
+civilopedia: value hash 90772243c8b26a21
+civilopedia: value hash df3d5de8a426afb5
+civilopedia: value hash 7bbbedb88ef61394
+civilopedia: value hash beb39161b0eb4547
+civilopedia: value hash be1f95befce08afb
+civilopedia: value hash a40037be7cfa5a08
+civilopedia: value hash b6aa0e34e419c613
+civilopedia: value hash af31f06a648f53ae
+civilopedia: value hash 6852bd79e2ce38a3
+civilopedia: value hash a4a1011a254f4232
+civilopedia: value hash a0da5e6afb93e018
+civilopedia: value hash 000225273ea59270
+civilopedia: value hash a837a66c0c8b1525
+civilopedia: value hash f68077cf2c3ef8cc
+civilopedia: value hash 52c2f3820a0ba092
+civilopedia: value hash dbaa14680cfa5650
+civilopedia: value hash 0cfc8db05390bd40
+civilopedia: value hash 6ed22b11e0d40adb
+civilopedia: value hash 05aaba016e4b7dca
+civilopedia: value hash f5a5c76ef817ca42
+civilopedia: value hash 123a528ede6278d8
+civilopedia: value hash 3ebc74bc1a2076de
+civilopedia: value hash c7b2b0de8ff3a485
+civilopedia: value hash b80cabcb31ab4d6b
+civilopedia: value hash e285f153b7085b53
+civilopedia: value hash ecd75e32a2890035
+civilopedia: value hash 2baaa366469197a0
+civilopedia: value hash f399a90ef582f42a
+civilopedia: value hash 0e1bbadfac5e9b73
+civilopedia: value hash 56c2d00d0c442e07
+civilopedia: value hash d203e600bb1ec49d
+civilopedia: value hash 287803929df798a1
+civilopedia: value hash 8b81d3a38783b7fd
+civilopedia: value hash fe1287277636c6e3
+civilopedia: value hash eaff79939c7c0190
+civilopedia: value hash ca4db350572f1b44
+civilopedia: value hash 379f234ea80f9788
+civilopedia: value hash b944417f2bbe5fbb
+civilopedia: value hash 16857ed599fdd4df
+civilopedia: value hash 5a68a4349c413a1e
+civilopedia: value hash f244e1f9cb7cdd6e
+civilopedia: value hash d2362cccf48e11d2
+civilopedia: value hash 9ec38a202014895c
+civilopedia: value hash 69d7b6dc4a38e0b3
+civilopedia: value hash 5a70e490a983d4f6
+civilopedia: value hash e90abd2b29010115
+civilopedia: value hash b9c841f3a850e581
+civilopedia: value hash e4e66320bc5618a1
+civilopedia: value hash b9b2523f1bacd6db
+civilopedia: value hash 869fa8725f3726be
+civilopedia: value hash 69db4d3337afe02a
+civilopedia: value hash 545590e2f620922c
+civilopedia: value hash 082b0edc2895654c
+civilopedia: value hash 480f136354481099
+civilopedia: value hash ea81dc07fd498a28
+civilopedia: value hash ed181b9fad0be6e4
+civilopedia: value hash d85a6d12f42411dd
+civilopedia: value hash 5d1d52bfba17e2e6
+civilopedia: value hash 630c7d2c06fec2fb
+civilopedia: value hash e2e6cd74a2814637
+civilopedia: value hash ee860d7ecf8e7188
+civilopedia: value hash 598277a456f596e6
+civilopedia: value hash e514e60ec74f398e
+civilopedia: value hash dbce09967f9422ab
+civilopedia: value hash a703e4633cb3f9da
+civilopedia: value hash 71f6f845b17a393f
+civilopedia: value hash cd94a122868933db
+civilopedia: value hash 9b66a65d84704b26
+civilopedia: value hash b7845a19c4599c26
+civilopedia: value hash 7e38c233da6ab66d
+civilopedia: value hash b664c6a73dad162a
+civilopedia: value hash f8a72e4f27198491
+civilopedia: value hash 3aba295d244411ab
+civilopedia: value hash 6588c87f2f0b3c2c
+civilopedia: value hash 9393e442fffb5fc7
+civilopedia: value hash 4cdd587bdaaa0295
+civilopedia: value hash 808991ca890770eb
+civilopedia: value hash 8b67ff0541bc761b
+civilopedia: value hash 9e620df269c71c5d
+civilopedia: value hash 5cbfe8130c9fb3f4
+civilopedia: value hash 2fa878f264d89df7
+civilopedia: value hash d6bd4b21fa38ac84
+civilopedia: value hash dbe353a98189c433
+civilopedia: value hash bac7f4bf13ba7cac
+civilopedia: value hash 81ed0a3c4c4a0062
+civilopedia: value hash 1295829f1e81e10c
+civilopedia: value hash cd409fab3b20d421
+civilopedia: value hash 6f4f5f3742636d2a
+civilopedia: value hash ebb80653280bae39
+civilopedia: value hash 88203c69339ea0c6
+civilopedia: value hash 7ac15f68110e95d9
+civilopedia: value hash abba80906f2d0b65
+civilopedia: value hash 8f7842d415abb3af
+civilopedia: value hash a8c85e61fb302c67
+civilopedia: value hash c2638548e5693bd9
+civilopedia: value hash 8da2d98ef13a0d4b
+civilopedia: value hash 84382a760a32a12c
+civilopedia: value hash b6c7c40fc2e9ff2e
+civilopedia: value hash b86bec54966bfd5e
+civilopedia: value hash 99d2f264e71ce6f5
+civilopedia: value hash 3de2356305ac9954
+civilopedia: value hash ef97977db91264ff
+civilopedia: value hash 11701c0ad022198f
+civilopedia: value hash 93d0f036abce63a5
+civilopedia: value hash c9bd56171a06da3c
+civilopedia: value hash 40bdb70e61d3df99
+civilopedia: value hash 6f76365ce6f8d45d
+civilopedia: value hash 6e70b001cb2a0302
+civilopedia: value hash 78c5e07fa369fa44
+civilopedia: value hash ae74e2f2bcb5ffd3
+civilopedia: value hash 90de8e2b2d56887b
+civilopedia: value hash 1646b1347b35c0c8
+civilopedia: value hash f05b9907b1abadc4
+civilopedia: value hash 399f750eb3d8f904
+civilopedia: value hash 011ab1af3f370e60
+civilopedia: value hash 23450d92deb856e2
+civilopedia: value hash a810b3b4d6b252ed
+civilopedia: value hash 180f63b40e9183e8
+civilopedia: value hash d300d95b8ed881db
+civilopedia: value hash 95089912ad6498a0
+civilopedia: value hash b793e37ef48af04a
+civilopedia: value hash 648dd4a4e2f8ff87
+civilopedia: value hash eed8972e4d4b236c
+civilopedia: value hash 0e931719e0ba2dfb
+civilopedia: value hash 5207af502b3f3b81
+civilopedia: value hash e61e64068b30ab4f
+civilopedia: value hash 86fd51b07be99cca
+civilopedia: value hash 3c3c3b3e438995cf
+civilopedia: value hash e848908be830f5d3
+civilopedia: value hash cb81ef72069cbc83
+civilopedia: value hash a0295f1acfad76d9
+civilopedia: value hash ddbc119099dd0b4c
+civilopedia: value hash 5dd823b1f9e8d22a
+civilopedia: value hash eae8e2dec7c52ae5
+civilopedia: value hash 26cecdaf2c94b857
+civilopedia: value hash a4d03df2a18610ed
+civilopedia: value hash d536cc5b0e5d1bc4
+civilopedia: value hash f0b48ed9b0e28d3d
+civilopedia: value hash ded8110a7b969f1a
+civilopedia: value hash f746ae98afa9baf4
+civilopedia: value hash e48c9fb4d0e1f191
+civilopedia: value hash 12456776fb9dcfef
+civilopedia: value hash 8570ca444831542a
+civilopedia: value hash d50c3f6e0057edde
+civilopedia: value hash 494528d8ca0d216e
+civilopedia: value hash 1d9cdfc2c505af4d
+civilopedia: value hash fffef95c46014ca9
+civilopedia: value hash 3f66be25be7b40d3
+civilopedia: value hash 5987345ac230c77d
+civilopedia: value hash c08864d5fbc8ebe0
+civilopedia: value hash dc34f8ee1db011fb
+civilopedia: value hash 6c436f281ec9c037
+civilopedia: value hash ffcf1e5ef33188e9
+civilopedia: value hash c8dde0bb07873d8d
+civilopedia: value hash 5b319a2ae662bf0d
+civilopedia: value hash f22e3dc9edb662f3
+civilopedia: value hash f5b29afb3eb65670
+civilopedia: value hash a6e8a8396b016ebc
+civilopedia: value hash 1088498e50cf6d55
+civilopedia: value hash bae072a3023aae7a
+civilopedia: value hash 5ff10b5e1b70f88b
+civilopedia: value hash 20774389649c372d
+civilopedia: value hash efd955e252fd653e
+civilopedia: value hash 2d069b6a4cf44041
+civilopedia: value hash 534a220bdc37a4aa
+civilopedia: value hash 570bb81b0ce2f1ac
+civilopedia: value hash af79d0243b07d316
+civilopedia: value hash 1e50dcbe2211ce6d
+civilopedia: value hash 3472e1b87e827d66
+civilopedia: value hash 7caf72ef1a4e0a0d
+civilopedia: value hash 8522f4356305437e
+civilopedia: value hash 9c7a8a61e88fb0bf
+civilopedia: value hash e56e08e0b6babdeb
+civilopedia: value hash 20efc7fe449aac83
+civilopedia: value hash 8d3d7447c2df62cd
+civilopedia: value hash 8e5bc97420a329b0
+civilopedia: value hash 50f1058ac55780da
+civilopedia: value hash 01e3bca128aa80c1
+civilopedia: value hash 01a63c89cd1ab370
+civilopedia: value hash 9bef77aa3b295326
+civilopedia: value hash 0419e3dd94c00106
+civilopedia: value hash a34312f49cea2ca2
+civilopedia: value hash 53de23bdfed904d2
+civilopedia: value hash 3db1a1e65f34c5a0
+civilopedia: value hash 8d149215397b9c4c
+civilopedia: value hash b48105131efbc4c8
+civilopedia: value hash 2c3196d49ad5b5ce
+civilopedia: value hash 058c720abf72af2d
+civilopedia: value hash 2aeb0f66f3f53b55
+civilopedia: value hash d1be6f2ed97d9f92
+civilopedia: value hash 8d8e3eeb88bfd15a
+civilopedia: value hash 435cf91afc6d2379
+civilopedia: value hash 94d9d52c1ea7687c
+civilopedia: value hash 112ae945f143017c
+civilopedia: value hash b2e057a70829c314
+civilopedia: value hash c2890cf3b0b82cee
+civilopedia: value hash c50536e933855e22
+civilopedia: value hash 4809ea6abfa2335f
+civilopedia: value hash d920c20ace7279b9
+civilopedia: value hash 05600e900a4ffa43
+civilopedia: value hash b021bba01282cedd
+civilopedia: value hash ad1ed4841033bc8d
+civilopedia: value hash 3a3327dcd3252d45
+civilopedia: value hash ce2c3a281b2260ee
+civilopedia: value hash 923eeeba6d29cebf
+civilopedia: value hash c5805895f1f4cb81
+civilopedia: value hash be611f61c8fda387
+civilopedia: value hash d81b6b14bcf776eb
+civilopedia: value hash dc2747cc04a715e1
+civilopedia: value hash 6e9004186bcabeaa
+civilopedia: value hash 849dd878e1937e0a
+civilopedia: value hash ce9685f3caca71fb
+civilopedia: value hash db46654f163f9652
+civilopedia: value hash a9b915de23d58ab1
+civilopedia: value hash 1a263c8080b52400
+civilopedia: value hash 84685c2c63ba0c55
+civilopedia: value hash d92475cc02326dff
+civilopedia: value hash 18ea57e62a5c10dc
+civilopedia: value hash 052328449c6e094b
+civilopedia: value hash b7185716ee32a6e7
+civilopedia: value hash 3b9e760f8b0d8729
+civilopedia: value hash d63a7a7d975aa278
+civilopedia: value hash 9c329076393c4f88
+civilopedia: value hash 254f7a37ca06fdbe
+civilopedia: value hash fd1e37ba299da796
+civilopedia: value hash daca9ab0cc8bcb36
+civilopedia: value hash 3cd68b4354f2cd5e
+civilopedia: value hash 23ca01fa3d7de6f6
+civilopedia: value hash bc03f341c7c7eb85
+civilopedia: value hash 50145895b422acf2
+civilopedia: value hash 11ddfc9aa1d2fc39
+civilopedia: value hash 28d818a2df176006
+civilopedia: value hash 83f0309d65a40e4c
+civilopedia: value hash dc8e40422d2526b1
+civilopedia: value hash 68b48801a993f5cb
+civilopedia: value hash f743e29445568219
+civilopedia: value hash 9b9d02bf2fa3c143
+civilopedia: value hash f333a8e2182f7b70
+civilopedia: value hash 8f5798165dd19754
+civilopedia: value hash 075631c7660a87fa
+civilopedia: value hash 913b70c0da3401e2
+civilopedia: value hash 394f6c71d7501274
+civilopedia: value hash 935b3f00a0bbefee
+civilopedia: value hash 3c9ac4d354e62495
+civilopedia: value hash a2069b04e60ec60d
+civilopedia: value hash c86d63d77442c877
+civilopedia: value hash d778dbf96303d9a9
+civilopedia: value hash fd9a4d6464428aec
+civilopedia: value hash 4e7d3ccae587a227
+civilopedia: value hash 64a5cf70c38aa061
+civilopedia: value hash fb80464e159ed147
+civilopedia: value hash 18549de3d26f4c4d
+civilopedia: value hash 121e3caba4cf5d5c
+civilopedia: value hash 715eb5f61a362899
+civilopedia: value hash 37d6bedcba2608ae
+civilopedia: value hash 4f9a19534d8880bc
+civilopedia: value hash b729f1268136e280
+civilopedia: value hash c1af9aed39c9d0bb
+civilopedia: value hash b3da502b56638a7c
+civilopedia: value hash 22f36a9335dbcf91
+civilopedia: value hash bd96836f11f3170f
+civilopedia: value hash 853234d7ca8d4266
+civilopedia: value hash d865b8dff9590e5d
+civilopedia: value hash 9578be40db270903
+civilopedia: value hash e5f2b6a39eea0660
+civilopedia: value hash fadea7df18624501
+civilopedia: value hash bfcbec290502012b
+civilopedia: value hash 0fb4aafca6e97e53
+civilopedia: value hash 8bdeb822ba50b0fe
+civilopedia: value hash 38fcb376006933ab
+civilopedia: value hash 865c3cad78f73e66
+civilopedia: value hash 0304e9e85a4ca9e9
+civilopedia: value hash ad5417912b4415fa
+civilopedia: value hash d5f2f06562d41fcc
+civilopedia: value hash 29f973cc4a594783
+civilopedia: value hash 453ed5eef7fe342b
+civilopedia: value hash e2712b603e2fa4f3
+civilopedia: value hash e16f3d74cdb79b8a
+civilopedia: value hash e53e3a3c40e566c3
+civilopedia: value hash 29e0c9d115c25b01
+civilopedia: value hash 33d721aa23b97bdf
+civilopedia: value hash 6ccc7c028bb4f3f1
+civilopedia: value hash d427e056a712a813
+civilopedia: value hash 4b95b6a0635dc4ca
+civilopedia: value hash 4a7fcb8d6d3e00a6
+civilopedia: value hash 8ba09fba64516129
+civilopedia: value hash 5f8eb6d2f175dee6
+civilopedia: value hash 171b2071fee3abad
+civilopedia: value hash 5cccf4fb5b1916e7
+civilopedia: value hash fee188d07e5685b3
+civilopedia: value hash d22240048c047924
+civilopedia: value hash dc83f177c0f0d906
+civilopedia: value hash eaecd1818612effb
+civilopedia: value hash 41dc27c963239f13
+civilopedia: value hash b8bd79d74bb52661
+civilopedia: value hash c3ffffa6c231d5ff
+civilopedia: value hash 124e3fbbb724ba28
+civilopedia: value hash 881a345f426ece44
+civilopedia: value hash b92e9077c081aad5
+civilopedia: value hash d620dff95e7f9d22
+civilopedia: value hash d80c0e9ef09e5c4f
+civilopedia: value hash 2de1562aef169a3b
+civilopedia: value hash 3f8a57ff88bfc49b
+civilopedia: value hash d0c7383fafcc3356
+civilopedia: value hash 46a5403176d78e2f
+civilopedia: value hash 8d11ef5950b4c11f
+civilopedia: value hash babcf4a1e1cb2ef8
+civilopedia: value hash 1521e71dec5d8964
+civilopedia: value hash 34034f5108d96ecd
+civilopedia: value hash 62c5290850a3e003
+civilopedia: value hash 1352290a8bfc52a3
+civilopedia: value hash ecffa4795b2f1965
+civilopedia: value hash 8e1d72696630bd15
+civilopedia: value hash 36cc40c5c6f47643
+civilopedia: value hash 6e09a8a1276ae8ee
+civilopedia: value hash 0070da6a6ec5c69e
+civilopedia: value hash b89788246cf5dfcd
+civilopedia: value hash f6a2cf62f036450a
+civilopedia: value hash a4ba96dd5c8610f6
+civilopedia: value hash b84798dfab40329c
+civilopedia: value hash b6dc75c3e9206cd9
+civilopedia: value hash c096e36fbc44e1e3
+civilopedia: value hash 98b68b5400beb5a2
+civilopedia: value hash 2211634b1f92a001
+civilopedia: value hash 7059d5a530956363
+civilopedia: value hash e76cc8f890ec6f8c
+civilopedia: value hash c62965c806722fb3
+civilopedia: value hash 533b320a31cc1986
+civilopedia: value hash 486a001b83973d5a
+civilopedia: value hash b4383d4be2d788f1
+civilopedia: value hash df0f36dacd5f5bc3
+civilopedia: value hash b8592ca5bc0e3c05
+civilopedia: value hash db1a1ba083e0714b
+civilopedia: value hash 9d358e4c17766b2d
+civilopedia: value hash 394fe6b70527d828
+civilopedia: value hash 5d952f09439883a9
+civilopedia: value hash 36e8735f60e49693
+civilopedia: value hash 8c63a040c51178a2
+civilopedia: value hash fbb7de3c1502a8dd
+civilopedia: value hash a970f643c9b41e80
+civilopedia: value hash 2bd1a757fc45d614
+civilopedia: value hash 553da48fb8341c55
+civilopedia: value hash 843f5054d36f8040
+civilopedia: value hash cdc851e9d631cefc
+civilopedia: value hash f90f2214cf6aeacd
+civilopedia: value hash 9be9f3edd96fd5e5
+civilopedia: value hash 194d47cceb069af8
+civilopedia: value hash 4ebc9c3455918b38
+civilopedia: value hash baca9d294f59969f
+civilopedia: value hash 28f492a247c1e22e
+civilopedia: value hash 6d29dffd499862f7
+civilopedia: value hash d6d3fe3ecfd4c7e6
+civilopedia: value hash e1b1b6b68fe1f2e6
+civilopedia: value hash 9cf49425007007d6
+civilopedia: value hash 7740fd5fb699002e
+civilopedia: value hash 16dfe1b858d52f11
+civilopedia: value hash a299bf5935262d3f
+civilopedia: value hash dd322f2661212804
+civilopedia: value hash 717ea363b5178803
+civilopedia: value hash c56070cdf6ffa106
+civilopedia: value hash b1db1a75361306dd
+civilopedia: value hash 795306c2ba4d965e
+civilopedia: value hash b07485c1e5c0694d
+civilopedia: value hash 057a6df4996777a6
+civilopedia: value hash e4bbcba573faa956
+civilopedia: value hash 3f5406f3cc585203
+civilopedia: value hash 2678e19193195e53
+civilopedia: value hash 92b0199d8acc7abd
+civilopedia: value hash 8c56a1a1ed1f67a5
+civilopedia: value hash 5b3e01d5f4fb5464
+civilopedia: value hash 43d5e222e5e59bae
+civilopedia: value hash 226508c613fc8e00
+civilopedia: value hash fdb199422b4c606f
+civilopedia: value hash d2f25e256103dc5b
+civilopedia: value hash 310f80874f88b485
+civilopedia: value hash 62c1ccc14ceeb354
+civilopedia: value hash f08935e36a6a27ed
+civilopedia: value hash 684ee4c419e536bb
+civilopedia: value hash 56ae4bb012eff3c6
+civilopedia: value hash b92f84a89e503e86
+civilopedia: value hash 844eac07e5812f5e
+civilopedia: value hash 2db5266d51dd7606
+civilopedia: value hash f1b7141f907411bb
+civilopedia: value hash 6566efe3e3391a75
+civilopedia: value hash e9d9cb5b5613f961
+civilopedia: value hash d9ade186751de269
+civilopedia: value hash c4deeeddbd3c924c
+civilopedia: value hash 0383fd8a7030ef0e
+civilopedia: value hash 25bdadfe430cb5a7
+civilopedia: value hash dcec13f5eb82db00
+civilopedia: value hash 6b4cf5c5fea40a51
+civilopedia: value hash 306942c1c2c0c0fe
+civilopedia: value hash ae1d1f777ea524ec
+civilopedia: value hash cbcb63e988ffc394
+civilopedia: value hash 2456355edcd359f6
+civilopedia: value hash 71d237eeb506be23
+civilopedia: value hash 12f1dbe087421c88
+civilopedia: value hash 2e88e0deada8fa9b
+civilopedia: value hash af6be6bb2f04f088
+civilopedia: value hash 8c91504badb4acd4
+civilopedia: value hash 435b6dee117155ea
+civilopedia: value hash 2e03505a164a6cec
+civilopedia: value hash b9cc7cc6f1e1829f
+civilopedia: value hash 8c458b758547bf40
+civilopedia: value hash 248318799df6b425
+civilopedia: value hash 94c9ce66fc7af4f9
+civilopedia: value hash eca4f2b41daa641c
+civilopedia: value hash 3954d36b61bb144d
+civilopedia: value hash ca5c0ec68dd64ec1
+civilopedia: value hash 370917a676385ea5
+civilopedia: value hash c02c6902f0ce80f0
+civilopedia: value hash b70bb025ae11ca8e
+civilopedia: value hash 5df9898b33587c03
+civilopedia: value hash 4a5acd8c6d246306
+civilopedia: value hash 1c7582b168e91284
+civilopedia: value hash 8f9a39ad856e8d94
+civilopedia: value hash 5ca4125852f486a2
+civilopedia: value hash 4013dcde755e4fbd
+civilopedia: value hash 29d9c0698ebb04af
+civilopedia: value hash abb71253a58cdf32
+civilopedia: value hash bb288e8704ad63be
+civilopedia: value hash b7d461a54e0f382c
+civilopedia: value hash ba4d607542ff3b84
+civilopedia: value hash 9cb88181226c06c9
+civilopedia: value hash 4b4d4a995ffef263
+civilopedia: value hash 19d48bb5f67a4a85
+civilopedia: value hash 1545f07cb9784056
+civilopedia: value hash 7ed56cff4f7e91f1
+civilopedia: value hash 6299e5b317726efc
+civilopedia: value hash 0d6476c2971fb8cc
+civilopedia: value hash 284bb57ed2a38e94
+civilopedia: value hash 2d8ff68070d48d6f
+civilopedia: value hash 733f31472499837c
+civilopedia: value hash c08668712f9ef36a
+civilopedia: value hash 2b2a08d642fcccd1
+civilopedia: value hash 591faaae85831814
+civilopedia: value hash 6b78f44de50e08ee
+civilopedia: value hash fcbcf5748b8b04b1
+civilopedia: value hash 248653608491ffa2
+civilopedia: value hash 6dce86679ed4cf42
+civilopedia: value hash 01bd2ddb67efb560
+civilopedia: value hash 8a175b74cfbea150
+civilopedia: value hash bc15ac6c7faae261
+civilopedia: value hash 0b59be73fa46a14e
+civilopedia: value hash dec63cb7f303ed67
+civilopedia: value hash 6c59f50b7b9ce50b
+civilopedia: value hash 8109cc483fbff567
+civilopedia: value hash ab900f978e638f7a
+civilopedia: value hash 673b53d36052aa14
+civilopedia: value hash 04bd5a267b53feaa
+civilopedia: value hash a1f9a28df655ade6
+civilopedia: value hash 2bab6b26f9aa81ba
+civilopedia: value hash e12e9bf8da935ecb
+civilopedia: value hash ffcf1559a1f09f94
+civilopedia: value hash 14345e048443dbfb
+civilopedia: value hash 6e377290d2386d11
+civilopedia: value hash f0f168d847150034
+civilopedia: value hash 75166780fd29ad6c
+civilopedia: value hash a4d3bca03ed36e67
+civilopedia: value hash 16bb779c1690bcaa
+civilopedia: value hash 955926681f4f1914
+civilopedia: value hash db1f2f24d9894c5a
+civilopedia: value hash acc7cfbed4d211ae
+civilopedia: value hash cb91731370f2fd7e
+civilopedia: value hash 6475ca8f6917b93b
+civilopedia: value hash af762c6d5897044d
+civilopedia: value hash 1b7fbad044ca509f
+civilopedia: value hash aab8b27de1ea3245
+civilopedia: value hash 4e2642549e203fad
+civilopedia: value hash f0767db4a0a39d1b
+civilopedia: value hash 2e677a45f19055e3
+civilopedia: value hash 74b0c31c7a6092c5
+civilopedia: value hash b9b6f68181e021fa
+civilopedia: value hash a2b221a635def86c
+civilopedia: value hash aac6dac5ef761413
+civilopedia: value hash 6b35b772932fd831
+civilopedia: value hash 06e6784b422ceca8
+civilopedia: value hash a78b016aa5f6295d
+civilopedia: value hash f9d2cc7e72464b74
+civilopedia: value hash d7f1151c1b991ff2
+civilopedia: value hash 36df39f336892599
+civilopedia: value hash aa31db8925f57d82
+civilopedia: value hash 8d5a5cf5bd169c50
+civilopedia: value hash b97ba2e2628ab03f
+civilopedia: value hash c862dbc01142f930
+civilopedia: value hash db846a31bbaa243a
+civilopedia: value hash dc66a70ffc3181a4
+civilopedia: value hash 402a616e5ff69d4f
+civilopedia: value hash ccbb267057173115
+civilopedia: value hash e7a0c0c3129a1aba
+civilopedia: value hash 1f1758876351f180
+civilopedia: value hash cdeb801349602572
+civilopedia: value hash 7bee836fbfd722dc
+civilopedia: value hash 184e85d14d57fe59
+civilopedia: value hash c7702f9dae72c5d0
+civilopedia: value hash 5f21ced802ff5fb4
+civilopedia: value hash da3bc280467b0ec1
+civilopedia: value hash 6ad326bc4b278fb1
+civilopedia: value hash b00b945ed165b4bb
+civilopedia: value hash 65912b9dcfd7d9f5
+civilopedia: value hash 82165bce111148ca
+civilopedia: value hash fd1fd576b774f48e
+civilopedia: value hash 94a2ccd53e34efca
+civilopedia: value hash 27005da9b70a3d4b
+civilopedia: value hash aefd0995c7dd761a
+civilopedia: value hash d63aa54f6caddc4c
+civilopedia: value hash 44d5593145541f0d
+civilopedia: value hash 15decd76ad58787a
+civilopedia: value hash 3551882d565ccd01
+civilopedia: value hash ce756e4b24ca863a
+civilopedia: value hash 14673b87339fe550
+civilopedia: value hash 048d2a0a517ae789
+civilopedia: value hash 422eacb8769a4b74
+civilopedia: value hash 0bb40099e6a20b12
+civilopedia: value hash 218cad37a3ad5cab
+civilopedia: value hash d3fbd01c95c4545b
+civilopedia: value hash f136e6eb084596c4
+civilopedia: value hash 57f5aaa6ebc2323a
+civilopedia: value hash a8b35d7741b0930a
+civilopedia: value hash 820352470c520da6
+civilopedia: value hash f4019c5512a16fe5
+civilopedia: value hash ccc0040e129ebfdf
+civilopedia: value hash 843dcedce87376cb
+civilopedia: value hash fb35a8b36f74a225
+civilopedia: value hash f657bbbfac9e0cdf
+civilopedia: value hash 450625e640d16805
+civilopedia: value hash 30ca8e6a0e44acf0
+civilopedia: value hash a768eaa1996be9db
+civilopedia: value hash 0698a230dc273f4b
+civilopedia: value hash f9726e33dc9fe5d5
+civilopedia: value hash d25765be0772c60c
+civilopedia: value hash 5e98ef41cab3cd2a
+civilopedia: value hash 71b46bbbebd37962
+civilopedia: value hash 0675b922b48127d6
+civilopedia: value hash 1f9dc334c4265906
+civilopedia: value hash 42fd646c3e5131a5
+civilopedia: value hash b475c4f879d7e284
+civilopedia: value hash ba75be0e9974cadc
+civilopedia: value hash 7878114f42d0b222
+civilopedia: value hash daf7ab0e0a94954c
+civilopedia: value hash ed55ded17bf46131
+civilopedia: value hash 0f7ccfa110aace31
+civilopedia: value hash d6882c22650346fe
+civilopedia: value hash 0a4037966382d6d5
+civilopedia: value hash 236b9ff65a2d1a2d
+civilopedia: value hash 9e4db805ce778efa
+civilopedia: value hash 7bb1ad1dc4a62dbe
+civilopedia: value hash 35bed8be8176cb84
+civilopedia: value hash 0e5446ecde91cad1
+civilopedia: value hash bdcba9fc79584415
+civilopedia: value hash 7538bdcce8cb758b
+civilopedia: value hash 369d18634b6deb3e
+civilopedia: value hash ded9388a1836541a
+civilopedia: value hash 090e4fca657acc14
+civilopedia: value hash e05a958c549b836b
+civilopedia: value hash 559e2fa4a3b5893c
+civilopedia: value hash 286a614625e9adb9
+civilopedia: value hash 675a8d5317a2791f
+civilopedia: value hash 2d93470494a11ac9
+civilopedia: value hash 6bcad80910344e49
+civilopedia: value hash 40c711bcc3f09bca
+civilopedia: value hash ec9bb7de43d0a8ff
+civilopedia: value hash bb31e4c150b9572d
+civilopedia: value hash 7f2623f83c0bb7fc
+civilopedia: value hash 426ec1c6a0ffb9fb
+civilopedia: value hash 6139a1f76e46c11a
+civilopedia: value hash 8be673cf95d24fdb
+civilopedia: value hash 33d2b120cb599fc4
+civilopedia: value hash 4cd2ebf4269c9cda
+civilopedia: value hash 2af44f45e4d51e43
+civilopedia: value hash f132663e2141df1c
+civilopedia: value hash 958b85c20adc14bd
+civilopedia: value hash 9e1b404c44e86d4a
+civilopedia: value hash 2f43c3ae7a763c12
+civilopedia: value hash ffe3f1c8c0163043
+civilopedia: value hash f7829d1f6f90165f
+civilopedia: value hash e82e1a4022a9336c
+civilopedia: value hash d8f63be80a211324
+civilopedia: value hash 0dc4439836eb7339
+civilopedia: value hash 244bb6d60dede7ac
+civilopedia: value hash a5168a06ce632e26
+civilopedia: value hash 5e834bc3ac3aa7ad
+civilopedia: value hash 61fce8c87f1dcbd7
+civilopedia: value hash bb906ee55f9a2403
+civilopedia: value hash 3adfcc9eab200f1d
+civilopedia: value hash 55ba9d0b23dc41fb
+civilopedia: value hash 1f7a030ff2535f71
+civilopedia: value hash ef434d61c6d8a392
+civilopedia: value hash 56b74126f10651cd
+civilopedia: value hash b29cb8a203fa3b07
+civilopedia: value hash a3bc7dd026d45ac8
+civilopedia: value hash 97f7c13defc6dab4
+civilopedia: value hash 29807e56b7782c55
+civilopedia: value hash f7a99c667d253c4d
+civilopedia: value hash cc92082f79f2904b
+civilopedia: value hash 3326994853f96f7d
+civilopedia: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp scenariopedia key d123ed48c82918eb010599def9f751e54747609d6db60dcb09f5836fcdcaf119
+scenariopedia: value hash fade722b15251198
+scenariopedia: value hash a5423e88e19ec903
+scenariopedia: value hash f05a10ae45016e43
+scenariopedia: value hash a5db71a038a9581f
+scenariopedia: value hash af0629dd2dc35364
+scenariopedia: value hash 0eaa7bda0d0ff448
+scenariopedia: value hash c3b9096d51fd49e7
+scenariopedia: value hash 4a8327fc5b631e91
+scenariopedia: value hash 77999a2b61e976ad
+scenariopedia: value hash 3413bdad671b864c
+scenariopedia: value hash da193d0cbae61072
+scenariopedia: value hash 0ae495d622bcc33a
+scenariopedia: value hash 96d0cb89582fcb82
+scenariopedia: value hash c0a3b0d13d8c3374
+scenariopedia: value hash 6be3a7fe8b3c0969
+scenariopedia: value hash d5839032ea6dd6aa
+scenariopedia: value hash 3ad85e1bda9171d3
+scenariopedia: value hash fd9a83957f07f54b
+scenariopedia: value hash f22304349534114a
+scenariopedia: value hash af884325829ebe3f
+scenariopedia: value hash 1b62ea02f551123f
+scenariopedia: value hash fff0f0407e124567
+scenariopedia: value hash e56bac3dcb9459db
+scenariopedia: value hash 5592f30625d8748a
+scenariopedia: value hash 1e8e8221132d71f5
+scenariopedia: value hash 6d265b4554305061
+scenariopedia: value hash f7216c4c379e4b4a
+scenariopedia: value hash f25b8479e9ac76ef
+scenariopedia: value hash e26db18257ce0e02
+scenariopedia: value hash bf2062b1a3d6501f
+scenariopedia: value hash 9cdf6505d299fb9e
+scenariopedia: value hash 138087938fd7920a
+scenariopedia: value hash 17bded9114761a9d
+scenariopedia: value hash eb040242e700427e
+scenariopedia: value hash ba2c42a1c0a30832
+scenariopedia: value hash 2acbd6da512beb04
+scenariopedia: value hash 17464a51e356154c
+scenariopedia: value hash bfbc01a75d9c500e
+scenariopedia: value hash 0f98aba68e5eac15
+scenariopedia: value hash 7f42378877403d27
+scenariopedia: value hash 1708a95b06cd8110
+scenariopedia: value hash 5579689f30c5ccf5
+scenariopedia: value hash 77e1fc6a84a50907
+scenariopedia: value hash 6b669d59d87bbb7a
+scenariopedia: value hash 3f40b7379f9b06cb
+scenariopedia: value hash 1627ae15b05bce17
+scenariopedia: value hash 4d9bf4665ec8af77
+scenariopedia: value hash ab0469b74741652f
+scenariopedia: value hash b4b946a4a8eb41a6
+scenariopedia: value hash cbae110063355af3
+scenariopedia: value hash e9ed4ce2b8baffd7
+scenariopedia: value hash 4e1c0dc1d2c44bca
+scenariopedia: value hash e3c7de0a2e0d1417
+scenariopedia: value hash be89570906e645c1
+scenariopedia: value hash 88166243b78d52fe
+scenariopedia: value hash ebecf0a41f316aa6
+scenariopedia: value hash f29f07317e2456cf
+scenariopedia: value hash d8432793775abc38
+scenariopedia: value hash 2b7e71b3e76e4457
+scenariopedia: value hash d267163952f6bc80
+scenariopedia: value hash b8919748cbc86da1
+scenariopedia: value hash 2c6b882a8d7ac99e
+scenariopedia: value hash 0d3158dba4d6c15b
+scenariopedia: value hash 8ec6da50ad606e85
+scenariopedia: value hash cadcfb682b9087f7
+scenariopedia: value hash 2eb4c8832d42f5dd
+scenariopedia: value hash c018bd51856abd72
+scenariopedia: value hash a9739e0458112dab
+scenariopedia: value hash c17579c9bb961f78
+scenariopedia: value hash 7ec7a9db5aece87e
+scenariopedia: value hash aa2aeefff6c1b9ca
+scenariopedia: value hash bdf3335e2ac2e109
+scenariopedia: value hash c999c9e6c6116357
+scenariopedia: value hash b1ccfcb61e9449cd
+scenariopedia: value hash 64a73327563df7e9
+scenariopedia: value hash 5cb484bf296897b6
+scenariopedia: value hash 10265351e00a8cd1
+scenariopedia: value hash 68c9b8ab20c7d211
+scenariopedia: value hash 181167c721d47109
+scenariopedia: value hash a969dea566be436b
+scenariopedia: value hash fa78b4302a9dce05
+scenariopedia: value hash 43c729f09fd06829
+scenariopedia: value hash 7845fba1a2f0cacf
+scenariopedia: value hash 8964008d65036a7f
+scenariopedia: value hash afea51777a5bcf84
+scenariopedia: value hash 2b2be110878af992
+scenariopedia: value hash 72b079a0254d28d8
+scenariopedia: value hash 3ed92b64fa571f0d
+scenariopedia: value hash 26834e300dfe6b35
+scenariopedia: value hash 9a6ac1412c871023
+scenariopedia: value hash 6722cb6a530e66ad
+scenariopedia: value hash a9865987e83b288f
+scenariopedia: value hash 58049be8276f77c1
+scenariopedia: value hash 7b1415676dfc0fd7
+scenariopedia: value hash 733c7685b30c4631
+scenariopedia: value hash 3f746151fd5cd5ed
+scenariopedia: value hash c20dd5c7f020fc3e
+scenariopedia: value hash 10b9aa91084593fb
+scenariopedia: value hash d4a050bc0c81b736
+scenariopedia: value hash dfb6a2cba91931bc
+scenariopedia: value hash 623e46aa3f6aa9a9
+scenariopedia: value hash 3d32a13ebea5a248
+scenariopedia: value hash f9a6efbe12f49900
+scenariopedia: value hash d4cb623a71baffb5
+scenariopedia: value hash ff3b008e8796728d
+scenariopedia: value hash a24a8e93a3c96db2
+scenariopedia: value hash 6c35785f10eca833
+scenariopedia: value hash e0601f2b467f235d
+scenariopedia: value hash 2538b3344330a167
+scenariopedia: value hash 90f9f0d1e1814795
+scenariopedia: value hash ed8afbe2fbd8799f
+scenariopedia: value hash ee186c27b3ff9953
+scenariopedia: value hash fc3edc98c8b90130
+scenariopedia: value hash c85abcb94b3d08fb
+scenariopedia: value hash 1bc00e90c8539bac
+scenariopedia: value hash 6f7406503dc89c98
+scenariopedia: value hash 481ab6f644990dcb
+scenariopedia: value hash f992c8b02a286b77
+scenariopedia: value hash 8acdc56b1be36cb6
+scenariopedia: value hash 761fe7704d460c4b
+scenariopedia: value hash 761f89c849e28ddc
+scenariopedia: value hash 45206e9314e187c3
+scenariopedia: value hash 3b220a9c927676dc
+scenariopedia: value hash 35b6ef905c53c776
+scenariopedia: value hash 1899221de46a0046
+scenariopedia: value hash 0761a750d7dd11cd
+scenariopedia: value hash 389f41688ab2b491
+scenariopedia: value hash 97427f5d352cc52c
+scenariopedia: value hash 87426cc685d5e188
+scenariopedia: value hash a09c2216364e4410
+scenariopedia: value hash 88a763bf91050657
+scenariopedia: value hash f4834c2e1109f624
+scenariopedia: value hash 43d41b3f62324dec
+scenariopedia: value hash a13eeb07d149e7e3
+scenariopedia: value hash 143f31268018ad23
+scenariopedia: value hash 10d201df6451a776
+scenariopedia: value hash ffda5cd41f9a45f4
+scenariopedia: value hash 7be91582942a71b0
+scenariopedia: value hash 007031738d07d864
+scenariopedia: value hash 13c0043deb09b084
+scenariopedia: value hash 08ddedf6a275901f
+scenariopedia: value hash 0601bc9335ec5232
+scenariopedia: value hash 3213fcca49ae25d4
+scenariopedia: value hash 55caa97fa2106a01
+scenariopedia: value hash 3c8d599975c26bf0
+scenariopedia: value hash 957cc7a90064a9a3
+scenariopedia: value hash 7656baf3f033531d
+scenariopedia: value hash 9aba044ed1397d9a
+scenariopedia: value hash d0c8ec77f28ad1ef
+scenariopedia: value hash 4b953c1b6808026d
+scenariopedia: value hash fd6ff2b70fad0f28
+scenariopedia: value hash ad289c64ad137048
+scenariopedia: value hash 697025bc9b8ea0f8
+scenariopedia: value hash f689f02f2f94d01e
+scenariopedia: value hash deb77efedd8464b5
+scenariopedia: value hash 4b9dfb84cc72dd38
+scenariopedia: value hash 038e5c1bda4ab757
+scenariopedia: value hash 530b6d18ceab5688
+scenariopedia: value hash 809abed42ddbfb32
+scenariopedia: value hash 4b8b5f0b37936a68
+scenariopedia: value hash 77c555d8b3f0d24e
+scenariopedia: value hash 1dfd7f45e34c1523
+scenariopedia: value hash c864889e4a75ce2b
+scenariopedia: value hash 2907f2248beeb7e4
+scenariopedia: value hash 15c82cee852a9000
+scenariopedia: value hash 60afd37122614de7
+scenariopedia: value hash 59e23633c1fac64e
+scenariopedia: value hash 8ed3577e87a0d541
+scenariopedia: value hash 0d8e184b77947d39
+scenariopedia: value hash a9b6f457e3ed8ffb
+scenariopedia: value hash 9b21b8d6e83406e2
+scenariopedia: value hash 03db2bdd205881f1
+scenariopedia: value hash b33797c022b50a0d
+scenariopedia: value hash a93ce8d20a1c44c8
+scenariopedia: value hash 519922fcfe8bedbc
+scenariopedia: value hash 33e740f43353a6cf
+scenariopedia: value hash 194d5a66dddb768f
+scenariopedia: value hash 1cbc077cfd4af8ee
+scenariopedia: value hash df2169180d31b5c4
+scenariopedia: value hash 5629d3bed1d385aa
+scenariopedia: value hash 8512988004037829
+scenariopedia: value hash 20f4dbfffc99cac6
+scenariopedia: value hash 0e4f293e0a1c1c2b
+scenariopedia: value hash c406517ffbcceacd
+scenariopedia: value hash 19a349cdae4eefb4
+scenariopedia: value hash 32ddef495e3ade6a
+scenariopedia: value hash f2bbc950bd24db23
+scenariopedia: value hash 8f8522c3ebde472d
+scenariopedia: value hash 228e665ed241e1e7
+scenariopedia: value hash 70dca83176e505d4
+scenariopedia: value hash 0291e62755e22d4e
+scenariopedia: value hash a50b2221c146ec16
+scenariopedia: value hash e8f6fe00576d0810
+scenariopedia: value hash c8d705fd6d01f684
+scenariopedia: value hash 0dfa01601c9ce8e7
+scenariopedia: value hash 5aa683c36b4e2a20
+scenariopedia: value hash 5047e2ca605c1ab6
+scenariopedia: value hash bde63f0b55c4fc0a
+scenariopedia: value hash e36055ba7b6de690
+scenariopedia: value hash 210659b7eecf0258
+scenariopedia: value hash 55b660adc95dd640
+scenariopedia: value hash 47bf4eea96882d20
+scenariopedia: value hash 17251b8ab5d47cb8
+scenariopedia: value hash 90ee886d2e47da06
+scenariopedia: value hash e6cecf0337464922
+scenariopedia: value hash a5cd6e33bb216ec1
+scenariopedia: value hash 3db8c05d8dc9f52d
+scenariopedia: value hash 2cb2a23eaee922c7
+scenariopedia: value hash 7639dbd03daa610e
+scenariopedia: value hash 4bf5e766c724aab9
+scenariopedia: value hash 872311ed25f8a243
+scenariopedia: value hash c35c5f585ae49a52
+scenariopedia: value hash ecbd4ba5ec28541f
+scenariopedia: value hash a8ce55057ba74858
+scenariopedia: value hash 6b64d6d56cd7635b
+scenariopedia: value hash c9d56a832dc63461
+scenariopedia: value hash 11cf9e1161ca58c1
+scenariopedia: value hash 1b23b89c38d81c5d
+scenariopedia: value hash 174ddd11a443421b
+scenariopedia: value hash 0a88ed6b5bf02303
+scenariopedia: value hash d6d70438f83f3b34
+scenariopedia: value hash c18a2330dcb13bc1
+scenariopedia: value hash 9ef171a1cc10ff5d
+scenariopedia: value hash f4c93911538ccb1f
+scenariopedia: value hash 42647c1a9e511fd6
+scenariopedia: value hash 21535cf92eb42289
+scenariopedia: value hash 40f9cc8485dc6c08
+scenariopedia: value hash 982cd9f2c0d54a35
+scenariopedia: value hash 3c5f59e4fc2a99ea
+scenariopedia: value hash e693543fbc4d3c7b
+scenariopedia: value hash e03495fa1513b3d3
+scenariopedia: value hash 0398f8dd3c5d4dbd
+scenariopedia: value hash 81726d09ab17432a
+scenariopedia: value hash f0a037de8c866bbf
+scenariopedia: value hash 7638060c4b5a9147
+scenariopedia: value hash 0af6d8b1acd48c7c
+scenariopedia: value hash f5c37f719d8782af
+scenariopedia: value hash 69e9d181fff67044
+scenariopedia: value hash 9fc162a644d40a07
+scenariopedia: value hash 0e9ea0d37dabd22c
+scenariopedia: value hash e4b3def76a854216
+scenariopedia: value hash 82c3f1b0ae2b42f9
+scenariopedia: value hash f589da893404ad34
+scenariopedia: value hash 8302751fed6d7340
+scenariopedia: value hash 51ae8e7ba885ba93
+scenariopedia: value hash 538921e3ef0beb81
+scenariopedia: value hash 659aeec49c010c67
+scenariopedia: value hash 39e8a39389a23923
+scenariopedia: value hash d082aadec3442929
+scenariopedia: value hash 979a41459b5a0554
+scenariopedia: value hash d81b41417746acb3
+scenariopedia: value hash 46da37b148f3d08c
+scenariopedia: value hash b46df9e3874696f4
+scenariopedia: value hash d8b847047fcfb889
+scenariopedia: value hash b18fe095ae855414
+scenariopedia: value hash d69a21f2c3b8bf81
+scenariopedia: value hash eaf8d02b71600a2d
+scenariopedia: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp savedialog key 930317f01d7630a9eec2d2c9bdd007d2af1bfcbe35c90d702af691256b49b6e7
+savedialog: value hash c4a82f5eaeed3dac
+savedialog: value hash d53ef96cdfc6327f
+savedialog: value hash 9b728b5cde433897
+savedialog: value hash 42536ff84e3cd12d
+savedialog: save 129b086382f0ff89e503dac298ff89222afcb2c03f682f2c6e70201fb164566b Dialog.SAV
+savedialog: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp exit key a12a3b519d54891666e8b328ce808e08811592faf8ff4ddf189c0c0c5fa6ac72
+exit: value hash 50222fba29c9a10e
+exit: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp trade key a947c867f57c1d589cb1ad94e8ff7c1f03e2c69e082ecc1dfa42c2496298a92d
+trade: value hash 713ac9897fabe9a9
+trade: value hash 0186877d8faa8520
+trade: value hash fd46d5730770ba80
+trade: value hash 303f036ee469ff5f
+trade: value hash 344360d4c3a819d0
+trade: value hash 17fd11e8faca15f9
+trade: value hash 42dadf155446f80f
+trade: value hash 42dadf155446f80f
+trade: value hash e2907e6f1f1f8a21
+trade: value hash c2b68d39f4bdf273
+trade: value hash f2e1d679e2d6b035
+trade: value hash 8b53ed885992ac30
+trade: value hash 8b53ed885992ac30
+trade: value hash 5ef15071609fddf3
+trade: value hash cc5cc514e8edfba1
+trade: value hash cc5cc514e8edfba1
+trade: value hash e0b1b424437d8bc8
+trade: value hash 54a385636b24daf2
+trade: value hash e926cf91cad2ff07
+trade: value hash db29c91531c5ae23
+trade: value hash db29c91531c5ae23
+trade: value hash db29c91531c5ae23
+trade: value hash d25f37fff6073a8c
+trade: value hash a974487af9867fd8
+trade: value hash a974487af9867fd8
+trade: value hash d9f1848515b18f46
+trade: value hash ffa453a74550daea
+trade: value hash ffa453a74550daea
+trade: value hash ffa453a74550daea
+trade: value hash be52caa0ccf27a9c
+trade: value hash be52caa0ccf27a9c
+trade: value hash cb43d92ab8c810c0
+trade: value hash cb43d92ab8c810c0
+trade: value hash 668e4a435295f1fe
+trade: value hash 668e4a435295f1fe
+trade: value hash 53dd6f1d4b603198
+trade: value hash f618779937c13609
+trade: value hash fa40b49339ef02b2
+trade: value hash 3bc7ec50da32d99d
+trade: value hash 96995b8402e09550
+trade: value hash f8a0661110ec617f
+trade: value hash 1b6423b568ec453f
+trade: value hash eff7e31736215767
+trade: value hash 5d7e3319c57d6263
+trade: value hash 087bd8708a744bdf
+trade: value hash 0d7d4a05e2bb18e6
+trade: value hash 278627ce6fafc5bb
+trade: value hash 278627ce6fafc5bb
+trade: value hash 118e48f8cb6486a3
+trade: value hash 45eb8b84af4254b5
+trade: value hash 9e9cd47daa17f48f
+trade: value hash 9e9cd47daa17f48f
+trade: value hash cd73e8c53c20ebaf
+trade: value hash 3e889dd22ba9eb17
+trade: value hash 3e889dd22ba9eb17
+trade: value hash 01b26c8fcf406d69
+trade: value hash 01b26c8fcf406d69
+trade: value hash f56c95df2a49e2d5
+trade: value hash 67f5279be051defb
+trade: value hash 3ae30a83d35620e1
+trade: value hash 3ae30a83d35620e1
+trade: value hash c0409f0c9457145f
+trade: value hash 1cbdbfd0f26bdec3
+trade: value hash e162c3c0de4f80f0
+trade: value hash 99ca17f065c8dc48
+trade: value hash b96b61713bc7ac26
+trade: value hash 762e963557b189b9
+trade: value hash 762e963557b189b9
+trade: value hash 762e963557b189b9
+trade: value hash c28ac9aaac735d85
+trade: value hash 1b289ad21dfdd0d8
+trade: value hash 5e52495fd451ab82
+trade: value hash 5e52495fd451ab82
+trade: value hash 5e52495fd451ab82
+trade: value hash 2da34dea8276a7a5
+trade: value hash 9d750f804ad7280e
+trade: save b485027772b2e53e88f1b964134592ac7040dee43811f264cc430c4fb4efb7c4 Conquests Autosave 2051 AD.SAV
+trade: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp terms key 03d0e480fe6045cc24b880fa9f605e36f9b427bb3ec6781c0baf1350595591aa
+terms: value hash 1d7456a6e90f9fa1
+terms: value hash 978744f0ce971fd5
+terms: value hash eae09febb3872ef6
+terms: value hash eae09febb3872ef6
+terms: value hash eae09febb3872ef6
+terms: value hash eae09febb3872ef6
+terms: value hash f19a9e0e21b2758f
+terms: value hash eec3ba871366787e
+terms: value hash e23a7dda0a542996
+terms: value hash e9386d5ccfbea33f
+terms: value hash e9386d5ccfbea33f
+terms: value hash e9386d5ccfbea33f
+terms: value hash e9386d5ccfbea33f
+terms: value hash e9386d5ccfbea33f
+terms: value hash 99de29be08ceeaf3
+terms: value hash ca8c669e9b024dee
+terms: value hash 9a3857f6c2348fde
+terms: value hash d275a6c2b962cb62
+terms: value hash 387f3d26a8d0e635
+terms: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp labor key e6e9771a32f6cf7c0d36ca5c41fc510047c47d8bc4dedd6fc70a71d90724f060
+labor: value hash ed8c9c3631e64eff
+labor: value hash c0d68c5d856c9dc0
+labor: value hash 26cf5401b3dc3c59
+labor: value hash bf36246b8449ef9e
+labor: value hash fb74892cf6ad17e4
+labor: value hash 73e9814d88026122
+labor: value hash 73e9814d88026122
+labor: value hash 72da8756ed8c2ddf
+labor: value hash c64f19cfdf4a5cce
+labor: value hash c64f19cfdf4a5cce
+labor: value hash ecd75d9b87aed4ab
+labor: value hash ecd75d9b87aed4ab
+labor: value hash b4891a9dc74bc529
+labor: value hash 1c3fb16b645b647e
+labor: value hash 9c98f7d58daf3a98
+labor: value hash 9c98f7d58daf3a98
+labor: value hash 9c98f7d58daf3a98
+labor: value hash 10e308bfdda22698
+labor: value hash 10e308bfdda22698
+labor: value hash 3e61d9faa404632d
+labor: value hash a0229ec9c46979fe
+labor: value hash e48395da1e6cce7b
+labor: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp locked key 2a60c3c5fa97843846f2531392fd2468cb3c9232c4457652f3d3f7e50754b131
+locked: value hash 2c00f788bb2241da
+locked: value hash 7951a464d3d75c7a
+locked: value hash 168bd1d669224e8a
+locked: value hash 8686d13879ae8d5f
+locked: value hash 8686d13879ae8d5f
+locked: value hash fb1952b8f01b1866
+locked: value hash 3f8c362b9eec8e75
+locked: value hash 907a6a2ccda766d1
+locked: value hash a4ee675889556194
+locked: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp cityscreen key 221e1378f655d39859fbded5a5f2fe4e8ddab491432d93a22ae68421e76acf40
+cityscreen: value hash c4a82f5eaeed3dac
+cityscreen: value hash 78c5d2bd9b7a24ae
+cityscreen: value hash bb9d057f749301a6
+cityscreen: value hash eb50602588fa18c6
+cityscreen: value hash 79bfeb9471d59e90
+cityscreen: value hash f0b311ffd45c0df7
+cityscreen: value hash 4c9b092bf35820ab
+cityscreen: value hash 840d9b30d6c673ac
+cityscreen: value hash 651427737a3d608f
+cityscreen: value hash 2fc20c2108a6cc56
+cityscreen: value hash b0716d3c09ca9e9b
+cityscreen: value hash 5653469ded30466e
+cityscreen: value hash 2294664cf66a60a1
+cityscreen: value hash 57c3fd5994a437f6
+cityscreen: value hash 325b4f1e7fb3966c
+cityscreen: value hash ed8b39f175827c83
+cityscreen: value hash 6d678bd1ebdec15d
+cityscreen: value hash 62068154f50ff357
+cityscreen: value hash add0ee87ceeaf8d2
+cityscreen: value hash f88b3fd17bab8e4d
+cityscreen: value hash 4dc6071eefcbbd3e
+cityscreen: value hash 0c3cd890b94e39f8
+cityscreen: value hash d6bb3e34b91ebb49
+cityscreen: value hash 483d3ec28f118fd8
+cityscreen: value hash 91ae23684485db4d
+cityscreen: value hash 510917cf67d2f906
+cityscreen: value hash 68f5f492ecb3f372
+cityscreen: value hash 770dce87f7dbfa0d
+cityscreen: value hash 9411462254d0b64d
+cityscreen: value hash 2840e90f8cf01c8f
+cityscreen: value hash 61bb4d54e772725a
+cityscreen: value hash 5196e46eb50bc2cf
+cityscreen: value hash cda075ff671116a6
+cityscreen: value hash d1d1749eae3ee416
+cityscreen: value hash cdd57fb73ea4cf56
+cityscreen: value hash 174f85233a008e90
+cityscreen: value hash 9e0a7b3c88fedb91
+cityscreen: value hash e563f8f991aecb61
+cityscreen: value hash 22f748b18ceef82f
+cityscreen: value hash 0172c2937d050ce5
+cityscreen: value hash 7e0c5a849d1bb338
+cityscreen: value hash 32d432994b9fc6bd
+cityscreen: value hash b775c049058c1161
+cityscreen: value hash 9288ce05c0180dc8
+cityscreen: value hash 4274364c026a8776
+cityscreen: value hash 5d1f60914980531c
+cityscreen: value hash 185d06c2a6289196
+cityscreen: value hash cff39380632045bd
+cityscreen: value hash f20226dce789d41a
+cityscreen: value hash 04dd813f700029d9
+cityscreen: value hash 4dccb3272092fd33
+cityscreen: value hash 3aa045b79cb6f909
+cityscreen: value hash b1590b0593b786f2
+cityscreen: value hash a6cd3e0f5cd1d31c
+cityscreen: value hash 71e0048b62b95dac
+cityscreen: value hash a2350397d62024b2
+cityscreen: save 1af4e016796122102472c17ecc79b3b51fbcbf54b2b03990af43e2b95499f495 Conquests Autosave 2047 AD.SAV
+cityscreen: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp cityviewrom key 3a515f1154ac52973413db66f42190d9a619452944c01d6ac2c64b83c15951c8
+cityviewrom: value hash 9aa966d7558447cb
+cityviewrom: value hash ddd3f64cbbdff31d
+cityviewrom: value hash 94c205a0b034ff06
+cityviewrom: value hash 53a3b022b951e197
+cityviewrom: value hash 1a7e740681fbbe1d
+cityviewrom: value hash e25b7e59b4c32f26
+cityviewrom: value hash e8b4ef87ade49a20
+cityviewrom: value hash 22c815f942867784
+cityviewrom: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp cityviewamr key d34569d3dde41c5d1ea34def0ae05e86eb0634a2c54a1dbced23bb26251b397e
+cityviewamr: value hash 5eab97345126cb4f
+cityviewamr: value hash 98021bb0334efa15
+cityviewamr: value hash 96f4602c24046d15
+cityviewamr: value hash 22f37c1601ab0ac1
+cityviewamr: value hash 19b0bd0b716d26df
+cityviewamr: value hash ebc0a8d05661f5f7
+cityviewamr: value hash fe6747119e937bff
+cityviewamr: value hash e37e24c3fc81e880
+cityviewamr: value hash e4c24d75679ecbdc
+cityviewamr: value hash ef08ff20a5b0a3dc
+cityviewamr: value hash e2c81c7db2222fea
+cityviewamr: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp cityvieweur key 2b706ad291f93878a6f7f6e79c826bdb8a2c3e2816fc79506b218273dbca046e
+cityvieweur: value hash e3d3b34708024801
+cityvieweur: value hash 5a902b2b7b8721f9
+cityvieweur: value hash 22d88940d1c05ac4
+cityvieweur: value hash c1bbe3ebd731027b
+cityvieweur: value hash 962e7cdddbdfcf36
+cityvieweur: value hash 96740e149b531222
+cityvieweur: value hash 4c69be67c7527edd
+cityvieweur: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp cityviewanc key 527723b8dc63708ed1a675878bd5f72bceeaf8fc321a5ab0595245f0c0097a95
+cityviewanc: value hash 088281320bebef29
+cityviewanc: value hash b64646b4a68a69e0
+cityviewanc: value hash fb0fbe7cf0abb4bf
+cityviewanc: value hash 7fb8500ea002d418
+cityviewanc: value hash 2de7132491533b2e
+cityviewanc: value hash bffe05f6d3e6e661
+cityviewanc: value hash e0b36b35b531d128
+cityviewanc: value hash ed6efaade603e594
+cityviewanc: value hash b7dc3e2dd4156682
+cityviewanc: value hash c05f4e2b049613da
+cityviewanc: value hash 6cc5de06e462a5fb
+cityviewanc: value hash aa04ffd9219460a3
+cityviewanc: value hash 73192d96e732574f
+cityviewanc: value hash 526cd51dec13e15e
+cityviewanc: value hash 8a29311de8d11c64
+cityviewanc: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp cityviewmid key 7e36950a9f8e40248c389f1640a27c75719e8e73ac912af1015365902b018174
+cityviewmid: value hash 292ea3301fe97c1e
+cityviewmid: value hash 86d211b22a47db75
+cityviewmid: value hash 41fdbcdfe85b3623
+cityviewmid: value hash f891114b1cecb8c2
+cityviewmid: value hash b965e7e40e84d6f7
+cityviewmid: value hash 399840cdbc6b5abb
+cityviewmid: value hash c54da08eb1ac89bf
+cityviewmid: value hash 28856d7983d0c6e7
+cityviewmid: value hash 6f25004f1d3364d7
+cityviewmid: value hash ebfd7a6ff1a6fae2
+cityviewmid: value hash 78520eb4a40eb60c
+cityviewmid: value hash a1fd6eb61e313fc8
+cityviewmid: value hash 5e837ff66176b48b
+cityviewmid: value hash f2d2e160fa55cc6b
+cityviewmid: value hash 8ff7b339dfeb2b49
+cityviewmid: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp cityviewind key 4047c1f5d5cca4a0ec11679443c968a229dec4e044218d64f017db39df9b677b
+cityviewind: value hash d1d614f46f3a04d6
+cityviewind: value hash 085690a69d3ee313
+cityviewind: value hash 5047aba4c0410237
+cityviewind: value hash e5efde30f61f55e2
+cityviewind: value hash 139486e095015a00
+cityviewind: value hash 3e3f2907872dfdf6
+cityviewind: value hash 9ba52e1ad6508f7b
+cityviewind: value hash 132637e3b1c601a0
+cityviewind: value hash a86468f3ed8cacb6
+cityviewind: value hash a642855da7ad5ca7
+cityviewind: value hash 77f3d810928189c7
+cityviewind: value hash ffdf4520e63db3e0
+cityviewind: value hash 726a1b000daedcae
+cityviewind: value hash fec99a68ad40ddc4
+cityviewind: value hash bddb933ce20ad552
+cityviewind: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp cityviewmod key 8a6879216a29cf3d584b0fa29575af9f38bc63c9fbcd8f15dc7626f1b5f5989a
+cityviewmod: value hash ee317b1a3fb32f97
+cityviewmod: value hash df68b650a2e9e743
+cityviewmod: value hash 11936947494679f2
+cityviewmod: value hash 6fb4fd8421027711
+cityviewmod: value hash 6f3c58d28050fc7e
+cityviewmod: value hash 24816fa49f68dcb4
+cityviewmod: value hash 760968d94d8e2166
+cityviewmod: value hash 52a4bddb3d3f9871
+cityviewmod: value hash c021e06312cb8cea
+cityviewmod: value hash 9f395f26f7fdf69a
+cityviewmod: value hash a3a502d9bc3944bb
+cityviewmod: value hash a09b7b045752b04d
+cityviewmod: value hash 0ec8fb6f87340c94
+cityviewmod: value hash b978f38d8ee7cd6b
+cityviewmod: value hash 0c3d6e5560aaf1e4
+cityviewmod: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp cityviewfort key 1077dbbfad622dd917225a4fdee51f973ac9949d7b1c6c1e2d206edb3e6c0cdc
+cityviewfort: value hash c57443eb7e8527fe
+cityviewfort: value hash 5fa956052442f200
+cityviewfort: value hash 9f800af98e10e50e
+cityviewfort: value hash 68ed26044751d7d4
+cityviewfort: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp cityviewspy key 8994c216273cea643179ba0f373f13a9939687c3a8ceee995f7b7b43d8a81735
+cityviewspy: value hash 6007a302debe7723
+cityviewspy: value hash 8c85e5e3f0845463
+cityviewspy: value hash 42965d6da49a340b
+cityviewspy: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp orders key cd1d92c1477fd24dc4c8eb6effce500b5613447e91498648937b6e2c576246c5
+orders: value hash 6a3a67f0cf7ef916
+orders: value hash 044f4e84b8a8f827
+orders: value hash 0b397f0bed78ac01
+orders: save 5b2555a5fe1600cb8eecf68c9c38a946e9772211b3b0086040c21ed871b79ec5 Conquests Autosave 3700 BC.SAV
+orders: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp tutorial key 25ed09ad01435c21658f3967227758d910081d171b0b79de6726b57e11e5d788
+tutorial: value hash af3c7e873ad082a9
+tutorial: value hash 6f81df81076a345f
+tutorial: save 57ecf3edd14feac5720245522d5d7691184d91d6de189ec9c8d2b59c78ca747c Conquests Autosave 3650 BC.SAV
+tutorial: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp setup key 2edfa13d2a1bfd2680dbee785dd5aa6a5bff8a72924ac596cf386b47f85c2608
+setup: value hash 917486d48a1c0fac
+setup: value hash 02ec1711b89b2517
+setup: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp militarytaken key b1fd851564d1f07335e2aa27c21645f4db7b6afcf2b11420e1d48d1791c219ac
+militarytaken: value hash c8cca988dae1bec8
+militarytaken: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp militarylost key e0e7e78cac60584588bfa1a44bce45c3b817157815fae797d50e4bba8aa7b128
+militarylost: value hash 4d9b6de881799254
+militarylost: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp wondermovie key c9199d316cf743cd8d7a485928406b2c4758483cdb85aa9eba5827e4cbdc96c6
+wondermovie: value hash 9c9a5c7d12bc7862
+wondermovie: value hash 25ad681e12c1a595
+wondermovie: save 7b06d09484f78778b45277bd0674763aa4cb3259a4e7f81884d0402f1cac9d94 Conquests Autosave 3700 BC.SAV
+wondermovie: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp commands key 03916fd37d810d75f7329149dd6ff6e432761b5cf7a1b8f2fe1a29f9605965a4
+commands: value hash c4a82f5eaeed3dac
+commands: value hash f7742824fa166093
+commands: value hash a5f0bae850e17b6a
+commands: value hash f93861aea0a5db1a
+commands: value hash 184eddf4a60ab67d
+commands: value hash 336c34809b5e4c58
+commands: value hash 8829a17aaac7bd19
+commands: save 81d1d710f0f5c0eeadbb1c1a62e202ee8848b1191640370337694236521fd1e4 Conquests Autosave 2047 AD.SAV
+commands: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp unload key 871641887bb29bf2d12436a93a39ede128cc0a6c06ea7fc5752798d30e1d3728
+unload: value hash 6a3a67f0cf7ef916
+unload: value hash 1702e8161deeb2db
+unload: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp spacequeue key a504975602703fb4b874ab822fd3efde501163223783e7d01fa65ea86c7dd5c2
+spacequeue: value hash 25980189717b2169
+spacequeue: value hash 6064026f87ce78d7
+spacequeue: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp mayan key f7a05dcfdfc969a3eb9b71eae053dc11f227a1945a57166a9f56ef50f5641882
+mayan: value hash a731ed360c38225c
+mayan: save 748dffe2020e00e150a62f4d475b0073fb0d0a8a89713841a2fbb53afec9f8bc Conquests Autosave 0 Pop -11 Imix.SAV
+mayan: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp sacrifice key 5ddd3ad5f467babd350c8e400a963b031cfecdb83e49bed9863e395572769721
+sacrifice: value hash 788e5fc00080a1a2
+sacrifice: value hash 584d0dda90d794cd
+sacrifice: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp telepads key 8721f0bd3933b95c0b29d6fcc0e6c003a1991b32b3f882cb069918ad5cebfabb
+telepads: value hash 094ac46173836cae
+telepads: value hash 675156361e0daf05
+telepads: value hash 89380e4446fe0f89
+telepads: save 994bc8177010f950ff6fb0f63b0220c1c4d7664959d5c2d993a5c3494ad5e0e7 Conquests Autosave 340 AD.SAV
+telepads: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp workerjobs key e73f9be26293716e8b922cd2ec54d198e3754ebff2f2b6c58ebc9c5c2dfb98a7
+workerjobs: value hash 02588e6f52a910d6
+workerjobs: value hash 4dfd45bca756e861
+workerjobs: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp eraclick key 2c5d4e07ee485125e698f9d1b290a2dc405b6d2cb571ba7ca4b5cd11d2214e0f
+eraclick: value hash dcc045fb1aa5e2a3
+eraclick: value hash eeab4a09cdbcf601
+eraclick: save 783387dbd5a29c9e402e93c09e000c14a5e5208fe1d37e641dc01bdca7747d64 Conquests Autosave 1350 AD.SAV
+eraclick: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp spytheft key dbe3ee33be40f976c39a0f3307fc9633551e5e8576ee25cdd07890dafe833845
+spytheft: value hash c8449d4b2303454e
+spytheft: value hash 85d7ea3171f951b7
+spytheft: save 07e174b21b141d409c55149bbabcdb54ac8a790662add43ce9d74da5f9370328 Conquests Autosave 2047 AD.SAV
+spytheft: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp spyprop key 3817385da66c0df4ad32d625b4f03024f70cec8cd26cdcb4aa280131dd0d411f
+spyprop: value hash 5ae6f9d000fa8806
+spyprop: value hash 242e2f663cd63384
+spyprop: save 2dd4f42dd8c7aa8c108b8e40d451a5e6ebd89d4b91f75d406780c02d1e2d712f Conquests Autosave 2047 AD.SAV
+spyprop: save 29e0f6abba30c50bc219e5751c6db4663eb0150b8d89c31e428703c72e9215b9 Conquests Autosave 2048 AD.SAV
+spyprop: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp railroad key 85e84b17ac4e6a26536feb3d92c100d1ac1d8efac35bc374d32198f7aea51362
+railroad: value hash 46a61d97741d2b91
+railroad: value hash 8a55f55cd84b2e91
+railroad: save e40a46cbdaff448e948854df1e28410f7ef251bcd29848f2391b71b548e7ff3a Conquests Autosave 2775 BC.SAV
+railroad: save 974f3a9a757adeef4379b641202d57788dfd76a1d005bd876b569450c9308242 Conquests Autosave 2800 BC.SAV
+railroad: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp campaignexit key da9a01a28c4ff17685f2c9e6f34687138d6318704db33547772d469c220e62dc
+campaignexit: value hash ab411e08b035921d
+campaignexit: value hash 78e42864506a8d60
+campaignexit: file 4d660e7baacce4917d87b26977226cc6301fe1e32c9eaf58d5ebd0f0ec3344c7 CampaignRecord.hof
+
+sp popuplink key fd4a4f387b0ae400dce7429d451f3d46bc59f33369239de8e0ecc82aef74d573
+popuplink: value hash 9ff81132f01d123f
+popuplink: value hash 3ff741ad6397b4a9
+popuplink: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp tutorlink key 2922e169986702d1db9e7260802edf9d38b476d9bfd4ac2e7d7e7ba517abeeb5
+tutorlink: value hash af3c7e873ad082a9
+tutorlink: value hash 4953a5695a88818c
+tutorlink: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp reef key 579b407e1dc8672b9f0fa14ef9716577f677dac53ed8ecb20e5f2060c20bcc5a
+reef: value hash c4698d14fe664f2a
+reef: value hash 54002c7c3c9a758f
+reef: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp loadhover key 664db4fe4dd38606a3212d18d097a96ca8733b28e452a9d9b79b790b342c6513
+loadhover: value hash 9ff81132f01d123f
+loadhover: value hash 00ad106e926d39c3
+loadhover: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp tradewar key f703864cb218ab59b831ceeeb53d732d8846975fe9036a4242337f479811bb7e
+tradewar: value hash 713ac9897fabe9a9
+tradewar: value hash 0186877d8faa8520
+tradewar: value hash fd46d5730770ba80
+tradewar: value hash 303f036ee469ff5f
+tradewar: value hash 344360d4c3a819d0
+tradewar: value hash 17fd11e8faca15f9
+tradewar: value hash 42dadf155446f80f
+tradewar: value hash 42dadf155446f80f
+tradewar: value hash e2907e6f1f1f8a21
+tradewar: value hash c2b68d39f4bdf273
+tradewar: value hash f2e1d679e2d6b035
+tradewar: value hash 8b53ed885992ac30
+tradewar: value hash 8b53ed885992ac30
+tradewar: value hash 5ef15071609fddf3
+tradewar: value hash cc5cc514e8edfba1
+tradewar: value hash cc5cc514e8edfba1
+tradewar: value hash e0b1b424437d8bc8
+tradewar: value hash 54a385636b24daf2
+tradewar: value hash e926cf91cad2ff07
+tradewar: value hash db29c91531c5ae23
+tradewar: value hash db29c91531c5ae23
+tradewar: value hash db29c91531c5ae23
+tradewar: value hash d25f37fff6073a8c
+tradewar: value hash a974487af9867fd8
+tradewar: value hash a974487af9867fd8
+tradewar: value hash d9f1848515b18f46
+tradewar: value hash 1bac4274871828c3
+tradewar: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp vpreload key ca22e27ebb0d063fb5d650c4252761e8dc9081ed6e30fd438081caed61a9d9c0
+vpreload: value hash 2c00f788bb2241da
+vpreload: value hash 3a913c4668e87fc1
+vpreload: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp scenarioclick key 8eb1faaa605980d72bd536737761407caf0dae33d89b76cba39d7b854025e7df
+scenarioclick: value hash 6b2e375e4a655d71
+scenarioclick: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp productionpicker key fe43d2c00582410fc96e3c0f743575a3dca3f7474121a9d9e4216825416228b0
+productionpicker: value hash 9ff81132f01d123f
+productionpicker: value hash cb0787bca4d1dd9a
+productionpicker: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp growthlimit key f4f2e71a5aa6a252434e5c3fcddfbaf0638096f635aba5a8693df1ed2aadb344
+growthlimit: value hash b19a0d1df972423e
+growthlimit: value hash e3422f2f3f96b88d
+growthlimit: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp stealthattack key e7d29cd76d7a3b304ca2b281ae4053e8644ede6a25fcddecaf2387e6d9675673
+stealthattack: value hash 9c71ec9362fe8f3c
+stealthattack: value hash d58b2276c7795107
+stealthattack: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp wondergains key 0c116e34a6d2549bd8e5c496c7ed435787f121afe669f72c693f3ffc9444120d
+wondergains: value hash 88bd02a640f04131
+wondergains: value hash cc74a303468e2b19
+wondergains: save 0738e430557d6f7a25d74e98a72c06e53fc354fc10d28d4b2f7b1e3ee61178e1 Conquests Autosave 2800 BC.SAV
+wondergains: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp alliancegraph key 81573e9580d43f044cc9066e7630b238dee8765875bb89b07f6cdd4c9469c338
+alliancegraph: value hash 4a5380a494ad0657
+alliancegraph: value hash f39792ac9c5d8530
+alliancegraph: value hash 805bba510abc9020
+alliancegraph: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp palaceplace key 3fff3ca0a406ce9760c4f301f517b6c51c91df5fe7f88648b006b85f788d940b
+palaceplace: value hash 9060c25b31fdeaf3
+palaceplace: value hash 9060c25b31fdeaf3
+palaceplace: value hash 831104c72a93a150
+palaceplace: save 60181152ffa8f9a5f5e26ccabea7079ba255bd80b6fe2b454c9a7a59bec3ced6 Conquests Autosave 1350 AD.SAV
+palaceplace: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp palacedecline key 10b2f64d840838397ccb7280460f12d56d3b6ce6c0e011340135326d59d3cc87
+palacedecline: value hash 63818e3c3ee30ce8
+palacedecline: save a56d40011bef95691b6a7da8256e4067ed137ddfc96bcba19c059678abd71139 Conquests Autosave 1350 AD.SAV
+palacedecline: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp historybooks key cc5116876b9d55a96eaf4dfda8e7d8093d50073d5e6487c5d6fb0eecc0a59394
+historybooks: value hash 76e5f3aa9ad02b07
+historybooks: value hash 1c7061c83a0b8209
+historybooks: value hash 5b99ec856e0ac58b
+historybooks: value hash 870d5fb9353f0176
+historybooks: value hash a10dcd3f99ca26f8
+historybooks: save 0e9add37cc6d75340164f04e0b74589ee6971327edf62e7da6cb89ba1966551b Conquests Autosave 2324 AD.SAV
+historybooks: save 7eef57860b5df23f9998c078834283684b84021b1e928b9e004601166ebc4d34 Conquests Autosave 3324 AD.SAV
+historybooks: save cc27786c6d5a8abcbc9b298ab458773aaa266eb3c63a7a6da6e29763ecbb7aef Conquests Autosave 4324 AD.SAV
+historybooks: save 4e8cf5fffdd244b0bbfac6f631031df7a9c1b5176b16d84f1ad4e935c25a0baa Conquests Autosave 5324 AD.SAV
+historybooks: save e6c61e24553faa3d48187b5bcda6443689baeb2cfc55f82773f3cbc1427ddfdb Conquests Autosave 6324 AD.SAV
+historybooks: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp hallreplay key a36a55c63313dc742c95c607d9ccfa1c3641880c19bbc7d1c27c64f71dc97930
+hallreplay: value hash bf871cccd59fbb0c
+hallreplay: value hash d33b6799ce47bde8
+hallreplay: value hash 8c08cea8cba2f1c3
+hallreplay: value hash aeb9783652cca600
+hallreplay: value hash aeb9783652cca600
+hallreplay: value hash 37aba9fdafc4f0bf
+hallreplay: value hash 37aba9fdafc4f0bf
+hallreplay: value hash 37aba9fdafc4f0bf
+hallreplay: value hash 37aba9fdafc4f0bf
+hallreplay: value hash 37aba9fdafc4f0bf
+hallreplay: value hash 37aba9fdafc4f0bf
+hallreplay: value hash 37aba9fdafc4f0bf
+hallreplay: value hash 37aba9fdafc4f0bf
+hallreplay: value hash 37aba9fdafc4f0bf
+hallreplay: value hash 37aba9fdafc4f0bf
+hallreplay: file 3333e301bd1dea32e5b92b7bbbf35427904db37263fdd67d917c9c3a7dad00d9 HighScores.cv3
+hallreplay: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp samintercept key 2819446804523712495f523abed9004efbb75b6a35159fb4abe4d3433e0066e9
+samintercept: value hash 0b2f6d44b0cebf4c
+samintercept: value hash 538b83a98b9ed5ab
+samintercept: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp kamikaze key 6f9e801fedf315941eb19071b1715c0db38428f8f53c92747ebb45f190c7e10d
+kamikaze: value hash 4f422a83b9384325
+kamikaze: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp hotseat key fa58836c046fc0e941f13c768583eea27fe89b1676891553e0c067fac5a9ab8a
+hotseat: value hash 05b1d6028265ef24
+hotseat: value hash 309cac97f4b5c657
+hotseat: value hash 75e24be6f16a8063
+hotseat: value hash 3d5275730260bb03
+hotseat: value hash a696bf12fbdab252
+hotseat: save f7ecc7a9422c562a40abd0899ce03ae540ce43baba67370d8dc28affce1497e2 Conquests Autosave 3400 BC.SAV
+hotseat: save ad68da893709f5d0da882a83aaeb51fdc30bafd867f575b6b06edda8e910208d Conquests Autosave 3450 BC.SAV
+hotseat: save e27211965b11acdf0b0965f818dde97c7496c1ed46b8d8b6df5a738ec2fec4d5 Conquests Autosave 3500 BC.SAV
+hotseat: save a97efaaf498918a1133c51d9372f69054f4f7ebeff5d1d2a76e172734fcb07af Conquests Autosave 3550 BC.SAV
+hotseat: save 96870253c2702906098ced089391a3d5e257073962bdcaadea318226e19533a8 Conquests Autosave 3600 BC.SAV
+hotseat: save d957bcc2da077a8958f852c57a5e8a8f76818e1db50cbfc10e5224a48247f7d5 Conquests Autosave 4000 BC.SAV
+hotseat: save c8835bdf76a6b86954f5ec5a33b132333cb138a4507e3f181f157e94ee37d187 Second of the Vikings, 3400 BC.SAV
+hotseat: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp hotseatload key 49f2aa36d5754779b6a960cf05e30b91ddc2cfdec70872a672cdd1c0b31262b4
+hotseatload: value hash a0ffc622707f1cb5
+hotseatload: value hash 2526659f2189bdde
+hotseatload: save 459efbc3fa5728d664682f10e6b150e882e568faa4cf057bb37732a2c70f09a3 Conquests Autosave 3300 BC.SAV
+hotseatload: save 9bd4ad17e342bbf65840767bf741030b6c9e96c2d1b807d54655a6d28f5f0d99 Conquests Autosave 3350 BC.SAV
+hotseatload: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp pbem key 95f8bd7c04ac9c7fbf9fa2e6ef9fe5d43dc7c308e1b862c85781a06014cbb8e3
+pbem: value hash 2c384bdb64adcab7
+pbem: value hash 4a494249274f52f6
+pbem: value hash 7dcdfefefc66c698
+pbem: save 4f08d3d1e89b17c7b7cff00bff39c7d5cedb4ac1cf4675ed748a87047ef14e32 Conquests Autosave 3900 BC.SAV
+pbem: save 32d434d19f31d2ccbff57968450d60fc5556bc069465f1920ed2e99727974063 Conquests Autosave 4000 BC.SAV
+pbem: save 6ff5eded7caa085ffff2f17e4777daba5bcc802a381a0e8f04cac796cc21a4ad Player of the Indians, 3950 BC.SAV
+pbem: save 16fd43edd9596bf10cab5982db48bf6ee67494b7b95f11a5716aee1c1054a9aa Player of the Indians, 4000 BC.SAV
+pbem: save e27c3948f1e3127728a99b1f41506d08c64c8b285c8c0502bdcee2b85526b93c Second of the Vikings, 3850 BC.SAV
+pbem: save 3cf8efdd4253ff23342ff8040a63e27183a0ecf8db309f155a10b63a59261914 Second of the Vikings, 3900 BC.SAV
+pbem: save 3e821db4129dba0419da48c8344a1e0af8aac81a72963df52440f75cc8c234e8 Second of the Vikings, 3950 BC.SAV
+pbem: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+mp lan key 0c008a4c8d0e9ef41f55de9cc56bcc5e162e3498ad888b1fa297832bed5b2658
+lan/a: value hash c36499cc0e6122f0
+lan/a: value hash d227000dca573701
+lan/a: value hash 303a90f788921735
+lan/a: value hash 80797e99100c5e2c
+lan/a: save b508269dd75bb537f6a122a9c1a8b0bfda22ae2c4253868f72ed1607693cb5fe Conquests/Saves/Auto/Conquests Autosave 3600 BC.SAV
+lan/a: save e47159b22eb1c7909e3c7dbc1425a05cdbbaf4c20ec818033ced535faea45a9e Conquests/Saves/Auto/Conquests Autosave 3650 BC.SAV
+lan/a: save 818b6ac44063eb1bcb48664a7dc63087a32b67383f4df7216f204b465e107195 Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
+lan/a: save 327518893684f1ce3b38933c16e8393b2a7cd2d027fb47d191d2a1b701d33466 Conquests/Saves/Caesar of the Romans, 3750 BC.SAV
+lan/b: value hash 7989ba0f819baf47
+lan/b: value hash 1dbe18d98a30a426
+lan/b: value hash 867a78b409f2ec45
+lan/b: save 45ab0db1df523d854f82e18ef61082a2f894fb6a7e53d312b9239f4d5a6cec53 Conquests/Saves/Auto/Conquests Autosave 3650 BC.SAV
+lan/b: save 68b4c7435768f356221bd8b0dd4362abd0289e7a350d767fd29e71077e86e3d1 Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
+lan/b: save 249ec7247221c04d5ef708713d2ceb183d4ac2dd92c6c67569c0ea179c57fc11 Conquests/Saves/Caesar of the Romans, 3750 BC.SAV
+
+mp directip key a66d01675bef556b23b6043d75690ef3e494dea5043cb35fae14619411ef26dc
+directip/a: value hash 855844897148c81f
+directip/a: value hash 3ce7bc3fe526d7e4
+directip/a: value hash b49b341be4ace9d2
+directip/a: save 06186206aec664bd9f48075b2e302005877c102b987235d38cb3d5239f0d1351 Conquests/Saves/Auto/Conquests Autosave 3650 BC.SAV
+directip/a: save 7529124ab6f11f54d85a0d81423993a35ed4873e771ce1cc7a4c9f2590b99cb2 Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
+directip/a: save 805e63aa01faafcf192cad621034e970f16bab35ce21f10cd62ccf29e15bae52 Conquests/Saves/Caesar of the Romans, 3750 BC.SAV
+directip/b: value hash ff00829f6f275098
+directip/b: value hash dd0da03981350053
+directip/b: value hash 978d746739ff935c
+directip/b: value hash 1a829561afaa5a1b
+directip/b: save d90f30365968c837f71e37c7d6097542e91525d9f34cb15bbe4a840521574940 Conquests/Saves/Auto/Conquests Autosave 3650 BC.SAV
+directip/b: save 7c6e0b6a4911494e53285ab23be902e1e0fde146633a6a6ca99078323368a873 Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
+directip/b: save 249e746f8b0ec52a4491f1061c5c2ca7ae91da949fd656b6d885e0b4a78472e4 Conquests/Saves/Caesar of the Romans, 3750 BC.SAV
+
+mp refused key c67d1f26e997d1b0210bb7dabca5397ff237f7efb675d171efedb936a130da57
+refused/a: value hash d8416138df84fa34
+refused/b: value hash 1fc592e4c1db2702
+
+mp three key 136471426d59149c755666d4d042345a01510d11ed9131379fc9bea01e342cdb
+three/a: value hash d8416138df84fa34
+three/b: value hash 76fa69e995e80db2
+three/c: value hash 61f630b988df3c84
+
+mp dropped key e3d5b53d860a4323da0091cc514c55a83413b3ea5e5da3b5bce59639d47a9d66
+dropped/a: value hash c36499cc0e6122f0
+dropped/a: value hash 5658bf6eecd00fe7
+dropped/a: value hash 06ea7a370dc5008e
+dropped/b: value hash 7989ba0f819baf47
+dropped/b: value hash 811533924836a6b0
+
+mp wide key 5f6f6452714445399d5c18d6d730ff7da954a68c8ec270e3848c48a774e0318f
+wide/a: value hash e9a7a1433d3b34cf
+wide/a: value hash fe125cb5933c34c2
+wide/a: save 8ca863af0c9072a0676b36e8bfcd139970f3e25713051efcafe689215ef0cc6a Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
+wide/a: save 068870d66cd70075cdf94761e5d401cd47c71498cba5bee17ac154b22e75e831 Conquests/Saves/Caesar of the Romans, 3750 BC.SAV
+wide/b: value hash 493f44b1aa3bc99e
+wide/b: value hash facb3b08cdbf80f1
+wide/b: save 00cd9111c5368414310322863d5eb26153a761f383197ba2f9e093488d94d2d0 Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
+wide/b: save f3f19b9b277df400d4d884ea52ca84ecf9d3b296a6a21c6b776328802c6c1a6c Conquests/Saves/Caesar of the Romans, 3750 BC.SAV
+
+mp newgame key 2071a95f3c00ddf1d1b5791317651ac128a0fbcf4f19df807e4586f0f8a3da82
+newgame/a: value hash 72e2528a79ff9531
+newgame/a: value hash f9de2917fc5f0c35
+newgame/a: save 65595ddfbe85c332fe1d1d22fcce791db307b5d24dd180d1013b1d0b1f6f3c68 Conquests/Saves/Auto/Conquests Autosave 3950 BC.SAV
+newgame/b: value hash f524fc3da2c215cd
+newgame/b: value hash 408235da53c4390c
+newgame/b: save 0edd95eb941dffa39a54f017bbeb8106cb0094665de40247633ef75b2709a067 Conquests/Saves/Auto/Conquests Autosave 3950 BC.SAV
+
+mp scenario key c3b1b73af5f46c15bbc31d42e1062348dc34a57b77590146e4944abcf70c735d
+scenario/a: value hash c2ba2fbaefbee233
+scenario/b: value hash f5f992c80d07f485
+
+mp group key 8086e65c02871c937d78dfd3b4549ead5a3552278baf751fd922c97d42997c60
+group/a: value hash e9a7a1433d3b34cf
+group/a: value hash 533172f2232770e9
+group/a: save 24e3b0812dd42d71548881d7f41138914649793d87658aa222fc009814db932d Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
+group/b: value hash 493f44b1aa3bc99e
+group/b: value hash a7cf224d551c7d1f
+group/b: save 0ea79f0ec7fec1b653740aa80ac4c994e05e6f824d2a69456a53475f14f7102b Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
+
+mp relocated key 521e868d80327a10b585382e5da99d2551c12b4da3184ddd663f42ef72d173a4
+relocated/a: value hash c36499cc0e6122f0
+relocated/a: value hash 63f887a04630769a
+relocated/b: value hash 7989ba0f819baf47
+relocated/b: value hash 33c2e29f65a5e43d

@@ -134,3 +134,35 @@ fn definition_lines(s: &Session, repo: &Path) -> Result<Vec<String>, String> {
 pub fn definition(s: &Session, repo: &Path) -> Result<String, String> {
     Ok(sha256(definition_lines(s, repo)?.join("\n").as_bytes()))
 }
+
+/// The staleness key of a single-player session for `tools/tests/golden-hashes.txt`
+/// (#458): hashes only the session's own expanded definition and its referenced save
+/// and seed files, not `play.rs`/`save.rs`, so unrelated tooling changes or step 5's
+/// cleanup never invalidate recorded expected hashes.
+pub fn session_key(s: &Session, repo: &Path) -> Result<String, String> {
+    let mut lines = vec![format!("sp\t{}\t{}", s.name, s.hashes)];
+    for (k, v) in &s.args {
+        lines.push(format!("arg\t{k}={v}"));
+    }
+    for f in [&s.save, &s.seed].into_iter().flatten() {
+        lines.push(format!("file\t{f}\t{}", file_hash(&repo.join(f))?));
+    }
+    Ok(sha256(lines.join("\n").as_bytes()))
+}
+
+/// The staleness key of a multiplayer session for `tools/tests/golden-hashes.txt`
+/// (#458): hashes its expanded definition and every save file it loads.
+#[cfg(unix)]
+pub fn mp_session_key(s: &crate::mp::Session, repo: &Path) -> Result<String, String> {
+    let mut lines = vec![format!("mp\t{}\t{}", s.name, s.games)];
+    for (k, v) in &s.args {
+        lines.push(format!("arg\t{k}={v}"));
+    }
+    let mut files: Vec<&str> = s.saves.iter().map(|(_, p)| p.as_str()).collect();
+    files.sort_unstable();
+    files.dedup();
+    for f in files {
+        lines.push(format!("file\t{f}\t{}", file_hash(&repo.join(f))?));
+    }
+    Ok(sha256(lines.join("\n").as_bytes()))
+}
