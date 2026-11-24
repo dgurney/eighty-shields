@@ -174,6 +174,11 @@ ai player_ai_government_value 0x004446c0 rival_8_gov_7 | value=163 rng=0x7fedcba
 ai player_best_government 0x004448f0 rival_8 | government=5 selected=5 rng=0x7fedcba9
 ai player_best_target_city 0x00443f80 peace | rival=2 landmass=1 weakest=-1 best=-1 rng=0x7fedcba9
 ai player_best_target_city 0x00443f80 war | rival=4 landmass=0 weakest=50 best=20 rng=0x7fedcba9
+ai player_consider_revolution 0x00444a10 cooldown | ruler=5 wars=0 government_before=5 preferred=5 government_after=5 anarchy_turns=0 timer_before=16 timer_after=15 rng=0x00000000 crt_rng=0x7fedcba9
+ai player_consider_revolution 0x00444a10 keeps_preferred_government | ruler=2 wars=0 government_before=5 preferred=5 government_after=5 anarchy_turns=0 timer_before=0 timer_after=0 rng=0x00003039 crt_rng=0x7fedcba9
+ai player_consider_revolution 0x00444a10 missed_roll_in_peace | ruler=7 wars=0 government_before=1 preferred=5 government_after=1 anarchy_turns=0 timer_before=0 timer_after=0 rng=0x5a03652e crt_rng=0x7fedcba9
+ai player_consider_revolution 0x00444a10 revolution_in_peace | ruler=7 wars=0 government_before=1 preferred=5 government_after=0 anarchy_turns=6 timer_before=0 timer_after=22 rng=0xa70427df crt_rng=0x7fedcba9
+ai player_consider_revolution 0x00444a10 revolution_in_war | ruler=4 wars=1 government_before=5 preferred=6 government_after=0 anarchy_turns=4 timer_before=0 timer_after=20 rng=0xa70427df crt_rng=0x7fedcba9
 ai player_find_enemy_near 0x00449810 peaceful_neighbor | city=7 found=true offset=19 rng=0x7fedcba9
 ai player_find_enemy_near 0x00449810 peaceful_neighbor_excluded | city=7 found=false offset=0 rng=0x7fedcba9
 ai player_landmass_has_site 0x00449cf0 occupied_island | owner=5 landmass=39 available=false rng=0x7fedcba9

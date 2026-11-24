@@ -860,6 +860,43 @@ void test_government_choices(Harness& h) {
 	h.require(rivals > 1, "Several AI rivals have cities");
 }
 
+void test_revolution_choices(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Case {
+		const char* name;
+		const char* save;
+		uint32_t ruler;
+		uint32_t game_seed;
+	};
+	// 0x00444a10 decrements an active timer before the random gate.
+	// A successful roll reaches the government's original update slot.
+	// The espionage save supplies both peaceful and wartime rulers.
+	constexpr Case cases[] = {
+		{"cooldown", "saves/rome_multiplayer.SAV", 5, 0},
+		{"keeps_preferred_government", "saves/benchmark_civ3complete.SAV", 2, 0},
+		{"missed_roll_in_peace", "saves/xerxes_espionage.SAV", 7, seed},
+		{"revolution_in_peace", "saves/xerxes_espionage.SAV", 7, 0},
+		{"revolution_in_war", "saves/xerxes_espionage.SAV", 4, 0},
+	};
+	for (const Case& sample : cases) {
+		h.load_save(sample.save);
+		const Player ruler = player(ctx, sample.ruler);
+		h.require(ruler.city_count() > 0 && !(the_game(ctx).human_players() & (1u << sample.ruler)),
+		          "The saved ruler is an AI with cities");
+		const int32_t before = ruler.government(), timer = ruler.government_timer();
+		const int32_t best = ruler.best_government(ctx);
+		const int32_t wars = direct<players::war_count>(ctx, ruler, true);
+		h.set_game_rng(sample.game_seed);
+		h.set_crt_rng(seed);
+		direct<players::consider_revolution>(ctx, ruler);
+		h.check(sample.name, Record().add("ruler", sample.ruler).add("wars", wars)
+		        .add("government_before", before).add("preferred", best)
+		        .add("government_after", ruler.government().get()).add("anarchy_turns", ruler.anarchy_turns().get())
+		        .add("timer_before", timer).add("timer_after", ruler.government_timer().get())
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
 void test_settler_claims(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_multiplayer.SAV");
@@ -1101,6 +1138,7 @@ CIV3_RULE_TEST("ai", "unit_site_unclaimed", "0x0044d450", test_settler_claims);
 CIV3_RULE_TEST("ai", "unit_escort_worth", "0x0044ad50", test_escort_scores);
 CIV3_RULE_TEST("ai", "player_find_enemy_near", "0x00449810", test_nearby_opponents);
 CIV3_RULE_TEST("ai", "player_best_government", "0x004448f0", test_government_choices);
+CIV3_RULE_TEST("ai", "player_consider_revolution", "0x00444a10", test_revolution_choices);
 CIV3_RULE_TEST("ai", "player_best_target_city", "0x00443f80", test_city_targets);
 CIV3_RULE_TEST("ai", "city_ai_choose_production", "0x0042c8a0", test_production_choice);
 CIV3_RULE_TEST("ai", "city_ai_unit_value", "0x0042c030", test_unit_treasury_value);
