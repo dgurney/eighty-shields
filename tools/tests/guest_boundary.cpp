@@ -27,9 +27,12 @@
 //   abi       a definition with the guest ABI, below level `native`:
 //             CIV3_CDECL, CIV3_THISCALL, CIV3_STDCALL, CIV3_REGISTERS,
 //             CIV3_ENTRY and their JGL_ forms
-// Not checked: the backing directory, and the guest-only aids that step 5
-// deletes with the tester (#445): the shadow check (civ3/state/shadow*) and
-// the views' unit test with its stand-in names (civ3/test/).
+// Not checked: the backing directory, the guest-only aids that step 5 deletes
+// with the tester (#445) — the shadow check (civ3/state/shadow*), the views'
+// unit test with its stand-in names (civ3/test/view_test.cpp, civ3_names.h),
+// and the guest runner for rule-logic unit tests (civ3/test/rules/guest_runner.cpp).
+// The rule-logic test sources themselves (civ3/test/rules/*_test.cpp, harness.h)
+// ARE checked and must stay at 0 so they compile unchanged on the native branch.
 //   guest_boundary_test <repository>           check against the baseline
 //   guest_boundary_test <repository> --write   lower the baseline to the counts
 //   guest_boundary_test --self-test            check the scanner and the baseline
@@ -271,7 +274,8 @@ private:
 
 bool checked(const std::string& rel) {
 	return !rel.starts_with("civ3/include/civ3/guest/") && !rel.starts_with("civ3/state/shadow") &&
-	       !rel.starts_with("civ3/test/");
+	       rel != "civ3/test/view_test.cpp" && rel != "civ3/test/civ3_names.h" &&
+	       rel != "civ3/test/rules/guest_runner.cpp";
 }
 
 std::map<std::string, std::vector<Found>> scan_tree(const fs::path& root) {
@@ -415,7 +419,7 @@ int self_test() {
 	const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
 	const fs::path root = fs::temp_directory_path() / ("guest_boundary_self_test_" + std::to_string(stamp));
 	fs::remove_all(root);
-	for (const char* d : {"civ3/ui", "civ3/state", "civ3/test", "civ3/include/civ3/guest", "jgl", "tools/tests"})
+	for (const char* d : {"civ3/ui", "civ3/state", "civ3/test/rules", "civ3/include/civ3/guest", "jgl", "tools/tests"})
 		fs::create_directories(root / d);
 	const auto put = [&](const char* rel, const std::string& text) {
 		std::ofstream(root / rel, std::ios::binary) << text;
@@ -425,11 +429,15 @@ int self_test() {
 	put("civ3/ui/form.cpp", one);
 	put("jgl/surface.cpp", "");
 	for (const char* rel : {"civ3/state/shadow.cpp", "civ3/state/shadow_known.h", "civ3/test/view_test.cpp",
-	                        "civ3/include/civ3/guest/view.h"})
+	                        "civ3/test/rules/guest_runner.cpp", "civ3/include/civ3/guest/view.h"})
 		put(rel, two);
+	put("civ3/test/rules/combat_test.cpp", "void ok() {}\n");
 	put(baseline_path, "civ3/ui/form.cpp 1\n");
 	std::ostringstream sink;
 	expect("the tree as its baseline", run(root, false, sink, sink) == 0);
+	put("civ3/test/rules/combat_test.cpp", one);
+	expect("guest use in a rule test fails", run(root, false, sink, sink) == 1);
+	put("civ3/test/rules/combat_test.cpp", "void ok() {}\n");
 	put("civ3/ui/form.cpp", two);
 	expect("an added use fails", run(root, false, sink, sink) == 1);
 	expect("--write refuses a rise", run(root, true, sink, sink) == 1);

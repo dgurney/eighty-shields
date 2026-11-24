@@ -91,7 +91,11 @@ template <auto Fn> using code_t = typename detail::code_type<decltype(Fn)>::temp
 
 template <auto Fn> code_t<Fn> code_of() {
 	static_assert(convention_of<Fn> != Convention::none, "declare the function with CIV3_NATIVE");
+#ifdef CIV3_RULE_TEST_REFERENCE
+	return code_t<Fn>(detail::ref_entry_of<Fn>);
+#else
 	return code_t<Fn>(detail::entry_of<Fn>());
+#endif
 }
 
 // A nonvirtual selection from a specified class table, for original calls

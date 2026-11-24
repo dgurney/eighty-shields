@@ -766,6 +766,54 @@ foreach(t view_test view_test_arm64_paths)
 endforeach()
 target_compile_definitions(view_test_arm64_paths PRIVATE RC_HOST_FLIPS_NAN_SIGN=1
 	RC_HOST_ALIGNED_ATOMICS_ONLY=1)
+# Rule-logic unit tests (#460): run hand-written game logic headless on real
+# saves against expectations recorded from the original binary.
+if(CIV3_OVERRIDES)
+	set(CIV3_RULE_TEST_SOURCES
+		civ3/test/rules/combat_pilot_test.cpp
+	)
+	add_executable(rule_tests
+		civ3/test/rules/guest_runner.cpp
+		src/game_start.cpp
+		${CIV3_RULE_TEST_SOURCES}
+	)
+	target_include_directories(rule_tests PRIVATE
+		${CMAKE_SOURCE_DIR}
+		src
+		civ3/include
+		${RECOMP_OUT}/civ3
+		${RECOMP_OUT}/jgl
+	)
+	target_link_libraries(rule_tests PRIVATE
+		generated_shared generated_module handwritten handwritten_jgl
+		hle platform rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype
+	)
+	target_compile_options(rule_tests PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
+	add_test(NAME rule_tests COMMAND rule_tests --repo "${CMAKE_SOURCE_DIR}" --game-dir "${CIV3_DIR}")
+
+	# Reference recording build (deleted in step 5): compiles the same test
+	# sources against generated_originals with no hand-written game code.
+	if(NOT civ3_one_build)
+		add_executable(rule_tests_reference EXCLUDE_FROM_ALL
+			civ3/test/rules/guest_runner.cpp
+			${CIV3_RULE_TEST_SOURCES}
+		)
+		target_include_directories(rule_tests_reference PRIVATE
+			${CMAKE_SOURCE_DIR}
+			civ3/include
+			${RECOMP_OUT}/civ3
+			${RECOMP_OUT}/jgl
+		)
+		target_link_libraries(rule_tests_reference PRIVATE
+			generated_shared generated_originals
+			hle platform rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype
+		)
+		target_compile_definitions(rule_tests_reference PRIVATE CIV3_RULE_TEST_REFERENCE)
+		# -g0 avoids Clang emitting .debug_addr relocations for unreferenced
+		# hand-written function symbols used only as template tags.
+		target_compile_options(rule_tests_reference PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS} -g0)
+	endif()
+endif()
 # The 16-bit sprite draw's row copy (jgl/include/jgl/keyed.h).
 add_executable(jgl_keyed_test jgl/test/keyed_test.cpp)
 target_include_directories(jgl_keyed_test PRIVATE jgl/include)

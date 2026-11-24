@@ -258,7 +258,7 @@ const rc::HostFn initialize[] = {
 
 } // namespace
 
-void start_game(rc::Cpu& c) {
+void initialize_game_objects(rc::Cpu& c) {
 	platform::lifetime::start();
 	// The heap's handle, which the hand-written allocation adapters read
 	// (civ3/crt/heap.cpp): the platform's TLSF heap. Nothing of the C
@@ -272,6 +272,10 @@ void start_game(rc::Cpu& c) {
 	// where the state hash takes it.
 	platform::host::autotest::set_rand_state(civ3::crt::rand_state);
 	for (const rc::HostFn construct : initialize) civ3::call(c, construct);
+}
+
+void start_game(rc::Cpu& c) {
+	initialize_game_objects(c);
 	RC_INFO("starting game at WinMain");
 	const uint32_t result = civ3::call(c, civ3_0056bf90, {civ3_module.base, 0, 0, 10});
 	platform::lifetime::exit(result);

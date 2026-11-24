@@ -26,7 +26,7 @@
 #define JGL_REGISTERS(name) CIV3_REGISTERS_IN(jgl_, name)
 
 // A native function's convention and adapter (civ3/include/civ3/guest/native.h).
-#define JGL_NATIVE(convention, fn, name) CIV3_NATIVE_IN(jgl_, convention, fn, name)
+#define JGL_NATIVE(convention, fn, name) CIV3_NATIVE_IN(jgl_, jgl, convention, fn, name)
 #define JGL_ADAPTER(name, fn) CIV3_ADAPTER_IN(jgl_, jgl, name, fn)
 
 // One of jgl/overrides.toml's vtables, by its name (civ3::Vtable).

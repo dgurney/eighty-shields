@@ -267,6 +267,37 @@ so take the machine's lock.
     change, copy a resaved file (`--keep=<dir>`) into a Wine/Windows install's
     `Conquests/Saves/` folder, load it in the original `Civ3Conquests.exe`, end
     at least one turn, save again, and load that save back in the remaster.
+- **Rule-logic unit tests (`rule_tests`):** headless C++ unit tests of
+  hand-written game rules in `civ3/test/rules/*_test.cpp`, checked by ctest's
+  `rule_tests` target without a window, a golden session, or the recompiler.
+  - **Test sources:** each `*_test.cpp` registers functions via
+    `CIV3_RULE_TEST(group, fn_name, orig_addr, fn)` (naming the original
+    `Civ3Conquests.exe` address per decision 1 of #440), loads committed real
+    saves from `saves/` through `Harness::load_save`, sets up reachable game
+    states using only step 2's interfaces (typed views, accessors, `civ3::direct`,
+    and `civ3::Scratch*`), fixes both RNG seeds (`set_game_rng`, `set_crt_rng`),
+    and records outputs and post-call RNG state via `Harness::check`. Test
+    sources must contain no `rc::` names or guest addresses as values; ctest's
+    `guest_boundary` enforces 0 guest-machine uses in `civ3/test/rules/harness.h`
+    and every `*_test.cpp` so the same source compiles unchanged on the native
+    branch (#443).
+  - **Expected data:** plain-text files in
+    `civ3/test/rules/expected/<group>.txt` (one line per case:
+    `<group> <function> <orig_addr> <case> | <key=value ...>`).
+  - **Recording expectations from the reference:** build the separate
+    `rule_tests_reference` target (`ninja -C build rule_tests_reference`), which
+    compiles the exact same test sources with `-DCIV3_RULE_TEST_REFERENCE` and
+    links `generated_originals` with **no** hand-written game code so every
+    `civ3::direct<fn>` runs the recompiled original binary. Record with
+    `build/rule_tests_reference --record [--group=<g>] --repo . --game-dir
+    game_gog`. The hand-written `rule_tests` binary refuses `--record` (exit 2),
+    preventing a hand-written bug from ever being recorded as expected output.
+  - **Adding a test:** add a `*_test.cpp` file (or a new `CIV3_RULE_TEST` in an
+    existing group), list any new source file in `CIV3_RULE_TEST_SOURCES` in
+    `CMakeLists.txt`, record its expected file with
+    `build/rule_tests_reference --record --group=<group> --repo . --game-dir
+    game_gog`, and verify with `ctest --test-dir build -R
+    '^(rule_tests|guest_boundary)$' --output-on-failure` on both GCC and Clang.
 - **The shadow check:** `tools/tests/shadow.sh <build> <out> <function>,...`, on
   a `-DCIV3_SHADOW=ON` build (Linux and macOS), runs each named hand-written
   function beside its original at every call in the sessions and compares what

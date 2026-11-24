@@ -59,6 +59,7 @@
 
 #include "civ3/guest/hand_written.h"
 
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -95,6 +96,12 @@ template <class V> struct gaddr {
 
 	gaddr() = default;
 	constexpr gaddr(uint32_t a) : addr(a) {}
+	// Templated so integer literal `0` keeps converting via uint32_t without
+	// ambiguity, while `nullptr` constructs a null guest pointer.
+	template <std::same_as<std::nullptr_t> Null> constexpr gaddr(Null) : addr(0) {}
+	static constexpr gaddr none() { return gaddr(0u); }
+	explicit constexpr operator bool() const { return addr != 0; }
+	friend constexpr bool operator==(gaddr, gaddr) = default;
 	// The same address as a pointer to a U, as a static_cast of a void* is.
 	template <class U> constexpr gaddr<U> as() const { return gaddr<U>(addr); }
 };
@@ -406,6 +413,8 @@ template <class Derived, class L> struct View {
 
 	View(uint8_t* m, uint32_t a) : mem(m), addr(a) {}
 	View(const rc::Cpu& c, uint32_t a) : mem(c.mem), addr(a) {}
+	static Derived none(const rc::Cpu& c) { return Derived(c.mem, 0); }
+	gaddr<Derived> ptr() const { return gaddr<Derived>(addr); }
 	explicit operator bool() const { return addr != 0; }
 	friend bool operator==(const View& a, const View& b) { return a.addr == b.addr && a.mem == b.mem; }
 	// MSVC places a construction displacement immediately before a virtual

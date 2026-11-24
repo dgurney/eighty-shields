@@ -31,6 +31,9 @@
 
 #include "civ3/guest/hand_written.h"
 #include "civ3/guest/view.h"
+#ifdef CIV3_RULE_TEST_REFERENCE
+#include "civ3_names.h"
+#endif
 
 #include <array>
 #include <cstddef>
@@ -80,6 +83,12 @@ namespace detail {
 // every header's reach (the views' unit test has none, and in the tester
 // some are not constants).
 template <auto Fn> inline constexpr uint32_t (*entry_of)() = nullptr;
+#ifdef CIV3_RULE_TEST_REFERENCE
+// Original guest entry address for the reference recording build
+// (rule_tests_reference, deleted in step 5), which links generated_originals
+// with no hand-written game code.
+template <auto Fn> inline constexpr uint32_t ref_entry_of = 0;
+#endif
 } // namespace detail
 
 namespace detail {
@@ -238,7 +247,14 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 		static_assert(convention_of<Fn> == Convention::cdecl);
 		static_assert(!(is_by_value<P>::value || ...) && !in_st0 && !in_edx_eax);
 		put_all(c, c.esp + 4, std::index_sequence_for<P...>{}, args...);
-#if defined(CIV3_TESTER) || defined(CIV3_SHADOW) || defined(CIV3_COVERAGE)
+#ifdef CIV3_RULE_TEST_REFERENCE
+		static_assert(ref_entry_of<Fn> != 0, "CIV3_NATIVE must be visible in reference mode");
+		const uint32_t esp = c.esp;
+		rc::call_indirect(c, ref_entry_of<Fn>);
+		c.esp = esp;
+		if constexpr (std::is_same_v<R, ResultInAl>) return {from_guest<Value>(c, c.eax)};
+		else if constexpr (!std::is_void_v<R>) return from_guest<R>(c, c.eax);
+#elif defined(CIV3_TESTER) || defined(CIV3_SHADOW) || defined(CIV3_COVERAGE)
 		const uint32_t esp = c.esp;
 		adapter_of<Fn>(c);
 		c.esp = esp;
@@ -270,7 +286,21 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 		rc::wr32(c.mem, c.esp, rc::return_to_host);
 		put_all<Omitted>(c, c.esp + 4, std::index_sequence_for<P...>{}, args...);
 		for (size_t i = 0; i < Extra; ++i) rc::wr32(c.mem, c.esp + 4 * (stack_args + 1 + i), extra[i]);
-#if defined(CIV3_TESTER) || defined(CIV3_SHADOW)
+#ifdef CIV3_RULE_TEST_REFERENCE
+		static_assert(ref_entry_of<Fn> != 0, "CIV3_NATIVE must be visible in reference mode");
+		rc::call_indirect(c, ref_entry_of<Fn>);
+		c.esp = esp;
+		scribble(c, esp - depth);
+		if constexpr (in_st0) {
+			const double r = FST(0);
+			rc::fpop(c);
+			return r;
+		} else if constexpr (in_edx_eax) {
+			return static_cast<R>(c.eax | uint64_t{c.edx} << 32);
+		} else if constexpr (!std::is_void_v<R>) {
+			return from_guest<Value>(c, c.eax);
+		}
+#elif defined(CIV3_TESTER) || defined(CIV3_SHADOW)
 		// Through the adapter, or what takes its place: the stub of a
 		// function that needs the rest of the process (the allocator), or a
 		// planted bug (tools/tester/crates/tester/src/selfcheck), or in the
@@ -383,14 +413,20 @@ uint32_t call_with_prefixed_argument(rc::Cpu& c, Prefix prefix, const ReturnSlot
 // thiscall) and its adapter, `<prefix><name>` for the function its module's
 // overrides.toml names `name`, next to its declaration, and that its entry
 // is `name`'s (detail::entry_of).
-#define CIV3_NATIVE_IN(prefix, convention, fn, name)                                                              \
-	CIV3_DECLARE_IN(prefix, name);                                                                                 \
-	namespace civ3::detail::entry_fns {                                                                            \
-	uint32_t CIV3_CAT(prefix, name)();                                                                             \
-	}                                                                                                              \
+#ifdef CIV3_RULE_TEST_REFERENCE
+#define CIV3_NATIVE_IN(prefix, names, convention, fn, name)                                                       \
+	template <> inline constexpr ::civ3::Convention civ3::convention_of<&::fn> = ::civ3::Convention::convention; \
+	template <> inline constexpr uint32_t civ3::detail::ref_entry_of<&::fn> = ::names::entries::name
+#else
+#define CIV3_NATIVE_IN(prefix, names, convention, fn, name)                                                       \
+	CIV3_DECLARE_IN(prefix, name);                                                                                \
+	namespace civ3::detail::entry_fns {                                                                           \
+	uint32_t CIV3_CAT(prefix, name)();                                                                            \
+	}                                                                                                             \
 	template <> inline constexpr ::civ3::Convention civ3::convention_of<&::fn> = ::civ3::Convention::convention; \
 	template <> inline constexpr ::rc::HostFn civ3::adapter_of<&::fn> = &CIV3_CAT(prefix, name);                 \
 	template <> inline constexpr uint32_t (*civ3::detail::entry_of<&::fn>)() = &::civ3::detail::entry_fns::CIV3_CAT(prefix, name)
+#endif
 
 // Defines `<prefix><name>`, which the recompiler gives the thunk at the
 // address and the dispatch table for the function its module's
@@ -405,5 +441,5 @@ uint32_t call_with_prefixed_argument(rc::Cpu& c, Prefix prefix, const ReturnSlot
 	static_assert(true, "so that a semicolon follows")
 
 // The exe's: `civ3_<name>`, for civ3/overrides.toml's `name`.
-#define CIV3_NATIVE(convention, fn, name) CIV3_NATIVE_IN(civ3_, convention, fn, name)
+#define CIV3_NATIVE(convention, fn, name) CIV3_NATIVE_IN(civ3_, civ3, convention, fn, name)
 #define CIV3_ADAPTER(name, fn) CIV3_ADAPTER_IN(civ3_, civ3, name, fn)
