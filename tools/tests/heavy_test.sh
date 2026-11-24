@@ -5,9 +5,9 @@
 # its message; the disk floor refuses a run; `golden stop` makes a new run
 # refuse and `golden resume` lets it through; heavy.sh's limit_jobs stops
 # starting jobs while the runs drain; `golden stop --now` ends a holder, a
-# process of its run that left its tree, and a waiter. It needs nothing of the
-# game: tools/tests/tool.sh builds the golden master's tool. ctest runs it
-# (CMakeLists.txt).
+# process of its run that left its tree (on Linux only, docs/testing.md, "The
+# heavy lock"), and a waiter. It needs nothing of the game: tools/tests/tool.sh
+# builds the golden master's tool. ctest runs it (CMakeLists.txt).
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 tool=$("$repo/tools/tests/tool.sh" --path)
@@ -86,18 +86,28 @@ expect 75 "drained after starting 1 jobs" "limit_jobs stops starting jobs" bash 
 "$tool" golden resume >/dev/null
 
 # A holder whose run has a process that left its tree (a new session, its
-# parent ended), and a waiter.
+# parent ended), and a waiter. Only Linux finds a run's processes outside the
+# holder's tree (by /proc), and macOS has no setsid.
+left=
+if [[ -d /proc/self ]] && command -v setsid >/dev/null; then
+	left="(setsid bash -c 'echo \$\$ >$tmp/left.pid; exec sleep 60' </dev/null >/dev/null 2>&1 &)"
+fi
 "$tool" golden lock holder -- bash -c "echo \$\$ >$tmp/holder.pid
-	(setsid bash -c 'echo \$\$ >$tmp/left.pid; exec sleep 60' </dev/null >/dev/null 2>&1 &)
+	$left
 	exec sleep 60" >/dev/null 2>&1 &
 golden_holder=$!
 until_registered holding || fail "the holder never held the lock"
 "$tool" golden lock waiter -- touch "$tmp/waiter-ran" >/dev/null 2>&1 &
 golden_waiter=$!
 until_registered waiting || fail "the waiter never waited"
-until [[ -s $tmp/left.pid ]]; do sleep 0.1; done
+until [[ -s $tmp/holder.pid ]]; do sleep 0.1; done
+procs=("$golden_holder" "$(cat "$tmp/holder.pid")" "$golden_waiter")
+if [[ -n $left ]]; then
+	until [[ -s $tmp/left.pid ]]; do sleep 0.1; done
+	procs+=("$(cat "$tmp/left.pid")")
+fi
 expect 0 "ended: waiting pid $golden_waiter" "golden stop --now" "$tool" golden stop --now
-for p in "$golden_holder" "$(cat "$tmp/holder.pid")" "$(cat "$tmp/left.pid")" "$golden_waiter"; do
+for p in "${procs[@]}"; do
 	gone "$p" || fail "golden stop --now left pid $p: $(ps -o args= -p "$p")"
 done
 status=0
@@ -110,6 +120,6 @@ wait "$golden_waiter" || waited=$?
 ((waited == 143 || waited == 75)) || fail "the waiter exited $waited (expected SIGTERM or a drain refusal)"
 [[ ! -e $tmp/waiter-ran ]] || fail "the waiter ran its command"
 "$tool" golden resume >/dev/null
-echo "ok: golden stop --now ended the holder (exit $status), its run and the waiter (exit $waited)"
+echo "ok: golden stop --now ended the holder (exit $status), its run${left:+ (a process that left its tree too)} and the waiter (exit $waited)"
 
 ((failures == 0))
