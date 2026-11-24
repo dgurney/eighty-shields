@@ -235,3 +235,5 @@ city territory_claimant_at 0x005d4290 veii_center | x=50 y=58 owner=1 rng=0x1357
 city territory_claimant_at 0x005d4290 washington_center | x=48 y=56 owner=5 rng=0x13579bdf
 city territory_claimant_at 0x005d4290 shared_neighbor | x=48 y=58 owner=1 rng=0x13579bdf
 city territory_claimant_at 0x005d4290 no_nearby_city | x=0 y=0 owner=0 rng=0x13579bdf
+city unit_colony_turn 0x004620d0 route_to_open_site | from_x=51 from_y=51 to_x=50 to_y=50 x=51 y=51 state=19 job=3 colony=false rng=0x13579bdf crt_rng=0xdf240726
+city unit_colony_turn 0x004620d0 target_colonized_first | from_x=51 from_y=51 to_x=50 to_y=50 x=51 y=51 state=0 job=-1 colony=true rng=0x13579bdf crt_rng=0x13579bdf

@@ -3,6 +3,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
+#include "civ3/game/map_queries.h"
 #include "civ3/game/native/city_governor_settings.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
@@ -629,6 +630,44 @@ void test_production_completion(Harness& h) {
 	}
 }
 
+void test_colony_orders(Harness& h) {
+	Context& ctx = h.ctx();
+	constexpr int32_t from_x = 51, from_y = 51, to_x = 50, to_y = 50;
+	for (const bool blocked : {false, true}) {
+		h.load_save("saves/rome_worker_jobs.SAV");
+		const Map map = the_map(ctx);
+		const Player rome = player(ctx, 1);
+		const Tile target = direct<map::tile_at>(ctx, to_x, to_y);
+		const IdList units = the_unit_list(ctx);
+		Unit builder = Unit::none(ctx);
+		for (int32_t id = 0; id <= units.last(); ++id) {
+			const Unit unit = find_unit(units, id);
+			if (!unit || unit.owner() != rome.id() || unit.x() != to_x || unit.y() != to_y) continue;
+			if (the_scenario(ctx).unit_types()[unit.type().get()].name().get() != "Worker") continue;
+			builder = unit;
+			break;
+		}
+		h.require(builder && direct<map::colony_blocked>(ctx, map, to_x, to_y, rome.id()) == 0,
+		          "Rome has a worker on a legal colony site");
+		// The debug unit creator uses this spawn (0x004e6cb0).
+		const Unit worker = direct<players::spawn_unit>(ctx, rome, builder.type(), from_x, from_y, -1, -1, 0, 0, -1);
+		h.require(static_cast<bool>(worker), "Another worker starts next to the resource");
+		// The main screen sets a colony route to another tile (0x004e3100).
+		direct<ui::main_screen_unit_target>(ctx, the_main_screen(ctx), worker, to_x, to_y, int32_t{Unit::colony});
+		h.require(worker.state() == Unit::colony, "The second worker has the colony route order");
+		if (blocked) direct<units::build_colony>(ctx, builder);
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		direct<units::colony_turn>(ctx, worker);
+		h.check(blocked ? "target_colonized_first" : "route_to_open_site", Record()
+		        .add("from_x", from_x).add("from_y", from_y).add("to_x", to_x).add("to_y", to_y)
+		        .add("x", worker.x().get()).add("y", worker.y().get()).add("state", worker.state().get())
+		        .add("job", worker.job().get()).add("colony", direct<tile::has_colony>(ctx, target))
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
+CIV3_RULE_TEST("city", "unit_colony_turn", "0x004620d0", test_colony_orders);
 CIV3_RULE_TEST("city", "city_do_production", "0x004b9950", test_production_completion);
 CIV3_RULE_TEST("city", "territory_stronger_claim", "0x005d3850", test_border_claims);
 CIV3_RULE_TEST("city", "city_celebration", "0x004be440", test_celebration);
