@@ -294,7 +294,14 @@ fn measure(repo: &Path, work: &Path, functions: &[String]) -> Result<bool, Strin
         if !run.rules(Some(&group), &work.join(format!("baseline-rules-{group}.log")), Some(&trace))? {
             return Err(format!("baseline rule group {group} failed"));
         }
-        for function in covered_functions(&trace)? {
+        // Native calls can bypass the adapter counters. A case whose recorded
+        // expectation the group checked is also a candidate for its named rule.
+        let recorded = run.src.join("civ3/test/rules/expected").join(format!("{group}.txt"));
+        let cases = fs::read_to_string(&recorded).map_err(|e| format!("{}: {e}", recorded.display()))?;
+        let mut functions: BTreeSet<_> = covered_functions(&trace)?.into_iter().collect();
+        functions.extend(cases.lines().filter(|line| !line.starts_with('#'))
+            .filter_map(|line| line.split_whitespace().nth(1)).map(str::to_owned));
+        for function in functions {
             rules.entry(function).or_default().push(group.clone());
         }
     }
