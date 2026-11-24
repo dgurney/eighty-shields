@@ -37,6 +37,14 @@ ai map_city_site_value 0x005d3830 fresh_water | x=24 y=80 value=1000036 rng=0x7f
 ai map_city_site_value 0x005d3830 near_water | x=26 y=68 value=3906 rng=0x7fedcba9
 ai map_city_site_value 0x005d3830 distant_water | x=38 y=62 value=1953 rng=0x7fedcba9
 ai map_city_site_value 0x005d3830 fresh_water_desert | x=80 y=56 value=244 rng=0x7fedcba9
+ai player_ai_add_gold 0x0043a5d0 cash_round_down | offered=30 have=130 rng=0x7fedcba9
+ai player_ai_add_gold 0x0043a5d0 cash_round_up | offered=40 have=140 rng=0x7fedcba9
+ai player_ai_add_gold 0x0043a5d0 rounded_payments | offered=50 have=145 rng=0x7fedcba9
+ai player_ai_add_gold 0x0043a5d0 already_balanced | offered=0 have=137 rng=0x7fedcba9
+ai player_ai_adjust_value 0x00438470 base | asked=137 rng=0x7fedcba9
+ai player_ai_adjust_value 0x00438470 haggle | asked=137 rng=0x5a03652e
+ai player_ai_adjust_value 0x00438470 attitude | asked=137 rng=0x7fedcba9
+ai player_ai_adjust_value 0x00438470 both | asked=137 rng=0x5a03652e
 ai player_ai_tech_value 0x00448bf0 tech_24 | research=144 trade=1748 noisy=222 rng=0x4bda48cf crt_rng=0x7fedcba9
 ai player_ai_tech_value 0x00448bf0 tech_30 | research=223 trade=826 noisy=301 rng=0x4bda48cf crt_rng=0x7fedcba9
 ai player_ai_tech_value_untradeable 0x00448bf0 untradeable_philosophy | value=180 rng=0x4bda48cf crt_rng=0x7fedcba9

@@ -19,6 +19,54 @@ using namespace civ3::rule_test;
 
 constexpr uint32_t seed = 0x7fedcba9;
 
+void test_trade_markup(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	const Player rival = player(ctx, 2);
+	const Player partner = player(ctx, 1);
+	h.require(rival.city_count() > 0 && (rival.contact()[partner.id()] & Player::has_contact),
+	          "The saved rival knows the partner");
+	struct Case {
+		const char* name;
+		bool haggle;
+		bool attitude;
+	};
+	// A lump-sum gold trade contributes its amount to the deal. The
+	// original markup (0x00438470) may draw before applying attitude.
+	for (const Case& example : {Case{"base", false, false}, Case{"haggle", true, false},
+	                            Case{"attitude", false, true}, Case{"both", true, true}}) {
+		h.set_game_rng(seed);
+		const int32_t asked = direct<players::ai_adjust_value>(ctx, rival, partner.id(), 137,
+		                                                     example.haggle, example.attitude);
+		h.check(example.name, Record().add("asked", asked).hex("rng", h.game_rng()));
+	}
+}
+
+void test_trade_gold_balance(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	const Player rival = player(ctx, 2);
+	const Player partner = player(ctx, 1);
+	h.require(partner.gold_key() + partner.gold_rest() >= 40 && direct<players::compute_income>(ctx, partner) >= 3,
+	          "The partner can offer enough gold in cash or per turn");
+	struct Case {
+		const char* name;
+		int32_t have;
+		bool round_up;
+		bool per_turn;
+	};
+	// This original routine (0x0043a5d0) makes up a deal's gap from
+	// available gold. With round-up, it counts stream payments at 90%.
+	for (const Case& example : {Case{"cash_round_down", 100, false, false}, Case{"cash_round_up", 100, true, false},
+	                            Case{"rounded_payments", 100, true, true}, Case{"already_balanced", 137, true, false}}) {
+		Scratch<int32_t> offered(ctx), have(ctx, example.have), need(ctx, 137);
+		h.set_game_rng(seed);
+		direct<players::ai_add_gold>(ctx, rival, partner.id(), offered.ptr(), have.ptr(), need.ptr(),
+		                             example.round_up, example.per_turn);
+		h.check(example.name, Record().add("offered", offered.get()).add("have", have.get()).hex("rng", h.game_rng()));
+	}
+}
+
 void test_technology_choices(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/idle_workers_war_plan.SAV");
@@ -535,6 +583,8 @@ CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_first_settler);
 CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_settler_in_full_empire);
 CIV3_RULE_TEST("ai", "unit_ai_can_form_army", "0x005bc980", test_leader_choices);
 CIV3_RULE_TEST("ai", "player_ai_tech_value", "0x00448bf0", test_technology_choices);
+CIV3_RULE_TEST("ai", "player_ai_adjust_value", "0x00438470", test_trade_markup);
+CIV3_RULE_TEST("ai", "player_ai_add_gold", "0x0043a5d0", test_trade_gold_balance);
 CIV3_RULE_TEST("ai", "player_ai_tech_value_untradeable", "0x00448bf0", test_untradeable_technology);
 CIV3_RULE_TEST("ai", "city_best_worker_tile", "0x004362d0", test_worker_choices);
 
