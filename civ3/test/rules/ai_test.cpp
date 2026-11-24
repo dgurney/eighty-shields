@@ -149,6 +149,33 @@ void test_production_choice(Harness& h) {
 	h.require(choices > 0, "Saved rival cities present");
 }
 
+void test_unit_treasury_value(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	const City city = find_city(the_city_list(ctx), 2);
+	h.require(static_cast<bool>(city), "Saved rival city present");
+	const Player owner = player(ctx, city.owner());
+	ScratchView<CityOrder> order(ctx);
+	direct<cities::cheapest_defender_order>(ctx, city, order.view());
+	h.require(order->type() == City::unit, "Saved city can build a defender");
+	const int32_t choice = order->id();
+	const biq::UnitType type = the_scenario(ctx).unit_types()[static_cast<uint32_t>(choice)];
+	const int32_t cost = type.shield_cost() / 10;
+	h.require(cost > 0, "Chosen unit has a positive shield cost");
+	h.check("city_cheapest_defender_order", "0x0042bee0", "rival_city", Record()
+	        .add("city", city.id().get()).add("unit", choice).add("cost", cost));
+	// city_ai_unit_value (0x0042c030) changes its weighting at cost
+	// divided by treasury of 1.0 and 0.3. Set treasury by the game's
+	// setter to the three reachable bands using the same buildable unit.
+	for (const int32_t gold : {cost, 2 * cost, 4 * cost}) {
+		direct<players::set_treasury>(ctx, owner, gold);
+		h.set_game_rng(seed);
+		const int32_t value = direct<cities::unit_value>(ctx, city, choice);
+		h.check("gold_" + std::to_string(gold), Record().add("unit", choice).add("gold", gold)
+		        .add("value", value).hex("rng", h.game_rng()));
+	}
+}
+
 void test_city_sites(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_borders_buildings.SAV");
@@ -185,6 +212,123 @@ void test_city_sites(Harness& h) {
 		}
 	}
 	h.require(own_city && foreign && open, "Saved map has all three site types");
+}
+
+void test_start_sites(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_borders_buildings.SAV");
+	const Map map = the_map(ctx);
+	struct Site {
+		const char* name;
+		int32_t x;
+		int32_t y;
+	};
+	// The original map slot uses the stricter rating, without a player.
+	// Water on the tile skips the reductions at 0x004431c3/0x004431d3.
+	// Desert adds a second reduction at 0x0044324c.
+	constexpr Site sites[] = {
+		{"fresh_water", 24, 80},
+		{"near_water", 26, 68},
+		{"distant_water", 38, 62},
+		{"fresh_water_desert", 80, 56},
+	};
+	for (const Site& site : sites) {
+		h.set_game_rng(seed);
+		const int32_t value = map.city_site_value(ctx, site.x, site.y);
+		h.check(site.name, Record().add("x", site.x).add("y", site.y).add("value", value).hex("rng", h.game_rng()));
+	}
+}
+
+void test_island_without_site(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/pacific_stealth_attack.SAV");
+	// City production passes its own landmass (0x0042c8a0). The
+	// island holding city 19 has no eligible second site for its owner.
+	const City city = find_city(the_city_list(ctx), 19);
+	h.require(static_cast<bool>(city), "Saved island city is present");
+	const int32_t landmass = direct<map::tile_at>(ctx, city.x(), city.y()).get_landmass(ctx);
+	const Player owner = player(ctx, city.owner());
+	h.set_game_rng(seed);
+	const bool available = direct<players::landmass_has_site>(ctx, owner, landmass);
+	h.check("occupied_island", Record().add("owner", owner.id().get()).add("landmass", landmass)
+	        .add("available", available).hex("rng", h.game_rng()));
+}
+
+void test_first_settler(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/persia_before_first_city.SAV");
+	const Map map = the_map(ctx);
+	const Game game = the_game(ctx);
+	const Scenario scenario = the_scenario(ctx);
+	const IdList units = the_unit_list(ctx);
+	for (int32_t id = 0; id <= units.last(); ++id) {
+		const Unit settler = find_unit(units, id);
+		if (!settler) continue;
+		const uint32_t owner_id = settler.owner();
+		if (owner_id == 0 || (game.human_players() & (1u << owner_id))) continue;
+		const Player owner = player(ctx, owner_id);
+		const biq::UnitType type = scenario.unit_types()[static_cast<uint32_t>(settler.type().get())];
+		if (owner.city_count() != 0 || type.name().get() != "Settler") continue;
+		const int32_t x = settler.x(), y = settler.y();
+		// The AI's first-city branch at 0x0045f630 checks that its
+		// starting tile permits founding before the site search.
+		h.require(!direct<map::city_site_blocked>(ctx, map, x, y, owner_id, true),
+		          "Rival's first settler can found on its starting tile");
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		direct<units::ai_move_settler>(ctx, settler);
+		const City city = direct<map::city_at>(ctx, x, y);
+		h.check("first_city", Record().add("owner", owner_id).add("x", x).add("y", y)
+		        .add("cities", owner.city_count().get()).add("capital", city && owner.capital() == city.id())
+		        .add("settler_survives", static_cast<bool>(find_unit(units, id)))
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		return;
+	}
+	h.require(false, "Save has a rival's first settler before the first AI turn");
+}
+
+void test_settler_in_full_empire(Harness& h) {
+	Context& ctx = h.ctx();
+	for (const bool can_grow : {false, true}) {
+		h.load_save("saves/benchmark_civ3complete.SAV");
+		const Scenario scenario = the_scenario(ctx);
+		int32_t settler_type = -1;
+		for (int32_t type = 0; type < scenario.unit_type_count(); ++type) {
+			if (scenario.unit_types()[static_cast<uint32_t>(type)].name().get() == "Settler") {
+				settler_type = type;
+				break;
+			}
+		}
+		h.require(settler_type >= 0, "The default rules include a settler");
+		const IdList cities = the_city_list(ctx);
+		bool checked = false;
+		for (int32_t id = 0; id <= cities.last(); ++id) {
+			const City city = find_city(cities, id);
+			if (!city) continue;
+			const Player owner = player(ctx, city.owner());
+			if (the_game(ctx).human_players() & (1u << owner.id())) continue;
+			const int32_t optimal = direct<players::optimal_city_count>(ctx, owner);
+			if (owner.city_count() < 2 * optimal && (owner.flags() & 4u)) continue;
+			if (direct<cities::not_capped_or_starving>(ctx, city) != can_grow) continue;
+			// A built settler starts in its owner's city. The city-count
+			// and expansion checks at 0x0045f6ca/0x0045f6e4 send it to
+			// the city's growth check instead of the site search.
+			const Unit settler = direct<players::spawn_unit>(ctx, owner, settler_type, city.x(), city.y(),
+			                                                 -1, -1, 1, 0, -1);
+			h.require(static_cast<bool>(settler), "Settler is in an established rival city");
+			const int32_t settler_id = settler.id(), before = city.population().size();
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			direct<units::ai_move_settler>(ctx, settler);
+			h.check(can_grow ? "join_city" : "disband_in_city", Record().add("city", id)
+			        .add("population_added", city.population().size() - before)
+			        .add("settler_survives", static_cast<bool>(find_unit(the_unit_list(ctx), settler_id)))
+			        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+			checked = true;
+			break;
+		}
+		h.require(checked, "Saved rival city exercises the expected growth branch");
+	}
 }
 
 void test_leader_choices(Harness& h) {
@@ -307,6 +451,33 @@ void test_settler_claims(Harness& h) {
 	h.require(false, "A vacant, unclaimed city site exists");
 }
 
+void test_nearby_opponents(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_borders_buildings.SAV");
+	City veii = City::none(ctx);
+	const IdList cities = the_city_list(ctx);
+	for (int32_t id = 0; id <= cities.last(); ++id) {
+		const City city = find_city(cities, id);
+		if (city && city.name().get() == "Veii") {
+			veii = city;
+			break;
+		}
+	}
+	h.require(static_cast<bool>(veii), "Veii is present next to Washington");
+	const auto check = [&](City city, bool wartime, const char* name) {
+		// The city passes a 0x31 scan bound (city_ai_enough_defenders,
+		// 0x00435260). The path search also requests the matched offset.
+		Scratch<int32_t> offset(ctx);
+		h.set_game_rng(seed);
+		const bool found = static_cast<uint8_t>(direct<players::find_enemy_near>(ctx, player(ctx, city.owner()),
+		    city.x(), city.y(), true, wartime, false, false, false, 0x31, offset.ptr())) != 0;
+		h.check(name, Record().add("city", city.id().get()).add("found", found)
+		        .add("offset", offset.get()).hex("rng", h.game_rng()));
+	};
+	check(veii, false, "peaceful_neighbor");
+	check(veii, true, "peaceful_neighbor_excluded");
+}
+
 void test_escort_scores(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_unit_actions.SAV");
@@ -353,9 +524,15 @@ void test_escort_scores(Harness& h) {
 
 CIV3_RULE_TEST("ai", "unit_site_unclaimed", "0x0044d450", test_settler_claims);
 CIV3_RULE_TEST("ai", "unit_escort_worth", "0x0044ad50", test_escort_scores);
+CIV3_RULE_TEST("ai", "player_find_enemy_near", "0x00449810", test_nearby_opponents);
 CIV3_RULE_TEST("ai", "player_best_government", "0x004448f0", test_government_choices);
 CIV3_RULE_TEST("ai", "city_ai_choose_production", "0x0042c8a0", test_production_choice);
+CIV3_RULE_TEST("ai", "city_ai_unit_value", "0x0042c030", test_unit_treasury_value);
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_city_sites);
+CIV3_RULE_TEST("ai", "map_city_site_value", "0x005d3830", test_start_sites);
+CIV3_RULE_TEST("ai", "player_landmass_has_site", "0x00449cf0", test_island_without_site);
+CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_first_settler);
+CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_settler_in_full_empire);
 CIV3_RULE_TEST("ai", "unit_ai_can_form_army", "0x005bc980", test_leader_choices);
 CIV3_RULE_TEST("ai", "player_ai_tech_value", "0x00448bf0", test_technology_choices);
 CIV3_RULE_TEST("ai", "player_ai_tech_value_untradeable", "0x00448bf0", test_untradeable_technology);
