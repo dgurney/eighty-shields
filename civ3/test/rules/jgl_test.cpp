@@ -1,6 +1,9 @@
 #include "civ3/test/rules/harness.h"
 
 #include "civ3/engine/pcx.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/surface.h"
+#include "civ3/engine/native/surface_drawing.h"
 #include "jgl/graphsy.h"
 #include "jgl/sprite.h"
 #include "jgl/surface.h"
@@ -320,5 +323,91 @@ void test_window_messages(Harness& h) {
 }
 
 CIV3_RULE_TEST("jgl", "graphsy_on_hit_test", "0x1003cde0", test_window_messages);
+
+class TestDrawingSurface {
+public:
+	explicit TestDrawingSurface(Context& ctx) : ctx_(ctx), storage_(ctx) {
+		direct<engine::surface_construct>(ctx_, view());
+	}
+	~TestDrawingSurface() { direct<engine::surface_destruct>(ctx_, view()); }
+
+	Surface view() const { return storage_.view(); }
+
+private:
+	Context& ctx_;
+	ScratchView<Surface> storage_;
+};
+
+std::string drawing_pixels(Context& ctx, Surface surface, uint32_t bits) {
+	constexpr char digits[] = "0123456789abcdef";
+	std::string result;
+	for (uint32_t y = 0; y < static_cast<uint32_t>(height); ++y) {
+		if (y) result += '/';
+		for (uint32_t x = 0; x < static_cast<uint32_t>(width); ++x) {
+			const uint32_t pixel = direct<engine::surface_get_pixel>(ctx, surface, x, y);
+			for (uint32_t shift = bits; shift != 0; shift -= 4) result += digits[(pixel >> (shift - 4)) & 15u];
+		}
+	}
+	return result;
+}
+
+void test_dotted_frames(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	const ScratchView<Clip> rectangle(ctx);
+	rectangle->left() = 1;
+	rectangle->top() = 1;
+	rectangle->right() = 6;
+	rectangle->bottom() = 4;
+	for (const uint32_t bits : {8u, 16u}) {
+		const TestDrawingSurface fixture(ctx);
+		const Surface surface = fixture.view();
+		h.require(direct<engine::surface_create>(ctx, surface, width, height, bits) == 0,
+		          "Civ3 created the drawing surface");
+		direct<engine::surface_fill>(ctx, surface, 0u, 0u, width, height, 0u);
+		// A radio-list row calls the rectangle wrapper at 0x00600b00,
+		// whose frame dispatches dotted horizontal and vertical lines.
+		const uint32_t status = direct<engine::surface_draw_dotted_frame_rect>(ctx, surface, rectangle.view(), 0x2au);
+		h.check("bits_" + std::to_string(bits), Record().add("status", status)
+		        .add("pixels", drawing_pixels(ctx, surface, bits)));
+	}
+}
+
+void test_engine_clip(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	const TestDrawingSurface fixture(ctx);
+	const Surface surface = fixture.view();
+	h.require(direct<engine::surface_create>(ctx, surface, width, height, 8u) == 0,
+	          "Civ3 created the indexed drawing surface");
+	direct<engine::surface_clear>(ctx, surface, 1u);
+	// The Foreign Advisor sets a clip by origin and size (0x005fcad0).
+	// Filling a larger rectangle preserves the pixels immediately outside.
+	const uint32_t clipped = direct<engine::surface_set_clip_size>(ctx, surface, 1u, 1u, 4u, 2u);
+	const uint32_t filled = direct<engine::surface_fill>(ctx, surface, 0u, 0u, width, height, 2u);
+	h.check("interior_clip", Record().add("clip_status", clipped).add("fill_status", filled)
+	        .add("pixels", drawing_pixels(ctx, surface, 8u)));
+}
+
+void test_engine_keyed_copy(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	const TestDrawingSurface source(ctx), destination(ctx);
+	const Surface src = source.view(), dst = destination.view();
+	h.require(direct<engine::surface_create>(ctx, src, 2u, 2u, 16u) == 0 &&
+	          direct<engine::surface_create>(ctx, dst, width, height, 16u) == 0,
+	          "Civ3 created the source and destination RGB555 surfaces");
+	direct<engine::surface_fill>(ctx, src, 0u, 0u, 2u, 2u, 0u);
+	direct<engine::surface_fill>(ctx, dst, 0u, 0u, width, height, 0x21u);
+	direct<engine::surface_fill>(ctx, src, 1u, 1u, 1u, 1u, 0x3e0u);
+	// sprite_draw_keyed forwards its temporary surface through this
+	// entry (0x005f8570). Graphsy's keyed slot returns status 24.
+	const uint32_t status = direct<engine::surface_copy_keyed>(ctx, src, dst, 2u, 1u, 0u);
+	h.check("unsupported_copy", Record().add("status", status).add("pixels", drawing_pixels(ctx, dst, 16u)));
+}
+
+CIV3_RULE_TEST("jgl", "surface_draw_dotted_frame_rect", "0x00600b00", test_dotted_frames);
+CIV3_RULE_TEST("jgl", "surface_set_clip_size", "0x005fcad0", test_engine_clip);
+CIV3_RULE_TEST("jgl", "surface_copy_keyed", "0x005fcb50", test_engine_keyed_copy);
 
 } // namespace
