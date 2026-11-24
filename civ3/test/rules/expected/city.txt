@@ -1,7 +1,12 @@
 # Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
+city city_draft 0x004b4f70 ineligible_city | drafted=false size=4 draft_count=0 rng=0x13579bdf
+city city_draft 0x004b4f70 eligible_city | unit_type=126 experience=0 in_city=true population_change=-1 draft_change=1 unhappy_change=20 rng=0x1b45802c
+city city_can_draft 0x004b4dd0 after_draft | eligible=true draft_count=1 rng=0x1b45802c
 city city_grow 0x004b2030 aqueduct_required | initial_size=6 initial_food=20 needed=8 size=6 food=20 rng=0x13579bdf
 city city_grow 0x004b2030 aqueduct_built | size=7 food=10 rng=0x1b45802c
+city city_hurry_price 0x004b50a0 human | reason_1_gold=24 reason_2_gold=24 reason_5_gold=24 single_citizen=1 rng=0x13579bdf
+city city_hurry_price 0x004b50a0 ai | reason_1_gold=9 reason_2_gold=4 reason_5_gold=24 single_citizen=1 rng=0x13579bdf
 city city_nationals_share 0x004bb340 all_nationals | population=1 share_bits=4607182418800017408 rng=0x13579bdf
 city city_nationals_share 0x004bb340 all_foreign | population=10 share_bits=0 rng=0x13579bdf
 city city_nationals_share 0x004bb340 grow_one_national | population=11 share_bits=4591215111030249286 rng=0x13579bdf

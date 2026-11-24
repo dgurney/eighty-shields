@@ -5,6 +5,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
+#include "civ3/game/unit.h"
 
 #include <bit>
 #include <string>
@@ -278,6 +279,80 @@ void test_production_estimates(Harness& h) {
 	h.require(improvement && unit, "Saved cities have started improvements and units");
 }
 
+void test_draft(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/xerxes_espionage.SAV");
+	const IdList cities = the_city_list(ctx);
+	const IdList units = the_unit_list(ctx);
+	const Citizen any = Citizen::none(ctx);
+	City eligible = City::none(ctx), ineligible = City::none(ctx);
+	for (int32_t id = 0; id <= cities.last(); ++id) {
+		const City city = find_city(cities, id);
+		if (!city || city.owner() != 1) continue;
+		h.set_game_rng(seed);
+		if (direct<cities::can_draft>(ctx, city, any)) {
+			if (!eligible) eligible = city;
+		} else if (!ineligible) {
+			ineligible = city;
+		}
+		if (eligible && ineligible) break;
+	}
+	h.require(eligible && ineligible, "The save has cities on both sides of draft eligibility");
+	h.set_game_rng(seed);
+	const bool rejected = direct<cities::draft>(ctx, ineligible);
+	h.check("city_draft", "0x004b4f70", "ineligible_city",
+	        Record().add("drafted", rejected).add("size", ineligible.population().size().get())
+	            .add("draft_count", ineligible.draft_count().get()).hex("rng", h.game_rng()));
+
+	// The cityscreen replay drafts from this save. city_draft creates
+	// an experience-zero unit before consuming a citizen of the city
+	// owner's race and adding draft unhappiness (0x004b4f70).
+	h.set_game_rng(seed);
+	const int32_t next_id = units.free_count() > 0 ? units.free_head().get() : units.last().get() + 1;
+	const int32_t before_size = eligible.population().size();
+	const int32_t before_drafts = eligible.draft_count(), before_unhappy = eligible.draft_unhappy_turns();
+	const bool drafted = direct<cities::draft>(ctx, eligible);
+	const Unit conscript = find_unit(units, next_id);
+	h.require(drafted && conscript, "The eligible city creates a conscript");
+	h.check("city_draft", "0x004b4f70", "eligible_city",
+	        Record().add("unit_type", conscript.type().get()).add("experience", conscript.experience().get())
+	            .add("in_city", conscript.x() == eligible.x() && conscript.y() == eligible.y())
+	            .add("population_change", eligible.population().size().get() - before_size)
+	            .add("draft_change", eligible.draft_count().get() - before_drafts)
+	            .add("unhappy_change", eligible.draft_unhappy_turns().get() - before_unhappy).hex("rng", h.game_rng()));
+	h.check("after_draft", Record().add("eligible", direct<cities::can_draft>(ctx, eligible, any))
+	        .add("draft_count", eligible.draft_count().get()).hex("rng", h.game_rng()));
+}
+
+void test_hurry_price(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/xerxes_espionage.SAV");
+	const IdList cities = the_city_list(ctx);
+	bool human = false, rival = false;
+	for (int32_t id = 0; id <= cities.last(); ++id) {
+		const City city = find_city(cities, id);
+		if (!city || city.owner() <= 0) continue;
+		const bool person = (the_game(ctx).human_players() & (1u << city.owner())) != 0;
+		if (person ? human : rival) continue;
+		// City pay-hurry computes four gold per remaining shield. The AI
+		// discounts that cost by the rush reason (0x004b50a0, 0x004b5ca0).
+		h.set_game_rng(seed);
+		const int32_t early = direct<cities::hurry_price>(ctx, city, 24, 0, 1);
+		const int32_t cheap = direct<cities::hurry_price>(ctx, city, 24, 0, 2);
+		const int32_t high = direct<cities::hurry_price>(ctx, city, 24, 0, 5);
+		const int32_t one = direct<cities::hurry_price>(ctx, city, 1, 1, 2);
+		h.check(person ? "human" : "ai", Record().add("reason_1_gold", early)
+		        .add("reason_2_gold", cheap).add("reason_5_gold", high)
+		        .add("single_citizen", one).hex("rng", h.game_rng()));
+		human |= person;
+		rival |= !person;
+		if (human && rival) break;
+	}
+	h.require(human && rival, "Saved cities have both human and AI owners");
+}
+
+CIV3_RULE_TEST("city", "city_can_draft", "0x004b4dd0", test_draft);
+CIV3_RULE_TEST("city", "city_hurry_price", "0x004b50a0", test_hurry_price);
 CIV3_RULE_TEST("city", "city_nationals_share", "0x004bb340", test_citizen_nationality);
 CIV3_RULE_TEST("city", "city_turns_to_build", "0x004bfd40", test_production_estimates);
 CIV3_RULE_TEST("city", "city_spawn_pollution", "0x004b2f80", test_pollution_placement);
