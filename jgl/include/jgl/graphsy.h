@@ -236,8 +236,10 @@ inline constexpr uint32_t timer = 0x0401, network = 0x0402;
 
 namespace window {
 uint32_t procedure(rc::Cpu& c, uint32_t window, uint32_t msg, uint32_t wparam, uint32_t lparam);
+uint32_t on_palette_changed(rc::Cpu& c, uint32_t window, uint32_t changer);
 } // namespace window
 
 } // namespace jgl
 
 JGL_NATIVE(stdcall, jgl::window::procedure, graphsy_window_procedure);
+JGL_NATIVE(cdecl, jgl::window::on_palette_changed, graphsy_on_palette_changed);

@@ -1,5 +1,8 @@
 # Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
+jgl graphsy_on_hit_test 0x1003cde0 client_point | part=1
+jgl graphsy_on_copy_data 0x1003cec0 no_callback | status=0
+jgl graphsy_on_palette_changed 0x1003cc50 own_window | returned_window=true
 jgl jgl_surface_fill_all_8 0x10006440 whole_surface | pixels=02020202020202/02020202020202/02020202020202/02020202020202/02020202020202
 jgl jgl_surface_fill_all_8 0x10006440 clipped_fill | pixels=02020202020202/02040404040402/02040404040402/02040404040402/02020202020202
 jgl jgl_surface_hline_8 0x10005650 reversed_clipped | pixels=02020202020202/02040404040402/02070707070702/02040404040402/02020202020202

@@ -33,6 +33,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/ui/map_view.h"
+#include "jgl/crt.h"
 #include "platform/host/autotest.h"
 #include "platform/host/config.h"
 #include "platform/host/guest.h"
@@ -339,11 +340,12 @@ struct Options {
 	std::string filter;
 	bool record = false;
 	bool list = false;
+	bool jgl_exit = false;
 };
 
 void usage() {
 	std::fprintf(stderr,
-	             "usage: rule_tests [--repo DIR] [--game-dir DIR] [--group NAME] [--filter SUBSTR] [--list] [--record]\n");
+	             "usage: rule_tests [--repo DIR] [--game-dir DIR] [--group NAME] [--filter SUBSTR] [--list] [--record] [--jgl-exit]\n");
 }
 
 Options parse_args(int argc, char** argv) {
@@ -376,6 +378,8 @@ Options parse_args(int argc, char** argv) {
 			o.record = true;
 		} else if (arg == "--list") {
 			o.list = true;
+		} else if (arg == "--jgl-exit") {
+			o.jgl_exit = true;
 		} else {
 			usage();
 			std::exit(2);
@@ -394,6 +398,10 @@ void civ3::rule_test::register_test(TestEntry entry) { registry().push_back(entr
 
 int main(int argc, char** argv) {
 	const Options opt = parse_args(argc, argv);
+	if (opt.jgl_exit && (opt.list || opt.record || !opt.group.empty() || !opt.filter.empty())) {
+		usage();
+		return 2;
+	}
 
 	std::vector<civ3::rule_test::TestEntry> tests = registry();
 	std::stable_sort(tests.begin(), tests.end(), [](const auto& a, const auto& b) {
@@ -439,7 +447,7 @@ int main(int argc, char** argv) {
 
 	const fs::path expected_dir = opt.repo / "civ3" / "test" / "rules" / "expected";
 	std::map<std::string, ExpectedFile> expected_by_group;
-	if (!opt.record) {
+	if (!opt.record && !opt.jgl_exit) {
 		try {
 			if (opt.group.empty() && opt.filter.empty() && fs::exists(expected_dir)) {
 				for (const auto& ent : fs::directory_iterator(expected_dir)) {
@@ -476,6 +484,11 @@ int main(int argc, char** argv) {
 	}
 
 	TempOverlay overlay;
+	if (opt.jgl_exit) {
+		// ExitProcess ends the child before local destructors run.
+		static TempOverlay* exit_overlay = &overlay;
+		rc::at_process_exit([] { exit_overlay->cleanup(); });
+	}
 
 	platform::host::load_config((overlay.dir / "civ3remaster.ini").string());
 	platform::host::autotest::init();
@@ -512,6 +525,12 @@ int main(int argc, char** argv) {
 		init_engine_and_scenario(c);
 	} catch (const std::exception& e) {
 		std::fprintf(stderr, "error: startup failed: %s\n", e.what());
+		return finish(1);
+	}
+	if (opt.jgl_exit) {
+		// A failed surface allocation passes 4 at 0x10001922 to
+		// jgl.dll's exit (0x1004df00). CTest checks the child's status.
+		civ3::direct<jgl::crt::exit>(c, 4u);
 		return finish(1);
 	}
 

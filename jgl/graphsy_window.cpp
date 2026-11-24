@@ -15,7 +15,6 @@
 
 namespace jgl::window {
 uint32_t realize_palette(rc::Cpu& c, uint32_t window);
-uint32_t on_palette_changed(rc::Cpu& c, uint32_t window, uint32_t changer);
 uint32_t on_paint(rc::Cpu& c, uint32_t window);
 uint32_t on_activate(rc::Cpu& c, uint32_t window, uint32_t state, uint32_t lparam, uint32_t minimized);
 uint32_t on_key(rc::Cpu& c, uint32_t window, uint32_t key, uint32_t down, uint32_t, uint32_t);
@@ -32,7 +31,6 @@ uint32_t on_copy_data(rc::Cpu&, uint32_t, uint32_t, uint32_t);
 }
 
 JGL_NATIVE(cdecl, jgl::window::realize_palette, graphsy_realize_palette);
-JGL_NATIVE(cdecl, jgl::window::on_palette_changed, graphsy_on_palette_changed);
 JGL_NATIVE(cdecl, jgl::window::on_paint, graphsy_on_paint);
 JGL_NATIVE(cdecl, jgl::window::on_activate, graphsy_on_activate);
 JGL_NATIVE(cdecl, jgl::window::on_key, graphsy_on_key);
