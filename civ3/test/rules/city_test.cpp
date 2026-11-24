@@ -6,6 +6,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/ui/main_screen.h"
 
 #include <bit>
 #include <string>
@@ -351,6 +352,47 @@ void test_hurry_price(Harness& h) {
 	h.require(human && rival, "Saved cities have both human and AI owners");
 }
 
+void test_culture_flip(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Attempt {
+		const char* name;
+		uint32_t seed;
+		int32_t grace;
+	};
+	for (const Attempt& attempt : {Attempt{"protected_after_capture", 0, 1},
+	                               Attempt{"roll_misses", 0x10000, 0}, Attempt{"roll_transfers", 0, 0}}) {
+		h.load_save("saves/rome_city_fate.SAV");
+		const IdList cities = the_city_list(ctx);
+		City city = City::none(ctx);
+		for (int32_t id = 0; id <= cities.last(); ++id) {
+			const City candidate = find_city(cities, id);
+			if (candidate && candidate.name().get() == "Antium") {
+				city = candidate;
+				break;
+			}
+		}
+		h.require(city && city.owner() > 1 && city.flip_grace() == 0,
+		          "The saved Antium has lost its conversion grace");
+		const int32_t owner = city.owner();
+		for (uint32_t id = 2; id < Player::count; ++id) {
+			if (id != static_cast<uint32_t>(owner) && (the_game(ctx).player_bits() & (1u << id))) {
+				the_main_screen(ctx).screen_player() = static_cast<int32_t>(id);
+				break;
+			}
+		}
+		h.require(the_main_screen(ctx).screen_player() != 1 && the_main_screen(ctx).screen_player() != owner,
+		          "The visible player is neither party to Antium's conversion");
+		// A city taken by force receives one protected turn (0x00563410).
+		// Antium's Roman citizens give Rome a claim after grace expires.
+		direct<cities::set_flip_grace>(ctx, city, attempt.grace);
+		h.set_game_rng(attempt.seed);
+		const bool converted = direct<cities::culture_flip>(ctx, city);
+		h.check(attempt.name, Record().add("converted", converted).add("owner", city.owner().get())
+		        .add("grace", city.flip_grace().get()).hex("rng", h.game_rng()));
+	}
+}
+
+CIV3_RULE_TEST("city", "city_culture_flip", "0x004b28d0", test_culture_flip);
 CIV3_RULE_TEST("city", "city_can_draft", "0x004b4dd0", test_draft);
 CIV3_RULE_TEST("city", "city_hurry_price", "0x004b50a0", test_hurry_price);
 CIV3_RULE_TEST("city", "city_nationals_share", "0x004bb340", test_citizen_nationality);

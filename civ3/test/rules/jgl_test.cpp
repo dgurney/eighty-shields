@@ -6,6 +6,7 @@
 #include "jgl/surface.h"
 
 #include <array>
+#include <bit>
 #include <string>
 
 namespace {
@@ -122,6 +123,18 @@ void test_indexed_surface(Harness& h) {
 	const uint32_t copied = engine_src.copy_keyed(ctx, engine_dst, 0, 0, 5);
 	h.check("unimplemented_4", "0x1003be40", "keyed_copy_status",
 	        Record().add("status", copied).add("pixels", pixels(ctx, dst)));
+
+	// The rectangular indexed fill (0x10006510) has a byte tail after
+	// its four-pixel bulk stores. These clips leave two and three bytes.
+	for (int32_t columns : {6, 7}) {
+		h.require(dst.set_clip(ctx, dst.bounds_rect(ctx)) == 0, "The full destination is writable");
+		dst.fill(ctx, jgl::Rect::none(ctx), 3);
+		clip->left() = 0;
+		clip->right() = columns;
+		h.require(dst.set_clip(ctx, clip.view()) == 0, "The row-tail clip is valid");
+		dst.fill(ctx, jgl::Rect::none(ctx), 5);
+		snapshot("jgl_surface_fill_8", "0x10006510", columns == 6 ? "two_tail_pixels" : "three_tail_pixels");
+	}
 }
 
 CIV3_RULE_TEST("jgl", "jgl_surface_line_8", "0x10005190", test_indexed_surface);
@@ -162,6 +175,55 @@ void test_sprite_copy_and_blit(Harness& h) {
 }
 
 CIV3_RULE_TEST("jgl", "sprite_object_copy", "0x10009eb0", test_sprite_copy_and_blit);
+
+void test_indexed_sprite_on_rgb555(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	const TestSprite source(ctx), alpha(ctx);
+	const jgl::Sprite sprite = source.view(), mask = alpha.view();
+	const jgl::PaletteHolder holder = *jgl::global_palette_holder(ctx);
+	h.require(holder && holder.palette(), "Graphsy has an initialized global palette");
+	const jgl::Palette palette = *holder.palette();
+	const ScratchString indices(ctx, std::string_view("\x80\xfe\xff\x40", 4));
+	const ScratchString mask_bytes(ctx, std::string_view("\x80\xff\x00\x00", 4));
+	h.require(sprite.create(ctx, indices.ptr().as<const uint8_t>(), 4, 1, 8, 0, palette) == 0,
+	          "The sprite has both high key indices and opaque pixels");
+	h.require(mask.create(ctx, mask_bytes.ptr().as<const uint8_t>(), 4, 1, 8, 0, palette) == 0,
+	          "The mask has a coefficient per sprite pixel");
+	const TestSurface target(ctx);
+	const jgl::Surface surface = target.view();
+	h.require(direct<jgl::surface::create>(ctx, surface, 8, 3, 16, 0u) == 0, "Graphsy created the RGB555 target");
+	const Array<Field<uint16_t>, 0> drawn = elements(ctx, gaddr<uint16_t>(surface.pixels().get()));
+	const uint32_t first = static_cast<uint32_t>(surface.pitch().get()) + 1;
+	const auto row = [&](uint32_t status) {
+		return Record().add("status", status).add("grey", drawn[first].get())
+		    .add("fe", drawn[first + 1].get()).add("ff", drawn[first + 2].get()).add("dark", drawn[first + 3].get());
+	};
+	constexpr int32_t background = std::bit_cast<int32_t>(0x80001234u);
+	surface.fill(ctx, jgl::Rect::none(ctx), background);
+	// Both normal and solid-colour draws leave 0xfe and 0xff alone
+	// (0x1000ada0 and 0x1000d120).
+	h.check("both_key_indices", row(direct<jgl::sprite::draw>(ctx, sprite, surface, 1, 1, gaddr<jgl::Palette>{})));
+	surface.fill(ctx, jgl::Rect::none(ctx), background);
+	constexpr int32_t key_colour = std::bit_cast<int32_t>(0x80004210u);
+	h.check("sprite_blit_keyed_8_to_16", "0x1000d120", "solid_colour",
+	        row(direct<jgl::sprite::draw_keyed>(ctx, sprite, surface, 1, 1, key_colour, gaddr<jgl::Palette>{})));
+
+	// Half opacity selects the eight-sixteenths RGB555 kernel at
+	// 0x10015f90. Use a background different from every palette sample.
+	surface.fill(ctx, jgl::Rect::none(ctx), background);
+	h.check("sprite_blit_translucent_555_8", "0x10015f90", "half_opacity",
+	        row(direct<jgl::sprite::draw_translucent>(ctx, sprite, surface, 1, 1,
+	                                                 std::bit_cast<uint32_t>(0.5f), gaddr<jgl::Palette>{}, 0u)));
+
+	// At mask 128 over black, adding one to the mask changes the first
+	// grey pixel after RGB555 quantization (0x10009b20).
+	surface.fill(ctx, jgl::Rect::none(ctx), 0);
+	h.check("sprite_blit_masked", "0x10009b20", "mask_rounding",
+	        row(direct<jgl::sprite::draw_masked>(ctx, sprite, mask, surface, 1, 1, gaddr<jgl::Palette>{})));
+}
+
+CIV3_RULE_TEST("jgl", "sprite_blit_8_to_16", "0x1000ada0", test_indexed_sprite_on_rgb555);
 
 void test_rgb555_sprite(Harness& h) {
 	Context& ctx = h.ctx();

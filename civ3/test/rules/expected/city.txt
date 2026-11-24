@@ -3,6 +3,9 @@
 city city_draft 0x004b4f70 ineligible_city | drafted=false size=4 draft_count=0 rng=0x13579bdf
 city city_draft 0x004b4f70 eligible_city | unit_type=126 experience=0 in_city=true population_change=-1 draft_change=1 unhappy_change=20 rng=0x1b45802c
 city city_can_draft 0x004b4dd0 after_draft | eligible=true draft_count=1 rng=0x1b45802c
+city city_culture_flip 0x004b28d0 protected_after_capture | converted=false owner=2 grace=0 rng=0x00000000
+city city_culture_flip 0x004b28d0 roll_misses | converted=false owner=2 grace=0 rng=0x4e6d3039
+city city_culture_flip 0x004b28d0 roll_transfers | converted=true owner=1 grace=10 rng=0x8af90e43
 city city_grow 0x004b2030 aqueduct_required | initial_size=6 initial_food=20 needed=8 size=6 food=20 rng=0x13579bdf
 city city_grow 0x004b2030 aqueduct_built | size=7 food=10 rng=0x1b45802c
 city city_hurry_price 0x004b50a0 human | reason_1_gold=24 reason_2_gold=24 reason_5_gold=24 single_citizen=1 rng=0x13579bdf
