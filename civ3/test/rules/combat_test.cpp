@@ -16,6 +16,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/ui/main_screen.h"
+#include "platform/clock.h"
 
 #include <cstdint>
 #include <string>
@@ -784,6 +785,44 @@ void test_fight_and_after_win(Harness& h) {
 		r.add("won", won).hex("rng", h.game_rng());
 		h.check("fight_empty_tile", r);
 	}
+}
+
+void test_army_attacker_switch(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_golden_ages.SAV");
+	const Fighter battle = the_fighter(ctx);
+	City target = City::none(ctx);
+	Unit near = Unit::none(ctx);
+	int32_t direction = -1;
+	const bool staged = find_or_stage_adjacent_siege(ctx, 1, [&](Unit unit) {
+		return direct<units::attack_strength>(ctx, unit) > 0;
+	}, target, near, direction);
+	h.require(staged, "Roman unit next to a rival city");
+	const int32_t troop_type = find_unit_type_if(ctx, [](biq::UnitType type) { return type.name().get() == "Warrior"; });
+	h.require(troop_type >= 0, "Stock Warrior available");
+	const Player rome = player(ctx, 1);
+	const auto place = [&](int32_t type) {
+		return direct<players::spawn_unit>(ctx, rome, type, near.x(), near.y(), -1, -1, 1, 0, -1);
+	};
+	const Unit army = place(the_scenario(ctx).rules().build_army_unit());
+	const Unit first = place(troop_type), second = place(troop_type);
+	h.require(army && first && second, "An army with two Warriors stands beside the city");
+	direct<units::load>(ctx, first, army);
+	direct<units::load>(ctx, second, army);
+	rome.at_war()[target.owner()] = 1;
+	player(ctx, target.owner()).at_war()[1] = 1;
+	constexpr uint32_t show_battles = 0x400u;
+	the_game(ctx).preferences() |= show_battles;
+	h.set_game_rng(kSeedA);
+	h.set_crt_rng(kSeedA);
+	// The original waits 200 ms at 0x004a5aa3 when an army changes
+	// attackers. Round the virtual duration to a tenth of a second
+	// because earlier tests can leave the clock at another frame phase.
+	const uint64_t start = platform::clock::now_us();
+	const bool won = direct<fighter::fight>(ctx, battle, army, direction, Unit::none(ctx));
+	const uint64_t elapsed_tenths = (platform::clock::now_us() - start + 50000) / 100000;
+	h.check("army_attacker_switch", Record().add("won", won)
+	        .add("elapsed_tenths", elapsed_tenths).hex("rng", h.game_rng()));
 }
 
 // ---------------------------------------------------------------------------
@@ -1680,6 +1719,7 @@ void test_naval_enslavement(Harness& h) {
 	}
 }
 
+CIV3_RULE_TEST("combat", "fighter_fight", "0x004a53a0", test_army_attacker_switch);
 CIV3_RULE_TEST("combat", "unit_score_kill_privateer", "0x005bef00", test_naval_enslavement);
 CIV3_RULE_TEST("combat", "fighter_prefer_comparators", "0x004a11f0", test_prefer_comparators);
 CIV3_RULE_TEST("combat", "fighter_defender_selection", "0x004a1590", test_defender_selection);

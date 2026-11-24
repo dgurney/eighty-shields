@@ -37,6 +37,7 @@ combat fighter_defensive_bombard_damage 0x004a3280 seed_2 | att_hp=1 bombarded_b
 combat fighter_defensive_bombard_damage 0x004a3280 seed_3 | att_hp=2 bombarded_bit=true rng=0x00003039
 combat fighter_eval_tile_vulnerability 0x004a7280 eval_tile_vulnerability_cases | v_full=303 v_1hp=58 v_with_dbomb=163 v_empty=1024 rng=0x13579bdf
 combat fighter_eval_tile_vulnerability 0x004a7280 eval_tile_vulnerability_over_16hp | army_hp=20 v_army_atk=1024 v_army_def=6 rng=0x13579bdf
+combat fighter_fight 0x004a53a0 army_attacker_switch | won=true elapsed_tenths=99 rng=0x7cb327d7
 combat fighter_fight 0x004a53a0 fight_marauder_vs_arbela_seed_0 | won=false att_alive=true att_hp=1 att_exp=1 after_win=-1 rng=0x2781e494
 combat fighter_fight 0x004a53a0 fight_marauder_vs_arbela_seed_1 | won=false att_alive=true att_hp=1 att_exp=1 after_win=-1 rng=0x99946224
 combat fighter_fight 0x004a53a0 fight_marauder_vs_arbela_seed_2 | won=false att_alive=true att_hp=1 att_exp=1 after_win=-1 rng=0x15302276
