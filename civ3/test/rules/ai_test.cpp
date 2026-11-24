@@ -693,7 +693,24 @@ void test_start_sites(Harness& h) {
 	// occupies the land. The low score is still a valid site.
 	h.load_save("saves/persia_before_first_city.SAV");
 	const Map first_map = the_map(ctx);
-	for (const Site& site : {Site{"unsettled_grassland", 27, 17}, Site{"unsettled_ocean", 4, 4}}) {
+	// 0x00442c7c rejects unimprovable terrain. The original divides for
+	// adjacent water (0x00442d51), missing luxury (0x00442e21), and
+	// surrounding jungle (0x00442ef2), then checks food and shield
+	// thresholds at 0x00443152 and 0x00443168.
+	constexpr Site starting_sites[] = {
+		{"unsettled_grassland", 27, 17},
+		{"unsettled_ocean", 4, 4},
+		{"jungle_cannot_irrigate", 20, 42},
+		{"coast_with_luxury", 26, 24},
+		{"inland_with_luxury", 27, 73},
+		{"inland_without_luxury", 70, 80},
+		{"surrounding_jungle", 19, 43},
+		{"no_good_food_tiles", 85, 69},
+		{"one_good_food_tile", 49, 37},
+		{"one_good_shield_tile", 78, 74},
+		{"two_good_shield_tiles", 84, 70},
+	};
+	for (const Site& site : starting_sites) {
 		const Tile tile = direct<map::tile_at>(ctx, site.x, site.y);
 		h.set_game_rng(seed);
 		const int32_t value = first_map.city_site_value(ctx, site.x, site.y);

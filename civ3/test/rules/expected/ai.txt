@@ -58,6 +58,15 @@ ai map_city_site_value 0x005d3830 distant_water | x=38 y=62 value=1953 rng=0x7fe
 ai map_city_site_value 0x005d3830 fresh_water_desert | x=80 y=56 value=244 rng=0x7fedcba9
 ai map_city_site_value 0x005d3830 unsettled_grassland | x=27 y=17 value=1 terrain=2 rng=0x7fedcba9
 ai map_city_site_value 0x005d3830 unsettled_ocean | x=4 y=4 value=0 terrain=13 rng=0x7fedcba9
+ai map_city_site_value 0x005d3830 jungle_cannot_irrigate | x=20 y=42 value=0 terrain=8 rng=0x7fedcba9
+ai map_city_site_value 0x005d3830 coast_with_luxury | x=26 y=24 value=333341 terrain=2 rng=0x7fedcba9
+ai map_city_site_value 0x005d3830 inland_with_luxury | x=27 y=73 value=1000046 terrain=2 rng=0x7fedcba9
+ai map_city_site_value 0x005d3830 inland_without_luxury | x=70 y=80 value=62502 terrain=2 rng=0x7fedcba9
+ai map_city_site_value 0x005d3830 surrounding_jungle | x=19 y=43 value=58825 terrain=2 rng=0x7fedcba9
+ai map_city_site_value 0x005d3830 no_good_food_tiles | x=85 y=69 value=0 terrain=1 rng=0x7fedcba9
+ai map_city_site_value 0x005d3830 one_good_food_tile | x=49 y=37 value=122 terrain=1 rng=0x7fedcba9
+ai map_city_site_value 0x005d3830 one_good_shield_tile | x=78 y=74 value=7812 terrain=1 rng=0x7fedcba9
+ai map_city_site_value 0x005d3830 two_good_shield_tiles | x=84 y=70 value=1000024 terrain=1 rng=0x7fedcba9
 ai player_ai_add_gold 0x0043a5d0 cash_round_down | offered=30 have=130 rng=0x7fedcba9
 ai player_ai_add_gold 0x0043a5d0 cash_round_up | offered=40 have=140 rng=0x7fedcba9
 ai player_ai_add_gold 0x0043a5d0 rounded_payments | offered=50 have=145 rng=0x7fedcba9
