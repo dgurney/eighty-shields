@@ -19,6 +19,51 @@ using namespace civ3::rule_test;
 
 constexpr uint32_t seed = 0x7fedcba9;
 
+void test_air_risk(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_sam_interception.SAV");
+	const City washington = direct<map::city_at>(ctx, 48, 56);
+	h.require(washington && washington.name().get() == "Washington" && direct<cities::air_defence>(ctx, washington) > 0,
+	          "Washington has a SAM battery");
+	const IdList units = the_unit_list(ctx);
+	const auto first_aircraft = [&](int32_t owner, const char* name) {
+		for (int32_t id = 0; id <= units.last(); ++id) {
+			const Unit aircraft = find_unit(units, id);
+			if (!aircraft || aircraft.owner() != owner) continue;
+			const biq::UnitType type = the_scenario(ctx).unit_types()[static_cast<uint32_t>(aircraft.type().get())];
+			if (type.name().get() == name) return aircraft;
+		}
+		return Unit::none(ctx);
+	};
+	const Unit bomber = first_aircraft(1, "Bomber");
+	const Unit fighter = first_aircraft(1, "Fighter");
+	const Unit interceptor = first_aircraft(washington.owner(), "Jet Fighter");
+	h.require(bomber && fighter && interceptor, "The saved Roman and American aircraft exist");
+	const auto threat = [&](const char* name) {
+		h.set_game_rng(seed);
+		// AI air defence (0x004579e0) weighs threats at its own airbases.
+		const int32_t value = direct<units::ai_air_threat_at>(ctx, fighter, fighter.x(), fighter.y());
+		h.check("unit_ai_air_threat_at", "0x0044b100", name, Record().add("threat", value).hex("rng", h.game_rng()));
+	};
+	const auto danger = [&](const char* name, int32_t x, int32_t y) {
+		h.set_game_rng(seed);
+		// AI bombardment (0x00456840) weighs the SAM and active
+		// interceptors at targets within the bomber's range.
+		const int32_t value = direct<units::ai_air_danger_at>(ctx, bomber, x, y);
+		h.check(name, Record().add("danger", value).hex("rng", h.game_rng()));
+	};
+	threat("airfield_at_peace");
+	danger("peace", washington.x(), washington.y());
+	direct<players::declare_war>(ctx, player(ctx, 1), int32_t{washington.owner().get()}, 0);
+	threat("airfield_at_war");
+	danger("sam_in_war", washington.x(), washington.y());
+	// main_screen_orders.cpp uses this state for the Air Superiority order.
+	direct<units::set_state>(ctx, interceptor, 0xf);
+	danger("sam_and_interceptor", washington.x(), washington.y());
+	danger("interceptor_without_sam", 46, 56);
+	danger("beyond_interceptor_range", 38, 54);
+}
+
 void test_budget_rates(Harness& h) {
 	Context& ctx = h.ctx();
 	struct Case {
@@ -701,6 +746,7 @@ CIV3_RULE_TEST("ai", "player_ai_adjust_value", "0x00438470", test_trade_markup);
 CIV3_RULE_TEST("ai", "player_ai_add_gold", "0x0043a5d0", test_trade_gold_balance);
 CIV3_RULE_TEST("ai", "player_ai_offer_pact", "0x0043d8c0", test_pact_offer);
 CIV3_RULE_TEST("ai", "player_balance_rates", "0x00444cc0", test_budget_rates);
+CIV3_RULE_TEST("ai", "unit_ai_air_danger_at", "0x0044b2a0", test_air_risk);
 CIV3_RULE_TEST("ai", "player_ai_tech_value_untradeable", "0x00448bf0", test_untradeable_technology);
 CIV3_RULE_TEST("ai", "city_best_worker_tile", "0x004362d0", test_worker_choices);
 

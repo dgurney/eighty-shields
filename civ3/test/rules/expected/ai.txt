@@ -105,6 +105,13 @@ ai player_best_target_city 0x00443f80 war | rival=4 landmass=0 weakest=50 best=2
 ai player_find_enemy_near 0x00449810 peaceful_neighbor | city=7 found=true offset=19 rng=0x7fedcba9
 ai player_find_enemy_near 0x00449810 peaceful_neighbor_excluded | city=7 found=false offset=0 rng=0x7fedcba9
 ai player_landmass_has_site 0x00449cf0 occupied_island | owner=5 landmass=39 available=false rng=0x7fedcba9
+ai unit_ai_air_threat_at 0x0044b100 airfield_at_peace | threat=0 rng=0x7fedcba9
+ai unit_ai_air_danger_at 0x0044b2a0 peace | danger=0 rng=0x7fedcba9
+ai unit_ai_air_threat_at 0x0044b100 airfield_at_war | threat=80 rng=0x7fedcba9
+ai unit_ai_air_danger_at 0x0044b2a0 sam_in_war | danger=1 rng=0x7fedcba9
+ai unit_ai_air_danger_at 0x0044b2a0 sam_and_interceptor | danger=2 rng=0x7fedcba9
+ai unit_ai_air_danger_at 0x0044b2a0 interceptor_without_sam | danger=1 rng=0x7fedcba9
+ai unit_ai_air_danger_at 0x0044b2a0 beyond_interceptor_range | danger=0 rng=0x7fedcba9
 ai unit_ai_can_form_army 0x005bc980 leader_107 | kind=0 form_army=true start_science_age=false rng=0x7fedcba9
 ai unit_ai_can_form_army 0x005bc980 leader_108 | kind=1 form_army=true start_science_age=false rng=0x7fedcba9
 ai unit_ai_can_form_army 0x005bc980 leader_109 | kind=2 form_army=false start_science_age=true rng=0x7fedcba9
