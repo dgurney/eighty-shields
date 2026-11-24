@@ -151,7 +151,15 @@ impl Run {
         if let Some(counts) = counts {
             cmd.env("CIV3R_COVERAGE", counts);
         }
-        Ok(log_run(cmd, log, Some(Duration::from_secs(180)))? == 0)
+        let status = log_run(cmd, log, Some(Duration::from_secs(180)))?;
+        if status == 0 {
+            return Ok(true);
+        }
+        let trace = fs::read_to_string(log).map_err(|e| format!("{}: {e}", log.display()))?;
+        if status == 1 && rule_cases_failed(&trace) {
+            return Ok(false);
+        }
+        Err(format!("rule tests exited {status} before reporting a verdict, see {}", log.display()))
     }
 
     fn rule_groups(&self) -> Result<BTreeSet<String>, String> {
@@ -248,6 +256,15 @@ struct Targets {
     rules: HashMap<String, Vec<String>>,
     sessions: HashMap<String, Vec<Replay>>,
     interrupted: Vec<Replay>,
+}
+
+fn rule_cases_failed(trace: &str) -> bool {
+    trace.lines().any(|line| line.strip_prefix("rule_tests: ")
+        .and_then(|summary| summary.strip_suffix(" cases failed"))
+        .and_then(|counts| counts.split_once(" of "))
+        .is_some_and(|(failed, checked)| {
+            failed.parse::<usize>().is_ok_and(|n| n > 0) && checked.parse::<usize>().is_ok()
+        }))
 }
 
 fn measure(repo: &Path, work: &Path, functions: &[String]) -> Result<bool, String> {
@@ -353,5 +370,18 @@ pub fn main(argv: &[String], repo: &Path) -> i32 {
             eprintln!("{e}");
             2
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::rule_cases_failed;
+
+    #[test]
+    fn distinguishes_rule_failures_from_runner_failures() {
+        assert!(rule_cases_failed("FAIL ai/city_assign_citizens\nrule_tests: 1 of 8 cases failed\n"));
+        assert!(rule_cases_failed("rule_tests: 1 of 0 cases failed\n"));
+        assert!(!rule_cases_failed("error: startup failed: missing scenario\n"));
+        assert!(!rule_cases_failed("rule_tests: 142 cases passed across 1 group(s)\n"));
     }
 }
