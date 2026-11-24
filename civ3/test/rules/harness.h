@@ -18,8 +18,9 @@
 namespace civ3::rule_test {
 
 // Execution context passed to typed views, global accessors, and civ3::direct.
-// On the native branch (#443) this aliases the native game context.
-using Context = rc::Cpu;
+// Defined by civ3/include/civ3/guest/scratch.h so this header stays unchanged
+// on the native branch (#443).
+using Context = civ3::Context;
 
 // Plain-text key=value output builder for a single test case.
 class Record {

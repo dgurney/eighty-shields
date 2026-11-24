@@ -340,16 +340,30 @@ void usage() {
 
 Options parse_args(int argc, char** argv) {
 	Options o;
+	const auto take_value = [&](int& idx, std::string_view flag, std::string_view& out) -> bool {
+		const std::string_view arg = argv[idx];
+		if (arg == flag) {
+			if (idx + 1 >= argc) return false;
+			out = argv[++idx];
+			return true;
+		}
+		if (arg.starts_with(flag) && arg.size() > flag.size() && arg[flag.size()] == '=') {
+			out = arg.substr(flag.size() + 1);
+			return true;
+		}
+		return false;
+	};
 	for (int i = 1; i < argc; ++i) {
 		const std::string_view arg = argv[i];
-		if (arg == "--repo" && i + 1 < argc) {
-			o.repo = argv[++i];
-		} else if (arg == "--game-dir" && i + 1 < argc) {
-			o.game_dir = argv[++i];
-		} else if (arg == "--group" && i + 1 < argc) {
-			o.group = argv[++i];
-		} else if (arg == "--filter" && i + 1 < argc) {
-			o.filter = argv[++i];
+		std::string_view val;
+		if (take_value(i, "--repo", val)) {
+			o.repo = fs::path(val);
+		} else if (take_value(i, "--game-dir", val)) {
+			o.game_dir = fs::path(val);
+		} else if (take_value(i, "--group", val)) {
+			o.group = std::string(val);
+		} else if (take_value(i, "--filter", val)) {
+			o.filter = std::string(val);
 		} else if (arg == "--record") {
 			o.record = true;
 		} else if (arg == "--list") {
@@ -419,6 +433,16 @@ int main(int argc, char** argv) {
 	std::map<std::string, ExpectedFile> expected_by_group;
 	if (!opt.record) {
 		try {
+			if (opt.group.empty() && opt.filter.empty() && fs::exists(expected_dir)) {
+				for (const auto& ent : fs::directory_iterator(expected_dir)) {
+					if (!ent.is_regular_file() || ent.path().extension() != ".txt") continue;
+					const std::string stem = ent.path().stem().string();
+					if (!selected_groups.contains(stem)) {
+						throw std::runtime_error("expected file " + ent.path().filename().string() +
+						                         " has no registered tests (dropped group?)");
+					}
+				}
+			}
 			for (const std::string& g : selected_groups) {
 				expected_by_group.emplace(g, load_expected(expected_dir / (g + ".txt")));
 			}

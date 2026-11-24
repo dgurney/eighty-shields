@@ -19,6 +19,11 @@
 
 namespace civ3 {
 
+// Execution context passed to typed views, global accessors, and civ3::direct.
+// Kept inside civ3/include/civ3/guest/ so callers outside the guest backing
+// (including civ3/test/rules/harness.h) never name rc::Cpu directly.
+using Context = rc::Cpu;
+
 // A temporary scalar (or fixed-size array of scalars) in game memory,
 // exposing a typed Field/Array proxy and a gaddr<T> pointer.
 template <class T> class Scratch {

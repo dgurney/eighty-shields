@@ -75,9 +75,8 @@ void test_fighter_odds_pilot(Harness& h) {
 	h.require(static_cast<bool>(marauder), "Huns marauder present");
 	h.require(static_cast<bool>(city_defender), "Enemy city defender present");
 
-	// Baseline vs city defender (walls/buildings + fortification).
+	// Baseline vs city defender (walls/buildings + fortification) and catapult bombardment.
 	record_odds(h, "city_defender_normal", marauder, city_defender, false, false);
-	record_odds(h, "city_defender_ignore_bonuses", marauder, city_defender, false, true);
 	record_odds(h, "catapult_bombard_city", catapult, city_defender, true, false);
 	record_odds(h, "catapult_bombard_ignore_bonuses", catapult, city_defender, true, true);
 
@@ -102,45 +101,57 @@ void test_fighter_odds_pilot(Harness& h) {
 	record_odds(h, "attacker_radar_cover", marauder, city_defender, false, false);
 	def_tile.radar_cover() = saved_radar;
 
-	// River crossing defence bonus: find any adjacent land pair with river_defence_bonus > 0.
+	// River crossing defence bonus: find a land defender tile (rx2, ry2) that has
+	// one adjacent land tile (rx1, ry1) strictly across a river
+	// (river_defence_bonus(rx1, ry1, rx2, ry2) > river_defence_bonus(-1, -1, rx2, ry2))
+	// and another adjacent land tile (sx, sy) with NO river crossing
+	// (river_defence_bonus(sx, sy, rx2, ry2) == river_defence_bonus(-1, -1, rx2, ry2)).
+	// Move units via units::move so tile unit chains stay valid.
 	const Map map = the_map(ctx);
-	int32_t rx1 = -1, ry1 = -1, rx2 = -1, ry2 = -1;
+	int32_t rx1 = -1, ry1 = -1, rx2 = -1, ry2 = -1, sx = -1, sy = -1;
 	Scratch<int32_t> dx(ctx), dy(ctx);
 	for (int32_t y = 0; y < map.height() && rx1 < 0; ++y) {
 		for (int32_t x = (y & 1); x < map.width() && rx1 < 0; x += 2) {
-			const Tile t1 = direct<map::tile_at>(ctx, x, y);
-			if (t1.is_water(ctx) || direct<tile::has_city>(ctx, t1)) continue;
+			const Tile t2 = direct<map::tile_at>(ctx, x, y);
+			if (t2.is_water(ctx) || direct<tile::has_city>(ctx, t2)) continue;
+			const int32_t terrain_only = direct<map::river_defence_bonus>(ctx, -1, -1, x, y);
+			int32_t across_x = -1, across_y = -1, same_x = -1, same_y = -1;
 			for (int32_t dir = 1; dir <= 8; ++dir) {
 				direct<map::neighbor_offset>(ctx, dir, dx.ptr(), dy.ptr());
 				const int32_t nx = x + dx.get();
 				const int32_t ny = y + dy.get();
 				if (!direct<map::in_bounds>(ctx, map, nx, ny)) continue;
-				const Tile t2 = direct<map::tile_at>(ctx, nx, ny);
-				if (t2.is_water(ctx) || direct<tile::has_city>(ctx, t2)) continue;
-				if (direct<map::river_defence_bonus>(ctx, x, y, nx, ny) > 0) {
-					rx1 = x;
-					ry1 = y;
-					rx2 = nx;
-					ry2 = ny;
-					break;
+				const Tile t1 = direct<map::tile_at>(ctx, nx, ny);
+				if (t1.is_water(ctx) || direct<tile::has_city>(ctx, t1)) continue;
+				const int32_t bonus = direct<map::river_defence_bonus>(ctx, nx, ny, x, y);
+				if (bonus > terrain_only && across_x < 0) {
+					across_x = nx;
+					across_y = ny;
+				} else if (bonus == terrain_only && same_x < 0) {
+					same_x = nx;
+					same_y = ny;
 				}
+			}
+			if (across_x >= 0 && same_x >= 0) {
+				rx1 = across_x;
+				ry1 = across_y;
+				rx2 = x;
+				ry2 = y;
+				sx = same_x;
+				sy = same_y;
 			}
 		}
 	}
-	h.require(rx1 >= 0, "Adjacent land tiles across a river found");
-	const int32_t ma_x = marauder.x(), ma_y = marauder.y();
-	const int32_t cd_x = city_defender.x(), cd_y = city_defender.y();
-	marauder.x() = rx1;
-	marauder.y() = ry1;
-	city_defender.x() = rx2;
-	city_defender.y() = ry2;
+	h.require(rx1 >= 0 && sx >= 0, "Land tile with both river-crossing and same-side neighbours found");
+	direct<units::move>(ctx, city_defender, rx2, ry2);
 	city_defender.state() = 0;
+	direct<units::move>(ctx, marauder, sx, sy);
+	record_odds(h, "same_side_no_river", marauder, city_defender, false, false);
+	direct<units::move>(ctx, marauder, rx1, ry1);
 	record_odds(h, "across_river_normal", marauder, city_defender, false, false);
-	record_odds(h, "across_river_bombard", catapult, city_defender, true, false);
-	marauder.x() = ma_x;
-	marauder.y() = ma_y;
-	city_defender.x() = cd_x;
-	city_defender.y() = cd_y;
+	direct<units::move>(ctx, catapult, rx1, ry1);
+	// Bombard passes (-1, -1) as origin, so it ignores the river crossing bonus.
+	record_odds(h, "bombard_ignores_river", catapult, city_defender, true, false);
 
 	// 2. Amphibious attack bonus on huns_amphibious_marauder.SAV (water -> land).
 	h.load_save("saves/huns_amphibious_marauder.SAV");
@@ -195,14 +206,28 @@ void test_fighter_odds_pilot(Harness& h) {
 	record_odds(h, "aztec_vs_barbarian_no_wall", aztec, barb, false, false);
 	record_odds(h, "barbarian_vs_aztec_no_wall", barb, aztec, false, false);
 
-	// Clamping to 1 (0 defence) and high-defence odds.
+	// Clamping to 1 (0 defence) in normal ground combat.
 	const Unit worker = find_first_unit(ctx, [&](Unit u) {
 		return u.owner() == 1 && direct<units::defence_strength>(ctx, u) == 0;
 	});
 	h.require(static_cast<bool>(worker), "Zero-defence worker present");
-	record_odds(h, "clamp_min_zero_defence", aztec, worker, false, true);
+	record_odds(h, "clamp_min_zero_defence", aztec, worker, false, false);
 
-	// 4. Containing army bonus and army fortification on rome_unit_actions.SAV.
+	// 4. Air interception (the production caller of bombarding=false, ignore_bonuses=true:
+	//    civ3/game/air_combat.cpp:77) on rome_air_missile_strikes.SAV.
+	h.load_save("saves/rome_air_missile_strikes.SAV");
+	const Unit jet = find_first_unit(ctx, [&](Unit u) {
+		const biq::UnitType t = the_scenario(ctx).unit_types()[static_cast<uint32_t>(u.type().get())];
+		return u.owner() > 1 && t.unit_class() == biq::UnitType::air && t.attack() > 0;
+	});
+	const Unit bomber = find_first_unit(ctx, [&](Unit u) {
+		const biq::UnitType t = the_scenario(ctx).unit_types()[static_cast<uint32_t>(u.type().get())];
+		return u.owner() == 1 && t.unit_class() == biq::UnitType::air && t.bombard_strength() > 0;
+	});
+	h.require(static_cast<bool>(jet) && static_cast<bool>(bomber), "Interceptor and bomber present");
+	record_odds(h, "air_interception_ignore_bonuses", jet, bomber, false, true);
+
+	// 5. Containing army bonus and army fortification on rome_unit_actions.SAV.
 	h.load_save("saves/rome_unit_actions.SAV");
 	Unit strongest = Unit::none(ctx);
 	int32_t best_atk = 0;
@@ -227,7 +252,7 @@ void test_fighter_odds_pilot(Harness& h) {
 	// Baseline before entering an army, unfortified.
 	strongest.state() = 0;
 	strongest.moves_used() = 0;
-	record_odds(h, "before_army_attack", strongest, enemy_u, false, true);
+	record_odds(h, "before_army_attack", strongest, enemy_u, false, false);
 	record_odds(h, "before_army_defence", enemy_u, strongest, false, false);
 
 	const int32_t army_type = the_scenario(ctx).rules().build_army_unit();
@@ -244,7 +269,7 @@ void test_fighter_odds_pilot(Harness& h) {
 	}
 	army.state() = 0;
 	army.moves_used() = 0;
-	record_odds(h, "in_army_attack", strongest, enemy_u, false, true);
+	record_odds(h, "in_army_attack", strongest, enemy_u, false, false);
 	record_odds(h, "in_army_unfortified_defence", enemy_u, strongest, false, false);
 	army.state() = Unit::fortified;
 	army.moves_used() = 0;

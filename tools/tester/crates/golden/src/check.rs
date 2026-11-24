@@ -111,10 +111,10 @@ fn of_kind<'a>(r: &'a Report, kind: &str) -> Vec<&'a String> {
 pub struct Outcome {
     pub failed: bool,
     pub lines: usize,
-    /// The verified `on` (with-overrides) reports in session order, populated
-    /// so `golden record` can write `tools/tests/golden-hashes.txt` without
-    /// replaying every session a second time.
-    pub on_reports: Vec<Report>,
+    /// The verified `on` (with-overrides) reports paired with their session
+    /// name, populated so `golden record` can write `tools/tests/golden-hashes.txt`
+    /// by name without replaying every session a second time.
+    pub on_reports: Vec<(String, Report)>,
 }
 
 /// Plays both sides of a pair at once and compares them. Saves are kept in `work` only
@@ -197,7 +197,11 @@ pub fn run(pair: &Pair, sessions: &[&Session], base: &Options, by_memory: bool, 
     if !failed {
         println!("{} and {}: same hashes and saves ({lines} lines)", pair.label_on, pair.label_off);
     }
-    let on_reports = reports.into_iter().step_by(2).collect();
+    let on_reports = sessions
+        .iter()
+        .zip(reports.into_iter().step_by(2))
+        .map(|(s, r)| (s.name.clone(), r))
+        .collect();
     Ok(Outcome { failed, lines, on_reports })
 }
 

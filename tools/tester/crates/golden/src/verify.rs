@@ -334,15 +334,32 @@ pub fn verify(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<Stri
     }
 }
 
+fn snapshot_keys(repo: &Path) -> Result<(Vec<sessions::Session>, Vec<mp::Session>, Vec<(String, String)>, Vec<(String, String)>), String> {
+    let sp_all = sessions::load(repo)?;
+    let mp_all = mp::load(repo)?;
+    let mut sp_keys = Vec::with_capacity(sp_all.len());
+    for s in &sp_all {
+        sp_keys.push((s.name.clone(), key::session_key(s, repo)?));
+    }
+    let mut mp_keys = Vec::with_capacity(mp_all.len());
+    for s in &mp_all {
+        mp_keys.push((s.name.clone(), key::mp_session_key(s, repo)?));
+    }
+    Ok((sp_all, mp_all, sp_keys, mp_keys))
+}
+
 /// Runs `golden check` and `golden mp check` on `build` against
 /// `Civ3RemasterWithout` and writes `tools/tests/golden-hashes.txt` ONLY if
-/// every single-player and multiplayer session passes.
+/// every single-player and multiplayer session passes and no session definition
+/// or input save changed during playback.
 #[cfg(unix)]
 pub fn record(build: &Path, scribble: bool, base: &Options) -> Result<(), String> {
     let pairs = check::pairs(std::slice::from_ref(&build.to_path_buf()))?;
     let pair = &pairs[0];
-    let sp_all = sessions::load(&base.repo)?;
+    let (sp_all, mp_all, sp_keys_before, mp_keys_before) = snapshot_keys(&base.repo)?;
     let sp_refs: Vec<&sessions::Session> = sp_all.iter().collect();
+    let mp_refs: Vec<&mp::Session> = mp_all.iter().collect();
+
     let sp_work = base.work.join("sp");
     std::fs::create_dir_all(&sp_work).map_err(|e| format!("{}: {e}", sp_work.display()))?;
     let sp_opts = Options { work: sp_work, ..base.clone() };
@@ -351,26 +368,31 @@ pub fn record(build: &Path, scribble: bool, base: &Options) -> Result<(), String
         return Err("golden check failed; refusing to write golden-hashes.txt".into());
     }
 
-    let (mp_ok, mp_reports) = crate::mp_check_reports(build, &None, scribble, &base.repo)?;
+    let (mp_ok, mp_reports) = crate::mp_check_sessions(build, &mp_refs, scribble, &base.repo)?;
     if !mp_ok {
         return Err("golden mp check failed; refusing to write golden-hashes.txt".into());
     }
 
-    let mp_all = mp::load(&base.repo)?;
-    let mut sp_entries = Vec::with_capacity(sp_all.len());
-    for (s, r) in sp_all.iter().zip(&sp_outcome.on_reports) {
-        sp_entries.push((
-            s.name.clone(),
-            Entry { key: key::session_key(s, &base.repo)?, lines: portable_lines(&r.lines) },
-        ));
+    let (_, _, sp_keys_after, mp_keys_after) = snapshot_keys(&base.repo)?;
+    if sp_keys_before != sp_keys_after || mp_keys_before != mp_keys_after {
+        return Err("session definitions or input files changed during golden record; refusing to write golden-hashes.txt".into());
     }
-    let mut mp_entries = Vec::with_capacity(mp_all.len());
-    for (s, reports) in mp_all.iter().zip(&mp_reports) {
-        let lines = reports.as_ref().ok_or_else(|| format!("mp/{}: missing report", s.name))?;
-        mp_entries.push((
-            s.name.clone(),
-            Entry { key: key::mp_session_key(s, &base.repo)?, lines: portable_lines(lines) },
-        ));
+
+    let mut sp_by_name: BTreeMap<&str, &[String]> = BTreeMap::new();
+    for (name, r) in &sp_outcome.on_reports {
+        if sp_by_name.insert(name.as_str(), r.lines.as_slice()).is_some() {
+            return Err(format!("sp/{name}: duplicate report"));
+        }
+    }
+    let mut sp_entries = Vec::with_capacity(sp_keys_before.len());
+    for (name, key) in &sp_keys_before {
+        let lines = sp_by_name.get(name.as_str()).ok_or_else(|| format!("sp/{name}: missing report"))?;
+        sp_entries.push((name.clone(), Entry { key: key.clone(), lines: portable_lines(lines) }));
+    }
+    let mut mp_entries = Vec::with_capacity(mp_keys_before.len());
+    for (name, key) in &mp_keys_before {
+        let lines = mp_reports.get(name).ok_or_else(|| format!("mp/{name}: missing report"))?;
+        mp_entries.push((name.clone(), Entry { key: key.clone(), lines: portable_lines(lines) }));
     }
 
     let text = format(&sp_entries, &mp_entries);

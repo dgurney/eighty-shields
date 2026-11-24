@@ -39,11 +39,11 @@ const HEADER_GUID: (usize, usize) = (0x0e, 0x1d);
 /// Each entry cites the hand-written code and original `Civ3Conquests.exe`
 /// address that rewrites those exact bytes:
 /// - `GAME` (`0x350`):
-///   - `0x00..=0x03`: `Game::save_nonce` (`Game+0x1c`), drawn from `rand() % 1024`
-///     on every save (`civ3/game/save_body.cpp:281`, `serialize_game_data` 0x00590030).
 ///   - `0x254..=0x257`: `Game::play_time` (`Game+0x270`), incremented by ticks
 ///     elapsed since `load_game` (`civ3/game/save.cpp:386,480`, `save_game` 0x00591bb0,
 ///     `load_game` 0x005920e0).
+///     (`Game::save_nonce` at `0x00..=0x03` is checked conditionally below with
+///     its `0..1024` range invariant from `civ3/game/save_body.cpp:281`.)
 /// - `CNSL` (`0xe4`):
 ///   - `0xb4..=0xc3`: `MainScreen::screen_tile_{left,right,top,bottom}`
 ///     (`MainScreen+0x4e70..0x4e7f`) and `0xdc..=0xe3`: `MainScreen::scroll_{x,y}`
@@ -74,7 +74,7 @@ const HEADER_GUID: (usize, usize) = (0x0e, 0x1d);
 ///     (`civ3/game/trade_net.cpp:574`, `civ3/game/city_moods.cpp:87,90,190,197`,
 ///     0x004bcff0).
 pub const ROUNDTRIP_RANGES: &[save::Unset] = &[
-    (b"GAME", 0x350, &[(0x00, 0x03), (0x254, 0x257)]),
+    (b"GAME", 0x350, &[(0x254, 0x257)]),
     (b"CNSL", 0xe4, &[(0xb4, 0xc3), (0xdc, 0xe3)]),
     (b"CITY", 0x88, &[(0x7c, 0x7f)]),
     (b"CITY", 0x10, &[(0x00, 0x08)]),
@@ -84,6 +84,11 @@ pub const ROUNDTRIP_RANGES: &[save::Unset] = &[
 
 // Conditional record-local exclusions (checked with stricter invariants than a
 // plain byte mask):
+// - `GAME` (`0x350`) `0x00..=0x03` (`Game::save_nonce`, `Game+0x1c`): drawn from
+//   `rand() % 1024` on every save (`civ3/game/save_body.cpp:281`). Excused only
+//   when the resaved nonce is strictly below 1024 (and original < 1024).
+const GAME_NONCE_OFFSET: usize = 0x00;
+const GAME_NONCE_BOUND: u32 = 1024;
 // - `GAME` (`0x350`) `0x40..=0x43` (`Game::random`, `Game+0x5c`): reseeded on
 //   load from `platform::timer::milliseconds` ONLY when `!(flags & keep_random_state)`
 //   (`civ3/game/save_body.cpp:404`, 0x00590030; `flags` is at `GAME+0x08`,
@@ -92,55 +97,146 @@ pub const ROUNDTRIP_RANGES: &[save::Unset] = &[
 const GAME_FLAGS_OFFSET: usize = 0x08;
 const KEEP_RANDOM_STATE: u32 = 1 << 8;
 const GAME_RANDOM_OFFSET: usize = 0x40;
+const GAME_PLAYER_BITS_OFFSET: usize = 0x4c; // Game+0x68 - 0x1c
 
 // - `TILE` (`0x24`) `0x08..=0x0b` (`Tile::unit`, `Tile+0x0c`): `tile_read`
 //   (`civ3/game/tile.cpp:213`, 0x005d9ba0) resets it to -1, `empty_units`
 //   (`civ3/game/save_body.cpp:258-265`) resets `the_tile_units` free list, and
 //   `place_unit` -> `tile_units::enter` (`civ3/game/save_body.cpp:232`,
 //   `civ3/game/unit.cpp:236`) assigns sequential compacted `TileUnits` slot
-//   indices. Empty tiles stay -1 in both, so we enforce `(a == -1) == (b == -1)`
-//   and mask only renumbered non-negative slot indices.
+//   indices `0..unit_count`. Empty tiles stay -1 in both, and occupied resaved
+//   slots must lie in `0..unit_count`.
 const TILE_UNIT_OFFSET: usize = 0x08;
 
 // - `UNIT` (`0x1d8`) `0x3c` (`Unit::selected`, `Unit+0x5c`): `serialize_game_data`
 //   (`civ3/game/save_body.cpp:250,405`) and `main_screen_select_unit`
-//   (`civ3/ui/main_screen.cpp:386-387`, 0x004dba70) select an active unit after
-//   load when none was selected. Only boolean values (`0` or `1`) are excused.
+//   (`civ3/ui/main_screen.cpp:386-387`, 0x004dba70) select at most one active
+//   unit after load. Excused only when every value is boolean (`0` or `1`) and
+//   at most one unit is selected in the resaved file.
 const UNIT_SELECTED_OFFSET: usize = 0x3c;
 
-/// Counts needed from the scenario's BIQ data (embedded in the save, or falling
-/// back to `Conquests/conquests.biq` for standard-rules saves) to walk `LEAD`'s
-/// post-block dynamic arrays (`civ3/game/player.cpp:286-360`, 0x00559040).
-#[derive(Clone, Copy, Debug)]
+/// Counts and resource tradability flags needed from the scenario's BIQ data
+/// (embedded in the save's `BIC ` payload, or falling back to
+/// `Conquests/conquests.biq` for standard-rules saves) to walk `LEAD`'s
+/// post-block dynamic arrays (`civ3/game/player.cpp:286-360`, 0x00559040) and
+/// mask only tradable resources recomputed by `trade_net::recompute_resources`
+/// (`civ3/game/trade_net.cpp:504-519`, 0x0057e450).
+#[derive(Clone, Debug)]
 pub struct BiqCounts {
     pub buildings: usize,
     pub unit_types: usize,
     pub resources: usize,
     pub spaceship_parts: usize,
+    /// Per-resource tradability (`Resource::luxury` or `Resource::strategic`,
+    /// `civ3/game/biq/resource.cpp:80`). Non-tradable (bonus) resources are not
+    /// touched by `trade_net::recompute_resources` and must survive round trip.
+    pub tradable: Vec<bool>,
 }
 
-fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    haystack.windows(needle.len()).position(|w| w == needle)
+#[derive(Default)]
+struct PartialBiq {
+    buildings: Option<usize>,
+    unit_types: Option<usize>,
+    resources: Option<usize>,
+    spaceship_parts: Option<usize>,
+    tradable: Option<Vec<bool>>,
 }
 
-fn rfind_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    haystack.windows(needle.len()).rposition(|w| w == needle)
-}
-
-fn biq_section_count(biq: &[u8], tag: &[u8; 4]) -> Option<usize> {
-    let at = find_bytes(biq, tag)?;
-    (at + 8 <= biq.len()).then(|| save::u32_at(biq, at + 4) as usize)
-}
-
-fn biq_spaceship_parts(biq: &[u8]) -> Option<usize> {
-    // RULE section: "RULE" (4) + count (4) + record_length (4) + city_level_names (0x60)
-    // + spaceship_part_count (4), clamped to 0..=100 (`civ3/game/biq/game_rules.cpp:311-319`).
-    let at = find_bytes(biq, b"RULE")?;
-    let off = at + 12 + 0x60;
-    (off + 4 <= biq.len()).then(|| {
-        let raw = i32::from_le_bytes(biq[off..off + 4].try_into().unwrap());
-        raw.clamp(0, 100) as usize
-    })
+/// Walks a BIQ stream structurally from its 4-byte `BIC `/`BICX`/`BICQ` magic
+/// through every `<tag><count><len+payload>...` section (`civ3/game/biq/scenario_file.cpp:437-477`).
+fn parse_biq_stream(biq: &[u8]) -> Option<PartialBiq> {
+    if biq.len() < 4 || !matches!(&biq[..4], b"BIC " | b"BICX" | b"BICQ") {
+        return None;
+    }
+    let mut out = PartialBiq::default();
+    let mut pos = 4usize;
+    let mut major: u32 = 12;
+    while pos + 8 <= biq.len() {
+        let tag: [u8; 4] = biq[pos..pos + 4].try_into().ok()?;
+        pos += 4;
+        if &tag == b"FLAV" {
+            // FLAV has no per-record length prefix (`civ3/game/biq/flavor.cpp:338-361`):
+            // u32 version, u32 count, then count * (u32 version + name[256] + u32 rel_count + 4*rel_count).
+            if pos + 8 > biq.len() {
+                return None;
+            }
+            let _ver = save::u32_at(biq, pos);
+            let fcount = i32::from_le_bytes(biq[pos + 4..pos + 8].try_into().ok()?);
+            pos += 8;
+            if fcount < 0 {
+                return None;
+            }
+            for _ in 0..fcount {
+                if pos + 4 + 256 + 4 > biq.len() {
+                    return None;
+                }
+                let rel_count = i32::from_le_bytes(biq[pos + 4 + 256..pos + 4 + 256 + 4].try_into().ok()?);
+                if rel_count < 0 {
+                    return None;
+                }
+                pos = pos.checked_add(4 + 256 + 4)?.checked_add(4 * (rel_count as usize))?;
+                if pos > biq.len() {
+                    return None;
+                }
+            }
+            continue;
+        }
+        if &tag == b"CULT" && major < 4 {
+            pos = pos.checked_add(8)?;
+            if pos + 4 > biq.len() {
+                return None;
+            }
+        }
+        let count = i32::from_le_bytes(biq[pos..pos + 4].try_into().ok()?);
+        pos += 4;
+        if count < 0 {
+            return None;
+        }
+        let count = count as usize;
+        match &tag {
+            b"BLDG" => out.buildings = Some(count),
+            b"PRTO" => out.unit_types = Some(count),
+            b"GOOD" => {
+                out.resources = Some(count);
+                out.tradable = Some(Vec::with_capacity(count));
+            }
+            _ => {}
+        }
+        for i in 0..count {
+            if pos + 4 > biq.len() {
+                return None;
+            }
+            let len = i32::from_le_bytes(biq[pos..pos + 4].try_into().ok()?);
+            pos += 4;
+            if len < 0 {
+                return None;
+            }
+            let len = len as usize;
+            let end = pos.checked_add(len)?;
+            if end > biq.len() {
+                return None;
+            }
+            let payload = &biq[pos..end];
+            if &tag == b"VER#" && i == 0 && payload.len() >= 12 {
+                // VER# record: header_len(4) / unknown(4) / major(4) ... check major at +8
+                major = save::u32_at(payload, 8);
+            } else if &tag == b"RULE" && i == 0 && payload.len() >= 0x64 {
+                // RULE payload: city_level_names (0x60) + spaceship_part_count (4),
+                // clamped to 0..=100 (`civ3/game/biq/game_rules.cpp:311-319`).
+                let raw = i32::from_le_bytes(payload[0x60..0x64].try_into().ok()?);
+                out.spaceship_parts = Some(raw.clamp(0, 100) as usize);
+            } else if &tag == b"GOOD" && payload.len() >= 0x3c {
+                // GOOD payload: name[24] (0x00) + civilopedia_entry[32] (0x18) + type (0x38).
+                // Type 1 = luxury, 2 = strategic; 0 = bonus (not tradable).
+                let kind = i32::from_le_bytes(payload[0x38..0x3c].try_into().ok()?);
+                if let Some(v) = out.tradable.as_mut() {
+                    v.push(kind == 1 || kind == 2);
+                }
+            }
+            pos = end;
+        }
+    }
+    Some(out)
 }
 
 /// Reads the default BIQ counts from `<game>/Conquests/conquests.biq`.
@@ -152,21 +248,110 @@ pub fn default_biq_counts(game: &Path) -> Result<BiqCounts, String> {
     } else {
         save::explode(&raw).map_err(|e| format!("{}: {e}", path.display()))?
     };
+    let parsed = parse_biq_stream(&biq).ok_or_else(|| format!("{}: malformed BIQ stream", path.display()))?;
+    let resources = parsed.resources.ok_or_else(|| format!("{}: no GOOD", path.display()))?;
+    let tradable = parsed.tradable.filter(|v| v.len() == resources).ok_or_else(|| format!("{}: truncated GOOD", path.display()))?;
     Ok(BiqCounts {
-        buildings: biq_section_count(&biq, b"BLDG").ok_or_else(|| format!("{}: no BLDG", path.display()))?,
-        unit_types: biq_section_count(&biq, b"PRTO").ok_or_else(|| format!("{}: no PRTO", path.display()))?,
-        resources: biq_section_count(&biq, b"GOOD").ok_or_else(|| format!("{}: no GOOD", path.display()))?,
-        spaceship_parts: biq_spaceship_parts(&biq).ok_or_else(|| format!("{}: no RULE", path.display()))?,
+        buildings: parsed.buildings.ok_or_else(|| format!("{}: no BLDG", path.display()))?,
+        unit_types: parsed.unit_types.ok_or_else(|| format!("{}: no PRTO", path.display()))?,
+        resources,
+        spaceship_parts: parsed.spaceship_parts.ok_or_else(|| format!("{}: no RULE", path.display()))?,
+        tradable,
     })
 }
 
-fn counts_for_save(data: &[u8], game_pos: usize, defaults: BiqCounts) -> BiqCounts {
-    let bic = &data[..game_pos];
+fn counts_for_save(data: &[u8], recs: &[Record], defaults: &BiqCounts) -> BiqCounts {
+    // The save's first DataIO record is `"BIC "` (`civ3/game/biq/saved_scenario.cpp:3-5`),
+    // whose first 4 payload bytes hold `biq_size`, followed immediately by the BIQ stream.
+    let parsed = recs
+        .iter()
+        .find(|r| r.tag == *b"BIC " && r.size >= 4)
+        .and_then(|bic| {
+            let biq_size = save::u32_at(data, bic.at + 8) as usize;
+            let start = bic.at.checked_add(8)?.checked_add(bic.size)?;
+            let end = start.checked_add(biq_size)?;
+            (end <= data.len()).then(|| &data[start..end]).and_then(parse_biq_stream)
+        });
+    let Some(p) = parsed else {
+        return defaults.clone();
+    };
+    let (resources, tradable) = match (p.resources, p.tradable) {
+        (Some(n), Some(v)) if v.len() == n => (n, v),
+        _ => (defaults.resources, defaults.tradable.clone()),
+    };
     BiqCounts {
-        buildings: biq_section_count(bic, b"BLDG").unwrap_or(defaults.buildings),
-        unit_types: biq_section_count(bic, b"PRTO").unwrap_or(defaults.unit_types),
-        resources: biq_section_count(bic, b"GOOD").unwrap_or(defaults.resources),
-        spaceship_parts: biq_spaceship_parts(bic).unwrap_or(defaults.spaceship_parts),
+        buildings: p.buildings.unwrap_or(defaults.buildings),
+        unit_types: p.unit_types.unwrap_or(defaults.unit_types),
+        resources,
+        spaceship_parts: p.spaceship_parts.unwrap_or(defaults.spaceship_parts),
+        tradable,
+    }
+}
+
+/// Validates and walks an `RPLS` record starting at `at` (`civ3/game/replay.cpp:320-405`):
+/// `"RPLS"` + `u32 turn_count`, followed by `turn_count` `RPLT` records (each `"RPLT"`
+/// + `u32 size` + `size` bytes + `u32 entry_count` + `entry_count` `RPLE` records,
+/// each `"RPLE"` + `u32 size` + `size` bytes + NUL-terminated text). Returns the byte
+/// offset immediately after the last turn if the structure is completely valid.
+fn walk_rpls(buf: &[u8], at: usize) -> Option<usize> {
+    if at + 8 > buf.len() || &buf[at..at + 4] != b"RPLS" {
+        return None;
+    }
+    let turns = save::u32_at(buf, at + 4) as usize;
+    let mut cur = at + 8;
+    for _ in 0..turns {
+        if cur + 8 > buf.len() || &buf[cur..cur + 4] != b"RPLT" {
+            return None;
+        }
+        let turn_size = save::u32_at(buf, cur + 4) as usize;
+        cur = cur.checked_add(8)?.checked_add(turn_size)?;
+        if cur + 4 > buf.len() {
+            return None;
+        }
+        let entries = save::u32_at(buf, cur) as usize;
+        cur += 4;
+        for _ in 0..entries {
+            if cur + 8 > buf.len() || &buf[cur..cur + 4] != b"RPLE" {
+                return None;
+            }
+            let entry_size = save::u32_at(buf, cur + 4) as usize;
+            cur = cur.checked_add(8)?.checked_add(entry_size)?;
+            let nul = buf.get(cur..)?.iter().position(|&b| b == 0)?;
+            cur = cur.checked_add(nul + 1)?;
+        }
+    }
+    Some(cur)
+}
+
+/// Finds the unique structurally valid `RPLS` record in `buf`. Replay entry text
+/// containing the literal bytes `"RPLS"` cannot pass `walk_rpls` + post-`RPLS`
+/// boundary validation.
+fn find_rpls_record(buf: &[u8]) -> Result<usize, String> {
+    let mut matches = Vec::new();
+    let mut pos = 0usize;
+    while pos + 8 <= buf.len() {
+        let Some(rel) = buf[pos..].windows(4).position(|w| w == b"RPLS") else {
+            break;
+        };
+        let cand = pos + rel;
+        if let Some(end) = walk_rpls(buf, cand) {
+            // After RPLS (`save_body.cpp:367-388`) comes either the network queue
+            // (`u32 count` followed by `NETQ` or `PEER` when count == 0), one of the
+            // trailing building lists (`AIBS`/`VLOC`/`RADT`/`OUTP`/`IDLS`), or EOF.
+            let tail_ok = end == buf.len()
+                || (end + 8 <= buf.len() && &buf[end + 4..end + 8] == b"NETQ")
+                || (end + 8 <= buf.len() && save::u32_at(buf, end) == 0 && &buf[end + 4..end + 8] == b"PEER")
+                || (end + 4 <= buf.len() && matches!(&buf[end..end + 4], b"PEER" | b"AIBS" | b"VLOC" | b"RADT" | b"OUTP" | b"IDLS"));
+            if tail_ok {
+                matches.push(cand);
+            }
+        }
+        pos = cand + 1;
+    }
+    match matches.as_slice() {
+        [only] => Ok(*only),
+        [] => Err("no structurally valid RPLS record found".into()),
+        _ => Err(format!("ambiguous RPLS records at {matches:#x?}")),
     }
 }
 
@@ -174,12 +359,8 @@ fn counts_for_save(data: &[u8], game_pos: usize, defaults: BiqCounts) -> BiqCoun
 /// load, verifying that `RPLS`'s turn count rose by exactly 1 and the prepended
 /// bytes are exactly `EMPTY_RPLT`. Every remaining turn and entry is left intact.
 fn strip_rpls_prepend(orig: &[u8], resaved: &mut Vec<u8>) -> Result<(), String> {
-    let Some(idx_a) = rfind_bytes(orig, b"RPLS") else {
-        return Err("original save has no RPLS record".into());
-    };
-    let Some(idx_b) = rfind_bytes(resaved, b"RPLS") else {
-        return Err("resaved file has no RPLS record".into());
-    };
+    let idx_a = find_rpls_record(orig).map_err(|e| format!("original save: {e}"))?;
+    let idx_b = find_rpls_record(resaved).map_err(|e| format!("resaved file: {e}"))?;
     if idx_a + 8 > orig.len() || idx_b + 8 + EMPTY_RPLT.len() > resaved.len() {
         return Err("RPLS record truncated".into());
     }
@@ -197,16 +378,18 @@ fn strip_rpls_prepend(orig: &[u8], resaved: &mut Vec<u8>) -> Result<(), String> 
     Ok(())
 }
 
-/// Locates and clears `Player::unknown_1614` (`0x60 * resources` bytes) and
-/// `Player::spare_resources` (`resources` bytes) in each `LEAD` (`0x159c`)
+/// Locates and clears ONLY the tradable-resource entries of `Player::unknown_1614`
+/// (`0x60 * resources` bytes) and `Player::spare_resources` (`resources` bytes)
+/// for active players (`1..32` in `Game::player_bits`) in each `LEAD` (`0x159c`)
 /// record's post-block arrays (`civ3/game/player.cpp:286-360`, 0x00559040).
-/// Both are rebuilt on load by `rebuild_trade_network` -> `trade_net::recompute_resources`
-/// (`civ3/game/trade_net.cpp:504-519,484-493`, 0x0057e450).
+/// Non-tradable (bonus) resources and inactive players are skipped by
+/// `trade_net::recompute_resources` (`civ3/game/trade_net.cpp:504-519`, 0x0057e450)
+/// and therefore stay compared byte-for-byte.
 ///
 /// Asserts that walking each `LEAD`'s post-block layout lands directly on its
 /// `CULT` (`0x10`) sub-record so a layout shift fails loudly instead of masking
 /// unrelated bytes.
-fn clear_lead_resource_arrays(a: &mut [u8], b: &mut [u8], recs: &[Record], counts: BiqCounts) -> Result<(), String> {
+fn clear_lead_resource_arrays(a: &mut [u8], b: &mut [u8], recs: &[Record], counts: &BiqCounts, player_bits: u32) -> Result<(), String> {
     const LEAD_SIZE: usize = 0x159c;
     const LANDMASS_COUNT_OFF: usize = 0x19c - 0x1c;
     const ARRAYS_ALLOCATED_OFF: usize = 0x11b4 - 0x1c;
@@ -215,11 +398,13 @@ fn clear_lead_resource_arrays(a: &mut [u8], b: &mut [u8], recs: &[Record], count
             continue;
         }
         let data = r.at + 8;
+        let id_a = i32::from_le_bytes(a[data..data + 4].try_into().unwrap());
+        let id_b = i32::from_le_bytes(b[data..data + 4].try_into().unwrap());
         let lm_a = i32::from_le_bytes(a[data + LANDMASS_COUNT_OFF..data + LANDMASS_COUNT_OFF + 4].try_into().unwrap());
         let lm_b = i32::from_le_bytes(b[data + LANDMASS_COUNT_OFF..data + LANDMASS_COUNT_OFF + 4].try_into().unwrap());
         let alloc_a = a[data + ARRAYS_ALLOCATED_OFF];
         let alloc_b = b[data + ARRAYS_ALLOCATED_OFF];
-        if lm_a != lm_b || alloc_a != alloc_b || lm_a < 0 {
+        if id_a != id_b || lm_a != lm_b || alloc_a != alloc_b || lm_a < 0 {
             continue;
         }
         let walk = |buf: &[u8]| -> Option<(usize, usize, usize)> {
@@ -254,15 +439,30 @@ fn clear_lead_resource_arrays(a: &mut [u8], b: &mut [u8], recs: &[Record], count
         if cult_a != cult_b || &a[cult_a..cult_a + 8] != b"CULT\x10\x00\x00\x00" || &b[cult_b..cult_b + 8] != b"CULT\x10\x00\x00\x00" {
             return Err(format!("LEAD at {:#x}: post-block did not land on CULT(0x10)", r.at));
         }
-        if alloc_a != 0 && start_a == start_b && len_a == len_b {
-            a[start_a..start_a + len_a].fill(0);
-            b[start_b..start_b + len_b].fill(0);
+        let active_player = (1..32).contains(&id_a) && (player_bits & (1u32 << (id_a as u32))) != 0;
+        if alloc_a != 0 && active_player && start_a == start_b && len_a == len_b {
+            let spare_base = start_a + 0x60 * counts.resources;
+            for (g, &is_tradable) in counts.tradable.iter().enumerate() {
+                if !is_tradable {
+                    continue;
+                }
+                for other in 1u32..32 {
+                    if (player_bits & (1u32 << other)) == 0 {
+                        continue;
+                    }
+                    let off = start_a + (g * 32 + other as usize) * 3;
+                    a[off..off + 3].fill(0);
+                    b[off..off + 3].fill(0);
+                }
+                a[spare_base + g] = 0;
+                b[spare_base + g] = 0;
+            }
         }
     }
     Ok(())
 }
 
-fn clear_roundtrip_diffs(a: &mut [u8], b: &mut [u8], recs: &[Record], defaults: BiqCounts) -> Result<(), String> {
+fn clear_roundtrip_diffs(a: &mut [u8], b: &mut [u8], recs: &[Record], defaults: &BiqCounts) -> Result<(), String> {
     if a.len() > HEADER_GUID.1 {
         a[HEADER_GUID.0..=HEADER_GUID.1].fill(0);
         b[HEADER_GUID.0..=HEADER_GUID.1].fill(0);
@@ -270,7 +470,24 @@ fn clear_roundtrip_diffs(a: &mut [u8], b: &mut [u8], recs: &[Record], defaults: 
     let Some(game_rec) = recs.iter().find(|r| r.tag == *b"GAME" && r.size == 0x350) else {
         return Err("no GAME(0x350) record found".into());
     };
-    let counts = counts_for_save(a, game_rec.at, defaults);
+    let player_bits_a = save::u32_at(a, game_rec.at + 8 + GAME_PLAYER_BITS_OFFSET);
+    let player_bits_b = save::u32_at(b, game_rec.at + 8 + GAME_PLAYER_BITS_OFFSET);
+    let player_bits = if player_bits_a == player_bits_b { player_bits_a } else { 0 };
+    let counts = counts_for_save(a, recs, defaults);
+
+    // Precompute UNIT invariants: total UNIT count bounds compacted TileUnits
+    // slots, and at most one unit may be selected in the resaved file.
+    let mut unit_count = 0usize;
+    let mut selected_b = 0usize;
+    for r in recs {
+        if r.tag == *b"UNIT" && r.size == 0x1d8 {
+            unit_count += 1;
+            if b[r.at + 8 + UNIT_SELECTED_OFFSET] == 1 {
+                selected_b += 1;
+            }
+        }
+    }
+
     for r in recs {
         if let Some((_, _, ranges)) = ROUNDTRIP_RANGES.iter().find(|(t, s, _)| **t == r.tag && *s == r.size) {
             for (lo, hi) in *ranges {
@@ -279,6 +496,11 @@ fn clear_roundtrip_diffs(a: &mut [u8], b: &mut [u8], recs: &[Record], defaults: 
             }
         }
         if r.tag == *b"GAME" && r.size == 0x350 {
+            let nonce_off = r.at + 8 + GAME_NONCE_OFFSET;
+            if save::u32_at(a, nonce_off) < GAME_NONCE_BOUND && save::u32_at(b, nonce_off) < GAME_NONCE_BOUND {
+                a[nonce_off..nonce_off + 4].fill(0);
+                b[nonce_off..nonce_off + 4].fill(0);
+            }
             let flags_a = save::u32_at(a, r.at + 8 + GAME_FLAGS_OFFSET);
             let flags_b = save::u32_at(b, r.at + 8 + GAME_FLAGS_OFFSET);
             if flags_a == flags_b && (flags_a & KEEP_RANDOM_STATE) == 0 {
@@ -290,25 +512,25 @@ fn clear_roundtrip_diffs(a: &mut [u8], b: &mut [u8], recs: &[Record], defaults: 
             let off = r.at + 8 + TILE_UNIT_OFFSET;
             let ua = i32::from_le_bytes(a[off..off + 4].try_into().unwrap());
             let ub = i32::from_le_bytes(b[off..off + 4].try_into().unwrap());
-            if ua >= 0 && ub >= 0 {
+            if ua >= 0 && ub >= 0 && (ub as usize) < unit_count {
                 a[off..off + 4].fill(0);
                 b[off..off + 4].fill(0);
             }
         } else if r.tag == *b"UNIT" && r.size == 0x1d8 {
             let off = r.at + 8 + UNIT_SELECTED_OFFSET;
-            if a[off] <= 1 && b[off] <= 1 {
+            if a[off] <= 1 && b[off] <= 1 && selected_b <= 1 {
                 a[off] = 0;
                 b[off] = 0;
             }
         }
     }
-    clear_lead_resource_arrays(a, b, recs, counts)
+    clear_lead_resource_arrays(a, b, recs, &counts, player_bits)
 }
 
 /// Compares an original saved game against its immediately resaved copy.
 /// Returns `Ok(None)` when equal outside the documented round-trip exclusions
 /// and unset heap bytes, or `Ok(Some(report))` describing what differs.
-pub fn compare_bytes(mut orig: Vec<u8>, mut resaved: Vec<u8>, defaults: BiqCounts, verbose: bool) -> Result<Option<String>, String> {
+pub fn compare_bytes(mut orig: Vec<u8>, mut resaved: Vec<u8>, defaults: &BiqCounts, verbose: bool) -> Result<Option<String>, String> {
     strip_rpls_prepend(&orig, &mut resaved)?;
     if orig.len() != resaved.len() {
         return Ok(Some(format!(
@@ -325,7 +547,7 @@ pub fn compare_bytes(mut orig: Vec<u8>, mut resaved: Vec<u8>, defaults: BiqCount
     if report.is_empty() { Ok(None) } else { Ok(Some(report)) }
 }
 
-pub fn compare(orig_path: &Path, resaved_path: &Path, defaults: BiqCounts, verbose: bool) -> Result<Option<String>, String> {
+pub fn compare(orig_path: &Path, resaved_path: &Path, defaults: &BiqCounts, verbose: bool) -> Result<Option<String>, String> {
     let orig = save::load(orig_path)?;
     let resaved = save::load(resaved_path)?;
     compare_bytes(orig, resaved, defaults, verbose)
@@ -375,7 +597,7 @@ pub fn run(build: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbos
         }
         let orig = base.repo.join(s.save.as_ref().unwrap());
         let resaved: PathBuf = saves_dir.join(format!("{}-saved.SAV", s.name));
-        match compare(&orig, &resaved, defaults, verbose) {
+        match compare(&orig, &resaved, &defaults, verbose) {
             Ok(None) => {}
             Ok(Some(diff)) => {
                 eprintln!("FAIL {stem}:\n{diff}");
@@ -407,7 +629,20 @@ pub fn run(build: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbos
 mod tests {
     use super::*;
 
-    const DEFAULTS: BiqCounts = BiqCounts { buildings: 2, unit_types: 2, resources: 2, spaceship_parts: 1 };
+    fn defaults() -> BiqCounts {
+        BiqCounts {
+            buildings: 2,
+            unit_types: 2,
+            resources: 2,
+            spaceship_parts: 1,
+            // resource 0 = tradable (luxury/strategic), resource 1 = non-tradable (bonus)
+            tradable: vec![true, false],
+        }
+    }
+
+    fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+        haystack.windows(needle.len()).position(|w| w == needle)
+    }
 
     fn push_rec(buf: &mut Vec<u8>, tag: &[u8; 4], data: &[u8]) {
         buf.extend_from_slice(tag);
@@ -415,8 +650,8 @@ mod tests {
         buf.extend_from_slice(data);
     }
 
-    /// Minimal synthetic save with header, GAME(0x350), TILE(0x24), UNIT(0x1d8),
-    /// LEAD(0x159c)+arrays+CULT(0x10), and RPLS.
+    /// Minimal synthetic save with header, GAME(0x350), TILE(0x24), two UNIT(0x1d8),
+    /// LEAD(0x159c)+arrays+CULT(0x10), and RPLS (including an RPLE whose text contains "RPLS").
     fn synthetic_save(keep_random: bool) -> Vec<u8> {
         let mut s = Vec::new();
         s.extend_from_slice(b"CIV3\0\x1a");
@@ -429,17 +664,23 @@ mod tests {
             game[GAME_FLAGS_OFFSET..GAME_FLAGS_OFFSET + 4].copy_from_slice(&KEEP_RANDOM_STATE.to_le_bytes());
         }
         game[GAME_RANDOM_OFFSET..GAME_RANDOM_OFFSET + 4].copy_from_slice(&0x1234_5678u32.to_le_bytes());
+        // Players 1 and 2 are active.
+        game[GAME_PLAYER_BITS_OFFSET..GAME_PLAYER_BITS_OFFSET + 4].copy_from_slice(&0b110u32.to_le_bytes());
         push_rec(&mut s, b"GAME", &game);
 
         let mut tile = vec![0u8; 0x24];
         tile[TILE_UNIT_OFFSET..TILE_UNIT_OFFSET + 4].copy_from_slice(&5i32.to_le_bytes());
         push_rec(&mut s, b"TILE", &tile);
 
-        let mut unit = vec![0u8; 0x1d8];
-        unit[UNIT_SELECTED_OFFSET] = 0;
-        push_rec(&mut s, b"UNIT", &unit);
+        let mut unit0 = vec![0u8; 0x1d8];
+        unit0[UNIT_SELECTED_OFFSET] = 0;
+        push_rec(&mut s, b"UNIT", &unit0);
+        let mut unit1 = vec![0u8; 0x1d8];
+        unit1[UNIT_SELECTED_OFFSET] = 0;
+        push_rec(&mut s, b"UNIT", &unit1);
 
         let mut lead = vec![0u8; 0x159c];
+        lead[0..4].copy_from_slice(&1i32.to_le_bytes()); // Player::id = 1 (active)
         lead[0x19c - 0x1c..0x19c - 0x1c + 4].copy_from_slice(&1i32.to_le_bytes()); // landmass_count = 1
         lead[0x11b4 - 0x1c] = 1; // arrays_allocated = 1
         push_rec(&mut s, b"LEAD", &lead);
@@ -452,16 +693,23 @@ mod tests {
         s.extend_from_slice(&vec![0x44u8; 20]);
         push_rec(&mut s, b"CULT", &[0u8; 0x10]);
 
-        // RPLS with 1 turn
+        // RPLS with 1 turn containing an RPLE whose text literally mentions "RPLS"
         s.extend_from_slice(b"RPLS");
         s.extend_from_slice(&1u32.to_le_bytes());
-        s.extend_from_slice(&EMPTY_RPLT);
+        s.extend_from_slice(b"RPLT");
+        s.extend_from_slice(&5u32.to_le_bytes());
+        s.extend_from_slice(&[1, 0, 0, 0, 1]);
+        s.extend_from_slice(&1u32.to_le_bytes()); // 1 RPLE entry
+        s.extend_from_slice(b"RPLE");
+        s.extend_from_slice(&10u32.to_le_bytes());
+        s.extend_from_slice(&[0u8; 10]);
+        s.extend_from_slice(b"City RPLS founded!\0");
         s
     }
 
     fn prepend_rplt(orig: &[u8]) -> Vec<u8> {
         let mut out = orig.to_vec();
-        let idx = rfind_bytes(&out, b"RPLS").unwrap();
+        let idx = find_rpls_record(&out).unwrap();
         let cnt = save::u32_at(&out, idx + 4);
         out[idx + 4..idx + 8].copy_from_slice(&(cnt + 1).to_le_bytes());
         out.splice(idx + 8..idx + 8, EMPTY_RPLT);
@@ -470,50 +718,80 @@ mod tests {
 
     #[test]
     fn accepts_expected_roundtrip_changes_and_rejects_state_corruption() {
+        let defs = defaults();
         let orig = synthetic_save(false);
         let mut resaved = prepend_rplt(&orig);
-        // Allowed changes: GUID, save_nonce, random (since !keep_random), play_time,
-        // non-negative TILE::unit renumbering, UNIT::selected toggle, LEAD resource arrays.
+        // Allowed changes: GUID, save_nonce (< 1024), random (since !keep_random), play_time,
+        // compacted TILE::unit (< unit_count = 2), at most one UNIT::selected toggle,
+        // and tradable resource (good 0) for active player (other = 1).
         resaved[0x0e] ^= 0xff;
         let game = find_bytes(&resaved, b"GAME").unwrap() + 8;
-        resaved[game] ^= 0x55;
+        resaved[game..game + 4].copy_from_slice(&512u32.to_le_bytes());
         resaved[game + GAME_RANDOM_OFFSET] ^= 0xaa;
         resaved[game + 0x254] ^= 0x77;
         let tile = find_bytes(&resaved, b"TILE").unwrap() + 8;
         resaved[tile + TILE_UNIT_OFFSET..tile + TILE_UNIT_OFFSET + 4].copy_from_slice(&0i32.to_le_bytes());
-        let unit = find_bytes(&resaved, b"UNIT").unwrap() + 8;
-        resaved[unit + UNIT_SELECTED_OFFSET] = 1;
+        let unit0 = find_bytes(&resaved, b"UNIT").unwrap() + 8;
+        let unit1 = unit0 + 0x1d8 + 8;
+        resaved[unit0 + UNIT_SELECTED_OFFSET] = 1;
         let lead = find_bytes(&resaved, b"LEAD").unwrap() + 8;
         let res_at = lead + 0x159c + 32 * 4 + 36;
-        resaved[res_at] ^= 1;
-        assert_eq!(compare_bytes(orig.clone(), resaved.clone(), DEFAULTS, false).unwrap(), None);
+        // Good 0 (tradable), other player 1 (active): offset (0 * 32 + 1) * 3 = 3, plus spare[0]
+        resaved[res_at + 3] ^= 1;
+        resaved[res_at + 0x60 * 2] ^= 1;
+        assert_eq!(compare_bytes(orig.clone(), resaved.clone(), &defs, false).unwrap(), None);
+
+        // Corrupting a NON-TRADABLE resource (good 1) spare_resources must fail!
+        let mut bad_bonus = resaved.clone();
+        bad_bonus[res_at + 0x60 * 2 + 1] ^= 1;
+        let diff = compare_bytes(orig.clone(), bad_bonus, &defs, false).unwrap().expect("must fail");
+        assert!(diff.contains("outside the records found: 1 bytes"), "{diff}");
+
+        // Out-of-range save_nonce (>= 1024) must fail!
+        let mut bad_nonce = resaved.clone();
+        bad_nonce[game..game + 4].copy_from_slice(&0xffff_ffffu32.to_le_bytes());
+        let diff = compare_bytes(orig.clone(), bad_nonce, &defs, false).unwrap().expect("must fail");
+        assert!(diff.contains("GAME:"), "{diff}");
+
+        // Out-of-range TILE::unit (i32::MAX >= unit_count) must fail!
+        let mut bad_slot = resaved.clone();
+        bad_slot[tile + TILE_UNIT_OFFSET..tile + TILE_UNIT_OFFSET + 4].copy_from_slice(&i32::MAX.to_le_bytes());
+        let diff = compare_bytes(orig.clone(), bad_slot, &defs, false).unwrap().expect("must fail");
+        assert!(diff.contains("TILE:"), "{diff}");
+
+        // Selecting BOTH units simultaneously must fail!
+        let mut bad_sel = resaved.clone();
+        bad_sel[unit1 + UNIT_SELECTED_OFFSET] = 1;
+        let diff = compare_bytes(orig.clone(), bad_sel, &defs, false).unwrap().expect("must fail");
+        assert!(diff.contains("UNIT:"), "{diff}");
 
         // Corrupting an unexcluded GAME field (e.g. unit_count at +0x18) must fail.
         let mut bad = resaved.clone();
         bad[game + 0x18] ^= 1;
-        let diff = compare_bytes(orig.clone(), bad, DEFAULTS, false).unwrap().expect("must fail");
+        let diff = compare_bytes(orig.clone(), bad, &defs, false).unwrap().expect("must fail");
         assert!(diff.contains("GAME:"), "{diff}");
 
         // Changing TILE::unit from occupied (5) to empty (-1) must fail.
         let mut bad_tile = resaved.clone();
         bad_tile[tile + TILE_UNIT_OFFSET..tile + TILE_UNIT_OFFSET + 4].copy_from_slice(&(-1i32).to_le_bytes());
-        let diff = compare_bytes(orig.clone(), bad_tile, DEFAULTS, false).unwrap().expect("must fail");
+        let diff = compare_bytes(orig.clone(), bad_tile, &defs, false).unwrap().expect("must fail");
         assert!(diff.contains("TILE:"), "{diff}");
 
         // Corrupting LEAD building_counts (just before resource arrays) must fail.
         let mut bad_lead = resaved;
         bad_lead[res_at - 1] ^= 1;
-        let diff = compare_bytes(orig, bad_lead, DEFAULTS, false).unwrap().expect("must fail");
+        let diff = compare_bytes(orig, bad_lead, &defs, false).unwrap().expect("must fail");
         assert!(diff.contains("outside the records found: 1 bytes"), "{diff}");
     }
 
     #[test]
     fn enforces_random_seed_when_keep_random_state_is_set() {
+        let defs = defaults();
         let orig = synthetic_save(true);
         let mut resaved = prepend_rplt(&orig);
         let game = find_bytes(&resaved, b"GAME").unwrap() + 8;
         resaved[game + GAME_RANDOM_OFFSET] ^= 1;
-        let diff = compare_bytes(orig, resaved, DEFAULTS, false).unwrap().expect("must fail");
+        let diff = compare_bytes(orig, resaved, &defs, false).unwrap().expect("must fail");
         assert!(diff.contains("GAME:") && diff.contains("0x40"), "{diff}");
     }
 }

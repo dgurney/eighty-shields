@@ -238,19 +238,16 @@ fn check_cmd(argv: &[String]) -> i32 {
     }
 }
 
-/// `golden mp check`, by a library call for `civ3-tester all` and `golden record`:
-/// returns whether all sessions matched and each session's verified `with` lines.
+/// `golden mp check` on an already-loaded session list (used by `golden record`
+/// so session definitions are snapshotted before playback), returning whether
+/// all sessions matched and a map from session name to its verified `with` lines.
 #[cfg(unix)]
-pub(crate) fn mp_check_reports(build: &Path, only: &Option<Vec<String>>, scribble: bool, repo: &Path) -> Result<(bool, Vec<Option<Vec<String>>>), String> {
-    let all = mp::load(repo)?;
-    let chosen: Vec<&mp::Session> = all.iter().filter(|s| only.as_ref().is_none_or(|n| n.contains(&s.name))).collect();
-    if let Some(names) = only {
-        for n in names {
-            if !all.iter().any(|s| &s.name == n) {
-                return Err(format!("no multiplayer session {n}"));
-            }
-        }
-    }
+pub(crate) fn mp_check_sessions(
+    build: &Path,
+    chosen: &[&mp::Session],
+    scribble: bool,
+    repo: &Path,
+) -> Result<(bool, std::collections::BTreeMap<String, Vec<String>>), String> {
     let work = Work::new();
     let mut o = base_options(repo, &work.0);
     if let Some(g) = check::cached(build, "CIV3_DIR") {
@@ -259,7 +256,7 @@ pub(crate) fn mp_check_reports(build: &Path, only: &Option<Vec<String>>, scribbl
     o.scribble = Some(scribble);
     let (on, off) = (build.join(check::ON), build.join(check::OFF));
     let mut plays = Vec::new();
-    for s in &chosen {
+    for s in chosen {
         for (tag, exes) in mp::variants(&on, &off, s.games) {
             let k = plays.len();
             plays.push(mp::Play { session: s, exes, tag: tag.to_owned(), port: mp::port_base(k) });
@@ -267,7 +264,7 @@ pub(crate) fn mp_check_reports(build: &Path, only: &Option<Vec<String>>, scribbl
     }
     let results = mp::play_all(&plays, &o, o.jobs);
     let mut same = true;
-    let mut recorded = Vec::with_capacity(chosen.len());
+    let mut recorded = std::collections::BTreeMap::new();
     for (k, s) in chosen.iter().enumerate() {
         let three = &results[3 * k..3 * k + 3];
         let mut first: Option<Vec<String>> = None;
@@ -309,7 +306,9 @@ pub(crate) fn mp_check_reports(build: &Path, only: &Option<Vec<String>>, scribbl
             }
         }
         println!("{}: {}", s.name, if three.iter().all(|r| r.is_ok()) && first.is_some() { "with, without and mixed played" } else { "FAILED" });
-        recorded.push(first);
+        if let Some(lines) = first {
+            recorded.insert(s.name.clone(), lines);
+        }
     }
     Ok((same, recorded))
 }
@@ -319,7 +318,16 @@ pub(crate) fn mp_check_reports(build: &Path, only: &Option<Vec<String>>, scribbl
 /// session's lines and what differs; false where anything does or a play failed.
 #[cfg(unix)]
 pub fn mp_check(build: &Path, only: &Option<Vec<String>>, scribble: bool, repo: &Path) -> Result<bool, String> {
-    Ok(mp_check_reports(build, only, scribble, repo)?.0)
+    let all = mp::load(repo)?;
+    let chosen: Vec<&mp::Session> = all.iter().filter(|s| only.as_ref().is_none_or(|n| n.contains(&s.name))).collect();
+    if let Some(names) = only {
+        for n in names {
+            if !all.iter().any(|s| &s.name == n) {
+                return Err(format!("no multiplayer session {n}"));
+            }
+        }
+    }
+    Ok(mp_check_sessions(build, &chosen, scribble, repo)?.0)
 }
 
 #[cfg(unix)]

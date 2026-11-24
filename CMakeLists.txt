@@ -788,6 +788,9 @@ if(CIV3_OVERRIDES)
 		generated_shared generated_module handwritten handwritten_jgl
 		hle platform rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype
 	)
+	if(CIV3_SHADOW)
+		target_link_libraries(rule_tests PRIVATE shadow)
+	endif()
 	target_compile_options(rule_tests PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 	add_test(NAME rule_tests COMMAND rule_tests --repo "${CMAKE_SOURCE_DIR}" --game-dir "${CIV3_DIR}")
 

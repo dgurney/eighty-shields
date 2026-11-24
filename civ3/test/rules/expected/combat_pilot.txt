@@ -1,15 +1,15 @@
 # Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
 combat_pilot fighter_odds 0x004a0ed0 city_defender_normal | odds=588 rng=0x12345678
-combat_pilot fighter_odds 0x004a0ed0 city_defender_ignore_bonuses | odds=512 rng=0x12345678
 combat_pilot fighter_odds 0x004a0ed0 catapult_bombard_city | odds=274 rng=0x12345678
 combat_pilot fighter_odds 0x004a0ed0 catapult_bombard_ignore_bonuses | odds=256 rng=0x12345678
 combat_pilot fighter_odds 0x004a0ed0 fortified_with_moves | odds=630 rng=0x12345678
 combat_pilot fighter_odds 0x004a0ed0 fortified_no_moves | odds=588 rng=0x12345678
 combat_pilot fighter_odds 0x004a0ed0 unfortified_in_city | odds=588 rng=0x12345678
 combat_pilot fighter_odds 0x004a0ed0 attacker_radar_cover | odds=531 rng=0x12345678
-combat_pilot fighter_odds 0x004a0ed0 across_river_normal | odds=614 rng=0x12345678
-combat_pilot fighter_odds 0x004a0ed0 across_river_bombard | odds=341 rng=0x12345678
+combat_pilot fighter_odds 0x004a0ed0 same_side_no_river | odds=614 rng=0x12345678
+combat_pilot fighter_odds 0x004a0ed0 across_river_normal | odds=651 rng=0x12345678
+combat_pilot fighter_odds 0x004a0ed0 bombard_ignores_river | odds=341 rng=0x12345678
 combat_pilot fighter_odds 0x004a0ed0 amphibious_fresh | odds=574 rng=0x12345678
 combat_pilot fighter_odds 0x004a0ed0 amphibious_attacked_with_blitz | odds=574 rng=0x12345678
 combat_pilot fighter_odds 0x004a0ed0 amphibious_attacked_no_blitz | odds=630 rng=0x12345678
@@ -18,8 +18,9 @@ combat_pilot fighter_odds 0x004a0ed0 barbarian_vs_roman_great_wall | odds=976 rn
 combat_pilot fighter_odds 0x004a0ed0 aztec_vs_barbarian_no_wall | odds=377 rng=0x12345678
 combat_pilot fighter_odds 0x004a0ed0 barbarian_vs_aztec_no_wall | odds=801 rng=0x12345678
 combat_pilot fighter_odds 0x004a0ed0 clamp_min_zero_defence | odds=1 rng=0x12345678
-combat_pilot fighter_odds 0x004a0ed0 before_army_attack | odds=40 rng=0x12345678
+combat_pilot fighter_odds 0x004a0ed0 air_interception_ignore_bonuses | odds=204 rng=0x12345678
+combat_pilot fighter_odds 0x004a0ed0 before_army_attack | odds=54 rng=0x12345678
 combat_pilot fighter_odds 0x004a0ed0 before_army_defence | odds=968 rng=0x12345678
-combat_pilot fighter_odds 0x004a0ed0 in_army_attack | odds=35 rng=0x12345678
+combat_pilot fighter_odds 0x004a0ed0 in_army_attack | odds=47 rng=0x12345678
 combat_pilot fighter_odds 0x004a0ed0 in_army_unfortified_defence | odds=974 rng=0x12345678
 combat_pilot fighter_odds 0x004a0ed0 in_army_fortified_defence | odds=983 rng=0x12345678

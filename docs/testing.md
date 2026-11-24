@@ -251,12 +251,14 @@ so take the machine's lock.
   17-byte empty turn-0 `RPLT` that `replay::read` (`civ3/game/replay.cpp:335`)
   prepends on load (verifying `RPLS` turn count increased by 1 and the exact
   prepended bytes), and the narrow fields that loading and saving rewrite by
-  design: the header GUID (`0x0e..0x1d`), `GAME` `save_nonce` / `play_time` (and
-  `random` only when `!(flags & keep_random_state)`), `CNSL` viewport bounds and
-  scroll, non-negative `TILE` `unit` slot renumbering (preserving empty vs.
-  occupied), boolean `UNIT` `selected`, `CITY` `hud_icons`, and the trade-network
-  / happiness fields recomputed on load by `rebuild_trade_network`
-  (`CITY` `resources` and `unhappiness`, `CTZN` `mood`, and `LEAD` post-block
+  design: the header GUID (`0x0e..0x1d`), `GAME` `save_nonce` (bounded to
+  `0..1023`) / `play_time` (and `random` only when `!(flags &
+  keep_random_state)`), `CNSL` viewport bounds and scroll, compacted `TILE`
+  `unit` slot renumbering (`0..unit_count`, preserving empty vs. occupied),
+  boolean `UNIT` `selected` (at most one unit selected), `CITY` `hud_icons`,
+  and the trade-network / happiness fields recomputed on load by
+  `rebuild_trade_network` (`CITY` `resources` and `unhappiness`, `CTZN` `mood`,
+  and active players' tradable-resource entries of `LEAD` post-block
   `unknown_1614` / `spare_resources`). Every other byte in every record must
   match.
   - **Manual check in the original game:** `golden roundtrip` checks that the
