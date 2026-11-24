@@ -76,12 +76,11 @@ using civ3::gaddr;
 using rc::Cpu;
 namespace biq = civ3::biq;
 
-// The worker jobs (biq::WorkerJob, the TFRM records): mine, irrigate,
-// fortress [guess], road, railroad, clean pollution, airfield [guess:
-// radar tower or airfield], and a unit's state for a job, its job plus 2.
+// The TFRM jobs (biq::WorkerJob) and the unit's state for a job.
 enum Job : int32_t {
-	job_mine = 0, job_irrigate = 1, job_fortress = 2, job_road = 3, job_railroad = 4, job_clean = 8,
-	job_airfield = 10, job_barricade = 12
+	job_mine = biq::WorkerJob::mine, job_irrigate = biq::WorkerJob::irrigation, job_fortress = biq::WorkerJob::fortress,
+	job_road = biq::WorkerJob::road, job_railroad = biq::WorkerJob::railroad, job_clean = biq::WorkerJob::clear_damage,
+	job_radar_tower = biq::WorkerJob::radar_tower, job_barricade = biq::WorkerJob::barricade
 };
 constexpr int32_t job_state(int32_t job) { return job + 2; }
 // The unit's states that the terraformers set (Unit::State): fortified,
@@ -95,13 +94,9 @@ enum State : int32_t {
 // The worker actions (PRTO actions[2]) by which a unit may do a job, as
 // the city's instruction asks for them.
 constexpr uint32_t can_road = 1u << 2, can_railroad = 1u << 3, can_mine = 1u << 5, can_irrigate = 1u << 6,
-                   can_jungle = 1u << 7, can_forest = 1u << 8, can_clean = 1u << 10, can_airfield = 1u << 14,
+                   can_clear_forest = 1u << 7, can_clear_wetlands = 1u << 8, can_clean = 1u << 10,
+                   can_radar_tower = 1u << 14,
                    can_barricade = 1u << 16;
-// The terrains whose change of terrain needs can_jungle (7) and can_forest
-// (8 and 9) [guess: the TERR records' jungle, forest and marsh].
-constexpr int32_t terrain_jungle = 7, terrain_forest = 8, terrain_marsh = 9;
-// Plains, whose pine forests (feature 16) give a shield [guess].
-constexpr int32_t terrain_plains = 2;
 // The city's area: its 21 tiles, by map_neighbor_index.
 constexpr int32_t area = 21;
 // The flags of the enemy scan of the workers.
@@ -157,15 +152,15 @@ namespace civ3::cities {
 
 // Whether changing a tile's terrain from `kind` to `to` pays: with `exact`,
 // where what the tile yields after it (the new terrain's food, shields,
-// commerce, its best of irrigation and mining and its road, and a plains'
-// pine forest) beats what it yields now (as the tile's methods give it),
+// commerce, its best of irrigation and mining and its road, and grassland's
+// extra shield from feature 16) beats what it yields now (as the tile's methods give it),
 // or equals it with more food and irrigation; else where it doubles it.
 bool terraform_pays(Cpu& c, City, int32_t x, int32_t y, int32_t kind, int32_t to, bool exact) {
 	const Map map = the_map(c);
 	const int32_t index = index_of(map, x, y);
 	const auto tile = [&] { return direct<map::tile>(c, map, index); };
 	const Tile t = tile();
-	int32_t forest = kind == terrain_plains && static_cast<uint8_t>(tile().has_feature_16(c)) ? 1 : 0;
+	int32_t grassland_shield = kind == Tile::grassland && static_cast<uint8_t>(tile().has_feature_16(c)) ? 1 : 0;
 	const int32_t mining = civ3::direct<civ3::tile::mining_bonus>(c, t);
 	int32_t best;
 	if (direct<tile::irrigation_bonus>(c, t) > mining) best = direct<tile::irrigation_bonus>(c, t);
@@ -174,12 +169,12 @@ bool terraform_pays(Cpu& c, City, int32_t x, int32_t y, int32_t kind, int32_t to
 	now = plus(now, civ3::direct<civ3::tile::base_commerce>(c, t));
 	int32_t sum = plus(civ3::direct<civ3::tile::base_shields>(c, t), best);
 	sum = plus(sum, now);
-	now = plus(plus(civ3::direct<civ3::tile::base_food>(c, t), sum), forest);
-	forest = to == terrain_plains && static_cast<uint8_t>(tile().has_feature_16(c)) ? 1 : 0;
+	now = plus(plus(civ3::direct<civ3::tile::base_food>(c, t), sum), grassland_shield);
+	grassland_shield = to == Tile::grassland && static_cast<uint8_t>(tile().has_feature_16(c)) ? 1 : 0;
 	const biq::Terrain r = terrain(c, to);
 	const int32_t irrigation = r.irrigation_bonus();
 	const int32_t better = irrigation > r.mining_bonus() ? irrigation : r.mining_bonus();
-	const int32_t after = plus(plus(plus(plus(plus(r.commerce(), r.shields()), r.road_bonus()), r.food()), better), forest);
+	const int32_t after = plus(plus(plus(plus(plus(r.commerce(), r.shields()), r.road_bonus()), r.food()), better), grassland_shield);
 	if (!exact) return after >= times(now, 2);
 	if (after > now) return true;
 	if (after != now) return false;
@@ -218,7 +213,7 @@ bool prefers_irrigation(Cpu& c, City city, int32_t x, int32_t y, int32_t kind, u
 	if (resource != -1) food = plus(food, good(c, resource).food());
 	int32_t shields = civ3::direct<civ3::tile::base_shields>(c, t);
 	if (resource != -1) shields = plus(shields, good(c, resource).shields());
-	if (terrain_kind(c, direct<map::tile>(c, map, index_of(map, x, y))) == terrain_plains &&
+	if (terrain_kind(c, direct<map::tile>(c, map, index_of(map, x, y))) == Tile::grassland &&
 	    static_cast<uint8_t>(direct<map::tile>(c, map, index_of(map, x, y)).has_feature_16(c)))
 		++shields;
 	const int32_t government = civ3::player(c, u32(int32_t{city.owner()})).government();
@@ -247,12 +242,12 @@ bool prefers_irrigation(Cpu& c, City city, int32_t x, int32_t y, int32_t kind, u
 
 // The job a worker should do on (x, y) in the city's area, as the unit's
 // state (job + 2), or 0 for none: by the unit's type's worker actions (all
-// for no unit), an AI's airfield [guess], the pollution's clean-up, a
+// for no unit), an AI's radar tower, the pollution's clean-up, a
 // change of terrain that pays, a road, a railroad, and irrigation or a mine
 // by prefers_irrigation, a draw of 1 in 3 where it can do either and has
 // neither.
 int32_t instruct_worker(Cpu& c, City city, int32_t x, int32_t y, uint32_t exact, Unit unit) {
-	const uint32_t actions = unit ? type_of(c, unit.type()).actions()[2] : ~0u;
+	const uint32_t actions = unit ? type_of(c, unit.type()).actions()[biq::UnitType::worker_actions] : ~0u;
 	const auto can = [&](uint32_t a) { return (actions & a) != 0; };
 	const Map map = the_map(c);
 	const auto tile = [&] { return direct<map::tile>(c, map, index_of(map, x, y)); };
@@ -264,7 +259,7 @@ int32_t instruct_worker(Cpu& c, City city, int32_t x, int32_t y, uint32_t exact,
 	if (static_cast<uint8_t>(tile().get_territory(c)) != city.owner()) return 0;
 	const int32_t owner = city.owner();
 	const auto job = [&](int32_t j) { return direct<players::can_do_worker_job>(c, player_at(int32_t{city.owner()}, c), j, x, y, false); };
-	if (!human(c, owner) && can(can_airfield)) {
+	if (!human(c, owner) && can(can_radar_tower)) {
 		bool skip = false;
 		if (owner >= 0 && owner < 32 &&
 		    (direct<map::tile>(c, map, index_of(map, int32_t{city.x()}, int32_t{city.y()})).radar_cover() & bit(owner)))
@@ -273,7 +268,7 @@ int32_t instruct_worker(Cpu& c, City city, int32_t x, int32_t y, uint32_t exact,
 			skip = true;
 		else if (int32_t o = city.owner(); o >= 0 && o < 32 && (tile().radar_cover() & bit(o)))
 			skip = true;
-		if (!skip && job(job_airfield)) return job_state(job_airfield);
+		if (!skip && job(job_radar_tower)) return job_state(job_radar_tower);
 	}
 	if (can(can_clean) && static_cast<uint8_t>(tile().has_pollution_or_craters(c, 0)) && job(job_clean))
 		return job_state(job_clean);
@@ -281,8 +276,8 @@ int32_t instruct_worker(Cpu& c, City city, int32_t x, int32_t y, uint32_t exact,
 	const int32_t to = static_cast<int32_t>(tile().terrain_rule_70(c));
 	if (to != -1 && direct<terraform_pays>(c, city, x, y, kind, to, static_cast<uint8_t>(exact) != 0)) {
 		bool may;
-		if (kind == terrain_jungle) may = can(can_jungle);
-		else if (kind >= terrain_forest && kind <= terrain_marsh) may = can(can_forest);
+		if (kind == Tile::forest) may = can(can_clear_forest);
+		else if (kind >= Tile::jungle && kind <= Tile::marsh) may = can(can_clear_wetlands);
 		else may = !unit;
 		const int32_t change = terrain(c, kind).worker_job();
 		if (job(change) && may) return job_state(change);
@@ -343,7 +338,7 @@ int32_t best_worker_tile(Cpu& c, City city, Unit unit, uint32_t exact) {
 		const bool irrigate = direct_at<prefers_irrigation>(c, depth, city, x, y, kind, exact);
 		const bool mine = !irrigate && direct_at<tile::mining_bonus>(c, depth, direct_at<map::tile>(c, depth, map, index)) > 0;
 		int32_t v = 0;
-		if (job == job_state(job_airfield)) {
+		if (job == job_state(job_radar_tower)) {
 			int32_t defence = plus(terrain(c, kind).defence_bonus(), 1000);
 			if (static_cast<uint8_t>(direct_at<map::tile>(c, depth, map, index).has_river(c)))
 				defence = plus(defence, civ3::the_scenario(c).rules().river_defence_bonus());
@@ -457,7 +452,7 @@ namespace civ3::units {
 // peace whose capital is not connected; the best tile of another city of
 // its owner short of workers; for an AI with more cities on the landmass, a
 // road to a strategic resource; its city's best tile again; for an AI, an
-// airfield [guess] on the best defended tile with the fewest radar towers
+// radar tower on the best defended tile with the fewest radar towers
 // near; a road to a tradable resource; staying; a barricade [guess] where
 // the land has feature 23 and units; a road or railroad on any tile; and
 // last to go to its city and join it (an AI's), or to fortify.
@@ -871,7 +866,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 		}
 	}
 
-	// For an AI, an airfield [guess] on the best defended tile of its
+	// For an AI, a radar tower on the best defended tile of its
 	// territory, the fewer of its radar towers near the better.
 	if (!human(c, owner)) {
 		int32_t value = 0;
@@ -882,7 +877,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 			const int32_t o = u.owner();
 			if (o >= 0 && o <= 31 && (tile(x, y).radar_cover() & bit(o))) return false;
 			const int32_t tx = x & 0xFFFF, ty = y & 0xFFFF;
-			if (!job_here(job_airfield, tx, ty)) return false;
+			if (!job_here(job_radar_tower, tx, ty)) return false;
 			if (!at(tx, ty) && direct_at<players::workers_at>(c, depth, p, tx, ty) != 0) return false;
 			const Tile t = tile(x, y);
 			int32_t defence = plus(direct_at<tile::defence_bonus>(c, depth, t), 1000);
@@ -916,7 +911,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 			u.ai_city() = -1;
 			if (at(bx, by)) {
 				escortee_none();
-				state(job_state(job_airfield));
+				state(job_state(job_radar_tower));
 				return;
 			}
 			go_to(bx, by);
