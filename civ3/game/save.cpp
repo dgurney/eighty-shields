@@ -50,6 +50,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/dcl/dcl.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
@@ -65,8 +66,6 @@
 #include <string_view>
 
 CIV3_HAND_WRITTEN(crc32);
-CIV3_HAND_WRITTEN(implode);
-CIV3_HAND_WRITTEN(explode);
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(player_record_size);
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -148,7 +147,8 @@ uint32_t wait_cursor(rc::Cpu& c, uint32_t depth) {
 // ------------------------------------------------------------ the DCL's callbacks
 
 uint32_t civ3::save::dcl_read_file(rc::Cpu& c, gaddr<uint8_t> buffer, gaddr<const uint32_t> size,
-                                   FileStreams streams) {
+                                   gaddr<dcl::Param> param) {
+	const FileStreams streams = deref(c, param.as<FileStreams>());
 	const uint32_t count_slot = c.esp + 0xc;
 	const uint32_t n = direct<crt::fread>(c, buffer.addr, 1u, rd32(c, size.addr), streams.in().get());
 	wr32(c, count_slot, n);
@@ -157,7 +157,8 @@ uint32_t civ3::save::dcl_read_file(rc::Cpu& c, gaddr<uint8_t> buffer, gaddr<cons
 }
 
 uint32_t civ3::save::dcl_write_file(rc::Cpu& c, gaddr<const uint8_t> buffer, gaddr<const uint32_t> size,
-                                    FileStreams streams) {
+                                    gaddr<dcl::Param> param) {
+	const FileStreams streams = deref(c, param.as<FileStreams>());
 	const uint32_t count_slot = c.esp + 0xc;
 	const uint32_t n = direct<crt::fwrite>(c, buffer.addr, 1u, rd32(c, size.addr), streams.out().get());
 	wr32(c, count_slot, n);
@@ -238,11 +239,13 @@ uint32_t civ3::save::compress_file(rc::Cpu& c, TempFile temp, gaddr<const char> 
 	// The streams stay open where there is no work buffer.
 	const uint32_t work = direct_at<crt::operator_new>(c, depth, implode_work).addr;
 	if (!work) return cannot_compress;
-	const uint32_t mode = c.esp - mode_at, dict = c.esp - dict_at;
-	wr32(c, mode, dcl::binary);
-	wr32(c, dict, 0x1000);
-	const uint32_t r = civ3::call_at(c, depth, civ3_implode,
-	                                 {entries::dcl_read_file, entries::dcl_write_file, work, streams.addr, mode, dict});
+	const Local<uint32_t> mode = Frame(c).local<uint32_t>(mode_at);
+	const Local<uint32_t> dict = Frame(c).local<uint32_t>(dict_at);
+	mode.set(dcl::binary);
+	dict.set(0x1000);
+	const uint32_t r = civ3::direct_at<dcl::implode>(
+		c, depth, code_of<&dcl_read_file>(), code_of<&dcl_write_file>(), ImplodeWork(c, work),
+		gaddr<dcl::Param>(streams.addr), mode.ptr().as<const uint32_t>(), dict.ptr().as<const uint32_t>());
 	close_streams(c, streams, depth);
 	direct_at<crt::operator_delete>(c, depth, work);
 	replace(c, temp, out.addr ? out : path, depth);
@@ -256,8 +259,9 @@ civ3::gaddr<const char> civ3::save::decompress_file(rc::Cpu& c, TempFile temp, g
 	if (!streams.in() || !streams.out()) return path;
 	const uint32_t work = direct_at<crt::operator_new>(c, depth, explode_work).addr;
 	if (!work) return path;
-	const uint32_t r =
-		civ3::call_at(c, depth, civ3_explode, {entries::dcl_read_file, entries::dcl_write_file, work, streams.addr});
+	const uint32_t r = civ3::direct_at<dcl::explode>(
+		c, depth, code_of<&dcl_read_file>(), code_of<&dcl_write_file>(), ExplodeWork(c, work),
+		gaddr<dcl::Param>(streams.addr));
 	close_streams(c, streams, depth);
 	direct_at<crt::operator_delete>(c, depth, work);
 	if (r != dcl::ok) return path;

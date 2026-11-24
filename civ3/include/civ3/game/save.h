@@ -13,6 +13,7 @@
 #include "civ3/guest/view.h"
 
 namespace civ3 {
+namespace dcl { struct Param; }
 
 // The header as the game writes it, from format 0x11.7 on: earlier formats
 // lack the minor version (before major 0x11) and the GUID (before minor 7),
@@ -95,8 +96,8 @@ namespace save {
 // and gives the CRC-32 after them, or 0 where nothing was written. Each
 // keeps the count in its streams argument's slot, which it runs the CRC-32
 // with (the bytes counted, only where there are some).
-uint32_t dcl_read_file(rc::Cpu& c, gaddr<uint8_t> buffer, gaddr<const uint32_t> size, FileStreams streams);
-uint32_t dcl_write_file(rc::Cpu& c, gaddr<const uint8_t> buffer, gaddr<const uint32_t> size, FileStreams streams);
+uint32_t dcl_read_file(rc::Cpu& c, gaddr<uint8_t> buffer, gaddr<const uint32_t> size, gaddr<dcl::Param> param);
+uint32_t dcl_write_file(rc::Cpu& c, gaddr<const uint8_t> buffer, gaddr<const uint32_t> size, gaddr<dcl::Param> param);
 
 // compress(path, out): the file `path` imploded (binary, a 4 KiB dictionary)
 // into the first of save0.tmp to save4.tmp that can be made, which then

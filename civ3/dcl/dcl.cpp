@@ -1,193 +1,211 @@
-// PKWARE's Data Compression Library, statically linked into
-// the exe: implode and explode, which compress saved games and scenarios, and
-// the CRC-32 that the game's callbacks run over every buffer they pass.
-//
-// All of the library's state is in the work buffer that the caller allocates
-// (civ3/include/civ3/dcl/dcl.h), and the game frees it right after the call,
-// but the heap keeps its bytes, which the state hashes see: so the code keeps
-// that state where the original does, field by field. The callbacks are the
-// game's, which read and write files through the C runtime on the same stack.
-// The library's other functions are only called from inside it; they are
-// not overrides, and follow the original's code register by register.
+// PKWARE's DCL work buffers retain their original layout because the game
+// frees them after compression or decompression and saves can contain stale
+// bytes from those allocations (civ3/game/save.cpp, docs/re/heap.md).
 
 #include "civ3/dcl/dcl.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 
 namespace {
 
-using civ3::pop;
-using civ3::push;
+using namespace civ3;
 
-uint8_t rd8(const rc::Cpu& c, uint32_t a) { return rc::rd8(c.mem, a); }
-uint16_t rd16(const rc::Cpu& c, uint32_t a) { return rc::rd16(c.mem, a); }
-uint32_t rd32(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
-void wr8(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr8(c.mem, a, static_cast<uint8_t>(v)); }
-void wr16(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr16(c.mem, a, static_cast<uint16_t>(v)); }
-void wr32(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
+CIV3_LITERAL(implode_dist_bits, uint8_t[0x40], {
+	0x02, 0x04, 0x04, 0x05, 0x05, 0x05, 0x05, 0x06, 0x06, 0x06, 0x06, 0x06,
+	0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x07, 0x07,
+	0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+	0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+	0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08,
+	0x08, 0x08, 0x08, 0x08,
+});
+CIV3_LITERAL(implode_dist_codes, uint8_t[0x40], {
+	0x03, 0x0d, 0x05, 0x19, 0x09, 0x11, 0x01, 0x3e, 0x1e, 0x2e, 0x0e, 0x36,
+	0x16, 0x26, 0x06, 0x3a, 0x1a, 0x2a, 0x0a, 0x32, 0x12, 0x22, 0x42, 0x02,
+	0x7c, 0x3c, 0x5c, 0x1c, 0x6c, 0x2c, 0x4c, 0x0c, 0x74, 0x34, 0x54, 0x14,
+	0x64, 0x24, 0x44, 0x04, 0x78, 0x38, 0x58, 0x18, 0x68, 0x28, 0x48, 0x08,
+	0xf0, 0x70, 0xb0, 0x30, 0xd0, 0x50, 0x90, 0x10, 0xe0, 0x60, 0xa0, 0x20,
+	0xc0, 0x40, 0x80, 0x00,
+});
+CIV3_LITERAL(implode_ex_len_bits, uint8_t[0x10], {
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04,
+	0x05, 0x06, 0x07, 0x08,
+});
+CIV3_LITERAL(implode_len_bits, uint8_t[0x10], {
+	0x03, 0x02, 0x03, 0x03, 0x04, 0x04, 0x04, 0x05, 0x05, 0x05, 0x05, 0x06,
+	0x06, 0x06, 0x07, 0x07,
+});
+CIV3_LITERAL(implode_len_codes, uint8_t[0x10], {
+	0x05, 0x03, 0x01, 0x06, 0x0a, 0x02, 0x0c, 0x14, 0x04, 0x18, 0x08, 0x30,
+	0x10, 0x20, 0x40, 0x00,
+});
+CIV3_LITERAL(implode_ascii_bits, uint8_t[0x100], {
+	0x0b, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x08, 0x07, 0x0c,
+	0x0c, 0x07, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c,
+	0x0c, 0x0c, 0x0d, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x04, 0x0a, 0x08, 0x0c,
+	0x0a, 0x0c, 0x0a, 0x08, 0x07, 0x07, 0x08, 0x09, 0x07, 0x06, 0x07, 0x08,
+	0x07, 0x06, 0x07, 0x07, 0x07, 0x07, 0x08, 0x07, 0x07, 0x08, 0x08, 0x0c,
+	0x0b, 0x07, 0x09, 0x0b, 0x0c, 0x06, 0x07, 0x06, 0x06, 0x05, 0x07, 0x08,
+	0x08, 0x06, 0x0b, 0x09, 0x06, 0x07, 0x06, 0x06, 0x07, 0x0b, 0x06, 0x06,
+	0x06, 0x07, 0x09, 0x08, 0x09, 0x09, 0x0b, 0x08, 0x0b, 0x09, 0x0c, 0x08,
+	0x0c, 0x05, 0x06, 0x06, 0x06, 0x05, 0x06, 0x06, 0x06, 0x05, 0x0b, 0x07,
+	0x05, 0x06, 0x05, 0x05, 0x06, 0x0a, 0x05, 0x05, 0x05, 0x05, 0x08, 0x07,
+	0x08, 0x08, 0x0a, 0x0b, 0x0b, 0x0c, 0x0c, 0x0c, 0x0d, 0x0d, 0x0d, 0x0d,
+	0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d,
+	0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d,
+	0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d,
+	0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0c, 0x0c, 0x0c, 0x0c,
+	0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c,
+	0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c,
+	0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c,
+	0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0d, 0x0c, 0x0d, 0x0d,
+	0x0d, 0x0c, 0x0d, 0x0d, 0x0d, 0x0c, 0x0d, 0x0d, 0x0d, 0x0d, 0x0c, 0x0d,
+	0x0d, 0x0d, 0x0c, 0x0c, 0x0c, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d,
+	0x0d, 0x0d, 0x0d, 0x0d,
+});
+CIV3_LITERAL(implode_ascii_codes, uint16_t[0x100], {
+	0x0490, 0x0fe0, 0x07e0, 0x0be0, 0x03e0, 0x0de0, 0x05e0, 0x09e0, 0x01e0, 0x00b8, 0x0062, 0x0ee0,
+	0x06e0, 0x0022, 0x0ae0, 0x02e0, 0x0ce0, 0x04e0, 0x08e0, 0x00e0, 0x0f60, 0x0760, 0x0b60, 0x0360,
+	0x0d60, 0x0560, 0x1240, 0x0960, 0x0160, 0x0e60, 0x0660, 0x0a60, 0x000f, 0x0250, 0x0038, 0x0260,
+	0x0050, 0x0c60, 0x0390, 0x00d8, 0x0042, 0x0002, 0x0058, 0x01b0, 0x007c, 0x0029, 0x003c, 0x0098,
+	0x005c, 0x0009, 0x001c, 0x006c, 0x002c, 0x004c, 0x0018, 0x000c, 0x0074, 0x00e8, 0x0068, 0x0460,
+	0x0090, 0x0034, 0x00b0, 0x0710, 0x0860, 0x0031, 0x0054, 0x0011, 0x0021, 0x0017, 0x0014, 0x00a8,
+	0x0028, 0x0001, 0x0310, 0x0130, 0x003e, 0x0064, 0x001e, 0x002e, 0x0024, 0x0510, 0x000e, 0x0036,
+	0x0016, 0x0044, 0x0030, 0x00c8, 0x01d0, 0x00d0, 0x0110, 0x0048, 0x0610, 0x0150, 0x0060, 0x0088,
+	0x0fa0, 0x0007, 0x0026, 0x0006, 0x003a, 0x001b, 0x001a, 0x002a, 0x000a, 0x000b, 0x0210, 0x0004,
+	0x0013, 0x0032, 0x0003, 0x001d, 0x0012, 0x0190, 0x000d, 0x0015, 0x0005, 0x0019, 0x0008, 0x0078,
+	0x00f0, 0x0070, 0x0290, 0x0410, 0x0010, 0x07a0, 0x0ba0, 0x03a0, 0x0240, 0x1c40, 0x0c40, 0x1440,
+	0x0440, 0x1840, 0x0840, 0x1040, 0x0040, 0x1f80, 0x0f80, 0x1780, 0x0780, 0x1b80, 0x0b80, 0x1380,
+	0x0380, 0x1d80, 0x0d80, 0x1580, 0x0580, 0x1980, 0x0980, 0x1180, 0x0180, 0x1e80, 0x0e80, 0x1680,
+	0x0680, 0x1a80, 0x0a80, 0x1280, 0x0280, 0x1c80, 0x0c80, 0x1480, 0x0480, 0x1880, 0x0880, 0x1080,
+	0x0080, 0x1f00, 0x0f00, 0x1700, 0x0700, 0x1b00, 0x0b00, 0x1300, 0x0da0, 0x05a0, 0x09a0, 0x01a0,
+	0x0ea0, 0x06a0, 0x0aa0, 0x02a0, 0x0ca0, 0x04a0, 0x08a0, 0x00a0, 0x0f20, 0x0720, 0x0b20, 0x0320,
+	0x0d20, 0x0520, 0x0920, 0x0120, 0x0e20, 0x0620, 0x0a20, 0x0220, 0x0c20, 0x0420, 0x0820, 0x0020,
+	0x0fc0, 0x07c0, 0x0bc0, 0x03c0, 0x0dc0, 0x05c0, 0x09c0, 0x01c0, 0x0ec0, 0x06c0, 0x0ac0, 0x02c0,
+	0x0cc0, 0x04c0, 0x08c0, 0x00c0, 0x0f40, 0x0740, 0x0b40, 0x0340, 0x0300, 0x0d40, 0x1d00, 0x0d00,
+	0x1500, 0x0540, 0x0500, 0x1900, 0x0900, 0x0940, 0x1100, 0x0100, 0x1e00, 0x0e00, 0x0140, 0x1600,
+	0x0600, 0x1a00, 0x0e40, 0x0640, 0x0a40, 0x0a00, 0x1200, 0x0200, 0x1c00, 0x0c00, 0x1400, 0x0400,
+	0x1800, 0x0800, 0x1000, 0x0000,
+});
+CIV3_LITERAL(explode_dist_bits, uint8_t[0x40], {
+	0x02, 0x04, 0x04, 0x05, 0x05, 0x05, 0x05, 0x06, 0x06, 0x06, 0x06, 0x06,
+	0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x07, 0x07,
+	0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+	0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+	0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08,
+	0x08, 0x08, 0x08, 0x08,
+});
+CIV3_LITERAL(explode_dist_codes, uint8_t[0x40], {
+	0x03, 0x0d, 0x05, 0x19, 0x09, 0x11, 0x01, 0x3e, 0x1e, 0x2e, 0x0e, 0x36,
+	0x16, 0x26, 0x06, 0x3a, 0x1a, 0x2a, 0x0a, 0x32, 0x12, 0x22, 0x42, 0x02,
+	0x7c, 0x3c, 0x5c, 0x1c, 0x6c, 0x2c, 0x4c, 0x0c, 0x74, 0x34, 0x54, 0x14,
+	0x64, 0x24, 0x44, 0x04, 0x78, 0x38, 0x58, 0x18, 0x68, 0x28, 0x48, 0x08,
+	0xf0, 0x70, 0xb0, 0x30, 0xd0, 0x50, 0x90, 0x10, 0xe0, 0x60, 0xa0, 0x20,
+	0xc0, 0x40, 0x80, 0x00,
+});
+CIV3_LITERAL(explode_ex_len_bits, uint8_t[0x10], {
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04,
+	0x05, 0x06, 0x07, 0x08,
+});
+CIV3_LITERAL(explode_len_base, uint16_t[0x10], {
+	0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007, 0x0008, 0x000a, 0x000e, 0x0016,
+	0x0026, 0x0046, 0x0086, 0x0106,
+});
+CIV3_LITERAL(explode_len_bits, uint8_t[0x10], {
+	0x03, 0x02, 0x03, 0x03, 0x04, 0x04, 0x04, 0x05, 0x05, 0x05, 0x05, 0x06,
+	0x06, 0x06, 0x07, 0x07,
+});
+CIV3_LITERAL(explode_len_codes, uint8_t[0x10], {
+	0x05, 0x03, 0x01, 0x06, 0x0a, 0x02, 0x0c, 0x14, 0x04, 0x18, 0x08, 0x30,
+	0x10, 0x20, 0x40, 0x00,
+});
+CIV3_LITERAL(explode_ascii_bits, uint8_t[0x100], {
+	0x0b, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x08, 0x07, 0x0c,
+	0x0c, 0x07, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c,
+	0x0c, 0x0c, 0x0d, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x04, 0x0a, 0x08, 0x0c,
+	0x0a, 0x0c, 0x0a, 0x08, 0x07, 0x07, 0x08, 0x09, 0x07, 0x06, 0x07, 0x08,
+	0x07, 0x06, 0x07, 0x07, 0x07, 0x07, 0x08, 0x07, 0x07, 0x08, 0x08, 0x0c,
+	0x0b, 0x07, 0x09, 0x0b, 0x0c, 0x06, 0x07, 0x06, 0x06, 0x05, 0x07, 0x08,
+	0x08, 0x06, 0x0b, 0x09, 0x06, 0x07, 0x06, 0x06, 0x07, 0x0b, 0x06, 0x06,
+	0x06, 0x07, 0x09, 0x08, 0x09, 0x09, 0x0b, 0x08, 0x0b, 0x09, 0x0c, 0x08,
+	0x0c, 0x05, 0x06, 0x06, 0x06, 0x05, 0x06, 0x06, 0x06, 0x05, 0x0b, 0x07,
+	0x05, 0x06, 0x05, 0x05, 0x06, 0x0a, 0x05, 0x05, 0x05, 0x05, 0x08, 0x07,
+	0x08, 0x08, 0x0a, 0x0b, 0x0b, 0x0c, 0x0c, 0x0c, 0x0d, 0x0d, 0x0d, 0x0d,
+	0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d,
+	0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d,
+	0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d,
+	0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0c, 0x0c, 0x0c, 0x0c,
+	0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c,
+	0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c,
+	0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c,
+	0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0d, 0x0c, 0x0d, 0x0d,
+	0x0d, 0x0c, 0x0d, 0x0d, 0x0d, 0x0c, 0x0d, 0x0d, 0x0d, 0x0d, 0x0c, 0x0d,
+	0x0d, 0x0d, 0x0c, 0x0c, 0x0c, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d, 0x0d,
+	0x0d, 0x0d, 0x0d, 0x0d,
+});
+CIV3_LITERAL(explode_ascii_codes, uint16_t[0x100], {
+	0x0490, 0x0fe0, 0x07e0, 0x0be0, 0x03e0, 0x0de0, 0x05e0, 0x09e0, 0x01e0, 0x00b8, 0x0062, 0x0ee0,
+	0x06e0, 0x0022, 0x0ae0, 0x02e0, 0x0ce0, 0x04e0, 0x08e0, 0x00e0, 0x0f60, 0x0760, 0x0b60, 0x0360,
+	0x0d60, 0x0560, 0x1240, 0x0960, 0x0160, 0x0e60, 0x0660, 0x0a60, 0x000f, 0x0250, 0x0038, 0x0260,
+	0x0050, 0x0c60, 0x0390, 0x00d8, 0x0042, 0x0002, 0x0058, 0x01b0, 0x007c, 0x0029, 0x003c, 0x0098,
+	0x005c, 0x0009, 0x001c, 0x006c, 0x002c, 0x004c, 0x0018, 0x000c, 0x0074, 0x00e8, 0x0068, 0x0460,
+	0x0090, 0x0034, 0x00b0, 0x0710, 0x0860, 0x0031, 0x0054, 0x0011, 0x0021, 0x0017, 0x0014, 0x00a8,
+	0x0028, 0x0001, 0x0310, 0x0130, 0x003e, 0x0064, 0x001e, 0x002e, 0x0024, 0x0510, 0x000e, 0x0036,
+	0x0016, 0x0044, 0x0030, 0x00c8, 0x01d0, 0x00d0, 0x0110, 0x0048, 0x0610, 0x0150, 0x0060, 0x0088,
+	0x0fa0, 0x0007, 0x0026, 0x0006, 0x003a, 0x001b, 0x001a, 0x002a, 0x000a, 0x000b, 0x0210, 0x0004,
+	0x0013, 0x0032, 0x0003, 0x001d, 0x0012, 0x0190, 0x000d, 0x0015, 0x0005, 0x0019, 0x0008, 0x0078,
+	0x00f0, 0x0070, 0x0290, 0x0410, 0x0010, 0x07a0, 0x0ba0, 0x03a0, 0x0240, 0x1c40, 0x0c40, 0x1440,
+	0x0440, 0x1840, 0x0840, 0x1040, 0x0040, 0x1f80, 0x0f80, 0x1780, 0x0780, 0x1b80, 0x0b80, 0x1380,
+	0x0380, 0x1d80, 0x0d80, 0x1580, 0x0580, 0x1980, 0x0980, 0x1180, 0x0180, 0x1e80, 0x0e80, 0x1680,
+	0x0680, 0x1a80, 0x0a80, 0x1280, 0x0280, 0x1c80, 0x0c80, 0x1480, 0x0480, 0x1880, 0x0880, 0x1080,
+	0x0080, 0x1f00, 0x0f00, 0x1700, 0x0700, 0x1b00, 0x0b00, 0x1300, 0x0da0, 0x05a0, 0x09a0, 0x01a0,
+	0x0ea0, 0x06a0, 0x0aa0, 0x02a0, 0x0ca0, 0x04a0, 0x08a0, 0x00a0, 0x0f20, 0x0720, 0x0b20, 0x0320,
+	0x0d20, 0x0520, 0x0920, 0x0120, 0x0e20, 0x0620, 0x0a20, 0x0220, 0x0c20, 0x0420, 0x0820, 0x0020,
+	0x0fc0, 0x07c0, 0x0bc0, 0x03c0, 0x0dc0, 0x05c0, 0x09c0, 0x01c0, 0x0ec0, 0x06c0, 0x0ac0, 0x02c0,
+	0x0cc0, 0x04c0, 0x08c0, 0x00c0, 0x0f40, 0x0740, 0x0b40, 0x0340, 0x0300, 0x0d40, 0x1d00, 0x0d00,
+	0x1500, 0x0540, 0x0500, 0x1900, 0x0900, 0x0940, 0x1100, 0x0100, 0x1e00, 0x0e00, 0x0140, 0x1600,
+	0x0600, 0x1a00, 0x0e40, 0x0640, 0x0a40, 0x0a00, 0x1200, 0x0200, 0x1c00, 0x0c00, 0x1400, 0x0400,
+	0x1800, 0x0800, 0x1000, 0x0000,
+});
 
-// A register with its low byte replaced, as `mov bl, ...` leaves it.
-uint32_t low8(uint32_t r, uint32_t v) { return (r & ~0xFFu) | (v & 0xFF); }
-// x86 shifts take their count modulo 32.
-uint32_t shl(uint32_t v, uint32_t n) { return v << (n & 31); }
-uint32_t shr(uint32_t v, uint32_t n) { return v >> (n & 31); }
-
-// The work buffers' fields that the code walks by address.
-#define CIV3_AT(layout, field) static_cast<uint32_t>(offsetof(civ3::layout, field))
-constexpr uint32_t implode_code_bits = CIV3_AT(ImplodeWorkLayout, code_bits),
-                   implode_codes = CIV3_AT(ImplodeWorkLayout, codes), implode_next = CIV3_AT(ImplodeWorkLayout, next),
-                   pair_index = CIV3_AT(ImplodeWorkLayout, pair_index),
-                   pair_index_end = CIV3_AT(ImplodeWorkLayout, pair_index_end),
-                   implode_out_buf = CIV3_AT(ImplodeWorkLayout, out_buf), window = CIV3_AT(ImplodeWorkLayout, window),
-                   pair_offsets = CIV3_AT(ImplodeWorkLayout, pair_offsets);
-constexpr uint32_t explode_out_buf = CIV3_AT(ExplodeWorkLayout, out_buf),
-                   explode_in_buf = CIV3_AT(ExplodeWorkLayout, in_buf);
-#undef CIV3_AT
-// implode's codes: the literals, then the repetition lengths from 2 (0x100
-// is length 2, so a length's code is at its length + 0xfe), then the end.
-constexpr uint32_t length_code_base = 0xfe, end_code = 0x305;
-// The longest repetition.
+constexpr uint32_t length_code_base = 0xfe;
 constexpr uint32_t max_rep = 0x204;
 
-void pop_ebp_edi_esi_ebx(rc::Cpu& c) {
-	c.ebp = pop(c);
-	c.edi = pop(c);
-	c.esi = pop(c);
-	c.ebx = pop(c);
+// x86 masks variable shift counts. Decoding can read stale table entries.
+uint32_t shl(uint32_t value, uint32_t bits) { return value << (bits & 31); }
+uint32_t shr(uint32_t value, uint32_t bits) { return value >> (bits & 31); }
+
+// Original call depths from 0x648920 and 0x649400, including the helper's
+// argument slots and return address where it passes on frame locals.
+constexpr uint32_t compress_entry = 16 + 8;
+constexpr uint32_t compress_calls = compress_entry + 0x14 + 16;
+constexpr uint32_t expand_entry = 12 + 8;
+constexpr uint32_t expand_calls = expand_entry + 8 + 16;
+
+// Each pair is indexed by its hash. The counting sort leaves each bucket's
+// offsets in ascending order so find_rep can advance past older candidates.
+uint32_t hash_pair(const ImplodeWork& w, uint32_t pos) {
+	return w.window()[pos] * 4 + w.window()[pos + 1] * 5;
 }
 
-// memcpy(dst, src, n) of the library's own: dwords, then the bytes left,
-// forwards.
-void copy(rc::Cpu& c) {
-	const uint32_t dst = civ3::arg(c, 0), src = civ3::arg(c, 1), n = civ3::arg(c, 2);
-	push(c, c.ebx);
-	push(c, c.esi);
-	push(c, c.edi);
-	uint32_t s = src, d = dst;
-	for (uint32_t k = n >> 2; k; --k, s += 4, d += 4) wr32(c, d, rd32(c, s));
-	for (uint32_t k = n & 3; k; --k, ++s, ++d) wr8(c, d, rd8(c, s));
-	c.edi = pop(c);
-	c.esi = pop(c);
-	c.ebx = pop(c);
-}
-
-// memset(dst, byte, n) of the library's own: dwords, then bytes.
-void fill(rc::Cpu& c) {
-	const uint32_t dst = civ3::arg(c, 0), b = civ3::arg(c, 1) & 0xFF, n = civ3::arg(c, 2);
-	push(c, c.ebx);
-	push(c, c.esi);
-	push(c, c.edi);
-	push(c, c.ebp);
-	const uint32_t pattern = b * 0x01010101u;
-	uint32_t d = dst;
-	for (uint32_t k = n >> 2; k; --k, d += 4) wr32(c, d, pattern);
-	for (uint32_t k = n & 3; k; --k) wr8(c, d++, b);
-	pop_ebp_edi_esi_ebx(c);
-}
-
-void flush_buf(rc::Cpu& c);
-
-// output_bits(work, nbits, bits): appends the low `nbits` of `bits` to the
-// output, least significant first, and writes it out once 0x800 bytes are
-// full. More than 8 bits go 8 at a time, the low byte first.
-void output_bits(rc::Cpu& c) {
-	const uint32_t e = c.esp;
-	push(c, c.ebx);
-	push(c, c.esi);
-	push(c, c.edi);
-	push(c, c.ebp);
-	c.edi = rd32(c, e + 8);
-	if (c.edi > 8) {
-		c.ebx = rd32(c, e + 0xc);
-		c.esi = rd32(c, e + 4);
-		const uint32_t bits = c.ebx;
-		c.edi -= 8;
-		c.ebx >>= 8;
-		civ3::call(c, output_bits, {c.esi, 8, bits});
-	} else {
-		c.esi = rd32(c, e + 4);
-		c.ebx = rd32(c, e + 0xc);
-	}
-	const civ3::ImplodeWork w(c, c.esi);
-	const uint32_t old_bits = w.out_bits();
-	c.ebp = w.out_bytes();
-	const uint32_t buf = c.esi + implode_out_buf;
-	wr8(c, buf + c.ebp, rd8(c, buf + c.ebp) | shl(c.ebx & 0xFF, old_bits));
-	const uint32_t bits = old_bits + c.edi;
-	w.out_bits() = bits;
-	if (bits > 8) {
-		const uint32_t next = w.out_bytes() + 1;
-		c.ebx = shr(c.ebx, 8 - (old_bits & 0xFF));
-		w.out_bytes() = next;
-		wr8(c, buf + next, c.ebx);
-		w.out_bits() &= 7;
-	} else {
-		w.out_bits() = bits & 7;
-		if (!(bits & 7)) ++w.out_bytes();
-	}
-	if (w.out_bytes() >= 0x800) civ3::call(c, flush_buf, {c.esi});
-	pop_ebp_edi_esi_ebx(c);
-}
-
-// flush_buf(work): writes the first 0x800 bytes of the output, and moves the
-// rest, a byte and the bits of the one after it, to the start of a cleared
-// buffer.
-void flush_buf(rc::Cpu& c) {
-	const uint32_t e = c.esp;
-	c.esp -= 8;
-	wr32(c, e - 4, 0x800);
-	push(c, c.ebx);
-	push(c, c.esi);
-	push(c, c.edi);
-	c.edi = rd32(c, e + 4);
-	const civ3::ImplodeWork w(c, c.edi);
-	c.esi = c.edi + implode_out_buf;
-	civ3::call_indirect(c, w.write_buf(), {c.esi, e - 4, w.param()});
-	const uint32_t bytes = w.out_bytes() - 0x800;
-	c.ebx = low8(c.ebx, rd8(c, c.esi + 0x800));
-	// The byte the bits are in, kept in the frame across the clearing.
-	wr8(c, e - 5, rd8(c, c.esi + 0x800 + bytes));
-	w.out_bytes() = bytes;
-	civ3::call(c, fill, {c.esi, 0, 0x802});
-	if (w.out_bytes()) wr8(c, c.esi, c.ebx);
-	if (w.out_bits()) wr8(c, c.esi + w.out_bytes(), rd8(c, e - 5));
-	c.edi = pop(c);
-	c.esi = pop(c);
-	c.ebx = pop(c);
-}
-
-// sort_buffer(work, begin, end): indexes the pairs of bytes from begin to
-// end - 1 by their hash, a counting sort: pair_index[h] ends up at the first
-// of hash h's entries in pair_offsets, which hold the pairs' window offsets
-// in ascending order.
-void sort_buffer(rc::Cpu& c) {
-	const uint32_t e = c.esp;
-	const uint32_t work = rd32(c, e + 4);
-	push(c, c.ebx);
-	push(c, c.esi);
-	push(c, c.edi);
-	push(c, c.ebp);
-	for (uint32_t a = work + pair_index; a < work + pair_index_end; a += 4) wr32(c, a, 0);
-	const uint32_t begin = rd32(c, e + 8), end = rd32(c, e + 0xc);
-	auto slot = [&](uint32_t p) { return work + pair_index + 2 * (rd8(c, p) * 4 + rd8(c, p + 1) * 5); };
-	uint32_t p = begin;
+void sort_buffer(rc::Cpu& c, const ImplodeWork& w, uint32_t begin, uint32_t end) {
+	const Array<Field<uint16_t>, 0x900> buckets = w.pair_index();
+	Bytes(c, buckets.addr).fill(0, 0x900 * sizeof(uint16_t));
+	uint32_t pos = begin;
 	do {
-		wr16(c, slot(p), rd16(c, slot(p)) + 1);
-		++p;
-	} while (end > p);
+		++buckets[hash_pair(w, pos++)];
+	} while (pos < end);
 	uint16_t sum = 0;
-	for (uint32_t a = work + pair_index; a < work + pair_index_end; a += 2) {
-		sum = static_cast<uint16_t>(sum + rd16(c, a));
-		wr16(c, a, sum);
+	for (uint32_t k = 0; k < buckets.count; ++k) {
+		sum += buckets[k];
+		buckets[k] = sum;
 	}
-	p = end - 1;
+	pos = end - 1;
 	do {
-		const uint32_t s = slot(p);
-		const uint16_t k = static_cast<uint16_t>(rd16(c, s) - 1);
-		wr16(c, s, k);
-		wr16(c, work + pair_offsets + 2 * k, p - work - window);
-		--p;
-	} while (begin <= p);
-	pop_ebp_edi_esi_ebx(c);
+		const uint32_t hash = hash_pair(w, pos);
+		const uint16_t slot = buckets[hash] - 1;
+		buckets[hash] = slot;
+		w.pair_offsets()[slot] = pos;
+	} while (pos-- > begin);
 }
 
 // find_rep(work, input): the length of the longest earlier repetition of the
@@ -197,511 +215,386 @@ void sort_buffer(rc::Cpu& c) {
 // repetition longer than 10 is extended with a search like Knuth, Morris
 // and Pratt's through the later candidates, whose failure function is
 // work->next.
-void find_rep(rc::Cpu& c) {
-	const uint32_t e = c.esp;
-	const uint32_t work = rd32(c, e + 4), input = rd32(c, e + 8);
-	c.esp -= 0x14;
-	push(c, c.ebx);
-	push(c, c.esi);
-	push(c, c.edi);
-	push(c, c.ebp);
-	const civ3::ImplodeWork w(c, work);
-	// The frame: the candidate's index in pair_offsets, input - 1 (the
-	// candidates end there), the end of the candidate being extended, the
-	// next entry of `next` to fill, and the byte before the end of the best
-	// repetition.
-	const uint32_t index = e - 0xc, before = e - 8, cand_end = e - 0x10, next_fill = e - 0x12, last_byte = e - 4;
-	auto prev = [&](uint32_t k) { return rd16(c, work + pair_offsets + 2 * k) + work + window; };
-	auto next = [&](uint32_t k) { return work + implode_next + 2 * k; };
-	auto bump = [&](uint32_t a) { wr32(c, a, rd32(c, a) + 1); };
-	auto finish = [&](uint32_t r) {
-		pop_ebp_edi_esi_ebx(c);
-		c.esp += 0x14;
-		c.eax = r;
-	};
-
+uint32_t find_rep(const ImplodeWork& w, uint32_t input) {
+	const Array<Field<uint8_t>, 0x2204> window = w.window();
+	const Array<Field<uint16_t>, 0x2204> offsets = w.pair_offsets();
+	const Array<Field<int16_t>, max_rep> next = w.next();
+	const uint32_t before = input - 1;
 	uint32_t best = 1;
-	const uint32_t hash_slot = work + pair_index + 2 * (rd8(c, input + 1) * 5 + rd8(c, input) * 4);
+	const Field<uint16_t> hash_slot = w.pair_index()[hash_pair(w, input)];
 	// Candidates older than the dictionary are skipped for good.
-	const uint32_t oldest = input - w.dict_size() - work - (window - 1);
-	wr32(c, index, rd16(c, hash_slot));
-	if (rd16(c, work + pair_offsets + 2 * rd32(c, index)) < oldest) {
-		do bump(index);
-		while (rd16(c, work + pair_offsets + 2 * rd32(c, index)) < oldest);
-		wr16(c, hash_slot, rd32(c, index));
+	const uint32_t oldest = input + 1 - w.dict_size();
+	uint32_t index = hash_slot;
+	if (offsets[index] < oldest) {
+		do ++index;
+		while (offsets[index] < oldest);
+		hash_slot.set(index);
 	}
-	wr32(c, before, input - 1);
-	uint32_t cand = prev(rd32(c, index));
-	if (!(input - 1 > cand)) return finish(0);
+
+	uint32_t cand = offsets[index];
+	if (before <= cand) return 0;
 	for (;;) {
-		if (rd8(c, cand + best - 1) == rd8(c, input + best - 1) && rd8(c, cand) == rd8(c, input)) {
+		if (window[cand + best - 1] == window[input + best - 1] && window[cand] == window[input]) {
 			// The second byte is taken as equal: the pair's hash is.
 			int32_t len = 2;
-			while (rd8(c, cand + len) == rd8(c, input + len) && ++len < static_cast<int32_t>(max_rep)) {}
+			while (window[cand + len] == window[input + len] && ++len < static_cast<int32_t>(max_rep)) {}
 			if (len >= static_cast<int32_t>(best)) {
-				wr32(c, work, input - cand - 1);
+				w.distance() = input - cand - 1;
 				best = static_cast<uint32_t>(len);
 				if (len > 10) break;
 			}
 		}
-		bump(index);
-		cand = prev(rd32(c, index));
-		if (!(rd32(c, before) > cand)) return finish(static_cast<int32_t>(best) < 2 ? 0 : best);
+		++index;
+		cand = offsets[index];
+		if (before <= cand) return static_cast<int32_t>(best) < 2 ? 0 : best;
 	}
 	// (The original stores one more for the longest and takes it off here.)
-	if (best == max_rep) return finish(best);
-	if (prev(rd32(c, index) + 1) >= rd32(c, before)) return finish(best);
+	if (best == max_rep) return best;
+	if (offsets[index + 1] >= before) return best;
 
 	// The failure function of the repetition's bytes, as far as it goes.
-	uint16_t di = 0;
-	wr16(c, next(0), 0xFFFF);
-	wr16(c, next_fill, 1);
-	wr16(c, next(1), di);
+	int16_t prefix = 0;
+	int16_t next_fill = 1;
+	next[0] = -1;
+	next[1] = 0;
 	auto extend = [&](uint32_t len) {
 		do {
-			const int32_t k = static_cast<int16_t>(rd16(c, next_fill));
-			if (rd8(c, input + k) == rd8(c, input + static_cast<int16_t>(di)) ||
-			    (di = rd16(c, next(static_cast<uint32_t>(static_cast<int16_t>(di))))) == 0xFFFF) {
-				wr16(c, next_fill, rd16(c, next_fill) + 1);
-				++di;
-				wr16(c, next(static_cast<uint32_t>(static_cast<int16_t>(rd16(c, next_fill)))), di);
+			if (window[input + next_fill] == window[input + prefix] ||
+			    (prefix = next[prefix]) == -1) {
+				++next_fill;
+				next[next_fill] = ++prefix;
 			}
-		} while (static_cast<int16_t>(rd16(c, next_fill)) < static_cast<int32_t>(len));
+		} while (next_fill < static_cast<int32_t>(len));
 	};
 	extend(best);
 
 	// How far the bytes of the current candidate are known to match.
 	int32_t matched = static_cast<int32_t>(best);
-	wr32(c, cand_end, prev(rd32(c, index)) + best);
+	uint32_t cand_end = offsets[index] + best;
 	uint32_t at = 0;
 	for (;;) {
-		matched = static_cast<int16_t>(rd16(c, next(static_cast<uint32_t>(matched))));
+		matched = next[matched];
 		if (matched == -1) matched = 0;
 		// The next candidate that reaches past what is known to match.
 		do {
-			bump(index);
-			at = prev(rd32(c, index));
-			if (at >= rd32(c, before)) return finish(best);
-		} while (static_cast<uint32_t>(matched) + at < rd32(c, cand_end));
-		wr8(c, last_byte, rd8(c, input + best - 2));
-		if (rd8(c, best + at - 2) == rd8(c, last_byte)) {
-			if (static_cast<uint32_t>(matched) + at != rd32(c, cand_end)) {
+			++index;
+			at = offsets[index];
+			if (at >= before) return best;
+		} while (static_cast<uint32_t>(matched) + at < cand_end);
+		const uint8_t last_byte = window[input + best - 2];
+		if (window[best + at - 2] == last_byte) {
+			if (static_cast<uint32_t>(matched) + at != cand_end) {
 				matched = 0;
-				wr32(c, cand_end, at);
+				cand_end = at;
 			}
 		} else {
 			// One whose bytes match at the start and before the end.
 			do {
-				bump(index);
-				at = prev(rd32(c, index));
-				if (at >= rd32(c, before)) return finish(best);
-			} while (rd8(c, best + at - 2) != rd8(c, last_byte) || rd8(c, input) != rd8(c, at));
+				++index;
+				at = offsets[index];
+				if (at >= before) return best;
+			} while (window[best + at - 2] != last_byte || window[input] != window[at]);
 			matched = 2;
-			wr32(c, cand_end, at + 2);
+			cand_end = at + 2;
 		}
-		while (rd8(c, input + matched) == rd8(c, rd32(c, cand_end)) && ++matched < static_cast<int32_t>(max_rep))
-			bump(cand_end);
+		while (window[input + matched] == window[cand_end] && ++matched < static_cast<int32_t>(max_rep))
+			++cand_end;
 		if (matched < static_cast<int32_t>(best)) continue;
-		wr32(c, work, input - at - 1);
+		w.distance() = input - at - 1;
 		if (matched <= static_cast<int32_t>(best)) continue;
 		best = static_cast<uint32_t>(matched);
-		if (best == max_rep) return finish(best);
+		if (best == max_rep) return best;
 		extend(best);
 	}
 }
 
-// Outputs the literal at c.edi and moves past it.
-void output_literal(rc::Cpu& c) {
-	const uint32_t b = rd8(c, c.edi);
-	const uint32_t code = rd16(c, c.esi + implode_codes + 2 * b), bits = rd8(c, c.esi + implode_code_bits + b);
-	++c.edi;
-	civ3::call(c, output_bits, {c.esi, bits, code});
+void flush_buf(rc::Cpu& c, const ImplodeWork& w, uint32_t entry) {
+	const Local<uint32_t> count = Frame(c).local<uint32_t>(entry + 4);
+	count.set(0x800);
+	w.write_buf().at(c, entry + 8 + 12, gaddr<const uint8_t>(w.out_buf().addr), count.ptr().as<const uint32_t>(),
+	                 w.param().get());
+	const uint32_t bytes = w.out_bytes() - 0x800;
+	const uint8_t first = w.out_buf()[0x800];
+	const uint8_t partial = w.out_buf()[0x800 + bytes];
+	w.out_bytes() = bytes;
+	Bytes(c, w.out_buf().addr).fill(0, 0x802);
+	if (w.out_bytes()) w.out_buf()[0] = first;
+	if (w.out_bits()) w.out_buf()[w.out_bytes()] = partial;
 }
 
-// Outputs the end code and the last byte, and writes what is left.
-void output_end(rc::Cpu& c) {
-	const civ3::ImplodeWork w(c, c.esi);
-	civ3::call(c, output_bits,
-	           {c.esi, rd8(c, c.esi + implode_code_bits + end_code), rd16(c, c.esi + implode_codes + 2 * end_code)});
+void output_bits(rc::Cpu& c, const ImplodeWork& w, uint32_t nbits, uint32_t code, uint32_t entry) {
+	const uint32_t calls = entry + 16;
+	if (nbits > 8) {
+		output_bits(c, w, 8, code, calls + 16);
+		nbits -= 8;
+		code >>= 8;
+	}
+	const uint32_t old_bits = w.out_bits();
+	const uint32_t pos = w.out_bytes();
+	w.out_buf()[pos] |= shl(code & 0xff, old_bits);
+	const uint32_t total = old_bits + nbits;
+	w.out_bits() = total;
+	if (total > 8) {
+		const uint32_t next = w.out_bytes() + 1;
+		w.out_bytes() = next;
+		w.out_buf()[next] = shr(code, 8 - (old_bits & 0xff));
+		w.out_bits() &= 7;
+	} else {
+		w.out_bits() = total & 7;
+		if (!(total & 7)) ++w.out_bytes();
+	}
+	if (w.out_bytes() >= 0x800) flush_buf(c, w, calls + 8);
+}
+
+void output_code(rc::Cpu& c, const ImplodeWork& w, uint32_t code) {
+	output_bits(c, w, w.code_bits()[code], w.codes()[code], compress_calls + 16);
+}
+
+void output_end(rc::Cpu& c, const ImplodeWork& w) {
+	output_code(c, w, dcl::end_of_data);
 	if (w.out_bits()) ++w.out_bytes();
-	civ3::call_indirect(c, w.write_buf(), {c.esi + implode_out_buf, c.esi + 4, w.param()});
+	w.write_buf().at(c, compress_calls, gaddr<const uint8_t>(w.out_buf().addr),
+	                 gaddr<const uint32_t>(w.out_bytes().addr), w.param().get());
 }
 
-// write_cmp_data(work): compresses what the read callback gives, 0x1000
-// bytes at a time behind the dictionary of those before, and writes it.
-// Each step outputs the next byte as a literal, or the longest repetition
-// find_rep finds for it, unless the one for the byte after it is longer.
-void write_cmp_data(rc::Cpu& c) {
-	const uint32_t e = c.esp;
-	c.esp -= 0x14;
-	push(c, c.ebx);
-	push(c, c.esi);
-	push(c, c.edi);
-	c.ebx = 0;
-	c.esi = rd32(c, e + 4);
-	push(c, c.ebp);
-	const civ3::ImplodeWork w(c, c.esi);
-	// The frame: how many blocks have been sorted (2 once the window is
-	// full), whether the input has ended, the bytes to read, where the
-	// search stops (0x204 bytes before the end of the data read, which the
-	// next block's search needs, until the input has ended), and a
-	// repetition's length while the next byte's is found.
-	const uint32_t phase = e - 4, ended = e - 0xc, to_read = e - 8, data_end = e - 0x10, saved_len = e - 0x14;
-	wr32(c, phase, 0);
-	wr32(c, ended, 0);
-	wr8(c, c.esi + implode_out_buf, w.mode());
-	c.edi = w.dict_size() + c.esi + window + max_rep;
-	wr8(c, c.esi + implode_out_buf + 1, w.dict_bits());
+void write_cmp_data(rc::Cpu& c, const ImplodeWork& w) {
+	const Local<uint32_t> to_read = Frame(c).local<uint32_t>(compress_entry + 8);
+	uint32_t phase = 0;
+	bool ended = false;
+	w.out_buf()[0] = w.mode();
+	uint32_t pos = w.dict_size() + max_rep;
+	w.out_buf()[1] = w.dict_bits();
 	w.out_bytes() = 2;
-	civ3::call(c, fill, {c.esi + implode_out_buf + 2, c.ebx, 0x800});
-	w.out_bits() = c.ebx;
+	(Bytes(c, w.out_buf().addr) + 2).fill(0, 0x800);
+	w.out_bits() = 0;
+	const Bytes window(c, w.window().addr);
 	for (;;) {
-		c.ebp = 0x1000;
-		c.ebx = 0;
-		for (;;) {
-			const uint32_t param = w.param();
-			wr32(c, to_read, c.ebp);
-			const uint32_t got = civ3::call_indirect(
-				c, w.read_buf(), {w.dict_size() + c.ebx + c.esi + window + max_rep, to_read, param});
+		uint32_t remaining = 0x1000;
+		uint32_t read = 0;
+		do {
+			to_read.set(remaining);
+			const uint32_t got = w.read_buf().at(c, compress_calls,
+				(window + (w.dict_size() + read + max_rep)).ptr<uint8_t>(),
+				to_read.ptr().as<const uint32_t>(), w.param().get());
 			if (!got) {
-				if (!c.ebx && !rd32(c, phase)) {
-					output_end(c);
-					pop_ebp_edi_esi_ebx(c);
-					c.esp += 0x14;
-					return;
-				}
-				wr32(c, ended, 1);
+				if (!read && !phase) return output_end(c, w);
+				ended = true;
 				break;
 			}
-			c.ebx += got;
-			c.ebp -= got;
-			if (!c.ebp) break;
-		}
+			read += got;
+			remaining -= got;
+		} while (remaining);
 		const uint32_t dict = w.dict_size();
-		c.ebx += c.esi;
-		wr32(c, data_end, c.ebx + dict + window);
-		// Once the input has ended, the search goes on to its end.
-		if (rd32(c, ended)) wr32(c, data_end, rd32(c, data_end) + max_rep);
-		if (rd32(c, phase) == 0) {
-			civ3::call(c, sort_buffer, {c.esi, c.edi, rd32(c, data_end) + 1});
-			wr32(c, phase, rd32(c, phase) + 1);
-			if (w.dict_size() != 0x1000) wr32(c, phase, rd32(c, phase) + 1);
-		} else if (rd32(c, phase) == 1) {
-			civ3::call(c, sort_buffer, {c.esi, c.edi - dict + max_rep, rd32(c, data_end) + 1});
-			wr32(c, phase, rd32(c, phase) + 1);
+		const uint32_t end = read + dict + (ended ? max_rep : 0);
+		if (phase == 0) {
+			sort_buffer(c, w, pos, end + 1);
+			phase = w.dict_size() == 0x1000 ? 1 : 2;
+		} else if (phase == 1) {
+			sort_buffer(c, w, pos - dict + max_rep, end + 1);
+			++phase;
 		} else {
-			civ3::call(c, sort_buffer, {c.esi, c.edi - dict, rd32(c, data_end) + 1});
+			sort_buffer(c, w, pos - dict, end + 1);
 		}
-		while (rd32(c, data_end) > c.edi) {
-			c.ebx = civ3::call(c, find_rep, {c.esi, c.edi});
-			bool literal = !c.ebx;
+		while (end > pos) {
+			uint32_t len = find_rep(w, pos);
+			bool literal = !len;
 			while (!literal) {
-				// A repetition of 2 at a distance of 0x100 or more takes more
-				// bits than its literals.
-				if (c.ebx == 2 && w.distance() >= 0x100) {
+				// At this distance two literals use fewer bits.
+				if (len == 2 && w.distance() >= 0x100) {
 					literal = true;
 					break;
 				}
-				if (rd32(c, ended) && c.edi + c.ebx > rd32(c, data_end)) {
-					c.ebx = rd32(c, data_end) - c.edi;
-					literal = c.ebx < 2 || (c.ebx == 2 && w.distance() >= 0x100);
+				if (ended && pos + len > end) {
+					len = end - pos;
+					literal = len < 2 || (len == 2 && w.distance() >= 0x100);
 					break;
 				}
-				if (c.ebx >= 8 || c.edi + 1 >= rd32(c, data_end)) break;
-				// The next byte's repetition, if longer, or as long and much
-				// nearer, wins over this one, whose byte goes out as a literal.
-				c.ebp = w.distance();
-				wr32(c, saved_len, c.ebx);
-				c.ebx = civ3::call(c, find_rep, {c.esi, c.edi + 1});
-				if (rd32(c, saved_len) >= c.ebx || (rd32(c, saved_len) + 1 >= c.ebx && c.ebp <= 0x80)) {
-					c.ebx = rd32(c, saved_len);
-					w.distance() = c.ebp;
+				if (len >= 8 || pos + 1 >= end) break;
+				const uint32_t distance = w.distance();
+				const uint32_t saved_len = len;
+				len = find_rep(w, pos + 1);
+				if (saved_len >= len || (saved_len + 1 >= len && distance <= 0x80)) {
+					len = saved_len;
+					w.distance() = distance;
 					break;
 				}
-				output_literal(c);
-				literal = !c.ebx;
+				output_code(c, w, w.window()[pos++]);
+				literal = !len;
 			}
 			if (literal) {
-				output_literal(c);
+				output_code(c, w, w.window()[pos++]);
 				continue;
 			}
-			const uint32_t len = c.ebx;
-			civ3::call(c, output_bits,
-			           {c.esi, rd8(c, c.esi + implode_code_bits + len + length_code_base),
-			            rd16(c, c.esi + implode_codes + 2 * (len + length_code_base))});
-			// A distance's high bits by their code, then its low bits: 2 of
-			// them after a length of 2, dict_bits after the others.
-			const uint32_t dist = w.distance();
-			if (len == 2) {
-				const uint32_t high = dist >> 2;
-				civ3::call(c, output_bits, {c.esi, w.dist_bits()[high], w.dist_codes()[high]});
-				const uint32_t low = w.distance() & 3;
-				c.edi += len;
-				civ3::call(c, output_bits, {c.esi, 2, low});
-			} else {
-				const uint32_t high = shr(dist, w.dict_bits());
-				civ3::call(c, output_bits, {c.esi, w.dist_bits()[high], w.dist_codes()[high]});
-				const uint32_t low = w.dict_mask() & w.distance(), bits = w.dict_bits();
-				c.edi += len;
-				civ3::call(c, output_bits, {c.esi, bits, low});
-			}
+			output_code(c, w, len + length_code_base);
+			const uint32_t bits = len == 2 ? 2u : w.dict_bits();
+			const uint32_t high = shr(w.distance(), bits);
+			output_bits(c, w, w.dist_bits()[high], w.dist_codes()[high], compress_calls + 16);
+			const uint32_t mask = len == 2 ? 3u : w.dict_mask();
+			const uint32_t low_bits = len == 2 ? 2u : w.dict_bits();
+			pos += len;
+			output_bits(c, w, low_bits, mask & w.distance(), compress_calls + 16);
 		}
-		if (rd32(c, ended)) break;
-		// The last 0x1000 bytes and what follows them move down to become
-		// the dictionary.
-		const uint32_t n = w.dict_size() + max_rep;
-		c.edi -= 0x1000;
-		civ3::call(c, copy, {c.esi + window, c.esi + window + 0x1000, n});
+		if (ended) break;
+		pos -= 0x1000;
+		window.copy(window + 0x1000, w.dict_size() + max_rep);
 	}
-	output_end(c);
-	pop_ebp_edi_esi_ebx(c);
-	c.esp += 0x14;
+	output_end(c, w);
 }
 
-// waste_bits(work, nbits): drops the low `nbits` of the bit buffer and
-// refills it from the input, which it reads when it has run out: 1 when
-// there is no more, 0 otherwise.
-void waste_bits(rc::Cpu& c) {
-	const uint32_t e = c.esp;
-	push(c, c.ebx);
-	push(c, c.esi);
-	c.esi = rd32(c, e + 4);
-	push(c, c.edi);
-	c.ebx = rd32(c, e + 8);
-	const civ3::ExplodeWork w(c, c.esi);
-	auto done = [&](uint32_t r) {
-		c.edi = pop(c);
-		c.esi = pop(c);
-		c.ebx = pop(c);
-		c.eax = r;
-	};
+bool waste_bits(rc::Cpu& c, const ExplodeWork& w, uint32_t nbits, uint32_t depth) {
 	const uint32_t extra = w.extra_bits();
-	if (extra >= c.ebx) {
-		w.extra_bits() = extra - c.ebx;
-		w.bit_buf() = shr(w.bit_buf(), c.ebx);
-		return done(0);
+	if (extra >= nbits) {
+		w.extra_bits() = extra - nbits;
+		w.bit_buf() = shr(w.bit_buf(), nbits);
+		return false;
 	}
 	w.bit_buf() = shr(w.bit_buf(), extra);
-	c.edi = w.in_pos().addr;
 	if (w.in_pos() == w.in_bytes()) {
-		const uint32_t param = w.param();
 		w.in_pos() = 0x800;
-		const uint32_t got = civ3::call_indirect(c, w.read_buf(), {c.esi + explode_in_buf, c.edi, param});
+		const uint32_t got = w.read_buf().at(c, depth + 12 + 12, gaddr<uint8_t>(w.in_buf().addr),
+		                                    gaddr<const uint32_t>(w.in_pos().addr), w.param().get());
 		w.in_bytes() = got;
-		if (!got) return done(1);
+		if (!got) return true;
 		w.in_pos() = 0;
 	}
 	const uint32_t pos = w.in_pos();
-	uint32_t bits = rd8(c, c.esi + explode_in_buf + pos) << 8;
+	uint32_t bits = w.in_buf()[pos] << 8;
 	w.in_pos() = pos + 1;
 	bits |= w.bit_buf();
 	const uint32_t now = w.extra_bits();
 	w.bit_buf() = bits;
-	w.bit_buf() = shr(bits, c.ebx - now);
-	w.extra_bits() = now - c.ebx + 8;
-	done(0);
+	w.bit_buf() = shr(bits, nbits - now);
+	w.extra_bits() = now - nbits + 8;
+	return false;
 }
 
-uint32_t waste(rc::Cpu& c, uint32_t nbits) { return civ3::call(c, waste_bits, {c.esi, nbits}); }
-
-// decode_lit(work): the next literal: a byte below 0x100, a repetition's
-// length + 0xfe, end_of_data or decode_error. A 1 bit starts a length, a 0
-// bit a byte: 8 bits of it in binary mode, an ASCII code in ASCII mode.
-void decode_lit(rc::Cpu& c) {
-	const uint32_t e = c.esp;
-	push(c, c.ebx);
-	push(c, c.esi);
-	c.esi = rd32(c, e + 4);
-	push(c, c.edi);
-	const civ3::ExplodeWork w(c, c.esi);
-	auto done = [&](uint32_t r) {
-		c.edi = pop(c);
-		c.esi = pop(c);
-		c.ebx = pop(c);
-		c.eax = r;
-	};
+uint32_t decode_lit(rc::Cpu& c, const ExplodeWork& w) {
+	constexpr uint32_t depth = expand_calls + 8 + 12;
 	if (w.bit_buf() & 1) {
-		if (waste(c, 1)) return done(civ3::dcl::decode_error);
-		c.edi = w.length_codes()[w.bit_buf() & 0xFF];
-		c.ebx = c.esi + c.edi;
-		if (waste(c, w.len_bits()[c.edi])) return done(civ3::dcl::decode_error);
-		const uint32_t extra = w.ex_len_bits()[c.edi];
-		if (extra) {
-			c.ebx = (shl(1, extra) - 1) & w.bit_buf();
-			// The input may end right after the end code's extra bits.
-			if (waste(c, extra) && c.edi + c.ebx != 0x10e) return done(civ3::dcl::decode_error);
-			c.edi = w.len_base()[c.edi] + c.ebx;
-		}
-		return done(c.edi + 0x100);
+		if (waste_bits(c, w, 1, depth)) return dcl::decode_error;
+		const uint32_t group = w.length_codes()[w.bit_buf() & 0xff];
+		if (waste_bits(c, w, w.len_bits()[group], depth)) return dcl::decode_error;
+		const uint32_t extra = w.ex_len_bits()[group];
+		if (!extra) return group + 0x100;
+		const uint32_t offset = (shl(1, extra) - 1) & w.bit_buf();
+		// The input may end right after the end code's extra bits.
+		if (waste_bits(c, w, extra, depth) && group + offset != 0x10e) return dcl::decode_error;
+		return w.len_base()[group] + offset + 0x100;
 	}
-	if (waste(c, 1)) return done(civ3::dcl::decode_error);
-	if (w.mode() == civ3::dcl::binary) {
-		c.edi = w.bit_buf() & 0xFF;
-		return done(waste(c, 8) ? civ3::dcl::decode_error : c.edi);
-	}
-	const uint32_t low = w.bit_buf() & 0xFF;
+	if (waste_bits(c, w, 1, depth)) return dcl::decode_error;
+	const uint32_t low = w.bit_buf() & 0xff;
+	if (w.mode() == dcl::binary) return waste_bits(c, w, 8, depth) ? dcl::decode_error : low;
+	uint32_t literal;
 	if (!low) {
-		if (waste(c, 8)) return done(civ3::dcl::decode_error);
-		c.edi = w.ascii_codes_8()[w.bit_buf() & 0xFF];
+		if (waste_bits(c, w, 8, depth)) return dcl::decode_error;
+		literal = w.ascii_codes_8()[w.bit_buf() & 0xff];
 	} else {
-		c.edi = w.ascii_codes()[low];
-		if (c.edi == 0xFF) {
+		literal = w.ascii_codes()[low];
+		if (literal == 0xff) {
 			if (low & 0x3f) {
-				if (waste(c, 4)) return done(civ3::dcl::decode_error);
-				c.edi = w.ascii_codes_4()[w.bit_buf() & 0xFF];
+				if (waste_bits(c, w, 4, depth)) return dcl::decode_error;
+				literal = w.ascii_codes_4()[w.bit_buf() & 0xff];
 			} else {
-				if (waste(c, 6)) return done(civ3::dcl::decode_error);
-				c.edi = w.ascii_codes_6()[w.bit_buf() & 0x7F];
+				if (waste_bits(c, w, 6, depth)) return dcl::decode_error;
+				literal = w.ascii_codes_6()[w.bit_buf() & 0x7f];
 			}
 		}
 	}
-	done(waste(c, w.ascii_bits()[c.edi]) ? civ3::dcl::decode_error : c.edi);
+	return waste_bits(c, w, w.ascii_bits()[literal], depth) ? dcl::decode_error : literal;
 }
 
-// decode_dist(work, length): a repetition's distance: the high bits by their
-// code, then 2 low bits after a length of 2, dict_bits after the others; 0
-// when the input ends.
-void decode_dist(rc::Cpu& c) {
-	const uint32_t e = c.esp;
-	push(c, c.esi);
-	c.esi = rd32(c, e + 4);
-	push(c, c.edi);
-	const civ3::ExplodeWork w(c, c.esi);
-	auto done = [&](uint32_t r) {
-		c.edi = pop(c);
-		c.esi = pop(c);
-		c.eax = r;
-	};
-	c.edi = w.dist_pos_codes()[w.bit_buf() & 0xFF];
-	if (waste(c, w.dist_bits()[c.edi])) return done(0);
-	if (rd32(c, e + 8) == 2) {
-		c.edi = c.edi << 2 | (w.bit_buf() & 3);
-		if (waste(c, 2)) return done(0);
-	} else {
-		const uint32_t bits = w.dict_bits();
-		c.edi = shl(c.edi, bits) | (w.dict_mask() & w.bit_buf());
-		if (waste(c, bits)) return done(0);
-	}
-	done(c.edi + 1);
+uint32_t decode_dist(rc::Cpu& c, const ExplodeWork& w, uint32_t length) {
+	constexpr uint32_t depth = expand_calls + 12 + 8;
+	const uint32_t high = w.dist_pos_codes()[w.bit_buf() & 0xff];
+	if (waste_bits(c, w, w.dist_bits()[high], depth)) return 0;
+	const uint32_t low_bits = length == 2 ? 2u : w.dict_bits();
+	const uint32_t mask = length == 2 ? 3u : w.dict_mask();
+	const uint32_t distance = shl(high, low_bits) | (w.bit_buf() & mask);
+	return waste_bits(c, w, low_bits, depth) ? 0 : distance + 1;
 }
 
-// expand(work): decodes to the end and writes the output 0x1000 bytes at a
-// time, keeping the 0x1000 before them as the dictionary: end_of_data, or
-// decode_error when the input ends early or a distance does.
-void expand(rc::Cpu& c) {
-	const uint32_t e = c.esp;
-	c.esp -= 8;
-	push(c, c.ebx);
-	push(c, c.esi);
-	c.esi = rd32(c, e + 4);
-	push(c, c.edi);
-	push(c, c.ebp);
-	const civ3::ExplodeWork w(c, c.esi);
-	// The frame: the literal (a repetition's length while it is copied, then
-	// the result), and the size of the last write.
-	const uint32_t lit = e - 8, last = e - 4;
-	c.edi = civ3::dcl::end_of_data;
+uint32_t expand(rc::Cpu& c, const ExplodeWork& w) {
+	const Frame frame(c);
+	const Local<uint32_t> count = frame.local<uint32_t>(expand_entry + 8);
+	const Local<uint32_t> last = frame.local<uint32_t>(expand_entry + 4);
+	const Bytes output(c, w.out_buf().addr);
+	const Bytes block = output + 0x1000;
 	w.out_pos() = 0x1000;
-	c.ebx = 0x100;
+	uint32_t literal;
 	for (;;) {
-		wr32(c, lit, civ3::call(c, decode_lit, {c.esi}));
-		if (rd32(c, lit) >= c.edi) break;
-		if (rd32(c, lit) < c.ebx) {
-			wr8(c, c.esi + explode_out_buf + w.out_pos(), rd32(c, lit));
+		literal = decode_lit(c, w);
+		if (literal >= dcl::end_of_data) break;
+		if (literal < 0x100) {
+			w.out_buf()[w.out_pos()] = literal;
 			++w.out_pos();
 		} else {
-			wr32(c, lit, rd32(c, lit) - 0xfe);
-			const uint32_t dist = civ3::call(c, decode_dist, {c.esi, rd32(c, lit)});
-			if (!dist) {
-				wr32(c, lit, civ3::dcl::decode_error);
+			const uint32_t length = literal - length_code_base;
+			const uint32_t distance = decode_dist(c, w, length);
+			if (!distance) {
+				literal = dcl::decode_error;
 				break;
 			}
-			c.ebp = w.out_pos();
-			uint32_t to = c.ebp + c.esi + explode_out_buf, from = to - dist;
-			w.out_pos() = rd32(c, lit) + c.ebp;
-			// Byte by byte: a repetition overlaps its source when it is
-			// longer than its distance.
-			for (uint32_t n = rd32(c, lit); n; --n) wr8(c, to++, rd8(c, from++));
-			wr32(c, lit, 0);
+			const uint32_t pos = w.out_pos();
+			w.out_pos() = pos + length;
+			// A repetition can be longer than its distance.
+			for (uint32_t i = 0; i < length; ++i)
+				w.out_buf()[pos + i] = w.out_buf()[pos + i - distance];
 		}
 		if (w.out_pos() >= 0x2000) {
-			c.ebp = c.esi + explode_out_buf + 0x1000;
-			const uint32_t param = w.param();
-			wr32(c, lit, 0x1000);
-			civ3::call_indirect(c, w.write_buf(), {c.ebp, lit, param});
-			civ3::call(c, copy, {c.esi + explode_out_buf, c.ebp, w.out_pos() - 0x1000});
+			count.set(0x1000);
+			w.write_buf().at(c, expand_calls, block.ptr<const uint8_t>(), count.ptr().as<const uint32_t>(),
+			                 w.param().get());
+			output.copy(block, w.out_pos() - 0x1000);
 			w.out_pos() -= 0x1000;
 		}
 	}
-	wr32(c, last, w.out_pos() - 0x1000);
-	civ3::call_indirect(c, w.write_buf(), {c.esi + explode_out_buf + 0x1000, last, w.param()});
-	const uint32_t r = rd32(c, lit);
-	pop_ebp_edi_esi_ebx(c);
-	c.esp += 8;
-	c.eax = r;
+	last.set(w.out_pos() - 0x1000);
+	w.write_buf().at(c, expand_calls, block.ptr<const uint8_t>(), last.ptr().as<const uint32_t>(), w.param().get());
+	return literal;
 }
 
-// gen_decode_tabs(count, bits, codes, table): for each of `count` codes,
-// whose bits come least significant first, the entries of the 256 that its
-// bits start, from the last code to the first.
-void gen_decode_tabs(rc::Cpu& c) {
-	const uint32_t count = civ3::arg(c, 0), bits = civ3::arg(c, 1), codes = civ3::arg(c, 2), table = civ3::arg(c, 3);
-	push(c, c.ebx);
-	push(c, c.esi);
-	push(c, c.edi);
-	push(c, c.ebp);
-	for (int32_t i = static_cast<int32_t>(count) - 1; i >= 0; --i) {
-		const uint32_t step = shl(1, rd8(c, bits + i));
-		uint32_t k = rd8(c, codes + i);
-		do {
-			wr8(c, table + k, static_cast<uint32_t>(i));
-			k += step;
-		} while (k < 0x100);
-	}
-	pop_ebp_edi_esi_ebx(c);
+void fill_decode_table(const Bytes& table, uint32_t index, uint32_t end, uint32_t bits, uint8_t value) {
+	const uint32_t step = shl(1, bits);
+	do {
+		table.at<uint8_t>(index) = value;
+		index += step;
+	} while (index < end);
 }
 
-// gen_asc_tabs(work): the ASCII literals' decoding tables. A code of up to
-// 8 bits fills ascii_codes; a longer one marks its low 8 bits there with
-// 0xff and fills the table of its remaining bits, after 4 or 6 low bits
-// (when its low byte is not 0) or 8 zero bits, whose count it takes off its
-// length in ascii_bits.
-void gen_asc_tabs(rc::Cpu& c) {
-	const uint32_t work = civ3::arg(c, 0);
-	push(c, c.ebx);
-	push(c, c.esi);
-	push(c, c.edi);
-	push(c, c.ebp);
-	const civ3::ExplodeWork w(c, work);
-	const uint32_t codes = civ3::globals::explode_ascii_codes;
-	uint32_t ch = 0xFF;
-	for (uint32_t a = codes + 2 * 0xFF; a >= codes; a -= 2, --ch) {
-		const uint32_t bits_at = w.ascii_bits()[ch].addr;
-		uint32_t bits = rd8(c, bits_at);
-		const uint32_t code = rd16(c, a);
-		uint32_t table, k, end;
+template <size_t N>
+void gen_decode_tabs(const Bytes& table, const uint8_t (&bits)[N], const uint8_t (&codes)[N]) {
+	for (uint32_t i = N; i-- > 0;)
+		fill_decode_table(table, codes[i], 0x100, bits[i], i);
+}
+
+void gen_asc_tabs(rc::Cpu& c, const ExplodeWork& w) {
+	for (uint32_t ch = 0x100; ch-- > 0;) {
+		uint32_t bits = w.ascii_bits()[ch];
+		const uint32_t code = explode_ascii_codes.get()[ch];
 		if (bits <= 8) {
-			table = w.ascii_codes().addr, k = code, end = 0x100;
-		} else if (code & 0xFF) {
-			wr8(c, w.ascii_codes()[code & 0xFF].addr, 0xFF);
-			if (code & 0x3f) {
-				bits -= 4, table = w.ascii_codes_4().addr, k = code >> 4, end = 0x100;
-			} else {
-				bits -= 6, table = w.ascii_codes_6().addr, k = code >> 6, end = 0x80;
-			}
-			wr8(c, bits_at, bits);
+			fill_decode_table(Bytes(c, w.ascii_codes().addr), code, 0x100, bits, ch);
+		} else if (!(code & 0xff)) {
+			bits -= 8;
+			w.ascii_bits()[ch] = bits;
+			fill_decode_table(Bytes(c, w.ascii_codes_8().addr), code >> 8, 0x100, bits & 0xff, ch);
 		} else {
-			bits -= 8, table = w.ascii_codes_8().addr, k = code >> 8, end = 0x100;
-			wr8(c, bits_at, bits);
+			w.ascii_codes()[code & 0xff] = 0xff;
+			if (code & 0x3f) {
+				bits -= 4;
+				w.ascii_bits()[ch] = bits;
+				fill_decode_table(Bytes(c, w.ascii_codes_4().addr), code >> 4, 0x100, bits & 0xff, ch);
+			} else {
+				bits -= 6;
+				w.ascii_bits()[ch] = bits;
+				fill_decode_table(Bytes(c, w.ascii_codes_6().addr), code >> 6, 0x80, bits & 0xff, ch);
+			}
 		}
-		const uint32_t step = shl(1, bits & 0xFF);
-		do {
-			wr8(c, table + k, ch);
-			k += step;
-		} while (k < end);
 	}
-	pop_ebp_edi_esi_ebx(c);
 }
+
+
+uint8_t rd8(const rc::Cpu& c, uint32_t a) { return rc::rd8(c.mem, a); }
+uint32_t rd32(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 
 } // namespace
 
@@ -716,29 +609,19 @@ CIV3_CDECL(crc32) {
 	return crc;
 }
 
-// implode(read_buf, write_buf, work, param, &mode, &dict_size): compresses
-// what read_buf gives into what it passes write_buf, both called with
-// `param`. Sets up the codes of the mode, binary (8-bit literals) or ASCII
-// (the literals' own codes), and of the lengths; 0, or invalid_dictsize or
-// invalid_mode.
-CIV3_CDECL(implode) {
-	const uint32_t work = A(2), mode = A(4), dict_size = A(5);
-	const civ3::ImplodeWork w(c, work);
-	w.read_buf() = A(0);
-	w.write_buf() = A(1);
-	w.dict_size() = rd32(c, dict_size);
-	w.mode() = rd32(c, mode);
-	w.param() = A(3);
-	// The callbacks' param is often on the caller's stack. The callbacks
-	// read it during the call; the caller frees the buffer after it
-	// (civ3/game/save.cpp), and a block made there later sets it before it
-	// reads it (docs/re/heap.md).
-	civ3::frame_pointer_left(c, w.param().addr);
+uint32_t civ3::dcl::implode(rc::Cpu& c, Read read, Write write, ImplodeWork w, gaddr<Param> param,
+                            gaddr<const uint32_t> mode, gaddr<const uint32_t> dict_size) {
+	w.read_buf() = read;
+	w.write_buf() = write;
+	w.dict_size() = deref(c, dict_size);
+	w.mode() = deref(c, mode);
+	w.param().set(param.addr);
+	// The callback context can be a frame local. The next user of the freed
+	// work buffer writes this slot before reading it (docs/re/heap.md).
+	frame_pointer_left(c, w.param().addr);
 	w.dict_bits() = 4;
 	w.dict_mask() = 0xf;
-	// The size and the mode are read again after those writes, as the
-	// original reads them.
-	switch (rd32(c, dict_size)) {
+	switch (deref(c, dict_size)) {
 	case 0x1000:
 		++w.dict_bits();
 		w.dict_mask() |= 0x20;
@@ -750,91 +633,78 @@ CIV3_CDECL(implode) {
 	case 0x400:
 		break;
 	default:
-		return civ3::dcl::invalid_dictsize;
+		return invalid_dictsize;
 	}
-	// The literals' codes are shifted left by one: a 0 bit before them, as
-	// the lengths' have a 1 bit.
 	uint32_t i = 0;
-	switch (rd32(c, mode)) {
-	case civ3::dcl::binary:
+	switch (deref(c, mode)) {
+	case binary:
 		for (; i < 0x100; ++i) {
 			w.code_bits()[i] = 9;
-			w.codes()[i] = static_cast<uint16_t>(2 * i);
+			w.codes()[i] = 2 * i;
 		}
 		break;
-	case civ3::dcl::ascii:
+	case ascii:
 		for (; i < 0x100; ++i) {
-			w.code_bits()[i] = static_cast<uint8_t>(rd8(c, civ3::globals::implode_ascii_bits + i) + 1);
-			w.codes()[i] = static_cast<uint16_t>(2 * rd16(c, civ3::globals::implode_ascii_codes + 2 * i));
+			w.code_bits()[i] = implode_ascii_bits.get()[i] + 1;
+			w.codes()[i] = 2 * implode_ascii_codes.get()[i];
 		}
 		break;
 	default:
-		return civ3::dcl::invalid_mode;
+		return invalid_mode;
 	}
-	// The lengths' codes: a 1 bit, the code of the lengths' group, then the
-	// length's offset in the group in the group's extra bits.
+	// A 1 bit introduces the group's length code and then the offset.
 	for (uint32_t k = 0; k < 16; ++k) {
-		const uint32_t extra = rd8(c, civ3::globals::implode_ex_len_bits + k),
-		               bits = rd8(c, civ3::globals::implode_len_bits + k) + 1,
-		               code = rd8(c, civ3::globals::implode_len_codes + k);
+		const uint32_t extra = implode_ex_len_bits.get()[k];
+		const uint32_t bits = implode_len_bits.get()[k] + 1;
+		const uint32_t code = implode_len_codes.get()[k];
 		const uint32_t group = shl(1, extra);
 		for (uint32_t offset = 0; offset < group; ++offset, ++i) {
-			w.code_bits()[i] = static_cast<uint8_t>(extra + bits);
-			w.codes()[i] = static_cast<uint16_t>(shl(offset, bits & 0xFF) | code << 1 | 1);
+			w.code_bits()[i] = extra + bits;
+			w.codes()[i] = shl(offset, bits & 0xff) | code << 1 | 1;
 		}
 	}
-	civ3::call(c, copy, {w.dist_codes().addr, civ3::globals::implode_dist_codes, 0x40});
-	civ3::call(c, copy, {w.dist_bits().addr, civ3::globals::implode_dist_bits, 0x40});
-	civ3::call(c, write_cmp_data, {work});
-	return civ3::dcl::ok;
+	Bytes(c, w.dist_codes().addr).copy(implode_dist_codes.get(), sizeof(implode_dist_codes.get()));
+	Bytes(c, w.dist_bits().addr).copy(implode_dist_bits.get(), sizeof(implode_dist_bits.get()));
+	write_cmp_data(c, w);
+	return ok;
 }
 
-// explode(read_buf, write_buf, work, param): decompresses what read_buf
-// gives, a header of the mode and the dictionary's bits and the codes after
-// it, into what it passes write_buf; 0, or bad_data, invalid_dictsize,
-// invalid_mode or aborted (the data ended early or is corrupt).
-CIV3_CDECL(explode) {
-	const uint32_t work = A(2);
-	const civ3::ExplodeWork w(c, work);
-	w.read_buf() = A(0);
-	w.write_buf() = A(1);
-	w.param() = A(3);
-	// The callbacks' param is often on the caller's stack. The callbacks
-	// read it during the call; the caller frees the buffer after it
-	// (civ3/game/save.cpp), and a block made there later sets it before it
-	// reads it (docs/re/heap.md).
-	civ3::frame_pointer_left(c, w.param().addr);
+uint32_t civ3::dcl::explode(rc::Cpu& c, Read read, Write write, ExplodeWork w, gaddr<Param> param) {
+	w.read_buf() = read;
+	w.write_buf() = write;
+	w.param().set(param.addr);
+	frame_pointer_left(c, w.param().addr);
 	w.in_pos() = 0x800;
-	const uint32_t got =
-		civ3::call_indirect(c, w.read_buf(), {w.in_buf().addr, w.in_pos().addr, w.param()});
+	const uint32_t got = w.read_buf().at(c, 12, gaddr<uint8_t>(w.in_buf().addr),
+	                                    gaddr<const uint32_t>(w.in_pos().addr), w.param().get());
 	w.in_bytes() = got;
-	if (got <= 4) return civ3::dcl::bad_data;
+	if (got <= 4) return bad_data;
 	w.mode() = w.in_buf()[0];
 	w.dict_bits() = w.in_buf()[1];
 	w.bit_buf() = w.in_buf()[2];
 	w.extra_bits() = 0;
 	w.in_pos() = 3;
 	const uint32_t dict_bits = w.dict_bits();
-	if (dict_bits < 4 || dict_bits > 6) return civ3::dcl::invalid_dictsize;
-	w.dict_mask() = 0xFFFFu >> (16 - dict_bits);
+	if (dict_bits < 4 || dict_bits > 6) return invalid_dictsize;
+	w.dict_mask() = 0xffffu >> (16 - dict_bits);
 	switch (w.mode()) {
-	case civ3::dcl::binary:
+	case binary:
 		break;
-	case civ3::dcl::ascii:
-		civ3::call(c, copy, {w.ascii_bits().addr, civ3::globals::explode_ascii_bits, 0x100});
-		civ3::call(c, gen_asc_tabs, {work});
+	case ascii:
+		Bytes(c, w.ascii_bits().addr).copy(explode_ascii_bits.get(), sizeof(explode_ascii_bits.get()));
+		gen_asc_tabs(c, w);
 		break;
 	default:
-		return civ3::dcl::invalid_mode;
+		return invalid_mode;
 	}
-	civ3::call(c, copy, {w.len_bits().addr, civ3::globals::explode_len_bits, 0x10});
-	civ3::call(c, gen_decode_tabs,
-	           {0x10, w.len_bits().addr, civ3::globals::explode_len_codes, w.length_codes().addr});
-	civ3::call(c, copy, {w.ex_len_bits().addr, civ3::globals::explode_ex_len_bits, 0x10});
-	civ3::call(c, copy, {w.len_base().addr, civ3::globals::explode_len_base, 0x20});
-	civ3::call(c, copy, {w.dist_bits().addr, civ3::globals::explode_dist_bits, 0x40});
-	civ3::call(c, gen_decode_tabs,
-	           {0x40, w.dist_bits().addr, civ3::globals::explode_dist_codes, w.dist_pos_codes().addr});
-	const uint32_t r = civ3::call(c, expand, {work});
-	return r == civ3::dcl::decode_error ? civ3::dcl::aborted : civ3::dcl::ok;
+	Bytes(c, w.len_bits().addr).copy(explode_len_bits.get(), sizeof(explode_len_bits.get()));
+	gen_decode_tabs(Bytes(c, w.length_codes().addr), explode_len_bits.get(), explode_len_codes.get());
+	Bytes(c, w.ex_len_bits().addr).copy(explode_ex_len_bits.get(), sizeof(explode_ex_len_bits.get()));
+	Bytes(c, w.len_base().addr).copy(explode_len_base.get(), sizeof(explode_len_base.get()));
+	Bytes(c, w.dist_bits().addr).copy(explode_dist_bits.get(), sizeof(explode_dist_bits.get()));
+	gen_decode_tabs(Bytes(c, w.dist_pos_codes().addr), explode_dist_bits.get(), explode_dist_codes.get());
+	return expand(c, w) == decode_error ? aborted : ok;
 }
+
+CIV3_ADAPTER(implode, civ3::dcl::implode);
+CIV3_ADAPTER(explode, civ3::dcl::explode);

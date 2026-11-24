@@ -8,7 +8,7 @@ civ3/crt/helpers.cpp 7
 civ3/crt/host.cpp 8
 civ3/crt/output.cpp 44
 civ3/crt/streams.cpp 24
-civ3/dcl/dcl.cpp 346
+civ3/dcl/dcl.cpp 9
 civ3/engine/animation.cpp 112
 civ3/engine/animation_ends.cpp 79
 civ3/engine/animation_step.cpp 111
@@ -195,7 +195,7 @@ civ3/game/player_techs.cpp 174
 civ3/game/player_turn.cpp 103
 civ3/game/prefs.cpp 33
 civ3/game/replay.cpp 146
-civ3/game/save.cpp 146
+civ3/game/save.cpp 138
 civ3/game/save_body.cpp 103
 civ3/game/save_dialogs.cpp 151
 civ3/game/scenario_life.cpp 74

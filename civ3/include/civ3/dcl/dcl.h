@@ -3,7 +3,7 @@
 // their state, the callbacks among it.
 #pragma once
 
-#include "civ3/guest/view.h"
+#include "civ3/guest/code.h"
 
 namespace civ3 {
 
@@ -19,6 +19,9 @@ inline constexpr uint32_t binary = 0, ascii = 1;
 // Explode's literals: below 0x100 a byte, then the repetition lengths
 // (literal - 0xfe), the end of the data and an error.
 inline constexpr uint32_t end_of_data = 0x305, decode_error = 0x306;
+struct Param;
+using Read = Code<uint32_t(gaddr<uint8_t>, gaddr<const uint32_t>, gaddr<dcl::Param>)>;
+using Write = Code<uint32_t(gaddr<const uint8_t>, gaddr<const uint32_t>, gaddr<dcl::Param>)>;
 } // namespace dcl
 
 // implode's work buffer, 0x8dd8 bytes. The data to compress is read into
@@ -39,9 +42,9 @@ struct ImplodeWorkLayout {
 	uint8_t code_bits[0x306];          // 0x009c, of the literals, the lengths and the end
 	uint16_t codes[0x306];             // 0x03a2, with the length codes' extra bits
 	uint8_t pad0[2];                   // 0x09ae
-	uint32_t param;                    // 0x09b0, the callbacks' last argument
-	uint32_t read_buf;                 // 0x09b4, cdecl (buffer, &size, param): the bytes read
-	uint32_t write_buf;                // 0x09b8, cdecl (buffer, &size, param)
+	gaddr<dcl::Param> param;            // 0x09b0, the callbacks' last argument
+	dcl::Read read_buf;                // 0x09b4, cdecl (buffer, &size, param): the bytes read
+	dcl::Write write_buf;              // 0x09b8, cdecl (buffer, &size, param)
 	int16_t next[0x204];               // 0x09bc, find_rep's: where a mismatch goes on in the match
 	uint8_t pad1[4];                   // 0x0dc4
 	uint16_t pair_index[0x900];        // 0x0dc8, by hash
@@ -86,9 +89,9 @@ struct ExplodeWorkLayout {
 	uint32_t extra_bits;               // 0x0018, in bit_buf beyond its low 8
 	uint32_t in_pos;                   // 0x001c, in in_buf
 	uint32_t in_bytes;                 // 0x0020, in in_buf
-	uint32_t param;                    // 0x0024, the callbacks' last argument
-	uint32_t read_buf;                 // 0x0028, cdecl (buffer, &size, param): the bytes read
-	uint32_t write_buf;                // 0x002c, cdecl (buffer, &size, param)
+	gaddr<dcl::Param> param;            // 0x0024, the callbacks' last argument
+	dcl::Read read_buf;                // 0x0028, cdecl (buffer, &size, param): the bytes read
+	dcl::Write write_buf;              // 0x002c, cdecl (buffer, &size, param)
 	uint8_t out_buf[0x2204];           // 0x0030, 0x1000 bytes of dictionary, then the output
 	uint8_t in_buf[0x800];             // 0x2234
 	uint8_t dist_pos_codes[0x100];     // 0x2a34, a distance code by its low 8 bits
@@ -131,3 +134,12 @@ struct ExplodeWork : View<ExplodeWork, ExplodeWorkLayout> {
 };
 
 } // namespace civ3
+
+namespace civ3::dcl {
+uint32_t implode(rc::Cpu& c, Read read, Write write, ImplodeWork work, gaddr<dcl::Param> param,
+                 gaddr<const uint32_t> mode, gaddr<const uint32_t> dict_size);
+uint32_t explode(rc::Cpu& c, Read read, Write write, ExplodeWork work, gaddr<dcl::Param> param);
+} // namespace civ3::dcl
+
+CIV3_NATIVE(cdecl, civ3::dcl::implode, implode);
+CIV3_NATIVE(cdecl, civ3::dcl::explode, explode);

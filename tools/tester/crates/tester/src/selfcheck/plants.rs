@@ -257,12 +257,10 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"#), fails: true }
     // The DCL's (the dcl test, with the edge cases only).
     Plant { name: "crc32", bug: r#"inverts the CRC before"#, code: File("dcl/dcl.cpp", &[(r#"uint32_t crc = rd32(c, A(2));"#, r#"uint32_t crc = ~rd32(c, A(2));"#, 1)]), fails: true },
     Plant { name: "implode", bug: r#"extends repetitions longer than 11 bytes, not 10"#, code: File("dcl/dcl.cpp", &[(r#"if (len > 10) break;"#, r#"if (len > 11) break;"#, 1)]), fails: true },
-    Plant { name: "explode", bug: r#"refuses data that ends right after the end code"#, code: File("dcl/dcl.cpp", &[(r#"c.edi + c.ebx != 0x10e"#, r#"c.edi + c.ebx != 0x10f"#, 1)]), fails: true },
-    Plant { name: "explode", bug: r#"saves ebp where waste_bits saves edi"#, code: File("dcl/dcl.cpp", &[(r#"	c.esi = rd32(c, e + 4);
-	push(c, c.edi);
-	c.ebx = rd32(c, e + 8);"#, r#"	c.esi = rd32(c, e + 4);
-	push(c, c.ebp);
-	c.ebx = rd32(c, e + 8);"#, 1)]), fails: true },
+    Plant { name: "explode", bug: r#"refuses data that ends right after the end code"#, code: File("dcl/dcl.cpp", &[(r#"group + offset != 0x10e"#, r#"group + offset != 0x10f"#, 1)]), fails: true },
+    // The host ABI now preserves registers across waste_bits. Keep a plant
+    // in the same refill path at 0x6498f3, where the input count is stored.
+    Plant { name: "explode", bug: r#"treats a short refill as a full buffer"#, code: File("dcl/dcl.cpp", &[(r#"		w.in_bytes() = got;"#, r#"		w.in_bytes() = 0x800;"#, 1)]), fails: true },
     // The FLC decoder's (the flc test, with the edge cases only).
     Plant { name: "flc_delta_flc", bug: r#"fills 128 words for a count of -128"#, code: File("engine/flc.cpp", &[(r#"k < static_cast<int8_t>(-count);"#, r#"k < -count;"#, 1)]), fails: true },
     Plant { name: "flc_decode_frame", bug: r#"counts every direction below, not the mask's"#, code: File("engine/flc.cpp", &[(r#"if (mask & 1u << (i & 31)) ++below;"#, r#"++below;"#, 1)]), fails: true },

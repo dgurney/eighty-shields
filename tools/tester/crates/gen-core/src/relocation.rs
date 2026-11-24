@@ -57,7 +57,7 @@ const UNWRITTEN: [(&str, &str); 2] = [("ansi_empty", "advisor_words"), ("screen_
 /// generators' and the fill's, which the game sets at run time. The exe has no
 /// relocations: a dword points into the data where its value is an address of the
 /// data (MSVC aligns its pointers), except for text and the C runtime's numeric
-/// character classification table. jgl.dll's relocations list its pointers.
+/// character classification and DCL code tables. jgl.dll's relocations list its pointers.
 pub struct ImageData {
     pub spans: Vec<(i64, Vec<u8>)>,
 }
@@ -92,7 +92,20 @@ impl ImageData {
         // a pointer changes isdigit's answer.
         let ctype_pointer = names.globals.get(&"_pctype".to_owned()).copied().unwrap_or(0);
         let ctype = if ctype_pointer != 0 { img.u32(ctype_pointer) } else { 0 };
-        let (ctype_lo, ctype_hi) = (ctype - 2, ctype + 256 * 2);
+        let mut numeric_ranges = Vec::new();
+        if ctype != 0 {
+            numeric_ranges.push((ctype - 2, ctype + 256 * 2));
+        }
+        // The DCL reads these as byte and word codes (0x648a91, 0x64954a,
+        // 0x6489de through 0x648a06, and gen_asc_tabs at 0x649980).
+        // The last four distance codes form 0x008040c0 at 0x73a054 and
+        // 0x73a4cc, which aliases an address in the exe's data.
+        for name in ["implode_dist_codes", "explode_dist_codes", "implode_ascii_codes", "explode_ascii_codes"] {
+            let name = name.to_owned();
+            if let (Some(&start), Some(&size)) = (names.globals.get(&name), names.sizes.get(&name)) {
+                numeric_ranges.push((start, start + size));
+            }
+        }
         let mut spans = Vec::new();
         for sec in &img.sections {
             // The relocations are the loader's, which nothing else reads.
@@ -108,7 +121,7 @@ impl ImageData {
                 // A DLL's relocations list its pointers, at any alignment; the exe's
                 // pointers are found by their values.
                 let pointer = if img.relocs.is_empty() {
-                    let numeric = ctype != 0 && ctype_lo < at + 4 && at < ctype_hi;
+                    let numeric = numeric_ranges.iter().any(|&(lo, hi)| lo < at + 4 && at < hi);
                     !numeric && !is_text(orig, o, v)
                 } else {
                     relocated(img, at)

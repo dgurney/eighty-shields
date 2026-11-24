@@ -17944,12 +17944,12 @@ level = "readable"
 [implode]
 address = 0x00648920
 test = "dcl"
-level = "readable"
+level = "native"
 
 [explode]
 address = 0x00649400
 test = "dcl"
-level = "readable"
+level = "native"
 
 # The engine's FLC decoder (civ3/engine/flc.cpp): the
 # FLC's constructor, close, open and the functions open calls, the frame
