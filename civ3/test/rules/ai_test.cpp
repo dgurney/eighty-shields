@@ -1229,6 +1229,53 @@ void test_settler_boarding(Harness& h) {
 	}
 }
 
+void test_settler_on_site(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Case {
+		const char* name;
+		int32_t x;
+		int32_t y;
+		bool escorted;
+	};
+	constexpr Case cases[] = {
+		{"founds_at_best_local_site", 23, 57, true},
+		{"seeks_escort_at_best_site", 23, 57, false},
+		{"fortifies_without_escort", 30, 48, false},
+	};
+	for (const Case& sample : cases) {
+		h.load_save("saves/rome_multiplayer.SAV");
+		const City madrid = direct<map::city_at>(ctx, 29, 55);
+		h.require(madrid && madrid.name().get() == "Madrid", "Madrid is Spain's city in the fixture");
+		const Player spain = player(ctx, madrid.owner());
+		constexpr int32_t settler_type = 0, rifleman_type = 124;
+		const Scenario scenario = the_scenario(ctx);
+		h.require(scenario.unit_types()[settler_type].name().get() == "Settler" &&
+		          scenario.unit_types()[rifleman_type].name().get() == "Rifleman", "The scenario has both stock unit types");
+		// Each tile is a reachable claim of the Madrid settlers above.
+		// The debug creator can place these stock units there (0x004e6cb0).
+		const Unit settler = direct<players::spawn_unit>(ctx, spain, settler_type, sample.x, sample.y, -1, -1, 0, 0, -1);
+		const Unit guard = direct<players::spawn_unit>(ctx, spain, rifleman_type, sample.x, sample.y, -1, -1, 0, 0, -1);
+		h.require(settler && guard, "The settler and rifleman start on the tile");
+		if (sample.escorted) {
+			h.require(direct<units::seek_escortee>(ctx, guard, 13, 0u, 0u, 0u) && guard.escortee() == settler.id(),
+			          "The rifleman joins as the settler's escort");
+		}
+		direct<units::set_target>(ctx, settler, sample.x, sample.y);
+		const int32_t id = settler.id(), old_city_count = spain.city_count();
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		// The original scans for danger before founding at its best tile
+		// (0x0045f93c), and can wait for an escort or fortify (0x0045f9d5).
+		direct<units::ai_move_settler>(ctx, settler);
+		const Unit after = find_unit(the_unit_list(ctx), id);
+		const City founded = direct<map::city_at>(ctx, sample.x, sample.y);
+		h.check(sample.name, Record().add("cities_added", spain.city_count() - old_city_count)
+		        .add("founds_here", founded && founded.owner() == spain.id()).add("settler_survives", static_cast<bool>(after))
+		        .add("x", after ? after.x().get() : -1).add("y", after ? after.y().get() : -1)
+		        .add("state", after ? after.state().get() : -1).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
 void test_settler_transport(Harness& h) {
 	Context& ctx = h.ctx();
 	for (const bool escorted : {false, true}) {
@@ -1349,6 +1396,7 @@ CIV3_RULE_TEST("ai", "player_landmass_has_site", "0x00449cf0", test_island_witho
 CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_first_settler);
 CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_settler_in_full_empire);
 CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_settler_boarding);
+CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_settler_on_site);
 CIV3_RULE_TEST("ai", "unit_ai_naval_transport", "0x0045a170", test_settler_transport);
 CIV3_RULE_TEST("ai", "unit_ai_can_form_army", "0x005bc980", test_leader_choices);
 CIV3_RULE_TEST("ai", "player_ai_tech_value", "0x00448bf0", test_technology_choices);
