@@ -174,6 +174,10 @@ ai player_ai_government_value 0x004446c0 rival_8_gov_7 | value=163 rng=0x7fedcba
 ai player_best_government 0x004448f0 rival_8 | government=5 selected=5 rng=0x7fedcba9
 ai player_best_target_city 0x00443f80 peace | rival=2 landmass=1 weakest=-1 best=-1 rng=0x7fedcba9
 ai player_best_target_city 0x00443f80 war | rival=4 landmass=0 weakest=50 best=20 rng=0x7fedcba9
+ai player_consider_mobilization 0x00444b80 no_enabling_technology | ruler=4 rival=1 enabled=false aggression=0 rival_cities_on_landmass=29 mobilized=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_consider_mobilization 0x00444b80 aggression_across_sea | ruler=3 rival=5 enabled=true aggression=100 rival_cities_on_landmass=0 mobilized=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_consider_mobilization 0x00444b80 at_aggression_threshold | ruler=4 rival=5 enabled=true aggression=32 rival_cities_on_landmass=18 mobilized=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_consider_mobilization 0x00444b80 over_aggression_threshold | ruler=4 rival=5 enabled=true aggression=33 rival_cities_on_landmass=18 mobilized=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_consider_revolution 0x00444a10 cooldown | ruler=5 wars=0 government_before=5 preferred=5 government_after=5 anarchy_turns=0 timer_before=16 timer_after=15 rng=0x00000000 crt_rng=0x7fedcba9
 ai player_consider_revolution 0x00444a10 keeps_preferred_government | ruler=2 wars=0 government_before=5 preferred=5 government_after=5 anarchy_turns=0 timer_before=0 timer_after=0 rng=0x00003039 crt_rng=0x7fedcba9
 ai player_consider_revolution 0x00444a10 missed_roll_in_peace | ruler=7 wars=0 government_before=1 preferred=5 government_after=1 anarchy_turns=0 timer_before=0 timer_after=0 rng=0x5a03652e crt_rng=0x7fedcba9

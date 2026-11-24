@@ -897,6 +897,48 @@ void test_revolution_choices(Harness& h) {
 	}
 }
 
+void test_mobilization_choices(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Case {
+		const char* name;
+		const char* save;
+		uint32_t ruler;
+		uint32_t rival;
+		int32_t bombardments;
+	};
+	// 0x00444b80 counts aggression by wartime rivals with cities on
+	// the capital's landmass. In the Pacific save the relevant lead
+	// is 11, so another 21 or 22 points straddle the threshold.
+	constexpr Case cases[] = {
+		{"no_enabling_technology", "saves/iroquois_democracy_war_weary.SAV", 4, 1, 0},
+		{"aggression_across_sea", "saves/pacific_stealth_attack.SAV", 3, 5, 0},
+		{"at_aggression_threshold", "saves/pacific_stealth_attack.SAV", 4, 5, 21},
+		{"over_aggression_threshold", "saves/pacific_stealth_attack.SAV", 4, 5, 22},
+	};
+	for (const Case& sample : cases) {
+		h.load_save(sample.save);
+		const Player ruler = player(ctx, sample.ruler), rival = player(ctx, sample.rival);
+		const City capital = find_city(the_city_list(ctx), ruler.capital());
+		h.require(capital && ruler.at_war()[sample.rival] && ruler.mobilized() == 0,
+		          "The saved ruler has a capital and is still unmobilized at war");
+		// Record the history the rule reads through the same one-point
+		// aggression updates that city bombardments use (0x004a278c).
+		for (int32_t i = 0; i < sample.bombardments; ++i)
+			direct<players::count_aggression>(ctx, rival, sample.ruler, 1);
+		const uint32_t land = direct<map::tile_at>(ctx, capital.x(), capital.y()).get_landmass(ctx);
+		const int32_t aggression = ruler.relations()[sample.rival][Player::aggression] -
+		                           rival.relations()[sample.ruler][Player::aggression];
+		const bool knows_mobilization = direct<players::knows_tech_with_flags>(ctx, ruler, 0x20u);
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		direct<players::consider_mobilization>(ctx, ruler);
+		h.check(sample.name, Record().add("ruler", sample.ruler).add("rival", sample.rival)
+		        .add("enabled", knows_mobilization).add("aggression", aggression)
+		        .add("rival_cities_on_landmass", rival.cities_on_landmass()[land].get())
+		        .add("mobilized", ruler.mobilized().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
 void test_settler_claims(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_multiplayer.SAV");
@@ -1139,6 +1181,7 @@ CIV3_RULE_TEST("ai", "unit_escort_worth", "0x0044ad50", test_escort_scores);
 CIV3_RULE_TEST("ai", "player_find_enemy_near", "0x00449810", test_nearby_opponents);
 CIV3_RULE_TEST("ai", "player_best_government", "0x004448f0", test_government_choices);
 CIV3_RULE_TEST("ai", "player_consider_revolution", "0x00444a10", test_revolution_choices);
+CIV3_RULE_TEST("ai", "player_consider_mobilization", "0x00444b80", test_mobilization_choices);
 CIV3_RULE_TEST("ai", "player_best_target_city", "0x00443f80", test_city_targets);
 CIV3_RULE_TEST("ai", "city_ai_choose_production", "0x0042c8a0", test_production_choice);
 CIV3_RULE_TEST("ai", "city_ai_unit_value", "0x0042c030", test_unit_treasury_value);
