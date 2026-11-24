@@ -318,6 +318,43 @@ void test_worker_choices(Harness& h) {
 	h.require(choices > 0, "Worker can improve at least one city tile");
 }
 
+void test_worker_terrain(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_worker_jobs.SAV");
+	const IdList cities = the_city_list(ctx);
+	const City rome = find_city(cities, 0), veii = find_city(cities, 7), nearby = find_city(cities, 8);
+	h.require(rome && veii && nearby, "The worker jobs save contains the three Roman cities");
+	struct Site {
+		const char* name;
+		City city;
+		int32_t x, y;
+	};
+	for (const Site& site : {Site{"irrigation_preferred", nearby, 53, 43}, Site{"mining_preferred", nearby, 52, 42},
+	                        Site{"irrigate_plains", rome, 46, 34}}) {
+		const Tile tile = direct<map::tile_at>(ctx, site.x, site.y);
+		const int32_t kind = tile.terrain_type(ctx);
+		// The two passes of city_best_worker_tile use this comparison
+		// to choose between irrigation and mining (0x004362d0).
+		h.set_game_rng(seed);
+		const bool fast = direct<cities::prefers_irrigation>(ctx, site.city, site.x, site.y, kind, 0u);
+		const bool exact = direct<cities::prefers_irrigation>(ctx, site.city, site.x, site.y, kind, 1u);
+		h.check(site.name, Record().add("terrain", kind).add("fast", fast).add("exact", exact).hex("rng", h.game_rng()));
+	}
+	for (const Site& site : {Site{"forest_to_grassland", rome, 50, 36}, Site{"marsh_to_grassland", veii, 50, 56},
+	                        Site{"grassland_to_forest", rome, 49, 37}}) {
+		const Tile tile = direct<map::tile_at>(ctx, site.x, site.y);
+		const int32_t kind = tile.terrain_type(ctx), to = tile.terrain_rule_70(ctx);
+		h.require(to >= 0, "The tile's TFRM rule supplies a terrain change");
+		// city_instruct_worker (0x00435ba0) tests this comparison
+		// before choosing a job that changes the terrain.
+		h.set_game_rng(seed);
+		const bool fast = direct<cities::terraform_pays>(ctx, site.city, site.x, site.y, kind, to, false);
+		const bool exact = direct<cities::terraform_pays>(ctx, site.city, site.x, site.y, kind, to, true);
+		h.check("city_ai_terraform_pays", "0x0042bbb0", site.name, Record().add("from", kind).add("to", to)
+		        .add("fast", fast).add("exact", exact).hex("rng", h.game_rng()));
+	}
+}
+
 void test_production_choice(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_city_wonders.SAV");
@@ -778,5 +815,6 @@ CIV3_RULE_TEST("ai", "player_balance_rates", "0x00444cc0", test_budget_rates);
 CIV3_RULE_TEST("ai", "unit_ai_air_danger_at", "0x0044b2a0", test_air_risk);
 CIV3_RULE_TEST("ai", "player_ai_tech_value_untradeable", "0x00448bf0", test_untradeable_technology);
 CIV3_RULE_TEST("ai", "city_best_worker_tile", "0x004362d0", test_worker_choices);
+CIV3_RULE_TEST("ai", "city_ai_prefers_irrigation", "0x0042b820", test_worker_terrain);
 
 } // namespace
