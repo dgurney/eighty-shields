@@ -207,6 +207,59 @@ void test_espionage_prices(Harness& h) {
 	}
 }
 
+void test_planting_spies(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Case {
+		const char* name;
+		uint32_t random_state;
+		bool funded;
+	};
+	// Planting uses a single chance draw at 0x00527870. Seeds 0 and 72
+	// give 0 and 99 for the first draw with limit 100 (random_int).
+	for (const Case& scenario : {Case{"unaffordable", 0, false}, Case{"planted", 0, true}, Case{"caught", 72, true}}) {
+		h.load_save("saves/xerxes_rich_rivals_spies.SAV");
+		const Game game = the_game(ctx);
+		Player actor = Player::none(ctx), victim = Player::none(ctx);
+		for (uint32_t i = 2; i < Player::count && !actor; ++i) {
+			if (!(game.player_bits() & (1u << i)) || (game.human_players() & (1u << i))) continue;
+			const Player candidate = player(ctx, i);
+			if (!direct<espionage::spy_can_act>(ctx, candidate.espionage()[1])) continue;
+			for (uint32_t j = 2; j < Player::count; ++j) {
+				if (j == i || !(game.player_bits() & (1u << j)) || (game.human_players() & (1u << j))) continue;
+				if (!(candidate.contact()[j] & Player::has_contact) || candidate.spy()[j] || candidate.unknown_d90()[j]) continue;
+				const Player target = player(ctx, j);
+				if (target.capital() == -1 || the_scenario(ctx).governments()[target.government()].immune_to() == espionage::mission::plant_spy)
+					continue;
+				actor = candidate;
+				victim = target;
+				break;
+			}
+		}
+		h.require(actor && victim, "An AI spy can plant in a known rival's capital");
+		const Espionage spy = actor.espionage()[1];
+		const int32_t cost = direct<espionage::cost>(ctx, spy, espionage::mission::plant_spy, victim.capital());
+		h.require(cost > 0, "The mission has a positive price");
+		const uint32_t actor_id = actor.id(), victim_id = victim.id();
+		constexpr uint32_t spies_caught = 4;
+		// start_planting (0x005252f0) prepares the capital's mission;
+		// carry_out pays its cost before the chance roll (0x005266a0).
+		const auto attempt = [&](const char* name, uint32_t state, int32_t gold) {
+			direct<players::set_treasury>(ctx, actor, gold);
+			const int32_t caught_before = victim.relations()[actor_id][spies_caught];
+			h.set_game_rng(state);
+			h.set_crt_rng(state);
+			const bool started = direct<espionage::start_planting>(ctx, spy, victim_id, gaddr<EspionageChoice>{});
+			h.check(name, Record().add("actor", actor_id).add("victim", victim_id).add("chance", spy.chance().get())
+			        .add("started", started).add("spent", gold - treasury(actor)).add("spy", actor.spy()[victim_id].get())
+			        .add("caught", victim.relations()[actor_id][spies_caught] - caught_before)
+			        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		};
+		attempt(scenario.name, scenario.random_state, scenario.funded ? cost : cost - 1);
+		if (scenario.random_state == 72) attempt("retry_after_capture", 0, cost);
+	}
+}
+
+CIV3_RULE_TEST("trade", "espionage_plant_spy", "0x00527870", test_planting_spies);
 CIV3_RULE_TEST("trade", "espionage_cost", "0x00523e40", test_espionage_prices);
 CIV3_RULE_TEST("trade", "player_pact_value", "0x00438650", test_treaty_values);
 CIV3_RULE_TEST("trade", "player_apply_deal_item", "0x00502d90", test_gold_deals);

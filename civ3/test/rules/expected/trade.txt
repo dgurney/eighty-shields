@@ -9,6 +9,10 @@ trade espionage_cost 0x00523e40 japan_mission_5 | cost=1083 diplomat_can=false s
 trade espionage_cost 0x00523e40 japan_mission_6 | cost=2632 diplomat_can=false spy_can=false rng=0x2468ace1
 trade espionage_cost 0x00523e40 japan_mission_7 | cost=503 diplomat_can=false spy_can=false rng=0x2468ace1
 trade espionage_cost 0x00523e40 japan_mission_8 | cost=143 diplomat_can=false spy_can=false rng=0x2468ace1
+trade espionage_plant_spy 0x00527870 unaffordable | actor=4 victim=5 chance=50 started=true spent=0 spy=0 caught=0 rng=0x00000000 crt_rng=0x00000000
+trade espionage_plant_spy 0x00527870 planted | actor=4 victim=5 chance=50 started=true spent=129 spy=1 caught=0 rng=0x00003039 crt_rng=0x00000000
+trade espionage_plant_spy 0x00527870 caught | actor=4 victim=5 chance=50 started=true spent=129 spy=0 caught=1 rng=0x91978406 crt_rng=0x00000048
+trade espionage_plant_spy 0x00527870 retry_after_capture | actor=4 victim=5 chance=50 started=true spent=129 spy=0 caught=1 rng=0x00003039 crt_rng=0x00000000
 trade player_apply_deal_item 0x00502d90 lump_sum | received=10 paid=10 rng=0x2468ace1
 trade player_apply_deal_item 0x00502d90 gold_per_turn | treasury=10 scheduled=2 rng=0x2468ace1
 trade player_end_deal_item 0x005035b0 gold_per_turn_expired | treasury=10 scheduled=0 rng=0x2468ace1
