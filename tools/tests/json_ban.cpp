@@ -122,7 +122,7 @@ bool glob(const std::string& pattern, const std::string& text) {
 			if (glob(pattern.substr(1), text.substr(k))) return true;
 			if (k < text.size() && text[k] == '/') return false;
 		}
-	return !text.empty() && text[0] != '/' && (pattern[0] == '?' || pattern[0] == text[0]) &&
+	return !text.empty() && (pattern[0] == '?' ? text[0] != '/' : pattern[0] == text[0]) &&
 	       glob(pattern.substr(1), text.substr(1));
 }
 
@@ -255,7 +255,7 @@ int self_test() {
 		}
 	};
 	// The configuration files, and what may mention JSON.
-	put(".gitignore", "# ignored\n/build*/\ntarget/\n");
+	put(".gitignore", "# ignored\n/build*/\ntools/tester/target/\n");
 	put(".vscode/settings.json", "{}\n");
 	put(".vscode/launch.json", "{}\n");
 	put("CMakePresets.json", "{}\n");
@@ -278,6 +278,7 @@ int self_test() {
 
 	const std::vector<std::pair<std::string, std::string>> banned = {
 		{"tools/receipt.json", "{}\n"},
+		{"tools/other/target/receipt.json", "{}\n"},
 		{"tools/data.jsonl", "{}\n"},
 		{".claude/settings.local.json", "{}\n"},
 		{"sub/vcpkg.json", "{}\n"},
