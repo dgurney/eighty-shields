@@ -552,6 +552,48 @@ void test_unit_treasury_value(Harness& h) {
 	}
 }
 
+void test_production_wonder(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Case {
+		const char* name;
+		const char* save;
+		int32_t city;
+		int32_t other;
+	};
+	// The benchmark save has rival cities already building wonders.
+	// 0x00436d10 can transfer an eligible wonder to a city with more
+	// shields. With no transfer it uses the eight-turn shield threshold.
+	constexpr Case cases[] = {
+		{"takes_wonder_and_reassigns_donor", "saves/benchmark_civ3complete.SAV", 11, 6},
+		{"takes_wonder_and_draws_for_donor", "saves/benchmark_civ3complete.SAV", 40, 3},
+		{"keeps_wonder_in_other_city", "saves/benchmark_civ3complete.SAV", 20, 6},
+		{"at_eight_turns", "saves/rome_multiplayer.SAV", 3, -1},
+		{"below_eight_turns", "saves/rome_multiplayer.SAV", 2, -1},
+	};
+	for (const Case& sample : cases) {
+		h.load_save(sample.save);
+		const IdList cities = the_city_list(ctx);
+		const City city = find_city(cities, sample.city);
+		h.require(city && !(the_game(ctx).human_players() & (1u << city.owner())), "The saved city belongs to an AI player");
+		const City other = sample.other < 0 ? City::none(ctx) : find_city(cities, sample.other);
+		h.require(sample.other < 0 || (other && other.owner() == city.owner()), "Both cities have the same owner");
+		Record result;
+		result.add("city", sample.city).add("shields", direct<cities::shields_toward_order>(ctx, city))
+		      .add("shields_per_turn", city.yields()[City::shields_net].get())
+		      .add("before_type", city.order().type().get()).add("before_order", city.order().id().get());
+		if (other) {
+			result.add("other_city", sample.other).add("other_shields", direct<cities::shields_toward_order>(ctx, other))
+			      .add("other_before", other.order().id().get());
+		}
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		city.take_wonder(ctx);
+		result.add("after_type", city.order().type().get()).add("after_order", city.order().id().get());
+		if (other) result.add("other_after_type", other.order().type().get()).add("other_after", other.order().id().get());
+		h.check(sample.name, result.hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
 void test_city_sites(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_borders_buildings.SAV");
@@ -1062,6 +1104,7 @@ CIV3_RULE_TEST("ai", "player_best_government", "0x004448f0", test_government_cho
 CIV3_RULE_TEST("ai", "player_best_target_city", "0x00443f80", test_city_targets);
 CIV3_RULE_TEST("ai", "city_ai_choose_production", "0x0042c8a0", test_production_choice);
 CIV3_RULE_TEST("ai", "city_ai_unit_value", "0x0042c030", test_unit_treasury_value);
+CIV3_RULE_TEST("ai", "city_ai_take_wonder", "0x00436d10", test_production_wonder);
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_city_sites);
 CIV3_RULE_TEST("ai", "map_city_site_value", "0x005d3830", test_start_sites);
 CIV3_RULE_TEST("ai", "player_landmass_has_site", "0x00449cf0", test_island_without_site);
