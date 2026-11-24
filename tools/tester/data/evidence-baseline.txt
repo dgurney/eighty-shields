@@ -5528,11 +5528,9 @@ tools/tester/data/unrecorded.toml	gamespy_qr_shutdown	unreached
 tools/tester/data/unrecorded.toml	gamespy_qr_think	unreached
 tools/tester/data/unrecorded.toml	governor_base_delete	unreached
 tools/tester/data/unrecorded.toml	governor_delete	unreached
-tools/tester/data/unrecorded.toml	graphsy_keep_mode	unreached
 tools/tester/data/unrecorded.toml	graphsy_on_copy_data	unreached
 tools/tester/data/unrecorded.toml	graphsy_on_hit_test	unreached
 tools/tester/data/unrecorded.toml	graphsy_on_palette_changed	unreached
-tools/tester/data/unrecorded.toml	graphsy_set_mode_refresh	unreached
 tools/tester/data/unrecorded.toml	hall_of_fame_delete	unreached
 tools/tester/data/unrecorded.toml	hall_of_fame_delete_from_surface	unreached
 tools/tester/data/unrecorded.toml	history_add_turn	unreached
