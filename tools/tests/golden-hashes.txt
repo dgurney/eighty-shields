@@ -2103,12 +2103,14 @@ dropped/a: value hash 06ea7a370dc5008e
 dropped/b: value hash 7989ba0f819baf47
 dropped/b: value hash 811533924836a6b0
 
-mp wide key 5f6f6452714445399d5c18d6d730ff7da954a68c8ec270e3848c48a774e0318f
+mp wide key d4e81eb31ec8dc1ec63fa1ed52ff1423fe8cbee0caf60f1c083b705fa6bc0c17
 wide/a: value hash e9a7a1433d3b34cf
+wide/a: value hash 9f46c3076d34fe03
 wide/a: value hash fe125cb5933c34c2
 wide/a: save 8ca863af0c9072a0676b36e8bfcd139970f3e25713051efcafe689215ef0cc6a Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
 wide/a: save 068870d66cd70075cdf94761e5d401cd47c71498cba5bee17ac154b22e75e831 Conquests/Saves/Caesar of the Romans, 3750 BC.SAV
 wide/b: value hash 493f44b1aa3bc99e
+wide/b: value hash cb6a2a7c8d672144
 wide/b: value hash facb3b08cdbf80f1
 wide/b: save 00cd9111c5368414310322863d5eb26153a761f383197ba2f9e093488d94d2d0 Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
 wide/b: save f3f19b9b277df400d4d884ea52ca84ecf9d3b296a6a21c6b776328802c6c1a6c Conquests/Saves/Caesar of the Romans, 3750 BC.SAV
@@ -2138,3 +2140,9 @@ relocated/a: value hash c36499cc0e6122f0
 relocated/a: value hash 63f887a04630769a
 relocated/b: value hash 7989ba0f819baf47
 relocated/b: value hash 33c2e29f65a5e43d
+
+mp improvement_sale key 6f4843b6b2de0f8a177cd980ab88f63d347fd97b64d8fc221eaa33dc1388d68c
+improvement_sale/a: value hash e9a7a1433d3b34cf
+improvement_sale/a: value hash eb66a39a41e923d5
+improvement_sale/b: value hash 493f44b1aa3bc99e
+improvement_sale/b: value hash 5de593dda4d98a06

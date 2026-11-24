@@ -460,7 +460,7 @@ why = "sends the player's move to the other players of a network game: diplomacy
 evidence = [0x00499fe0, 0x0050988f, 0x00509aa3, 0x0050a687, 0x0051cad0]
 
 [mp_send_sell_improvement]
-why = "sends the player's move to the other players of a network game: city_form_improvement_popup calls it only where is_multiplayer (0x00499fe0) says the game is one; no session plays a network game"
+why = "sends the player's move to the other players of a network game: city_form_improvement_popup calls it only where is_multiplayer (0x00499fe0) says the game is one; the ranges recorder plays single-player sessions"
 evidence = [0x00422eea, 0x00499fe0]
 
 [mp_send_spaceship_choice]

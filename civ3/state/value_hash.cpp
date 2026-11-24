@@ -60,6 +60,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
+#include "civ3/ui/main_screen.h"
 #include "platform/host/autotest.h"
 #include "civ3/guest/inspect.h"
 
@@ -1100,6 +1101,22 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 	std::vector<std::pair<uint32_t, uint32_t>> covered;
 	Hasher h(dump, coverage_dir ? &covered : nullptr);
 	walk(h);
+	if (const char* chat = std::getenv("CIV3R_HASH_CHAT"); chat && *chat) {
+		// Multiplayer replays can check the text delivered to the chat log
+		// (0x00554050) without hashing its fonts or when it was drawn.
+		const MainGui gui = the_main_gui(inspect::memory());
+		const uint32_t count = gui.message_from().count;
+		const uint32_t first = gui.next_message();
+		h.group("received_chat", [&] {
+			for (uint32_t i = 0; i < count; ++i) {
+				const uint32_t slot = (first + i) % count;
+				const int32_t sender = gui.message_from()[slot];
+				if (sender <= 0 || sender >= 32) continue;
+				h("sender", gui.message_from()[slot]);
+				h("text", gui.messages()[slot]);
+			}
+		});
+	}
 	elsewhere = h.elsewhere();
 	if (coverage_dir) write_coverage(coverage_dir, n, covered);
 	record_ranges();
