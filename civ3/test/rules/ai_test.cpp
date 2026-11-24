@@ -106,6 +106,48 @@ void test_budget_rates(Harness& h) {
 	}
 }
 
+void test_unit_maintenance(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Fixture {
+		const char* name;
+		const char* file;
+		uint32_t rival;
+	};
+	for (const Fixture& fixture : {Fixture{"late", "saves/benchmark_civ3complete.SAV", 2},
+	                               Fixture{"war", "saves/doomstacked_gog.SAV", 2},
+	                               Fixture{"workers", "saves/idle_workers_gog.SAV", 4}}) {
+		for (const bool funded : {true, false}) {
+			h.load_save(fixture.file);
+			const Game game = the_game(ctx);
+			const Player ai = player(ctx, fixture.rival);
+			const int32_t owed = direct<players::units_maintenance>(ctx, ai, ai.government());
+			h.require((game.player_bits() & (1u << fixture.rival)) && !(game.human_players() & (1u << fixture.rival)) &&
+			          owed > 0 && ai.difficulty() > 0, "The saved AI rival pays unit maintenance");
+			// A lump-sum payment can leave exactly the maintenance
+			// cost, or one less. 0x0055dfd0 uses that boundary.
+			direct<players::set_treasury>(ctx, ai, owed - (funded ? 0 : 1));
+			const int32_t before = ai.unit_count();
+			int32_t chosen = -1;
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			if (!funded) {
+				const Unit unit(ctx, ai.unit_to_disband(ctx).addr);
+				h.require(unit && unit.owner() == static_cast<int32_t>(fixture.rival), "The AI chooses one of its own units");
+				chosen = unit.id();
+				h.check("player_unit_to_disband", "0x00445730", fixture.name, Record()
+				        .add("player", fixture.rival).add("unit", chosen).add("type", unit.type().get())
+				        .add("x", unit.x().get()).add("y", unit.y().get()).hex("rng", h.game_rng()));
+			}
+			direct<players::pay_unit_maintenance>(ctx, ai);
+			h.check(std::string(fixture.name) + (funded ? "_funded" : "_short"), Record()
+			        .add("player", fixture.rival).add("cost", owed).add("gold", ai.gold_key() + ai.gold_rest())
+			        .add("units_lost", before - ai.unit_count())
+			        .add("chosen_removed", chosen >= 0 && !find_unit(the_unit_list(ctx), chosen))
+			        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		}
+	}
+}
+
 class OfferList {
 public:
 	explicit OfferList(Context& ctx) : ctx_(ctx), storage_(ctx) {
@@ -908,6 +950,7 @@ CIV3_RULE_TEST("ai", "player_ai_offer_pact", "0x0043d8c0", test_pact_offer);
 CIV3_RULE_TEST("ai", "player_ai_offer_peace", "0x0043d160", test_peace_offer);
 CIV3_RULE_TEST("ai", "player_ai_propose_luxury", "0x0043c700", test_proposals);
 CIV3_RULE_TEST("ai", "player_balance_rates", "0x00444cc0", test_budget_rates);
+CIV3_RULE_TEST("ai", "player_pay_unit_maintenance", "0x0055dfd0", test_unit_maintenance);
 CIV3_RULE_TEST("ai", "unit_ai_air_danger_at", "0x0044b2a0", test_air_risk);
 CIV3_RULE_TEST("ai", "player_ai_tech_value_untradeable", "0x00448bf0", test_untradeable_technology);
 CIV3_RULE_TEST("ai", "city_best_worker_tile", "0x004362d0", test_worker_choices);
