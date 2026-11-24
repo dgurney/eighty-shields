@@ -70,6 +70,45 @@ void test_air_risk(Harness& h) {
 	danger("beyond_interceptor_range", 38, 54);
 }
 
+void test_telepad_positions(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Case {
+		const char* name;
+		int32_t y;
+		bool shares_tile;
+	};
+	constexpr Case cases[] = {
+		{"scout_seeks_better_tile", 25, false},
+		{"another_telepad_reduces_value", 25, true},
+		{"no_better_reachable_tile", 33, false},
+	};
+	for (const Case& sample : cases) {
+		h.load_save("saves/aztecs_telepads.SAV");
+		constexpr int32_t scout_type = 2, x = 27, owner = 3;
+		const Player rival = player(ctx, owner);
+		const biq::UnitType type = the_scenario(ctx).unit_types()[scout_type];
+		h.require(type.name().get() == "Scout" && (type.actions()[biq::UnitType::special_actions] & 0x4000u),
+		          "This scenario's Scout is a telepad");
+		// The explorer checks for a better tile when it carries the telepad
+		// action (0x004556e6). The debug unit creator can put two of the
+		// same player's Scouts on one tile (0x004e6cb0).
+		const auto spawn_scout = [&] {
+			return direct<players::spawn_unit>(ctx, rival, scout_type, x, sample.y, -1, -1, 0, 0, -1);
+		};
+		if (sample.shares_tile) h.require(static_cast<bool>(spawn_scout()), "An existing telepad shares the tile");
+		const Unit scout = spawn_scout();
+		h.require(static_cast<bool>(scout), "The rival Scout exists");
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		const int32_t current = scout.ai_tile_value(ctx, scout.x(), scout.y());
+		const bool chosen = direct<units::ai_seek_best_tile>(ctx, scout);
+		const int32_t value = chosen ? scout.ai_tile_value(ctx, scout.goto_x(), scout.goto_y()) : -1;
+		h.check(sample.name, Record().add("current_value", current).add("chosen", chosen).add("state", scout.state().get())
+		        .add("target_x", scout.goto_x().get()).add("target_y", scout.goto_y().get()).add("target_value", value)
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
 void test_budget_rates(Harness& h) {
 	Context& ctx = h.ctx();
 	struct Case {
@@ -1299,6 +1338,7 @@ CIV3_RULE_TEST("ai", "city_ai_take_wonder", "0x00436d10", test_production_wonder
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_city_sites);
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_site_radius);
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_site_advice_details);
+CIV3_RULE_TEST("ai", "unit_ai_seek_best_tile", "0x0044eb10", test_telepad_positions);
 CIV3_RULE_TEST("ai", "map_city_site_value", "0x005d3830", test_start_sites);
 CIV3_RULE_TEST("ai", "player_landmass_has_site", "0x00449cf0", test_island_without_site);
 CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_first_settler);
