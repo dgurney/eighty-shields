@@ -577,13 +577,12 @@ void test_city_sites(Harness& h) {
 			} else {
 				continue;
 			}
-			// The caller may ask for an ordinary value or the stricter
-			// start-site value (ai_city_sites.cpp, game_city_site_value).
+			// Settlers score a site for their owner. The separate map
+			// slot scores starting sites without a player (0x005d3830).
 			h.set_game_rng(seed);
 			const int32_t value = direct<ai::city_site_value>(ctx, game, x, y, 1, false, gaddr<int32_t>{});
-			const int32_t fussy = direct<ai::city_site_value>(ctx, game, x, y, 1, true, gaddr<int32_t>{});
 			h.check(name, Record().add("x", x).add("y", y).add("value", value)
-			        .add("fussy", fussy).hex("rng", h.game_rng()));
+			        .hex("rng", h.game_rng()));
 		}
 	}
 	h.require(own_city && foreign && open, "Saved map has all three site types");
@@ -611,6 +610,17 @@ void test_start_sites(Harness& h) {
 		h.set_game_rng(seed);
 		const int32_t value = map.city_site_value(ctx, site.x, site.y);
 		h.check(site.name, Record().add("x", site.x).add("y", site.y).add("value", value).hex("rng", h.game_rng()));
+	}
+	// These tiles are from a freshly generated world, before any city
+	// occupies the land. The low score is still a valid site.
+	h.load_save("saves/persia_before_first_city.SAV");
+	const Map first_map = the_map(ctx);
+	for (const Site& site : {Site{"unsettled_grassland", 27, 17}, Site{"unsettled_ocean", 4, 4}}) {
+		const Tile tile = direct<map::tile_at>(ctx, site.x, site.y);
+		h.set_game_rng(seed);
+		const int32_t value = first_map.city_site_value(ctx, site.x, site.y);
+		h.check(site.name, Record().add("x", site.x).add("y", site.y).add("value", value)
+		        .add("terrain", tile.terrain_type(ctx)).hex("rng", h.game_rng()));
 	}
 }
 
