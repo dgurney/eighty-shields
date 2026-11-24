@@ -4,6 +4,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
+#include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/ui/main_screen.h"
@@ -392,6 +393,64 @@ void test_culture_flip(Harness& h) {
 	}
 }
 
+void test_production_completion(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Case {
+		const char* name;
+		int32_t kind;
+		bool finish;
+	};
+	for (const Case& example : {Case{"unit_in_progress", City::unit, false},
+	                            Case{"unit_completed", City::unit, true},
+	                            Case{"improvement_completed", City::improvement, true}}) {
+		h.load_save(example.kind == City::unit ? "saves/benchmark_civ3complete.SAV"
+		                                      : "saves/rome_borders_buildings.SAV");
+		const City city = find_city(the_city_list(ctx), 2);
+		h.require(static_cast<bool>(city), "The saved rival city is present");
+		const Player owner = player(ctx, city.owner());
+		const Scenario scenario = the_scenario(ctx);
+		const int32_t rate = city.yields()[City::shields_net];
+		int32_t order = -1;
+		if (example.kind == City::unit) {
+			for (int32_t id = 0; id < scenario.unit_type_count(); ++id) {
+				const biq::UnitType type = scenario.unit_types()[static_cast<uint32_t>(id)];
+				if (type.population_cost() || type.defence() < 1 || type.unit_class() != biq::UnitType::land) continue;
+				if (!direct<cities::can_build_unit>(ctx, city, id, true, 0, false)) continue;
+				if (direct<players::unit_cost>(ctx, owner, id, false) <= rate) continue;
+				order = id;
+				break;
+			}
+		} else {
+			for (int32_t id = 0; id < scenario.building_count(); ++id) {
+				const biq::Building building = scenario.buildings()[static_cast<uint32_t>(id)];
+				if (building.characteristics() & (biq::Building::wonder | biq::Building::small_wonder)) continue;
+				if (building.spaceship_part() >= 0 || direct<cities::has_improvement>(ctx, city, id, true)) continue;
+				if (!direct<cities::can_build_improvement>(ctx, city, id, 1u)) continue;
+				order = id;
+				break;
+			}
+		}
+		h.require(order >= 0, std::string("Buildable order for ") + example.name);
+		direct<cities::set_production>(ctx, city, example.kind, order, 0u);
+		const int32_t cost = direct<cities::order_cost>(ctx, city);
+		h.require(rate > 0 && cost > rate, "A single turn's shields leave the order in progress");
+		// city_do_production adds net shields before attempting to finish
+		// the current order (0x004b9950). Start one turn short or empty.
+		direct<cities::set_shields>(ctx, city, example.finish ? cost - rate : 0);
+		const bool unit = example.kind == City::unit;
+		const int32_t before = unit ? owner.unit_type_counts()[static_cast<uint32_t>(order)].get() : 0;
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		direct<cities::do_production>(ctx, city);
+		const int32_t completed = unit ? owner.unit_type_counts()[static_cast<uint32_t>(order)].get() - before
+		                               : direct<cities::has_improvement>(ctx, city, order, true);
+		h.check(example.name, Record().add("order", order).add("rate", rate).add("cost", cost).add("completed", completed)
+		        .add("shields", city.shields().get()).add("next_type", city.order().type().get())
+		        .add("next_order", city.order().id().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
+CIV3_RULE_TEST("city", "city_do_production", "0x004b9950", test_production_completion);
 CIV3_RULE_TEST("city", "city_culture_flip", "0x004b28d0", test_culture_flip);
 CIV3_RULE_TEST("city", "city_can_draft", "0x004b4dd0", test_draft);
 CIV3_RULE_TEST("city", "city_hurry_price", "0x004b50a0", test_hurry_price);
