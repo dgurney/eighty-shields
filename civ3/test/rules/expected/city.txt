@@ -19,6 +19,8 @@ city city_do_production 0x004b9950 unit_completed | order=4 rate=60 cost=240 com
 city city_do_production 0x004b9950 improvement_completed | order=1 rate=2 cost=80 completed=1 shields=0 next_type=2 next_order=6 rng=0x13579bdf crt_rng=0x13579bdf
 city city_grow 0x004b2030 aqueduct_required | initial_size=6 initial_food=20 needed=8 size=6 food=20 rng=0x13579bdf
 city city_grow 0x004b2030 aqueduct_built | size=7 food=10 rng=0x1b45802c
+city city_grow 0x004b2030 uses_last_stored_food | city=Carthage before=7 stored=11 surplus=-11 after=7 food=0 rng=0x13579bdf crt_rng=0x13579bdf
+city city_grow 0x004b2030 loses_citizen | city=Oea before=5 stored=0 surplus=-4 after=4 food=0 rng=0x1b45802c crt_rng=0x13579bdf
 city city_hurry_price 0x004b50a0 human | reason_1_gold=24 reason_2_gold=24 reason_5_gold=24 single_citizen=1 rng=0x13579bdf
 city city_hurry_price 0x004b50a0 ai | reason_1_gold=9 reason_2_gold=4 reason_5_gold=24 single_citizen=1 rng=0x13579bdf
 city city_nationals_share 0x004bb340 all_nationals | population=1 share_bits=4607182418800017408 rng=0x13579bdf

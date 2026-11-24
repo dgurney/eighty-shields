@@ -3,11 +3,13 @@
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
+#include "civ3/game/native/city_governor_settings.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/territory.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/ui/city_citizens.h"
 #include "civ3/ui/main_screen.h"
 
 #include <bit>
@@ -204,6 +206,48 @@ void test_growth_limit(Harness& h) {
 	direct<cities::grow>(ctx, city);
 	h.check("aqueduct_built", Record().add("size", city.population().size().get())
 	        .add("food", city.food().get()).hex("rng", h.game_rng()));
+}
+
+void test_starvation(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/iroquois_growth_limit.SAV");
+	const IdList cities = the_city_list(ctx);
+	for (const char* name : {"Carthage", "Oea"}) {
+		City city = City::none(ctx);
+		for (int32_t id = 0; id <= cities.last(); ++id) {
+			const City candidate = find_city(cities, id);
+			if (candidate && candidate.name().get() == name) {
+				city = candidate;
+				break;
+			}
+		}
+		h.require(city && city.owner() == 1 && city.population().size() > 1, "The saved Iroquois city can lose a citizen");
+		const IdList citizens = city.citizens();
+		// Clicking a worked tile while the governor is disabled creates a
+		// specialist and recomputes food (city_toggle_tile, 0x004bb950).
+		direct<game::city_set_governor>(ctx, city, city.governor().get() & ~1u);
+		const int32_t stored = city.food();
+		for (int32_t index = 0; index <= citizens.last(); ++index) {
+			const Citizen citizen = find_citizen(citizens, index);
+			if (!citizen || citizen.tile() <= 0) continue;
+			direct<ui::city_toggle_tile>(ctx, city, citizen.tile());
+			const int32_t surplus = city.yields()[City::food_surplus];
+			if (surplus < 0 && stored + surplus <= 0) break;
+		}
+		const int32_t surplus = city.yields()[City::food_surplus];
+		const bool loses_citizen = stored + surplus < 0;
+		h.require(surplus < 0 && stored + surplus <= 0, "Working fewer tiles depletes the stored food");
+		const int32_t size = city.population().size();
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		// Growth adds this turn's surplus before testing for starvation
+		// (city_grow, 0x004b2030).
+		direct<cities::grow>(ctx, city);
+		h.check(loses_citizen ? "loses_citizen" : "uses_last_stored_food",
+		        Record().add("city", city.name().get()).add("before", size).add("stored", stored)
+		        .add("surplus", surplus).add("after", city.population().size().get()).add("food", city.food().get())
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
 }
 
 void test_city_costs(Harness& h) {
@@ -594,6 +638,7 @@ CIV3_RULE_TEST("city", "city_spawn_pollution", "0x004b2f80", test_pollution_plac
 CIV3_RULE_TEST("city", "city_recompute_yields_and_happiness", "0x004b0e80", test_yields_and_moods);
 CIV3_RULE_TEST("city", "culture_opinion", "0x004f8c50", test_culture_opinion);
 CIV3_RULE_TEST("city", "city_grow", "0x004b2030", test_growth_limit);
+CIV3_RULE_TEST("city", "city_grow", "0x004b2030", test_starvation);
 CIV3_RULE_TEST("city", "city_pollution_from_population", "0x004b1a50", test_city_costs);
 
 } // namespace
