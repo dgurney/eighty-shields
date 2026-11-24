@@ -12,6 +12,7 @@
 
 #include <bit>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -70,6 +71,49 @@ void test_civil_disorder(Harness& h) {
 	h.require(direct<cities::change_moods>(ctx, city, unhappy, int32_t{Citizen::unhappy}, int32_t{Citizen::content}) == unhappy,
 	          "The unhappy citizens become content");
 	disorder("moods_recover", seed);
+}
+
+void test_disorder_damage(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	const IdList cities = the_city_list(ctx);
+	const City niagara = find_city(cities, 9);
+	h.require(niagara && niagara.name().get() == "Niagara Falls", "The rival's Niagara Falls exists");
+	const City capital = find_city(cities, player(ctx, niagara.owner()).capital());
+	h.require(capital && capital.id() != niagara.id(), "The rival has a separate capital");
+	const Scenario scenario = the_scenario(ctx);
+	// A custom RULE record can set a 100 percent riot chance, the upper
+	// bound set by biq_rules_reset (0x005e7020).
+	scenario.rules().riot_chance() = 100;
+	for (const City city : {niagara, capital}) {
+		// Unhappiness can move happy citizens straight to unhappy
+		// (city_yields.cpp, recompute_happiness, spread).
+		const int32_t changed = direct<cities::change_moods>(ctx, city, city.population().size().get(),
+		                                                   int32_t{Citizen::happy}, int32_t{Citizen::unhappy});
+		h.require(changed > 0, "The riot fixture's residents become unhappy");
+		h.set_game_rng(seed);
+		direct<cities::disorder>(ctx, city);
+		direct<cities::celebration>(ctx, city);
+		h.require(city.status().get() & City::civil_disorder, "The city is in ongoing disorder");
+		std::vector<int32_t> before;
+		for (int32_t id = 0; id < scenario.building_count(); ++id) {
+			if (direct<cities::has_improvement>(ctx, city, id, false)) before.push_back(id);
+		}
+		// 0x004bdff0 rolls for damage before excluding the capital. Only
+		// non-capitals then draw building IDs and can lose an improvement.
+		h.set_game_rng(0);
+		h.set_crt_rng(seed);
+		direct<cities::disorder>(ctx, city);
+		std::string lost;
+		for (const int32_t id : before) {
+			if (direct<cities::has_improvement>(ctx, city, id, false)) continue;
+			if (!lost.empty()) lost += ',';
+			lost += std::to_string(id);
+		}
+		h.check(city.id() == capital.id() ? "capital_spared" : "ordinary_city_damage",
+		        Record().add("city", city.name().get()).add("improvements_before", before.size())
+		        .add("lost", lost.empty() ? "none" : lost).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
 }
 
 void test_border_claims(Harness& h) {
@@ -540,6 +584,7 @@ CIV3_RULE_TEST("city", "city_do_production", "0x004b9950", test_production_compl
 CIV3_RULE_TEST("city", "territory_stronger_claim", "0x005d3850", test_border_claims);
 CIV3_RULE_TEST("city", "city_celebration", "0x004be440", test_celebration);
 CIV3_RULE_TEST("city", "city_disorder", "0x004bdff0", test_civil_disorder);
+CIV3_RULE_TEST("city", "city_disorder", "0x004bdff0", test_disorder_damage);
 CIV3_RULE_TEST("city", "city_culture_flip", "0x004b28d0", test_culture_flip);
 CIV3_RULE_TEST("city", "city_can_draft", "0x004b4dd0", test_draft);
 CIV3_RULE_TEST("city", "city_hurry_price", "0x004b50a0", test_hurry_price);

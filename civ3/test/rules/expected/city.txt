@@ -12,6 +12,8 @@ city city_culture_flip 0x004b28d0 roll_transfers | converted=true owner=1 grace=
 city city_disorder 0x004bdff0 unhappy_outnumber_happy | before=false after=true rng=0x13579bdf crt_rng=0xdf240726
 city city_disorder 0x004bdff0 ongoing_disorder | before=true after=true rng=0x4e6d3039 crt_rng=0x13579bdf
 city city_disorder 0x004bdff0 moods_recover | before=true after=false rng=0x13579bdf crt_rng=0x13579bdf
+city city_disorder 0x004bdff0 ordinary_city_damage | city=Niagara Falls improvements_before=12 lost=1 rng=0x0202a263 crt_rng=0x13579bdf
+city city_disorder 0x004bdff0 capital_spared | city=Salamanca improvements_before=15 lost=none rng=0x00003039 crt_rng=0x13579bdf
 city city_do_production 0x004b9950 unit_in_progress | order=4 rate=60 cost=240 completed=0 shields=60 next_type=2 next_order=4 rng=0x13579bdf crt_rng=0x13579bdf
 city city_do_production 0x004b9950 unit_completed | order=4 rate=60 cost=240 completed=1 shields=0 next_type=1 next_order=76 rng=0x0fe98c8e crt_rng=0xdf240726
 city city_do_production 0x004b9950 improvement_completed | order=1 rate=2 cost=80 completed=1 shields=0 next_type=2 next_order=6 rng=0x13579bdf crt_rng=0x13579bdf
