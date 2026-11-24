@@ -379,6 +379,39 @@ void test_settler_in_full_empire(Harness& h) {
 	}
 }
 
+void test_city_targets(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Case {
+		const char* name;
+		const char* save;
+		bool wartime;
+	};
+	for (const Case& example : {Case{"peace", "saves/benchmark_civ3complete.SAV", false},
+	                            Case{"war", "saves/doomstacked_gog.SAV", true}}) {
+		h.load_save(example.save);
+		const Player human = player(ctx, 1);
+		const City capital = find_city(the_city_list(ctx), human.capital());
+		h.require(static_cast<bool>(capital), "The human ruler's capital is present");
+		const int32_t landmass = direct<map::tile_at>(ctx, capital.x(), capital.y()).get_landmass(ctx);
+		Player rival = Player::none(ctx);
+		for (uint32_t id = 2; id < Player::count; ++id) {
+			if (!(the_game(ctx).player_bits() & (1u << id)) || (the_game(ctx).human_players() & (1u << id))) continue;
+			const Player candidate = player(ctx, id);
+			if (candidate.city_count() <= 0 || static_cast<bool>(candidate.at_war()[human.id()]) != example.wartime) continue;
+			rival = candidate;
+			break;
+		}
+		h.require(static_cast<bool>(rival), "A saved AI has the expected war relation");
+		// Both selectors consider rivals at war or under a war plan.
+		// 0x004487f0 ranks by defence, 0x00443f80 also weighs the attack.
+		h.set_game_rng(seed);
+		const int32_t weakest = direct<players::weakest_target_city>(ctx, rival, landmass);
+		const int32_t best = direct<players::best_target_city>(ctx, rival, landmass);
+		h.check(example.name, Record().add("rival", rival.id().get()).add("landmass", landmass)
+		        .add("weakest", weakest).add("best", best).hex("rng", h.game_rng()));
+	}
+}
+
 void test_leader_choices(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_unit_actions.SAV");
@@ -574,6 +607,7 @@ CIV3_RULE_TEST("ai", "unit_site_unclaimed", "0x0044d450", test_settler_claims);
 CIV3_RULE_TEST("ai", "unit_escort_worth", "0x0044ad50", test_escort_scores);
 CIV3_RULE_TEST("ai", "player_find_enemy_near", "0x00449810", test_nearby_opponents);
 CIV3_RULE_TEST("ai", "player_best_government", "0x004448f0", test_government_choices);
+CIV3_RULE_TEST("ai", "player_best_target_city", "0x00443f80", test_city_targets);
 CIV3_RULE_TEST("ai", "city_ai_choose_production", "0x0042c8a0", test_production_choice);
 CIV3_RULE_TEST("ai", "city_ai_unit_value", "0x0042c030", test_unit_treasury_value);
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_city_sites);

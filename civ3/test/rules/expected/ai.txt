@@ -94,6 +94,8 @@ ai player_ai_government_value 0x004446c0 rival_8_gov_5 | value=554 rng=0x7fedcba
 ai player_ai_government_value 0x004446c0 rival_8_gov_6 | value=331 rng=0x7fedcba9
 ai player_ai_government_value 0x004446c0 rival_8_gov_7 | value=163 rng=0x7fedcba9
 ai player_best_government 0x004448f0 rival_8 | government=5 selected=5 rng=0x7fedcba9
+ai player_best_target_city 0x00443f80 peace | rival=2 landmass=1 weakest=-1 best=-1 rng=0x7fedcba9
+ai player_best_target_city 0x00443f80 war | rival=4 landmass=0 weakest=50 best=20 rng=0x7fedcba9
 ai player_find_enemy_near 0x00449810 peaceful_neighbor | city=7 found=true offset=19 rng=0x7fedcba9
 ai player_find_enemy_near 0x00449810 peaceful_neighbor_excluded | city=7 found=false offset=0 rng=0x7fedcba9
 ai player_landmass_has_site 0x00449cf0 occupied_island | owner=5 landmass=39 available=false rng=0x7fedcba9
