@@ -1953,3 +1953,11 @@ pbem += ;key SPACE$settle$pbsave$pbload;key RETURN$settle;key RETURN$settle;key 
 pbem += ;type abc;key RETURN;wait idle;key RETURN$settle;key SPACE$settle;click 432 230;wait idle;key RETURN;wait idle
 pbem += ;key RETURN$settle;key SPACE$settle$pbsave$pbload;type abc;key RETURN;wait idle;key RETURN$settle$settle;hash;quit
 session pbem 3 autosaves=2 saved=5 script=$pbem
+
+# title_controls: return to the title screen from the campaign win, close
+# Credits by keyboard (0x004f8970) and by its button (0x004f89a0),
+# then reload and save in the game.
+title_controls = $campaigned;hash;click 275 677;wait idle;click 275 677;wait 1500;key a;key ESCAPE;wait idle
+title_controls += ;click 275 677;wait idle;click 275 677;wait 1500;click 991 741;wait idle
+title_controls += ;$load;hash;key ctrl+s;wait idle;key RETURN;wait idle;quit
+session title_controls 3 autosaves=0 saved=1 save=saves/huns_victory_point_limit.SAV script=$title_controls

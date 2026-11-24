@@ -599,14 +599,6 @@ evidence = [0x006654fc]
 why = "a key on the Conquests screen or the hall of fame: slot 0x8c of campaign_screen_vtable and of hall_of_fame_vtable (0x00668e64, 0x0066d27c), which the window's key dispatch calls for a key pressed while one is open (window_key_down, 0x00605fb6); Escape or Return closes it; the sessions never press a key on either screen"
 evidence = [0x00668e64, 0x0066d27c, 0x00605fb6]
 
-[credits_key]
-why = "a key on the credits: slot 0x8c of credits_vtable (0x0066ba9c), which the window's key dispatch calls for a key pressed while credits_run rolls them (window_key_down, 0x00605fb6); Escape or Return ends them; the sessions never press a key on the credits"
-evidence = [0x0066ba9c, 0x00605fb6]
-
-[credits_command]
-why = "a command to the credits: slot 0xd4 of credits_vtable (0x0066bae4), which a button's click calls on its parent window (button_click, 0x0060b893) and the window's key dispatch calls on Return and Escape (window_key_down, 0x00605f51, 0x00605f80) while credits_run rolls them; the sessions never press a key or a button on the credits"
-evidence = [0x0066bae4, 0x0060b893, 0x00605f51, 0x00605f80]
-
 [credits_delete]
 why = "the credits' deleting destructor, slot 0 of credits_vtable (0x0066ba10), and its surface part's thunk's jump (0x004f8b16): the credits are the static object at 0x00a283f0, made at start-up (credits_initialize, 0x004f7475) and ended at exit by credits_destroy (0x004f7495, registered at 0x004f747a), and only their constructor and destructor set the vtables (0x004f7532, 0x004f7538, 0x004f8b40, 0x004f8b46), so nothing deletes them"
 evidence = [0x0066ba10, 0x004f8b16, 0x004f7475, 0x004f747a, 0x004f7495, 0x004f7532, 0x004f8b40]
