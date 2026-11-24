@@ -421,8 +421,9 @@ void test_defensive_bombard(Harness& h) {
 		h.check("defensive_bombarder_selection", r);
 	}
 
-	// defensive_bombard_damage across multiple seeds spanning the upper RNG bits to hit both hit and miss paths.
-	const uint32_t seeds[] = {0x00010000u, 0x10000000u, 0x40000000u, 0x70000000u};
+	// The zero seed draws zero first (random.cpp), below the hit threshold
+	// in fighter_defensive_bombard_damage (combat_units.cpp).
+	const uint32_t seeds[] = {0x00010000u, 0x10000000u, 0x40000000u, 0u};
 	for (int i = 0; i < 4; ++i) {
 		h.load_save("saves/huns_fall_of_rome_battles.SAV");
 		const City c = find_city_if(ctx, [&](City city) { return city.owner() != 1; });
@@ -445,7 +446,7 @@ void test_defensive_bombard(Harness& h) {
 		r.add("att_hp", unit_hp(ctx, att))
 		 .add("bombarded_bit", (dcat.status().get() & 0x40u) != 0)
 		 .hex("rng", h.game_rng());
-		h.check("defensive_bombard_damage_seed_" + std::to_string(i), r);
+		h.check("fighter_defensive_bombard_damage", "0x004a3280", "seed_" + std::to_string(i), r);
 	}
 }
 
@@ -1277,8 +1278,8 @@ void test_nuclear(Harness& h) {
 	}
 
 	// 12b. SDI interception on rome_nuclear_sdi.SAV (target a city whose owner actually holds SDI Defense).
-	// Run two seeds so both interception (events_delta=0) and penetration (events_delta=1) are exercised.
-	const uint32_t sdi_seeds[] = {0x00010000u, 0x10000000u, 0x30000000u};
+	// SDI intercepts unless the first draw is zero (nuclear.cpp, unit_nuke).
+	const uint32_t sdi_seeds[] = {0x00010000u, 0x10000000u, 0u};
 	for (int i = 0; i < 3; ++i) {
 		h.load_save("saves/rome_nuclear_sdi.SAV");
 		disable_animations(ctx);
@@ -1606,7 +1607,7 @@ void test_city_capture_and_raze(Harness& h) {
 
 CIV3_RULE_TEST("combat", "fighter_prefer_comparators", "0x004a11f0", test_prefer_comparators);
 CIV3_RULE_TEST("combat", "fighter_defender_selection", "0x004a1590", test_defender_selection);
-CIV3_RULE_TEST("combat", "fighter_defensive_bombard", "0x004a1ae0", test_defensive_bombard);
+CIV3_RULE_TEST("combat", "fighter_defensive_bombarder", "0x004a1ae0", test_defensive_bombard);
 CIV3_RULE_TEST("combat", "fighter_begin_and_opponent", "0x004a47c0", test_begin_and_opponent);
 CIV3_RULE_TEST("combat", "unit_army_fighter", "0x005bce60", test_army_fighter);
 CIV3_RULE_TEST("combat", "unit_retreat", "0x005bfb60", test_unit_retreat);

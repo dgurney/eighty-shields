@@ -26,9 +26,18 @@ fn phase(name: &str, f: impl FnOnce() -> Result<(), String>) -> Result<(), Strin
 }
 
 fn check_build(repo: &Path, build: &Path, cc: &str, cxx: &str, compiler_id: &str, build_first: bool) -> Result<(), String> {
+    let configured = build.join("CMakeCache.txt").is_file();
+    if configured {
+        let source = check::cached(build, "CMAKE_HOME_DIRECTORY");
+        let canonical_source = source.as_deref().and_then(|p| Path::new(p).canonicalize().ok());
+        if canonical_source.as_deref() != Some(repo) {
+            return Err(format!("{} was configured from {}, expected {}", build.display(),
+                source.as_deref().unwrap_or("an unknown source tree"), repo.display()));
+        }
+    }
     if build_first {
         phase(&format!("{cxx} build"), || {
-            if !build.join("CMakeCache.txt").is_file() {
+            if !configured {
                 let game = std::env::var_os("CIV3_DIR").map_or_else(|| repo.join("game_gog"), Into::into);
                 run(Command::new("cmake")
                     .arg("-S").arg(repo).arg("-B").arg(build)
@@ -41,7 +50,7 @@ fn check_build(repo: &Path, build: &Path, cc: &str, cxx: &str, compiler_id: &str
         })?;
     }
     let id = check::cached(build, "CIV3_CXX_COMPILER_ID");
-    if id.as_deref() != Some(compiler_id) {
+    if id.as_deref() != Some(compiler_id) && !(compiler_id == "Clang" && id.as_deref() == Some("AppleClang")) {
         return Err(format!("{}: expected compiler {compiler_id}, found {}", build.display(), id.as_deref().unwrap_or("no compiler ID")));
     }
     phase(&format!("{cxx} ctest"), || {
@@ -69,7 +78,7 @@ pub fn command(args: &[String]) -> i32 {
     if gcc == clang {
         crate::die("the GCC and Clang builds must be in separate directories");
     }
-    let repo = repo_root();
+    let repo = repo_root().canonicalize().unwrap_or_else(|e| crate::die(&format!("source tree: {e}")));
     let lock = heavy::acquire("golden gate", &[&gcc, &clang]);
     let start = Instant::now();
     let result = (|| {

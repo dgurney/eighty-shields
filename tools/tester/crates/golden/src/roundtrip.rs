@@ -471,7 +471,7 @@ fn clear_lead_resource_arrays(a: &mut [u8], b: &mut [u8], recs: &[Record], count
     Ok(())
 }
 
-fn check_tile_unit_slots(a: &mut [u8], b: &mut [u8], recs: &[Record]) -> Result<(), String> {
+fn check_tile_unit_slots(a: &mut [u8], b: &mut [u8], recs: &mut Vec<Record>) -> Result<(), String> {
     // map_world_write (0x005d9410) writes the landmass count, WMAP fields (height at +4,
     // width at +0x18), and WCHR fields before the TILE records in map order.
     let Some(world) = recs.iter().find(|r| r.tag == *b"WRLD" && r.size == 0xa4) else {
@@ -491,11 +491,28 @@ fn check_tile_unit_slots(a: &mut [u8], b: &mut [u8], recs: &[Record]) -> Result<
             .ok_or_else(|| format!("UNIT slot {slot} has coordinates outside the map: {x}, {y}"))?;
         *head = slot as i32;
     }
-    let tiles = recs.iter().filter(|r| r.tag == *b"TILE" && r.size == 0x24 && r.at > world.at);
-    let mut count = 0;
-    for (index, r) in tiles.enumerate() {
-        let head = *expected.get(index).ok_or("more TILE records than the map holds")?;
-        let off = r.at + 8 + TILE_UNIT_OFFSET;
+    let mut at = world.at + 8 + world.size;
+    let expect_record = |a: &[u8], b: &[u8], at: &mut usize, tag: &[u8; 4], size: usize| {
+        let end = *at + 8 + size;
+        let valid = |bytes: &[u8]| {
+            end <= bytes.len() && &bytes[*at..*at + 4] == tag && save::u32_at(bytes, *at + 4) as usize == size
+        };
+        if !valid(a) || !valid(b) {
+            return Err(format!("expected {}({size:#x}) at {at:#x}", String::from_utf8_lossy(tag)));
+        }
+        *at = end;
+        Ok(())
+    };
+    expect_record(a, b, &mut at, b"WRLD", 0x34)?;
+    let tile_start = at;
+    // tile_write (0x005d9cf0) writes four fixed saved ranges per tile.
+    const TILE_BLOCKS: [(usize, usize); 4] = [(0, 0x24), (0x2c, 0xc), (0x40, 4), (0x4c, 0x80)];
+    const TILE_SIZE: usize = 0x4c + 8 + 0x80;
+    for (index, head) in expected.into_iter().enumerate() {
+        let off = at + 8 + TILE_UNIT_OFFSET;
+        for (_, size) in TILE_BLOCKS {
+            expect_record(a, b, &mut at, b"TILE", size)?;
+        }
         let old = save::u32_at(a, off) as i32;
         let new = save::u32_at(b, off) as i32;
         if new != head || (old >= 0) != (head >= 0) || old < -1 {
@@ -503,11 +520,11 @@ fn check_tile_unit_slots(a: &mut [u8], b: &mut [u8], recs: &[Record]) -> Result<
         }
         a[off..off + 4].fill(0);
         b[off..off + 4].fill(0);
-        count += 1;
     }
-    if count != expected.len() {
-        return Err(format!("WRLD describes {} tiles, found {count} TILE records", expected.len()));
-    }
+    // The generic savediff scanner can see a TILE header in a city name.
+    // Only let the unset-byte masks use addresses inside the actual map.
+    recs.retain(|r| r.tag != *b"TILE" || ((tile_start..at).contains(&r.at) &&
+        TILE_BLOCKS.contains(&((r.at - tile_start) % TILE_SIZE, r.size))));
     Ok(())
 }
 
@@ -524,7 +541,6 @@ fn clear_roundtrip_diffs(a: &mut [u8], b: &mut [u8], recs: &[Record], defaults: 
     let player_bits = if player_bits_a == player_bits_b { player_bits_a } else { 0 };
     let counts = counts_for_save(a, recs, defaults);
 
-    check_tile_unit_slots(a, b, recs)?;
     let selected_b = recs.iter().filter(|r| {
         r.tag == *b"UNIT" && r.size == 0x1d8 && b[r.at + 8 + UNIT_SELECTED_OFFSET] == 1
     }).count();
@@ -584,7 +600,10 @@ pub fn compare_bytes(mut orig: Vec<u8>, mut resaved: Vec<u8>, defaults: &BiqCoun
             resaved.len()
         )));
     }
-    let recs = save::records(&orig, &resaved);
+    let mut recs = save::records(&orig, &resaved);
+    if let Err(e) = check_tile_unit_slots(&mut orig, &mut resaved, &mut recs) {
+        return Ok(Some(e));
+    }
     save::clear_unset(&mut orig, &recs);
     save::clear_unset(&mut resaved, &recs);
     if let Err(e) = clear_roundtrip_diffs(&mut orig, &mut resaved, &recs, defaults) {
@@ -720,9 +739,13 @@ mod tests {
         world[4] = 1; // height, little-endian
         world[0x18] = 2; // width, little-endian
         push_rec(&mut s, b"WRLD", &world);
+        push_rec(&mut s, b"WRLD", &[0; 0x34]);
         let mut tile = vec![0u8; 0x24];
         tile[TILE_UNIT_OFFSET..TILE_UNIT_OFFSET + 4].copy_from_slice(&5i32.to_le_bytes());
         push_rec(&mut s, b"TILE", &tile);
+        push_rec(&mut s, b"TILE", &[0; 0xc]);
+        push_rec(&mut s, b"TILE", &[0; 4]);
+        push_rec(&mut s, b"TILE", &[0; 0x80]);
 
         let mut unit0 = vec![0u8; 0x1d8];
         unit0[UNIT_SELECTED_OFFSET] = 0;
@@ -730,6 +753,10 @@ mod tests {
         let mut unit1 = vec![0u8; 0x1d8];
         unit1[UNIT_SELECTED_OFFSET] = 0;
         push_rec(&mut s, b"UNIT", &unit1);
+        // A valid city name can contain bytes that look like a TILE header.
+        let mut city = [0; 0x88];
+        city[..5].copy_from_slice(b"TILE$");
+        push_rec(&mut s, b"CITY", &city);
 
         let mut lead = vec![0u8; 0x159c];
         lead[0..4].copy_from_slice(&1i32.to_le_bytes()); // Player::id = 1 (active)

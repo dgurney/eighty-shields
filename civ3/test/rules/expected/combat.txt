@@ -30,11 +30,11 @@ combat fighter_defender_selection 0x004a1590 can_defend_cases | land_on_land=tru
 combat fighter_defender_selection 0x004a1590 choose_defender_and_weakest | rome_best_type=126 rome_weak_type=15 rome_distinct=true offmap_best=false offmap_weak=false sea_best_type=37 sea_weak_type=37 rng=0x13579bdf
 combat fighter_defender_selection 0x004a1590 bombard_defender_and_air_targets | bd_normal_type=46 bd_lethal_type=46 bd_sea_type=37 air_targets_rome=10 air_targets_sea=1 rng=0x13579bdf
 combat fighter_defender_selection 0x004a1590 shows_battle_cases | own_all_on=true own_always=true own_all_off=false own_off_always=false rng=0x13579bdf
-combat fighter_defensive_bombard 0x004a1ae0 defensive_bombarder_selection | picked_ok=true skipped_used=false skipped_1hp=false rng=0x13579bdf
-combat fighter_defensive_bombard 0x004a1ae0 defensive_bombard_damage_seed_0 | att_hp=1 bombarded_bit=true rng=0x4e6d3039
-combat fighter_defensive_bombard 0x004a1ae0 defensive_bombard_damage_seed_1 | att_hp=1 bombarded_bit=true rng=0xd0003039
-combat fighter_defensive_bombard 0x004a1ae0 defensive_bombard_damage_seed_2 | att_hp=1 bombarded_bit=true rng=0x40003039
-combat fighter_defensive_bombard 0x004a1ae0 defensive_bombard_damage_seed_3 | att_hp=1 bombarded_bit=true rng=0xb0003039
+combat fighter_defensive_bombarder 0x004a1ae0 defensive_bombarder_selection | picked_ok=true skipped_used=false skipped_1hp=false rng=0x13579bdf
+combat fighter_defensive_bombard_damage 0x004a3280 seed_0 | att_hp=1 bombarded_bit=true rng=0x4e6d3039
+combat fighter_defensive_bombard_damage 0x004a3280 seed_1 | att_hp=1 bombarded_bit=true rng=0xd0003039
+combat fighter_defensive_bombard_damage 0x004a3280 seed_2 | att_hp=1 bombarded_bit=true rng=0x40003039
+combat fighter_defensive_bombard_damage 0x004a3280 seed_3 | att_hp=2 bombarded_bit=true rng=0x00003039
 combat fighter_eval_tile_vulnerability 0x004a7280 eval_tile_vulnerability_cases | v_full=303 v_1hp=58 v_with_dbomb=163 v_empty=1024 rng=0x13579bdf
 combat fighter_eval_tile_vulnerability 0x004a7280 eval_tile_vulnerability_over_16hp | army_hp=20 v_army_atk=1024 v_army_def=6 rng=0x13579bdf
 combat fighter_fight 0x004a53a0 fight_marauder_vs_arbela_seed_0 | won=false att_alive=true att_hp=1 att_exp=1 after_win=-1 rng=0x2781e494
@@ -51,7 +51,7 @@ combat unit_army_fighter 0x005bce60 army_fighter_damage_shares | max_hp=6 atk_0=
 combat unit_nuke 0x005b3d10 nuke_blast_direct | prep_ok=true icbm_gone=true events_delta=1 pop_before=1 pop_after=1 nuked_by=1 rng=0x17ad2af5
 combat unit_nuke 0x005b3d10 nuke_sdi_seed_0 | icbm_gone=true events_delta=0 nuked_by=1 rng=0x4e6d3039
 combat unit_nuke 0x005b3d10 nuke_sdi_seed_1 | icbm_gone=true events_delta=0 nuked_by=1 rng=0xd0003039
-combat unit_nuke 0x005b3d10 nuke_sdi_seed_2 | icbm_gone=true events_delta=0 nuked_by=1 rng=0x70003039
+combat unit_nuke 0x005b3d10 nuke_sdi_seed_2 | icbm_gone=true events_delta=1 nuked_by=1 rng=0x3ead62fb
 combat unit_retreat 0x005bfb60 unit_retreat_open_land | retreated=true moved=true dx=2 dy=0 rng=0x13579bdf
 combat unit_score_kill 0x005bef00 score_kill_promotions_and_mgl | exp_after_roll=2 st2_after_roll=false rng_roll=0x1b45802c exp_guaranteed=3 rng_guar=0x2468ace1 leaders_made=1 rng_mgl=0x8703a713
 combat unit_score_kill 0x005bef00 score_kill_golden_age | ga_before=-1 ga_after=25 exp_after=2 rng=0x1b45802c
